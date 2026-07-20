@@ -66,7 +66,8 @@ app.post('/run-skill', (req, res) => {
     return res.status(400).json({ error: 'Brief is required.' });
   }
 
-  const claudeMd = fs.readFileSync(path.join(ROOT, 'CLAUDE.md'), 'utf8');
+  const claudeMd = fs.readFileSync(path.join(ROOT, 'CLAUDE.md'), 'utf8')
+    .split('## Git workflow')[0].trimEnd();
   const brandMd = fs.readFileSync(path.join(ROOT, 'BRAND.md'), 'utf8');
   const memoryTail = getMemoryTail(15);
   const activeTodos = fs.readFileSync(path.join(ROOT, 'memory', 'active-todos.md'), 'utf8');
