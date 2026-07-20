@@ -1,0 +1,8 @@
+# Secrets
+.env
+
+# Dependencies
+node_modules/
+
+# Generated skill outputs (not evaluation evidence — logs/ covers that)
+memory/obsidian-vault/output/

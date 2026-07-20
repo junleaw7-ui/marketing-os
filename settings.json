@@ -1,0 +1,26 @@
+{
+  "model": "claude-sonnet-4-6",
+  "permissions": {
+    "deny": [
+      "send_email",
+      "post_social"
+    ]
+  },
+  "hooks": {
+    "block-dangerous-commands": {
+      "enabled": true,
+      "note": "Placeholder — full rule set out of scope for this FYP (see Chapter 3 limitations). Denies destructive shell/file operations if wired to a PreToolUse hook."
+    },
+    "protect-secrets": {
+      "enabled": true,
+      "note": "Placeholder — full rule set out of scope for this FYP (see Chapter 3 limitations). Prevents .env or API key contents from being read/echoed if wired to a PreToolUse hook."
+    }
+  },
+  "execution": {
+    "timeoutMs": 30000
+  },
+  "server": {
+    "host": "127.0.0.1",
+    "networkExposed": false
+  }
+}
