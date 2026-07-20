@@ -61,3 +61,15 @@ This agent handles Pixel & Co.'s own marketing tasks only (see `skills/`
 for the full list across 6 domains). It does not handle client account
 work, accounting, HR, or operations tasks outside the
 `business-operations` skill domain.
+
+## Git workflow
+
+After completing any meaningful unit of work — a new skill, a config
+change, a server update, a dashboard change — commit it to Git with a
+clean, descriptive commit message and push to GitHub immediately. Never
+leave work uncommitted at the end of a session. Format:
+"[type]: [what was done]"
+Examples:
+"feat: add whatsapp-blast-writer skill"
+"fix: inject MEMORY.md tail into server prompt"
+"docs: update CLAUDE.md with Git workflow"
