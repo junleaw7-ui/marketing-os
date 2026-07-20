@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pixel & Co. — Marketing Agent Dashboard</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="app-header">
+  <h1>Pixel & Co. — Marketing Agent Dashboard</h1>
+  <p class="app-subtitle">Draft your own agency's marketing in one place. Every result is a draft — you always review before publishing.</p>
+</header>
+
+<main id="dashboard">
+  <section class="domain" data-domain="content-creation">
+    <h2>Content Creation</h2>
+    <div class="skill-grid" id="grid-content-creation"></div>
+  </section>
+
+  <section class="domain" data-domain="social-media-management">
+    <h2>Social Media Management</h2>
+    <div class="skill-grid" id="grid-social-media-management"></div>
+  </section>
+
+  <section class="domain" data-domain="research-intelligence">
+    <h2>Research &amp; Intelligence</h2>
+    <div class="skill-grid" id="grid-research-intelligence"></div>
+  </section>
+
+  <section class="domain" data-domain="customer-outreach">
+    <h2>Customer Outreach</h2>
+    <div class="skill-grid" id="grid-customer-outreach"></div>
+  </section>
+
+  <section class="domain" data-domain="analytics-reporting">
+    <h2>Analytics &amp; Reporting</h2>
+    <div class="skill-grid" id="grid-analytics-reporting"></div>
+  </section>
+
+  <section class="domain" data-domain="business-operations">
+    <h2>Business Operations</h2>
+    <div class="skill-grid" id="grid-business-operations"></div>
+  </section>
+</main>
+
+<template id="skill-panel-template">
+  <div class="skill-card">
+    <button type="button" class="skill-toggle"></button>
+    <div class="skill-panel" hidden>
+      <label class="brief-label">
+        What do you need?
+        <textarea class="brief-input" rows="3" placeholder="Describe what you need in a sentence or two..."></textarea>
+      </label>
+      <div class="panel-actions">
+        <button type="button" class="run-btn">Run</button>
+        <button type="button" class="clear-btn">Clear</button>
+      </div>
+      <div class="status" hidden></div>
+      <div class="output-box" hidden>
+        <div class="output-text"></div>
+        <div class="draft-warning">Draft only — review before publishing.</div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script src="app.js"></script>
+</body>
+</html>
