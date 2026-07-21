@@ -120,6 +120,9 @@ app.post('/run-skill', (req, res) => {
   });
 });
 
+fs.mkdirSync(path.join(ROOT, 'logs'), { recursive: true });
+fs.mkdirSync(path.join(ROOT, 'memory', 'obsidian-vault', 'output'), { recursive: true });
+
 app.listen(PORT, HOST, () => {
   console.log(`Pixel & Co. dashboard server running at http://${HOST}:${PORT}`);
 });
