@@ -22,13 +22,33 @@ function buildSkillIndex() {
     if (!fs.statSync(domainPath).isDirectory()) continue;
     for (const skillName of fs.readdirSync(domainPath)) {
       const skillMdPath = path.join(domainPath, skillName, 'SKILL.md');
-      if (fs.existsSync(skillMdPath)) index[skillName] = skillMdPath;
+      if (fs.existsSync(skillMdPath)) index[skillName] = { path: skillMdPath, domain };
     }
   }
   return index;
 }
 
 const SKILL_INDEX = buildSkillIndex();
+const OUTPUT_DIR = path.join(ROOT, 'memory', 'obsidian-vault', 'output');
+const HISTORY_FILENAME_RE = /^([a-z0-9-]+)-(\d+)\.md$/;
+
+function parseSkillMd(content) {
+  const frontmatterMatch = content.match(/^---\n([\s\S]*?)\n---/);
+  let description = '';
+  if (frontmatterMatch) {
+    const descMatch = frontmatterMatch[1].match(/description:\s*(.+)/);
+    if (descMatch) description = descMatch[1].trim();
+  }
+  const whenMatch = content.match(/## When to use this skill\n+([\s\S]*?)\n##/);
+  const whenToUse = whenMatch ? whenMatch[1].trim().replace(/\s+/g, ' ') : '';
+  return { description, whenToUse };
+}
+
+function extractSection(content, heading) {
+  const re = new RegExp(`## ${heading}\\n+([\\s\\S]*?)(\\n## |$)`);
+  const match = content.match(re);
+  return match ? match[1].trim() : '';
+}
 
 function logLine(file, line) {
   fs.appendFileSync(path.join(ROOT, 'logs', file), line + '\n');
@@ -71,7 +91,7 @@ app.post('/run-skill', (req, res) => {
   const brandMd = fs.readFileSync(path.join(ROOT, 'BRAND.md'), 'utf8');
   const memoryTail = getMemoryTail(15);
   const activeTodos = fs.readFileSync(path.join(ROOT, 'memory', 'active-todos.md'), 'utf8');
-  const skillMd = fs.readFileSync(SKILL_INDEX[skillName], 'utf8');
+  const skillMd = fs.readFileSync(SKILL_INDEX[skillName].path, 'utf8');
   const prompt = [
     `Use the "${skillName}" skill as defined below. Follow its process and`,
     `output format exactly.`,
@@ -120,8 +140,114 @@ app.post('/run-skill', (req, res) => {
   });
 });
 
+app.get('/skills', (req, res) => {
+  const skills = Object.entries(SKILL_INDEX).map(([skillName, { path: skillPath, domain }]) => {
+    const content = fs.readFileSync(skillPath, 'utf8');
+    const { description, whenToUse } = parseSkillMd(content);
+    return { skillName, domain, description, whenToUse };
+  });
+  res.json(skills);
+});
+
+app.get('/history', (req, res) => {
+  let files;
+  try {
+    files = fs.readdirSync(OUTPUT_DIR);
+  } catch (err) {
+    return res.json([]);
+  }
+
+  const entries = files
+    .map((filename) => {
+      const match = filename.match(HISTORY_FILENAME_RE);
+      if (!match) return null;
+      const [, skillName, timestampMs] = match;
+      let preview = '';
+      try {
+        preview = fs.readFileSync(path.join(OUTPUT_DIR, filename), 'utf8').slice(0, 150).trim();
+      } catch (err) {
+        preview = '';
+      }
+      return { filename, skillName, timestamp: Number(timestampMs), preview };
+    })
+    .filter(Boolean)
+    .sort((a, b) => b.timestamp - a.timestamp);
+
+  res.json(entries);
+});
+
+app.get('/history/:filename', (req, res) => {
+  const { filename } = req.params;
+  if (!HISTORY_FILENAME_RE.test(filename)) {
+    return res.status(400).json({ error: 'Invalid filename.' });
+  }
+
+  const resolvedPath = path.join(OUTPUT_DIR, filename);
+  if (path.dirname(resolvedPath) !== OUTPUT_DIR) {
+    return res.status(400).json({ error: 'Invalid filename.' });
+  }
+
+  try {
+    const content = fs.readFileSync(resolvedPath, 'utf8');
+    res.json({ content });
+  } catch (err) {
+    res.status(404).json({ error: 'Output file not found.' });
+  }
+});
+
+app.get('/settings', (req, res) => {
+  const claudeMd = fs.readFileSync(path.join(ROOT, 'CLAUDE.md'), 'utf8');
+  const brandMd = fs.readFileSync(path.join(ROOT, 'BRAND.md'), 'utf8');
+  const activeTodosRaw = fs.readFileSync(path.join(ROOT, 'memory', 'active-todos.md'), 'utf8');
+
+  const businessNameMatch = claudeMd.match(/^#\s*(.+)/m);
+  const businessName = businessNameMatch ? businessNameMatch[1].split('—')[0].trim() : 'Not available';
+
+  const voiceSection = extractSection(brandMd, 'Voice');
+  const brandVoiceSummary = voiceSection || 'Not available';
+
+  const memoryTail = getMemoryTail(5);
+  const memoryBlocks = memoryTail.split(/(?=^## )/m).slice(1);
+  const recentMemory = memoryBlocks.map((block) => block.trim().replace(/\n/g, ' ')).filter(Boolean);
+
+  const activeTodos = [];
+  for (const rawLine of activeTodosRaw.split('\n')) {
+    const line = rawLine.trim();
+    if (!line) continue;
+    if (line.startsWith('-')) {
+      activeTodos.push(line.replace(/^-\s*/, ''));
+    } else if (activeTodos.length > 0 && !line.startsWith('#')) {
+      activeTodos[activeTodos.length - 1] += ' ' + line;
+    }
+  }
+
+  const domainCount = new Set(Object.values(SKILL_INDEX).map((s) => s.domain)).size;
+
+  let lastInvocation = null;
+  try {
+    const invocations = fs.readFileSync(path.join(ROOT, 'logs', 'invocations.log'), 'utf8').trim().split('\n');
+    const lastLine = invocations[invocations.length - 1];
+    if (lastLine) {
+      const isoMatch = lastLine.match(/^(\S+)/);
+      if (isoMatch) lastInvocation = isoMatch[1];
+    }
+  } catch (err) {
+    lastInvocation = null;
+  }
+
+  res.json({
+    businessName,
+    brandVoiceSummary,
+    recentMemory,
+    activeTodos,
+    skillCount: Object.keys(SKILL_INDEX).length,
+    domainCount,
+    lastInvocation,
+  });
+});
+
 fs.mkdirSync(path.join(ROOT, 'logs'), { recursive: true });
-fs.mkdirSync(path.join(ROOT, 'memory', 'obsidian-vault', 'output'), { recursive: true });
+fs.mkdirSync(OUTPUT_DIR, { recursive: true });
 
 app.listen(PORT, HOST, () => {
   console.log(`Pixel & Co. dashboard server running at http://${HOST}:${PORT}`);
