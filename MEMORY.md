@@ -18,3 +18,24 @@ Built July posting calendar: 2x LinkedIn/week (case studies, tips),
 ## 2026-07-16 11:05 — email-campaign-writer
 Monthly newsletter draft: recap of a client's F&B Instagram growth,
 plus a plain-English explainer on what CTR means and why it matters.
+
+## 2026-07-21 01:32 — social-post-generator
+Run via dashboard. Status: success.
+
+## 2026-07-21 01:41 — social-post-generator
+Run via dashboard. Status: success.
+
+## 2026-07-21 01:53 — blog-writer
+Run via dashboard. Status: failed.
+
+## 2026-07-21 02:08 — social-post-generator
+Run via dashboard. Status: success.
+
+## 2026-07-21 02:10 — campaign-report-generator
+Run via dashboard. Status: success.
+
+## 2026-07-27 10:20 — social-post-generator
+Run via dashboard. Status: failed.
+
+## 2026-07-27 10:22 — social-post-generator
+Run via dashboard. Status: success.
