@@ -7,8 +7,8 @@ const path = require('path');
 const ROOT = __dirname;
 const SETTINGS = JSON.parse(fs.readFileSync(path.join(ROOT, 'settings.json'), 'utf8'));
 const TIMEOUT_MS = SETTINGS.execution.timeoutMs;
-const HOST = SETTINGS.server.host;
-const PORT = 3000;
+const HOST = process.env.HOST || SETTINGS.server.host;
+const PORT = process.env.PORT || 3000;
 
 const app = express();
 app.use(express.json());
