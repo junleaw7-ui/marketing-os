@@ -4,67 +4,61 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Pixel & Co. — Marketing Agent Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
-<header class="app-header">
-  <h1>Pixel & Co. — Marketing Agent Dashboard</h1>
-  <p class="app-subtitle">Draft your own agency's marketing in one place. Every result is a draft — you always review before publishing.</p>
-</header>
-
-<main id="dashboard">
-  <section class="domain" data-domain="content-creation">
-    <h2>Content Creation</h2>
-    <div class="skill-grid" id="grid-content-creation"></div>
-  </section>
-
-  <section class="domain" data-domain="social-media-management">
-    <h2>Social Media Management</h2>
-    <div class="skill-grid" id="grid-social-media-management"></div>
-  </section>
-
-  <section class="domain" data-domain="research-intelligence">
-    <h2>Research &amp; Intelligence</h2>
-    <div class="skill-grid" id="grid-research-intelligence"></div>
-  </section>
-
-  <section class="domain" data-domain="customer-outreach">
-    <h2>Customer Outreach</h2>
-    <div class="skill-grid" id="grid-customer-outreach"></div>
-  </section>
-
-  <section class="domain" data-domain="analytics-reporting">
-    <h2>Analytics &amp; Reporting</h2>
-    <div class="skill-grid" id="grid-analytics-reporting"></div>
-  </section>
-
-  <section class="domain" data-domain="business-operations">
-    <h2>Business Operations</h2>
-    <div class="skill-grid" id="grid-business-operations"></div>
-  </section>
-</main>
-
-<template id="skill-panel-template">
-  <div class="skill-card">
-    <button type="button" class="skill-toggle"></button>
-    <div class="skill-panel" hidden>
-      <label class="brief-label">
-        What do you need?
-        <textarea class="brief-input" rows="3" placeholder="Describe what you need in a sentence or two..."></textarea>
-      </label>
-      <div class="panel-actions">
-        <button type="button" class="run-btn">Run</button>
-        <button type="button" class="clear-btn">Clear</button>
-      </div>
-      <div class="status" hidden></div>
-      <div class="output-box" hidden>
-        <div class="output-text"></div>
-        <div class="draft-warning">Draft only — review before publishing.</div>
+<div class="app-shell">
+  <nav class="topnav">
+    <div class="topnav-inner">
+      <a href="#/" class="logo">Pixel <span>&amp; Co.</span></a>
+      <button type="button" class="hamburger" id="hamburger" aria-label="Toggle navigation">
+        <span></span><span></span><span></span>
+      </button>
+      <div class="nav-links" id="nav-links">
+        <a href="#/" data-route="/">Dashboard</a>
+        <a href="#/skills" data-route="/skills">Skills</a>
+        <a href="#/history" data-route="/history">History</a>
+        <a href="#/settings" data-route="/settings">Settings</a>
       </div>
     </div>
+  </nav>
+
+  <main id="view"></main>
+</div>
+
+<aside class="skill-overlay" id="skill-overlay">
+  <div class="skill-overlay-backdrop" id="skill-overlay-backdrop"></div>
+  <div class="skill-panel" id="skill-panel" role="dialog" aria-modal="true">
+    <button type="button" class="panel-close" id="panel-close" aria-label="Close">&times;</button>
+    <div class="panel-header">
+      <span class="domain-badge" id="panel-domain-badge"></span>
+      <h2 id="panel-skill-name"></h2>
+      <p class="panel-when" id="panel-when"></p>
+    </div>
+    <label class="brief-label">
+      What do you need?
+      <textarea class="brief-input" id="panel-brief" rows="4" placeholder="Describe what you need in a sentence or two..."></textarea>
+    </label>
+    <button type="button" class="run-btn" id="panel-run">Run</button>
+    <div class="loading-state" id="panel-loading" hidden>
+      Running<span class="dots"><span>.</span><span>.</span><span>.</span></span>
+    </div>
+    <div class="output-area" id="panel-output" hidden>
+      <div class="output-toolbar">
+        <button type="button" class="copy-btn" id="panel-copy">Copy</button>
+        <button type="button" class="save-btn" id="panel-save">Save to History</button>
+      </div>
+      <div class="output-text" id="panel-output-text"></div>
+      <div class="draft-warning">Draft only — review before publishing.</div>
+    </div>
   </div>
-</template>
+</aside>
+
+<div class="toast-container" id="toast-container"></div>
 
 <script src="app.js"></script>
 </body>
