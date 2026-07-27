@@ -1,2 +1,4 @@
 [2026-07-21T01:53:51.216Z] [blog-writer] Warning: no stdin data received in 3s, proceeding without it. If piping from a slow command, redirect stdin explicitly: < /dev/null to skip, or wait longer.
 
+[2026-07-27T10:20:19.762Z] [social-post-generator] Warning: no stdin data received in 3s, proceeding without it. If piping from a slow command, redirect stdin explicitly: < /dev/null to skip, or wait longer.
+
