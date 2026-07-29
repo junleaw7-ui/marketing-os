@@ -50,31 +50,6 @@ dashboard's Skills Library page always reflects the current count live
 from the server (`GET /skills`), so it never drifts from what's actually
 on disk.
 
-## Sharing your live demo
-
-The server is designed to run locally, where the `claude` CLI is already
-installed and authenticated. To share a live session (e.g. for a
-supervisor or examiner to try the dashboard remotely) without deploying
-anywhere, use a Cloudflare quick tunnel:
-
-1. Install `cloudflared`:
-   - macOS: `brew install cloudflared`
-   - Windows: `winget install --id Cloudflare.cloudflared`
-   - Linux: see https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/
-2. Start the dashboard locally as usual: `npm start`
-3. In a separate terminal, run:
-   ```
-   cloudflared tunnel --url http://localhost:3000
-   ```
-4. `cloudflared` prints a temporary public URL (`*.trycloudflare.com`)
-   that forwards to your local server. Share that URL for the duration of
-   the demo.
-
-This requires no Cloudflare account, no domain, and no fees. The tunnel
-only stays live while both the local server and the `cloudflared` command
-are running, and the URL changes every time the tunnel is restarted —
-fine for a live demo, not suitable as a permanent link.
-
 ## Limitations
 
 - **English-first.** The prototype is designed for English-language
