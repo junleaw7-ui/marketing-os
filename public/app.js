@@ -338,7 +338,7 @@ async function renderHistory(view) {
     list.innerHTML = filtered.map((h) => `
       <div class="history-item" data-filename="${escapeHtml(h.filename)}">
         <div class="hi-top">
-          <span class="hi-skill">${escapeHtml(toLabel(h.skillName))}<span class="client-badge">${escapeHtml(clientLabel(h.client))}</span></span>
+          <span class="hi-skill">${escapeHtml(toLabel(h.skillName))}<span class="client-badge">${escapeHtml(clientLabel(h.client))}</span><span class="status-badge ${h.status === 'pending' ? 'pending' : 'approved'}">${h.status === 'pending' ? 'Pending Review' : 'Approved'}</span></span>
           <span>
             <button type="button" class="download-btn" data-download="${escapeHtml(h.filename)}">Download .txt</button>
             ${formatTimestamp(h.timestamp)}
@@ -347,6 +347,7 @@ async function renderHistory(view) {
         <div class="hi-preview">${escapeHtml((h.preview || '').slice(0, 100))}</div>
         <div class="hi-full"></div>
         <div class="hi-actions" hidden>
+          ${h.status === 'pending' ? `<button type="button" class="approve-btn" data-filename="${escapeHtml(h.filename)}">Approve</button>` : ''}
           <button type="button" class="finalize-btn" data-filename="${escapeHtml(h.filename)}">Mark as Final</button>
         </div>
         <div class="hi-finalize-form" hidden>
@@ -383,6 +384,24 @@ async function renderHistory(view) {
         }
         el.classList.add('expanded');
         el.querySelector('.hi-actions').hidden = false;
+      });
+    });
+
+    list.querySelectorAll('.approve-btn').forEach((btn) => {
+      btn.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        const filename = btn.getAttribute('data-filename');
+        try {
+          const res = await fetch(`/history/${encodeURIComponent(filename)}/approve`, { method: 'POST' });
+          if (!res.ok) throw new Error('Could not approve this output.');
+          const entry = history.find((h) => h.filename === filename);
+          if (entry) entry.status = 'approved';
+          state.history = null;
+          showToast('Marked as approved.', 'success');
+          renderList();
+        } catch (err) {
+          showToast(err.message || 'Something went wrong.', 'error');
+        }
       });
     });
 

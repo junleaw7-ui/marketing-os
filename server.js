@@ -50,6 +50,30 @@ function resolveClientContext(clientName) {
   return { claudeMdPath, brandMdPath, memoryPath };
 }
 
+function buildOutputFrontmatter({ status, skill, client, timestamp }) {
+  return `---\nstatus: ${status}\nskill: ${skill}\nclient: ${client || 'none'}\ntimestamp: ${timestamp}\n---\n`;
+}
+
+function parseOutputFile(content) {
+  const match = content.match(/^---\n([\s\S]*?)\n---\n?([\s\S]*)$/);
+  if (!match) {
+    return { status: 'approved', skill: null, client: null, timestamp: null, body: content, hasFrontmatter: false };
+  }
+  const fields = {};
+  for (const line of match[1].split('\n')) {
+    const fieldMatch = line.match(/^(\w+):\s*(.*)$/);
+    if (fieldMatch) fields[fieldMatch[1]] = fieldMatch[2];
+  }
+  return {
+    status: fields.status || 'approved',
+    skill: fields.skill || null,
+    client: fields.client && fields.client !== 'none' ? fields.client : null,
+    timestamp: fields.timestamp ? Number(fields.timestamp) : null,
+    body: match[2],
+    hasFrontmatter: true,
+  };
+}
+
 function listClients() {
   if (!fs.existsSync(CLIENTS_DIR)) return [];
   return fs.readdirSync(CLIENTS_DIR).filter((name) => {
@@ -166,9 +190,16 @@ app.post('/run-skill', (req, res) => {
     }
 
     const timestampSlug = Date.now();
-    const filenamePrefix = (typeof clientName === 'string' && clientName.trim().length > 0) ? `${clientName}__` : '';
+    const hasClient = typeof clientName === 'string' && clientName.trim().length > 0;
+    const filenamePrefix = hasClient ? `${clientName}__` : '';
     const outputPath = path.join(OUTPUT_DIR, `${filenamePrefix}${skillName}-${timestampSlug}.md`);
-    fs.writeFileSync(outputPath, stdout);
+    const frontmatter = buildOutputFrontmatter({
+      status: 'pending',
+      skill: skillName,
+      client: hasClient ? clientName : null,
+      timestamp: timestampSlug,
+    });
+    fs.writeFileSync(outputPath, frontmatter + stdout);
 
     logLine('invocations.log', `${new Date().toISOString()} ${skillName} SUCCESS`);
     appendMemory(memoryPath, skillName, 'success');
@@ -202,14 +233,22 @@ app.get('/history', (req, res) => {
     .map((filename) => {
       const match = filename.match(HISTORY_FILENAME_RE);
       if (!match) return null;
-      const [, client, skillName, timestampMs] = match;
-      let preview = '';
+      const [, filenameClient, filenameSkill, filenameTimestamp] = match;
+      let content = '';
       try {
-        preview = fs.readFileSync(path.join(OUTPUT_DIR, filename), 'utf8').slice(0, 150).trim();
+        content = fs.readFileSync(path.join(OUTPUT_DIR, filename), 'utf8');
       } catch (err) {
-        preview = '';
+        return null;
       }
-      return { filename, skillName, client: client || null, timestamp: Number(timestampMs), preview };
+      const parsed = parseOutputFile(content);
+      return {
+        filename,
+        skillName: parsed.skill || filenameSkill,
+        client: parsed.hasFrontmatter ? parsed.client : (filenameClient || null),
+        status: parsed.status,
+        timestamp: parsed.timestamp || Number(filenameTimestamp),
+        preview: parsed.body.slice(0, 150).trim(),
+      };
     })
     .filter(Boolean)
     .sort((a, b) => b.timestamp - a.timestamp);
@@ -230,10 +269,46 @@ app.get('/history/:filename', (req, res) => {
 
   try {
     const content = fs.readFileSync(resolvedPath, 'utf8');
-    res.json({ content });
+    const parsed = parseOutputFile(content);
+    res.json({ content: parsed.body, status: parsed.status, skill: parsed.skill, client: parsed.client });
   } catch (err) {
     res.status(404).json({ error: 'Output file not found.' });
   }
+});
+
+app.post('/history/:filename/approve', (req, res) => {
+  const { filename } = req.params;
+  if (!HISTORY_FILENAME_RE.test(filename)) {
+    return res.status(400).json({ error: 'Invalid filename.' });
+  }
+
+  const resolvedPath = path.join(OUTPUT_DIR, filename);
+  if (path.dirname(resolvedPath) !== OUTPUT_DIR) {
+    return res.status(400).json({ error: 'Invalid filename.' });
+  }
+
+  let content;
+  try {
+    content = fs.readFileSync(resolvedPath, 'utf8');
+  } catch (err) {
+    return res.status(404).json({ error: 'Output file not found.' });
+  }
+
+  const parsed = parseOutputFile(content);
+  if (!parsed.hasFrontmatter) {
+    return res.json({ status: 'approved' });
+  }
+
+  const match = filename.match(HISTORY_FILENAME_RE);
+  const newFrontmatter = buildOutputFrontmatter({
+    status: 'approved',
+    skill: parsed.skill || match[2],
+    client: parsed.client,
+    timestamp: parsed.timestamp || Number(match[3]),
+  });
+  fs.writeFileSync(resolvedPath, newFrontmatter + parsed.body);
+
+  res.json({ status: 'approved' });
 });
 
 app.post('/history/:filename/finalize', (req, res) => {
@@ -254,7 +329,7 @@ app.post('/history/:filename/finalize', (req, res) => {
 
   let originalContent;
   try {
-    originalContent = fs.readFileSync(resolvedPath, 'utf8');
+    originalContent = parseOutputFile(fs.readFileSync(resolvedPath, 'utf8')).body;
   } catch (err) {
     return res.status(404).json({ error: 'Output file not found.' });
   }
