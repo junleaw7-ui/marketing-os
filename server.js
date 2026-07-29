@@ -195,6 +195,41 @@ app.get('/history/:filename', (req, res) => {
   }
 });
 
+app.post('/history/:filename/finalize', (req, res) => {
+  const { filename } = req.params;
+  const { finalText } = req.body || {};
+
+  if (!HISTORY_FILENAME_RE.test(filename)) {
+    return res.status(400).json({ error: 'Invalid filename.' });
+  }
+  if (typeof finalText !== 'string' || finalText.trim().length === 0) {
+    return res.status(400).json({ error: 'Final text is required.' });
+  }
+
+  const resolvedPath = path.join(OUTPUT_DIR, filename);
+  if (path.dirname(resolvedPath) !== OUTPUT_DIR) {
+    return res.status(400).json({ error: 'Invalid filename.' });
+  }
+
+  let originalContent;
+  try {
+    originalContent = fs.readFileSync(resolvedPath, 'utf8');
+  } catch (err) {
+    return res.status(404).json({ error: 'Output file not found.' });
+  }
+
+  const match = filename.match(HISTORY_FILENAME_RE);
+  const skillName = match[2];
+  const timestamp = new Date().toISOString().slice(0, 16).replace('T', ' ');
+
+  fs.appendFileSync(
+    path.join(ROOT, 'MEMORY.md'),
+    `\n## ${timestamp} — ${skillName} (correction)\nOriginal draft (${filename}):\n${originalContent.trim()}\n\nFounder's final version:\n${finalText.trim()}\n`
+  );
+
+  res.json({ ok: true });
+});
+
 app.get('/settings', (req, res) => {
   const claudeMd = fs.readFileSync(path.join(ROOT, 'CLAUDE.md'), 'utf8');
   const brandMd = fs.readFileSync(path.join(ROOT, 'BRAND.md'), 'utf8');

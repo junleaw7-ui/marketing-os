@@ -39,3 +39,43 @@ Run via dashboard. Status: failed.
 
 ## 2026-07-27 10:22 — social-post-generator
 Run via dashboard. Status: success.
+
+## 2026-07-29 09:41 — 1785147745888 (correction)
+Original draft (social-post-generator-1785147745888.md):
+Following the skill process: BRAND.md and MEMORY.md tail are both provided in the prompt. The most recent LinkedIn post (2026-07-05) used an SEO audit angle with a "fixable issues" hook — I'll take a different angle here, focused on clarity and confidence rather than problem-diagnosis.
+
+---
+
+```
+Platform: LinkedIn
+
+Caption:
+Most SME owners we speak to are doing something with their marketing —
+posting, running ads, maybe sending emails. But they're not sure what's
+actually working. And that uncertainty makes it hard to know where to
+spend the next ringgit.
+
+That's what the audit is for.
+
+We're now offering a free 30-minute marketing audit for Malaysian SME
+owners. We look at what you're currently doing across your channels and
+give you a straight read: what's working, what's costing you without
+returning much, and where the clearest opportunities are.
+
+No sales pitch. No obligation. Just an honest look at your marketing
+and a few things you can act on straight away.
+
+If that sounds useful, DM us the word AUDIT and we'll find a time that
+works.
+
+Hashtags: #MalaysianSME #DigitalMarketingKL #MarketingAudit
+
+Note: Draft only — review before publishing.
+```
+
+---
+
+One flag: the brief says "free" — confirm there's no cap on slots or an expiry date before posting, since the skill rules prohibit promising availability not stated in the brief. If there's a limited number of slots, adding "limited slots" would strengthen the CTA and keep it accurate.
+
+Founder's final version:
+This is the founders edited final version for testing.

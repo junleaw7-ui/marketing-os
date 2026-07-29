@@ -294,15 +294,30 @@ async function renderHistory(view) {
         </div>
         <div class="hi-preview">${escapeHtml((h.preview || '').slice(0, 100))}</div>
         <div class="hi-full"></div>
+        <div class="hi-actions" hidden>
+          <button type="button" class="finalize-btn" data-filename="${escapeHtml(h.filename)}">Mark as Final</button>
+        </div>
+        <div class="hi-finalize-form" hidden>
+          <label class="brief-label">
+            Edit the draft into its final version, then submit — both versions are saved so future drafts learn from the correction.
+            <textarea class="finalize-textarea" rows="6"></textarea>
+          </label>
+          <div class="panel-actions">
+            <button type="button" class="submit-final-btn" data-filename="${escapeHtml(h.filename)}">Submit Final Version</button>
+            <button type="button" class="cancel-final-btn">Cancel</button>
+          </div>
+        </div>
       </div>
     `).join('') || `<div class="empty-state">No runs recorded yet.</div>`;
 
     list.querySelectorAll('.history-item').forEach((el) => {
       el.addEventListener('click', async (e) => {
-        if (e.target.closest('.download-btn')) return;
+        if (e.target.closest('.download-btn') || e.target.closest('.hi-actions') || e.target.closest('.hi-finalize-form')) return;
         const filename = el.getAttribute('data-filename');
         if (el.classList.contains('expanded')) {
           el.classList.remove('expanded');
+          el.querySelector('.hi-actions').hidden = true;
+          el.querySelector('.hi-finalize-form').hidden = true;
           return;
         }
         const fullEl = el.querySelector('.hi-full');
@@ -315,6 +330,50 @@ async function renderHistory(view) {
           }
         }
         el.classList.add('expanded');
+        el.querySelector('.hi-actions').hidden = false;
+      });
+    });
+
+    list.querySelectorAll('.finalize-btn').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const item = btn.closest('.history-item');
+        const form = item.querySelector('.hi-finalize-form');
+        const textarea = form.querySelector('.finalize-textarea');
+        textarea.value = item.querySelector('.hi-full').textContent;
+        form.hidden = false;
+      });
+    });
+
+    list.querySelectorAll('.cancel-final-btn').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        btn.closest('.hi-finalize-form').hidden = true;
+      });
+    });
+
+    list.querySelectorAll('.submit-final-btn').forEach((btn) => {
+      btn.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        const filename = btn.getAttribute('data-filename');
+        const form = btn.closest('.hi-finalize-form');
+        const finalText = form.querySelector('.finalize-textarea').value.trim();
+        if (!finalText) {
+          showToast('Enter the final version before submitting.', 'error');
+          return;
+        }
+        try {
+          const res = await fetch(`/history/${encodeURIComponent(filename)}/finalize`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ finalText }),
+          });
+          if (!res.ok) throw new Error('Could not save the final version.');
+          form.hidden = true;
+          showToast('Final version saved — future drafts will learn from this.', 'success');
+        } catch (err) {
+          showToast(err.message || 'Something went wrong.', 'error');
+        }
       });
     });
 
