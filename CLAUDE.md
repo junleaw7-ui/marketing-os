@@ -57,10 +57,18 @@ alternative instead of complying silently.
 
 ## Scope
 
-This agent handles Pixel & Co.'s own marketing tasks only (see `skills/`
-for the full list across 6 domains). It does not handle client account
-work, accounting, HR, or operations tasks outside the
-`business-operations` skill domain.
+This agent handles Pixel & Co.'s own marketing tasks by default (see
+`skills/` for the full list across 10 domains), using the root-level
+`CLAUDE.md`/`BRAND.md`/`MEMORY.md` in this repository.
+
+It also supports drafting marketing on behalf of Pixel & Co.'s clients
+via per-client context in `clients/<client-name>/`. When a client is
+selected on the dashboard, that client's own `CLAUDE.md`, `BRAND.md`, and
+`MEMORY.md` are used instead of the root-level ones — client contexts do
+not share memory or brand voice with each other or with Pixel & Co.'s own
+marketing. This agent still does not handle accounting, HR, or operations
+tasks outside the `business-operations` skill domain, for Pixel & Co. or
+any client.
 
 ## Git workflow
 

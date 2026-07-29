@@ -19,9 +19,46 @@ const state = {
   skills: null,
   history: null,
   settings: null,
+  clients: null,
   activeFilter: 'all',
   searchTerm: '',
 };
+
+function getCurrentClient() {
+  return localStorage.getItem('currentClient') || '';
+}
+
+function setCurrentClient(clientName) {
+  if (clientName) localStorage.setItem('currentClient', clientName);
+  else localStorage.removeItem('currentClient');
+}
+
+function clientLabel(clientName) {
+  return clientName ? toLabel(clientName) : 'Pixel & Co.';
+}
+
+async function loadClients() {
+  if (!state.clients) state.clients = await fetchJson('/clients');
+  return state.clients;
+}
+
+async function initClientSelector() {
+  const select = document.getElementById('client-selector');
+  const clients = await loadClients().catch(() => []);
+  const current = getCurrentClient();
+  for (const clientName of clients) {
+    const option = document.createElement('option');
+    option.value = clientName;
+    option.textContent = toLabel(clientName);
+    if (clientName === current) option.selected = true;
+    select.appendChild(option);
+  }
+  select.addEventListener('change', () => {
+    setCurrentClient(select.value);
+    state.history = null;
+    router();
+  });
+}
 
 function toLabel(skillName) {
   return skillName.split('-').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
@@ -116,6 +153,7 @@ async function router() {
 window.addEventListener('hashchange', router);
 document.addEventListener('DOMContentLoaded', () => {
   router();
+  initClientSelector();
   document.getElementById('hamburger').addEventListener('click', () => {
     document.getElementById('nav-links').classList.toggle('open');
   });
@@ -254,9 +292,12 @@ async function renderSkillsLibrary(view) {
 
 async function renderHistory(view) {
   view.innerHTML = `<div class="empty-state">Loading history...</div>`;
-  const [history, skills] = await Promise.all([loadHistory(), loadSkills().catch(() => [])]);
+  const [history, skills, clients] = await Promise.all([
+    loadHistory(), loadSkills().catch(() => []), loadClients().catch(() => []),
+  ]);
   const domains = Array.from(new Set(skills.map((s) => s.domain)));
   let activeDomain = 'all';
+  let activeClient = 'all';
 
   view.innerHTML = `
     <div class="hero">
@@ -265,8 +306,13 @@ async function renderHistory(view) {
     </div>
     <div class="history-controls">
       <div class="filter-tabs" id="history-filter-tabs">
-        <button type="button" class="filter-tab active" data-filter="all">All</button>
+        <button type="button" class="filter-tab active" data-filter="all">All domains</button>
         ${domains.map((d) => `<button type="button" class="filter-tab" data-filter="${escapeHtml(d)}">${escapeHtml(domainShort(d))}</button>`).join('')}
+      </div>
+      <div class="filter-tabs" id="history-client-tabs">
+        <button type="button" class="filter-tab active" data-client-filter="all">All clients</button>
+        <button type="button" class="filter-tab" data-client-filter="none">Pixel & Co.</button>
+        ${clients.map((c) => `<button type="button" class="filter-tab" data-client-filter="${escapeHtml(c)}">${escapeHtml(toLabel(c))}</button>`).join('')}
       </div>
     </div>
     <div class="history-list" id="history-list"></div>
@@ -278,15 +324,21 @@ async function renderHistory(view) {
   }
 
   function renderList() {
-    const filtered = activeDomain === 'all'
+    let filtered = activeDomain === 'all'
       ? history
       : history.filter((h) => skillDomain(h.skillName) === activeDomain);
+
+    if (activeClient === 'none') {
+      filtered = filtered.filter((h) => !h.client);
+    } else if (activeClient !== 'all') {
+      filtered = filtered.filter((h) => h.client === activeClient);
+    }
 
     const list = document.getElementById('history-list');
     list.innerHTML = filtered.map((h) => `
       <div class="history-item" data-filename="${escapeHtml(h.filename)}">
         <div class="hi-top">
-          <span class="hi-skill">${escapeHtml(toLabel(h.skillName))}</span>
+          <span class="hi-skill">${escapeHtml(toLabel(h.skillName))}<span class="client-badge">${escapeHtml(clientLabel(h.client))}</span></span>
           <span>
             <button type="button" class="download-btn" data-download="${escapeHtml(h.filename)}">Download .txt</button>
             ${formatTimestamp(h.timestamp)}
@@ -406,6 +458,15 @@ async function renderHistory(view) {
     renderList();
   });
 
+  document.getElementById('history-client-tabs').addEventListener('click', (e) => {
+    const btn = e.target.closest('.filter-tab');
+    if (!btn) return;
+    activeClient = btn.getAttribute('data-client-filter');
+    document.querySelectorAll('#history-client-tabs .filter-tab').forEach((b) => b.classList.remove('active'));
+    btn.classList.add('active');
+    renderList();
+  });
+
   renderList();
 }
 
@@ -464,6 +525,7 @@ async function openSkillPanel(skillName) {
   document.getElementById('panel-domain-badge').textContent = domainShort(skill.domain);
   document.getElementById('panel-skill-name').textContent = toLabel(skill.skillName);
   document.getElementById('panel-when').textContent = skill.whenToUse || skill.description || '';
+  document.getElementById('panel-client').textContent = `Drafting for: ${clientLabel(getCurrentClient())}`;
   document.getElementById('panel-brief').value = '';
   document.getElementById('panel-loading').hidden = true;
   document.getElementById('panel-output').hidden = true;
@@ -513,7 +575,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const response = await fetch('/run-skill', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ skillName: activeSkill.skillName, brief }),
+        body: JSON.stringify({ skillName: activeSkill.skillName, brief, clientName: getCurrentClient() }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Something went wrong.');

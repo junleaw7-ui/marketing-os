@@ -403,7 +403,8 @@ a { color: inherit; text-decoration: none; }
 }
 
 .panel-header h2 { margin: 4px 0 6px; font-size: 1.3rem; }
-.panel-when { color: var(--text-secondary); font-size: 0.85rem; margin: 0 0 20px; }
+.panel-when { color: var(--text-secondary); font-size: 0.85rem; margin: 0 0 8px; }
+.panel-client { color: var(--accent); font-size: 0.8rem; font-weight: 600; margin: 0 0 20px; }
 
 .brief-label {
   display: block;

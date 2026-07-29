@@ -30,7 +30,34 @@ function buildSkillIndex() {
 
 const SKILL_INDEX = buildSkillIndex();
 const OUTPUT_DIR = path.join(ROOT, 'memory', 'obsidian-vault', 'output');
-const HISTORY_FILENAME_RE = /^([a-z0-9-]+)-(\d+)\.md$/;
+const CLIENTS_DIR = path.join(ROOT, 'clients');
+const HISTORY_FILENAME_RE = /^(?:([a-z0-9-]+)__)?([a-z0-9-]+)-(\d+)\.md$/;
+const CLIENT_NAME_RE = /^[a-z0-9-]+$/;
+
+function resolveClientContext(clientName) {
+  if (!CLIENT_NAME_RE.test(clientName)) return null;
+  const clientDir = path.join(CLIENTS_DIR, clientName);
+  const claudeMdPath = path.join(clientDir, 'CLAUDE.md');
+  const brandMdPath = path.join(clientDir, 'BRAND.md');
+  if (path.dirname(claudeMdPath) !== clientDir) return null;
+  if (!fs.existsSync(claudeMdPath) || !fs.existsSync(brandMdPath)) return null;
+
+  const memoryPath = path.join(clientDir, 'MEMORY.md');
+  if (!fs.existsSync(memoryPath)) {
+    fs.writeFileSync(memoryPath, `# ${clientName} — Memory Log\n\nAppend-only. One entry per skill run, newest at the bottom.\n`);
+  }
+
+  return { claudeMdPath, brandMdPath, memoryPath };
+}
+
+function listClients() {
+  if (!fs.existsSync(CLIENTS_DIR)) return [];
+  return fs.readdirSync(CLIENTS_DIR).filter((name) => {
+    if (!CLIENT_NAME_RE.test(name)) return false;
+    const clientDir = path.join(CLIENTS_DIR, name);
+    return fs.existsSync(path.join(clientDir, 'CLAUDE.md')) && fs.existsSync(path.join(clientDir, 'BRAND.md'));
+  });
+}
 
 function parseSkillMd(content) {
   const frontmatterMatch = content.match(/^---\n([\s\S]*?)\n---/);
@@ -54,10 +81,10 @@ function logLine(file, line) {
   fs.appendFileSync(path.join(ROOT, 'logs', file), line + '\n');
 }
 
-function appendMemory(skillName, status) {
+function appendMemory(memoryPath, skillName, status) {
   const timestamp = new Date().toISOString().slice(0, 16).replace('T', ' ');
   fs.appendFileSync(
-    path.join(ROOT, 'MEMORY.md'),
+    memoryPath,
     `\n## ${timestamp} — ${skillName}\nRun via dashboard. Status: ${status}.\n`
   );
 }
@@ -66,8 +93,8 @@ function isValidSkillName(name) {
   return typeof name === 'string' && /^[a-z0-9-]+$/.test(name) && Object.prototype.hasOwnProperty.call(SKILL_INDEX, name);
 }
 
-function getMemoryTail(maxEntries) {
-  const fullMemory = fs.readFileSync(path.join(ROOT, 'MEMORY.md'), 'utf8');
+function getMemoryTail(memoryPath, maxEntries) {
+  const fullMemory = fs.readFileSync(memoryPath, 'utf8');
   const blocks = fullMemory.split(/(?=^## )/m);
   const header = blocks[0].trimEnd();
   const entries = blocks.slice(1);
@@ -77,7 +104,7 @@ function getMemoryTail(maxEntries) {
 
 app.post('/run-skill', (req, res) => {
   const startedAt = Date.now();
-  const { skillName, brief } = req.body || {};
+  const { skillName, brief, clientName } = req.body || {};
 
   if (!isValidSkillName(skillName)) {
     return res.status(400).json({ error: 'Unknown or invalid skill name.' });
@@ -86,10 +113,22 @@ app.post('/run-skill', (req, res) => {
     return res.status(400).json({ error: 'Brief is required.' });
   }
 
-  const claudeMd = fs.readFileSync(path.join(ROOT, 'CLAUDE.md'), 'utf8')
+  let claudeMdPath = path.join(ROOT, 'CLAUDE.md');
+  let brandMdPath = path.join(ROOT, 'BRAND.md');
+  let memoryPath = path.join(ROOT, 'MEMORY.md');
+
+  if (typeof clientName === 'string' && clientName.trim().length > 0) {
+    const clientContext = resolveClientContext(clientName);
+    if (!clientContext) {
+      return res.status(400).json({ error: 'Unknown client.' });
+    }
+    ({ claudeMdPath, brandMdPath, memoryPath } = clientContext);
+  }
+
+  const claudeMd = fs.readFileSync(claudeMdPath, 'utf8')
     .split('## Git workflow')[0].trimEnd();
-  const brandMd = fs.readFileSync(path.join(ROOT, 'BRAND.md'), 'utf8');
-  const memoryTail = getMemoryTail(15);
+  const brandMd = fs.readFileSync(brandMdPath, 'utf8');
+  const memoryTail = getMemoryTail(memoryPath, 15);
   const activeTodos = fs.readFileSync(path.join(ROOT, 'memory', 'active-todos.md'), 'utf8');
   const skillMd = fs.readFileSync(SKILL_INDEX[skillName].path, 'utf8');
   const prompt = [
@@ -120,24 +159,26 @@ app.post('/run-skill', (req, res) => {
     if (err) {
       logLine('invocations.log', `${new Date().toISOString()} ${skillName} FAIL`);
       logLine('errors.log', `[${new Date().toISOString()}] [${skillName}] ${stderr || err.message}`);
-      appendMemory(skillName, 'failed');
+      appendMemory(memoryPath, skillName, 'failed');
       return res.status(500).json({
         error: 'The skill could not be completed. Please try again.',
       });
     }
 
     const timestampSlug = Date.now();
-    const outputPath = path.join(
-      ROOT, 'memory', 'obsidian-vault', 'output',
-      `${skillName}-${timestampSlug}.md`
-    );
+    const filenamePrefix = (typeof clientName === 'string' && clientName.trim().length > 0) ? `${clientName}__` : '';
+    const outputPath = path.join(OUTPUT_DIR, `${filenamePrefix}${skillName}-${timestampSlug}.md`);
     fs.writeFileSync(outputPath, stdout);
 
     logLine('invocations.log', `${new Date().toISOString()} ${skillName} SUCCESS`);
-    appendMemory(skillName, 'success');
+    appendMemory(memoryPath, skillName, 'success');
 
     res.json({ output: stdout });
   });
+});
+
+app.get('/clients', (req, res) => {
+  res.json(listClients());
 });
 
 app.get('/skills', (req, res) => {
@@ -161,14 +202,14 @@ app.get('/history', (req, res) => {
     .map((filename) => {
       const match = filename.match(HISTORY_FILENAME_RE);
       if (!match) return null;
-      const [, skillName, timestampMs] = match;
+      const [, client, skillName, timestampMs] = match;
       let preview = '';
       try {
         preview = fs.readFileSync(path.join(OUTPUT_DIR, filename), 'utf8').slice(0, 150).trim();
       } catch (err) {
         preview = '';
       }
-      return { filename, skillName, timestamp: Number(timestampMs), preview };
+      return { filename, skillName, client: client || null, timestamp: Number(timestampMs), preview };
     })
     .filter(Boolean)
     .sort((a, b) => b.timestamp - a.timestamp);
@@ -219,11 +260,18 @@ app.post('/history/:filename/finalize', (req, res) => {
   }
 
   const match = filename.match(HISTORY_FILENAME_RE);
+  const client = match[1];
   const skillName = match[2];
   const timestamp = new Date().toISOString().slice(0, 16).replace('T', ' ');
 
+  let memoryPath = path.join(ROOT, 'MEMORY.md');
+  if (client) {
+    const clientContext = resolveClientContext(client);
+    if (clientContext) memoryPath = clientContext.memoryPath;
+  }
+
   fs.appendFileSync(
-    path.join(ROOT, 'MEMORY.md'),
+    memoryPath,
     `\n## ${timestamp} — ${skillName} (correction)\nOriginal draft (${filename}):\n${originalContent.trim()}\n\nFounder's final version:\n${finalText.trim()}\n`
   );
 
@@ -241,7 +289,7 @@ app.get('/settings', (req, res) => {
   const voiceSection = extractSection(brandMd, 'Voice');
   const brandVoiceSummary = voiceSection || 'Not available';
 
-  const memoryTail = getMemoryTail(5);
+  const memoryTail = getMemoryTail(path.join(ROOT, 'MEMORY.md'), 5);
   const memoryBlocks = memoryTail.split(/(?=^## )/m).slice(1);
   const recentMemory = memoryBlocks.map((block) => block.trim().replace(/\n/g, ' ')).filter(Boolean);
 
