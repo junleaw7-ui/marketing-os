@@ -332,10 +332,38 @@ async function renderHome(view) {
   const clientBars = Object.entries(clientCounts).sort((a, b) => b[1] - a[1]);
   const runsSeries = dayBuckets(history, 14);
 
+  const clientsActive = new Set(history.map((h) => h.client).filter(Boolean)).size;
+  const stageBars = Object.keys(DOMAIN_META)
+    .sort((a, b) => DOMAIN_META[a].order - DOMAIN_META[b].order)
+    .map((stage) => [DOMAIN_META[stage].label, history.filter((h) => skillMap[h.skillName] && skillMap[h.skillName].stage === stage).length]);
+
+  const dashboards = [
+    {
+      title: 'Publishing Pipeline', subtitle: 'What is pending vs. approved, right now',
+      stats: [['Pending', String(pending)], ['Approved', String(approved)], ['Total drafted', String(history.length)]],
+      body: `<div class="ac-title">Runs, last 14 days</div><div class="ac-chart">${dcAreaChart(runsSeries)}</div>`,
+    },
+    {
+      title: 'Skill Usage', subtitle: 'Which skills actually get run',
+      stats: [['Total runs', String(history.length)], ['Distinct skills used', String(Object.keys(runCounts).length)], ['Runs today', String(runsToday)]],
+      body: `<div class="ac-title">Top skills</div>${rankedBars(topSkills, 5)}`,
+    },
+    {
+      title: 'Maturity Rollout', subtitle: 'Runs by human-AI maturity tier',
+      stats: [['Fully autonomous', String(tierCounts['fully-autonomous'])], ['Human-assisted', String(tierCounts['human-assisted'])], ['Human-led', String(tierCounts['human-led'])]],
+      body: `<div class="ac-title">Runs by tier</div>${rankedBars(tierBars, 3)}<div class="ac-title" style="margin-top:14px">Runs by pipeline stage</div>${rankedBars(stageBars, 4)}`,
+    },
+    {
+      title: 'Client Activity', subtitle: 'Runs split by client context',
+      stats: [['Clients active', String(clientsActive)], ['Pixel & Co. runs', String(clientCounts[clientLabel('')] || 0)], ['Total runs', String(history.length)]],
+      body: `<div class="ac-title">Runs by client</div>${rankedBars(clientBars, 5)}`,
+    },
+  ];
+
   view.innerHTML = `
     <div class="hero">
       <h1>Marketing Command Center</h1>
-      <p>${skills.length} skills across ${stageCount} pipeline stages. Click a skill, type your brief, get a draft in 30 seconds — every number below is real, pulled from what's actually been run.</p>
+      <p>${skills.length} skills across ${stageCount} pipeline stages. Click a skill, type your brief, get a draft in 30 seconds.</p>
     </div>
 
     <div class="stats-bar">
@@ -348,31 +376,15 @@ async function renderHome(view) {
     <div class="section-title">Quick actions</div>
     <div class="quick-actions">${quickCards}</div>
 
-    <div class="section-title">Real-time analytics</div>
-    <div class="analytics-grid">
-      <div class="analytics-card analytics-wide">
-        <div class="ac-title">Runs, last 14 days</div>
-        <div class="ac-chart">${dcAreaChart(runsSeries)}</div>
-      </div>
-      <div class="analytics-card">
-        <div class="ac-title">Approval funnel</div>
-        <div class="ac-funnel">
-          <div class="funnel-row"><span>Pending review</span><strong>${pending}</strong></div>
-          <div class="funnel-row"><span>Approved</span><strong>${approved}</strong></div>
-          <div class="funnel-row"><span>Total drafted</span><strong>${history.length}</strong></div>
-        </div>
-      </div>
-      <div class="analytics-card">
-        <div class="ac-title">Top skills used</div>
-        ${rankedBars(topSkills, 5)}
-      </div>
-      <div class="analytics-card">
-        <div class="ac-title">Runs by maturity tier</div>
-        ${rankedBars(tierBars, 3)}
-      </div>
-      <div class="analytics-card">
-        <div class="ac-title">Runs by client</div>
-        ${rankedBars(clientBars, 5)}
+    <div class="dashboards-section">
+      <div class="ds-eyebrow">The output layer</div>
+      <div class="ds-title">Command Centers</div>
+      <div class="ds-subtitle">Several real dashboards on the same underlying activity — every number here is pulled live from History, never illustrative.</div>
+      <div class="coverflow" id="coverflow"></div>
+      <div class="coverflow-nav">
+        <button type="button" class="coverflow-arrow" id="cf-prev">&#8249;</button>
+        <div class="coverflow-dots" id="cf-dots"></div>
+        <button type="button" class="coverflow-arrow" id="cf-next">&#8250;</button>
       </div>
     </div>
 
@@ -388,6 +400,73 @@ async function renderHome(view) {
       location.hash = '#/history';
     });
   });
+
+  const track = document.getElementById('coverflow');
+  const dotsEl = document.getElementById('cf-dots');
+  let active = 0;
+
+  function cardHtml(d) {
+    return `
+      <div class="dashboard-card">
+        <div class="dc-header">
+          <div>
+            <div class="dc-title">${escapeHtml(d.title)}</div>
+            <div class="dc-subtitle">${escapeHtml(d.subtitle)}</div>
+          </div>
+        </div>
+        <div class="dc-stats">
+          ${d.stats.map(([label, value]) => `
+            <div class="dc-stat">
+              <div class="dc-stat-value">${escapeHtml(value)}</div>
+              <div class="dc-stat-label">${escapeHtml(label)}</div>
+            </div>
+          `).join('')}
+        </div>
+        <div class="dc-body">${d.body}</div>
+      </div>
+    `;
+  }
+
+  function renderCoverflow() {
+    track.innerHTML = dashboards.map((d, i) => {
+      const offset = i - active;
+      let cls = 'is-hidden';
+      let transform = 'translateX(0) scale(0.65)';
+      if (offset === 0) { cls = 'is-active'; transform = 'translateX(0) scale(1) rotateY(0deg)'; }
+      else if (offset === -1 || offset === dashboards.length - 1) { cls = 'is-prev'; transform = 'translateX(-58%) scale(0.82) rotateY(28deg)'; }
+      else if (offset === 1 || offset === -(dashboards.length - 1)) { cls = 'is-next'; transform = 'translateX(58%) scale(0.82) rotateY(-28deg)'; }
+      else { cls = 'is-far'; transform = `translateX(${offset > 0 ? '90%' : '-90%'}) scale(0.6)`; }
+      return `<div class="coverflow-card ${cls}" data-index="${i}" style="transform:${transform}">${cardHtml(d)}</div>`;
+    }).join('');
+
+    dotsEl.innerHTML = dashboards.map((_, i) => `<span class="${i === active ? 'active' : ''}" data-index="${i}"></span>`).join('');
+
+    track.querySelectorAll('.coverflow-card').forEach((el) => {
+      el.addEventListener('click', () => {
+        const idx = Number(el.getAttribute('data-index'));
+        if (idx === active) return;
+        active = idx;
+        renderCoverflow();
+      });
+    });
+    dotsEl.querySelectorAll('span').forEach((el) => {
+      el.addEventListener('click', () => {
+        active = Number(el.getAttribute('data-index'));
+        renderCoverflow();
+      });
+    });
+  }
+
+  document.getElementById('cf-prev').addEventListener('click', () => {
+    active = (active - 1 + dashboards.length) % dashboards.length;
+    renderCoverflow();
+  });
+  document.getElementById('cf-next').addEventListener('click', () => {
+    active = (active + 1) % dashboards.length;
+    renderCoverflow();
+  });
+
+  renderCoverflow();
 }
 
 /* ---------- Map ---------- */
@@ -415,15 +494,18 @@ async function renderMap(view) {
   // so dense stages (e.g. Generate's 14 skills) spread out instead of
   // stacking on the same ring. Angular width scales with node count so a
   // 1-skill stage and a 14-skill stage both stay legible.
-  // Fixed angle bands (in the upper hemisphere only, 10deg-170deg) so
+  // Fixed angle bands (in the upper hemisphere only, 8deg-172deg) so
   // branches never wrap below the hub or collide with each other. Ordered
-  // left-to-right to match pipeline order (Foundation -> Orchestrate),
-  // sized roughly by how many skills each stage holds.
+  // left-to-right to match pipeline order (Foundation -> Orchestrate).
+  // Foundation and Orchestrate sit near the outer edges; Generate (the
+  // biggest stage by far) gets both the widest angular band and its own
+  // larger base radius / radius step so its 14 skills have real breathing
+  // room instead of bunching up near the hub.
   const BRANCH_DIR = {
-    foundation: { center: 161, spread: 18 },
-    capture: { center: 131, spread: 41 },
-    generate: { center: 76, spread: 69 },
-    orchestrate: { center: 26, spread: 32 },
+    foundation: { center: 170, spread: 8, baseRadius: 30, radiusStep: 10 },
+    capture: { center: 138, spread: 34, baseRadius: 26, radiusStep: 8 },
+    generate: { center: 76, spread: 82, baseRadius: 36, radiusStep: 4.6 },
+    orchestrate: { center: 18, spread: 22, baseRadius: 28, radiusStep: 12 },
   };
 
   const HUB = { x: 50, y: 92 };
@@ -432,8 +514,8 @@ async function renderMap(view) {
     const nodeCount = stageSkills.length || 1;
     const baseAngle = BRANCH_DIR[stage].center;
     const angularSpread = BRANCH_DIR[stage].spread;
-    const baseRadius = 30;
-    const radiusStep = 46 / Math.max(nodeCount, 5);
+    const baseRadius = BRANCH_DIR[stage].baseRadius;
+    const radiusStep = BRANCH_DIR[stage].radiusStep;
 
     const positions = stageSkills.map((s, j) => {
       const t = nodeCount === 1 ? 0 : (j / (nodeCount - 1)) - 0.5;

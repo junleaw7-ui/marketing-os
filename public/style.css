@@ -277,24 +277,6 @@ a { color: inherit; text-decoration: none; }
 
 /* ---------- Real-time analytics (Home) ---------- */
 
-.analytics-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 16px;
-}
-.analytics-wide { grid-column: span 3; }
-@media (max-width: 900px) {
-  .analytics-grid { grid-template-columns: 1fr; }
-  .analytics-wide { grid-column: span 1; }
-}
-
-.analytics-card {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  padding: 18px 20px;
-  box-shadow: var(--shadow);
-}
 .ac-title {
   font-size: 0.82rem;
   font-weight: 700;
@@ -302,18 +284,6 @@ a { color: inherit; text-decoration: none; }
   margin-bottom: 12px;
 }
 .ac-chart svg { width: 100%; height: 90px; display: block; }
-
-.ac-funnel { display: flex; flex-direction: column; gap: 10px; }
-.funnel-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  font-size: 0.85rem;
-  color: var(--text-secondary);
-  border-bottom: 1px solid var(--border);
-  padding-bottom: 8px;
-}
-.funnel-row strong { color: var(--text-primary); font-size: 1.1rem; }
 
 .rank-row {
   display: grid;
@@ -327,6 +297,103 @@ a { color: inherit; text-decoration: none; }
 .rank-track { background: var(--accent-soft); border-radius: 999px; height: 6px; overflow: hidden; }
 .rank-fill { background: var(--accent); height: 100%; border-radius: 999px; }
 .rank-value { color: var(--text-secondary); font-weight: 700; text-align: right; min-width: 18px; }
+
+/* ---------- Command Centers (real-data dashboard carousel) ---------- */
+
+.dashboards-section {
+  margin: 48px 0 24px;
+  padding: 32px clamp(12px, 3vw, 32px) 8px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 22px;
+}
+.ds-eyebrow {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+  text-align: center;
+  margin-bottom: 6px;
+}
+.ds-title {
+  font-family: var(--serif);
+  font-size: 1.6rem;
+  text-align: center;
+  margin: 0 0 8px;
+}
+.ds-subtitle {
+  text-align: center;
+  color: var(--text-secondary);
+  font-size: 0.86rem;
+  max-width: 560px;
+  margin: 0 auto 12px;
+}
+
+.coverflow {
+  position: relative;
+  height: 400px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  perspective: 1400px;
+}
+.coverflow-card {
+  position: absolute;
+  width: min(460px, 84vw);
+  transition: transform 400ms ease, opacity 400ms ease, filter 400ms ease;
+  cursor: pointer;
+}
+.coverflow-card.is-active { z-index: 5; filter: none; opacity: 1; cursor: default; }
+.coverflow-card.is-prev, .coverflow-card.is-next { z-index: 4; filter: brightness(0.6); opacity: 0.75; }
+.coverflow-card.is-far { z-index: 3; filter: brightness(0.4); opacity: 0.35; }
+.coverflow-card.is-hidden { opacity: 0; pointer-events: none; }
+
+.dashboard-card {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 20px;
+  box-shadow: var(--shadow-lift);
+}
+.coverflow-card.is-active .dashboard-card { border-color: var(--accent); }
+
+.dc-header { margin-bottom: 14px; }
+.dc-title { font-family: var(--serif); font-size: 1.1rem; }
+.dc-subtitle { font-size: 0.76rem; color: var(--text-secondary); margin-top: 2px; }
+
+.dc-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.dc-stat { background: var(--background); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
+.dc-stat-value { font-size: 1.1rem; font-weight: 800; color: var(--accent); }
+.dc-stat-label { font-size: 0.62rem; color: var(--text-secondary); margin-top: 2px; }
+
+.dc-body { border-top: 1px solid var(--border); padding-top: 14px; }
+
+.coverflow-nav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  padding-bottom: 24px;
+}
+.coverflow-arrow {
+  background: none;
+  border: none;
+  color: var(--text-secondary);
+  cursor: pointer;
+  font-size: 1.3rem;
+  padding: 6px 12px;
+  line-height: 1;
+}
+.coverflow-arrow:hover { color: var(--text-primary); }
+.coverflow-dots { display: flex; gap: 6px; }
+.coverflow-dots span { width: 6px; height: 6px; border-radius: 50%; background: var(--border); cursor: pointer; }
+.coverflow-dots span.active { background: var(--accent); }
 
 /* ---------- Filter tabs (History page) ---------- */
 
