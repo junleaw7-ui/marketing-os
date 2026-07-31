@@ -13,10 +13,11 @@ single thing it produces is a **draft** for you to look over first.
 
 ## Picking a skill and what to have ready
 
-Go to the **Skills** page to browse everything the assistant can do —
-social posts, emails, ad copy, reports, and more, grouped into
-categories. Use the search bar or the category buttons at the top to
-find what you need faster.
+Start on the **Dashboard** page — it has quick-launch buttons for the
+skills you'll use most, plus a search bar at the very top of the page
+that finds any skill by name from anywhere in the app. You can also
+browse everything visually on the **Map** or **Chart** pages (see
+below).
 
 Click on a skill and a panel slides in from the side. Before you click
 Run, it helps to have on hand:
@@ -73,11 +74,12 @@ before.
 Two extra pages help you see everything the assistant can do, not just
 one skill at a time:
 
-- **Map** shows every skill as a flow from left to right — Foundation,
-  then Capture, then Generate, then Orchestrate. Think of it as: first
-  we establish the brand basics, then we gather insight, then we produce
-  the actual content, then we get it out the door. Lines between skills
-  show which one builds on another.
+- **Map** shows every skill radiating out from the brand core in four
+  branches — Foundation, Capture, Generate, Orchestrate. Think of it as:
+  first we establish the brand basics, then we gather insight, then we
+  produce the actual content, then we get it out the door. Hover a node
+  to see its name; the search bar in the top nav dims everything except
+  matches.
 - **Chart** groups the same skills by how much of the work is done by AI
   versus a person: **Human-led** (you drive it, the assistant just
   drafts supporting text), **Human-assisted** (the assistant drafts, you
@@ -86,15 +88,16 @@ one skill at a time:
   publishing, same as everything else in this system).
 
 Click any skill on either page to open it and run it, exactly like
-clicking it on the Skills page.
+clicking it on the Dashboard.
 
-## Dashboards page
+## Real-time analytics on the Dashboard
 
-The **Dashboards** page is a preview of what your output might look like
-once a workflow is actually running — sample layouts, not real numbers,
-clearly labelled as such. One card (Publishing Pipeline) does show real,
-live numbers pulled from your actual History once you've run some
-skills.
+Below the quick actions, the Dashboard shows real usage analytics,
+computed live from your actual History — never sample or invented
+numbers: runs over the last 14 days, the approval funnel (pending vs.
+approved), your most-used skills, a breakdown of runs by maturity tier,
+and a breakdown by client. Everything reads zero until you've actually
+run some skills.
 
 ## Finding past drafts again
 

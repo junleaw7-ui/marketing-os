@@ -18,11 +18,13 @@ non-technical web dashboard.
   posts anything on its own
 - Persistent memory (`MEMORY.md` + an Obsidian vault) so context carries
   across sessions
-- A dashboard (Dashboard / Skills / **Map** / **Chart** / **Dashboards** /
-  History / Settings) that lets a non-technical founder run any skill,
-  see the whole skill set as a visual map or a tier-by-stage chart, and
-  preview what the output layer looks like once it's running — all
-  without touching a terminal
+- A dashboard (Dashboard / **Map** / **Chart** / History / Settings) that
+  lets a non-technical founder run any skill, see the whole skill set as
+  a visual map or a tier-by-stage chart, and read real usage analytics
+  (runs over time, approval funnel, top skills, tier and client
+  breakdowns) computed live from actual History data — all without
+  touching a terminal. A persistent search bar in the nav filters the
+  Map and Chart views instantly by skill name.
 
 ## Local setup
 

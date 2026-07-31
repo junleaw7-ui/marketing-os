@@ -15,21 +15,23 @@
   <nav class="topnav">
     <div class="topnav-inner">
       <a href="#/" class="logo">Pixel <span>&amp; Co.</span></a>
+      <div class="nav-search">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <input type="text" id="global-search" placeholder="Search skills..." autocomplete="off">
+      </div>
       <button type="button" class="hamburger" id="hamburger" aria-label="Toggle navigation">
         <span></span><span></span><span></span>
       </button>
       <div class="nav-links" id="nav-links">
         <a href="#/" data-route="/">Dashboard</a>
-        <a href="#/skills" data-route="/skills">Skills</a>
         <a href="#/map" data-route="/map">Map</a>
         <a href="#/chart" data-route="/chart">Chart</a>
-        <a href="#/dashboards" data-route="/dashboards">Dashboards</a>
         <a href="#/history" data-route="/history">History</a>
         <a href="#/settings" data-route="/settings">Settings</a>
-        <select class="client-selector" id="client-selector">
-          <option value="">No client (Pixel & Co. default)</option>
-        </select>
       </div>
+      <select class="client-selector" id="client-selector">
+        <option value="">No client (Pixel & Co. default)</option>
+      </select>
     </div>
   </nav>
 
