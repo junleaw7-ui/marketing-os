@@ -58,8 +58,13 @@ alternative instead of complying silently.
 ## Scope
 
 This agent handles Pixel & Co.'s own marketing tasks by default (see
-`skills/` for the full list across 10 domains), using the root-level
-`CLAUDE.md`/`BRAND.md`/`MEMORY.md` in this repository.
+`skills/` for the full list — 23 skills across 4 pipeline stages:
+Foundation, Capture, Generate, Orchestrate), using the root-level
+`CLAUDE.md`/`BRAND.md`/`MEMORY.md` in this repository. Each skill also
+carries a maturity tier — Human-led, Human-assisted, or Fully
+autonomous — describing how much of the work the AI does versus a
+person, not how much review it gets: every output is always a draft
+regardless of tier.
 
 It also supports drafting marketing on behalf of Pixel & Co.'s clients
 via per-client context in `clients/<client-name>/`. When a client is

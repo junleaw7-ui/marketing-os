@@ -86,13 +86,24 @@ function listClients() {
 function parseSkillMd(content) {
   const frontmatterMatch = content.match(/^---\n([\s\S]*?)\n---/);
   let description = '';
+  let tier = null;
+  let buildsOn = null;
+  let replaces = '';
   if (frontmatterMatch) {
     const descMatch = frontmatterMatch[1].match(/description:\s*(.+)/);
     if (descMatch) description = descMatch[1].trim();
+    const tierMatch = frontmatterMatch[1].match(/tier:\s*(.+)/);
+    if (tierMatch) tier = tierMatch[1].trim();
+    const buildsOnMatch = frontmatterMatch[1].match(/buildsOn:\s*(.+)/);
+    if (buildsOnMatch && buildsOnMatch[1].trim() !== 'none') buildsOn = buildsOnMatch[1].trim();
+    const replacesMatch = frontmatterMatch[1].match(/replaces:\s*(.+)/);
+    if (replacesMatch) replaces = replacesMatch[1].trim();
   }
   const whenMatch = content.match(/## When to use this skill\n+([\s\S]*?)\n##/);
   const whenToUse = whenMatch ? whenMatch[1].trim().replace(/\s+/g, ' ') : '';
-  return { description, whenToUse };
+  const ladderMatch = content.match(/## Maturity ladder\n+([\s\S]*?)\n##/);
+  const ladder = ladderMatch ? ladderMatch[1].trim() : '';
+  return { description, whenToUse, tier, buildsOn, replaces, ladder };
 }
 
 function extractSection(content, heading) {
@@ -215,8 +226,8 @@ app.get('/clients', (req, res) => {
 app.get('/skills', (req, res) => {
   const skills = Object.entries(SKILL_INDEX).map(([skillName, { path: skillPath, domain }]) => {
     const content = fs.readFileSync(skillPath, 'utf8');
-    const { description, whenToUse } = parseSkillMd(content);
-    return { skillName, domain, description, whenToUse };
+    const { description, whenToUse, tier, buildsOn, replaces, ladder } = parseSkillMd(content);
+    return { skillName, domain, stage: domain, description, whenToUse, tier, buildsOn, replaces, ladder };
   });
   res.json(skills);
 });

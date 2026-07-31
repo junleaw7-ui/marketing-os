@@ -82,3 +82,82 @@ This is the founders edited final version for testing.
 
 ## 2026-07-29 09:52 — social-post-generator
 Run via dashboard. Status: success.
+
+## 2026-07-30 17:33 — social-post-generator (correction)
+Original draft (social-post-generator-1785318765081.md):
+Checking recent posts from the memory tail to avoid repeating angles — recent LinkedIn content covered an SEO audit ("fixable issues") and a free marketing audit ("what's actually working"). I'll take a different angle here focused on consistency and planning for this content calendar service.
+
+---
+
+```
+Platform: LinkedIn
+
+Caption:
+Most SME owners we work with don't struggle to come up with content
+ideas. They struggle to stay consistent — posting whenever there's
+a spare 20 minutes, then going quiet for two weeks because client work
+takes over.
+
+That's not a discipline problem. It's a systems problem.
+
+We've put together an Instagram content calendar service for Malaysian
+SME owners who want to show up consistently without spending hours every
+week figuring out what to post. We plan your content one month at a
+time — what to post, when to post it, and why — so your Instagram
+actually works while you run your business.
+
+Interested? DM us or drop a comment and we'll share more about how it
+works.
+
+Hashtags: #MalaysianSME #InstagramMarketing #DigitalMarketingKL
+
+Note: Draft only — review before publishing.
+```
+
+---
+
+One thing to flag: the brief doesn't mention pricing, turnaround time, or what's included in the service. The draft keeps it deliberately open (no package promises, no deliverable claims) — if you want to drive stronger intent, adding one concrete detail (e.g. "30 days of planned posts" or "one kickoff call included") would sharpen the CTA without overcommitting.
+
+Draft only — review before publishing.
+
+Founder's final version:
+Checking recent posts from the memory tail to avoid repeating angles — recent LinkedIn content covered an SEO audit ("fixable issues") and a free marketing audit ("what's actually working"). I'll take a different angle here focused on consistency and planning for this content calendar service.
+
+---
+
+```
+Platform: LinkedIn
+
+Caption:
+Most SME owners we work with don't struggle to come up with content
+ideas. They struggle to stay consistent — posting whenever there's
+a spare 20 minutes, then going quiet for two weeks because client work
+takes over.
+
+That's not a discipline problem. It's a systems problem.
+
+We've put together an Instagram content calendar service for Malaysian
+SME owners who want to show up consistently without spending hours every
+week figuring out what to post. We plan your content one month at a
+time — what to post, when to post it, and why — so your Instagram
+actually works while you run your business.
+
+Interested? DM us or drop a comment and we'll share more about how it
+works.
+
+Hashtags: #MalaysianSME #InstagramMarketing #DigitalMarketingKL
+
+Note: Draft only — review before publishing.
+```
+
+---
+
+One thing to flag: the brief doesn't mention pricing, turnaround time, or what's included in the service. The draft keeps it deliberately open (no package promises, no deliverable claims) — if you want to drive stronger intent, adding one concrete detail (e.g. "30 days of planned posts" or "one kickoff call included") would sharpen the CTA without overcommitting.
+
+Draft only — review before publishing.
+
+## 2026-07-31 09:13 — hook-writing
+Run via dashboard. Status: failed.
+
+## 2026-07-31 09:14 — hook-writing
+Run via dashboard. Status: success.

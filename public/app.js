@@ -1,18 +1,19 @@
 const DOMAIN_META = {
-  'content-creation': { label: 'Content Creation', short: 'Content' },
-  'social-media-management': { label: 'Social Media Management', short: 'Social Media' },
-  'research-intelligence': { label: 'Research & Intelligence', short: 'Research' },
-  'customer-outreach': { label: 'Customer Outreach', short: 'Outreach' },
-  'analytics-reporting': { label: 'Analytics & Reporting', short: 'Analytics' },
-  'business-operations': { label: 'Business Operations', short: 'Operations' },
-  'growth-strategy': { label: 'Growth & Strategy', short: 'Growth' },
-  'client-acquisition': { label: 'Client Acquisition', short: 'Acquisition' },
-  'budget-optimisation': { label: 'Budget & Performance Optimisation', short: 'Budget' },
-  'visual-direction': { label: 'Visual Direction', short: 'Visual' },
+  foundation: { label: 'Foundation', short: 'Foundation', order: 1, subtitle: 'Data + the company brain' },
+  capture: { label: 'Capture', short: 'Capture', order: 2, subtitle: 'Classify, extract, score' },
+  generate: { label: 'Generate', short: 'Generate', order: 3, subtitle: 'Produce work, take action' },
+  orchestrate: { label: 'Orchestrate', short: 'Orchestrate', order: 4, subtitle: 'Agents, monitoring, loops' },
 };
 
+const TIER_META = {
+  'human-led': { label: 'Human-led', short: 'Human-led', desc: 'A person drives it.' },
+  'human-assisted': { label: 'Human-assisted', short: 'Assisted', desc: 'AI drafts, a human approves.' },
+  'fully-autonomous': { label: 'Fully autonomous', short: 'Autonomous', desc: 'AI runs it unattended (still reviewed before publishing, per this system’s draft-only policy).' },
+};
+const TIER_ORDER = ['human-led', 'human-assisted', 'fully-autonomous'];
+
 const QUICK_ACTION_SKILLS = [
-  'social-post-generator', 'email-campaign-writer', 'roi-calculator', 'campaign-report-generator',
+  'hook-writing', 'script-writing', 'performance-mining', 'ad-creative',
 ];
 
 const state = {
@@ -136,6 +137,12 @@ async function router() {
       await renderHome(view);
     } else if (route === '/skills') {
       await renderSkillsLibrary(view);
+    } else if (route === '/map') {
+      await renderMap(view);
+    } else if (route === '/chart') {
+      await renderChart(view);
+    } else if (route === '/dashboards') {
+      await renderDashboards(view);
     } else if (route === '/history') {
       await renderHistory(view);
     } else if (route === '/settings') {
@@ -286,6 +293,217 @@ async function renderSkillsLibrary(view) {
   });
 
   renderGrid();
+}
+
+/* ---------- Map ---------- */
+
+async function renderMap(view) {
+  view.innerHTML = `<div class="empty-state">Loading map...</div>`;
+  const skills = await loadSkills();
+  const stages = Object.keys(DOMAIN_META).sort((a, b) => DOMAIN_META[a].order - DOMAIN_META[b].order);
+
+  const columns = stages.map((stage) => {
+    const stageSkills = skills.filter((s) => s.stage === stage);
+    return `
+      <div class="map-column" data-stage="${escapeHtml(stage)}">
+        <div class="map-column-header">
+          <div class="map-column-title">${escapeHtml(DOMAIN_META[stage].label)}</div>
+          <div class="map-column-subtitle">${escapeHtml(DOMAIN_META[stage].subtitle)}</div>
+        </div>
+        <div class="map-nodes">
+          ${stageSkills.map((s) => `
+            <div class="map-node" data-skill="${escapeHtml(s.skillName)}" data-node-id="${escapeHtml(s.skillName)}">
+              <div class="map-node-dot tier-${escapeHtml(s.tier || 'human-led')}"></div>
+              <div class="map-node-label">${escapeHtml(toLabel(s.skillName))}</div>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  view.innerHTML = `
+    <div class="hero">
+      <h1>Skill Map</h1>
+      <p>${skills.length} skills flowing left to right: Foundation &rarr; Capture &rarr; Generate &rarr; Orchestrate. Lines show which skill each one builds on. Click any node to run it.</p>
+    </div>
+    <div class="map-legend">
+      ${TIER_ORDER.map((t) => `<span class="legend-item"><span class="legend-dot tier-${t}"></span>${escapeHtml(TIER_META[t].label)}</span>`).join('')}
+    </div>
+    <div class="map-wrap">
+      <svg class="map-lines" id="map-lines"></svg>
+      <div class="map-columns">${columns}</div>
+    </div>
+  `;
+
+  view.querySelectorAll('.map-node').forEach((el) => {
+    el.addEventListener('click', () => openSkillPanel(el.getAttribute('data-skill')));
+  });
+
+  function drawLines() {
+    const svg = document.getElementById('map-lines');
+    const wrap = view.querySelector('.map-wrap');
+    const wrapRect = wrap.getBoundingClientRect();
+    svg.setAttribute('width', wrapRect.width);
+    svg.setAttribute('height', wrapRect.height);
+    const lines = [];
+    skills.forEach((s) => {
+      if (!s.buildsOn) return;
+      const fromEl = view.querySelector(`.map-node[data-node-id="${CSS.escape(s.buildsOn)}"]`);
+      const toEl = view.querySelector(`.map-node[data-node-id="${CSS.escape(s.skillName)}"]`);
+      if (!fromEl || !toEl) return;
+      const fromRect = fromEl.getBoundingClientRect();
+      const toRect = toEl.getBoundingClientRect();
+      const x1 = fromRect.right - wrapRect.left;
+      const y1 = fromRect.top + fromRect.height / 2 - wrapRect.top;
+      const x2 = toRect.left - wrapRect.left;
+      const y2 = toRect.top + toRect.height / 2 - wrapRect.top;
+      lines.push(`<path d="M ${x1} ${y1} C ${x1 + 40} ${y1}, ${x2 - 40} ${y2}, ${x2} ${y2}" />`);
+    });
+    svg.innerHTML = lines.join('');
+  }
+
+  requestAnimationFrame(drawLines);
+  window.addEventListener('resize', drawLines, { once: true });
+}
+
+/* ---------- Chart ---------- */
+
+async function renderChart(view) {
+  view.innerHTML = `<div class="empty-state">Loading chart...</div>`;
+  const skills = await loadSkills();
+  const stages = Object.keys(DOMAIN_META).sort((a, b) => DOMAIN_META[a].order - DOMAIN_META[b].order);
+
+  const autonomousCount = skills.filter((s) => s.tier === 'fully-autonomous').length;
+  const assistedCount = skills.filter((s) => s.tier === 'human-assisted').length;
+  const ledCount = skills.filter((s) => s.tier === 'human-led').length;
+  const trackable = autonomousCount + assistedCount;
+
+  const headerRow = stages.map((stage) => `
+    <div class="chart-col-header">
+      <div class="chart-col-num">${DOMAIN_META[stage].order}</div>
+      <div class="chart-col-title">${escapeHtml(DOMAIN_META[stage].label)}</div>
+      <div class="chart-col-subtitle">${escapeHtml(DOMAIN_META[stage].subtitle)}</div>
+    </div>
+  `).join('');
+
+  const rows = TIER_ORDER.map((tier) => {
+    const cells = stages.map((stage) => {
+      const cellSkills = skills.filter((s) => s.stage === stage && s.tier === tier);
+      return `
+        <div class="chart-cell">
+          ${cellSkills.map((s) => `
+            <div class="chart-job-card" data-skill="${escapeHtml(s.skillName)}">
+              <div class="cjc-name">${escapeHtml(toLabel(s.skillName))}</div>
+              <div class="cjc-meta">${DOMAIN_META[stage].order} &middot; ${escapeHtml(DOMAIN_META[stage].label)}</div>
+            </div>
+          `).join('') || '<div class="chart-cell-empty">&mdash;</div>'}
+        </div>
+      `;
+    }).join('');
+    const tierCount = skills.filter((s) => s.tier === tier).length;
+    return `
+      <div class="chart-row">
+        <div class="chart-row-label">
+          <div class="crl-name">${escapeHtml(TIER_META[tier].label)}</div>
+          <div class="crl-desc">${escapeHtml(TIER_META[tier].desc)}</div>
+          <div class="crl-count">${tierCount} job${tierCount === 1 ? '' : 's'}</div>
+        </div>
+        ${cells}
+      </div>
+    `;
+  }).join('');
+
+  view.innerHTML = `
+    <div class="hero">
+      <h1>Marketing &middot; The AI Rollout</h1>
+      <p>${autonomousCount} of ${trackable} jobs run autonomously &middot; ${assistedCount} assisted &middot; ${ledCount} stay human-led.</p>
+    </div>
+    <div class="chart-grid">
+      <div class="chart-row chart-header-row">
+        <div class="chart-row-label chart-row-label-spacer"></div>
+        ${headerRow}
+      </div>
+      ${rows}
+    </div>
+  `;
+
+  view.querySelectorAll('.chart-job-card').forEach((el) => {
+    el.addEventListener('click', () => openSkillPanel(el.getAttribute('data-skill')));
+  });
+}
+
+/* ---------- Dashboards (Command Centers) ---------- */
+
+async function renderDashboards(view) {
+  const mockDashboards = [
+    {
+      title: 'Content Performance',
+      subtitle: 'Every post, every hook, one screen',
+      stats: [
+        ['Posts this month', '12'], ['Avg. engagement', '4.2%'], ['Top format', 'Carousel'], ['Best day', 'Tue'],
+      ],
+      note: 'Fed by performance-mining once real numbers are logged.',
+    },
+    {
+      title: 'Campaign Overview',
+      subtitle: 'Spend, leads, cost per lead — one screen',
+      stats: [
+        ['Spend', 'RM 0'], ['Leads', '0'], ['Cost per lead', 'RM 0'], ['Status', 'Not yet run'],
+      ],
+      note: 'Fed by ad-creative and campaign runs once a campaign is logged.',
+    },
+    {
+      title: 'Publishing Pipeline',
+      subtitle: 'What is pending vs approved right now',
+      stats: [
+        ['Pending review', '&mdash;'], ['Approved', '&mdash;'], ['This week', '&mdash;'], ['Clients active', '&mdash;'],
+      ],
+      note: 'Pulled live from the History page once skills have been run.',
+    },
+  ];
+
+  view.innerHTML = `
+    <div class="hero">
+      <h1>Command Centers</h1>
+      <p>The output layer — an illustrative preview of what each workflow looks like once it's running. <strong>Sample layout only — not real performance data</strong> until skills have actually been run.</p>
+    </div>
+    <div class="dashboards-carousel" id="dashboards-carousel"></div>
+  `;
+
+  const [live, hist] = await Promise.all([loadSkills().catch(() => []), loadHistory().catch(() => [])]);
+  const pending = hist.filter((h) => h.status === 'pending').length;
+  const approved = hist.filter((h) => h.status === 'approved').length;
+  const today = new Date().toDateString();
+  const thisWeek = hist.filter((h) => (Date.now() - h.timestamp) < 7 * 24 * 60 * 60 * 1000).length;
+  const clientsActive = new Set(hist.map((h) => h.client).filter(Boolean)).size;
+
+  if (hist.length > 0) {
+    mockDashboards[2].stats = [
+      ['Pending review', String(pending)], ['Approved', String(approved)],
+      ['This week', String(thisWeek)], ['Clients active', String(clientsActive)],
+    ];
+    mockDashboards[2].note = 'Live from History — reflects actual runs.';
+  }
+
+  const carousel = document.getElementById('dashboards-carousel');
+  carousel.innerHTML = mockDashboards.map((d) => `
+    <div class="dashboard-card">
+      <div class="dc-header">
+        <div class="dc-title">${escapeHtml(d.title)}</div>
+        <div class="dc-subtitle">${escapeHtml(d.subtitle)}</div>
+      </div>
+      <div class="dc-stats">
+        ${d.stats.map(([label, value]) => `
+          <div class="dc-stat">
+            <div class="dc-stat-value">${value}</div>
+            <div class="dc-stat-label">${escapeHtml(label)}</div>
+          </div>
+        `).join('')}
+      </div>
+      <div class="dc-note">${escapeHtml(d.note)}</div>
+    </div>
+  `).join('');
 }
 
 /* ---------- History ---------- */
@@ -545,6 +763,20 @@ async function openSkillPanel(skillName) {
   document.getElementById('panel-skill-name').textContent = toLabel(skill.skillName);
   document.getElementById('panel-when').textContent = skill.whenToUse || skill.description || '';
   document.getElementById('panel-client').textContent = `Drafting for: ${clientLabel(getCurrentClient())}`;
+
+  const ladderEl = document.getElementById('panel-ladder');
+  if (skill.tier || skill.ladder) {
+    const tierInfo = TIER_META[skill.tier] || null;
+    ladderEl.innerHTML = `
+      ${tierInfo ? `<span class="tier-badge tier-${escapeHtml(skill.tier)}">${escapeHtml(tierInfo.label)}</span>` : ''}
+      ${skill.replaces ? `<div class="ladder-replaces"><strong>Replaces:</strong> ${escapeHtml(skill.replaces)}</div>` : ''}
+      ${skill.buildsOn ? `<div class="ladder-buildson"><strong>Builds on:</strong> ${escapeHtml(toLabel(skill.buildsOn))}</div>` : ''}
+    `;
+    ladderEl.hidden = false;
+  } else {
+    ladderEl.hidden = true;
+    ladderEl.innerHTML = '';
+  }
   document.getElementById('panel-brief').value = '';
   document.getElementById('panel-loading').hidden = true;
   document.getElementById('panel-output').hidden = true;

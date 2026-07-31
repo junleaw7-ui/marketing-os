@@ -68,6 +68,34 @@ your own marketing — switching the dropdown switches the context.
 Leaving it on "No client" always drafts for your own marketing, same as
 before.
 
+## Seeing the whole skill set at a glance
+
+Two extra pages help you see everything the assistant can do, not just
+one skill at a time:
+
+- **Map** shows every skill as a flow from left to right — Foundation,
+  then Capture, then Generate, then Orchestrate. Think of it as: first
+  we establish the brand basics, then we gather insight, then we produce
+  the actual content, then we get it out the door. Lines between skills
+  show which one builds on another.
+- **Chart** groups the same skills by how much of the work is done by AI
+  versus a person: **Human-led** (you drive it, the assistant just
+  drafts supporting text), **Human-assisted** (the assistant drafts, you
+  approve), and **Fully autonomous** (the assistant produces a ready
+  draft on its own — though you still always review it before
+  publishing, same as everything else in this system).
+
+Click any skill on either page to open it and run it, exactly like
+clicking it on the Skills page.
+
+## Dashboards page
+
+The **Dashboards** page is a preview of what your output might look like
+once a workflow is actually running — sample layouts, not real numbers,
+clearly labelled as such. One card (Publishing Pipeline) does show real,
+live numbers pulled from your actual History once you've run some
+skills.
+
 ## Finding past drafts again
 
 Every draft you've ever generated lives on the **History** page — most

@@ -9,16 +9,20 @@ non-technical web dashboard.
 
 ## What it does
 
-- 52 marketing skills across 10 domains (content creation, social media
-  management, research & intelligence, customer outreach, analytics &
-  reporting, business operations, growth & strategy, client acquisition,
-  budget & performance optimisation, visual direction)
+- 23 marketing skills organised into a 4-stage pipeline — **Foundation
+  → Capture → Generate → Orchestrate** — each skill tagged with a
+  maturity tier: **Human-led**, **Human-assisted**, or **Fully
+  autonomous** (still always reviewed before publishing, per this
+  system's draft-only policy)
 - Every skill run is a **draft** — the system never publishes, sends, or
   posts anything on its own
 - Persistent memory (`MEMORY.md` + an Obsidian vault) so context carries
   across sessions
-- A dashboard (Dashboard / Skills / History / Settings) that lets a
-  non-technical founder run any skill without touching a terminal
+- A dashboard (Dashboard / Skills / **Map** / **Chart** / **Dashboards** /
+  History / Settings) that lets a non-technical founder run any skill,
+  see the whole skill set as a visual map or a tier-by-stage chart, and
+  preview what the output layer looks like once it's running — all
+  without touching a terminal
 
 ## Local setup
 
@@ -43,12 +47,21 @@ non-technical web dashboard.
 
 ## Skill library
 
-30 original skills plus 22 added in this update, organised into 10
-domains — see `skills/` for the full list (each skill is a `SKILL.md`
-following the [agentskills.io](https://agentskills.io) standard). The
-dashboard's Skills Library page always reflects the current count live
-from the server (`GET /skills`), so it never drifts from what's actually
-on disk.
+23 skills across 4 pipeline stages — see `skills/foundation/`,
+`skills/capture/`, `skills/generate/`, and `skills/orchestrate/` for the
+full list (each skill is a `SKILL.md` following the
+[agentskills.io](https://agentskills.io) standard, extended with `tier`,
+`buildsOn`, and `replaces` frontmatter fields). The dashboard's Skills,
+Map, and Chart pages all read this live from the server (`GET /skills`),
+so none of them drift from what's actually on disk.
+
+Each skill declares a maturity tier:
+
+| Tier | Meaning | Count |
+|---|---|---|
+| Human-led | A person drives it; the skill only drafts supporting text | 4 |
+| Human-assisted | AI drafts, a human approves before it's used | 5 |
+| Fully autonomous | AI produces a ready draft unattended (still reviewed before publishing) | 14 |
 
 ## Limitations
 
