@@ -124,6 +124,10 @@ function appendMemory(memoryPath, skillName, status) {
   );
 }
 
+function runClaude(prompt, callback) {
+  execFile('claude', ['-p', prompt, '--model', SETTINGS.model], { cwd: ROOT, timeout: TIMEOUT_MS }, callback);
+}
+
 function isValidSkillName(name) {
   return typeof name === 'string' && /^[a-z0-9-]+$/.test(name) && Object.prototype.hasOwnProperty.call(SKILL_INDEX, name);
 }
@@ -185,9 +189,7 @@ app.post('/run-skill', (req, res) => {
     `Brief: ${brief}`,
   ].join('\n');
 
-  const args = ['-p', prompt, '--model', SETTINGS.model];
-
-  execFile('claude', args, { cwd: ROOT, timeout: TIMEOUT_MS }, (err, stdout, stderr) => {
+  runClaude(prompt, (err, stdout, stderr) => {
     const durationMs = Date.now() - startedAt;
     logLine('timing.log', `${new Date().toISOString()} ${skillName} ${durationMs}ms`);
 
@@ -287,10 +289,15 @@ app.get('/history/:filename', (req, res) => {
   }
 });
 
-app.post('/history/:filename/approve', (req, res) => {
+app.post('/history/:filename/revise', (req, res) => {
   const { filename } = req.params;
+  const { notes } = req.body || {};
+
   if (!HISTORY_FILENAME_RE.test(filename)) {
     return res.status(400).json({ error: 'Invalid filename.' });
+  }
+  if (typeof notes !== 'string' || notes.trim().length === 0) {
+    return res.status(400).json({ error: 'Describe what you want changed first.' });
   }
 
   const resolvedPath = path.join(OUTPUT_DIR, filename);
@@ -298,33 +305,43 @@ app.post('/history/:filename/approve', (req, res) => {
     return res.status(400).json({ error: 'Invalid filename.' });
   }
 
-  let content;
+  let originalBody;
   try {
-    content = fs.readFileSync(resolvedPath, 'utf8');
+    originalBody = parseOutputFile(fs.readFileSync(resolvedPath, 'utf8')).body;
   } catch (err) {
     return res.status(404).json({ error: 'Output file not found.' });
   }
 
-  const parsed = parseOutputFile(content);
-  if (!parsed.hasFrontmatter) {
-    return res.json({ status: 'approved' });
-  }
+  const prompt = [
+    `You previously drafted the following marketing output:`,
+    ``,
+    `--- ORIGINAL DRAFT ---`,
+    originalBody.trim(),
+    `--- END ORIGINAL DRAFT ---`,
+    ``,
+    `The founder wants these changes made to it:`,
+    notes.trim(),
+    ``,
+    `Rewrite the draft with these changes applied. Keep the same overall`,
+    `format and platform/structure as the original unless the requested`,
+    `changes say otherwise. Do not invent statistics, results, prices, or`,
+    `testimonials that were not in the original draft or in the founder's`,
+    `instructions above. Output ONLY the revised draft text — no preamble,`,
+    `no commentary, no explanation of what changed.`,
+  ].join('\n');
 
-  const match = filename.match(HISTORY_FILENAME_RE);
-  const newFrontmatter = buildOutputFrontmatter({
-    status: 'approved',
-    skill: parsed.skill || match[2],
-    client: parsed.client,
-    timestamp: parsed.timestamp || Number(match[3]),
+  runClaude(prompt, (err, stdout, stderr) => {
+    if (err) {
+      logLine('errors.log', `[${new Date().toISOString()}] [revise:${filename}] ${stderr || err.message}`);
+      return res.status(500).json({ error: 'Could not generate a revision. Please try again.' });
+    }
+    res.json({ revised: stdout });
   });
-  fs.writeFileSync(resolvedPath, newFrontmatter + parsed.body);
-
-  res.json({ status: 'approved' });
 });
 
 app.post('/history/:filename/finalize', (req, res) => {
   const { filename } = req.params;
-  const { finalText } = req.body || {};
+  const { finalText, notes } = req.body || {};
 
   if (!HISTORY_FILENAME_RE.test(filename)) {
     return res.status(400).json({ error: 'Invalid filename.' });
@@ -356,9 +373,13 @@ app.post('/history/:filename/finalize', (req, res) => {
     if (clientContext) memoryPath = clientContext.memoryPath;
   }
 
+  const notesBlock = typeof notes === 'string' && notes.trim()
+    ? `\nFounder asked for:\n${notes.trim()}\n`
+    : '';
+
   fs.appendFileSync(
     memoryPath,
-    `\n## ${timestamp} — ${skillName} (correction)\nOriginal draft (${filename}):\n${originalContent.trim()}\n\nFounder's final version:\n${finalText.trim()}\n`
+    `\n## ${timestamp} — ${skillName} (correction)\nOriginal draft (${filename}):\n${originalContent.trim()}\n${notesBlock}\nFounder's final version:\n${finalText.trim()}\n`
   );
 
   res.json({ ok: true });

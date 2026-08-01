@@ -764,7 +764,7 @@ async function renderHistory(view) {
     list.innerHTML = filtered.map((h) => `
       <div class="history-item" data-filename="${escapeHtml(h.filename)}">
         <div class="hi-top">
-          <span class="hi-skill">${escapeHtml(toLabel(h.skillName))}<span class="status-badge ${h.status === 'pending' ? 'pending' : 'approved'}">${h.status === 'pending' ? 'Pending Review' : 'Approved'}</span></span>
+          <span class="hi-skill">${escapeHtml(toLabel(h.skillName))}</span>
           <span>
             <button type="button" class="download-btn" data-download="${escapeHtml(h.filename)}">Download .txt</button>
             ${formatTimestamp(h.timestamp)}
@@ -773,17 +773,29 @@ async function renderHistory(view) {
         <div class="hi-preview">${escapeHtml((h.preview || '').slice(0, 100))}</div>
         <div class="hi-full"></div>
         <div class="hi-actions" hidden>
-          ${h.status === 'pending' ? `<button type="button" class="approve-btn" data-filename="${escapeHtml(h.filename)}">Approve</button>` : ''}
-          <button type="button" class="finalize-btn" data-filename="${escapeHtml(h.filename)}">Mark as Final</button>
+          <button type="button" class="request-changes-btn" data-filename="${escapeHtml(h.filename)}">Request Changes</button>
         </div>
-        <div class="hi-finalize-form" hidden>
-          <label class="brief-label">
-            Edit the draft into its final version, then submit — both versions are saved so future drafts learn from the correction.
-            <textarea class="finalize-textarea" rows="6"></textarea>
-          </label>
-          <div class="panel-actions">
-            <button type="button" class="submit-final-btn" data-filename="${escapeHtml(h.filename)}">Submit Final Version</button>
-            <button type="button" class="cancel-final-btn">Cancel</button>
+        <div class="hi-revise-form" hidden>
+          <div class="revise-step-notes">
+            <label class="brief-label">
+              What would you like changed? A few words is enough — the AI rewrites the draft and remembers this for next time.
+              <textarea class="revise-notes-textarea" rows="3" placeholder="e.g. shorter, drop the pricing mention, more casual tone"></textarea>
+            </label>
+            <div class="panel-actions">
+              <button type="button" class="generate-revision-btn" data-filename="${escapeHtml(h.filename)}">Generate Revision</button>
+              <button type="button" class="cancel-revise-btn">Cancel</button>
+            </div>
+          </div>
+          <div class="revise-loading" hidden>Generating revision<span class="dots"><span>.</span><span>.</span><span>.</span></span></div>
+          <div class="revise-step-review" hidden>
+            <label class="brief-label">
+              Tweak if needed, then save as final:
+              <textarea class="revise-final-textarea" rows="6"></textarea>
+            </label>
+            <div class="panel-actions">
+              <button type="button" class="save-final-btn" data-filename="${escapeHtml(h.filename)}">Save as Final</button>
+              <button type="button" class="back-to-notes-btn">Back</button>
+            </div>
           </div>
         </div>
       </div>
@@ -791,12 +803,12 @@ async function renderHistory(view) {
 
     list.querySelectorAll('.history-item').forEach((el) => {
       el.addEventListener('click', async (e) => {
-        if (e.target.closest('.download-btn') || e.target.closest('.hi-actions') || e.target.closest('.hi-finalize-form')) return;
+        if (e.target.closest('.download-btn') || e.target.closest('.hi-actions') || e.target.closest('.hi-revise-form')) return;
         const filename = el.getAttribute('data-filename');
         if (el.classList.contains('expanded')) {
           el.classList.remove('expanded');
           el.querySelector('.hi-actions').hidden = true;
-          el.querySelector('.hi-finalize-form').hidden = true;
+          el.querySelector('.hi-revise-form').hidden = true;
           return;
         }
         const fullEl = el.querySelector('.hi-full');
@@ -813,61 +825,85 @@ async function renderHistory(view) {
       });
     });
 
-    list.querySelectorAll('.approve-btn').forEach((btn) => {
+    list.querySelectorAll('.request-changes-btn').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const item = btn.closest('.history-item');
+        const form = item.querySelector('.hi-revise-form');
+        form.querySelector('.revise-step-notes').hidden = false;
+        form.querySelector('.revise-step-review').hidden = true;
+        form.querySelector('.revise-loading').hidden = true;
+        form.hidden = false;
+      });
+    });
+
+    list.querySelectorAll('.cancel-revise-btn').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        btn.closest('.hi-revise-form').hidden = true;
+      });
+    });
+
+    list.querySelectorAll('.back-to-notes-btn').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const form = btn.closest('.hi-revise-form');
+        form.querySelector('.revise-step-review').hidden = true;
+        form.querySelector('.revise-step-notes').hidden = false;
+      });
+    });
+
+    list.querySelectorAll('.generate-revision-btn').forEach((btn) => {
       btn.addEventListener('click', async (e) => {
         e.stopPropagation();
         const filename = btn.getAttribute('data-filename');
+        const form = btn.closest('.hi-revise-form');
+        const notes = form.querySelector('.revise-notes-textarea').value.trim();
+        if (!notes) {
+          showToast('Describe what you want changed first.', 'error');
+          return;
+        }
+        form.querySelector('.revise-step-notes').hidden = true;
+        form.querySelector('.revise-loading').hidden = false;
         try {
-          const res = await fetch(`/history/${encodeURIComponent(filename)}/approve`, { method: 'POST' });
-          if (!res.ok) throw new Error('Could not approve this output.');
-          const entry = history.find((h) => h.filename === filename);
-          if (entry) entry.status = 'approved';
-          state.history = null;
-          showToast('Marked as approved.', 'success');
-          renderList();
+          const res = await fetch(`/history/${encodeURIComponent(filename)}/revise`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ notes }),
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || 'Could not generate a revision.');
+          form.querySelector('.revise-final-textarea').value = data.revised;
+          form.querySelector('.revise-loading').hidden = true;
+          form.querySelector('.revise-step-review').hidden = false;
         } catch (err) {
+          form.querySelector('.revise-loading').hidden = true;
+          form.querySelector('.revise-step-notes').hidden = false;
           showToast(err.message || 'Something went wrong.', 'error');
         }
       });
     });
 
-    list.querySelectorAll('.finalize-btn').forEach((btn) => {
-      btn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        const item = btn.closest('.history-item');
-        const form = item.querySelector('.hi-finalize-form');
-        const textarea = form.querySelector('.finalize-textarea');
-        textarea.value = item.querySelector('.hi-full').textContent;
-        form.hidden = false;
-      });
-    });
-
-    list.querySelectorAll('.cancel-final-btn').forEach((btn) => {
-      btn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        btn.closest('.hi-finalize-form').hidden = true;
-      });
-    });
-
-    list.querySelectorAll('.submit-final-btn').forEach((btn) => {
+    list.querySelectorAll('.save-final-btn').forEach((btn) => {
       btn.addEventListener('click', async (e) => {
         e.stopPropagation();
         const filename = btn.getAttribute('data-filename');
-        const form = btn.closest('.hi-finalize-form');
-        const finalText = form.querySelector('.finalize-textarea').value.trim();
+        const form = btn.closest('.hi-revise-form');
+        const notes = form.querySelector('.revise-notes-textarea').value.trim();
+        const finalText = form.querySelector('.revise-final-textarea').value.trim();
         if (!finalText) {
-          showToast('Enter the final version before submitting.', 'error');
+          showToast('The final version is empty.', 'error');
           return;
         }
         try {
           const res = await fetch(`/history/${encodeURIComponent(filename)}/finalize`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ finalText }),
+            body: JSON.stringify({ finalText, notes }),
           });
           if (!res.ok) throw new Error('Could not save the final version.');
           form.hidden = true;
-          showToast('Final version saved — future drafts will learn from this.', 'success');
+          showToast('Saved — future drafts will apply this.', 'success');
         } catch (err) {
           showToast(err.message || 'Something went wrong.', 'error');
         }

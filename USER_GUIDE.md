@@ -40,24 +40,17 @@ says. Read it over, check it sounds right, fix anything that needs
 fixing, and only then copy it out and actually post or send it yourself.
 The assistant does not do that last step for you.
 
-## Pending Review vs. Approved
+## If a draft isn't quite right
 
-Every draft you generate starts out marked **Pending Review**. This is
-just a simple flag so you (or your team) can tell at a glance which
-drafts have actually been looked over and which haven't yet.
-
-Once you're happy with a draft, click **Approve** on it in the History
-page. It'll switch to showing **Approved**. This doesn't do anything
-automatically — it's just a marker for your own tracking, so nothing
-gets accidentally treated as "done" before someone's actually checked it.
-
-## If you edit a draft before using it
-
-Sometimes you'll tweak a draft before you actually post it — maybe you
-add a detail, or fix the tone. If you do, you can click **Mark as Final**
-on that draft in History, paste in your edited version, and submit it.
-This saves both the original draft and your final version, so future
-drafts can learn from the kind of changes you tend to make.
+If a draft needs changes before you'd actually use it, click **Request
+Changes** on it in the History page. Instead of rewriting the whole
+thing yourself, just tell the assistant what to change — a few words is
+enough, e.g. "shorter, drop the pricing mention, more casual tone." It
+generates a revised draft on the spot. You can tweak that revision
+further in the box before saving, and once you click **Save as Final**,
+both the original draft and what you asked for are saved so future
+drafts actually apply the same preference — you shouldn't have to keep
+asking for the same fix twice.
 
 ## Seeing the whole skill set at a glance
 
