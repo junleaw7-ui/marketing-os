@@ -1054,15 +1054,22 @@ function closeSkillPanel() {
   activeSkill = null;
 }
 
-async function typewrite(el, text) {
+async function typewrite(el, text, myToken, isCurrentToken) {
   el.textContent = '';
   const chunkSize = 3;
   for (let i = 0; i < text.length; i += chunkSize) {
+    if (!isCurrentToken(myToken)) return; // a newer run superseded this one — stop writing
     el.textContent += text.slice(i, i + chunkSize);
     // eslint-disable-next-line no-await-in-loop
     await new Promise((resolve) => setTimeout(resolve, 20));
   }
 }
+
+// Guards against a slow/late response from a previous run overwriting the
+// panel after the user has already closed it and started a different skill
+// — without this, two responses can both call typewrite() on the same
+// output element and interleave their text into visible garbage.
+let runToken = 0;
 
 document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('panel-run').addEventListener('click', async () => {
@@ -1072,6 +1079,9 @@ document.addEventListener('DOMContentLoaded', () => {
       showToast('Please describe what you need first.', 'error');
       return;
     }
+
+    const myToken = ++runToken;
+    const isCurrentToken = (t) => t === runToken;
 
     const runBtn = document.getElementById('panel-run');
     const loading = document.getElementById('panel-loading');
@@ -1090,21 +1100,26 @@ document.addEventListener('DOMContentLoaded', () => {
         body: JSON.stringify({ skillName: activeSkill.skillName, brief, clientName: '' }),
       });
       const data = await response.json();
+      if (!isCurrentToken(myToken)) return;
       if (!response.ok) throw new Error(data.error || 'Something went wrong.');
 
       loading.hidden = true;
       outputArea.hidden = false;
       const outputText = document.getElementById('panel-output-text');
-      await typewrite(outputText, data.output);
+      await typewrite(outputText, data.output, myToken, isCurrentToken);
+      if (!isCurrentToken(myToken)) return;
       showToast('Draft ready.', 'success');
       state.history = null; // invalidate cache so History/Home reflect the new run
     } catch (err) {
+      if (!isCurrentToken(myToken)) return;
       loading.hidden = true;
       showToast(err.message || 'Something went wrong. Please try again.', 'error');
     } finally {
-      runBtn.disabled = false;
-      runBtn.textContent = 'Run';
-      runBtn.classList.remove('pulsing');
+      if (isCurrentToken(myToken)) {
+        runBtn.disabled = false;
+        runBtn.textContent = 'Run';
+        runBtn.classList.remove('pulsing');
+      }
     }
   });
 
