@@ -116,11 +116,12 @@ function logLine(file, line) {
   fs.appendFileSync(path.join(ROOT, 'logs', file), line + '\n');
 }
 
-function appendMemory(memoryPath, skillName, status) {
+function appendMemory(memoryPath, skillName, status, outputFilename) {
   const timestamp = new Date().toISOString().slice(0, 16).replace('T', ' ');
+  const pointerLine = outputFilename ? `Output: memory/obsidian-vault/output/${outputFilename}\n` : '';
   fs.appendFileSync(
     memoryPath,
-    `\n## ${timestamp} — ${skillName}\nRun via dashboard. Status: ${status}.\n`
+    `\n## ${timestamp} — ${skillName}\nRun via dashboard. Status: ${status}.\n${pointerLine}`
   );
 }
 
@@ -143,7 +144,7 @@ function getMemoryTail(memoryPath, maxEntries) {
 
 app.post('/run-skill', (req, res) => {
   const startedAt = Date.now();
-  const { skillName, brief, clientName } = req.body || {};
+  const { skillName, brief, clientName, referenceFile } = req.body || {};
 
   if (!isValidSkillName(skillName)) {
     return res.status(400).json({ error: 'Unknown or invalid skill name.' });
@@ -162,6 +163,33 @@ app.post('/run-skill', (req, res) => {
       return res.status(400).json({ error: 'Unknown client.' });
     }
     ({ claudeMdPath, brandMdPath, memoryPath } = clientContext);
+  }
+
+  // A founder can explicitly attach one prior draft to build on (e.g. "review
+  // this caption") rather than retyping it. MEMORY.md only ever holds a
+  // one-line summary of past runs, so the full text has to be read here, on
+  // demand, rather than injected into every prompt by default.
+  let referenceBlock = '';
+  if (typeof referenceFile === 'string' && referenceFile.trim().length > 0) {
+    if (HISTORY_FILENAME_RE.test(referenceFile)) {
+      const referencePath = path.join(OUTPUT_DIR, referenceFile);
+      if (path.dirname(referencePath) === OUTPUT_DIR) {
+        try {
+          const referenceParsed = parseOutputFile(fs.readFileSync(referencePath, 'utf8'));
+          const referenceMatch = referenceFile.match(HISTORY_FILENAME_RE);
+          const referenceSkill = referenceParsed.skill || (referenceMatch && referenceMatch[2]) || 'unknown skill';
+          referenceBlock = [
+            ``,
+            `--- REFERENCED PRIOR OUTPUT (explicitly attached by the founder, from "${referenceSkill}") ---`,
+            referenceParsed.body.trim(),
+            `--- END REFERENCED PRIOR OUTPUT ---`,
+          ].join('\n');
+        } catch (err) {
+          // Reference file vanished or unreadable — proceed without it
+          // rather than failing the whole run over an optional attachment.
+        }
+      }
+    }
   }
 
   const claudeMd = fs.readFileSync(claudeMdPath, 'utf8')
@@ -185,6 +213,7 @@ app.post('/run-skill', (req, res) => {
     `--- SKILL DEFINITION ---`,
     skillMd,
     `--- END SKILL DEFINITION ---`,
+    referenceBlock,
     ``,
     `Brief: ${brief}`,
   ].join('\n');
@@ -205,7 +234,8 @@ app.post('/run-skill', (req, res) => {
     const timestampSlug = Date.now();
     const hasClient = typeof clientName === 'string' && clientName.trim().length > 0;
     const filenamePrefix = hasClient ? `${clientName}__` : '';
-    const outputPath = path.join(OUTPUT_DIR, `${filenamePrefix}${skillName}-${timestampSlug}.md`);
+    const outputFilename = `${filenamePrefix}${skillName}-${timestampSlug}.md`;
+    const outputPath = path.join(OUTPUT_DIR, outputFilename);
     const frontmatter = buildOutputFrontmatter({
       status: 'pending',
       skill: skillName,
@@ -215,7 +245,7 @@ app.post('/run-skill', (req, res) => {
     fs.writeFileSync(outputPath, frontmatter + stdout);
 
     logLine('invocations.log', `${new Date().toISOString()} ${skillName} SUCCESS`);
-    appendMemory(memoryPath, skillName, 'success');
+    appendMemory(memoryPath, skillName, 'success', outputFilename);
 
     res.json({ output: stdout });
   });

@@ -207,6 +207,13 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('nav-links').classList.toggle('open');
   });
   document.getElementById('panel-close').addEventListener('click', closeSkillPanel);
+  document.getElementById('reference-toggle').addEventListener('click', () => {
+    const picker = document.getElementById('reference-picker');
+    picker.hidden = !picker.hidden;
+    document.getElementById('reference-toggle').textContent = picker.hidden
+      ? '+ Reference a prior draft'
+      : '− Hide reference picker';
+  });
   document.getElementById('skill-overlay-backdrop').addEventListener('click', closeSkillPanel);
 
   const globalSearch = document.getElementById('global-search');
@@ -1046,6 +1053,20 @@ async function openSkillPanel(skillName) {
   runBtn.textContent = 'Run';
   runBtn.classList.remove('pulsing');
 
+  document.getElementById('reference-picker').hidden = true;
+  document.getElementById('reference-toggle').textContent = '+ Reference a prior draft';
+  const referenceSelect = document.getElementById('panel-reference');
+  referenceSelect.innerHTML = '<option value="">None</option>';
+  loadHistory().then((history) => {
+    history.slice(0, 20).forEach((h) => {
+      const option = document.createElement('option');
+      option.value = h.filename;
+      const preview = (h.preview || '').slice(0, 40);
+      option.textContent = `${toLabel(h.skillName)} — ${preview}${preview.length === 40 ? '…' : ''} (${formatTimestamp(h.timestamp)})`;
+      referenceSelect.appendChild(option);
+    });
+  }).catch(() => {});
+
   document.getElementById('skill-overlay').classList.add('open');
 }
 
@@ -1094,10 +1115,11 @@ document.addEventListener('DOMContentLoaded', () => {
     outputArea.hidden = true;
 
     try {
+      const referenceFile = document.getElementById('panel-reference').value;
       const response = await fetch('/run-skill', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ skillName: activeSkill.skillName, brief, clientName: '' }),
+        body: JSON.stringify({ skillName: activeSkill.skillName, brief, clientName: '', referenceFile }),
       });
       const data = await response.json();
       if (!isCurrentToken(myToken)) return;

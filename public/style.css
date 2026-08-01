@@ -535,6 +535,30 @@ a { color: inherit; text-decoration: none; }
   color: var(--text-primary);
 }
 
+.reference-toggle {
+  display: block;
+  background: none;
+  border: none;
+  color: var(--accent);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 0 0 14px;
+}
+.reference-toggle:hover { text-decoration: underline; }
+
+.reference-picker select {
+  width: 100%;
+  margin-top: 8px;
+  padding: 10px 12px;
+  font-family: inherit;
+  font-size: 0.85rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--background);
+  color: var(--text-primary);
+}
+
 .run-btn {
   width: 100%;
   padding: 12px;

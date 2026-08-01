@@ -49,6 +49,13 @@
       What do you need?
       <textarea class="brief-input" id="panel-brief" rows="4" placeholder="Describe what you need in a sentence or two..."></textarea>
     </label>
+    <button type="button" class="reference-toggle" id="reference-toggle">+ Reference a prior draft</button>
+    <label class="brief-label reference-picker" id="reference-picker" hidden>
+      Build on an earlier draft (optional)
+      <select id="panel-reference">
+        <option value="">None</option>
+      </select>
+    </label>
     <button type="button" class="run-btn" id="panel-run">Run</button>
     <div class="loading-state" id="panel-loading" hidden>
       Running — this can take up to 40 seconds<span class="dots"><span>.</span><span>.</span><span>.</span></span>

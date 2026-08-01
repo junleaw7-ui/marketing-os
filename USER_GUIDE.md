@@ -30,7 +30,16 @@ Run, it helps to have on hand:
   LinkedIn vs Instagram)
 
 Type a sentence or two describing what you need, hit **Run**, and wait —
-most drafts appear within 30 seconds.
+most drafts appear within 40 seconds.
+
+## Building on something you already made
+
+If a skill needs to react to something you drafted earlier — reviewing a
+caption before it goes out, adapting a script into a shorter clip — you
+don't need to retype it. Click **+ Reference a prior draft** under the
+brief box, pick the earlier draft from the list, and the assistant reads
+its full text before drafting. Leave it on "None" for anything that
+doesn't need to build on past work.
 
 ## Reading the output
 
