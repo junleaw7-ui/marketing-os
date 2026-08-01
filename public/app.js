@@ -12,10 +12,6 @@ const TIER_META = {
 };
 const TIER_ORDER = ['human-led', 'human-assisted', 'fully-autonomous'];
 
-const QUICK_ACTION_SKILLS = [
-  'hook-writing', 'script-writing', 'performance-mining', 'ad-creative',
-];
-
 /* ---------- Icons (small inline SVG set, Feather-style) ---------- */
 
 const ICON_PATHS = {
@@ -86,6 +82,8 @@ const state = {
   activeFilter: 'all',
   searchTerm: '',
   globalSearch: '',
+  dashboardOpen: null,
+  dashboardRange: 30,
 };
 
 /* ---------- Global search (persistent nav bar, filters Map/Chart) ---------- */
@@ -257,7 +255,7 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 });
 
-/* ---------- Home ---------- */
+/* ---------- Dashboard: picker + detail, real data only ---------- */
 
 function dayBuckets(history, days) {
   const buckets = [];
@@ -272,6 +270,11 @@ function dayBuckets(history, days) {
   return buckets;
 }
 
+function filterByDays(history, days) {
+  const cutoff = Date.now() - days * 24 * 60 * 60 * 1000;
+  return history.filter((h) => h.timestamp >= cutoff);
+}
+
 function rankedBars(entries, max) {
   const top = entries.slice(0, max);
   const maxVal = Math.max(...top.map(([, v]) => v), 1);
@@ -284,189 +287,151 @@ function rankedBars(entries, max) {
   `).join('') || '<div class="empty-state">No runs yet.</div>';
 }
 
+const DASHBOARD_RANGES = [7, 14, 30, 90];
+
+const DASHBOARD_DEFS = [
+  {
+    key: 'pipeline', icon: 'shield', title: 'Publishing Pipeline', subtitle: 'What is pending vs. approved, right now',
+    compute(h, skillMap, days) {
+      const pending = h.filter((x) => x.status === 'pending').length;
+      const approved = h.filter((x) => x.status === 'approved').length;
+      return {
+        stats: [['Pending', pending], ['Approved', approved], ['Total drafted', h.length]],
+        body: `<div class="ac-title">Runs, last ${days} days</div><div class="ac-chart">${dcAreaChart(dayBuckets(h, days))}</div>`,
+      };
+    },
+  },
+  {
+    key: 'usage', icon: 'chart', title: 'Skill Usage', subtitle: 'Which skills actually get run',
+    compute(h) {
+      const runCounts = {};
+      h.forEach((x) => { runCounts[x.skillName] = (runCounts[x.skillName] || 0) + 1; });
+      const topSkills = Object.entries(runCounts).map(([k, v]) => [toLabel(k), v]).sort((a, b) => b[1] - a[1]);
+      return {
+        stats: [['Total runs', h.length], ['Distinct skills used', Object.keys(runCounts).length], ['Top skill runs', topSkills[0] ? topSkills[0][1] : 0]],
+        body: `<div class="ac-title">Top skills</div>${rankedBars(topSkills, 5)}`,
+      };
+    },
+  },
+  {
+    key: 'maturity', icon: 'infinity', title: 'Maturity Rollout', subtitle: 'Runs by human-AI maturity tier',
+    compute(h, skillMap) {
+      const tierCounts = { 'human-led': 0, 'human-assisted': 0, 'fully-autonomous': 0 };
+      const stageCounts = {};
+      h.forEach((x) => {
+        const meta = skillMap[x.skillName];
+        if (meta && tierCounts[meta.tier] !== undefined) tierCounts[meta.tier] += 1;
+        if (meta) stageCounts[meta.stage] = (stageCounts[meta.stage] || 0) + 1;
+      });
+      const tierBars = TIER_ORDER.map((t) => [TIER_META[t].label, tierCounts[t]]);
+      const stageBars = Object.keys(DOMAIN_META)
+        .sort((a, b) => DOMAIN_META[a].order - DOMAIN_META[b].order)
+        .map((stage) => [DOMAIN_META[stage].label, stageCounts[stage] || 0]);
+      return {
+        stats: [['Fully autonomous', tierCounts['fully-autonomous']], ['Human-assisted', tierCounts['human-assisted']], ['Human-led', tierCounts['human-led']]],
+        body: `<div class="ac-title">Runs by tier</div>${rankedBars(tierBars, 3)}<div class="ac-title" style="margin-top:14px">Runs by pipeline stage</div>${rankedBars(stageBars, 4)}`,
+      };
+    },
+  },
+  {
+    key: 'clients', icon: 'users', title: 'Client Activity', subtitle: 'Runs split by client context',
+    compute(h) {
+      const clientCounts = {};
+      h.forEach((x) => { clientCounts[clientLabel(x.client)] = (clientCounts[clientLabel(x.client)] || 0) + 1; });
+      const clientBars = Object.entries(clientCounts).sort((a, b) => b[1] - a[1]);
+      const clientsActive = new Set(h.map((x) => x.client).filter(Boolean)).size;
+      return {
+        stats: [['Clients active', clientsActive], ["Pixel & Co. runs", clientCounts[clientLabel('')] || 0], ['Total runs', h.length]],
+        body: `<div class="ac-title">Runs by client</div>${rankedBars(clientBars, 5)}`,
+      };
+    },
+  },
+];
+
 async function renderHome(view) {
   view.innerHTML = `<div class="empty-state">Loading dashboard...</div>`;
   const [skills, history] = await Promise.all([
     loadSkills().catch(() => []),
     loadHistory().catch(() => []),
   ]);
+  const skillMap = Object.fromEntries(skills.map((s) => [s.skillName, s]));
 
-  const stageCount = new Set(skills.map((s) => s.stage)).size;
-  const today = new Date().toDateString();
-  const runsToday = history.filter((h) => new Date(h.timestamp).toDateString() === today).length;
-  const pending = history.filter((h) => h.status === 'pending').length;
-  const approved = history.filter((h) => h.status === 'approved').length;
-
-  const quickCards = QUICK_ACTION_SKILLS
-    .map((name) => skills.find((s) => s.skillName === name))
-    .filter(Boolean)
-    .map((s) => `
-      <div class="quick-card" data-skill="${escapeHtml(s.skillName)}">
-        <div class="qc-title">${escapeHtml(toLabel(s.skillName))}</div>
-        <div class="qc-desc">${escapeHtml(s.description || '')}</div>
+  function statTiles(stats) {
+    return stats.map(([label, value]) => `
+      <div class="dc-stat">
+        <div class="dc-stat-value">${escapeHtml(String(value))}</div>
+        <div class="dc-stat-label">${escapeHtml(label)}</div>
       </div>
     `).join('');
+  }
 
-  const recentItems = history.slice(0, 5).map((h) => `
-    <div class="recent-item" data-filename="${escapeHtml(h.filename)}">
-      <span class="ri-skill">${escapeHtml(toLabel(h.skillName))}</span>
-      <span class="ri-preview">${escapeHtml(h.preview || '')}</span>
-      <span class="ri-time">${formatTimestamp(h.timestamp)}</span>
-    </div>
-  `).join('') || `<div class="empty-state">No runs yet — try a skill below.</div>`;
-
-  // Real usage breakdowns, computed from actual History entries (empty/zero
-  // until skills have been run — never fabricated).
-  const skillMap = Object.fromEntries(skills.map((s) => [s.skillName, s]));
-  const runCounts = {};
-  const tierCounts = { 'human-led': 0, 'human-assisted': 0, 'fully-autonomous': 0 };
-  const clientCounts = {};
-  history.forEach((h) => {
-    runCounts[h.skillName] = (runCounts[h.skillName] || 0) + 1;
-    const meta = skillMap[h.skillName];
-    if (meta && tierCounts[meta.tier] !== undefined) tierCounts[meta.tier] += 1;
-    clientCounts[clientLabel(h.client)] = (clientCounts[clientLabel(h.client)] || 0) + 1;
-  });
-  const topSkills = Object.entries(runCounts).map(([k, v]) => [toLabel(k), v]).sort((a, b) => b[1] - a[1]);
-  const tierBars = TIER_ORDER.map((t) => [TIER_META[t].label, tierCounts[t]]);
-  const clientBars = Object.entries(clientCounts).sort((a, b) => b[1] - a[1]);
-  const runsSeries = dayBuckets(history, 14);
-
-  const clientsActive = new Set(history.map((h) => h.client).filter(Boolean)).size;
-  const stageBars = Object.keys(DOMAIN_META)
-    .sort((a, b) => DOMAIN_META[a].order - DOMAIN_META[b].order)
-    .map((stage) => [DOMAIN_META[stage].label, history.filter((h) => skillMap[h.skillName] && skillMap[h.skillName].stage === stage).length]);
-
-  const dashboards = [
-    {
-      title: 'Publishing Pipeline', subtitle: 'What is pending vs. approved, right now',
-      stats: [['Pending', String(pending)], ['Approved', String(approved)], ['Total drafted', String(history.length)]],
-      body: `<div class="ac-title">Runs, last 14 days</div><div class="ac-chart">${dcAreaChart(runsSeries)}</div>`,
-    },
-    {
-      title: 'Skill Usage', subtitle: 'Which skills actually get run',
-      stats: [['Total runs', String(history.length)], ['Distinct skills used', String(Object.keys(runCounts).length)], ['Runs today', String(runsToday)]],
-      body: `<div class="ac-title">Top skills</div>${rankedBars(topSkills, 5)}`,
-    },
-    {
-      title: 'Maturity Rollout', subtitle: 'Runs by human-AI maturity tier',
-      stats: [['Fully autonomous', String(tierCounts['fully-autonomous'])], ['Human-assisted', String(tierCounts['human-assisted'])], ['Human-led', String(tierCounts['human-led'])]],
-      body: `<div class="ac-title">Runs by tier</div>${rankedBars(tierBars, 3)}<div class="ac-title" style="margin-top:14px">Runs by pipeline stage</div>${rankedBars(stageBars, 4)}`,
-    },
-    {
-      title: 'Client Activity', subtitle: 'Runs split by client context',
-      stats: [['Clients active', String(clientsActive)], ['Pixel & Co. runs', String(clientCounts[clientLabel('')] || 0)], ['Total runs', String(history.length)]],
-      body: `<div class="ac-title">Runs by client</div>${rankedBars(clientBars, 5)}`,
-    },
-  ];
-
-  view.innerHTML = `
-    <div class="hero">
-      <h1>Marketing Command Center</h1>
-      <p>${skills.length} skills across ${stageCount} pipeline stages. Click a skill, type your brief, get a draft in 30 seconds.</p>
-    </div>
-
-    <div class="stats-bar">
-      <div class="stat-tile"><div class="value">${skills.length}</div><div class="label">Total Skills</div></div>
-      <div class="stat-tile"><div class="value">${history.length}</div><div class="label">Total Runs</div></div>
-      <div class="stat-tile"><div class="value">${runsToday}</div><div class="label">Runs Today</div></div>
-      <div class="stat-tile"><div class="value">${pending}</div><div class="label">Pending Review</div></div>
-    </div>
-
-    <div class="section-title">Quick actions</div>
-    <div class="quick-actions">${quickCards}</div>
-
-    <div class="dashboards-section">
-      <div class="ds-eyebrow">The output layer</div>
-      <div class="ds-title">Command Centers</div>
-      <div class="ds-subtitle">Several real dashboards on the same underlying activity — every number here is pulled live from History, never illustrative.</div>
-      <div class="coverflow" id="coverflow"></div>
-      <div class="coverflow-nav">
-        <button type="button" class="coverflow-arrow" id="cf-prev">&#8249;</button>
-        <div class="coverflow-dots" id="cf-dots"></div>
-        <button type="button" class="coverflow-arrow" id="cf-next">&#8250;</button>
-      </div>
-    </div>
-
-    <div class="section-title">Recent outputs</div>
-    <div class="recent-list">${recentItems}</div>
-  `;
-
-  view.querySelectorAll('.quick-card').forEach((el) => {
-    el.addEventListener('click', () => openSkillPanel(el.getAttribute('data-skill')));
-  });
-  view.querySelectorAll('.recent-item').forEach((el) => {
-    el.addEventListener('click', () => {
-      location.hash = '#/history';
-    });
-  });
-
-  const track = document.getElementById('coverflow');
-  const dotsEl = document.getElementById('cf-dots');
-  let active = 0;
-
-  function cardHtml(d) {
-    return `
-      <div class="dashboard-card">
-        <div class="dc-header">
-          <div>
-            <div class="dc-title">${escapeHtml(d.title)}</div>
-            <div class="dc-subtitle">${escapeHtml(d.subtitle)}</div>
-          </div>
+  function renderPicker() {
+    const preview = filterByDays(history, 30);
+    view.innerHTML = `
+      <div class="dashboards-section">
+        <div class="ds-eyebrow">The output layer</div>
+        <div class="ds-title">Command Centers</div>
+        <div class="ds-subtitle">Pick a dashboard to open it full-size — every number is pulled live from History, never illustrative.</div>
+        <div class="dashboard-picker">
+          ${DASHBOARD_DEFS.map((d, i) => {
+            const r = d.compute(preview, skillMap, 30);
+            return `
+              <div class="picker-card" data-index="${i}">
+                <div class="picker-icon">${icon(d.icon, 18)}</div>
+                <div class="picker-title">${escapeHtml(d.title)}</div>
+                <div class="picker-subtitle">${escapeHtml(d.subtitle)}</div>
+                <div class="picker-headline"><strong>${escapeHtml(String(r.stats[0][1]))}</strong> ${escapeHtml(r.stats[0][0].toLowerCase())} <span class="picker-window">&middot; last 30 days</span></div>
+              </div>
+            `;
+          }).join('')}
         </div>
-        <div class="dc-stats">
-          ${d.stats.map(([label, value]) => `
-            <div class="dc-stat">
-              <div class="dc-stat-value">${escapeHtml(value)}</div>
-              <div class="dc-stat-label">${escapeHtml(label)}</div>
-            </div>
-          `).join('')}
-        </div>
-        <div class="dc-body">${d.body}</div>
       </div>
     `;
-  }
-
-  function renderCoverflow() {
-    track.innerHTML = dashboards.map((d, i) => {
-      const offset = i - active;
-      let cls = 'is-hidden';
-      let transform = 'translateX(0) scale(0.65)';
-      if (offset === 0) { cls = 'is-active'; transform = 'translateX(0) scale(1) rotateY(0deg)'; }
-      else if (offset === -1 || offset === dashboards.length - 1) { cls = 'is-prev'; transform = 'translateX(-58%) scale(0.82) rotateY(28deg)'; }
-      else if (offset === 1 || offset === -(dashboards.length - 1)) { cls = 'is-next'; transform = 'translateX(58%) scale(0.82) rotateY(-28deg)'; }
-      else { cls = 'is-far'; transform = `translateX(${offset > 0 ? '90%' : '-90%'}) scale(0.6)`; }
-      return `<div class="coverflow-card ${cls}" data-index="${i}" style="transform:${transform}">${cardHtml(d)}</div>`;
-    }).join('');
-
-    dotsEl.innerHTML = dashboards.map((_, i) => `<span class="${i === active ? 'active' : ''}" data-index="${i}"></span>`).join('');
-
-    track.querySelectorAll('.coverflow-card').forEach((el) => {
+    view.querySelectorAll('.picker-card').forEach((el) => {
       el.addEventListener('click', () => {
-        const idx = Number(el.getAttribute('data-index'));
-        if (idx === active) return;
-        active = idx;
-        renderCoverflow();
-      });
-    });
-    dotsEl.querySelectorAll('span').forEach((el) => {
-      el.addEventListener('click', () => {
-        active = Number(el.getAttribute('data-index'));
-        renderCoverflow();
+        state.dashboardOpen = Number(el.getAttribute('data-index'));
+        renderDetail();
       });
     });
   }
 
-  document.getElementById('cf-prev').addEventListener('click', () => {
-    active = (active - 1 + dashboards.length) % dashboards.length;
-    renderCoverflow();
-  });
-  document.getElementById('cf-next').addEventListener('click', () => {
-    active = (active + 1) % dashboards.length;
-    renderCoverflow();
-  });
+  function renderDetail() {
+    const def = DASHBOARD_DEFS[state.dashboardOpen];
+    const rangeHistory = filterByDays(history, state.dashboardRange);
+    const result = def.compute(rangeHistory, skillMap, state.dashboardRange);
 
-  renderCoverflow();
+    view.innerHTML = `
+      <div class="dashboards-section dashboard-detail">
+        <button type="button" class="back-btn" id="db-back">&larr; All dashboards</button>
+        <div class="dd-header">
+          <div class="dd-icon">${icon(def.icon, 22)}</div>
+          <div>
+            <div class="dd-title">${escapeHtml(def.title)}</div>
+            <div class="dd-subtitle">${escapeHtml(def.subtitle)}</div>
+          </div>
+          <div class="dd-range-tabs">
+            ${DASHBOARD_RANGES.map((r) => `<button type="button" class="range-tab${r === state.dashboardRange ? ' active' : ''}" data-range="${r}">${r}d</button>`).join('')}
+          </div>
+        </div>
+        <div class="dc-stats dd-stats">${statTiles(result.stats)}</div>
+        <div class="dc-body dd-body">${result.body}</div>
+      </div>
+    `;
+
+    document.getElementById('db-back').addEventListener('click', () => {
+      state.dashboardOpen = null;
+      renderPicker();
+    });
+    view.querySelectorAll('.range-tab').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.dashboardRange = Number(btn.getAttribute('data-range'));
+        renderDetail();
+      });
+    });
+  }
+
+  if (state.dashboardOpen == null) renderPicker();
+  else renderDetail();
 }
 
 /* ---------- Map ---------- */
@@ -509,6 +474,13 @@ async function renderMap(view) {
   };
 
   const HUB = { x: 50, y: 92 };
+  // Every node's position is computed once, in the same 0-100 percentage
+  // space used to place its HTML element. The SVG connector lines reuse
+  // these exact numbers (viewBox="0 0 100 100") instead of measuring
+  // getBoundingClientRect() after layout — that measurement approach broke
+  // under CSS pan/zoom transforms, since a transformed element's rect
+  // reflects its on-screen position, not its logical canvas position.
+  const linePaths = [];
   const branches = stages.map((stage) => {
     const stageSkills = skills.filter((s) => s.stage === stage);
     const nodeCount = stageSkills.length || 1;
@@ -525,6 +497,14 @@ async function renderMap(view) {
       const nx = HUB.x + Math.cos(rad) * radius * 0.86;
       const ny = HUB.y - Math.sin(rad) * radius * 0.95;
       return { skill: s, nx: Math.max(4, Math.min(96, nx)), ny: Math.max(6, Math.min(90, ny)) };
+    });
+
+    let prevX = HUB.x;
+    let prevY = HUB.y;
+    positions.forEach(({ nx, ny }) => {
+      linePaths.push(`M ${prevX.toFixed(1)} ${prevY.toFixed(1)} L ${nx.toFixed(1)} ${ny.toFixed(1)}`);
+      prevX = nx;
+      prevY = ny;
     });
 
     const nodesHtml = positions.map(({ skill: s, nx, ny }) => `
@@ -551,68 +531,119 @@ async function renderMap(view) {
   }).join('');
 
   view.innerHTML = `
-    <div class="cosmic-panel">
-      <div class="cosmic-stars">${starsHtml(90)}</div>
-      <div class="cosmic-eyebrow">Pixel &amp; Co. &middot; Marketing</div>
-      <div class="cosmic-title">Skill Map</div>
-      <div class="cosmic-subtitle">${skills.length} skills radiating from the brand core through Foundation, Capture, Generate and Orchestrate. Hover a node for its name, click to run it.</div>
-      <div class="map-legend">
-        ${TIER_ORDER.map((t) => `<span class="legend-item"><span class="legend-dot tier-${t}"></span>${escapeHtml(TIER_META[t].label)}</span>`).join('')}
-      </div>
-      <div class="map-wrap">
-        <svg class="map-lines" id="map-lines"></svg>
-        ${branches}
-        <div class="map-hub-wrap">
-          <div class="map-hub-watermark">MARKETING</div>
-          <div class="map-hub-node">${icon('sparkle', 28)}</div>
-          <div class="map-hub-title">Marketing</div>
-          <div class="map-hub-subtitle">brand &middot; content &middot; distribution</div>
+    <div class="map-page" id="map-page">
+      <div class="map-toolbar">
+        <div class="map-toolbar-left">
+          <span class="map-crumb">Pixel &amp; Co. &middot; Marketing</span>
+          <span class="map-crumb-sep">&middot;</span>
+          <span class="map-crumb">${skills.length} skills</span>
+        </div>
+        <div class="map-legend">
+          ${TIER_ORDER.map((t) => `<span class="legend-item"><span class="legend-dot tier-${t}"></span>${escapeHtml(TIER_META[t].label)}</span>`).join('')}
+        </div>
+        <div class="map-toolbar-right">
+          <button type="button" class="map-tool-btn" id="map-fullscreen" title="Fullscreen">&#9974;</button>
         </div>
       </div>
+      <div class="map-wrap" id="map-wrap">
+        <div class="map-canvas" id="map-canvas">
+          <div class="cosmic-stars">${starsHtml(90)}</div>
+          <svg class="map-lines" viewBox="0 0 100 100" preserveAspectRatio="none">
+            ${linePaths.map((d) => `<path d="${d}" vector-effect="non-scaling-stroke" />`).join('')}
+          </svg>
+          ${branches}
+          <div class="map-hub-wrap">
+            <div class="map-hub-watermark">MARKETING</div>
+            <div class="map-hub-node">${icon('sparkle', 28)}</div>
+            <div class="map-hub-title">Marketing</div>
+            <div class="map-hub-subtitle">brand &middot; content &middot; distribution</div>
+          </div>
+        </div>
+      </div>
+      <div class="map-zoom-controls">
+        <button type="button" class="map-zoom-btn" id="map-zoom-out">&minus;</button>
+        <span class="map-zoom-pct" id="map-zoom-pct">100%</span>
+        <button type="button" class="map-zoom-btn" id="map-zoom-in">+</button>
+        <button type="button" class="map-zoom-btn map-fit-btn" id="map-fit">Fit</button>
+      </div>
+      <div class="map-hint">Drag to pan &middot; scroll to zoom &middot; hover a node for its name, click to run it</div>
     </div>
   `;
 
-  view.querySelectorAll('.map-node').forEach((el) => {
-    el.addEventListener('click', () => openSkillPanel(el.getAttribute('data-skill')));
-  });
+  /* ---- Pan / zoom ---- */
+  const wrap = document.getElementById('map-wrap');
+  const canvas = document.getElementById('map-canvas');
+  const zoomPct = document.getElementById('map-zoom-pct');
+  let zoom = 1;
+  let panX = 0;
+  let panY = 0;
+  let dragging = false;
+  let dragMoved = false;
+  let startX = 0;
+  let startY = 0;
+  let startPanX = 0;
+  let startPanY = 0;
 
-  function drawLines() {
-    const svg = document.getElementById('map-lines');
-    const wrap = view.querySelector('.map-wrap');
-    const wrapRect = wrap.getBoundingClientRect();
-    svg.setAttribute('width', wrapRect.width);
-    svg.setAttribute('height', wrapRect.height);
-    const hub = view.querySelector('.map-hub-node');
-    const hubRect = hub.getBoundingClientRect();
-    const hubX = hubRect.left + hubRect.width / 2 - wrapRect.left;
-    const hubY = hubRect.top + hubRect.height / 2 - wrapRect.top;
-    const lines = [];
-
-    // Connect each branch as a simple chain (hub -> node0 -> node1 -> ...)
-    // in visual/fan order. Deliberately ignores cross-branch buildsOn edges:
-    // those produced long diagonal lines spanning the whole canvas, which
-    // read as clutter rather than structure. Dependency info is still shown
-    // in the skill detail panel ("Builds on").
-    stages.forEach((stage) => {
-      const stageSkills = skills.filter((s) => s.stage === stage);
-      let prevX = hubX;
-      let prevY = hubY;
-      stageSkills.forEach((s) => {
-        const nodeEl = view.querySelector(`.map-node[data-node-id="${CSS.escape(s.skillName)}"]`);
-        if (!nodeEl) return;
-        const nodeRect = nodeEl.querySelector('.map-node-dot').getBoundingClientRect();
-        const nx = nodeRect.left + nodeRect.width / 2 - wrapRect.left;
-        const ny = nodeRect.top + nodeRect.height / 2 - wrapRect.top;
-        lines.push(`<path d="M ${prevX} ${prevY} L ${nx} ${ny}" />`);
-        prevX = nx;
-        prevY = ny;
-      });
-    });
-    svg.innerHTML = lines.join('');
+  function applyTransform() {
+    canvas.style.transform = `translate(${panX}px, ${panY}px) scale(${zoom})`;
+    zoomPct.textContent = `${Math.round(zoom * 100)}%`;
   }
 
-  requestAnimationFrame(drawLines);
-  window.addEventListener('resize', drawLines, { once: true });
+  function setZoom(z) {
+    zoom = Math.max(0.4, Math.min(2.5, z));
+    applyTransform();
+  }
+
+  wrap.addEventListener('pointerdown', (e) => {
+    if (e.target.closest('.map-node')) return; // let node clicks fire normally, unaffected by pan
+    dragging = true;
+    dragMoved = false;
+    startX = e.clientX;
+    startY = e.clientY;
+    startPanX = panX;
+    startPanY = panY;
+    wrap.setPointerCapture(e.pointerId);
+    wrap.classList.add('grabbing');
+  });
+  wrap.addEventListener('pointermove', (e) => {
+    if (!dragging) return;
+    const dx = e.clientX - startX;
+    const dy = e.clientY - startY;
+    if (Math.abs(dx) > 3 || Math.abs(dy) > 3) dragMoved = true;
+    panX = startPanX + dx;
+    panY = startPanY + dy;
+    applyTransform();
+  });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach((evt) => {
+    wrap.addEventListener(evt, () => {
+      dragging = false;
+      wrap.classList.remove('grabbing');
+    });
+  });
+  wrap.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    setZoom(zoom - e.deltaY * 0.0012);
+  }, { passive: false });
+
+  document.getElementById('map-zoom-in').addEventListener('click', () => setZoom(zoom + 0.2));
+  document.getElementById('map-zoom-out').addEventListener('click', () => setZoom(zoom - 0.2));
+  document.getElementById('map-fit').addEventListener('click', () => {
+    zoom = 1; panX = 0; panY = 0;
+    applyTransform();
+  });
+  document.getElementById('map-fullscreen').addEventListener('click', () => {
+    const page = document.getElementById('map-page');
+    if (document.fullscreenElement) document.exitFullscreen();
+    else page.requestFullscreen().catch(() => {});
+  });
+
+  view.querySelectorAll('.map-node').forEach((el) => {
+    el.addEventListener('click', () => {
+      if (dragMoved) return;
+      openSkillPanel(el.getAttribute('data-skill'));
+    });
+  });
+
   applyGlobalSearch();
 }
 
