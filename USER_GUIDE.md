@@ -59,16 +59,6 @@ on that draft in History, paste in your edited version, and submit it.
 This saves both the original draft and your final version, so future
 drafts can learn from the kind of changes you tend to make.
 
-## If you work with more than one client
-
-If you're using this dashboard for more than one client's marketing (not
-just your own), use the dropdown in the top menu to pick which client
-you're currently drafting for before you run a skill. Each client's
-drafts and history stay completely separate from each other and from
-your own marketing — switching the dropdown switches the context.
-Leaving it on "No client" always drafts for your own marketing, same as
-before.
-
 ## Seeing the whole skill set at a glance
 
 Two extra pages help you see everything the assistant can do, not just

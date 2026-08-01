@@ -104,15 +104,6 @@ function applyGlobalSearch() {
   }
 }
 
-function getCurrentClient() {
-  return localStorage.getItem('currentClient') || '';
-}
-
-function setCurrentClient(clientName) {
-  if (clientName) localStorage.setItem('currentClient', clientName);
-  else localStorage.removeItem('currentClient');
-}
-
 function clientLabel(clientName) {
   return clientName ? toLabel(clientName) : 'Pixel & Co.';
 }
@@ -120,24 +111,6 @@ function clientLabel(clientName) {
 async function loadClients() {
   if (!state.clients) state.clients = await fetchJson('/clients');
   return state.clients;
-}
-
-async function initClientSelector() {
-  const select = document.getElementById('client-selector');
-  const clients = await loadClients().catch(() => []);
-  const current = getCurrentClient();
-  for (const clientName of clients) {
-    const option = document.createElement('option');
-    option.value = clientName;
-    option.textContent = toLabel(clientName);
-    if (clientName === current) option.selected = true;
-    select.appendChild(option);
-  }
-  select.addEventListener('change', () => {
-    setCurrentClient(select.value);
-    state.history = null;
-    router();
-  });
 }
 
 function toLabel(skillName) {
@@ -235,7 +208,6 @@ async function router() {
 window.addEventListener('hashchange', router);
 document.addEventListener('DOMContentLoaded', () => {
   router();
-  initClientSelector();
   document.getElementById('hamburger').addEventListener('click', () => {
     document.getElementById('nav-links').classList.toggle('open');
   });
@@ -977,10 +949,6 @@ async function renderSettingsPage(view) {
         <p>${escapeHtml(settings.brandVoiceSummary || 'Not available')}</p>
       </div>
       <div class="settings-card">
-        <h3>Recent Memory</h3>
-        <ul>${(settings.recentMemory || []).map((m) => `<li>${escapeHtml(m)}</li>`).join('') || '<li>No entries yet</li>'}</ul>
-      </div>
-      <div class="settings-card">
         <h3>Active TODOs</h3>
         <ul>${(settings.activeTodos || []).map((t) => `<li>${escapeHtml(t)}</li>`).join('') || '<li>No active todos</li>'}</ul>
       </div>
@@ -1025,7 +993,6 @@ async function openSkillPanel(skillName) {
   document.getElementById('panel-domain-badge').textContent = domainShort(skill.domain);
   document.getElementById('panel-skill-name').textContent = toLabel(skill.skillName);
   document.getElementById('panel-when').textContent = skill.whenToUse || skill.description || '';
-  document.getElementById('panel-client').textContent = `Drafting for: ${clientLabel(getCurrentClient())}`;
 
   const ladderEl = document.getElementById('panel-ladder');
   if (skill.tier || skill.ladder) {
@@ -1106,7 +1073,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const response = await fetch('/run-skill', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ skillName: activeSkill.skillName, brief, clientName: getCurrentClient() }),
+        body: JSON.stringify({ skillName: activeSkill.skillName, brief, clientName: '' }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Something went wrong.');
