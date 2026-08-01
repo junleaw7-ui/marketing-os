@@ -108,11 +108,6 @@ function clientLabel(clientName) {
   return clientName ? toLabel(clientName) : 'Pixel & Co.';
 }
 
-async function loadClients() {
-  if (!state.clients) state.clients = await fetchJson('/clients');
-  return state.clients;
-}
-
 function toLabel(skillName) {
   return skillName.split('-').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
 }
@@ -731,12 +726,15 @@ function dcAreaChart(values) {
 
 async function renderHistory(view) {
   view.innerHTML = `<div class="empty-state">Loading history...</div>`;
-  const [history, skills, clients] = await Promise.all([
-    loadHistory(), loadSkills().catch(() => []), loadClients().catch(() => []),
+  const [historyAll, skills] = await Promise.all([
+    loadHistory(), loadSkills().catch(() => []),
   ]);
+  // Scoped to Pixel & Co. only for now — older test entries from other
+  // client contexts are excluded from this view (the files themselves
+  // are untouched, just not shown here).
+  const history = historyAll.filter((h) => !h.client);
   const domains = Array.from(new Set(skills.map((s) => s.domain)));
   let activeDomain = 'all';
-  let activeClient = 'all';
 
   view.innerHTML = `
     <div class="hero">
@@ -748,11 +746,6 @@ async function renderHistory(view) {
         <button type="button" class="filter-tab active" data-filter="all">All domains</button>
         ${domains.map((d) => `<button type="button" class="filter-tab" data-filter="${escapeHtml(d)}">${escapeHtml(domainShort(d))}</button>`).join('')}
       </div>
-      <div class="filter-tabs" id="history-client-tabs">
-        <button type="button" class="filter-tab active" data-client-filter="all">All clients</button>
-        <button type="button" class="filter-tab" data-client-filter="none">Pixel & Co.</button>
-        ${clients.map((c) => `<button type="button" class="filter-tab" data-client-filter="${escapeHtml(c)}">${escapeHtml(toLabel(c))}</button>`).join('')}
-      </div>
     </div>
     <div class="history-list" id="history-list"></div>
   `;
@@ -763,21 +756,15 @@ async function renderHistory(view) {
   }
 
   function renderList() {
-    let filtered = activeDomain === 'all'
+    const filtered = activeDomain === 'all'
       ? history
       : history.filter((h) => skillDomain(h.skillName) === activeDomain);
-
-    if (activeClient === 'none') {
-      filtered = filtered.filter((h) => !h.client);
-    } else if (activeClient !== 'all') {
-      filtered = filtered.filter((h) => h.client === activeClient);
-    }
 
     const list = document.getElementById('history-list');
     list.innerHTML = filtered.map((h) => `
       <div class="history-item" data-filename="${escapeHtml(h.filename)}">
         <div class="hi-top">
-          <span class="hi-skill">${escapeHtml(toLabel(h.skillName))}<span class="client-badge">${escapeHtml(clientLabel(h.client))}</span><span class="status-badge ${h.status === 'pending' ? 'pending' : 'approved'}">${h.status === 'pending' ? 'Pending Review' : 'Approved'}</span></span>
+          <span class="hi-skill">${escapeHtml(toLabel(h.skillName))}<span class="status-badge ${h.status === 'pending' ? 'pending' : 'approved'}">${h.status === 'pending' ? 'Pending Review' : 'Approved'}</span></span>
           <span>
             <button type="button" class="download-btn" data-download="${escapeHtml(h.filename)}">Download .txt</button>
             ${formatTimestamp(h.timestamp)}
@@ -912,15 +899,6 @@ async function renderHistory(view) {
     if (!btn) return;
     activeDomain = btn.getAttribute('data-filter');
     document.querySelectorAll('#history-filter-tabs .filter-tab').forEach((b) => b.classList.remove('active'));
-    btn.classList.add('active');
-    renderList();
-  });
-
-  document.getElementById('history-client-tabs').addEventListener('click', (e) => {
-    const btn = e.target.closest('.filter-tab');
-    if (!btn) return;
-    activeClient = btn.getAttribute('data-client-filter');
-    document.querySelectorAll('#history-client-tabs .filter-tab').forEach((b) => b.classList.remove('active'));
     btn.classList.add('active');
     renderList();
   });
