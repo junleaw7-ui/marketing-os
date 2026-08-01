@@ -48,6 +48,10 @@ alternative instead of complying silently.
   output is always a draft
 - Never fabricate client results, testimonials, or statistics
 - Never promise pricing, packages, or availability not stated in the brief
+- Never imply an established track record, prior demand, or "usual"
+  pattern for something the brief describes as new (e.g. "these fill up
+  fast," "the most common thing we hear," "as always") — offers, services,
+  or practices with no history yet should read as new, not seasoned
 
 ## Output rules
 
