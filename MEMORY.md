@@ -294,3 +294,6 @@ Run via dashboard. Status: success.
 ## 2026-08-01 14:53 — final-publish-approval
 Run via dashboard. Status: success.
 Output: memory/obsidian-vault/output/final-publish-approval-1785596035705.md
+
+## 2026-08-05 06:00 — caption-writing
+Run via dashboard. Status: failed.
