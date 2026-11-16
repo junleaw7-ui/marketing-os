@@ -126,7 +126,10 @@ function appendMemory(memoryPath, skillName, status, outputFilename) {
 }
 
 function runClaude(prompt, callback) {
-  execFile('claude', ['-p', prompt, '--model', SETTINGS.model], { cwd: ROOT, timeout: TIMEOUT_MS }, callback);
+  const child = execFile('claude', ['-p', prompt, '--model', SETTINGS.model], { cwd: ROOT, timeout: TIMEOUT_MS }, callback);
+  // The prompt is passed as an argument, so close stdin immediately; otherwise
+  // the CLI waits 3s for piped input on every run before starting.
+  child.stdin.end();
 }
 
 function isValidSkillName(name) {
@@ -224,7 +227,9 @@ app.post('/run-skill', (req, res) => {
 
     if (err) {
       logLine('invocations.log', `${new Date().toISOString()} ${skillName} FAIL`);
-      logLine('errors.log', `[${new Date().toISOString()}] [${skillName}] ${stderr || err.message}`);
+      // stderr often holds only CLI warnings, so record the exit details and
+      // stdout too — the actual failure reason is usually in one of those.
+      logLine('errors.log', `[${new Date().toISOString()}] [${skillName}] code=${err.code} killed=${err.killed} signal=${err.signal}\n${err.message}\nstdout: ${(stdout || '').slice(0, 500)}\nstderr: ${stderr}`);
       appendMemory(memoryPath, skillName, 'failed');
       return res.status(500).json({
         error: 'The skill could not be completed. Please try again.',
