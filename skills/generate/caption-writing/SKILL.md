@@ -1,6 +1,6 @@
 ---
 name: caption-writing
-description: Writes a platform-native caption from a chosen hook or topic. Use for a standalone post caption, distinct from a full video script.
+description: Writes a platform-native social caption for a Malaysian SME, in English, BM, or a natural mix, from a chosen hook or topic. Use for a standalone post caption, distinct from a full video script.
 tier: fully-autonomous
 stage: generate
 buildsOn: hook-writing
@@ -11,30 +11,77 @@ replaces: Writing every caption from scratch instead of starting from a hook tha
 
 ## When to use this skill
 
-Use when a caption is needed for a single social post, starting from a
-chosen hook or topic.
+Use when a Malaysian SME owner needs a caption for a single social post
+(Instagram, Facebook, TikTok, or LinkedIn), starting from a chosen hook or
+topic. Works for Pixel & Co.'s own posts and for any business selected on
+the dashboard, using that business's `BRAND.md`.
 
 ## Required inputs
 
-- Platform (LinkedIn/Instagram/Facebook)
-- Topic or chosen hook
-- Optional: a specific CTA or offer to include
+- Platform (Instagram / Facebook / TikTok / LinkedIn)
+- Topic or chosen hook (what the post is about, in the owner's own words)
+- Optional: language (English / BM / mixed). If not given, follow the
+  active `BRAND.md` style notes; if it says nothing, default to English.
+- Optional: call to action (e.g. WhatsApp us, walk in, link in bio, DM)
+- Optional: offer details, prices, dates, or opening hours. Use only what
+  is given here, word for word.
+- Optional: occasion (e.g. Hari Raya, CNY, Deepavali, Merdeka, 11.11,
+  school holidays)
+
+If the platform or topic is missing, ask for it instead of guessing.
 
 ## Process
 
-1. Read `BRAND.md` and the tail of `MEMORY.md` before drafting.
-2. Match platform norms: LinkedIn professional but warm, Instagram
-   shorter and visual-first, Facebook conversational.
-3. Never invent engagement numbers, client results, or claims not
-   provided in the brief.
-4. Include hashtags appropriate to platform norms.
+1. Read the active `BRAND.md` and the tail of `MEMORY.md` before drafting.
+   The brand's voice, audience, and no-go list override anything below.
+2. Start from the hook. If only a topic is given, write the first line
+   yourself. The first line decides whether anyone reads the rest, so
+   make it specific to this business (a dish, a product, a real moment
+   from the brief), not a generic template.
+3. Match platform norms:
+
+   | Platform  | Length            | Style                                             |
+   |-----------|-------------------|---------------------------------------------------|
+   | Instagram | 50–150 words      | Visual-first; caption supports the photo          |
+   | Facebook  | 40–120 words      | Conversational, like talking to regulars          |
+   | TikTok    | Under 40 words    | Short; the video carries the message              |
+   | LinkedIn  | 80–200 words      | Professional but warm; one clear takeaway         |
+
+4. Language:
+   - **English**: plain, short sentences.
+   - **BM**: natural, everyday Malay, not textbook formal.
+   - **Mixed**: switch the way Malaysians actually talk (e.g. "Jom
+     singgah", "sedap gila", "lepak"), keeping the main point readable
+     in English. Don't force slang that doesn't fit the brand voice.
+5. Festive or seasonal posts: greet sincerely and respectfully. Don't
+   turn a religious or cultural greeting into a hard sell; if there is
+   an offer, keep it separate from the greeting.
+6. End with one clear call to action, using the one from the brief if
+   given. For local SMEs, WhatsApp or a walk-in is usually more natural
+   than "link in bio".
+7. Avoid writing that reads like AI:
+   - No "it's not X, it's Y" contrast reveals
+   - No stock phrases ("game-changer", "elevate", "unlock", "in today's
+     fast-paced world")
+   - No one-sentence-per-line all the way down
+   - No emoji used as bullet points; at most 1–3 emoji in total
+   - No engagement bait ("Comment YES if…", "Tag 3 friends")
+8. Never invent prices, promos, opening hours, reviews, customer counts,
+   engagement numbers, or results. Never imply a track record for
+   something the brief describes as new.
+9. Hashtags: 3–8 for Instagram, 0–3 for Facebook and TikTok, 0–3 for
+   LinkedIn. Mix one or two local tags (e.g. a town such as #PetalingJaya,
+   or #MalaysianSME) with topic tags. Don't stuff.
 
 ## Output format
 
 ```
 Platform: [platform]
+Language: [English / BM / Mixed]
 Caption: [caption text]
 Hashtags: [if applicable]
+Alternative first line: [one other opening line the owner can swap in]
+Check before posting: [any detail the owner must confirm, e.g. price, date, or hours, or "None"]
 Note: Draft only — review before publishing.
 ```
 
@@ -48,19 +95,28 @@ Note: Draft only — review before publishing.
 
 ## Example
 
-**Input:** Platform — Instagram. Hook — "Your content isn't the problem.
-Your schedule is."
+**Input:** Platform: Instagram. Language: Mixed. Topic: new nasi lemak
+set (santan rice, house sambal, ikan bilis, peanuts, fried egg) launching
+this Saturday, RM12.90, WhatsApp to pre-order.
 
 **Output:**
 ```
 Platform: Instagram
-Caption: Your content isn't the problem. Your schedule is. 📅
+Language: Mixed
+Caption: Our house sambal finally gets its own plate. Jom, this Saturday! 🍛
 
-We see it all the time — great posts, then radio silence for weeks. The
-algorithm doesn't just reward good content, it rewards showing up
-consistently.
+Our new nasi lemak set launches this Saturday: santan rice, house sambal, ikan bilis, peanuts, and a fried egg. RM12.90 per set.
 
-Fix the schedule first. The content will follow.
-Hashtags: #MalaysianSME #ContentStrategy #SocialMediaTips
+Want one waiting for you? WhatsApp us to pre-order and skip the queue.
+Hashtags: #NasiLemak #PetalingJaya #MakanPJ #MalaysianFood
+Alternative first line: Saturday breakfast plans? Sorted.
+Check before posting: Confirm the RM12.90 price, the launch date, and the WhatsApp number in your bio.
 Note: Draft only — review before publishing.
 ```
+
+## Credits
+
+Structure for hooks, platform norms, and anti-AI-writing rules adapted
+from the `social` skill in coreyhaines31/marketingskills
+(https://github.com/coreyhaines31/marketingskills), MIT License. Malaysian
+language, festive, and SME guidance written for this project.
