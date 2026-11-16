@@ -84,7 +84,39 @@ const state = {
   globalSearch: '',
   dashboardOpen: null,
   dashboardRange: 30,
+  activeClient: readStoredClient(),
 };
+
+/* ---------- Active business (SME self-serve) ---------- */
+
+// '' means Pixel & Co.'s own profile (root CLAUDE.md/BRAND.md); anything
+// else is a folder under clients/. Remembered per browser for convenience.
+function readStoredClient() {
+  try { return localStorage.getItem('activeClient') || ''; } catch (e) { return ''; }
+}
+
+function setActiveClient(clientName) {
+  state.activeClient = clientName || '';
+  try { localStorage.setItem('activeClient', state.activeClient); } catch (e) { /* storage blocked */ }
+}
+
+async function loadClients() {
+  state.clients = await fetchJson('/clients');
+  return state.clients;
+}
+
+async function renderBusinessSelect() {
+  const select = document.getElementById('business-select');
+  let clients = [];
+  try { clients = await loadClients(); } catch (e) { clients = []; }
+  if (state.activeClient && !clients.some((c) => c.name === state.activeClient)) setActiveClient('');
+  select.innerHTML = [
+    `<option value="">Pixel &amp; Co.</option>`,
+    ...clients.map((c) => `<option value="${escapeHtml(c.name)}">${escapeHtml(c.label)}</option>`),
+    `<option value="__add__">+ Add my business</option>`,
+  ].join('');
+  select.value = state.activeClient;
+}
 
 /* ---------- Global search (persistent nav bar, filters Map/Chart) ---------- */
 
@@ -105,7 +137,9 @@ function applyGlobalSearch() {
 }
 
 function clientLabel(clientName) {
-  return clientName ? toLabel(clientName) : 'Pixel & Co.';
+  if (!clientName) return 'Pixel & Co.';
+  const found = (state.clients || []).find((c) => c.name === clientName);
+  return found ? found.label : toLabel(clientName);
 }
 
 function toLabel(skillName) {
@@ -190,6 +224,8 @@ async function router() {
       await renderHistory(view);
     } else if (route === '/settings') {
       await renderSettingsPage(view);
+    } else if (route === '/onboard') {
+      renderOnboard(view);
     } else {
       location.hash = '#/';
     }
@@ -203,6 +239,17 @@ async function router() {
 window.addEventListener('hashchange', router);
 document.addEventListener('DOMContentLoaded', () => {
   router();
+  renderBusinessSelect();
+  document.getElementById('business-select').addEventListener('change', (e) => {
+    if (e.target.value === '__add__') {
+      e.target.value = state.activeClient;
+      location.hash = '#/onboard';
+      return;
+    }
+    setActiveClient(e.target.value);
+    showToast(`Now drafting for ${clientLabel(state.activeClient)}.`, 'success');
+    if (currentRoute() === '/history') router();
+  });
   document.getElementById('hamburger').addEventListener('click', () => {
     document.getElementById('nav-links').classList.toggle('open');
   });
@@ -736,17 +783,16 @@ async function renderHistory(view) {
   const [historyAll, skills] = await Promise.all([
     loadHistory(), loadSkills().catch(() => []),
   ]);
-  // Scoped to Pixel & Co. only for now — older test entries from other
-  // client contexts are excluded from this view (the files themselves
-  // are untouched, just not shown here).
-  const history = historyAll.filter((h) => !h.client);
+  // Scoped to the business picked in the nav — each business only sees its
+  // own drafts (the files themselves are untouched, just not shown here).
+  const history = historyAll.filter((h) => (h.client || '') === state.activeClient);
   const domains = Array.from(new Set(skills.map((s) => s.domain)));
   let activeDomain = 'all';
 
   view.innerHTML = `
     <div class="hero">
       <h1>History</h1>
-      <p>Every draft produced by the system, most recent first.</p>
+      <p>Every draft produced for ${escapeHtml(clientLabel(state.activeClient))}, most recent first.</p>
     </div>
     <div class="history-controls">
       <div class="filter-tabs" id="history-filter-tabs">
@@ -987,6 +1033,196 @@ async function renderSettingsPage(view) {
   `;
 }
 
+/* ---------- Onboarding (SME owner adds their business) ---------- */
+
+const ONBOARD_CHANNELS = ['Instagram', 'Facebook', 'TikTok', 'WhatsApp', 'Shopee', 'Lazada', 'Xiaohongshu', 'LinkedIn', 'Google Business'];
+const ONBOARD_INDUSTRIES = ['Retail', 'F&B', 'Education', 'Wellness', 'Beauty', 'Services', 'Other'];
+const ONBOARD_LANGUAGES = ['English', 'BM', 'Mixed (English + BM)', 'Chinese', 'Mixed (English + Chinese)'];
+
+function onboardField(id, label, { required, placeholder, multiline } = {}) {
+  const req = required ? ' <span class="onboard-required">*</span>' : '';
+  const input = multiline
+    ? `<textarea class="brief-input" id="ob-${id}" rows="3" placeholder="${escapeHtml(placeholder || '')}"></textarea>`
+    : `<input type="text" id="ob-${id}" placeholder="${escapeHtml(placeholder || '')}" autocomplete="off">`;
+  return `<label class="brief-label">${escapeHtml(label)}${req}${input}</label>`;
+}
+
+function renderOnboard(view) {
+  view.innerHTML = `
+    <div class="hero">
+      <h1>Add my business</h1>
+      <p>Tell us about your business in your own words. We'll draft a brand profile you can edit, and every skill will use it to write in your voice.</p>
+    </div>
+    <div class="onboard-form" id="onboard-step-answers">
+      <div class="onboard-section">
+        <h3>1. The basics</h3>
+        <p class="onboard-hint">What you'd tell a new customer.</p>
+        <div class="onboard-grid">
+          ${onboardField('businessName', 'Business name', { required: true, placeholder: 'e.g. Kedai Kek Mak Ngah' })}
+          ${onboardField('location', 'Town / area', { required: true, placeholder: 'e.g. Shah Alam' })}
+        </div>
+        <label class="brief-label">Industry <span class="onboard-required">*</span>
+          <select id="ob-industry">
+            ${ONBOARD_INDUSTRIES.map((i) => `<option value="${escapeHtml(i)}">${escapeHtml(i)}</option>`).join('')}
+          </select>
+        </label>
+        <label class="brief-label" id="ob-industry-other-wrap" hidden>Describe your industry
+          <input type="text" id="ob-industry-other" autocomplete="off" placeholder="e.g. Tuition centre, car workshop">
+        </label>
+        ${onboardField('offerings', 'What do you sell?', { required: true, multiline: true, placeholder: 'e.g. Homemade kek lapis and Raya cookies, order via WhatsApp' })}
+      </div>
+
+      <div class="onboard-section">
+        <h3>2. Customers & channels</h3>
+        <p class="onboard-hint">Who buys from you, and where they find you.</p>
+        ${onboardField('customers', 'Who are your customers?', { required: true, multiline: true, placeholder: 'e.g. Working mums and families ordering for Raya and birthdays' })}
+        <div class="brief-label">Platforms you use <span class="onboard-required">*</span>
+          <div class="onboard-checks" id="ob-channels">
+            ${ONBOARD_CHANNELS.map((c) => `<label><input type="checkbox" value="${escapeHtml(c)}"> ${escapeHtml(c)}</label>`).join('')}
+          </div>
+        </div>
+      </div>
+
+      <div class="onboard-section">
+        <h3>3. Voice & language</h3>
+        <p class="onboard-hint">How you want to sound.</p>
+        ${onboardField('vibe', 'Three words for your vibe', { required: true, placeholder: 'e.g. homely, honest, cheerful' })}
+        <label class="brief-label">Language <span class="onboard-required">*</span>
+          <select id="ob-language">
+            ${ONBOARD_LANGUAGES.map((l) => `<option value="${escapeHtml(l)}">${escapeHtml(l)}</option>`).join('')}
+          </select>
+        </label>
+        ${onboardField('avoidWords', 'Words or phrases to avoid (optional)', { placeholder: 'e.g. "cheapest", "viral", "atas"' })}
+      </div>
+
+      <div class="onboard-section">
+        <h3>4. Examples & no-go (optional)</h3>
+        <p class="onboard-hint">Real examples help most. Paste a post and say why you liked or disliked it.</p>
+        ${onboardField('likedExample', 'A post you liked, and why', { multiline: true })}
+        ${onboardField('dislikedExample', 'A post you disliked, and why', { multiline: true })}
+        ${onboardField('noGo', 'Things you never want said (one per line)', { multiline: true, placeholder: 'e.g. Never say we are the cheapest in town' })}
+      </div>
+
+      <div class="onboard-actions">
+        <button type="button" class="run-btn" id="ob-draft">Draft my brand profile</button>
+      </div>
+      <div class="loading-state" id="ob-loading" hidden>
+        Drafting your brand profile — this can take up to a minute<span class="dots"><span>.</span><span>.</span><span>.</span></span>
+      </div>
+    </div>
+
+    <div class="onboard-form onboard-review" id="onboard-step-review" hidden>
+      <div class="onboard-section">
+        <h3>Review your brand profile</h3>
+        <p class="onboard-hint">This is a draft. Edit anything that doesn't sound like you. It's saved only when you click Create.</p>
+        <div class="onboard-notes" id="ob-notes"></div>
+        <label class="brief-label">Brand profile (BRAND.md)
+          <textarea class="brief-input" id="ob-brand"></textarea>
+        </label>
+      </div>
+      <div class="onboard-actions">
+        <button type="button" class="run-btn" id="ob-create">Looks good — create my profile</button>
+        <button type="button" class="secondary-btn" id="ob-back">Back to my answers</button>
+      </div>
+    </div>
+  `;
+
+  const industrySelect = document.getElementById('ob-industry');
+  industrySelect.addEventListener('change', () => {
+    document.getElementById('ob-industry-other-wrap').hidden = industrySelect.value !== 'Other';
+  });
+
+  function collectAnswers() {
+    const val = (id) => document.getElementById(`ob-${id}`).value.trim();
+    const industry = industrySelect.value === 'Other' ? (val('industry-other') || 'Other') : industrySelect.value;
+    const channels = Array.from(document.querySelectorAll('#ob-channels input:checked')).map((c) => c.value).join(', ');
+    return {
+      businessName: val('businessName'),
+      industry,
+      location: val('location'),
+      offerings: val('offerings'),
+      customers: val('customers'),
+      channels,
+      vibe: val('vibe'),
+      language: document.getElementById('ob-language').value,
+      avoidWords: val('avoidWords'),
+      likedExample: val('likedExample'),
+      dislikedExample: val('dislikedExample'),
+      noGo: val('noGo'),
+    };
+  }
+
+  const missingLabels = {
+    businessName: 'business name', location: 'town / area', offerings: 'what you sell',
+    customers: 'your customers', channels: 'at least one platform', vibe: 'three words for your vibe',
+  };
+
+  document.getElementById('ob-draft').addEventListener('click', async () => {
+    const answers = collectAnswers();
+    const missing = Object.keys(missingLabels).filter((k) => !answers[k]);
+    if (missing.length) {
+      showToast(`Please fill in: ${missing.map((k) => missingLabels[k]).join(', ')}.`, 'error');
+      return;
+    }
+    const draftBtn = document.getElementById('ob-draft');
+    const loading = document.getElementById('ob-loading');
+    draftBtn.disabled = true;
+    draftBtn.classList.add('pulsing');
+    loading.hidden = false;
+    try {
+      const res = await fetch('/onboard/draft', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ answers }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Could not draft your brand profile.');
+      document.getElementById('ob-brand').value = data.brandMd;
+      document.getElementById('ob-notes').textContent = data.notes || 'No flags.';
+      document.getElementById('onboard-step-answers').hidden = true;
+      document.getElementById('onboard-step-review').hidden = false;
+      window.scrollTo(0, 0);
+    } catch (err) {
+      showToast(err.message || 'Something went wrong.', 'error');
+    } finally {
+      draftBtn.disabled = false;
+      draftBtn.classList.remove('pulsing');
+      loading.hidden = true;
+    }
+  });
+
+  document.getElementById('ob-back').addEventListener('click', () => {
+    document.getElementById('onboard-step-review').hidden = true;
+    document.getElementById('onboard-step-answers').hidden = false;
+  });
+
+  document.getElementById('ob-create').addEventListener('click', async () => {
+    const brandMd = document.getElementById('ob-brand').value.trim();
+    if (!brandMd) {
+      showToast('Your brand profile is empty.', 'error');
+      return;
+    }
+    const createBtn = document.getElementById('ob-create');
+    createBtn.disabled = true;
+    try {
+      const res = await fetch('/clients', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ answers: collectAnswers(), brandMd }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Could not create your profile.');
+      setActiveClient(data.clientName);
+      await renderBusinessSelect();
+      showToast(`Profile created. Now drafting for ${clientLabel(data.clientName)}.`, 'success');
+      location.hash = '#/map';
+    } catch (err) {
+      showToast(err.message || 'Something went wrong.', 'error');
+      createBtn.disabled = false;
+    }
+  });
+}
+
 /* ---------- Skill panel ---------- */
 
 let activeSkill = null;
@@ -1046,6 +1282,7 @@ async function openSkillPanel(skillName) {
     ladderEl.innerHTML = '';
   }
   document.getElementById('panel-brief').value = '';
+  document.getElementById('panel-brief').placeholder = `Describe what you need for ${clientLabel(state.activeClient)} in a sentence or two...`;
   document.getElementById('panel-loading').hidden = true;
   document.getElementById('panel-output').hidden = true;
   const runBtn = document.getElementById('panel-run');
@@ -1058,7 +1295,7 @@ async function openSkillPanel(skillName) {
   const referenceSelect = document.getElementById('panel-reference');
   referenceSelect.innerHTML = '<option value="">None</option>';
   loadHistory().then((history) => {
-    history.slice(0, 20).forEach((h) => {
+    history.filter((h) => (h.client || '') === state.activeClient).slice(0, 20).forEach((h) => {
       const option = document.createElement('option');
       option.value = h.filename;
       const preview = (h.preview || '').slice(0, 40);
@@ -1119,7 +1356,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const response = await fetch('/run-skill', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ skillName: activeSkill.skillName, brief, clientName: '', referenceFile }),
+        body: JSON.stringify({ skillName: activeSkill.skillName, brief, clientName: state.activeClient, referenceFile }),
       });
       const data = await response.json();
       if (!isCurrentToken(myToken)) return;

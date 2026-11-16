@@ -1407,3 +1407,117 @@ a { color: inherit; text-decoration: none; }
   .map-page { height: calc(100vh - 120px); }
 }
 
+
+/* ---------- Business switcher (SME self-serve) ---------- */
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.business-switch { flex: 0 1 200px; min-width: 0; }
+
+.business-switch select {
+  width: 100%;
+  padding: 7px 12px;
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+@media (max-width: 720px) {
+  .business-switch { flex: 1 1 auto; }
+}
+
+/* ---------- Onboarding ---------- */
+
+.onboard-form { max-width: 720px; }
+
+.onboard-section {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 20px;
+  margin-bottom: 16px;
+  box-shadow: var(--shadow);
+}
+
+.onboard-section h3 { margin: 0 0 4px; font-size: 1rem; }
+.onboard-section .onboard-hint { margin: 0 0 16px; font-size: 0.82rem; color: var(--text-secondary); }
+
+.onboard-form input[type="text"],
+.onboard-form select {
+  width: 100%;
+  margin-top: 8px;
+  padding: 10px 12px;
+  font-family: inherit;
+  font-size: 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--background);
+  color: var(--text-primary);
+}
+
+.onboard-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 0 16px;
+}
+
+.onboard-checks { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+
+.onboard-checks label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 0.82rem;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.onboard-checks input { accent-color: var(--accent); }
+
+.onboard-required { color: var(--warning); }
+
+.onboard-review textarea { min-height: 360px; font-family: ui-monospace, Consolas, monospace; font-size: 0.82rem; }
+
+.onboard-notes {
+  white-space: pre-wrap;
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+  background: var(--background);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px;
+  margin-bottom: 16px;
+}
+
+.onboard-actions { display: flex; gap: 12px; flex-wrap: wrap; }
+.onboard-actions .run-btn { flex: 1 1 220px; width: auto; }
+
+.secondary-btn {
+  flex: 0 1 auto;
+  padding: 12px 18px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+/* The hidden attribute must win over display rules like .brief-label. */
+.onboard-form [hidden] { display: none !important; }

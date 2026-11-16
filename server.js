@@ -199,7 +199,12 @@ app.post('/run-skill', (req, res) => {
     .split('## Git workflow')[0].trimEnd();
   const brandMd = fs.readFileSync(brandMdPath, 'utf8');
   const memoryTail = getMemoryTail(memoryPath, 15);
-  const activeTodos = fs.readFileSync(path.join(ROOT, 'memory', 'active-todos.md'), 'utf8');
+  // active-todos.md is Pixel & Co.'s own list — never inject it into another
+  // business's prompt.
+  const isClientRun = typeof clientName === 'string' && clientName.trim().length > 0;
+  const activeTodos = isClientRun
+    ? 'None.'
+    : fs.readFileSync(path.join(ROOT, 'memory', 'active-todos.md'), 'utf8');
   const skillMd = fs.readFileSync(SKILL_INDEX[skillName].path, 'utf8');
   const prompt = [
     `Use the "${skillName}" skill as defined below. Follow its process and`,
@@ -256,8 +261,164 @@ app.post('/run-skill', (req, res) => {
   });
 });
 
+// The display name comes from the business's CLAUDE.md heading, so names
+// like "KL Bakes" aren't mangled by re-capitalising the folder name.
 app.get('/clients', (req, res) => {
-  res.json(listClients());
+  res.json(listClients().map((name) => {
+    const claudeMd = fs.readFileSync(path.join(CLIENTS_DIR, name, 'CLAUDE.md'), 'utf8');
+    const heading = claudeMd.match(/^#\s*(.+)/m);
+    const label = heading ? heading[1].split('—')[0].trim() : name;
+    return { name, label };
+  }));
+});
+
+/* ---------- SME self-serve onboarding ---------- */
+
+const ONBOARD_FIELDS = {
+  businessName: { label: 'Business name', required: true, max: 80 },
+  industry: { label: 'Industry', required: true, max: 60 },
+  location: { label: 'Town / area', required: true, max: 80 },
+  offerings: { label: 'What they sell', required: true, max: 600 },
+  customers: { label: 'Who their customers are', required: true, max: 600 },
+  channels: { label: 'Platforms they use', required: true, max: 200 },
+  vibe: { label: 'Three words for their vibe', required: true, max: 120 },
+  language: { label: 'Language', required: true, max: 60 },
+  avoidWords: { label: 'Words or phrases to avoid', required: false, max: 300 },
+  likedExample: { label: 'A post they liked (and why)', required: false, max: 1200 },
+  dislikedExample: { label: 'A post they disliked (and why)', required: false, max: 1200 },
+  noGo: { label: 'Things they never want said', required: false, max: 600 },
+};
+
+function cleanOnboardAnswers(raw) {
+  const answers = {};
+  for (const [key, { label, required, max }] of Object.entries(ONBOARD_FIELDS)) {
+    const value = typeof raw?.[key] === 'string' ? raw[key].trim() : '';
+    if (required && !value) return { error: `${label} is required.` };
+    if (value.length > max) return { error: `${label} is too long (max ${max} characters).` };
+    answers[key] = value;
+  }
+  return { answers };
+}
+
+function slugifyBusinessName(name) {
+  return name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40).replace(/-+$/, '');
+}
+
+function formatOnboardAnswers(answers) {
+  return Object.entries(ONBOARD_FIELDS)
+    .map(([key, { label }]) => `- ${label}: ${answers[key] || '(not given)'}`)
+    .join('\n');
+}
+
+function buildClientClaudeMd(answers) {
+  const extraNoGo = answers.noGo
+    ? answers.noGo.split(/\n|;/).map((s) => s.trim()).filter(Boolean).map((s) => `- ${s.replace(/^-\s*/, '')}`).join('\n') + '\n'
+    : '';
+  return `# ${answers.businessName} — Marketing Context
+
+## Role
+
+You are the marketing assistant for ${answers.businessName}, a Malaysian
+SME (${answers.industry}) based in ${answers.location}. The business owner
+set up this profile themselves through the Marketing OS onboarding form.
+You produce drafts for the owner to review before publishing — you never
+publish, send, or post anything yourself.
+
+What they sell: ${answers.offerings}
+
+Platforms they use: ${answers.channels}
+
+## Session start
+
+1. Read the tail of this business's \`MEMORY.md\` (in this same folder).
+2. Read this business's \`BRAND.md\` before producing any content.
+   Follow it, not any other business's brand guide.
+
+## No-go list
+
+- Never overpromise ROI or guarantee specific results
+- Never mock or negatively compare named competitors
+- Never fabricate prices, promotions, opening hours, reviews, customer
+  counts, or engagement figures — only use details given in the brief
+- Never imply a track record for something the brief describes as new
+- Never publish, send, or post directly — output is always a draft
+${extraNoGo}
+## Output rules
+
+- Every output ends with: \`Draft only — review before publishing.\`
+- If required inputs are missing, ask for them rather than guessing
+`;
+}
+
+function extractBrandMd(output) {
+  const match = output.match(/--- BRAND\.md ---\s*\n([\s\S]*?)\n\s*--- END BRAND\.md ---/);
+  return match ? match[1].trim() : null;
+}
+
+app.post('/onboard/draft', (req, res) => {
+  const startedAt = Date.now();
+  const { answers, error } = cleanOnboardAnswers(req.body && req.body.answers);
+  if (error) return res.status(400).json({ error });
+
+  const skillMd = fs.readFileSync(SKILL_INDEX['brand-voice-and-taste'].path, 'utf8');
+  const prompt = [
+    `You are helping a Malaysian SME owner set up their business profile in a`,
+    `marketing system. Use the "brand-voice-and-taste" skill below in`,
+    `"New business setup" mode. Follow its process and output format exactly.`,
+    ``,
+    `--- SKILL DEFINITION ---`,
+    skillMd,
+    `--- END SKILL DEFINITION ---`,
+    ``,
+    `Owner's onboarding answers:`,
+    formatOnboardAnswers(answers),
+  ].join('\n');
+
+  runClaude(prompt, (err, stdout, stderr) => {
+    logLine('timing.log', `${new Date().toISOString()} onboard-draft ${Date.now() - startedAt}ms`);
+    if (err) {
+      logLine('invocations.log', `${new Date().toISOString()} onboard-draft FAIL`);
+      logLine('errors.log', `[${new Date().toISOString()}] [onboard-draft] code=${err.code} killed=${err.killed} signal=${err.signal}\n${err.message}\nstdout: ${(stdout || '').slice(0, 500)}\nstderr: ${stderr}`);
+      return res.status(500).json({ error: 'Could not draft your brand profile. Please try again.' });
+    }
+    logLine('invocations.log', `${new Date().toISOString()} onboard-draft SUCCESS`);
+    const brandMd = extractBrandMd(stdout);
+    if (!brandMd) {
+      logLine('errors.log', `[${new Date().toISOString()}] [onboard-draft] output missing BRAND.md markers\nstdout: ${stdout.slice(0, 500)}`);
+      return res.status(500).json({ error: 'The draft came back in an unexpected format. Please try again.' });
+    }
+    const notes = stdout.slice(stdout.indexOf('--- END BRAND.md ---') + '--- END BRAND.md ---'.length).replace(/```/g, '').trim();
+    res.json({ brandMd, notes, suggestedId: slugifyBusinessName(answers.businessName) });
+  });
+});
+
+app.post('/clients', (req, res) => {
+  const { answers, error } = cleanOnboardAnswers(req.body && req.body.answers);
+  if (error) return res.status(400).json({ error });
+  const brandMd = typeof req.body.brandMd === 'string' ? req.body.brandMd.trim() : '';
+  if (!brandMd) return res.status(400).json({ error: 'Brand profile is empty.' });
+  if (brandMd.length > 20000) return res.status(400).json({ error: 'Brand profile is too long.' });
+
+  const clientName = slugifyBusinessName(answers.businessName);
+  if (!clientName || !CLIENT_NAME_RE.test(clientName)) {
+    return res.status(400).json({ error: 'Business name needs at least one letter or number.' });
+  }
+  const clientDir = path.join(CLIENTS_DIR, clientName);
+  if (path.dirname(clientDir) !== CLIENTS_DIR) return res.status(400).json({ error: 'Invalid business name.' });
+  if (fs.existsSync(clientDir)) {
+    return res.status(409).json({ error: 'A business with this name already exists. Pick it from the business menu, or use a different name.' });
+  }
+
+  fs.mkdirSync(clientDir, { recursive: true });
+  fs.writeFileSync(path.join(clientDir, 'CLAUDE.md'), buildClientClaudeMd(answers));
+  fs.writeFileSync(path.join(clientDir, 'BRAND.md'), brandMd + '\n');
+  const timestamp = new Date().toISOString().slice(0, 16).replace('T', ' ');
+  fs.writeFileSync(
+    path.join(clientDir, 'MEMORY.md'),
+    `# ${answers.businessName} — Memory Log\n\nAppend-only. One entry per skill run, newest at the bottom.\n\n## ${timestamp} — onboarding\nProfile created by the owner via the onboarding form. BRAND.md approved by the owner.\n`
+  );
+  logLine('invocations.log', `${new Date().toISOString()} onboard-create ${clientName} SUCCESS`);
+  res.json({ clientName });
 });
 
 app.get('/skills', (req, res) => {

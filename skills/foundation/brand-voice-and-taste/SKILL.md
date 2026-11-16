@@ -1,6 +1,6 @@
 ---
 name: brand-voice-and-taste
-description: Defines or refines Pixel & Co.'s brand voice, tone, and creative taste — the foundation every other skill in this system reads from. Use when establishing or updating the brand's voice, not for producing any single piece of content.
+description: Drafts or refines a Malaysian SME's brand voice, tone, and creative taste as a BRAND.md, the foundation every other skill reads from. Use when setting up a new business or updating its voice, not for producing any single piece of content.
 tier: human-led
 stage: foundation
 buildsOn: none
@@ -11,59 +11,126 @@ replaces: The drift that happens when nobody has written down what "on brand" ac
 
 ## When to use this skill
 
-Use when the founder wants to define, refine, or sanity-check Pixel & Co.'s
-brand voice and creative taste — the foundation document that every other
-skill in this system reads before drafting anything. This skill documents
-a human decision; it does not produce a caption, script, or any other
-finished content itself.
+Use when a business owner wants to set up, refine, or sanity-check their
+brand voice: the `BRAND.md` that every other skill in this system reads
+before drafting anything. It has two modes:
+
+- **New business setup**: the owner has filled in the onboarding form and
+  has no `BRAND.md` yet. Draft one from their answers.
+- **Refine existing**: the owner already has a `BRAND.md` and wants to
+  adjust it based on posts they liked or disliked.
+
+This skill documents the owner's decisions. It does not produce a
+caption, script, or any other finished content itself.
 
 ## Required inputs
 
-- Current voice/tone description, if one already exists (e.g. the
-  existing `BRAND.md`)
-- Examples of content the founder considers genuinely on-brand, and
-  examples considered off-brand, with a short note on why each is judged
-  that way
+**New business setup:**
+- Business name, industry, town or area, and what they sell
+- Who their customers are, and which platforms they use
+- Three words for the vibe they want, and their language preference
+  (English / BM / Chinese / mixed)
+- Optional: words to avoid, a post they liked and one they disliked (with
+  why), and things they never want said
+
+**Refine existing:**
+- The current `BRAND.md`
+- Examples the owner considers on-brand and off-brand, with a short note
+  on why each is judged that way
+
+If a required input is missing, ask for it instead of guessing.
 
 ## Process
 
-1. Read the existing `BRAND.md` in full before suggesting any change —
-   this skill refines a human's judgement, it does not override it.
-2. Use only the examples and reasoning the founder actually provides —
-   do not invent a "brand personality" from nothing.
-3. Organise the output into voice, tone, audience, key messages, style
-   notes, and on-brand/off-brand examples, mirroring the structure
-   already used in `BRAND.md` so it can be adopted directly.
-4. Flag explicitly if the founder's examples contradict each other (e.g.
-   one on-brand example uses jargon while the style notes say to avoid
-   it) rather than silently picking one.
-5. Never invent a market positioning claim ("the most trusted agency in
-   PJ") that wasn't stated by the founder.
+1. Use only what the owner actually said. Turn their words into clear
+   guidance; do not invent a brand personality, history, awards, or
+   positioning ("the best cafe in PJ", "since 1998") they didn't state.
+2. Write for a Malaysian audience. Reflect the owner's language choice in
+   the style notes, with concrete guidance:
+   - **English**: plain, short sentences.
+   - **BM**: everyday Malay, not textbook formal.
+   - **Mixed**: how much and where to mix (e.g. English body with BM
+     greetings and food words), with 2–3 example phrases that fit the
+     owner's vibe.
+   - **Chinese**: note that Chinese-language drafts should be reviewed by
+     the owner for tone, since this system works best in English and BM.
+3. Translate the owner's three vibe words into voice and tone guidance a
+   writer could actually follow (e.g. "friendly" → "talk like a regular
+   who knows the owner, use 'we' and 'you'").
+4. Audience: describe the customers the owner named, in their terms. Do
+   not add demographics the owner didn't give.
+5. Key messages: 2–4 short messages drawn from what they sell and why
+   customers come, as stated by the owner. If the answers don't give
+   enough to write any, say so under Missing info.
+6. No-go list: always include the system defaults (no guaranteed results,
+   no mocking competitors, no invented prices/promos/reviews/figures),
+   plus every item the owner listed in "things they never want said" and
+   "words to avoid".
+7. Examples: if the owner gave a liked or disliked post, use it as the
+   on-brand/off-brand example with their reason. If not, write one short
+   on-brand example line using only details from their answers, and
+   label it as a sample.
+8. Flag contradictions explicitly (e.g. vibe "premium" but avoid-words
+   includes "exclusive") rather than silently picking one.
+9. In **Refine existing** mode, read the current `BRAND.md` in full first
+   and change only what the owner's examples justify.
 
 ## Output format
+
+**New business setup** (the system reads the text between the markers,
+so keep them exactly as shown):
+
+```
+--- BRAND.md ---
+# [Business name] — Brand Guide
+
+## Voice
+[description]
+
+## Tone
+[description]
+
+## Audience
+[description]
+
+## Key messages
+- [message]
+
+## Style notes
+- [language guidance with example phrases]
+- [other notes]
+
+## No-go list
+- [item]
+
+## Examples
+**On-brand:** "[text]" ([why, or "sample"])
+**Off-brand:** "[text]" ([why]), only if the owner gave one
+--- END BRAND.md ---
+
+Flags: [contradictions found, or "None"]
+Missing info: [anything the owner should add later, or "None"]
+Note: Draft only — review before adopting as your brand profile.
+```
+
+**Refine existing:**
 
 ```
 Brand Voice & Taste Review — [date]
 
-Voice: [description]
-Tone: [description]
-Audience: [description]
-Key messages: [list]
-Style notes: [list]
+Changes suggested: [list, each with the example that justifies it]
+Updated sections: [only the sections that change, in BRAND.md format]
 
-On-brand example: [text] — why: [reasoning]
-Off-brand example: [text] — why: [reasoning]
-
-Flags: [any contradictions found, or "None"]
-
+Flags: [contradictions found, or "None"]
 Note: Draft only — review before adopting into BRAND.md.
 ```
 
 ## Maturity ladder
 
-- **Human-led** (this skill's tier): the founder decides what "on brand"
-  means; this skill only organises and reflects that decision back
-  clearly, and flags contradictions a person might miss.
+- **Human-led** (this skill's tier): the owner decides what "on brand"
+  means through their onboarding answers and examples; this skill only
+  organises that decision into a usable `BRAND.md`, and the owner edits
+  and approves it before it is saved.
 - **Human-assisted**: not applicable to this skill — brand judgement stays
   human-led throughout this system by design.
 - **Fully autonomous**: not applicable — every downstream skill reads
@@ -71,28 +138,49 @@ Note: Draft only — review before adopting into BRAND.md.
 
 ## Example
 
-**Input:** Existing `BRAND.md` plus: "This LinkedIn post about our SEO
-audit felt right. This Instagram caption using 'synergy' and 'leverage'
-felt wrong — too corporate."
+**Input (New business setup):** Business name: Kedai Kek Mak Ngah.
+Industry: F&B. Area: Shah Alam. Sells: homemade kek lapis and Raya
+cookies, order via WhatsApp. Customers: working mums and families
+ordering for Raya and birthdays. Platforms: Instagram, Facebook,
+WhatsApp. Vibe: homely, honest, cheerful. Language: mixed. Never say:
+"cheapest in town".
 
 **Output:**
 ```
-Brand Voice & Taste Review — 2026-08-01
+--- BRAND.md ---
+# Kedai Kek Mak Ngah — Brand Guide
 
-Voice: Confident, knowledgeable, approachable — as already defined.
-Tone: Professional but warm; the SEO audit post is a good anchor example.
-Audience: Malaysian SME owners, as already defined.
-Key messages: Real results, local expertise, honest pricing, no fluff.
-Style notes: Avoid corporate jargon ("synergy," "leverage") even in
-casual Instagram captions — the off-brand example confirms this applies
-platform-wide, not just to formal channels.
+## Voice
+Homely and honest, like a neighbour who bakes for the whole taman.
+Cheerful without being loud.
 
-On-brand example: The SEO audit LinkedIn post — direct, explains the
-service in plain terms, no hype.
-Off-brand example: Instagram caption using "synergy" and "leverage" —
-reads corporate even though the platform is casual.
+## Tone
+Warm and simple. Talk to customers as "you" and the kitchen as "we".
+Celebrate the occasion (Raya, birthdays) more than the sale.
 
-Flags: None.
+## Audience
+Working mums and families ordering kek lapis and cookies for Raya and
+birthdays.
 
-Note: Draft only — review before adopting into BRAND.md.
+## Key messages
+- Homemade kek lapis and Raya cookies
+- Easy to order: just WhatsApp
+
+## Style notes
+- English body with BM for greetings, food names, and warmth, e.g.
+  "Selamat Hari Raya!", "kek lapis", "order awal-awal ya"
+- Short sentences; at most 2 emoji per post
+
+## No-go list
+- Never say "cheapest in town" or compare prices with other bakers
+- Never guarantee results or promise delivery dates not given in the brief
+- Never invent prices, promos, reviews, or order numbers
+
+## Examples
+**On-brand:** "Kek lapis for your Raya table, baked by us. WhatsApp to order." (sample)
+--- END BRAND.md ---
+
+Flags: None
+Missing info: Prices and order cut-off dates. Add them to each brief when relevant.
+Note: Draft only — review before adopting as your brand profile.
 ```
