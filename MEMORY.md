@@ -297,3 +297,7 @@ Output: memory/obsidian-vault/output/final-publish-approval-1785596035705.md
 
 ## 2026-08-05 06:00 — caption-writing
 Run via dashboard. Status: failed.
+
+## 2026-11-16 05:55 — caption-writing
+Run via dashboard. Status: success.
+Output: memory/obsidian-vault/output/caption-writing-1794808524257.md
