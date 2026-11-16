@@ -2,10 +2,12 @@
 
 A Marketing AI Agent System prototype built for a Final Year Project on
 structured AI agents as accessible marketing infrastructure for Malaysian
-SMEs. Pixel & Co. is a simulated small digital marketing agency; this
-system runs the agency's own marketing (not client work) through a library
-of Claude Code skills, a persistent Obsidian memory layer, and a
-non-technical web dashboard.
+SMEs. Malaysian SME owners use it self-serve: each owner adds their
+business through an onboarding form, approves an AI-drafted brand
+profile, and then runs marketing skills that write in their own voice.
+Pixel & Co., a simulated small digital marketing agency, is the default
+and demo profile. It all runs on a library of Claude Code skills, a
+persistent Obsidian memory layer, and a non-technical web dashboard.
 
 ## What it does
 
@@ -14,6 +16,13 @@ non-technical web dashboard.
   maturity tier: **Human-led**, **Human-assisted**, or **Fully
   autonomous** (still always reviewed before publishing, per this
   system's draft-only policy)
+- **Add my business** onboarding: an SME owner answers questions about
+  their business, customers, channels, voice, and language (English, BM,
+  Chinese, or mixed); the `brand-voice-and-taste` skill drafts their
+  `BRAND.md`; the owner edits and approves it before
+  `clients/<business>/` is created. A business menu in the nav switches
+  which profile skills and History use, and businesses never share
+  memory or brand voice
 - Every skill run is a **draft** — the system never publishes, sends, or
   posts anything on its own
 - Persistent memory (`MEMORY.md` + an Obsidian vault) so context carries

@@ -70,12 +70,17 @@ autonomous — describing how much of the work the AI does versus a
 person, not how much review it gets: every output is always a draft
 regardless of tier.
 
-It also supports drafting marketing on behalf of Pixel & Co.'s clients
-via per-client context in `clients/<client-name>/`. When a client is
-selected on the dashboard, that client's own `CLAUDE.md`, `BRAND.md`, and
-`MEMORY.md` are used instead of the root-level ones — client contexts do
-not share memory or brand voice with each other or with Pixel & Co.'s own
-marketing. This agent still does not handle accounting, HR, or operations
+The system is also a self-serve Marketing OS for Malaysian SME owners.
+An owner adds their business through the dashboard's "Add my business"
+onboarding form: the `brand-voice-and-taste` skill drafts a `BRAND.md`
+from their answers, the owner edits and approves it, and the server then
+creates `clients/<business-name>/` with that `BRAND.md`, a templated
+`CLAUDE.md`, and an empty `MEMORY.md`. When a business is selected in the
+dashboard's business menu, that business's own `CLAUDE.md`, `BRAND.md`,
+and `MEMORY.md` are used instead of the root-level ones — businesses do
+not share memory, brand voice, or TODOs with each other or with Pixel &
+Co.'s own marketing. Pixel & Co.'s root profile remains the default and
+demo profile. This agent still does not handle accounting, HR, or operations
 tasks outside the `business-operations` skill domain, for Pixel & Co. or
 any client.
 

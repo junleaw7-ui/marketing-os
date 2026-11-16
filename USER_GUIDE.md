@@ -11,6 +11,17 @@ in a sentence or two, and get back a ready-to-review draft in under a
 minute. It never posts, sends, or publishes anything on its own — every
 single thing it produces is a **draft** for you to look over first.
 
+## Setting up your business (first time only)
+
+Pick **+ Add my business** from the business menu at the top of the
+page. Answer the questions about what you sell, who your customers are,
+where you post, and how you want to sound. Only the starred ones are
+required, but pasting a post you liked (and saying why) makes a big
+difference. Click **Draft my brand profile**, read what comes back, edit
+anything that doesn't sound like you, and click **Create**. From then on,
+every skill writes for your business. You can switch businesses any time
+from the same menu.
+
 ## Picking a skill and what to have ready
 
 Start on the **Dashboard** page — it has quick-launch buttons for the
@@ -30,7 +41,7 @@ Run, it helps to have on hand:
   LinkedIn vs Instagram)
 
 Type a sentence or two describing what you need, hit **Run**, and wait —
-most drafts appear within 40 seconds.
+most drafts appear within a minute.
 
 ## Building on something you already made
 
@@ -93,9 +104,9 @@ run some skills.
 
 ## Finding past drafts again
 
-Every draft you've ever generated lives on the **History** page — most
-recent first. Click on any entry to read the full draft, filter by
-category or by client using the buttons at the top, or download any
+Every draft you've generated for the business picked in the menu lives
+on the **History** page — most recent first. Click on any entry to read the full draft, filter by
+category using the buttons at the top, or download any
 draft as a text file. Nothing is ever deleted automatically.
 
 ---
