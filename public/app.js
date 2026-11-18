@@ -618,6 +618,11 @@ async function renderMap(view) {
   }
 
   wrap.addEventListener('pointerdown', (e) => {
+    // Every new press starts fresh. This used to reset only on presses on
+    // empty canvas, so after any pan (even a few pixels of jitter) node
+    // clicks stayed blocked until the user pressed somewhere that wasn't a
+    // node, e.g. the hub.
+    dragMoved = false;
     if (e.target.closest('.map-node')) return; // let node clicks fire normally, unaffected by pan
     dragging = true;
     dragMoved = false;
