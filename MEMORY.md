@@ -309,3 +309,7 @@ Output: memory/obsidian-vault/output/newsletter-and-broadcast-1795004159026.md
 ## 2026-11-18 12:17 — newsletter-and-broadcast
 Run via dashboard. Status: success.
 Output: memory/obsidian-vault/output/newsletter-and-broadcast-1795004251253.md
+
+## 2026-11-18 13:40 — performance-mining
+Run via dashboard. Status: success.
+Output: memory/obsidian-vault/output/performance-mining-1795009222371.md
