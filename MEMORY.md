@@ -301,3 +301,11 @@ Run via dashboard. Status: failed.
 ## 2026-11-16 05:55 — caption-writing
 Run via dashboard. Status: success.
 Output: memory/obsidian-vault/output/caption-writing-1794808524257.md
+
+## 2026-11-18 12:15 — newsletter-and-broadcast
+Run via dashboard. Status: success.
+Output: memory/obsidian-vault/output/newsletter-and-broadcast-1795004159026.md
+
+## 2026-11-18 12:17 — newsletter-and-broadcast
+Run via dashboard. Status: success.
+Output: memory/obsidian-vault/output/newsletter-and-broadcast-1795004251253.md

@@ -4,3 +4,7 @@ Append-only. One entry per skill run, newest at the bottom.
 
 ## 2026-07-29 09:47 — social-post-generator
 Run via dashboard. Status: success.
+
+## 2026-11-18 12:15 — newsletter-and-broadcast
+Run via dashboard. Status: success.
+Output: memory/obsidian-vault/output/bloom-retail__newsletter-and-broadcast-1795004142560.md
