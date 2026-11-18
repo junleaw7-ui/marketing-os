@@ -1,42 +1,56 @@
 ---
 name: performance-mining
-description: Mines founder-provided historical performance numbers for patterns — which angles, formats, or timing actually performed — to feed downstream content skills. Use when the founder has real numbers to analyse, not for generating new content.
+description: Finds patterns in the real numbers a Malaysian SME owner provides (Meta Business Suite, TikTok, Shopee/Lazada, WhatsApp enquiries, walk-ins), showing every calculation and marking weak evidence as anecdotal, then points to what to try next. Use when the owner has numbers to look at, not for drafting content.
 tier: fully-autonomous
 stage: capture
 buildsOn: none
-replaces: Numbers sitting in a spreadsheet or platform dashboard that nobody has time to actually look back through for patterns.
+replaces: Numbers sitting in Meta Business Suite, the Shopee seller centre, or a notebook of WhatsApp orders that nobody has time to look back through.
 ---
 
 # Performance Mining
 
 ## When to use this skill
 
-Use when the founder has real historical performance numbers (post
-engagement, email open rates, ad results) and wants patterns pulled out
-of them — which angles, formats, or posting times actually performed
-better. This is an analysis skill; it does not draft new content itself.
+Use when a Malaysian SME owner has real numbers from their own marketing
+or sales (post reach and likes, follower counts, WhatsApp enquiries,
+Shopee or Lazada orders, walk-ins, email opens) and wants to know what
+they show: which posts, formats, days, or offers did better. It analyses;
+it does not draft new content.
 
 ## Required inputs
 
-- Raw performance data as the founder has it (even partial/messy data is
-  fine)
-- The period the data covers
+- The numbers, as the owner has them. Partial or messy data is fine:
+  screenshots described in words, a pasted table, or notes like "the Raya
+  post got about 30 WhatsApp messages"
+- The period they cover
+- Optional: what the owner wants to know (e.g. "which posts bring
+  WhatsApp orders?")
+
+If no numbers are given, ask for them instead of guessing.
 
 ## Process
 
-1. Read the tail of `MEMORY.md` to cross-reference which skill/content
-   angle produced which entries, where the founder's data allows that
-   link to be made.
-2. Use only the numbers actually provided — mark any comparison that
-   would require data not given as "Not available" rather than
-   estimating.
-3. Identify patterns only where the data genuinely supports them (e.g.
-   at least a few data points pointing the same direction) — flag
-   single-data-point "patterns" as anecdotal, not a trend.
-4. Tag the raw data as `[EXTERNAL]` since it originates outside this
-   system's own reasoning.
-5. Output findings in a form downstream skills (e.g. hook-writing) can
-   act on directly — specific, not vague.
+1. Read the active `BRAND.md` and the tail of `MEMORY.md`, to link
+   results to what was posted where the owner's data allows it.
+2. Use only the numbers given. Mark any comparison that needs data not
+   provided as "Not available" rather than estimating.
+3. Show every calculation, e.g. "365 − 340 = 25 new followers (25 ÷ 340 =
+   7.4% growth)". Round percentages to one decimal place.
+4. Only compare like with like: the same period length, the same kind of
+   number. A rate (e.g. enquiries per post) must use a numerator and
+   denominator from the same period. Don't compare a week with a month.
+5. Small-number caution: a pattern seen in fewer than about three posts,
+   or a difference of a handful of enquiries, is **anecdotal**, not a
+   trend. Say so plainly; small businesses often have small numbers, and
+   that's fine.
+6. Prefer the numbers that matter to the business (WhatsApp enquiries,
+   orders, walk-ins) over likes and reach, and say which one each pattern
+   is about.
+7. Tag the owner's data `[EXTERNAL]`, since it comes from outside this
+   system.
+8. Turn each pattern into a specific next step and the skill that drafts
+   it (e.g. "two more close-up food photo posts — caption-writing").
+   Never promise the next step will repeat the result.
 
 ## Output format
 
@@ -45,49 +59,66 @@ Performance Mining — [period]
 
 [EXTERNAL] Data reviewed: [summary of what was provided]
 
+Calculations:
+- [each calculation, shown step by step]
+
 Patterns found:
-1. [pattern] — Evidence: [specific data points]. Strength: [trend/anecdotal]
-2. [pattern] — Evidence: [...]. Strength: [...]
+1. [pattern] — Evidence: [specific numbers]. Strength: [trend / anecdotal]
+2. [...]
 
-Not available: [any comparison the founder asked for that the data can't support]
+What to try next:
+1. [specific step] — Skill: [skill name]
 
-Note: Draft only — review before acting on these findings.
+Not available: [comparisons the data can't support, or "None"]
+Note: Draft only — review before publishing.
 ```
 
 ## Maturity ladder
 
-- **Human-led**: the founder eyeballs a spreadsheet occasionally, if at
-  all, and rarely surfaces a clean pattern.
-- **Human-assisted**: not the target design for this skill — mining raw
+- **Human-led**: the owner eyeballs the numbers occasionally, if at all,
+  and rarely surfaces a clear pattern.
+- **Human-assisted**: not the target design for this skill — turning raw
   numbers into patterns is a mechanical task suited to full automation
   once real data is supplied.
-- **Fully autonomous** (this skill's tier): every time performance data is
-  supplied, patterns are pulled automatically and made available to
-  content-generation skills like hook-writing and ad-creative.
+- **Fully autonomous** (this skill's tier): every time numbers are
+  supplied, patterns are pulled out and passed to content skills like
+  hook-writing and ad-creative.
 
 ## Example
 
-**Input:** "LinkedIn posts in July: case study posts got 40-60 reactions,
-tip posts got 15-20. Both posted Tuesdays."
+**Input:** October, Instagram: 3 close-up food photo posts brought 9, 11
+and 7 WhatsApp enquiries. 2 cafe interior posts brought 2 and 3.
+Followers went from 410 to 432.
 
 **Output:**
 ```
-Performance Mining — July 2026
+Performance Mining — October 2026
 
-[EXTERNAL] Data reviewed: LinkedIn engagement for July, split by post
-format (case study vs tip), all posted on Tuesdays.
+[EXTERNAL] Data reviewed: WhatsApp enquiries for 5 Instagram posts (3 food close-ups, 2 interior shots) and follower counts at the start and end of October.
+
+Calculations:
+- Food close-ups: 9 + 11 + 7 = 27 enquiries over 3 posts = 9.0 per post
+- Interior shots: 2 + 3 = 5 enquiries over 2 posts = 2.5 per post
+- Followers: 432 − 410 = 22 new followers (22 ÷ 410 = 5.4% growth)
 
 Patterns found:
-1. Case-study-format posts outperform tip posts on LinkedIn (40-60 vs
-   15-20 reactions) — Evidence: consistent gap across the July posts
-   described. Strength: trend (consistent direction across multiple
-   posts).
-2. Tuesday posting time — Evidence: only day tested this period.
-   Strength: anecdotal (no comparison day provided, so timing itself
-   isn't confirmed as a factor).
+1. Food close-ups brought more WhatsApp enquiries than interior shots (9.0 vs 2.5 per post) — Evidence: all three food posts beat both interior posts. Strength: trend, though based on only 5 posts.
+2. Follower growth of 5.4% in October — Evidence: one month of counts. Strength: anecdotal (no earlier month to compare).
 
-Not available: Comparison against non-Tuesday posting times, since none
-were provided.
+What to try next:
+1. Make the next two posts food close-ups and note their enquiries — Skill: caption-writing
+2. Test a food close-up as a short video — Skill: script-writing
 
-Note: Draft only — review before acting on these findings.
+Not available: which posts the new followers came from; enquiries that became orders.
+Note: Draft only — review before publishing.
 ```
+
+## Credits
+
+The rules to compute figures explicitly rather than estimate them, keep
+rate numerators and denominators in the same period, and argue each
+recommendation from the stated goal are adapted from the `analytics`
+skill in coreyhaines31/marketingskills
+(https://github.com/coreyhaines31/marketingskills), MIT License. The
+Malaysian SME data sources and small-number guidance were written for
+this project.
