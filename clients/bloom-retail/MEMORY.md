@@ -54,3 +54,30 @@ Output: memory/obsidian-vault/output/bloom-retail__thumbnail-and-cover-design-17
 ## 2026-11-18 13:48 — thumbnail-and-cover-design
 Run via dashboard. Status: success.
 Output: memory/obsidian-vault/output/bloom-retail__thumbnail-and-cover-design-1795009681790.md
+
+## 2026-11-18 15:52 — audience-analysis
+Run via dashboard. Status: success.
+Output: memory/obsidian-vault/output/bloom-retail__audience-analysis-1795017122534.md
+
+## 2026-11-18 15:52 — trend-monitoring
+Run via dashboard. Status: success.
+Output: memory/obsidian-vault/output/bloom-retail__trend-monitoring-1795017147512.md
+
+## 2026-11-18 15:56 — deck-production
+Run via dashboard. Status: success.
+Output: memory/obsidian-vault/output/bloom-retail__deck-production-1795017375664.md
+
+## 2026-11-18 15:58 — landing-page-copy
+Run via dashboard. Status: failed.
+
+## 2026-11-18 16:05 — video-production
+Run via dashboard. Status: success.
+Output: memory/obsidian-vault/output/bloom-retail__video-production-1795017915671.md
+
+## 2026-11-18 16:06 — landing-page-copy
+Run via dashboard. Status: success.
+Output: memory/obsidian-vault/output/bloom-retail__landing-page-copy-1795017970999.md
+
+## 2026-11-18 16:07 — landing-page-copy
+Run via dashboard. Status: success.
+Output: memory/obsidian-vault/output/bloom-retail__landing-page-copy-1795018027933.md

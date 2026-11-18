@@ -859,3 +859,333 @@ Brief: Mother's Day bouquets from RM89, order by WhatsApp, cut-off 7 May. Platfo
 
 stdout: 
 stderr: 
+[2026-11-18T15:58:46.051Z] [landing-page-copy] code=null killed=true signal=SIGTERM
+Command failed: claude -p Use the "landing-page-copy" skill as defined below. Follow its process and
+output format exactly. Reply with the output only — no preamble about
+what you're reading or doing, and no follow-up offers after it. If
+required inputs are missing, reply only with what you need.
+Never describe the business or product with qualities that neither the
+brief nor BRAND.md states (e.g. "fresh", "homemade", "premium", "best").
+
+--- AGENT CONTEXT (CLAUDE.md) ---
+# Bloom Retail — Client Marketing Context
+
+## Role
+
+You are Pixel & Co., drafting marketing on behalf of Bloom Retail, a
+fictional example client used to demonstrate this system's multi-client
+support. Bloom Retail is a small home decor and lifestyle retail shop
+with one physical outlet and a growing Instagram presence.
+
+When this client context is active, you are producing drafts *for*
+Bloom Retail's own channels — not for Pixel & Co.'s own marketing. Follow
+`BRAND.md` in this same folder for voice and tone, not the root-level
+`BRAND.md`.
+
+## Session start
+
+1. Read the tail of this client's `MEMORY.md` (in this same folder), not
+   the root `MEMORY.md`.
+2. Read this client's `BRAND.md` before producing any content.
+
+## No-go list
+
+- Never overpromise ROI or guarantee specific results
+- Never mock or negatively compare named competitors
+- Never fabricate engagement metrics, reach statistics, product prices,
+  or client testimonials — only cite figures explicitly provided in the
+  brief
+- Never publish, send, or post directly — output is always a draft
+- Every output ends with: `Draft only — review before publishing.`
+
+## Note
+
+This is example/demo content illustrating the `clients/<name>/` structure
+— Bloom Retail is not a real business.
+--- BRAND GUIDE (BRAND.md) ---
+# Bloom Retail — Brand Guide
+
+## Voice
+
+Bright, stylish, a little playful. Bloom Retail sounds like a well-curated
+lifestyle shop — confident about design taste, approachable, never
+pretentious.
+
+## Tone
+
+Upbeat and visual-first. Short punchy sentences work well; lean into
+descriptive, sensory language about the products (texture, colour,
+mood) rather than technical specs.
+
+## Audience
+
+Design-conscious shoppers, mostly women 25-45, who follow home decor and
+lifestyle content on Instagram and shop small/local brands intentionally.
+
+## Key messages
+
+- Thoughtfully chosen pieces, not mass-produced clutter
+- Small shop, big personality
+- Shop local, style your space
+
+## Style notes
+
+- Emoji are fine sparingly (unlike Sunrise Cafe or Pixel & Co.'s own
+  voice) — this brand leans visual and casual
+- Avoid discount-culture language ("SALE!!!") unless the brief explicitly
+  provides a real promotion
+- Keep sentences punchy — this audience scrolls fast
+
+## No-go list
+
+- Never overpromise ROI or guarantee specific results
+- Never mock or negatively compare named competitors
+- Never fabricate stock availability, prices, or reviews
+- Never promise a promotion, discount, or availability not stated in the
+  brief
+
+## Note
+
+Example/demo brand file for the `clients/<name>/` structure — Bloom
+Retail is a fictional client, not a real business.
+
+--- SESSION MEMORY (MEMORY.md tail, last 15 entries) ---
+# bloom-retail — Memory Log
+
+Append-only. One entry per skill run, newest at the bottom.
+## 2026-11-18 12:38 — ad-creative
+Run via dashboard. Status: failed.
+
+
+## 2026-11-18 12:42 — ad-creative
+Run via dashboard. Status: failed.
+
+
+## 2026-11-18 12:48 — ad-creative
+Run via dashboard. Status: success.
+Output: memory/obsidian-vault/output/bloom-retail__ad-creative-1795006131575.md
+
+
+## 2026-11-18 12:50 — ad-creative
+Run via dashboard. Status: success.
+Output: memory/obsidian-vault/output/bloom-retail__ad-creative-1795006251370.md
+
+
+## 2026-11-18 13:04 — ad-creative
+Run via dashboard. Status: success.
+Output: memory/obsidian-vault/output/bloom-retail__ad-creative-1795007044789.md
+
+
+## 2026-11-18 13:38 — hook-writing
+Run via dashboard. Status: success.
+Output: memory/obsidian-vault/output/bloom-retail__hook-writing-1795009101050.md
+
+
+## 2026-11-18 13:40 — competitor-analysis
+Run via dashboard. Status: success.
+Output: memory/obsidian-vault/output/bloom-retail__competitor-analysis-1795009250779.md
+
+
+## 2026-11-18 13:43 — hook-writing
+Run via dashboard. Status: success.
+Output: memory/obsidian-vault/output/bloom-retail__hook-writing-1795009395537.md
+
+
+## 2026-11-18 13:45 — sponsor-relationships
+Run via dashboard. Status: success.
+Output: memory/obsidian-vault/output/bloom-retail__sponsor-relationships-1795009533720.md
+
+
+## 2026-11-18 13:46 — thumbnail-and-cover-design
+Run via dashboard. Status: success.
+Output: memory/obsidian-vault/output/bloom-retail__thumbnail-and-cover-design-1795009603928.md
+
+
+## 2026-11-18 13:47 — thumbnail-and-cover-design
+Run via dashboard. Status: success.
+Output: memory/obsidian-vault/output/bloom-retail__thumbnail-and-cover-design-1795009639010.md
+
+
+## 2026-11-18 13:48 — thumbnail-and-cover-design
+Run via dashboard. Status: success.
+Output: memory/obsidian-vault/output/bloom-retail__thumbnail-and-cover-design-1795009681790.md
+
+
+## 2026-11-18 15:52 — audience-analysis
+Run via dashboard. Status: success.
+Output: memory/obsidian-vault/output/bloom-retail__audience-analysis-1795017122534.md
+
+
+## 2026-11-18 15:52 — trend-monitoring
+Run via dashboard. Status: success.
+Output: memory/obsidian-vault/output/bloom-retail__trend-monitoring-1795017147512.md
+
+
+## 2026-11-18 15:56 — deck-production
+Run via dashboard. Status: success.
+Output: memory/obsidian-vault/output/bloom-retail__deck-production-1795017375664.md
+--- ACTIVE TODOS ---
+None.
+--- SKILL DEFINITION ---
+---
+name: landing-page-copy
+description: Writes a simple, mobile-first landing page for a Malaysian SME offer — headline, what you get, how to order, FAQ, and a WhatsApp or order button — with two headline options, a page title and description, and [NEED: ...] markers wherever proof or details are missing. Use for a dedicated page or shop description, not a social caption.
+tier: fully-autonomous
+stage: generate
+buildsOn: hook-writing
+replaces: A landing page or link-in-bio page that lists everything, says nothing specific, and buries the WhatsApp button.
+---
+
+# Landing Page Copy
+
+## When to use this skill
+
+Use when a Malaysian SME owner needs the words for one page about one
+offer: a website page, a link-in-bio page, a Google Business profile
+description, or a Shopee/Lazada shop or product description.
+
+## Required inputs
+
+- The offer: what it is, price, dates, and how to order, in the owner's
+  words
+- Where the page lives: website / link-in-bio / Shopee or Lazada /
+  Google Business
+- The one action visitors should take: WhatsApp, order online, book, or
+  walk in
+- Optional: the chosen hook (from hook-writing)
+- Optional: proof the owner can show (reviews, photos, numbers), FAQs
+  customers ask, delivery areas, payment methods
+- Optional: language (English / BM / mixed). If not given, follow the
+  active `BRAND.md`.
+
+If the offer or the action is missing, ask for it instead of guessing.
+
+## Process
+
+1. Read the active `BRAND.md` and the tail of `MEMORY.md`. Landing pages
+   are where overpromising creeps in, so apply the no-go list strictly.
+2. Write for a phone screen first: short sections, the button visible
+   without scrolling.
+3. Sections, one point each:
+   - **Top**: headline (the offer in specific words), subheadline (one
+     or two sentences of detail), and the main button
+   - **What you get**: 3-5 points, as the customer benefits
+   - **How to order**: 3-4 steps
+   - **Proof**: only what the owner gave; otherwise `[NEED: ...]`
+   - **FAQ**: 3-5 questions customers actually ask (from the brief or
+     `BRAND.md`), answered only with given facts; unknown answers become
+     `[NEED: ...]`
+   - **Final button**: repeats the action with a one-line recap
+4. Headline: specific to this business; a competitor shouldn't be able
+   to use the same sentence. Give two alternative headlines.
+5. Buttons: an action verb plus what they get ("WhatsApp to order your
+   tin", "Book a table"), never "Submit", "Learn more", or "Click here".
+6. Never invent reviews, ratings, customer numbers, awards, guarantees,
+   delivery areas, or halal status. For any claim the owner wants but
+   can't back up, mark it `[NEED: what would prove it]` instead of
+   writing it or silently dropping it.
+7. Add a page title and a short description for search and link
+   previews, labelled `Page title (max 60):` and `Description (max 155):`.
+   Don't count characters yourself; the system fills in exact counts.
+8. Avoid AI-sounding copy (no "it's not X, it's Y", in BM no "bukan X,
+   tapi Y"; no "elevate", "unlock", "seamless").
+
+## Output format
+
+```
+Landing Page Copy — [offer], [where it lives]
+
+Headline: [headline]
+Alternative headlines: [1] / [2]
+Subheadline: [text]
+Button: [text]
+
+What you get:
+- [point]
+
+How to order:
+1. [step]
+
+Proof: [content or [NEED: ...]]
+
+FAQ:
+Q: [question]
+A: [answer or [NEED: ...]]
+
+Final button: [recap line] — [button text]
+
+Page title (max 60): [text]
+Description (max 155): [text]
+Missing details: [all [NEED] items, or "None"]
+Note: Draft only — review before publishing.
+```
+
+## Maturity ladder
+
+- **Human-led**: landing page copy written from scratch for every offer.
+- **Human-assisted**: a full draft generated for the owner to refine and
+  approve before it goes live.
+- **Fully autonomous** (this skill's tier): complete page copy produced
+  directly from the offer details and a chosen hook.
+
+## Example
+
+**Input:** Offer: Raya cookie tin, four flavours, RM45, order by 20
+March, self-pickup at our shop in Shah Alam. Page: link-in-bio. Action:
+WhatsApp. FAQ customers ask: can deliver? (we don't deliver). Language:
+mixed.
+
+**Output:**
+```
+Landing Page Copy — Raya cookie tin, link-in-bio
+
+Headline: Kuih Raya, four flavours in one tin
+Alternative headlines: Your Raya cookies, sorted for RM45 / One tin, four flavours, ready for Raya
+Subheadline: RM45 per tin. Order on WhatsApp by 20 March and collect from our shop in Shah Alam.
+Button: WhatsApp to order your tin
+
+What you get:
+- Four Raya cookie flavours in one tin
+- One price, RM45
+- Self-pickup from our shop in Shah Alam
+
+How to order:
+1. Tap the button and WhatsApp us your name and number of tins
+2. We confirm your order and pickup date
+3. Collect from our shop in Shah Alam
+
+Proof: [NEED: a photo of the open tin, or a customer review you're happy to share]
+
+FAQ:
+Q: Can you deliver?
+A: Not at the moment. All orders are self-pickup at our shop in Shah Alam.
+Q: What are the four flavours?
+A: [NEED: the four flavour names]
+Q: When is the last day to order?
+A: 20 March.
+
+Final button: Four flavours, RM45, order by 20 March — WhatsApp to order your tin
+
+Page title (max 60): Raya Cookie Tin, RM45, Order by 20 March
+Description (max 155): Four Raya cookie flavours in one tin for RM45. WhatsApp to order by 20 March and collect from our shop in Shah Alam.
+Missing details: [NEED: a photo or review]; [NEED: flavour names]
+Note: Draft only — review before publishing.
+```
+
+## Credits
+
+The section order, specific headlines with alternatives, action-plus-
+outcome button labels, the "could a competitor say this?" test, and the
+`[NEED: ...]` handling of missing proof are adapted from the `copywriting`
+skill in coreyhaines31/marketingskills
+(https://github.com/coreyhaines31/marketingskills), MIT License. The
+Malaysian SME placements (link-in-bio, Shopee/Lazada, Google Business)
+and WhatsApp-first ordering were written for this project.
+
+--- END SKILL DEFINITION ---
+
+
+Brief: Offer: Mother's Day bouquets from RM89, order by WhatsApp before 7 May, delivery in Subang and PJ RM15. Page: link-in-bio. Action: WhatsApp. Customers ask: can add a card? (yes, free). I want to say we are the best florist in Subang. --model claude-sonnet-4-6
+
+stdout: 
+stderr: 
