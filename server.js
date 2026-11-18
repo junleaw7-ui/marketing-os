@@ -224,6 +224,8 @@ app.post('/run-skill', (req, res) => {
     `output format exactly. Reply with the output only — no preamble about`,
     `what you're reading or doing, and no follow-up offers after it. If`,
     `required inputs are missing, reply only with what you need.`,
+    `Never describe the business or product with qualities that neither the`,
+    `brief nor BRAND.md states (e.g. "fresh", "homemade", "premium", "best").`,
     ``,
     `--- AGENT CONTEXT (CLAUDE.md) ---`,
     claudeMd,
