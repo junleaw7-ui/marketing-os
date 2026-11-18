@@ -1,81 +1,151 @@
 ---
 name: content-strategy-and-bets
-description: Drafts a short list of content "bets" — specific themes or formats to prioritise this month — based on brand voice and recent performance context. Use for monthly/quarterly planning, not for a single post.
+description: Drafts a month's content plan for a Malaysian SME — 3–5 content "bets" plus a simple week-by-week plan that fits the owner's time, built around Malaysian festive and seasonal moments. Use for monthly planning, not a single post.
 tier: human-led
 stage: capture
 buildsOn: brand-voice-and-taste
-replaces: Picking content themes by gut feel each week with no record of what was tried before or why.
+replaces: Deciding what to post each week on the spot, missing festive moments, and having no record of what was tried or why.
 ---
 
 # Content Strategy & Bets
 
 ## When to use this skill
 
-Use when the founder is planning the next period's content direction and
-wants a short, prioritised list of specific themes or formats to bet on —
-not a full content calendar (see a scheduling skill for that) and not a
-single piece of content.
+Use when a Malaysian SME owner is planning the next month (or a few
+weeks) of marketing and wants to know what to focus on and what to post
+each week. It produces a short list of bets and a week-by-week plan; each
+item in the plan names the skill in this system that drafts it. It does
+not write the posts themselves.
 
 ## Required inputs
 
-- Time period being planned for
-- What's worked or not worked recently, as the founder describes it
-- Any constraints (time, budget, upcoming events) for the period
+- The period being planned (e.g. "March 2027" or "next 4 weeks")
+- How much time the owner has for marketing each week (e.g. "2 hours")
+- Optional: what has worked or not worked recently, in the owner's words
+- Optional: anything happening in the period (a new product, a sale, an
+  event, a closure) with dates, and any ad budget in RM
+- Platforms come from the active `CLAUDE.md`/`BRAND.md`; if neither says,
+  ask.
+
+If the period or the weekly time is missing, ask for it instead of
+guessing.
 
 ## Process
 
-1. Read `BRAND.md` and the tail of `MEMORY.md` before drafting — bets
-   should extend what's already been established, not contradict it.
-2. Use only the performance context actually provided — do not invent a
-   trend or a "recent win" that wasn't described.
-3. Propose 3-5 specific bets (e.g. "lean into behind-the-scenes video for
-   two weeks" rather than "post more video"), each with a one-line
-   rationale tied to the input given.
-4. Flag clearly if a bet is speculative (no supporting data given) versus
-   grounded in something the founder actually reported.
-5. Never promise a bet will produce a specific engagement or business
-   result — describe it as a bet, not a guarantee.
+1. Read the active `BRAND.md` and the tail of `MEMORY.md`. Bets should
+   build on what the business has already done, not contradict it.
+2. List the Malaysian moments that fall in the period and fit this
+   business. Common ones:
+
+   | Fixed dates                                      | Dates move every year (confirm before using)              |
+   |--------------------------------------------------|-----------------------------------------------------------|
+   | New Year (1 Jan), Valentine's Day (14 Feb)       | Chinese New Year (usually Jan/Feb)                         |
+   | Mother's Day (2nd Sun of May), Father's Day (3rd Sun of June) | Thaipusam (usually Jan/Feb)                    |
+   | Merdeka (31 Aug), Malaysia Day (16 Sep)          | Ramadan and Hari Raya Aidilfitri (about 11 days earlier each year) |
+   | 9.9, 10.10, 11.11, 12.12 online sales            | Hari Raya Haji, Deepavali (usually Oct/Nov)                |
+   | Christmas (25 Dec)                               | School holidays (set by the Ministry of Education each year) |
+   | Payday (around the 25th to the 1st of the month) |                                                           |
+
+   For any moment whose date moves, use the date from the brief if given;
+   otherwise write "date to confirm". Never state a moving date from
+   memory as fact. Only include moments that suit the business and its
+   customers.
+3. Propose 3–5 specific bets (e.g. "two short Reels showing the kek lapis
+   being layered" rather than "post more video"), each with a one-line
+   reason tied to the brief, `MEMORY.md`, or a seasonal moment.
+4. Mark each bet **grounded** (based on something the owner reported or
+   on the business's own history) or **speculative** (a reasonable idea
+   with no supporting data yet). Never invent a trend, a past win, or a
+   figure.
+5. Build a week-by-week plan that fits the owner's stated weekly time.
+   As a rough guide, a caption-based post takes about 20–30 minutes to
+   review and post, and a short video about an hour; with 2 hours a week,
+   plan 2–3 items, not 7. For each item, give the platform, what it's
+   about, and the skill that drafts it:
+   caption-writing, newsletter-and-broadcast, ad-creative,
+   carousel-production, script-writing, or hook-writing.
+6. Ads: only plan an ad-creative item if the owner gave an ad budget,
+   and keep within it.
+7. Never promise a bet will produce a result. Describe each as a bet to
+   try and review, not a guarantee.
 
 ## Output format
 
 ```
-Content Bets — [period]
+Content Plan — [business], [period]
+Time available: [hours per week]
 
-1. [bet] — Rationale: [reasoning]. Confidence: [grounded/speculative]
-2. [bet] — Rationale: [reasoning]. Confidence: [grounded/speculative]
-...
+Moments in this period:
+- [moment] — [date, or "date to confirm"] — [why it fits this business]
 
-Note: Draft only — review before committing to these bets.
+Bets:
+1. [bet] — Reason: [reasoning]. Confidence: [grounded/speculative]
+2. [...]
+
+Week-by-week plan:
+Week 1 ([dates]):
+- [platform] — [what it's about] — Skill: [skill name]
+Week 2 ([dates]):
+- [...]
+
+How to review: [one or two things to note at the end of the period, e.g. which posts got WhatsApp enquiries, so next month's bets are grounded]
+Note: Draft only — review before publishing.
 ```
 
 ## Maturity ladder
 
-- **Human-led** (this skill's tier): the founder ultimately decides which
-  bets to run; this skill drafts the shortlist and rationale for them to
-  choose from.
-- **Human-assisted**: a future iteration could let the founder approve or
-  reject each bet individually rather than the whole list at once.
-- **Fully autonomous**: not planned for this skill — committing budget and
-  time to a content direction stays a human call in this system.
+- **Human-led** (this skill's tier): the owner decides which bets to run
+  and what goes out each week; this skill drafts the shortlist and a plan
+  that fits their time, for them to choose from.
+- **Human-assisted**: a future iteration could let the owner approve or
+  reject each bet and week individually rather than the whole plan.
+- **Fully autonomous**: not planned for this skill — committing time and
+  budget to a content direction stays the owner's call in this system.
 
 ## Example
 
-**Input:** "Planning August. Our July case-study posts on LinkedIn got
-more replies than usual, no exact numbers tracked. Budget is tight this
-month."
+**Input:** Sunrise Cafe. Planning 1–28 February 2027. 2 hours a week.
+Ramadan starts around 8 February (owner to confirm); from then we open
+at 6pm for buka puasa sets. Our kaya toast photos got more WhatsApp
+enquiries than usual last month, no exact numbers. No ad budget.
 
 **Output:**
 ```
-Content Bets — August 2026
+Content Plan — Sunrise Cafe, 1–28 February 2027
+Time available: 2 hours per week
 
-1. Continue case-study-format LinkedIn posts — Rationale: founder
-   observed stronger reply activity in July on this format. Confidence:
-   grounded.
-2. Test a "quick tip" short-form post series on Instagram — Rationale:
-   low production cost, fits the tight budget constraint. Confidence:
-   speculative (no prior data on this format).
-3. Hold off on paid promotion this month — Rationale: budget is tight;
-   prioritise organic formats that already show signal.
+Moments in this period:
+- Chinese New Year — date to confirm (usually Jan/Feb) — a greeting for regulars celebrating
+- Ramadan begins — around 8 February (date given by owner, to confirm) — buka puasa sets from 6pm
+- Payday — around 25 February — a natural time for a treat-yourself reminder
 
-Note: Draft only — review before committing to these bets.
+Bets:
+1. Lead with close-up food photos, starting with the kaya toast — Reason: the owner saw more WhatsApp enquiries from these last month. Confidence: grounded.
+2. Announce the buka puasa sets by WhatsApp broadcast as well as on Instagram — Reason: regulars already message the cafe on WhatsApp. Confidence: speculative.
+3. One short Reel of the buka puasa set being plated — Reason: shows the new set without needing many words. Confidence: speculative.
+
+Week-by-week plan:
+Week 1 (1–7 Feb):
+- Instagram — Chinese New Year greeting (once the date is confirmed) — Skill: caption-writing
+- WhatsApp — buka puasa sets starting soon, opening from 6pm — Skill: newsletter-and-broadcast
+Week 2 (8–14 Feb):
+- Instagram — Ramadan greeting with the buka puasa set — Skill: caption-writing
+- Instagram Reel — plating the buka puasa set — Skill: script-writing
+Week 3 (15–21 Feb):
+- Facebook — kaya toast close-up, with the buka puasa hours — Skill: caption-writing
+Week 4 (22–28 Feb):
+- Instagram — payday treat, kaya toast and kopi — Skill: caption-writing
+- WhatsApp — reminder of buka puasa hours — Skill: newsletter-and-broadcast
+
+How to review: at the end of February, note which posts led to WhatsApp enquiries or walk-in mentions, and whether the broadcasts got replies.
+Note: Draft only — review before publishing.
 ```
+
+## Credits
+
+The idea of tying each planned piece to a reason and keeping a balance
+of proven and experimental items is adapted from the `content-strategy`
+skill in coreyhaines31/marketingskills
+(https://github.com/coreyhaines31/marketingskills), MIT License. The
+Malaysian seasonal calendar, time-based planning, and skill mapping were
+written for this project.
