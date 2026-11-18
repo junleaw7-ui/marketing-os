@@ -4,7 +4,14 @@
     "deny": [
       "send_email",
       "post_social"
-    ]
+    ],
+    "connectors": {
+      "allowed": [
+        "read",
+        "draft"
+      ],
+      "note": "Connected apps (connectors.json) may only read data and save drafts inside the app. Publish, send, share, overwrite, and spend tools are blocked with --disallowedTools; only listed tools are allowed with --allowedTools."
+    }
   },
   "hooks": {
     "block-dangerous-commands": {
@@ -17,7 +24,8 @@
     }
   },
   "execution": {
-    "timeoutMs": 120000
+    "timeoutMs": 120000,
+    "connectorTimeoutMs": 180000
   },
   "server": {
     "host": "127.0.0.1",

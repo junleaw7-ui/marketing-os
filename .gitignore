@@ -9,3 +9,7 @@ memory/obsidian-vault/output/
 .gstack/
 
 BRAND.previous.md
+
+# Connectors: per-machine app links and the demo calendar (gets draft rows)
+connectors.local.json
+connectors/sample-data/data/content-calendar.csv

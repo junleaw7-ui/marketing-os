@@ -1,0 +1,67 @@
+{
+  "_comment": "Apps that skills can use through MCP. Secrets never go here: ${VAR} placeholders are filled from .env when a skill runs. Only readTools and draftTools can ever be called; blockedTools are removed from the model entirely. Nothing here can publish, send, or spend.",
+  "sample-data": {
+    "name": "Sample data (demo)",
+    "summary": "Demo spreadsheets stored in this project, for testing and usability sessions without real accounts.",
+    "status": "available",
+    "mcp": { "command": "node", "args": ["${PROJECT_ROOT}/connectors/sample-data/server.js"], "env": { "SAMPLE_DATA_DIR": "${PROJECT_ROOT}/connectors/sample-data/data" } },
+    "requiredEnv": [],
+    "readTools": ["list_tables", "read_table"],
+    "draftTools": ["add_draft_row"],
+    "blockedTools": [],
+    "skills": {
+      "performance-mining": "read",
+      "audience-analysis": "read",
+      "content-strategy-and-bets": "read+draft",
+      "publishing": "read+draft"
+    },
+    "setup": ["Nothing to set up. Turn it on for a business to try connected skills with demo numbers."],
+    "credit": "Written for this project."
+  },
+  "google-sheets": {
+    "name": "Google Sheets",
+    "summary": "Read performance numbers, customer lists, and content calendars from your sheets, and add draft rows to a calendar.",
+    "status": "available",
+    "mcp": { "command": "uvx", "args": ["mcp-google-sheets@latest"], "env": { "SERVICE_ACCOUNT_PATH": "${GOOGLE_SERVICE_ACCOUNT_PATH}", "DRIVE_FOLDER_ID": "${GOOGLE_DRIVE_FOLDER_ID}" } },
+    "requiredEnv": ["GOOGLE_SERVICE_ACCOUNT_PATH", "GOOGLE_DRIVE_FOLDER_ID"],
+    "requiredCommands": ["uvx"],
+    "readTools": ["list_spreadsheets", "list_sheets", "get_sheet_data", "get_multiple_sheet_data", "get_multiple_spreadsheet_summary", "search_spreadsheets", "find_in_spreadsheet", "list_folders"],
+    "draftTools": ["add_rows"],
+    "blockedTools": ["share_spreadsheet", "create_spreadsheet", "create_sheet", "update_cells", "batch_update_cells", "batch_update", "add_columns", "copy_sheet", "rename_sheet", "add_chart", "get_sheet_formulas"],
+    "skills": {
+      "performance-mining": "read",
+      "audience-analysis": "read",
+      "content-strategy-and-bets": "read+draft",
+      "publishing": "read+draft"
+    },
+    "setup": [
+      "In Google Cloud Console, create a project and enable the Google Sheets API and Google Drive API.",
+      "Create a service account, add a JSON key, and save the file somewhere outside this project.",
+      "Create a Google Drive folder for your marketing sheets and share it with the service account's email (Editor).",
+      "In .env, set GOOGLE_SERVICE_ACCOUNT_PATH to the key file's full path and GOOGLE_DRIVE_FOLDER_ID to the folder's ID (the last part of its URL).",
+      "Install uv once (pip install uv), then restart the dashboard."
+    ],
+    "credit": "Uses mcp-google-sheets by xing5 (https://github.com/xing5/mcp-google-sheets), MIT License."
+  },
+  "meta": {
+    "name": "Meta (Facebook, Instagram, WhatsApp Business)",
+    "summary": "Read Page and Instagram insights and ad results; create ads as paused drafts.",
+    "status": "coming-next",
+    "skills": { "performance-mining": "read", "audience-analysis": "read", "ad-creative": "read+draft" },
+    "setup": ["Coming next: needs a Facebook Page linked to an Instagram business account and a Page access token."]
+  },
+  "canva": {
+    "name": "Canva",
+    "summary": "Turn image, cover, and carousel briefs into Canva designs for you to edit.",
+    "status": "coming-next",
+    "skills": { "image-generation": "read+draft", "thumbnail-and-cover-design": "read+draft", "carousel-production": "read+draft" },
+    "setup": ["Coming next: Canva's official server signs in through your browser; it will be tested for unattended runs first."]
+  },
+  "postiz": {
+    "name": "Postiz (scheduler)",
+    "summary": "Save finished posts as drafts in your Postiz scheduler, for you to approve and publish.",
+    "status": "coming-next",
+    "skills": { "publishing": "read+draft", "cross-platform-adaptation": "read+draft" },
+    "setup": ["Coming next: needs a Postiz account (cloud or self-hosted) and an API key."]
+  }
+}

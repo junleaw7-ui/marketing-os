@@ -3,10 +3,14 @@ const express = require('express');
 const { execFile } = require('child_process');
 const fs = require('fs');
 const path = require('path');
+const { createConnectors } = require('./connectors');
 
 const ROOT = __dirname;
 const SETTINGS = JSON.parse(fs.readFileSync(path.join(ROOT, 'settings.json'), 'utf8'));
 const TIMEOUT_MS = SETTINGS.execution.timeoutMs;
+// Runs that use connected apps start MCP servers and make tool calls, so they
+// get a longer limit.
+const CONNECTOR_TIMEOUT_MS = SETTINGS.execution.connectorTimeoutMs || TIMEOUT_MS;
 const HOST = SETTINGS.server.host;
 const PORT = 3000;
 
@@ -29,6 +33,7 @@ function buildSkillIndex() {
 }
 
 const SKILL_INDEX = buildSkillIndex();
+const CONNECTORS = createConnectors(ROOT);
 const OUTPUT_DIR = path.join(ROOT, 'memory', 'obsidian-vault', 'output');
 const CLIENTS_DIR = path.join(ROOT, 'clients');
 const HISTORY_FILENAME_RE = /^(?:([a-z0-9-]+)__)?([a-z0-9-]+)-(\d+)\.md$/;
@@ -50,8 +55,13 @@ function resolveClientContext(clientName) {
   return { claudeMdPath, brandMdPath, memoryPath };
 }
 
-function buildOutputFrontmatter({ status, skill, client, timestamp }) {
-  return `---\nstatus: ${status}\nskill: ${skill}\nclient: ${client || 'none'}\ntimestamp: ${timestamp}\n---\n`;
+function buildOutputFrontmatter({ status, skill, client, timestamp, apps }) {
+  const appsLine = apps ? `apps: ${apps}\n` : '';
+  return `---\nstatus: ${status}\nskill: ${skill}\nclient: ${client || 'none'}\ntimestamp: ${timestamp}\n${appsLine}---\n`;
+}
+
+function describeAppCalls(calls) {
+  return (calls || []).map((c) => `${c.app}: ${c.tool}${c.ok ? '' : ' (failed)'}`).join('; ');
 }
 
 function parseOutputFile(content) {
@@ -69,6 +79,7 @@ function parseOutputFile(content) {
     skill: fields.skill || null,
     client: fields.client && fields.client !== 'none' ? fields.client : null,
     timestamp: fields.timestamp ? Number(fields.timestamp) : null,
+    apps: fields.apps || null,
     body: match[2],
     hasFrontmatter: true,
   };
@@ -116,12 +127,13 @@ function logLine(file, line) {
   fs.appendFileSync(path.join(ROOT, 'logs', file), line + '\n');
 }
 
-function appendMemory(memoryPath, skillName, status, outputFilename) {
+function appendMemory(memoryPath, skillName, status, outputFilename, appsUsed) {
   const timestamp = new Date().toISOString().slice(0, 16).replace('T', ' ');
   const pointerLine = outputFilename ? `Output: memory/obsidian-vault/output/${outputFilename}\n` : '';
+  const appsLine = appsUsed ? `Apps used: ${appsUsed}\n` : '';
   fs.appendFileSync(
     memoryPath,
-    `\n## ${timestamp} — ${skillName}\nRun via dashboard. Status: ${status}.\n${pointerLine}`
+    `\n## ${timestamp} — ${skillName}\nRun via dashboard. Status: ${status}.\n${pointerLine}${appsLine}`
   );
 }
 
@@ -140,8 +152,27 @@ function applyCharCounts(output) {
   });
 }
 
-function runClaude(prompt, callback) {
-  const child = execFile('claude', ['-p', prompt, '--model', SETTINGS.model], { cwd: ROOT, timeout: TIMEOUT_MS }, callback);
+// runClaude(prompt, callback) or runClaude(prompt, connectorRun, callback).
+// With a connectorRun (from CONNECTORS.forRun), the CLI gets only those apps'
+// MCP servers and allowed tools and returns stream-json, which is parsed so
+// callers still receive plain text, plus the list of app tools that were called.
+function runClaude(prompt, connectorRun, callback) {
+  if (typeof connectorRun === 'function') {
+    callback = connectorRun;
+    connectorRun = null;
+  }
+  // A prompt starting with "-" would be read by the CLI as an option.
+  const safePrompt = prompt.startsWith('-') ? `\n${prompt}` : prompt;
+  const args = ['-p', safePrompt, '--model', SETTINGS.model, ...(connectorRun ? connectorRun.args : [])];
+  const options = connectorRun
+    ? { cwd: ROOT, timeout: CONNECTOR_TIMEOUT_MS, env: connectorRun.env, maxBuffer: 20 * 1024 * 1024 }
+    : { cwd: ROOT, timeout: TIMEOUT_MS };
+  const child = execFile('claude', args, options, (err, stdout, stderr) => {
+    if (!connectorRun) return callback(err, stdout, stderr, []);
+    const parsed = CONNECTORS.parseStream(stdout, connectorRun.names);
+    const runErr = err || (parsed.isError ? new Error(`Run ended with an error: ${parsed.result.slice(0, 300)}`) : null);
+    callback(runErr, parsed.result, stderr, parsed.calls);
+  });
   // The prompt is passed as an argument, so close stdin immediately; otherwise
   // the CLI waits 3s for piped input on every run before starting.
   child.stdin.end();
@@ -221,6 +252,7 @@ app.post('/run-skill', (req, res) => {
     ? 'None.'
     : fs.readFileSync(path.join(ROOT, 'memory', 'active-todos.md'), 'utf8');
   const skillMd = fs.readFileSync(SKILL_INDEX[skillName].path, 'utf8');
+  const connectorRun = CONNECTORS.forRun(skillName, isClientRun ? clientName : '');
   const prompt = [
     `Use the "${skillName}" skill as defined below. Follow its process and`,
     `output format exactly. Reply with the output only — no preamble about`,
@@ -237,6 +269,7 @@ app.post('/run-skill', (req, res) => {
     memoryTail,
     `--- ACTIVE TODOS ---`,
     activeTodos,
+    ...(connectorRun ? [connectorRun.promptBlock] : []),
     `--- SKILL DEFINITION ---`,
     skillMd,
     `--- END SKILL DEFINITION ---`,
@@ -245,7 +278,9 @@ app.post('/run-skill', (req, res) => {
     `Brief: ${brief}`,
   ].join('\n');
 
-  runClaude(prompt, (err, stdout, stderr) => {
+  runClaude(prompt, connectorRun, (err, stdout, stderr, appCalls) => {
+    const appsUsed = describeAppCalls(appCalls);
+    if (appsUsed) logLine('connectors.log', `${new Date().toISOString()} ${skillName} ${clientName || 'root'} ${appsUsed}`);
     const durationMs = Date.now() - startedAt;
     logLine('timing.log', `${new Date().toISOString()} ${skillName} ${durationMs}ms`);
 
@@ -254,7 +289,7 @@ app.post('/run-skill', (req, res) => {
       // stderr often holds only CLI warnings, so record the exit details and
       // stdout too — the actual failure reason is usually in one of those.
       logLine('errors.log', `[${new Date().toISOString()}] [${skillName}] code=${err.code} killed=${err.killed} signal=${err.signal}\n${err.message}\nstdout: ${(stdout || '').slice(0, 500)}\nstderr: ${stderr}`);
-      appendMemory(memoryPath, skillName, 'failed');
+      appendMemory(memoryPath, skillName, 'failed', null, appsUsed);
       return res.status(500).json({
         error: 'The skill could not be completed. Please try again.',
       });
@@ -270,14 +305,15 @@ app.post('/run-skill', (req, res) => {
       skill: skillName,
       client: hasClient ? clientName : null,
       timestamp: timestampSlug,
+      apps: appsUsed,
     });
     const output = applyCharCounts(stdout);
     fs.writeFileSync(outputPath, frontmatter + output);
 
     logLine('invocations.log', `${new Date().toISOString()} ${skillName} SUCCESS`);
-    appendMemory(memoryPath, skillName, 'success', outputFilename);
+    appendMemory(memoryPath, skillName, 'success', outputFilename, appsUsed);
 
-    res.json({ output });
+    res.json({ output, appCalls });
   });
 });
 
@@ -290,6 +326,54 @@ app.get('/clients', (req, res) => {
     const label = heading ? heading[1].split('—')[0].trim() : name;
     return { name, label };
   }));
+});
+
+/* ---------- Connected apps (MCP) ---------- */
+
+// '' is Pixel & Co.'s own profile; anything else must be an existing business.
+function isKnownBusiness(clientName) {
+  return clientName === '' || (typeof clientName === 'string' && Boolean(resolveClientContext(clientName)));
+}
+
+app.get('/connectors', (req, res) => {
+  const clientName = typeof req.query.client === 'string' ? req.query.client : '';
+  if (!isKnownBusiness(clientName)) return res.status(400).json({ error: 'Unknown business.' });
+  res.json(CONNECTORS.list(clientName));
+});
+
+app.put('/connectors/:id', (req, res) => {
+  const { clientName = '', linked } = req.body || {};
+  if (!isKnownBusiness(clientName)) return res.status(400).json({ error: 'Unknown business.' });
+  const result = CONNECTORS.setLinked(req.params.id, clientName, Boolean(linked));
+  if (result.error) return res.status(400).json(result);
+  logLine('connectors.log', `${new Date().toISOString()} ${linked ? 'link' : 'unlink'} ${req.params.id} ${clientName || 'root'}`);
+  res.json(result);
+});
+
+// A quick, read-only check that an app's server starts and answers.
+app.post('/connectors/:id/test', (req, res) => {
+  const startedAt = Date.now();
+  const connectorRun = CONNECTORS.forRun(null, null, { onlyId: req.params.id, readOnly: true });
+  if (!connectorRun) return res.status(400).json({ error: 'This app is not set up yet.' });
+  const prompt = [
+    `Connection check. Call one read tool that lists what data is available`,
+    `(for example a list of tables, sheets, or pages). Do not call any other`,
+    `tool. Reply in one short sentence saying what you can see, or what went`,
+    `wrong.`,
+    ``,
+    connectorRun.promptBlock,
+  ].join('\n');
+  runClaude(prompt, connectorRun, (err, stdout, stderr, appCalls) => {
+    const ms = Date.now() - startedAt;
+    const appsUsed = describeAppCalls(appCalls);
+    logLine('connectors.log', `${new Date().toISOString()} test ${req.params.id} ${err ? 'FAIL' : 'OK'} ${ms}ms ${appsUsed}`);
+    if (err) {
+      logLine('errors.log', `[${new Date().toISOString()}] [connector-test:${req.params.id}] ${err.message}\nstderr: ${stderr}`);
+      return res.status(500).json({ error: 'The connection check failed. See logs/errors.log for details.' });
+    }
+    const ok = appCalls.some((c) => c.ok);
+    res.json({ ok, summary: stdout.trim(), appCalls, ms });
+  });
 });
 
 /* ---------- SME self-serve onboarding ---------- */
@@ -596,7 +680,7 @@ app.get('/history/:filename', (req, res) => {
   try {
     const content = fs.readFileSync(resolvedPath, 'utf8');
     const parsed = parseOutputFile(content);
-    res.json({ content: parsed.body, status: parsed.status, skill: parsed.skill, client: parsed.client });
+    res.json({ content: parsed.body, status: parsed.status, skill: parsed.skill, client: parsed.client, apps: parsed.apps });
   } catch (err) {
     res.status(404).json({ error: 'Output file not found.' });
   }
