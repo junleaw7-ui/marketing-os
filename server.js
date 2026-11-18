@@ -132,8 +132,10 @@ function appendMemory(memoryPath, skillName, status, outputFilename) {
 function applyCharCounts(output) {
   return output.replace(/^(.*?)\(max (\d+)\):[ \t]*(.+)$/gm, (line, label, maxStr, text) => {
     const max = Number(maxStr);
-    const length = Array.from(text.trim()).length;
-    const counted = `${label}(${length}/${max}): ${text.trim()}`;
+    // Drop any count the model wrote itself, e.g. "... (26 chars)".
+    const clean = text.trim().replace(/\s*\(\d+\s*(?:chars?|characters)\)$/i, '');
+    const length = Array.from(clean).length;
+    const counted = `${label}(${length}/${max}): ${clean}`;
     return length > max ? `${counted}  ⚠ OVER LIMIT by ${length - max} — shorten before use` : counted;
   });
 }
