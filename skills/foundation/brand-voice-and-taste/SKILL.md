@@ -35,8 +35,9 @@ caption, script, or any other finished content itself.
 
 **Refine existing:**
 - The current `BRAND.md`
-- Examples the owner considers on-brand and off-brand, with a short note
-  on why each is judged that way
+- At least one of: a post the owner liked or disliked, with a short note
+  on why, or a plain note on what they want to change (e.g. "less formal",
+  "stop using emoji")
 
 If a required input is missing, ask for it instead of guessing.
 
@@ -113,17 +114,24 @@ Missing info: [anything the owner should add later, or "None"]
 Note: Draft only — review before adopting as your brand profile.
 ```
 
-**Refine existing:**
+**Refine existing** (return the whole updated guide between the markers,
+with unchanged sections copied exactly, so the owner can adopt it in one
+step):
 
 ```
-Brand Voice & Taste Review — [date]
+--- BRAND.md ---
+[the complete updated BRAND.md]
+--- END BRAND.md ---
 
-Changes suggested: [list, each with the example that justifies it]
-Updated sections: [only the sections that change, in BRAND.md format]
-
+Changes suggested:
+- [what changed, and the owner's example or note that justifies it]
 Flags: [contradictions found, or "None"]
 Note: Draft only — review before adopting into BRAND.md.
 ```
+
+If the owner's examples don't justify any change, return the current
+`BRAND.md` unchanged between the markers and say so under Changes
+suggested.
 
 ## Maturity ladder
 

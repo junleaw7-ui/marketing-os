@@ -226,6 +226,8 @@ async function router() {
       await renderSettingsPage(view);
     } else if (route === '/onboard') {
       renderOnboard(view);
+    } else if (route === '/profile') {
+      await renderProfile(view);
     } else {
       location.hash = '#/';
     }
@@ -248,7 +250,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     setActiveClient(e.target.value);
     showToast(`Now drafting for ${clientLabel(state.activeClient)}.`, 'success');
-    if (currentRoute() === '/history') router();
+    if (currentRoute() === '/history' || currentRoute() === '/profile') router();
   });
   document.getElementById('hamburger').addEventListener('click', () => {
     document.getElementById('nav-links').classList.toggle('open');
@@ -1220,6 +1222,149 @@ function renderOnboard(view) {
       showToast(err.message || 'Something went wrong.', 'error');
       createBtn.disabled = false;
     }
+  });
+}
+
+/* ---------- Edit my profile ---------- */
+
+async function renderProfile(view) {
+  view.innerHTML = `<div class="empty-state">Loading profile...</div>`;
+  const client = state.activeClient;
+  const profile = await fetchJson(`/profile?client=${encodeURIComponent(client)}`);
+  let savedText = profile.brandMd.trim();
+
+  view.innerHTML = `
+    <div class="hero">
+      <h1>${escapeHtml(profile.label)} profile</h1>
+      <p>This brand profile is what every skill reads before writing for you. Edit it directly, or let AI suggest changes from posts you liked or disliked. Nothing changes until you click Save.</p>
+    </div>
+    <div class="onboard-form">
+      <div class="onboard-section onboard-review">
+        <h3>Brand profile (BRAND.md)</h3>
+        <p class="onboard-hint">Your previous version is kept as a backup each time you save.</p>
+        <textarea class="brief-input" id="pf-brand"></textarea>
+      </div>
+      <div class="onboard-actions">
+        <button type="button" class="run-btn" id="pf-save" disabled>Save profile</button>
+        <button type="button" class="secondary-btn" id="pf-reset" disabled>Undo unsaved edits</button>
+      </div>
+
+      <div class="onboard-section" style="margin-top:24px">
+        <h3>Improve with AI</h3>
+        <p class="onboard-hint">Fill in at least one. The AI suggests an updated profile for you to review — it never saves on its own.</p>
+        <label class="brief-label">A post you liked, and why
+          <textarea class="brief-input" id="pf-liked" rows="3"></textarea>
+        </label>
+        <label class="brief-label">A post you disliked, and why
+          <textarea class="brief-input" id="pf-disliked" rows="3"></textarea>
+        </label>
+        <label class="brief-label">What do you want to change?
+          <input type="text" id="pf-notes" autocomplete="off" placeholder="e.g. less formal, more BM, stop using emoji">
+        </label>
+        <div class="onboard-actions">
+          <button type="button" class="run-btn" id="pf-refine">Suggest changes</button>
+        </div>
+        <div class="loading-state" id="pf-loading" hidden>
+          Suggesting changes — this can take up to a minute<span class="dots"><span>.</span><span>.</span><span>.</span></span>
+        </div>
+      </div>
+
+      <div class="onboard-section onboard-review" id="pf-suggestion" hidden>
+        <h3>Suggested profile</h3>
+        <div class="onboard-notes" id="pf-summary"></div>
+        <textarea class="brief-input" id="pf-suggested"></textarea>
+        <div class="onboard-actions" style="margin-top:12px">
+          <button type="button" class="run-btn" id="pf-use">Use this version</button>
+          <button type="button" class="secondary-btn" id="pf-discard">Discard</button>
+        </div>
+      </div>
+    </div>
+  `;
+
+  const editor = document.getElementById('pf-brand');
+  const saveBtn = document.getElementById('pf-save');
+  const resetBtn = document.getElementById('pf-reset');
+  editor.value = savedText;
+  const syncDirty = () => {
+    const dirty = editor.value.trim() !== savedText;
+    saveBtn.disabled = !dirty;
+    resetBtn.disabled = !dirty;
+  };
+  editor.addEventListener('input', syncDirty);
+
+  resetBtn.addEventListener('click', () => {
+    editor.value = savedText;
+    syncDirty();
+  });
+
+  saveBtn.addEventListener('click', async () => {
+    const brandMd = editor.value.trim();
+    if (!brandMd) {
+      showToast('Your brand profile is empty.', 'error');
+      return;
+    }
+    saveBtn.disabled = true;
+    try {
+      const res = await fetch('/profile', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ clientName: client, brandMd }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Could not save your profile.');
+      savedText = brandMd;
+      syncDirty();
+      showToast('Profile saved. New drafts will use it.', 'success');
+    } catch (err) {
+      showToast(err.message || 'Something went wrong.', 'error');
+      syncDirty();
+    }
+  });
+
+  document.getElementById('pf-refine').addEventListener('click', async () => {
+    const likedExample = document.getElementById('pf-liked').value.trim();
+    const dislikedExample = document.getElementById('pf-disliked').value.trim();
+    const notes = document.getElementById('pf-notes').value.trim();
+    if (!likedExample && !dislikedExample && !notes) {
+      showToast('Add a post you liked or disliked, or say what you want to change.', 'error');
+      return;
+    }
+    const refineBtn = document.getElementById('pf-refine');
+    const loading = document.getElementById('pf-loading');
+    refineBtn.disabled = true;
+    refineBtn.classList.add('pulsing');
+    loading.hidden = false;
+    try {
+      const res = await fetch('/profile/refine', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ clientName: client, brandMd: editor.value, likedExample, dislikedExample, notes }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Could not suggest changes.');
+      document.getElementById('pf-summary').textContent = data.summary || 'No summary.';
+      document.getElementById('pf-suggested').value = data.brandMd;
+      document.getElementById('pf-suggestion').hidden = false;
+      document.getElementById('pf-suggestion').scrollIntoView({ behavior: 'smooth' });
+    } catch (err) {
+      showToast(err.message || 'Something went wrong.', 'error');
+    } finally {
+      refineBtn.disabled = false;
+      refineBtn.classList.remove('pulsing');
+      loading.hidden = true;
+    }
+  });
+
+  document.getElementById('pf-use').addEventListener('click', () => {
+    editor.value = document.getElementById('pf-suggested').value.trim();
+    document.getElementById('pf-suggestion').hidden = true;
+    syncDirty();
+    editor.scrollIntoView({ behavior: 'smooth' });
+    showToast('Suggestion copied into the editor. Review it, then Save.', 'success');
+  });
+
+  document.getElementById('pf-discard').addEventListener('click', () => {
+    document.getElementById('pf-suggestion').hidden = true;
   });
 }
 

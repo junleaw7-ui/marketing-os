@@ -394,6 +394,103 @@ app.post('/onboard/draft', (req, res) => {
   });
 });
 
+/* ---------- Edit my profile ---------- */
+
+// '' is Pixel & Co.'s root profile; anything else must be an existing
+// business folder under clients/.
+function resolveProfilePaths(clientName) {
+  if (typeof clientName !== 'string' || clientName === '') {
+    return { brandMdPath: path.join(ROOT, 'BRAND.md'), memoryPath: path.join(ROOT, 'MEMORY.md'), label: 'Pixel & Co.' };
+  }
+  const context = resolveClientContext(clientName);
+  if (!context) return null;
+  const heading = fs.readFileSync(context.claudeMdPath, 'utf8').match(/^#\s*(.+)/m);
+  return { ...context, label: heading ? heading[1].split('—')[0].trim() : clientName };
+}
+
+const MAX_BRAND_MD = 20000;
+
+app.get('/profile', (req, res) => {
+  const paths = resolveProfilePaths(req.query.client || '');
+  if (!paths) return res.status(400).json({ error: 'Unknown business.' });
+  res.json({ label: paths.label, brandMd: fs.readFileSync(paths.brandMdPath, 'utf8') });
+});
+
+app.put('/profile', (req, res) => {
+  const { clientName, brandMd } = req.body || {};
+  const paths = resolveProfilePaths(clientName || '');
+  if (!paths) return res.status(400).json({ error: 'Unknown business.' });
+  const text = typeof brandMd === 'string' ? brandMd.trim() : '';
+  if (!text) return res.status(400).json({ error: 'Brand profile is empty.' });
+  if (text.length > MAX_BRAND_MD) return res.status(400).json({ error: 'Brand profile is too long.' });
+
+  // Keep the version being replaced, so one bad save is always recoverable.
+  const backupPath = path.join(path.dirname(paths.brandMdPath), 'BRAND.previous.md');
+  fs.copyFileSync(paths.brandMdPath, backupPath);
+  fs.writeFileSync(paths.brandMdPath, text + '\n');
+
+  const timestamp = new Date().toISOString().slice(0, 16).replace('T', ' ');
+  fs.appendFileSync(paths.memoryPath, `\n## ${timestamp} — brand-profile (edit)\nOwner updated BRAND.md via Edit my profile. Previous version kept as BRAND.previous.md.\n`);
+  logLine('invocations.log', `${new Date().toISOString()} profile-save ${clientName || 'root'} SUCCESS`);
+  res.json({ ok: true });
+});
+
+app.post('/profile/refine', (req, res) => {
+  const startedAt = Date.now();
+  const { clientName, brandMd, likedExample, dislikedExample, notes } = req.body || {};
+  const paths = resolveProfilePaths(clientName || '');
+  if (!paths) return res.status(400).json({ error: 'Unknown business.' });
+  const clean = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+  const liked = clean(likedExample, 1200);
+  const disliked = clean(dislikedExample, 1200);
+  const change = clean(notes, 600);
+  if (!liked && !disliked && !change) {
+    return res.status(400).json({ error: 'Add a post you liked or disliked, or say what you want to change.' });
+  }
+  // Refine the text currently in the editor (it may hold unsaved edits).
+  const current = typeof brandMd === 'string' && brandMd.trim()
+    ? brandMd.trim().slice(0, MAX_BRAND_MD)
+    : fs.readFileSync(paths.brandMdPath, 'utf8');
+
+  const skillMd = fs.readFileSync(SKILL_INDEX['brand-voice-and-taste'].path, 'utf8');
+  const prompt = [
+    `You are helping a business owner refine their brand profile in a`,
+    `marketing system. Use the "brand-voice-and-taste" skill below in`,
+    `"Refine existing" mode. Follow its process and output format exactly.`,
+    `Reply with the output only.`,
+    ``,
+    `--- SKILL DEFINITION ---`,
+    skillMd,
+    `--- END SKILL DEFINITION ---`,
+    ``,
+    `--- CURRENT BRAND.md (${paths.label}) ---`,
+    current,
+    `--- END CURRENT BRAND.md ---`,
+    ``,
+    `Owner's input:`,
+    `- A post they liked, and why: ${liked || '(not given)'}`,
+    `- A post they disliked, and why: ${disliked || '(not given)'}`,
+    `- What they want to change: ${change || '(not given)'}`,
+  ].join('\n');
+
+  runClaude(prompt, (err, stdout, stderr) => {
+    logLine('timing.log', `${new Date().toISOString()} profile-refine ${Date.now() - startedAt}ms`);
+    if (err) {
+      logLine('invocations.log', `${new Date().toISOString()} profile-refine FAIL`);
+      logLine('errors.log', `[${new Date().toISOString()}] [profile-refine] code=${err.code} killed=${err.killed} signal=${err.signal}\n${err.message}\nstdout: ${(stdout || '').slice(0, 500)}\nstderr: ${stderr}`);
+      return res.status(500).json({ error: 'Could not suggest changes. Please try again.' });
+    }
+    const refined = extractBrandMd(stdout);
+    if (!refined) {
+      logLine('errors.log', `[${new Date().toISOString()}] [profile-refine] output missing BRAND.md markers\nstdout: ${stdout.slice(0, 500)}`);
+      return res.status(500).json({ error: 'The suggestion came back in an unexpected format. Please try again.' });
+    }
+    logLine('invocations.log', `${new Date().toISOString()} profile-refine SUCCESS`);
+    const summary = stdout.slice(stdout.indexOf('--- END BRAND.md ---') + '--- END BRAND.md ---'.length).replace(/```/g, '').trim();
+    res.json({ brandMd: refined, summary });
+  });
+});
+
 app.post('/clients', (req, res) => {
   const { answers, error } = cleanOnboardAnswers(req.body && req.body.answers);
   if (error) return res.status(400).json({ error });
