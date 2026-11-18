@@ -226,6 +226,8 @@ async function router() {
       await renderSettingsPage(view);
     } else if (route === '/onboard') {
       renderOnboard(view);
+    } else if (route === '/apps') {
+      await renderApps(view);
     } else if (route === '/profile') {
       await renderProfile(view);
     } else {
@@ -250,7 +252,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     setActiveClient(e.target.value);
     showToast(`Now drafting for ${clientLabel(state.activeClient)}.`, 'success');
-    if (currentRoute() === '/history' || currentRoute() === '/profile') router();
+    if (['/history', '/profile', '/apps'].includes(currentRoute())) router();
   });
   document.getElementById('hamburger').addEventListener('click', () => {
     document.getElementById('nav-links').classList.toggle('open');
@@ -875,7 +877,7 @@ async function renderHistory(view) {
         if (!fullEl.textContent) {
           try {
             const data = await fetchJson(`/history/${encodeURIComponent(filename)}`);
-            fullEl.textContent = data.content;
+            fullEl.textContent = data.apps ? `Data used: ${data.apps}\n\n${data.content}` : data.content;
           } catch (err) {
             fullEl.textContent = 'Could not load full output.';
           }
@@ -1230,6 +1232,115 @@ function renderOnboard(view) {
   });
 }
 
+/* ---------- Connected apps ---------- */
+
+const APP_STATUS = {
+  ready: { label: 'Ready', cls: 'ready' },
+  'needs-setup': { label: 'Needs setup', cls: 'setup' },
+  'coming-next': { label: 'Coming next', cls: 'soon' },
+};
+
+async function loadConnectors() {
+  return fetchJson(`/connectors?client=${encodeURIComponent(state.activeClient)}`);
+}
+
+function accessLabel(access) {
+  return access.includes('draft') ? 'Read + save drafts' : 'Read only';
+}
+
+async function renderApps(view) {
+  view.innerHTML = `<div class="empty-state">Loading apps...</div>`;
+  const apps = await loadConnectors();
+  const business = clientLabel(state.activeClient);
+
+  view.innerHTML = `
+    <div class="hero">
+      <h1>Connected apps</h1>
+      <p>Let skills read your real data and save drafts in your apps, for ${escapeHtml(business)}. Apps can never publish, send, or spend; you always do that yourself.</p>
+    </div>
+    <div class="apps-list" id="apps-list">
+      ${apps.map((a) => {
+        const st = APP_STATUS[a.status] || APP_STATUS['coming-next'];
+        const skills = Object.entries(a.skills);
+        return `
+          <article class="app-card" data-app="${escapeHtml(a.id)}">
+            <div class="app-head">
+              <div>
+                <h3>${escapeHtml(a.name)}</h3>
+                <p class="app-summary">${escapeHtml(a.summary || '')}</p>
+              </div>
+              <span class="app-status ${st.cls}">${st.label}</span>
+            </div>
+            ${a.status === 'ready' ? `
+              <label class="app-toggle">
+                <input type="checkbox" class="app-link" id="app-link-${escapeHtml(a.id)}" data-app="${escapeHtml(a.id)}" ${a.linked ? 'checked' : ''}>
+                <span>Use for ${escapeHtml(business)}</span>
+              </label>` : ''}
+            ${skills.length ? `
+              <div class="app-skills">
+                <span class="app-skills-label">Used by</span>
+                ${skills.map(([skill, access]) => `<span class="app-skill" title="${escapeHtml(accessLabel(access))}">${escapeHtml(toLabel(skill))} · ${escapeHtml(accessLabel(access))}</span>`).join('')}
+              </div>` : ''}
+            ${a.missing.length ? `<p class="app-missing">Still needed: ${escapeHtml(a.missing.join(', '))}</p>` : ''}
+            ${a.status !== 'ready' && a.setup.length ? `
+              <details class="app-setup">
+                <summary>How to set it up</summary>
+                <ol>${a.setup.map((step) => `<li>${escapeHtml(step)}</li>`).join('')}</ol>
+              </details>` : ''}
+            ${a.status === 'ready' ? `
+              <div class="app-actions">
+                <button type="button" class="secondary-btn app-test" data-app="${escapeHtml(a.id)}">Test connection</button>
+                <span class="app-test-result" id="app-test-${escapeHtml(a.id)}" aria-live="polite"></span>
+              </div>` : ''}
+            ${a.credit ? `<p class="app-credit">${escapeHtml(a.credit)}</p>` : ''}
+          </article>`;
+      }).join('')}
+    </div>
+  `;
+
+  view.querySelectorAll('.app-link').forEach((box) => {
+    box.addEventListener('change', async () => {
+      box.disabled = true;
+      try {
+        const res = await fetch(`/connectors/${encodeURIComponent(box.dataset.app)}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ clientName: state.activeClient, linked: box.checked }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Could not change this app.');
+        showToast(box.checked ? `Switched on for ${business}.` : `Switched off for ${business}.`, 'success');
+      } catch (err) {
+        box.checked = !box.checked;
+        showToast(err.message, 'error');
+      } finally {
+        box.disabled = false;
+      }
+    });
+  });
+
+  view.querySelectorAll('.app-test').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const out = document.getElementById(`app-test-${btn.dataset.app}`);
+      btn.disabled = true;
+      out.className = 'app-test-result';
+      out.textContent = 'Checking — this can take up to a minute...';
+      try {
+        const res = await fetch(`/connectors/${encodeURIComponent(btn.dataset.app)}/test`, { method: 'POST' });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'The check failed.');
+        out.classList.add(data.ok ? 'ok' : 'bad');
+        out.textContent = data.ok ? `Connected. ${data.summary}` : `Started, but no data came back. ${data.summary}`;
+      } catch (err) {
+        out.classList.add('bad');
+        out.textContent = err.message;
+      } finally {
+        btn.disabled = false;
+      }
+    });
+  });
+}
+
 /* ---------- Edit my profile ---------- */
 
 async function renderProfile(view) {
@@ -1454,7 +1565,29 @@ async function openSkillPanel(skillName) {
     });
   }).catch(() => {});
 
+  // Which apps this skill will use for this business (switched on, set up).
+  const appsEl = document.getElementById('panel-apps');
+  appsEl.hidden = true;
+  appsEl.innerHTML = '';
+  loadConnectors().then((apps) => {
+    if (!activeSkill || activeSkill.skillName !== skill.skillName) return;
+    const using = apps.filter((a) => a.linked && a.skills[skill.skillName]);
+    if (!using.length) return;
+    appsEl.innerHTML = `<span class="app-skills-label">Uses your apps</span>${using.map((a) => `<span class="app-skill">${escapeHtml(a.name)} · ${escapeHtml(accessLabel(a.skills[skill.skillName]))}</span>`).join('')}`;
+    appsEl.hidden = false;
+  }).catch(() => {});
+
   document.getElementById('skill-overlay').classList.add('open');
+}
+
+function renderAppCalls(el, calls) {
+  if (!calls || !calls.length) {
+    el.hidden = true;
+    el.textContent = '';
+    return;
+  }
+  el.textContent = `Data used: ${calls.map((c) => `${c.app} (${c.tool.replace(/_/g, ' ')}${c.ok ? '' : ', failed'})`).join(', ')}`;
+  el.hidden = false;
 }
 
 function closeSkillPanel() {
@@ -1515,6 +1648,7 @@ document.addEventListener('DOMContentLoaded', () => {
       loading.hidden = true;
       outputArea.hidden = false;
       const outputText = document.getElementById('panel-output-text');
+      renderAppCalls(document.getElementById('panel-output-apps'), data.appCalls);
       await typewrite(outputText, data.output, myToken, isCurrentToken);
       if (!isCurrentToken(myToken)) return;
       showToast('Draft ready.', 'success');
