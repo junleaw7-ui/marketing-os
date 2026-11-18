@@ -22,6 +22,15 @@ anything that doesn't sound like you, and click **Create**. From then on,
 every skill writes for your business. You can switch businesses any time
 from the same menu.
 
+## Changing how you sound later
+
+Open **Profile** in the top menu. You can edit your brand profile
+directly, or let the AI help: paste a post you liked or disliked and say
+why, or just type what you want changed (e.g. "less formal", "more BM").
+Click **Suggest changes**, read the suggested version, and click **Use
+this version** if you like it. Nothing changes until you click **Save
+profile**, and your previous version is always kept as a backup.
+
 ## Picking a skill and what to have ready
 
 Start on the **Dashboard** page — it has quick-launch buttons for the

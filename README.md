@@ -23,6 +23,11 @@ persistent Obsidian memory layer, and a non-technical web dashboard.
   `clients/<business>/` is created. A business menu in the nav switches
   which profile skills and History use, and businesses never share
   memory or brand voice
+- **Profile** page: the owner edits their `BRAND.md` directly, or pastes a
+  post they liked/disliked (or a note like "less formal") and the
+  `brand-voice-and-taste` skill suggests an updated profile to review.
+  Nothing is saved until the owner clicks Save; the replaced version is
+  kept as `BRAND.previous.md`
 - Every skill run is a **draft** — the system never publishes, sends, or
   posts anything on its own
 - Persistent memory (`MEMORY.md` + an Obsidian vault) so context carries
