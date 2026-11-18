@@ -125,6 +125,19 @@ function appendMemory(memoryPath, skillName, status, outputFilename) {
   );
 }
 
+// Skills label length-limited fields as "Headline (max 40): text". Counting
+// characters exactly is slow and unreliable for the model, so the count is
+// filled in here instead: "(max 40)" becomes "(22/40)", or a visible flag
+// when the line is over the platform limit.
+function applyCharCounts(output) {
+  return output.replace(/^(.*?)\(max (\d+)\):[ \t]*(.+)$/gm, (line, label, maxStr, text) => {
+    const max = Number(maxStr);
+    const length = Array.from(text.trim()).length;
+    const counted = `${label}(${length}/${max}): ${text.trim()}`;
+    return length > max ? `${counted}  ⚠ OVER LIMIT by ${length - max} — shorten before use` : counted;
+  });
+}
+
 function runClaude(prompt, callback) {
   const child = execFile('claude', ['-p', prompt, '--model', SETTINGS.model], { cwd: ROOT, timeout: TIMEOUT_MS }, callback);
   // The prompt is passed as an argument, so close stdin immediately; otherwise
@@ -254,12 +267,13 @@ app.post('/run-skill', (req, res) => {
       client: hasClient ? clientName : null,
       timestamp: timestampSlug,
     });
-    fs.writeFileSync(outputPath, frontmatter + stdout);
+    const output = applyCharCounts(stdout);
+    fs.writeFileSync(outputPath, frontmatter + output);
 
     logLine('invocations.log', `${new Date().toISOString()} ${skillName} SUCCESS`);
     appendMemory(memoryPath, skillName, 'success', outputFilename);
 
-    res.json({ output: stdout });
+    res.json({ output });
   });
 });
 

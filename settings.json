@@ -17,7 +17,7 @@
     }
   },
   "execution": {
-    "timeoutMs": 60000
+    "timeoutMs": 120000
   },
   "server": {
     "host": "127.0.0.1",

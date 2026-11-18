@@ -1109,7 +1109,7 @@ function renderOnboard(view) {
         <button type="button" class="run-btn" id="ob-draft">Draft my brand profile</button>
       </div>
       <div class="loading-state" id="ob-loading" hidden>
-        Drafting your brand profile — this can take up to a minute<span class="dots"><span>.</span><span>.</span><span>.</span></span>
+        Drafting your brand profile — this can take up to two minutes<span class="dots"><span>.</span><span>.</span><span>.</span></span>
       </div>
     </div>
 
@@ -1265,7 +1265,7 @@ async function renderProfile(view) {
           <button type="button" class="run-btn" id="pf-refine">Suggest changes</button>
         </div>
         <div class="loading-state" id="pf-loading" hidden>
-          Suggesting changes — this can take up to a minute<span class="dots"><span>.</span><span>.</span><span>.</span></span>
+          Suggesting changes — this can take up to two minutes<span class="dots"><span>.</span><span>.</span><span>.</span></span>
         </div>
       </div>
 

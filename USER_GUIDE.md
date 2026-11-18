@@ -50,7 +50,7 @@ Run, it helps to have on hand:
   LinkedIn vs Instagram)
 
 Type a sentence or two describing what you need, hit **Run**, and wait —
-most drafts appear within a minute.
+most drafts appear within a minute; bigger jobs like ad sets or monthly plans can take up to two minutes.
 
 ## Building on something you already made
 
