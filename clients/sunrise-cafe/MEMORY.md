@@ -23,3 +23,18 @@ Output: memory/obsidian-vault/output/sunrise-cafe__newsletter-and-broadcast-1795
 ## 2026-11-18 12:17 — newsletter-and-broadcast
 Run via dashboard. Status: success.
 Output: memory/obsidian-vault/output/sunrise-cafe__newsletter-and-broadcast-1795004256597.md
+
+## 2026-11-18 12:37 — ad-creative
+Run via dashboard. Status: failed.
+
+## 2026-11-18 12:38 — caption-writing
+Run via dashboard. Status: success.
+Output: memory/obsidian-vault/output/sunrise-cafe__caption-writing-1795005519882.md
+
+## 2026-11-18 12:44 — content-strategy-and-bets
+Run via dashboard. Status: success.
+Output: memory/obsidian-vault/output/sunrise-cafe__content-strategy-and-bets-1795005856703.md
+
+## 2026-11-18 12:49 — ad-creative
+Run via dashboard. Status: success.
+Output: memory/obsidian-vault/output/sunrise-cafe__ad-creative-1795006168934.md
