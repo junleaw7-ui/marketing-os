@@ -1,84 +1,119 @@
 ---
 name: publishing
-description: Prepares a publishing checklist and schedule slot recommendation for a finished piece of content. Use after content is approved and ready to go out, not for drafting content itself.
+description: Prepares a Malaysian SME owner to publish a finished post, broadcast, or listing — a per-platform checklist, a posting slot based only on their own history, and how to schedule it in the platform's own tools. The owner always presses publish. Use after content is final, not for drafting.
 tier: human-assisted
 stage: generate
 buildsOn: cross-platform-adaptation
-replaces: Forgetting a step (hashtags, alt text, link in bio update) when actually publishing something.
+replaces: Forgetting a step when posting (a wrong price, a dead link, no alt text, no reply to the first comments) and posting at random times.
 ---
 
 # Publishing
 
 ## When to use this skill
 
-Use once a piece of content is finished and approved, when the founder
-wants a pre-publish checklist and a recommended posting slot. This skill
-never publishes or posts anything itself — per this system's permission
-framework, that action always stays with a human.
+Use once a piece of content is final (ideally after
+final-publish-approval) and the owner wants a short checklist and a
+suggested time to post. This skill never publishes, posts, or sends
+anything; `settings.json` denies that, and the owner always does it.
 
 ## Required inputs
 
-- The finished content and platform
-- Any scheduling constraints or preferences
+- The final content and where it's going: Instagram / Facebook / TikTok /
+  WhatsApp broadcast / LinkedIn / Shopee or Lazada listing
+- Optional: when the owner usually posts, and any times that have worked
+  (from their own numbers or performance-mining)
+- Optional: deadlines (e.g. an offer that starts Monday)
+
+If the content or platform is missing, ask for it instead of guessing.
 
 ## Process
 
-1. Read the tail of `MEMORY.md` for the established posting cadence, if
-   one exists, to recommend a consistent slot.
-2. Produce a pre-publish checklist appropriate to the platform (hashtags
-   checked, alt text, link in bio updated, tagging if relevant).
-3. Recommend a specific day/time slot only if a cadence pattern was
-   actually established — otherwise say so.
-4. Never claim the ability to publish directly — this skill only
-   prepares a human to publish.
+1. Read the tail of `MEMORY.md` for the posting pattern so far and any
+   performance-mining findings about timing.
+2. Suggest a slot only from the owner's own history or stated results.
+   If there is none, say so and suggest picking one consistent slot that
+   fits their customers' routine (e.g. before office hours, lunch, after
+   work) to test for four weeks, then review with performance-mining.
+   Never quote general "best time to post" figures as fact.
+3. Respect timing in the brief: an offer post goes out before the offer
+   starts; a festive greeting on or just before the day.
+4. Build a checklist for that platform, including:
+   - prices, dates, times, and codes match the final version
+   - final-publish-approval has been run, or the owner has checked claims
+   - links, the link-in-bio, and the WhatsApp number work
+   - Instagram/Facebook: alt text describing the image; hashtags as
+     drafted; cover image chosen for Reels
+   - TikTok: captions on; cover chosen
+   - WhatsApp: sent only to customers who agreed to receive updates;
+     opt-out line included
+   - Shopee/Lazada: stock, variants, and price set in the listing
+   - after posting: reply to comments and messages in the first hour or so
+5. Explain how to schedule in the platform's own tools where they exist
+   (e.g. Meta Business Suite for Facebook and Instagram), and tell the
+   owner to check the tool's current options rather than relying on this
+   draft.
+6. Never claim the ability to publish, schedule, or send.
 
 ## Output format
 
 ```
-Publishing Checklist — [platform], [content topic]
+Publishing Checklist — [platform], [content]
+Suggested slot: [day/time with reason, or "No posting history yet — pick one consistent slot to test for four weeks"]
 
-Recommended slot: [day/time, or "No established cadence — founder's
-discretion"]
-
-Pre-publish checklist:
+Before publishing:
 - [ ] [item]
-- [ ] [item]
-...
 
-Note: Draft only. This system does not publish or post content directly
-— publishing is a human action.
+After publishing:
+- [ ] [item]
+
+How to schedule: [platform tool, or "Post manually at the chosen time"]
+Note: Draft only — review before publishing. This system does not publish, schedule, or send content; you do.
 ```
 
 ## Maturity ladder
 
 - **Human-led**: publishing happens whenever someone remembers, with no
   checklist.
-- **Human-assisted** (this skill's tier): a checklist and slot
-  recommendation are prepared; a human always performs the actual publish
-  action, consistent with this system's permission settings.
+- **Human-assisted** (this skill's tier): a checklist and slot suggestion
+  are prepared; a person always performs the actual publish, consistent
+  with this system's permission settings.
 - **Fully autonomous**: deliberately not implemented — `settings.json`
-  denies `post_social` by default, so this system cannot publish
-  autonomously even at this skill's most automated form.
+  denies `post_social` by default, so this system cannot publish on its
+  own even at this skill's most automated form.
 
 ## Example
 
-**Input:** Finished Instagram caption about posting consistency. No
-specific scheduling constraint given. MEMORY.md shows a 3x/week Instagram
-cadence established previously.
+**Input:** Instagram Reel announcing the weekday breakfast set, RM9.90,
+starting Monday 23 Nov. No posting history recorded yet. Customers are
+mostly office workers on weekdays.
 
 **Output:**
 ```
-Publishing Checklist — Instagram, posting consistency post
+Publishing Checklist — Instagram Reel, weekday breakfast set
+Suggested slot: No posting history yet — try a weekday slot before office hours, posted by Sunday 22 Nov so it's seen before the set starts. Keep the same slot for four weeks, then compare with performance-mining.
 
-Recommended slot: Per the established 3x/week Instagram cadence noted in
-MEMORY.md — next available slot in that rotation.
+Before publishing:
+- [ ] RM9.90 and "from Monday 23 Nov" match the final caption
+- [ ] Final-publish-approval run, or claims checked by you
+- [ ] Reel cover chosen (see thumbnail-and-cover-design)
+- [ ] Captions turned on in the video
+- [ ] Alt text added describing the breakfast set
+- [ ] WhatsApp number in your bio works
 
-Pre-publish checklist:
-- [ ] Hashtags reviewed against current relevance
-- [ ] Alt text added for accessibility
-- [ ] Caption proofread for typos
-- [ ] Confirm image/video file is final approved version
+After publishing:
+- [ ] Reply to comments and messages in the first hour or so
+- [ ] Note any WhatsApp enquiries that mention the Reel, for performance-mining
 
-Note: Draft only. This system does not publish or post content directly
-— publishing is a human action.
+How to schedule: Meta Business Suite can schedule Instagram posts; check its current options for Reels.
+Note: Draft only — review before publishing. This system does not publish, schedule, or send content; you do.
 ```
+
+## Credits
+
+The draft-first approach where a person approves before anything is
+scheduled, platform-specific posting steps, and engaging with comments
+soon after posting are adapted from the `social` skill in
+coreyhaines31/marketingskills
+(https://github.com/coreyhaines31/marketingskills), MIT License. The
+own-history-only timing rule and Malaysian platform checklist were
+written for this project.

@@ -1,81 +1,109 @@
 ---
 name: image-generation
-description: Produces a detailed image-generation prompt and creative direction for a specific post, ready to feed into an image tool. Use when a static visual is needed, not for video or carousel-specific direction.
+description: Writes a brief for a Malaysian SME's post image — a phone-photo shot plan for the real product, plus an AI image prompt for backgrounds, festive scenes, or illustrations only — at the right platform size, with text added afterwards in Canva. Use when a static image is needed, not for video or carousel slides.
 tier: human-assisted
 stage: generate
 buildsOn: brand-voice-and-taste
-replaces: Staring at an empty image-generation tool with no clear brief, producing generic-looking output.
+replaces: Using a generic stock photo, or an AI image that doesn't look like the real product, for every post.
 ---
 
 # Image Generation
 
 ## When to use this skill
 
-Use when a single static image is needed for a post and the founder wants
-a detailed, ready-to-use prompt plus creative direction — this system
-drafts the prompt and direction; the founder runs it through an image
-tool and reviews the result.
+Use when a Malaysian SME owner needs a single image for a post, story,
+or banner and wants a clear brief: how to photograph the real product,
+or a ready-to-use prompt for an AI image tool for things that aren't the
+product itself. The owner makes the image and reviews it.
 
 ## Required inputs
 
-- Post topic and caption (if already written)
-- Any brand colours or visual constraints already established
+- What the image is for: the post topic or caption
+- Where it goes: Instagram feed / Instagram or Facebook Story /
+  Facebook post / banner
+- Optional: photos the owner already has, and brand colours or style
+- Optional: language for any text (English / BM / mixed)
+
+If the topic or placement is missing, ask for it instead of guessing.
 
 ## Process
 
-1. Read `BRAND.md` for tone — image direction should feel "professional
-   but warm," not generic stock-photo styling.
-2. Base the image concept on the actual topic/caption given.
-3. Produce both a usable text-to-image prompt and a plain-English
-   description of mood, composition, and colour, so the founder can
-   brief either an AI image tool or a human designer.
-4. Do not invent brand colour codes that haven't been established.
+1. Read the active `BRAND.md` for tone, colours, and style. Don't invent
+   brand colour codes the guide doesn't give.
+2. Decide what kind of image fits:
+   - **The real product, dish, shop, or team**: always a real photo.
+     Give a phone shot plan (light, angle, background, props). Never use
+     an AI image to stand in for the real product, food, or premises,
+     since customers would expect to receive what they see.
+   - **Backgrounds, festive scenes, patterns, illustrations, or concepts**
+     (e.g. a Raya backdrop, a "we're hiring" graphic): an AI image prompt
+     is fine.
+3. Size, with key content in the centre because platforms crop
+   differently: Instagram feed 1:1 (1080×1080) or 4:5 (1080×1350);
+   Stories 9:16 (1080×1920); Facebook post 1200×630. For anything else,
+   tell the owner to check the platform's current size.
+4. Keep words out of the AI image itself. AI tools render text badly, so
+   any headline goes on top in Canva afterwards: 3-6 words, high
+   contrast. Label it `Text overlay (max 30): ...`; the system fills in
+   the exact count.
+5. For an AI prompt, describe subject, setting, light, colours, and
+   style, and say what to avoid (text, logos, real people's faces,
+   other brands' products).
+6. Remind the owner to check any AI image closely before use: hands,
+   objects, and cultural details (festive decor, clothing, food) are
+   often wrong.
 
 ## Output format
 
 ```
-Image Brief — [topic]
+Image Brief — [topic], [placement]
+Size: [ratio and pixels]
+Image type: [real photo / AI image / real photo on an AI background]
 
-Prompt (for image tool): [detailed prompt]
-
-Mood: [description]
-Composition: [description]
-Colours: [description, or "use existing brand colours" if not specified]
-
-Note: Draft only — review the generated image before use; AI image
-output can be inconsistent and needs a human check.
+Photo plan (real product): [what to shoot, light, angle, background, props — or "Not needed"]
+AI prompt (non-product only): [prompt — or "Not needed"]
+Avoid in the AI image: [text, logos, faces, other brands]
+Text overlay (max 30): [text, or "None"]
+Colours: [from BRAND.md, or "use your existing brand colours"]
+Check before using: [check details, cultural accuracy, view at small size]
+Note: Draft only — review before publishing.
 ```
 
 ## Maturity ladder
 
-- **Human-led**: someone opens an image tool with no brief and iterates
-  blindly.
-- **Human-assisted** (this skill's tier): a detailed prompt and creative
-  direction are generated first; a human still runs the tool and approves
-  the result — this stays human-assisted because AI image output quality
-  is inconsistent enough to always need a check.
-- **Fully autonomous**: not the target design for this skill given current
-  image-generation reliability; kept human-assisted deliberately.
+- **Human-led**: a generic stock photo or whatever image is to hand.
+- **Human-assisted** (this skill's tier): a photo plan and AI prompt are
+  drafted; the owner takes or generates the image and checks it before
+  use, since AI image output is inconsistent.
+- **Fully autonomous**: not implemented — the image always needs a
+  person's check, and the real product must be photographed for real.
 
 ## Example
 
-**Input:** Topic — announcing a free marketing audit. No brand colours
-specified.
+**Input:** For: Instagram feed post announcing our Hari Raya cookie tins.
+I have photos of the tins. Language: mixed.
 
 **Output:**
 ```
-Image Brief — Free marketing audit announcement
+Image Brief — Hari Raya cookie tins, Instagram feed
+Size: 4:5, 1080×1350
+Image type: real photo on an AI background
 
-Prompt (for image tool): Clean minimalist graphic, navy blue background,
-a simple magnifying glass icon, bold white sans-serif text reading "Free
-Marketing Audit," generous white space, professional and confident, no
-stock photography of people.
-
-Mood: Calm, confident, not salesy.
-Composition: Centred, one focal point, generous white space.
-Colours: Use existing brand colours if established; otherwise navy with
-one accent colour.
-
-Note: Draft only — review the generated image before use; AI image
-output can be inconsistent and needs a human check.
+Photo plan (real product): Use your photo of the tins; if retaking, shoot near a window in soft daylight, tins slightly open to show the cookies, phone held at a 45° angle.
+AI prompt (non-product only): Warm Hari Raya table setting background, green and gold tones, ketupat decorations and soft pelita lights, blurred and empty in the centre for a product to be placed, natural daylight, photographic style.
+Avoid in the AI image: text, logos, people's faces, food items (your real cookies go in the centre)
+Text overlay (max 30): Kuih Raya dah sampai!
+Colours: use your existing brand colours for the text
+Check before using: Make sure the ketupat and decorations look right; cut out the tins cleanly in Canva; view at small size on your phone.
+Note: Draft only — review before publishing.
 ```
+
+## Credits
+
+Keeping text out of the generated image and adding it afterwards,
+centring key content, showing the real product, checking legibility at
+display size, and the platform image sizes are adapted from the `image`
+skill in coreyhaines31/marketingskills
+(https://github.com/coreyhaines31/marketingskills), MIT License. The rule
+against AI images of the real product and the Malaysian cultural checks
+were written for this project.

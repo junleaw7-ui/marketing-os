@@ -1,79 +1,125 @@
 ---
 name: video-production
-description: Produces a shootable video brief (shot list, framing, pacing notes) from a finished script. Use after script-writing, before filming.
+description: Turns a finished short-video script into a phone shoot plan for a Malaysian SME — numbered shots with framing, what's in frame, length, and sound, plus a shoot-day checklist and simple editing steps (vertical 9:16, captions). Use after script-writing, before filming.
 tier: fully-autonomous
 stage: generate
 buildsOn: script-writing
-replaces: Reading a script cold on shoot day and figuring out shots on the fly.
+replaces: Reading a script cold on shoot day and working out the shots on the fly, then finding missing shots during editing.
 ---
 
 # Video Production
 
 ## When to use this skill
 
-Use once a script exists (via script-writing or otherwise) and a
-shootable production brief is needed before filming.
+Use once a script exists (from script-writing or the owner's own) and the
+owner wants a plan for filming it with what they have, usually one phone
+and one or two people.
 
 ## Required inputs
 
-- Full script
-- Filming context (e.g. phone camera, one person, office setting)
+- The script (pasted, or attached with "Reference a prior draft")
+- What's available: phone, tripod, helper, mic, location, time of day
+  (default: one phone, no extra gear, the owner filming alone)
+
+If the script is missing, ask for it instead of guessing.
 
 ## Process
 
-1. Read `BRAND.md` for tone — visual direction should support "confident,
-   approachable," not overly polished/corporate.
-2. Break the script into shots matched to filming context given — do not
-   assume equipment or crew not mentioned.
-3. Note pacing (roughly how long each shot/section should run based on
-   the script's length).
-4. Keep recommendations realistic for the stated filming context.
+1. Read the active `BRAND.md` for style. Videos should look natural and
+   real; authentic phone footage often suits small businesses better
+   than polished production.
+2. Break the script into numbered shots, in shooting order where that
+   saves time (all counter shots together), noting which script line
+   each shot covers.
+3. For each shot: framing (close-up, medium, wide, top-down), what's in
+   frame, roughly how long, and sound (voice on camera, voiceover later,
+   or natural sound).
+4. Use only the equipment and help the owner listed. Never assume a
+   crew, lights, drone, or actors.
+5. Keep the script's words exactly; don't add claims. If the script
+   contains `[STEP — owner to fill in]`, keep it and plan a shot slot
+   for it.
+6. Add a shoot-day checklist: clean lens, phone in vertical 9:16, plenty
+   of storage and battery, light from a window or facing the light,
+   quiet space for voice, and two or three takes of key shots.
+7. Add simple editing steps for a free app (e.g. CapCut): cut to the
+   first line or visual, add auto-captions and check their spelling,
+   keep on-screen text inside the centre area, add the call to action at
+   the end.
 
 ## Output format
 
 ```
-Video Production Brief — [topic]
+Shoot Plan — [video topic]
+Kit: [what the owner has]   Format: vertical 9:16   Length: [seconds]
 
-Shot list:
-1. [shot] — pairs with script section: "[script excerpt]"
-2. [shot] — pairs with script section: "[script excerpt]"
-...
+Shots:
+1. [framing] — [what's in frame] — [length] — Sound: [...] — Script: "[line]"
+2. [...]
 
-Pacing notes: [guidance]
+Shoot-day checklist:
+- [ ] [item]
 
-Note: Draft only — review before the shoot.
+Editing steps:
+1. [step]
+
+Note: Draft only — review before publishing.
 ```
 
 ## Maturity ladder
 
-- **Human-led**: the founder reads the script and figures out shots
-  during filming.
-- **Human-assisted**: a rough shot list is generated for the founder to
+- **Human-led**: the owner reads the script and figures out shots during
+  filming.
+- **Human-assisted**: a rough shot list is generated for the owner to
   adjust before the shoot.
-- **Fully autonomous** (this skill's tier): a complete, ready-to-film shot
-  list is produced directly from the finished script.
+- **Fully autonomous** (this skill's tier): a complete, ready-to-film
+  plan is produced directly from the finished script.
 
 ## Example
 
-**Input:** Script from the earlier example, filming context — phone
-camera, founder alone, office.
+**Input:** Script: 0-2s "RM9.90 for kaya toast, two eggs and kopi?" (top-
+down of full set). 2-7s "Rushing to work and skipping breakfast again?"
+(hand checking watch, pouring kopi). 7-16s "Kaya butter toast, two
+half-boiled eggs, and kopi. Weekdays, 8 to 11." (close-ups). 16-20s
+"Jom singgah before office." (counter). Kit: one phone, owner alone,
+filming at 7am.
 
 **Output:**
 ```
-Video Production Brief — Why inconsistent posting hurts SME marketing
+Shoot Plan — Weekday breakfast set
+Kit: one phone, owner filming alone, 7am   Format: vertical 9:16   Length: 20 seconds
 
-Shot list:
-1. Direct-to-camera, close framing — pairs with: "Your content isn't the
-   problem. Your schedule is."
-2. Direct-to-camera, slightly wider — pairs with: "We see this
-   constantly — great content, posted twice, then silence for a month."
-3. Cut back to close framing for emphasis — pairs with: "The algorithm
-   doesn't reward good content alone. It rewards consistency."
-4. Direct-to-camera, close, for CTA — pairs with: "Fix the schedule
-   first. The content will follow."
+Shots:
+1. Top-down — the full set on the table — 3 s — Sound: voiceover later — Script: "RM9.90 for kaya toast, two eggs and kopi?"
+2. Close-up — hand checking a watch — 2 s — Sound: natural — Script: "Rushing to work..."
+3. Close-up — kopi being poured — 3 s — Sound: natural pour — Script: "...skipping breakfast again?"
+4. Close-up — kaya spread on toast — 3 s — Sound: voiceover later — Script: "Kaya butter toast,"
+5. Close-up — egg cracked into a cup — 3 s — Sound: voiceover later — Script: "two half-boiled eggs, and kopi."
+6. Medium — the set with the cafe in the background — 3 s — Sound: voiceover later — Script: "Weekdays, 8 to 11."
+7. Wide — the counter — 3 s — Sound: voiceover later — Script: "Jom singgah before office."
 
-Pacing notes: Aim for roughly 7-8 seconds per shot given the ~30-second
-script length; keep energy up, minimal pauses.
+Shoot-day checklist:
+- [ ] Clean the lens; phone in vertical; battery and storage checked
+- [ ] Shoot near the window in the morning light
+- [ ] Prop the phone on stacked cups or a stand for the top-down shot, since you're filming alone
+- [ ] Two takes of shots 1 and 5
+- [ ] Record the voiceover separately in a quiet room
 
-Note: Draft only — review before the shoot.
+Editing steps:
+1. In CapCut, place the shots in order and trim each to its length
+2. Add the voiceover and auto-captions; check the spelling of "kaya" and "singgah"
+3. Keep on-screen text in the centre so it isn't covered by buttons
+4. End on shot 7 with "Walk in, Mon-Fri" on screen
+
+Note: Draft only — review before publishing.
 ```
+
+## Credits
+
+Favouring authentic footage over polished production, vertical 9:16 for
+short video, adding captions because many people watch without sound,
+and planning shots beat by beat are adapted from the `video` and `social`
+skills in coreyhaines31/marketingskills
+(https://github.com/coreyhaines31/marketingskills), MIT License. The
+one-phone shoot plan and Malaysian SME guidance were written for this
+project.

@@ -1,84 +1,110 @@
 ---
 name: lead-magnet-builds
-description: Drafts the outline and copy for a lead magnet (checklist, mini-guide, template) tied to a landing page offer. Use to build a downloadable asset that supports lead generation, not a full course or product.
+description: Builds a short, genuinely useful freebie for a Malaysian SME — a checklist, guide, price list, care card, or planner — that customers get in exchange for their WhatsApp number or email, plus the message that delivers it and one follow-up. Use to collect interested customers' contacts, not for a full course or product.
 tier: fully-autonomous
 stage: orchestrate
 buildsOn: landing-page-copy
-replaces: Promising a lead magnet on a landing page and never actually building it because starting from a blank document is its own blocker.
+replaces: Promising a free guide or checklist and never making it, or collecting contacts with nothing useful to give back.
 ---
 
 # Lead-Magnet Builds
 
 ## When to use this skill
 
-Use when a landing page or offer promises a downloadable lead magnet
-(checklist, mini-guide, template) and the actual asset content needs
-drafting.
+Use when a Malaysian SME owner wants something free and useful to offer
+in return for a customer's WhatsApp number or email: a Raya order
+planner, a flower care card, a size guide, a "what to bring" checklist
+for a class, a price list, a recipe card. It drafts the content, the
+delivery message, and one follow-up.
 
 ## Required inputs
 
-- The offer/landing page this lead magnet supports
-- Format (checklist, short guide, template)
-- Topic
+- What the owner sells and who it's for
+- Optional: the format (checklist, short guide, price list, care card,
+  planner, recipe card). If not given, recommend one.
+- Optional: the landing page or post it supports
+- The facts to include (prices, steps, tips the owner actually uses).
+  Missing facts become `[NEED: ...]`.
+
+If the business or audience is missing, ask for it instead of guessing.
 
 ## Process
 
-1. Read `BRAND.md` for tone and the tail of `MEMORY.md` for related
-   context already established.
-2. Keep the lead magnet genuinely useful and short — a checklist or
-   short guide, not a padded document trying to look substantial.
-3. Never invent statistics, case results, or claims not provided.
-4. Tie the closing section back to the landing page's offer as a natural
-   next step, not a hard sell.
+1. Read the active `BRAND.md` and the tail of `MEMORY.md`.
+2. Pick one specific problem the customer has that the business also
+   helps with (e.g. "how do I keep the bouquet fresh for a week?"). One
+   problem, not a broad topic.
+3. Match the format to where the customer is: still deciding (a guide,
+   a checklist, a comparison of options) or ready to buy (a price list,
+   an order planner).
+4. Keep it short: one page or a few screens, readable on a phone in
+   under five minutes, with something the customer can use straight away.
+   It should feel worth keeping, not padded.
+5. Use only facts the owner gave or `BRAND.md` states. Care tips, steps,
+   and prices the owner hasn't confirmed become `[NEED: ...]`. Never
+   invent statistics, results, or reviews.
+6. Ask for the least information needed (usually just a WhatsApp number
+   or email), and say plainly what the customer will receive and how
+   often, so they know what they're agreeing to. Include a way to stop
+   updates.
+7. Draft the delivery message (WhatsApp or email) and one follow-up a
+   few days later that offers a natural next step, not a hard sell.
 
 ## Output format
 
 ```
-Lead Magnet — [topic], [format]
+Lead Magnet — [title], [format]
+For: [who] — Problem it solves: [one problem]
 
-[title]
+[Full content: title, then checklist items, steps, or sections]
 
-[content, structured per the format — numbered checklist items, or short
-guide sections]
-
-Closing: [natural tie-back to the main offer]
-
-Note: Draft only — review before publishing as a downloadable asset.
+Sign-up line: [what to ask for and what they'll receive]
+Delivery message: [WhatsApp or email text, ending with how to stop updates]
+Follow-up (a few days later): [message]
+Missing details: [all [NEED] items, or "None"]
+Note: Draft only — review before publishing.
 ```
 
 ## Maturity ladder
 
-- **Human-led**: the lead magnet is promised on a landing page and never
-  actually built.
-- **Human-assisted**: not the target design — drafting a short, structured
-  asset from a stated topic and format is mechanical enough to automate
-  fully.
-- **Fully autonomous** (this skill's tier): a complete, ready-to-format
-  lead magnet draft is produced directly from the offer and topic.
+- **Human-led**: the freebie is promised on a post or landing page and
+  never actually built.
+- **Human-assisted**: not the target design — drafting a short asset from
+  a stated topic and format is mechanical enough to automate fully.
+- **Fully autonomous** (this skill's tier): a complete freebie, delivery
+  message, and follow-up are drafted directly from the business and topic.
 
 ## Example
 
-**Input:** Offer — free marketing audit landing page. Format — checklist.
-Topic — "5 signs your SME marketing needs a second look."
+**Input:** Business: Bloom Retail, gifts and bouquets. For: people buying
+Mother's Day bouquets. Format: care card. Tips we give at the counter:
+trim stems at an angle, change the water every two days, keep away from
+direct sun.
 
 **Output:**
 ```
-Lead Magnet — 5 signs your SME marketing needs a second look, checklist
+Lead Magnet — Keep your bouquet looking good, care card
+For: Mother's Day bouquet buyers — Problem it solves: how to keep the flowers looking good at home
 
-5 Signs Your SME Marketing Needs a Second Look
+Keep your bouquet looking good
+1. Trim the stems at an angle before putting them in water.
+2. Change the water every two days.
+3. Keep the vase out of direct sun.
+4. [NEED: any other tip you give, e.g. what to do with the flower food sachet]
 
-1. You're posting, but you couldn't say what's actually working.
-2. Your last few posts got noticeably less engagement and you're not
-   sure why.
-3. You're guessing at what to post each week instead of following a plan.
-4. You haven't looked at your numbers (followers, opens, enquiries) in
-   over a month.
-5. You feel like you're busy with marketing but can't tie it to actual
-   enquiries.
-
-If two or more of these sound familiar, that's usually fixable with a
-second pair of eyes — which is exactly what our free 30-minute audit is
-for.
-
-Note: Draft only — review before publishing as a downloadable asset.
+Sign-up line: Want our flower care card? WhatsApp us "CARE" and we'll send it, plus a message when we have new seasonal bouquets.
+Delivery message: Hi! Here's your Bloom Retail flower care card 🌸 [card attached]. We'll message you when new seasonal bouquets are in. Reply STOP anytime to stop updates.
+Follow-up (a few days later): Hope the flowers are still looking lovely! If you need a bouquet for another occasion, just WhatsApp us.
+Missing details: [NEED: any other care tip]
+Note: Draft only — review before publishing.
 ```
+
+## Credits
+
+Solving one specific problem, matching the format to the buyer's stage,
+keeping it short and immediately usable on a phone, asking for the
+minimum information, and planning delivery and a follow-up are adapted
+from the `lead-magnets` skill in coreyhaines31/marketingskills
+(https://github.com/coreyhaines31/marketingskills), MIT License. The
+WhatsApp-first delivery and Malaysian SME formats were written for this
+project.

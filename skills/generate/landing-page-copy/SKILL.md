@@ -1,83 +1,157 @@
 ---
 name: landing-page-copy
-description: Writes landing page copy (headline, subheadline, body sections, CTA) for a specific offer, informed by a chosen hook. Use for a dedicated landing page, not a social caption.
+description: Writes a simple, mobile-first landing page for a Malaysian SME offer — headline, what you get, how to order, FAQ, and a WhatsApp or order button — with two headline options, a page title and description, and [NEED: ...] markers wherever proof or details are missing. Use for a dedicated page or shop description, not a social caption.
 tier: fully-autonomous
 stage: generate
 buildsOn: hook-writing
-replaces: Staring at a blank landing-page builder trying to write headline copy that doesn't sound like every other agency's page.
+replaces: A landing page or link-in-bio page that lists everything, says nothing specific, and buries the WhatsApp button.
 ---
 
 # Landing Page Copy
 
 ## When to use this skill
 
-Use when a landing page is needed for a specific offer (e.g. the free
-marketing audit, a lead magnet).
+Use when a Malaysian SME owner needs the words for one page about one
+offer: a website page, a link-in-bio page, a Google Business profile
+description, or a Shopee/Lazada shop or product description.
 
 ## Required inputs
 
-- The offer being promoted
-- Chosen hook or headline direction
-- Any specific proof points or details to include (no numbers invented)
+- The offer: what it is, price, dates, and how to order, in the owner's
+  words
+- Where the page lives: website / link-in-bio / Shopee or Lazada /
+  Google Business
+- The one action visitors should take: WhatsApp, order online, book, or
+  walk in
+- Optional: the chosen hook (from hook-writing)
+- Optional: proof the owner can show (reviews, photos, numbers), FAQs
+  customers ask, delivery areas, payment methods
+- Optional: language (English / BM / mixed). If not given, follow the
+  active `BRAND.md`.
+
+If the offer or the action is missing, ask for it instead of guessing.
 
 ## Process
 
-1. Read `BRAND.md` for voice and no-go list — landing pages are a common
-   place overpromising creeps in, so this needs particular care.
-2. Structure output as headline, subheadline, 2-3 body sections
-   explaining the offer, and a closing CTA section.
-3. Use only proof points and details actually provided — flag missing
-   detail with a placeholder rather than inventing it.
-4. Never guarantee a specific outcome from taking the offer.
+1. Read the active `BRAND.md` and the tail of `MEMORY.md`. Landing pages
+   are where overpromising creeps in, so apply the no-go list strictly.
+2. Write for a phone screen first: short sections, the button visible
+   without scrolling.
+3. Sections, one point each:
+   - **Top**: headline (the offer in specific words), subheadline (one
+     or two sentences of detail), and the main button
+   - **What you get**: 3-5 points, as the customer benefits
+   - **How to order**: 3-4 steps, using only what the brief says about
+     ordering, payment, pickup, and delivery. Unknown steps (e.g. how to
+     pay, when it arrives) become `[NEED: ...]`; never promise a delivery
+     date or time the brief doesn't give
+   - **Proof**: only what the owner gave; otherwise `[NEED: ...]`
+   - **FAQ**: 3-5 questions customers actually ask (from the brief or
+     `BRAND.md`), answered only with given facts; unknown answers become
+     `[NEED: ...]`
+   - **Final button**: repeats the action with a one-line recap
+4. Headline: specific to this business; a competitor shouldn't be able
+   to use the same sentence. Give two alternative headlines.
+5. Buttons: an action verb plus what they get ("WhatsApp to order your
+   tin", "Book a table"), never "Submit", "Learn more", or "Click here".
+6. Never invent reviews, ratings, customer numbers, awards, guarantees,
+   delivery areas, or halal status. For any claim the owner wants but
+   can't back up, mark it `[NEED: what would prove it]` instead of
+   writing it or silently dropping it.
+7. Add a page title and a short description for search and link
+   previews, labelled `Page title (max 60):` and `Description (max 155):`.
+   Don't count characters yourself; the system fills in exact counts.
+8. Avoid AI-sounding copy (no "it's not X, it's Y", in BM no "bukan X,
+   tapi Y"; no "elevate", "unlock", "seamless").
 
 ## Output format
 
 ```
-Landing Page Copy — [offer]
+Landing Page Copy — [offer], [where it lives]
 
 Headline: [headline]
-Subheadline: [subheadline]
+Alternative headlines: [1] / [2]
+Subheadline: [text]
+Button: [text]
 
-Body:
-[section 1]
-[section 2]
+What you get:
+- [point]
 
-CTA section: [closing copy + button text]
+How to order:
+1. [step]
 
+Proof: [content or [NEED: ...]]
+
+FAQ:
+Q: [question]
+A: [answer or [NEED: ...]]
+
+Final button: [recap line] — [button text]
+
+Page title (max 60): [text]
+Description (max 155): [text]
+Missing details: [all [NEED] items, or "None"]
 Note: Draft only — review before publishing.
 ```
 
 ## Maturity ladder
 
-- **Human-led**: landing page copy written from scratch per offer.
-- **Human-assisted**: a full draft generated for the founder to refine
-  and approve before it goes live.
-- **Fully autonomous** (this skill's tier): complete landing page copy
-  produced directly from the offer details and a chosen hook.
+- **Human-led**: landing page copy written from scratch for every offer.
+- **Human-assisted**: a full draft generated for the owner to refine and
+  approve before it goes live.
+- **Fully autonomous** (this skill's tier): complete page copy produced
+  directly from the offer details and a chosen hook.
 
 ## Example
 
-**Input:** Offer — free 30-minute marketing audit. Hook — "Most SME
-marketing has 3 fixable problems. Let's find yours."
+**Input:** Offer: Raya cookie tin, four flavours, RM45, order by 20
+March, self-pickup at our shop in Shah Alam. Page: link-in-bio. Action:
+WhatsApp. FAQ customers ask: can deliver? (we don't deliver). Language:
+mixed.
 
 **Output:**
 ```
-Landing Page Copy — Free 30-Minute Marketing Audit
+Landing Page Copy — Raya cookie tin, link-in-bio
 
-Headline: Most SME Marketing Has 3 Fixable Problems. Let's Find Yours.
-Subheadline: A free, no-obligation 30-minute audit of your current
-marketing — what's working, what isn't, and what to fix first.
+Headline: Kuih Raya, four flavours in one tin
+Alternative headlines: Your Raya cookies, sorted for RM45 / One tin, four flavours, ready for Raya
+Subheadline: RM45 per tin. Order on WhatsApp by 20 March and collect from our shop in Shah Alam.
+Button: WhatsApp to order your tin
 
-Body:
-You're already doing marketing. The question is whether it's working as
-hard as it could be. In 30 minutes, we'll look at your current channels
-and give you a straight read — no sales pitch attached.
+What you get:
+- Four Raya cookie flavours in one tin
+- One price, RM45
+- Self-pickup from our shop in Shah Alam
 
-This is for Malaysian SME owners who want a second opinion before
-spending more on marketing that isn't clearly working yet.
+How to order:
+1. Tap the button and WhatsApp us your name and number of tins
+2. We confirm your order and pickup date
+3. Collect from our shop in Shah Alam
 
-CTA section: Book your free audit — no obligation, no hard sell.
-[Book My Free Audit]
+Proof: [NEED: a photo of the open tin, or a customer review you're happy to share]
 
+FAQ:
+Q: Can you deliver?
+A: Not at the moment. All orders are self-pickup at our shop in Shah Alam.
+Q: What are the four flavours?
+A: [NEED: the four flavour names]
+Q: When is the last day to order?
+A: 20 March.
+
+Final button: Four flavours, RM45, order by 20 March — WhatsApp to order your tin
+
+Page title (max 60): Raya Cookie Tin, RM45, Order by 20 March
+Description (max 155): Four Raya cookie flavours in one tin for RM45. WhatsApp to order by 20 March and collect from our shop in Shah Alam.
+Missing details: [NEED: a photo or review]; [NEED: flavour names]
 Note: Draft only — review before publishing.
 ```
+
+## Credits
+
+The section order, specific headlines with alternatives, action-plus-
+outcome button labels, the "could a competitor say this?" test, and the
+`[NEED: ...]` handling of missing proof are adapted from the `copywriting`
+skill in coreyhaines31/marketingskills
+(https://github.com/coreyhaines31/marketingskills), MIT License. The
+Malaysian SME placements (link-in-bio, Shopee/Lazada, Google Business)
+and WhatsApp-first ordering were written for this project.
