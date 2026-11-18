@@ -55,6 +55,15 @@ If no observations are given, ask for them instead of guessing.
 7. End with a short suggested update for the Audience section of
    `BRAND.md`, which the owner can paste in on the Profile page.
 
+## Connected apps
+
+If the prompt lists connected apps, read any customer questions,
+comments, reviews, or audience numbers available there (e.g. a
+customer-questions table) as evidence, and cite where each point came
+from. Pasted and app data count as separate sources only if they are
+genuinely different customers or messages. This skill only reads; it
+never saves anything to an app.
+
 ## Output format
 
 ```

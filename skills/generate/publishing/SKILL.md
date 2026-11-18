@@ -54,6 +54,14 @@ If the content or platform is missing, ask for it instead of guessing.
    draft.
 6. Never claim the ability to publish, schedule, or send.
 
+## Connected apps
+
+If the prompt lists connected apps, read the content calendar and any
+performance tables to find the posting history and what has been posted
+recently, and base the suggested slot on them. Add a draft row for this
+post to the calendar only when the brief asks for it. Nothing is
+published or scheduled to go live.
+
 ## Output format
 
 ```

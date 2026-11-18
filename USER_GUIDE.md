@@ -22,6 +22,18 @@ anything that doesn't sound like you, and click **Create**. From then on,
 every skill writes for your business. You can switch businesses any time
 from the same menu.
 
+## Letting skills use your apps
+
+Open **Apps** in the top menu to see which apps can be connected, which
+skills use each one, and whether it can only read or also save drafts.
+Tick **Use for [your business]** to switch an app on; it's off until you
+do. Once it's on, skills like Performance Mining read your numbers
+themselves instead of asking you to paste them, and after each run you'll
+see a "Data used" line showing exactly what was read. Apps can never
+publish, send, or spend: at most they save a draft, like a calendar row
+marked for you to review. Use **Test connection** if you're unsure an app
+is working. **Sample data (demo)** lets you try this with made-up numbers.
+
 ## Changing how you sound later
 
 Open **Profile** in the top menu. You can edit your brand profile

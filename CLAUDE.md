@@ -84,6 +84,15 @@ demo profile. This agent still does not handle accounting, HR, or operations
 tasks outside the `business-operations` skill domain, for Pixel & Co. or
 any client.
 
+Skills can use connected apps through MCP (`connectors.json`,
+`connectors.js`). An app is switched on per business on the dashboard's
+Apps page, and only then feeds that business's runs. Connected apps may
+only read data and save drafts inside the app (e.g. a calendar row marked
+for owner review). Publish, send, share, overwrite, and spend tools are
+removed with `--disallowedTools`, and only listed read and draft tools
+are allowed with `--allowedTools`, so this holds even if a prompt asks
+otherwise. Data from apps is `[EXTERNAL]`.
+
 ## Git workflow
 
 After completing any meaningful unit of work — a new skill, a config

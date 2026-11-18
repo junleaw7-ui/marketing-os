@@ -69,6 +69,16 @@ guessing.
 7. Never promise a bet will produce a result. Describe each as a bet to
    try and review, not a guarantee.
 
+## Connected apps
+
+If the prompt lists connected apps, read the existing content calendar
+and any performance tables first, so bets build on what was actually
+posted and what worked, and cite them. Save the week-by-week plan into
+the calendar only when the brief asks for it (e.g. "add this to my
+calendar"): add one draft row per planned item with its date, platform,
+topic, and skill, then list the rows you saved under the plan. Rows are
+drafts for the owner to review; nothing is posted.
+
 ## Output format
 
 ```

@@ -28,6 +28,15 @@ persistent Obsidian memory layer, and a non-technical web dashboard.
   `brand-voice-and-taste` skill suggests an updated profile to review.
   Nothing is saved until the owner clicks Save; the replaced version is
   kept as `BRAND.previous.md`
+- **Apps** page (connected apps via MCP): skills such as performance-mining
+  and content-strategy-and-bets can read a business's real data and save
+  drafts in its apps. Each app is switched on per business. Only read and
+  draft tools are allowed (`--allowedTools`); publish, send, and share tools
+  are removed (`--disallowedTools`). Every run records which app tools it
+  used, in History, `MEMORY.md`, and `logs/connectors.log`. Available now:
+  a **Sample data (demo)** app for testing without accounts, and **Google
+  Sheets** (needs a service account; see the Apps page). Meta, Canva, and
+  Postiz are next
 - Every skill run is a **draft** — the system never publishes, sends, or
   posts anything on its own
 - Persistent memory (`MEMORY.md` + an Obsidian vault) so context carries

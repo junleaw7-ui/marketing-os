@@ -52,6 +52,15 @@ If no numbers are given, ask for them instead of guessing.
    it (e.g. "two more close-up food photo posts — caption-writing").
    Never promise the next step will repeat the result.
 
+## Connected apps
+
+If the prompt lists connected apps, read the owner's numbers from them
+before asking for numbers: list the tables or sheets, then read the ones
+that match the period and platform in the brief. Cite the table or sheet
+each number came from. If the data is labelled as demo data, say so. If
+nothing matches the period, say what was available and ask for the rest.
+This skill only reads; it never saves anything to an app.
+
 ## Output format
 
 ```
