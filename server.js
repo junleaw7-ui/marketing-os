@@ -208,7 +208,9 @@ app.post('/run-skill', (req, res) => {
   const skillMd = fs.readFileSync(SKILL_INDEX[skillName].path, 'utf8');
   const prompt = [
     `Use the "${skillName}" skill as defined below. Follow its process and`,
-    `output format exactly.`,
+    `output format exactly. Reply with the output only — no preamble about`,
+    `what you're reading or doing, and no follow-up offers after it. If`,
+    `required inputs are missing, reply only with what you need.`,
     ``,
     `--- AGENT CONTEXT (CLAUDE.md) ---`,
     claudeMd,
