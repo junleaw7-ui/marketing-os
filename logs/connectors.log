@@ -5,3 +5,5 @@
 2026-11-18T17:59:19.343Z link sample-data bloom-retail
 2026-11-18T17:59:23.021Z unlink sample-data bloom-retail
 2026-11-18T18:01:24.236Z content-strategy-and-bets sunrise-cafe Sample data (demo): list_tables; Sample data (demo): read_table; Sample data (demo): read_table; Sample data (demo): add_draft_row; Sample data (demo): add_draft_row; Sample data (demo): add_draft_row; Sample data (demo): add_draft_row
+2026-11-23T05:18:07.539Z link meta root
+2026-11-23T05:19:10.337Z audience-analysis root Meta (Facebook and Instagram): page_overview; Meta (Facebook and Instagram): page_posts; Meta (Facebook and Instagram): page_insights (failed); Meta (Facebook and Instagram): ig_profile; Meta (Facebook and Instagram): ig_media; Meta (Facebook and Instagram): list_comments; Meta (Facebook and Instagram): list_comments (failed); Meta (Facebook and Instagram): list_comments (failed); Meta (Facebook and Instagram): ig_media_insights; Meta (Facebook and Instagram): page_insights (failed)
