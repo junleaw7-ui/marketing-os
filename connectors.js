@@ -120,9 +120,15 @@ function createConnectors(root) {
       mcpServers[id] = entry.mcp;
       const read = entry.readTools || [];
       const draft = entry.draftTools || [];
+      // An app may save drafts through its own narrow server (draftMcp),
+      // e.g. when the vendor's write tools could also overwrite. That server
+      // only loads when this skill may draft.
+      const draftServer = entry.draftMcp ? `${id}-drafts` : id;
+      if (entry.draftMcp && canDraft) mcpServers[draftServer] = entry.draftMcp;
       read.forEach((t) => allowed.push(`mcp__${id}__${t}`));
-      (canDraft ? draft : []).forEach((t) => allowed.push(`mcp__${id}__${t}`));
-      [...(entry.blockedTools || []), ...(canDraft ? [] : draft)].forEach((t) => disallowed.push(`mcp__${id}__${t}`));
+      (canDraft ? draft : []).forEach((t) => allowed.push(`mcp__${draftServer}__${t}`));
+      (entry.blockedTools || []).forEach((t) => disallowed.push(`mcp__${id}__${t}`));
+      if (!canDraft && !entry.draftMcp) draft.forEach((t) => disallowed.push(`mcp__${id}__${t}`));
       lines.push(`- ${entry.name} (${canDraft ? 'read and save drafts' : 'read only'}): read tools ${read.join(', ')}${canDraft && draft.length ? `; draft tools ${draft.join(', ')}` : ''}`);
     }
 
@@ -146,7 +152,7 @@ function createConnectors(root) {
 
     return {
       ids: apps.map((a) => a.id),
-      names: Object.fromEntries(apps.map((a) => [a.id, a.entry.name])),
+      names: Object.fromEntries(apps.flatMap((a) => [[a.id, a.entry.name], [`${a.id}-drafts`, a.entry.name]])),
       args: [
         '--mcp-config', JSON.stringify({ mcpServers }),
         '--strict-mcp-config',

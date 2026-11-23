@@ -33,14 +33,14 @@ const WRITE_WORDS = /(^|_)(post|publish|send|create|update|delete|remove|share|a
 const problems = [];
 const fail = (app, msg) => problems.push(`${app}: ${msg}`);
 
-function listTools(app, entry) {
+function listTools(app, mcp) {
   return new Promise((resolve) => {
     const expand = (s) => String(s)
       .replace(/\$\{PROJECT_ROOT\}/g, ROOT.replace(/\\/g, '/'))
       .replace(/\$\{([A-Z0-9_]+)(:-[^}]*)?\}/g, '');
     const env = { ...process.env };
-    for (const [k, v] of Object.entries(entry.mcp.env || {})) env[k] = expand(v);
-    const child = spawn(entry.mcp.command, entry.mcp.args.map(expand), { env, stdio: ['pipe', 'pipe', 'ignore'] });
+    for (const [k, v] of Object.entries(mcp.env || {})) env[k] = expand(v);
+    const child = spawn(mcp.command, mcp.args.map(expand), { env, stdio: ['pipe', 'pipe', 'ignore'] });
     let buf = '';
     const timer = setTimeout(() => { child.kill(); resolve(null); }, 10000);
     child.stdout.on('data', (d) => {
@@ -84,16 +84,39 @@ function listTools(app, entry) {
     }
     if (!entry.mcp || !entry.mcp.command) { fail(app, 'missing mcp.command'); continue; }
 
+    // With a separate draft server, the main server must offer no draft
+    // tools, and the draft server must offer exactly the draft tools.
+    const mainTools = entry.draftMcp ? [...read, ...blocked] : all;
+    const mainExpected = entry.draftMcp ? read : [...read, ...draft];
+
+    // If the main server is told which tools to register, that list must be
+    // exactly the read tools (plus draft tools when they live on it).
+    const inc = entry.mcp.args.indexOf('--include-tools');
+    if (inc > -1) {
+      const included = String(entry.mcp.args[inc + 1] || '').split(',').filter(Boolean).sort();
+      if (included.join(',') !== [...mainExpected].sort().join(',')) fail(app, `--include-tools must list exactly: ${mainExpected.join(', ')}`);
+      else console.log(`${app}: server registers only its ${included.length} listed tools (--include-tools)`);
+    }
+    if (entry.mcp.args.some((a) => /@latest$/.test(a))) fail(app, 'pin the server version instead of @latest');
+
     if (entry.mcp.command === 'node') {
-      const offered = await listTools(app, entry);
+      const offered = await listTools(app, entry.mcp);
       if (!offered) { fail(app, 'local server did not answer tools/list within 10s'); continue; }
-      const unclassified = offered.filter((t) => !all.includes(t));
+      const unclassified = offered.filter((t) => !mainTools.includes(t));
       if (unclassified.length) fail(app, `server offers unclassified tools: ${unclassified.join(', ')}`);
-      const missing = [...read, ...draft].filter((t) => !offered.includes(t));
+      const missing = mainExpected.filter((t) => !offered.includes(t));
       if (missing.length) fail(app, `listed tools the server doesn't offer: ${missing.join(', ')}`);
       if (!unclassified.length && !missing.length) console.log(`${app}: server offers ${offered.length} tools, all classified`);
     } else {
-      console.log(`${app}: remote/external server, catalogue checked (tool list checked at connection test)`);
+      console.log(`${app}: external server, catalogue checked (tool list checked at connection test)`);
+    }
+
+    if (entry.draftMcp) {
+      if (entry.draftMcp.command !== 'node') { fail(app, 'draftMcp must be a local node gateway'); continue; }
+      const offered = await listTools(`${app}-drafts`, entry.draftMcp);
+      if (!offered) { fail(app, 'draft gateway did not answer tools/list within 10s'); continue; }
+      if ([...offered].sort().join(',') !== [...draft].sort().join(',')) fail(app, `draft gateway must offer exactly the draft tools (${draft.join(', ')}); it offers ${offered.join(', ')}`);
+      else console.log(`${app}: draft gateway offers only ${offered.join(', ')}`);
     }
   }
 

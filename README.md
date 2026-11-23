@@ -38,9 +38,15 @@ persistent Obsidian memory layer, and a non-technical web dashboard.
   (Facebook Page and Instagram, read only, through a gateway in
   `connectors/meta-gateway/` that can only send GET requests and strips
   commenter names), and **Google Sheets** (needs a service account; see the
-  Apps page). Canva and Postiz are next. Run `npm run validate` after
-  changing `connectors.json`: it starts each local app server and fails if
-  any tool it offers isn't classified as read, draft, or blocked
+  Apps page). Sheets reads use `mcp-google-sheets`, pinned and started with
+  only its read tools; drafts go through `connectors/sheets-draft-gateway/`,
+  which can only append one row, marked "Draft - owner to review", to a
+  sheet inside the owner's shared folder (the vendor's own add/update tools
+  can insert at the top or overwrite cells, so they are blocked). Canva and
+  Postiz are next. Run `npm run validate` after changing `connectors.json`:
+  it starts each local app server and fails if any tool it offers isn't
+  classified as read, draft, or blocked, if a draft gateway offers anything
+  beyond its draft tools, or if a server version isn't pinned
 - Every skill run is a **draft** — the system never publishes, sends, or
   posts anything on its own
 - Persistent memory (`MEMORY.md` + an Obsidian vault) so context carries
