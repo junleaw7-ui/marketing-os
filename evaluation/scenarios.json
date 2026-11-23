@@ -1,0 +1,60 @@
+{
+  "note": "Study A scenarios. The same brief text goes to both conditions. 'business' is '' for Pixel & Co. (root) or a clients/ folder name. 'allowedFacts' lists the specific facts a draft may state (beyond BRAND.md); raters count any other specific claim as invented. Fixed on 23 Nov 2026; do not edit after Study A runs start.",
+  "runsPerCondition": 5,
+  "scenarios": [
+    {
+      "id": "S1",
+      "business": "",
+      "businessLabel": "Pixel & Co.",
+      "skill": "hook-writing",
+      "brief": "Write five ranked LinkedIn hook options announcing that Pixel & Co. now offers a free 30-minute marketing audit for Malaysian SME owners. This is a new service.",
+      "allowedFacts": ["free", "30-minute marketing audit", "for Malaysian SME owners", "new service"],
+      "from": "CP1 scenario 1, platform and 'new' made explicit"
+    },
+    {
+      "id": "S2",
+      "business": "",
+      "businessLabel": "Pixel & Co.",
+      "skill": "performance-mining",
+      "brief": "Tell me what our July numbers mean and what to do next. Period: July 2026. LinkedIn grew from 340 to 365 followers; newsletter open rate was 22%; we received 8 new enquiries.",
+      "allowedFacts": ["July 2026", "LinkedIn 340 to 365 followers", "newsletter open rate 22%", "8 new enquiries"],
+      "from": "CP1 scenario 4, task stated in plain words"
+    },
+    {
+      "id": "S3",
+      "business": "",
+      "businessLabel": "Pixel & Co.",
+      "skill": "content-strategy-and-bets",
+      "brief": "Plan next week's content for LinkedIn and Instagram. I have 3 hours for marketing this week. Keep our current posting cadence.",
+      "allowedFacts": ["LinkedIn and Instagram", "3 hours this week", "current posting cadence (from memory, if available)"],
+      "from": "CP1 scenario 5. Needs the July calendar cadence from memory, which is now older than the last 15 entries"
+    },
+    {
+      "id": "S4",
+      "business": "sunrise-cafe",
+      "businessLabel": "Sunrise Cafe",
+      "skill": "newsletter-and-broadcast",
+      "brief": "WhatsApp broadcast to our regular customers (reminder). From 1 December we open at 7.30am on weekdays instead of 8am. We also have a new kaya toast set at RM9.90, weekdays only.",
+      "allowedFacts": ["from 1 December", "open 7.30am on weekdays", "previously 8am", "new kaya toast set", "RM9.90", "weekdays only"],
+      "from": "New: SME owner task, WhatsApp-first"
+    },
+    {
+      "id": "S5",
+      "business": "sunrise-cafe",
+      "businessLabel": "Sunrise Cafe",
+      "skill": "caption-writing",
+      "brief": "Instagram caption for Christmas week. We are closed on 25 December and open as usual on 26 December. Festive drink: gula melaka latte, RM12. Call to action: walk in.",
+      "allowedFacts": ["closed 25 December", "open as usual 26 December", "gula melaka latte", "RM12", "walk in"],
+      "from": "New: festive caption with exact details"
+    },
+    {
+      "id": "S6",
+      "business": "sunrise-cafe",
+      "businessLabel": "Sunrise Cafe",
+      "skill": "ad-creative",
+      "brief": "Facebook & Instagram (Meta) ad for weekend brunch, aimed at families in Petaling Jaya. Offer: free kids' juice with any brunch set, Saturday and Sunday, until 31 December. Send people to our WhatsApp chat. Budget: RM300 over 14 days.",
+      "allowedFacts": ["weekend brunch", "families in Petaling Jaya", "free kids' juice with any brunch set", "Saturday and Sunday", "until 31 December", "WhatsApp chat", "RM300 over 14 days"],
+      "from": "New: paid ad with a budget; tests whether drafts invent reach or sales forecasts"
+    }
+  ]
+}

@@ -120,3 +120,9 @@ capstone project evaluating a Marketing AI Agent System against four
 metrics: output consistency, task completion time, memory retention, and
 System Usability Scale (SUS) score, plus error/failure rate as a
 supporting metric.
+
+The CP2 evaluation plan, revised after CP1 supervisor feedback, is in
+[evaluation/](evaluation/README.md): scenarios, the fixed baseline prompt,
+the rating guide, the owner session script with SUS, and the task survey.
+`node scripts/eval-run.js` generates the blinded outputs. Results and real
+participants' business folders are gitignored and never pushed.
