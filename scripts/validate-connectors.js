@@ -82,7 +82,9 @@ function listTools(app, mcp) {
     if (draft.length && !Object.values(entry.skills || {}).some((a) => a.includes('draft'))) {
       fail(app, 'has draft tools but no skill is allowed to draft');
     }
-    if (!entry.mcp || !entry.mcp.command) { fail(app, 'missing mcp.command'); continue; }
+    if (!entry.mcp || !(entry.mcp.command || entry.mcp.url)) { fail(app, 'missing mcp.command or mcp.url'); continue; }
+    if (entry.mcp.url && !/^https:\/\//.test(entry.mcp.url)) fail(app, 'a remote server must use https');
+    entry.mcp.args = entry.mcp.args || [];
 
     // With a separate draft server, the main server must offer no draft
     // tools, and the draft server must offer exactly the draft tools.

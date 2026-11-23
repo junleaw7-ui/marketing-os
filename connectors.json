@@ -164,16 +164,78 @@
   },
   "canva": {
     "name": "Canva",
-    "summary": "Turn image, cover, and carousel briefs into Canva designs for you to edit.",
+    "summary": "Look up your designs, brand templates, and brand kit, and turn image, cover, carousel, and deck briefs into new Canva designs for you to edit.",
     "status": "coming-next",
+    "mcp": {
+      "type": "http",
+      "url": "https://mcp.canva.com/mcp"
+    },
+    "signIn": "oauth",
+    "readTools": [
+      "search-designs",
+      "get-design",
+      "get-design-pages",
+      "get-design-content",
+      "get-design-thumbnail",
+      "get-export-formats",
+      "get-assets",
+      "search-brand-templates",
+      "get-brand-template-dataset",
+      "list-brand-kits",
+      "list-folder-items",
+      "search-folders",
+      "resolve-shortlink",
+      "get-create-design-async-job",
+      "help"
+    ],
+    "draftTools": [
+      "generate-design",
+      "create-design-from-candidate",
+      "create-design",
+      "create-design-from-brand-template",
+      "create-brand-template-draft"
+    ],
+    "blockedTools": [
+      "autofill-design",
+      "start-editing-transaction",
+      "perform-editing-operations",
+      "commit-editing-transaction",
+      "cancel-editing-transaction",
+      "merge-designs",
+      "copy-design",
+      "resize-design",
+      "import-design-from-url",
+      "publish-brand-template",
+      "comment-on-design",
+      "reply-to-comment",
+      "list-comments",
+      "list-replies",
+      "upload-asset-from-url",
+      "create-upload-url",
+      "create-folder",
+      "move-item-to-folder",
+      "export-design",
+      "generate-image",
+      "get-generate-image-job",
+      "remove-background",
+      "separate-image-layers",
+      "get-separate-image-layers-job",
+      "get-presenter-notes",
+      "get-design-dataset"
+    ],
     "skills": {
-      "image-generation": "read+draft",
+      "image-generation": "read",
       "thumbnail-and-cover-design": "read+draft",
-      "carousel-production": "read+draft"
+      "carousel-production": "read+draft",
+      "deck-production": "read+draft"
     },
     "setup": [
-      "Coming next: Canva's official server signs in through your browser; it will be tested for unattended runs first."
-    ]
+      "In a terminal in this project folder, run: claude mcp add --transport http canva https://mcp.canva.com/mcp",
+      "Run claude, type /mcp, choose canva, and sign in to Canva in the browser window that opens.",
+      "Restart the dashboard, then use Test connection on this card.",
+      "Brand templates and brand kits need Canva Pro or above; the other tools work on all plans."
+    ],
+    "credit": "Uses Canva's official MCP server (https://www.canva.dev/docs/apps/mcp/). Drafts are new private designs in your Canva account; tools that edit, overwrite, publish, comment, move, or upload are blocked."
   },
   "postiz": {
     "name": "Postiz (scheduler)",
