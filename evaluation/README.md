@@ -135,6 +135,17 @@ tasks they asked for that no skill covers.
 | 13 | 21–25 Dec | Report writing |
 | 14 | 28 Dec | Submission |
 
+## Pre-evaluation fix (to report)
+
+Smoke test, 23 Nov: in S4 the structured draft described what the kaya
+toast set contains ("kaya butter toast, two half-boiled eggs, and kopi"),
+which the brief never said, and moved "weekdays only" into the checklist.
+The baseline asked for the contents instead. Fixed before any Study A run:
+a run-wide rule in `server.js` (never say what a product includes beyond
+the brief) and a rule in `newsletter-and-broadcast`. A re-check of S4 and
+S5 was clean. **Skills, `server.js` prompt rules and the baseline prompt
+are frozen from the first Study A run.**
+
 ## Known limitations (to report)
 
 - Small n: 6 scenarios, 3–5 owners. Findings are descriptive or formative, not general.

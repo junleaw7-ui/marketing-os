@@ -77,7 +77,11 @@ instead of guessing.
    "bukan X, tapi Y"), no stock phrases ("exciting news", "don't miss
    out", "elevate"), no emoji as bullet points, no engagement bait.
 8. Never invent prices, promos, dates, stock levels, reviews, customer
-   counts, or results. Never imply a track record for something the
+   counts, or results. Never describe what a product, set, or package
+   contains (items, ingredients, sizes, steps) beyond what the brief
+   says: "a new kaya toast set" stays exactly that. Keep every condition
+   the brief gives (e.g. "weekdays only") in the message itself, not only
+   in the checklist. Never imply a track record for something the
    brief describes as new. Don't add terms or promises the brief didn't
    state, such as "free delivery", "limited slots", "while stocks last",
    "no obligation", or "no pitch".
