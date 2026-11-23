@@ -44,11 +44,41 @@
     "credit": "Uses mcp-google-sheets by xing5 (https://github.com/xing5/mcp-google-sheets), MIT License."
   },
   "meta": {
-    "name": "Meta (Facebook, Instagram, WhatsApp Business)",
-    "summary": "Read Page and Instagram insights and ad results; create ads as paused drafts.",
-    "status": "coming-next",
-    "skills": { "performance-mining": "read", "audience-analysis": "read", "ad-creative": "read+draft" },
-    "setup": ["Coming next: needs a Facebook Page linked to an Instagram business account and a Page access token."]
+    "name": "Meta (Facebook and Instagram)",
+    "summary": "Read your Facebook Page and Instagram posts, insights, and comments (names removed), and your ad results. Read only: it cannot post, comment, or touch ads.",
+    "status": "available",
+    "mcp": {
+      "command": "node",
+      "args": ["${PROJECT_ROOT}/connectors/meta-gateway/server.js"],
+      "env": {
+        "META_PAGE_ACCESS_TOKEN": "${META_PAGE_ACCESS_TOKEN}",
+        "META_PAGE_ID": "${META_PAGE_ID}",
+        "META_IG_USER_ID": "${META_IG_USER_ID:-}",
+        "META_AD_ACCOUNT_ID": "${META_AD_ACCOUNT_ID:-}",
+        "META_ADS_ACCESS_TOKEN": "${META_ADS_ACCESS_TOKEN:-}",
+        "META_GRAPH_VERSION": "${META_GRAPH_VERSION:-}",
+        "META_GRAPH_BASE": "${META_GRAPH_BASE:-}"
+      }
+    },
+    "requiredEnv": ["META_PAGE_ACCESS_TOKEN", "META_PAGE_ID"],
+    "readTools": ["page_overview", "page_posts", "page_insights", "list_comments", "ig_profile", "ig_media", "ig_media_insights", "ads_results"],
+    "draftTools": [],
+    "blockedTools": [],
+    "skills": {
+      "performance-mining": "read",
+      "audience-analysis": "read",
+      "content-strategy-and-bets": "read",
+      "publishing": "read",
+      "ad-creative": "read"
+    },
+    "setup": [
+      "Go to developers.facebook.com, create an app (type: Business), and open Tools > Graph API Explorer.",
+      "Select your app, then 'Get User Access Token' with these permissions: pages_show_list, pages_read_engagement, read_insights, instagram_basic, instagram_manage_insights, instagram_manage_comments, and (for ad results) ads_read.",
+      "Exchange it for a long-lived user token (Access Token Debugger > Extend Access Token), then call me/accounts with that token to get your Page's ID and its Page access token, which then doesn't expire.",
+      "In .env, set META_PAGE_ID and META_PAGE_ACCESS_TOKEN. For ad results, also set META_AD_ACCOUNT_ID (the number after act_) and META_ADS_ACCESS_TOKEN (the long-lived user token).",
+      "Restart the dashboard, then use Test connection on this card."
+    ],
+    "credit": "Read-only gateway written for this project, calling the Meta Graph API directly (the general Meta MCP servers expose posting and ad tools)."
   },
   "canva": {
     "name": "Canva",

@@ -34,9 +34,13 @@ persistent Obsidian memory layer, and a non-technical web dashboard.
   draft tools are allowed (`--allowedTools`); publish, send, and share tools
   are removed (`--disallowedTools`). Every run records which app tools it
   used, in History, `MEMORY.md`, and `logs/connectors.log`. Available now:
-  a **Sample data (demo)** app for testing without accounts, and **Google
-  Sheets** (needs a service account; see the Apps page). Meta, Canva, and
-  Postiz are next
+  a **Sample data (demo)** app for testing without accounts, **Meta**
+  (Facebook Page and Instagram, read only, through a gateway in
+  `connectors/meta-gateway/` that can only send GET requests and strips
+  commenter names), and **Google Sheets** (needs a service account; see the
+  Apps page). Canva and Postiz are next. Run `npm run validate` after
+  changing `connectors.json`: it starts each local app server and fails if
+  any tool it offers isn't classified as read, draft, or blocked
 - Every skill run is a **draft** — the system never publishes, sends, or
   posts anything on its own
 - Persistent memory (`MEMORY.md` + an Obsidian vault) so context carries

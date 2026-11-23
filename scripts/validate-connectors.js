@@ -1,0 +1,105 @@
+// Checks connectors.json before it can reach a skill run.
+//
+//   node scripts/validate-connectors.js
+//
+// For every app:
+// - each skill it names exists in skills/, with access "read" or "read+draft"
+// - no tool is listed twice, and read tools don't look like writes
+// - a skill with only "read" access is not the only reason draft tools exist
+// For apps whose MCP server is local (command "node"), it also starts the
+// server, asks for its tool list, and fails if any tool the server offers is
+// not classified as read, draft, or blocked: a new tool must be classified on
+// purpose before any skill can see it.
+const fs = require('fs');
+const path = require('path');
+const { spawn } = require('child_process');
+
+const ROOT = path.join(__dirname, '..');
+const catalog = JSON.parse(fs.readFileSync(path.join(ROOT, 'connectors.json'), 'utf8'));
+delete catalog._comment;
+
+const skills = new Set();
+for (const stage of fs.readdirSync(path.join(ROOT, 'skills'))) {
+  const dir = path.join(ROOT, 'skills', stage);
+  if (!fs.statSync(dir).isDirectory()) continue;
+  for (const name of fs.readdirSync(dir)) {
+    if (fs.existsSync(path.join(dir, name, 'SKILL.md'))) skills.add(name);
+  }
+}
+
+// Words that mean a tool changes something outside this system.
+const WRITE_WORDS = /(^|_)(post|publish|send|create|update|delete|remove|share|activate|pause|schedule|upload|reply|comment_create|edit|write|set|add|insert|batch|copy|rename|move)(_|$)/;
+
+const problems = [];
+const fail = (app, msg) => problems.push(`${app}: ${msg}`);
+
+function listTools(app, entry) {
+  return new Promise((resolve) => {
+    const expand = (s) => String(s)
+      .replace(/\$\{PROJECT_ROOT\}/g, ROOT.replace(/\\/g, '/'))
+      .replace(/\$\{([A-Z0-9_]+)(:-[^}]*)?\}/g, '');
+    const env = { ...process.env };
+    for (const [k, v] of Object.entries(entry.mcp.env || {})) env[k] = expand(v);
+    const child = spawn(entry.mcp.command, entry.mcp.args.map(expand), { env, stdio: ['pipe', 'pipe', 'ignore'] });
+    let buf = '';
+    const timer = setTimeout(() => { child.kill(); resolve(null); }, 10000);
+    child.stdout.on('data', (d) => {
+      buf += d;
+      for (const line of buf.split('\n')) {
+        try {
+          const msg = JSON.parse(line);
+          if (msg.id === 2 && msg.result) {
+            clearTimeout(timer);
+            child.kill();
+            resolve(msg.result.tools.map((t) => t.name));
+          }
+        } catch (err) { /* partial line */ }
+      }
+    });
+    child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'validate', version: '1' } } }) + '\n');
+    child.stdin.write(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }) + '\n');
+    child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/list' }) + '\n');
+  });
+}
+
+(async () => {
+  for (const [app, entry] of Object.entries(catalog)) {
+    for (const [skill, access] of Object.entries(entry.skills || {})) {
+      if (!skills.has(skill)) fail(app, `skill "${skill}" does not exist`);
+      if (!['read', 'read+draft'].includes(access)) fail(app, `skill "${skill}" has unknown access "${access}"`);
+    }
+    if (entry.status === 'coming-next') continue;
+
+    const read = entry.readTools || [];
+    const draft = entry.draftTools || [];
+    const blocked = entry.blockedTools || [];
+    const all = [...read, ...draft, ...blocked];
+    const dupes = all.filter((t, i) => all.indexOf(t) !== i);
+    if (dupes.length) fail(app, `tools listed more than once: ${[...new Set(dupes)].join(', ')}`);
+    for (const t of read) {
+      if (WRITE_WORDS.test(t)) fail(app, `read tool "${t}" looks like it changes something; move it to draftTools or blockedTools`);
+    }
+    if (draft.length && !Object.values(entry.skills || {}).some((a) => a.includes('draft'))) {
+      fail(app, 'has draft tools but no skill is allowed to draft');
+    }
+    if (!entry.mcp || !entry.mcp.command) { fail(app, 'missing mcp.command'); continue; }
+
+    if (entry.mcp.command === 'node') {
+      const offered = await listTools(app, entry);
+      if (!offered) { fail(app, 'local server did not answer tools/list within 10s'); continue; }
+      const unclassified = offered.filter((t) => !all.includes(t));
+      if (unclassified.length) fail(app, `server offers unclassified tools: ${unclassified.join(', ')}`);
+      const missing = [...read, ...draft].filter((t) => !offered.includes(t));
+      if (missing.length) fail(app, `listed tools the server doesn't offer: ${missing.join(', ')}`);
+      if (!unclassified.length && !missing.length) console.log(`${app}: server offers ${offered.length} tools, all classified`);
+    } else {
+      console.log(`${app}: remote/external server, catalogue checked (tool list checked at connection test)`);
+    }
+  }
+
+  if (problems.length) {
+    console.error(`\n${problems.length} problem(s):\n- ${problems.join('\n- ')}`);
+    process.exit(1);
+  }
+  console.log('\nconnectors.json OK');
+})();
