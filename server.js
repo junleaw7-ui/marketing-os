@@ -4,6 +4,7 @@ const { execFile } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const { createConnectors } = require('./connectors');
+const { selectMemory, briefExcerpt } = require('./memory');
 
 const ROOT = __dirname;
 const SETTINGS = JSON.parse(fs.readFileSync(path.join(ROOT, 'settings.json'), 'utf8'));
@@ -13,6 +14,9 @@ const TIMEOUT_MS = SETTINGS.execution.timeoutMs;
 const CONNECTOR_TIMEOUT_MS = SETTINGS.execution.connectorTimeoutMs || TIMEOUT_MS;
 const HOST = SETTINGS.server.host;
 const PORT = 3000;
+// "retrieval" (recent + relevant older entries) or "tail" (last N, the CP1
+// design); switchable so the evaluation can compare the two.
+const MEMORY_SETTINGS = { mode: 'retrieval', budget: 15, recent: 5, ...(SETTINGS.memory || {}) };
 
 const app = express();
 app.use(express.json());
@@ -127,13 +131,16 @@ function logLine(file, line) {
   fs.appendFileSync(path.join(ROOT, 'logs', file), line + '\n');
 }
 
-function appendMemory(memoryPath, skillName, status, outputFilename, appsUsed) {
+function appendMemory(memoryPath, skillName, status, outputFilename, appsUsed, brief) {
   const timestamp = new Date().toISOString().slice(0, 16).replace('T', ' ');
+  // The brief line is what memory retrieval searches; without it every entry
+  // reads the same and older runs can't be found again.
+  const briefLine = brief ? `Brief: ${briefExcerpt(brief)}\n` : '';
   const pointerLine = outputFilename ? `Output: memory/obsidian-vault/output/${outputFilename}\n` : '';
   const appsLine = appsUsed ? `Apps used: ${appsUsed}\n` : '';
   fs.appendFileSync(
     memoryPath,
-    `\n## ${timestamp} — ${skillName}\nRun via dashboard. Status: ${status}.\n${pointerLine}${appsLine}`
+    `\n## ${timestamp} — ${skillName}\nRun via dashboard. Status: ${status}.\n${briefLine}${pointerLine}${appsLine}`
   );
 }
 
@@ -244,7 +251,8 @@ app.post('/run-skill', (req, res) => {
   const claudeMd = fs.readFileSync(claudeMdPath, 'utf8')
     .split('## Git workflow')[0].trimEnd();
   const brandMd = fs.readFileSync(brandMdPath, 'utf8');
-  const memoryTail = getMemoryTail(memoryPath, 15);
+  const memory = selectMemory(fs.readFileSync(memoryPath, 'utf8'), { skillName, brief }, MEMORY_SETTINGS);
+  logLine('memory.log', `${new Date().toISOString()} ${skillName} ${clientName || 'root'} mode=${MEMORY_SETTINGS.mode} total=${memory.total} chosen=${memory.selected.map((s) => `${s.index}${s.reason === 'relevant' ? '*' : ''}`).join(',')}`);
   // active-todos.md is Pixel & Co.'s own list — never inject it into another
   // business's prompt.
   const isClientRun = typeof clientName === 'string' && clientName.trim().length > 0;
@@ -265,8 +273,8 @@ app.post('/run-skill', (req, res) => {
     claudeMd,
     `--- BRAND GUIDE (BRAND.md) ---`,
     brandMd,
-    `--- SESSION MEMORY (MEMORY.md tail, last 15 entries) ---`,
-    memoryTail,
+    `--- SESSION MEMORY (${memory.label}) ---`,
+    memory.text,
     `--- ACTIVE TODOS ---`,
     activeTodos,
     ...(connectorRun ? [connectorRun.promptBlock] : []),
@@ -289,7 +297,7 @@ app.post('/run-skill', (req, res) => {
       // stderr often holds only CLI warnings, so record the exit details and
       // stdout too — the actual failure reason is usually in one of those.
       logLine('errors.log', `[${new Date().toISOString()}] [${skillName}] code=${err.code} killed=${err.killed} signal=${err.signal}\n${err.message}\nstdout: ${(stdout || '').slice(0, 500)}\nstderr: ${stderr}`);
-      appendMemory(memoryPath, skillName, 'failed', null, appsUsed);
+      appendMemory(memoryPath, skillName, 'failed', null, appsUsed, brief);
       return res.status(500).json({
         error: 'The skill could not be completed. Please try again.',
       });
@@ -311,7 +319,7 @@ app.post('/run-skill', (req, res) => {
     fs.writeFileSync(outputPath, frontmatter + output);
 
     logLine('invocations.log', `${new Date().toISOString()} ${skillName} SUCCESS`);
-    appendMemory(memoryPath, skillName, 'success', outputFilename, appsUsed);
+    appendMemory(memoryPath, skillName, 'success', outputFilename, appsUsed, brief);
 
     res.json({ output, appCalls });
   });
@@ -434,7 +442,8 @@ Platforms they use: ${answers.channels}
 
 ## Session start
 
-1. Read the tail of this business's \`MEMORY.md\` (in this same folder).
+1. Read this business's \`MEMORY.md\` entries (in this same folder): the
+   recent ones plus older ones relevant to the brief, not the full file.
 2. Read this business's \`BRAND.md\` before producing any content.
    Follow it, not any other business's brand guide.
 

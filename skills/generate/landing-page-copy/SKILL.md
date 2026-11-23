@@ -33,7 +33,7 @@ If the offer or the action is missing, ask for it instead of guessing.
 
 ## Process
 
-1. Read the active `BRAND.md` and the tail of `MEMORY.md`. Landing pages
+1. Read the active `BRAND.md` and the `MEMORY.md` entries provided. Landing pages
    are where overpromising creeps in, so apply the no-go list strictly.
 2. Write for a phone screen first: short sections, the button visible
    without scrolling.

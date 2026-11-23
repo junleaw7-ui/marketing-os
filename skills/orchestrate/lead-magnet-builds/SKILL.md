@@ -30,7 +30,7 @@ If the business or audience is missing, ask for it instead of guessing.
 
 ## Process
 
-1. Read the active `BRAND.md` and the tail of `MEMORY.md`.
+1. Read the active `BRAND.md` and the `MEMORY.md` entries provided.
 2. Pick one specific problem the customer has that the business also
    helps with (e.g. "how do I keep the bouquet fresh for a week?"). One
    problem, not a broad topic.

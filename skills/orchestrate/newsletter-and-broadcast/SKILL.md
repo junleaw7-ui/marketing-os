@@ -36,14 +36,14 @@ Use it for messages to existing customers, not for a public social post
 - Optional: language (English / BM / mixed). If not given, follow the
   active `BRAND.md`; if it says nothing, default to English.
 - For a round-up: the period covered. Updates come from the brief and the
-  tail of `MEMORY.md`.
+  `MEMORY.md` entries provided.
 
 If the message type or the details to announce are missing, ask for them
 instead of guessing.
 
 ## Process
 
-1. Read the active `BRAND.md` and the tail of `MEMORY.md`. The brand's
+1. Read the active `BRAND.md` and the `MEMORY.md` entries provided. The brand's
    voice, language, and no-go list override anything below.
 2. Write for the channel:
 

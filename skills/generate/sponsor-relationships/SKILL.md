@@ -41,7 +41,7 @@ guessing.
 
 ## Process
 
-1. Read the active `BRAND.md` for tone and the tail of `MEMORY.md` for any
+1. Read the active `BRAND.md` for tone and the `MEMORY.md` entries provided for any
    past contact with this partner. Partner messages should sound warm and
    personal, not sales-scripted.
 2. Open with why them: mention the specific post or detail the owner

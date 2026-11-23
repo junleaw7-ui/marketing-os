@@ -28,7 +28,7 @@ If the content or platform is missing, ask for it instead of guessing.
 
 ## Process
 
-1. Read the tail of `MEMORY.md` for the posting pattern so far and any
+1. Read the `MEMORY.md` entries provided for the posting pattern so far and any
    performance-mining findings about timing.
 2. Suggest a slot only from the owner's own history or stated results.
    If there is none, say so and suggest picking one consistent slot that

@@ -29,7 +29,7 @@ If the topic or platform is missing, ask for it instead of guessing.
 
 ## Process
 
-1. Read the active `BRAND.md` for voice and the tail of `MEMORY.md` to
+1. Read the active `BRAND.md` for voice and the `MEMORY.md` entries provided to
    avoid repeating a recently used hook.
 2. Write five hooks using at least three of these four families:
    - **Curiosity**: a surprising detail or a question the customer

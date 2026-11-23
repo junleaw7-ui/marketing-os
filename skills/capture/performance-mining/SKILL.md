@@ -30,7 +30,7 @@ If no numbers are given, ask for them instead of guessing.
 
 ## Process
 
-1. Read the active `BRAND.md` and the tail of `MEMORY.md`, to link
+1. Read the active `BRAND.md` and the `MEMORY.md` entries provided, to link
    results to what was posted where the owner's data allows it.
 2. Use only the numbers given. Mark any comparison that needs data not
    provided as "Not available" rather than estimating.

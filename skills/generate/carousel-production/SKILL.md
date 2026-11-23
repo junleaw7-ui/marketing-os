@@ -28,7 +28,7 @@ If the topic or platform is missing, ask for it instead of guessing.
 
 ## Process
 
-1. Read the active `BRAND.md` and the tail of `MEMORY.md` to avoid
+1. Read the active `BRAND.md` and the `MEMORY.md` entries provided to avoid
    repeating a recent carousel topic.
 2. Pick one framework and stay within its slide range:
    - **Value list (4-10 slides)**: tips, a product range, or a menu.

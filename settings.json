@@ -27,6 +27,12 @@
     "timeoutMs": 120000,
     "connectorTimeoutMs": 180000
   },
+  "memory": {
+    "mode": "retrieval",
+    "budget": 15,
+    "recent": 5,
+    "note": "retrieval = the most recent entries plus older entries relevant to the brief (memory.js); tail = last budget entries only (the CP1 design). Used to compare the two in the memory evaluation."
+  },
   "server": {
     "host": "127.0.0.1",
     "networkExposed": false

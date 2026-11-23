@@ -31,7 +31,7 @@ If the audience or the ask is missing, ask for it instead of guessing.
 
 ## Process
 
-1. Read the active `BRAND.md` for tone and the tail of `MEMORY.md`.
+1. Read the active `BRAND.md` for tone and the `MEMORY.md` entries provided.
    Decks should sound confident and plain, not corporate.
 2. Tell a story in this order, one idea per slide:
    1. Who we are (one line and a photo)

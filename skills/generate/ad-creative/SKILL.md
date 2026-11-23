@@ -36,7 +36,7 @@ guessing.
 
 ## Process
 
-1. Read the active `BRAND.md` and the tail of `MEMORY.md`. Ads are where
+1. Read the active `BRAND.md` and the `MEMORY.md` entries provided. Ads are where
    overpromising creeps in most, so apply the no-go list strictly.
 2. Write **three variations**, each from a different angle that fits the
    brief, for example:

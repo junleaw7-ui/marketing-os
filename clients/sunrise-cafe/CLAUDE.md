@@ -14,7 +14,7 @@ Sunrise Cafe's own channels — not for Pixel & Co.'s own marketing. Follow
 
 ## Session start
 
-1. Read the tail of this client's `MEMORY.md` (in this same folder), not
+1. Read this client's `MEMORY.md` entries (recent plus relevant; in this same folder), not
    the root `MEMORY.md`.
 2. Read this client's `BRAND.md` before producing any content.
 

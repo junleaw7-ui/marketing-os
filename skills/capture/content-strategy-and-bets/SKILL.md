@@ -32,7 +32,7 @@ guessing.
 
 ## Process
 
-1. Read the active `BRAND.md` and the tail of `MEMORY.md`. Bets should
+1. Read the active `BRAND.md` and the `MEMORY.md` entries provided. Bets should
    build on what the business has already done, not contradict it.
 2. List the Malaysian moments that fall in the period and fit this
    business. Common ones:

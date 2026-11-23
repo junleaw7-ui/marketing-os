@@ -44,7 +44,15 @@ persistent Obsidian memory layer, and a non-technical web dashboard.
 - Every skill run is a **draft** — the system never publishes, sends, or
   posts anything on its own
 - Persistent memory (`MEMORY.md` + an Obsidian vault) so context carries
-  across sessions
+  across sessions. Each run's entry records a line from its brief. A run's
+  prompt gets 15 entries: the 5 most recent plus the older entries most
+  relevant to its brief (keyword scoring in `memory.js`), so an old
+  correction or offer detail is still found once the log grows. Set
+  `memory.mode` to `"tail"` in `settings.json` to use the last 15 entries
+  only (the original design). `npm run test:memory` compares the two on
+  synthetic logs of 15, 50, and 150 entries; it calls no model. Keyword
+  matching misses facts that a brief only paraphrases (e.g. "masterclass"
+  for "workshop")
 - A dashboard (Dashboard / **Map** / **Chart** / History / Settings) that
   lets a non-technical founder run any skill, see the whole skill set as
   a visual map or a tier-by-stage chart, and read real usage analytics

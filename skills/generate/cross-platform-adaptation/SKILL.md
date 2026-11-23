@@ -28,7 +28,7 @@ instead of guessing.
 
 ## Process
 
-1. Read the active `BRAND.md` and the tail of `MEMORY.md`.
+1. Read the active `BRAND.md` and the `MEMORY.md` entries provided.
 2. Keep every fact exactly as in the original: prices, dates, times,
    offers, product names, worded the same way ("RM15" never becomes
    "from RM15"; "tonight" never becomes "this week"). Adapting changes

@@ -17,8 +17,10 @@ before publishing. You do not publish, send, or post anything yourself.
 ## Session start
 
 At the start of every session:
-1. Read the last 15 entries of `MEMORY.md` (tail only — do not load the
-   full file).
+1. Read up to 15 entries of `MEMORY.md`, not the full file. Dashboard runs
+   get the 5 most recent plus older entries relevant to the brief
+   (`memory.js`; `settings.json` → `memory.mode` switches back to the last
+   15 only).
 2. Read `memory/active-todos.md`.
 3. Read `BRAND.md` before producing any content.
 4. Do not read `memory/obsidian-vault/raw/` or `/wiki/` unless a skill's

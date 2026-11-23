@@ -32,7 +32,7 @@ If the topic or hook is missing, ask for it instead of guessing.
 
 ## Process
 
-1. Read the active `BRAND.md` for voice and the tail of `MEMORY.md` to
+1. Read the active `BRAND.md` for voice and the `MEMORY.md` entries provided to
    avoid repeating a recent angle.
 2. Pick one structure that fits the topic:
    - **Problem-solution (15-30 s)**: problem (0-3 s), why it matters

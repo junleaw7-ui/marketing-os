@@ -32,7 +32,7 @@ If the platform or topic is missing, ask for it instead of guessing.
 
 ## Process
 
-1. Read the active `BRAND.md` and the tail of `MEMORY.md` before drafting.
+1. Read the active `BRAND.md` and the `MEMORY.md` entries provided before drafting.
    The brand's voice, audience, and no-go list override anything below.
 2. Start from the hook. If only a topic is given, write the first line
    yourself. The first line decides whether anyone reads the rest, so

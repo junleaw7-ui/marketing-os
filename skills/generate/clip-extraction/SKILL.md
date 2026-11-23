@@ -31,7 +31,7 @@ of guessing.
 
 ## Process
 
-1. Read the active `BRAND.md` and the tail of `MEMORY.md` to avoid clips
+1. Read the active `BRAND.md` and the `MEMORY.md` entries provided to avoid clips
    that repeat a recent post.
 2. Find 2-4 moments that stand on their own: each has a clear opening
    line or visual and a payoff (a result, a tip, a reveal, a funny or warm
