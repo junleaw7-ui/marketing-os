@@ -165,18 +165,15 @@
   "canva": {
     "name": "Canva",
     "summary": "Look up your designs, brand templates, and brand kit, and turn image, cover, carousel, and deck briefs into new Canva designs for you to edit.",
-    "status": "coming-next",
+    "status": "available",
     "mcp": {
       "type": "http",
       "url": "https://mcp.canva.com/mcp"
     },
     "signIn": "oauth",
     "readTools": [
+      "read-design",
       "search-designs",
-      "get-design",
-      "get-design-pages",
-      "get-design-content",
-      "get-design-thumbnail",
       "get-export-formats",
       "get-assets",
       "search-brand-templates",
@@ -221,7 +218,15 @@
       "separate-image-layers",
       "get-separate-image-layers-job",
       "get-presenter-notes",
-      "get-design-dataset"
+      "get-design-dataset",
+      "edit-design",
+      "create-video",
+      "get-video-generation-status",
+      "get-video-production-guide",
+      "import-claude-motion-from-url",
+      "get-motion-import-job-status",
+      "generate-design-structured",
+      "request-outline-review"
     ],
     "skills": {
       "image-generation": "read",
@@ -232,10 +237,11 @@
     "setup": [
       "In a terminal in this project folder, run: claude mcp add --transport http canva https://mcp.canva.com/mcp",
       "Run claude, type /mcp, choose canva, and sign in to Canva in the browser window that opens.",
-      "Restart the dashboard, then use Test connection on this card.",
+      "Restart the dashboard, then use Test connection on this card. It also reports any new Canva tool this system has not classified yet.",
       "Brand templates and brand kits need Canva Pro or above; the other tools work on all plans."
     ],
-    "credit": "Uses Canva's official MCP server (https://www.canva.dev/docs/apps/mcp/). Drafts are new private designs in your Canva account; tools that edit, overwrite, publish, comment, move, or upload are blocked."
+    "credit": "Uses Canva's official MCP server (https://www.canva.dev/docs/apps/mcp/). Drafts are new private designs in your Canva account; tools that edit, overwrite, publish, comment, move, or upload are blocked.",
+    "_note": "Classified against the live server on 25 Nov 2026 (45 tools; it differs from the docs). Test connection reports any new, unclassified tool."
   },
   "postiz": {
     "name": "Postiz (scheduler)",

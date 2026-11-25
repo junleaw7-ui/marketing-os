@@ -62,6 +62,18 @@ If the format or the content is missing, ask for it instead of guessing.
 6. Give simple Canva-style steps, and say to check the image at small
    size on a phone before using it.
 
+## Connected apps
+
+If the prompt lists Canva as connected, you may search the owner's designs,
+brand templates, and brand kit so the cover matches their existing look;
+say which design, template, or kit you used. Create a new Canva design only
+when the brief asks for it (e.g. "make it in Canva"): use create-design, or
+create-design-from-brand-template when the brief names a template. Put in
+only the text from this draft, then give the owner the design's edit link.
+Never change, move, comment on, or export an existing design. The new
+design is a draft in the owner's Canva account for them to edit; nothing
+is published.
+
 ## Output format
 
 ```

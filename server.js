@@ -178,7 +178,7 @@ function runClaude(prompt, connectorRun, callback) {
     if (!connectorRun) return callback(err, stdout, stderr, []);
     const parsed = CONNECTORS.parseStream(stdout, connectorRun.names);
     const runErr = err || (parsed.isError ? new Error(`Run ended with an error: ${parsed.result.slice(0, 300)}`) : null);
-    callback(runErr, parsed.result, stderr, parsed.calls);
+    callback(runErr, parsed.result, stderr, parsed.calls, parsed.liveTools);
   });
   // The prompt is passed as an argument, so close stdin immediately; otherwise
   // the CLI waits 3s for piped input on every run before starting.
@@ -373,16 +373,20 @@ app.post('/connectors/:id/test', (req, res) => {
     ``,
     connectorRun.promptBlock,
   ].join('\n');
-  runClaude(prompt, connectorRun, (err, stdout, stderr, appCalls) => {
+  runClaude(prompt, connectorRun, (err, stdout, stderr, appCalls, liveTools) => {
     const ms = Date.now() - startedAt;
     const appsUsed = describeAppCalls(appCalls);
-    logLine('connectors.log', `${new Date().toISOString()} test ${req.params.id} ${err ? 'FAIL' : 'OK'} ${ms}ms ${appsUsed}`);
+    const unknown = CONNECTORS.unclassified(req.params.id, liveTools || []);
+    logLine('connectors.log', `${new Date().toISOString()} test ${req.params.id} ${err ? 'FAIL' : 'OK'} ${ms}ms ${appsUsed}${unknown.length ? ` UNCLASSIFIED ${unknown.join(',')}` : ''}`);
     if (err) {
       logLine('errors.log', `[${new Date().toISOString()}] [connector-test:${req.params.id}] ${err.message}\nstderr: ${stderr}`);
       return res.status(500).json({ error: 'The connection check failed. See logs/errors.log for details.' });
     }
     const ok = appCalls.some((c) => c.ok);
-    res.json({ ok, summary: stdout.trim(), appCalls, ms });
+    const note = unknown.length
+      ? ` The app now offers ${unknown.length} tool(s) this system hasn't classified (${unknown.join(', ')}). They can't run until they are added to connectors.json as read, draft, or blocked.`
+      : '';
+    res.json({ ok, summary: stdout.trim() + note, appCalls, ms, unclassified: unknown });
   });
 });
 

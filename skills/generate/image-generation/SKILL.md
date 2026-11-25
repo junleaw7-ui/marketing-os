@@ -53,6 +53,12 @@ If the topic or placement is missing, ask for it instead of guessing.
    objects, and cultural details (festive decor, clothing, food) are
    often wrong.
 
+## Connected apps
+
+If the prompt lists Canva as connected, you may search the owner's designs
+and brand kit so the image prompts match their colours and style; say what
+you looked at. This skill does not create Canva designs.
+
 ## Output format
 
 ```

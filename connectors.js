@@ -171,11 +171,15 @@ function createConnectors(root) {
     let isError = false;
     const calls = [];
     const pending = {};
+    let liveTools = [];
     for (const line of (stdout || '').split('\n')) {
       if (!line.trim()) continue;
       let msg;
       try { msg = JSON.parse(line); } catch (err) { continue; }
-      if (msg.type === 'assistant') {
+      if (msg.type === 'system' && msg.subtype === 'init') {
+        // Tools the run can see: removed (disallowed) tools don't appear.
+        liveTools = (msg.tools || []).filter((t) => t.startsWith('mcp__'));
+      } else if (msg.type === 'assistant') {
         for (const block of (msg.message && msg.message.content) || []) {
           const m = block.type === 'tool_use' && /^mcp__([^_].*?)__(.+)$/.exec(block.name);
           if (m) {
@@ -195,10 +199,22 @@ function createConnectors(root) {
         isError = Boolean(msg.is_error);
       }
     }
-    return { result, isError, calls };
+    return { result, isError, calls, liveTools };
   }
 
-  return { list, setLinked, forRun, parseStream };
+  // Tools a server offered in a run that the catalogue doesn't classify.
+  // They can't run (only listed tools are allowed), but they should be
+  // classified on purpose. Mainly for remote servers, which
+  // scripts/validate-connectors.js can't start without signing in.
+  function unclassified(id, liveTools) {
+    const entry = catalog()[id];
+    if (!entry) return [];
+    const known = new Set([...(entry.readTools || []), ...(entry.draftTools || []), ...(entry.blockedTools || [])]);
+    const prefix = new RegExp(`^mcp__${id.replace(/[-]/g, '\\-')}(-drafts)?__`);
+    return liveTools.filter((t) => prefix.test(t)).map((t) => t.replace(prefix, '')).filter((t) => !known.has(t));
+  }
+
+  return { list, setLinked, forRun, parseStream, unclassified };
 }
 
 module.exports = { createConnectors };
