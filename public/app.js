@@ -1514,7 +1514,7 @@ async function renderProfile(view) {
       <h1>${escapeHtml(profile.label)} profile</h1>
       <p>This brand profile is what every skill reads before writing for you. Edit it directly, or let AI suggest changes from posts you liked or disliked. Nothing changes until you click Save.</p>
     </div>
-    <div class="onboard-form">
+    <div class="onboard-form profile-form">
       <div class="onboard-section onboard-review">
         <h3>Brand profile (BRAND.md)</h3>
         <p class="onboard-hint">Your previous version is kept as a backup each time you save.</p>
