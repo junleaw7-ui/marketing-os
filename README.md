@@ -62,8 +62,8 @@ persistent Obsidian memory layer, and a non-technical web dashboard.
 - A dashboard (Dashboard / **Map** / **Chart** / History / Settings) that
   lets a non-technical founder run any skill, see the whole skill set as
   a visual map or a tier-by-stage chart, and read real usage analytics
-  (runs over time, approval funnel, top skills, tier and client
-  breakdowns) computed live from actual History data — all without
+  (runs over time, approval funnel, top skills, tier breakdown) computed
+  live from the selected business's History data — all without
   touching a terminal. A persistent search bar in the nav filters the
   Map and Chart views instantly by skill name.
 

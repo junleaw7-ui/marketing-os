@@ -57,12 +57,14 @@
       <textarea class="brief-input" id="panel-brief" rows="4" placeholder="Describe what you need in a sentence or two..."></textarea>
     </label>
     <button type="button" class="reference-toggle" id="reference-toggle">+ Reference a prior draft</button>
-    <label class="brief-label reference-picker" id="reference-picker" hidden>
-      Build on an earlier draft (optional)
-      <select id="panel-reference">
-        <option value="">None</option>
-      </select>
-    </label>
+    <div class="reference-picker" id="reference-picker" hidden>
+      <div class="ref-head">
+        <span class="brief-label">Build on an earlier draft (optional)</span>
+        <label class="ref-other"><input type="checkbox" id="ref-show-other"> Show other skills' drafts</label>
+      </div>
+      <div class="ref-list" id="ref-list" role="radiogroup" aria-label="Earlier drafts"></div>
+      <input type="hidden" id="panel-reference" value="">
+    </div>
     <button type="button" class="run-btn" id="panel-run">Run</button>
     <div class="loading-state" id="panel-loading" hidden>
       Running — this can take up to two minutes<span class="dots"><span>.</span><span>.</span><span>.</span></span>

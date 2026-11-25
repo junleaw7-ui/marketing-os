@@ -59,9 +59,52 @@ function resolveClientContext(clientName) {
   return { claudeMdPath, brandMdPath, memoryPath };
 }
 
-function buildOutputFrontmatter({ status, skill, client, timestamp, apps }) {
+function oneLine(text, max) {
+  return String(text || '').replace(/\s+/g, ' ').trim().slice(0, max);
+}
+
+function buildOutputFrontmatter({ status, skill, client, timestamp, apps, brief }) {
   const appsLine = apps ? `apps: ${apps}\n` : '';
-  return `---\nstatus: ${status}\nskill: ${skill}\nclient: ${client || 'none'}\ntimestamp: ${timestamp}\n${appsLine}---\n`;
+  // The owner's brief, so History and the reference picker can show what
+  // each draft was about.
+  const briefLine = brief && oneLine(brief, 300) ? `brief: ${oneLine(brief, 300)}\n` : '';
+  return `---\nstatus: ${status}\nskill: ${skill}\nclient: ${client || 'none'}\ntimestamp: ${timestamp}\n${appsLine}${briefLine}---\n`;
+}
+
+// Drafts saved before briefs went into the file: their brief is still in the
+// business's MEMORY.md entry, next to the draft's filename.
+function briefsFromMemory() {
+  const files = [path.join(ROOT, 'MEMORY.md'), ...listClients().map((c) => path.join(CLIENTS_DIR, c, 'MEMORY.md'))];
+  const briefs = {};
+  for (const file of files) {
+    let text = '';
+    try { text = fs.readFileSync(file, 'utf8'); } catch (err) { continue; }
+    const re = /^Brief: (.+)\r?\nOutput: memory\/obsidian-vault\/output\/(\S+)/gm;
+    let m;
+    while ((m = re.exec(text))) briefs[m[2]] = m[1].trim();
+  }
+  return briefs;
+}
+
+// For drafts with no brief at all: the first line of the draft that says
+// what it is about, without code fences, markdown, or short labels like
+// "Platform: Instagram", and without a "Lead Magnet —" style prefix.
+function topicFromBody(body) {
+  for (const raw of String(body || '').split('\n')) {
+    let line = raw.replace(/[*_#`>]/g, '').trim();
+    if (!line || /^-{3,}$/.test(line) || /^draft only/i.test(line)) continue;
+    // The model narrating its work ("Reading the BRAND.md… drafting now").
+    if (/^(reading|i'll|i will|let me|now drafting|drafting|here's|here is|okay|ok,)\b/i.test(line)) continue;
+    const label = line.match(/^[A-Za-z][A-Za-z ()/]{1,30}:\s*(.*)$/);
+    if (label) {
+      if (label[1].split(/\s+/).length < 4) continue;
+      line = label[1];
+    }
+    const dash = line.match(/^([^—]{1,40}?)\s+[—–-]\s+(.+)$/);
+    if (dash && dash[1].split(/\s+/).length <= 4) line = dash[2];
+    return oneLine(line, 200);
+  }
+  return '';
 }
 
 function describeAppCalls(calls) {
@@ -84,6 +127,7 @@ function parseOutputFile(content) {
     client: fields.client && fields.client !== 'none' ? fields.client : null,
     timestamp: fields.timestamp ? Number(fields.timestamp) : null,
     apps: fields.apps || null,
+    brief: fields.brief || null,
     body: match[2],
     hasFrontmatter: true,
   };
@@ -316,6 +360,7 @@ app.post('/run-skill', (req, res) => {
       client: hasClient ? clientName : null,
       timestamp: timestampSlug,
       apps: appsUsed,
+      brief,
     });
     const output = applyCharCounts(stdout);
     fs.writeFileSync(outputPath, frontmatter + output);
@@ -653,6 +698,7 @@ app.get('/history', (req, res) => {
   } catch (err) {
     return res.json([]);
   }
+  const memoryBriefs = briefsFromMemory();
 
   const entries = files
     .map((filename) => {
@@ -673,6 +719,7 @@ app.get('/history', (req, res) => {
         status: parsed.status,
         timestamp: parsed.timestamp || Number(filenameTimestamp),
         preview: parsed.body.slice(0, 150).trim(),
+        topic: parsed.brief || memoryBriefs[filename] || topicFromBody(parsed.body),
       };
     })
     .filter(Boolean)

@@ -188,9 +188,40 @@ async function loadSkills() {
   return state.skills;
 }
 
+// Only the drafts of the business picked in the nav. Every page that shows
+// drafts or counts them (Dashboard, History, the reference picker) reads
+// through here, so businesses never mix.
 async function loadHistory() {
-  state.history = await fetchJson('/history');
+  const all = await fetchJson('/history');
+  state.history = all.filter((h) => (h.client || '') === state.activeClient);
   return state.history;
+}
+
+// Copy text, with a fallback for browsers that refuse the clipboard API.
+function copyText(text, btn) {
+  const done = () => {
+    if (!btn) return;
+    const original = btn.textContent;
+    btn.textContent = 'Copied!';
+    setTimeout(() => { btn.textContent = original; }, 2000);
+  };
+  const fallback = () => {
+    const area = document.createElement('textarea');
+    area.value = text;
+    area.style.position = 'fixed';
+    area.style.opacity = '0';
+    document.body.appendChild(area);
+    area.select();
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch (err) { ok = false; }
+    area.remove();
+    if (ok) done(); else showToast('Could not copy. Highlight the text and press Ctrl+C.', 'error');
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(done, fallback);
+  } else {
+    fallback();
+  }
 }
 
 async function loadSettings() {
@@ -252,7 +283,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     setActiveClient(e.target.value);
     showToast(`Now drafting for ${clientLabel(state.activeClient)}.`, 'success');
-    if (['/history', '/profile', '/apps'].includes(currentRoute())) router();
+    if (['/', '/history', '/profile', '/apps'].includes(currentRoute())) router();
   });
   document.getElementById('hamburger').addEventListener('click', () => {
     document.getElementById('nav-links').classList.toggle('open');
@@ -266,6 +297,10 @@ document.addEventListener('DOMContentLoaded', () => {
       : '− Hide reference picker';
   });
   document.getElementById('skill-overlay-backdrop').addEventListener('click', closeSkillPanel);
+  document.getElementById('ref-show-other').addEventListener('change', renderReferenceList);
+  document.getElementById('ref-list').addEventListener('change', (e) => {
+    if (e.target.name === 'ref-pick') document.getElementById('panel-reference').value = e.target.value;
+  });
 
   const globalSearch = document.getElementById('global-search');
   globalSearch.addEventListener('input', (e) => {
@@ -358,19 +393,6 @@ const DASHBOARD_DEFS = [
       };
     },
   },
-  {
-    key: 'clients', icon: 'users', title: 'Client Activity', subtitle: 'Runs split by client context',
-    compute(h) {
-      const clientCounts = {};
-      h.forEach((x) => { clientCounts[clientLabel(x.client)] = (clientCounts[clientLabel(x.client)] || 0) + 1; });
-      const clientBars = Object.entries(clientCounts).sort((a, b) => b[1] - a[1]);
-      const clientsActive = new Set(h.map((x) => x.client).filter(Boolean)).size;
-      return {
-        stats: [['Clients active', clientsActive], ["Pixel & Co. runs", clientCounts[clientLabel('')] || 0], ['Total runs', h.length]],
-        body: `<div class="ac-title">Runs by client</div>${rankedBars(clientBars, 5)}`,
-      };
-    },
-  },
 ];
 
 async function renderHome(view) {
@@ -396,7 +418,7 @@ async function renderHome(view) {
       <div class="dashboards-section">
         <div class="ds-eyebrow">The output layer</div>
         <div class="ds-title">Command Centers</div>
-        <div class="ds-subtitle">Pick a dashboard to open it full-size — every number is pulled live from History, never illustrative.</div>
+        <div class="ds-subtitle">Pick a dashboard to open it full-size. Every number is pulled live from ${escapeHtml(clientLabel(state.activeClient))}'s History, never illustrative.</div>
         <div class="dashboard-picker">
           ${DASHBOARD_DEFS.map((d, i) => {
             const r = d.compute(preview, skillMap, 30);
@@ -827,7 +849,8 @@ async function renderHistory(view) {
       <div class="history-item" data-filename="${escapeHtml(h.filename)}">
         <div class="hi-top">
           <span class="hi-skill">${escapeHtml(toLabel(h.skillName))}</span>
-          <span>
+          <span class="hi-tools">
+            <button type="button" class="download-btn hi-copy-btn" data-copy="${escapeHtml(h.filename)}">Copy</button>
             <button type="button" class="download-btn" data-download="${escapeHtml(h.filename)}">Download .txt</button>
             ${formatTimestamp(h.timestamp)}
           </span>
@@ -836,6 +859,7 @@ async function renderHistory(view) {
         <div class="hi-full"></div>
         <div class="hi-actions" hidden>
           <button type="button" class="request-changes-btn" data-filename="${escapeHtml(h.filename)}">Request Changes</button>
+          <button type="button" class="request-changes-btn hi-copy-btn" data-copy="${escapeHtml(h.filename)}">Copy</button>
         </div>
         <div class="hi-revise-form" hidden>
           <div class="revise-step-notes">
@@ -866,6 +890,12 @@ async function renderHistory(view) {
     list.querySelectorAll('.history-item').forEach((el) => {
       el.addEventListener('click', async (e) => {
         if (e.target.closest('.download-btn') || e.target.closest('.hi-actions') || e.target.closest('.hi-revise-form')) return;
+        // Let the owner highlight and copy part of an open draft: clicks in
+        // the draft text, or a click that ends a text selection, don't close
+        // it. Clicking the title row still does.
+        const selection = window.getSelection ? String(window.getSelection()) : '';
+        if (selection.trim() && el.contains(window.getSelection().anchorNode)) return;
+        if (el.classList.contains('expanded') && e.target.closest('.hi-full')) return;
         const filename = el.getAttribute('data-filename');
         if (el.classList.contains('expanded')) {
           el.classList.remove('expanded');
@@ -972,7 +1002,19 @@ async function renderHistory(view) {
       });
     });
 
-    list.querySelectorAll('.download-btn').forEach((btn) => {
+    list.querySelectorAll('.hi-copy-btn').forEach((btn) => {
+      btn.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        try {
+          const data = await fetchJson(`/history/${encodeURIComponent(btn.getAttribute('data-copy'))}`);
+          copyText(data.content.trim(), btn);
+        } catch (err) {
+          showToast('Could not copy this draft.', 'error');
+        }
+      });
+    });
+
+    list.querySelectorAll('.download-btn[data-download]').forEach((btn) => {
       btn.addEventListener('click', async (e) => {
         e.stopPropagation();
         const filename = btn.getAttribute('data-download');
@@ -1488,6 +1530,40 @@ async function renderProfile(view) {
 
 let activeSkill = null;
 
+// "Build on an earlier draft": this skill's drafts for this business, or
+// every skill's when "Show other skills' drafts" is ticked. Each row shows
+// what the draft was about (the owner's brief) and when it was made.
+function renderReferenceList() {
+  const listEl = document.getElementById('ref-list');
+  if (!listEl || !activeSkill) return;
+  const showOther = document.getElementById('ref-show-other').checked;
+  const selected = document.getElementById('panel-reference').value;
+  const drafts = (state.referenceDrafts || [])
+    .filter((h) => showOther || h.skillName === activeSkill.skillName)
+    .slice(0, showOther ? 30 : 20);
+  if (selected && !drafts.some((h) => h.filename === selected)) {
+    document.getElementById('panel-reference').value = '';
+  }
+  const current = document.getElementById('panel-reference').value;
+  const row = (value, topic, meta) => `
+    <label class="ref-item">
+      <input type="radio" name="ref-pick" value="${escapeHtml(value)}"${value === current ? ' checked' : ''}>
+      <span class="ref-text">
+        <span class="ref-topic" title="${escapeHtml(topic)}">${escapeHtml(topic)}</span>
+        ${meta ? `<span class="ref-meta">${escapeHtml(meta)}</span>` : ''}
+      </span>
+    </label>`;
+  const rows = drafts.map((h) => row(
+    h.filename,
+    h.topic || toLabel(h.skillName),
+    showOther ? `${toLabel(h.skillName)} · ${formatTimestamp(h.timestamp)}` : formatTimestamp(h.timestamp),
+  ));
+  const empty = drafts.length ? '' : `<div class="ref-empty">${showOther
+    ? `No earlier drafts for ${escapeHtml(clientLabel(state.activeClient))} yet.`
+    : `No earlier ${escapeHtml(toLabel(activeSkill.skillName))} drafts for ${escapeHtml(clientLabel(state.activeClient))} yet.`}</div>`;
+  listEl.innerHTML = row('', 'None', '') + rows.join('') + empty;
+}
+
 const LADDER_LABELS = { 'human-led': 'Human-led', 'human-assisted': 'Human-assisted', 'fully-autonomous': 'Fully autonomous' };
 const LADDER_KEYS = Object.keys(LADDER_LABELS);
 
@@ -1553,16 +1629,14 @@ async function openSkillPanel(skillName) {
 
   document.getElementById('reference-picker').hidden = true;
   document.getElementById('reference-toggle').textContent = '+ Reference a prior draft';
-  const referenceSelect = document.getElementById('panel-reference');
-  referenceSelect.innerHTML = '<option value="">None</option>';
+  document.getElementById('panel-reference').value = '';
+  document.getElementById('ref-show-other').checked = false;
+  state.referenceDrafts = [];
+  renderReferenceList();
   loadHistory().then((history) => {
-    history.filter((h) => (h.client || '') === state.activeClient).slice(0, 20).forEach((h) => {
-      const option = document.createElement('option');
-      option.value = h.filename;
-      const preview = (h.preview || '').slice(0, 40);
-      option.textContent = `${toLabel(h.skillName)} — ${preview}${preview.length === 40 ? '…' : ''} (${formatTimestamp(h.timestamp)})`;
-      referenceSelect.appendChild(option);
-    });
+    if (!activeSkill || activeSkill.skillName !== skill.skillName) return;
+    state.referenceDrafts = history;
+    renderReferenceList();
   }).catch(() => {});
 
   // Which apps this skill will use for this business (switched on, set up).
@@ -1667,13 +1741,7 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   document.getElementById('panel-copy').addEventListener('click', () => {
-    const text = document.getElementById('panel-output-text').textContent;
-    navigator.clipboard.writeText(text).then(() => {
-      const btn = document.getElementById('panel-copy');
-      const original = btn.textContent;
-      btn.textContent = 'Copied!';
-      setTimeout(() => { btn.textContent = original; }, 2000);
-    });
+    copyText(document.getElementById('panel-output-text').textContent, document.getElementById('panel-copy'));
   });
 
   document.getElementById('panel-save').addEventListener('click', () => {

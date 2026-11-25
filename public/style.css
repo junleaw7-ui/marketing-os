@@ -547,17 +547,52 @@ a { color: inherit; text-decoration: none; }
 }
 .reference-toggle:hover { text-decoration: underline; }
 
-.reference-picker select {
-  width: 100%;
+.reference-picker { margin-bottom: 14px; }
+.ref-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px 12px;
+  flex-wrap: wrap;
+}
+.ref-other {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+.ref-list {
   margin-top: 8px;
-  padding: 10px 12px;
-  font-family: inherit;
-  font-size: 0.85rem;
+  max-height: 260px;
+  overflow-y: auto;
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--background);
-  color: var(--text-primary);
 }
+.ref-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+}
+.ref-item:last-of-type { border-bottom: none; }
+.ref-item:hover { background: var(--accent-soft); }
+.ref-item:has(input:checked) { background: var(--accent-soft); }
+.ref-item input { margin: 3px 0 0; flex: none; }
+.ref-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ref-topic {
+  font-size: 0.85rem;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ref-meta { font-size: 0.75rem; color: var(--text-secondary); }
+.ref-empty { padding: 10px 12px; font-size: 0.8rem; color: var(--text-secondary); }
 
 .run-btn {
   width: 100%;
@@ -676,7 +711,11 @@ a { color: inherit; text-decoration: none; }
 
 .history-item .hi-skill { font-weight: 700; color: var(--text-primary); }
 .history-item .hi-preview { font-size: 0.85rem; color: var(--text-secondary); }
-.history-item .hi-full { display: none; white-space: pre-wrap; font-size: 0.85rem; margin-top: 10px; }
+.history-item .hi-full { display: none; white-space: pre-wrap; font-size: 0.85rem; margin-top: 10px; cursor: text; user-select: text; }
+.history-item.expanded { cursor: default; }
+.history-item.expanded:hover { transform: none; }
+.history-item.expanded .hi-top { cursor: pointer; }
+.history-item .hi-tools { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
 .history-item.expanded .hi-full { display: block; }
 .history-item.expanded .hi-preview { display: none; }
 

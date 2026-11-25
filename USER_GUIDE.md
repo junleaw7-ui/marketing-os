@@ -70,8 +70,11 @@ If a skill needs to react to something you drafted earlier — reviewing a
 caption before it goes out, adapting a script into a shorter clip — you
 don't need to retype it. Click **+ Reference a prior draft** under the
 brief box, pick the earlier draft from the list, and the assistant reads
-its full text before drafting. Leave it on "None" for anything that
-doesn't need to build on past work.
+its full text before drafting. The list shows that skill's own drafts for
+your business, each with what you asked for and when; tick **Show other
+skills' drafts** to pick one made by a different skill (e.g. a caption to
+check before posting). Leave it on "None" for anything that doesn't need
+to build on past work.
 
 ## Reading the output
 
@@ -119,16 +122,17 @@ clicking it on the Dashboard.
 Below the quick actions, the Dashboard shows real usage analytics,
 computed live from your actual History — never sample or invented
 numbers: runs over the last 14 days, the approval funnel (pending vs.
-approved), your most-used skills, a breakdown of runs by maturity tier,
-and a breakdown by client. Everything reads zero until you've actually
-run some skills.
+approved), your most-used skills, and a breakdown of runs by maturity
+tier. It only counts the business picked in the menu. Everything reads
+zero until you've actually run some skills.
 
 ## Finding past drafts again
 
 Every draft you've generated for the business picked in the menu lives
 on the **History** page — most recent first. Click on any entry to read the full draft, filter by
-category using the buttons at the top, or download any
-draft as a text file. Nothing is ever deleted automatically.
+category using the buttons at the top, or **Copy** or download any
+draft as a text file. You can highlight part of an open draft to copy it;
+click its title row to close it. Nothing is ever deleted automatically.
 
 ---
 
