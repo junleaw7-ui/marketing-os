@@ -614,6 +614,25 @@ async function renderMap(view) {
   };
 
   const HUB = { x: 50, y: 92 };
+  // Generate's first five skills, from the hub outward (% of the canvas):
+  // a curve that rounds from the hub up into the rest of the path.
+  const GENERATE_TAIL = [
+    { x: 64.2, y: 83.5 },
+    { x: 70.2, y: 80.4 },
+    { x: 74.6, y: 71.9 },
+    { x: 75.8, y: 60.3 },
+    { x: 74.2, y: 48.7 },
+  ];
+  // Stage titles that are placed by hand so no skill, line, or the colour
+  // legend covers them. Others use the computed spot.
+  //   foundation: left of its skill, right-aligned, with a gap
+  //   generate:   under the middle of its arc (was under the legend)
+  //   orchestrate: above its last skill (a skill used to cover it)
+  const LABEL_PLACE = {
+    foundation: (pos) => `left:${pos[0].nx.toFixed(1)}%; top:${pos[0].ny.toFixed(1)}%; transform: translate(calc(-100% - 26px), -50%); text-align: right;`,
+    generate: () => 'left:44.7%; top:29.4%; transform: translate(-50%, -50%);',
+    orchestrate: (pos) => { const p = pos[pos.length - 1]; return `left:${p.nx.toFixed(1)}%; top:${p.ny.toFixed(1)}%; transform: translate(-50%, calc(-100% - 26px));`; },
+  };
   // Every node's position is computed once, in the same 0-100 percentage
   // space used to place its HTML element. The SVG connector lines reuse
   // these exact numbers (viewBox="0 0 100 100") instead of measuring
@@ -639,6 +658,14 @@ async function renderMap(view) {
       return { skill: s, nx: Math.max(4, Math.min(96, nx)), ny: Math.max(6, Math.min(90, ny)) };
     });
 
+    // Generate's first five skills (nearest the hub) bunched up at the end
+    // of its path. Place them instead on a smooth curve from the sixth skill
+    // down toward the hub, about as far apart as the skills next to them,
+    // clear of Orchestrate's skills and lines.
+    if (stage === 'generate' && positions.length > 5) {
+      GENERATE_TAIL.forEach((p, j) => { positions[j].nx = p.x; positions[j].ny = p.y; });
+    }
+
     let prevX = HUB.x;
     let prevY = HUB.y;
     positions.forEach(({ nx, ny }) => {
@@ -660,7 +687,7 @@ async function renderMap(view) {
     const ly = HUB.y - Math.sin(labelRad) * labelRadius * 0.82;
 
     return `
-      <div class="map-branch" style="left:${Math.max(14, Math.min(86, lx)).toFixed(1)}%; top:${Math.max(2, ly).toFixed(1)}%; transform: translateX(-50%);">
+      <div class="map-branch" style="${LABEL_PLACE[stage] ? LABEL_PLACE[stage](positions) : `left:${Math.max(14, Math.min(86, lx)).toFixed(1)}%; top:${Math.max(2, ly).toFixed(1)}%; transform: translateX(-50%);`}">
         <div class="map-branch-header">
           <div class="map-branch-title">${escapeHtml(DOMAIN_META[stage].label)}</div>
           <div class="map-branch-subtitle">${escapeHtml(DOMAIN_META[stage].subtitle)}</div>
