@@ -1332,8 +1332,10 @@ a { color: inherit; text-decoration: none; }
   width: 100vw;
   margin-left: calc(50% - 50vw);
   margin-right: calc(50% - 50vw);
-  height: calc(100vh - 160px);
-  min-height: 560px;
+  /* 56px taller than the area the skills are placed in (see .map-canvas),
+     so the MARKETING label under the hub has room below it. */
+  height: calc(100vh - 160px + 56px);
+  min-height: calc(560px + 56px);
   background: #0c0c13;
   overflow: hidden;
 }
@@ -1402,9 +1404,12 @@ a { color: inherit; text-decoration: none; }
 
 .map-canvas {
   position: absolute;
-  inset: 0;
+  top: 0;
+  left: 0;
   width: 100%;
-  height: 100%;
+  /* Skills are placed in % of this box; it keeps its old height, and the
+     56px strip below it holds the bottom of the MARKETING label. */
+  height: calc(100% - 56px);
   transform-origin: center center;
   will-change: transform;
 }
@@ -1514,12 +1519,12 @@ a { color: inherit; text-decoration: none; }
 .map-branch-header { margin-bottom: 10px; }
 .map-branch-title {
   font-family: Georgia, serif;
-  font-size: 0.78rem;
+  font-size: 0.875rem; /* 14px, was 12.5px; MARKETING is 17.6px */
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: #cfd0de;
 }
-.map-branch-subtitle { font-size: 0.62rem; color: #6c6e82; margin-top: 1px; }
+.map-branch-subtitle { font-size: 0.6875rem; color: #6c6e82; margin-top: 1px; } /* 11px, was 10px */
 
 .map-node {
   position: absolute;

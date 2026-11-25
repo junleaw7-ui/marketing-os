@@ -799,8 +799,43 @@ async function renderMap(view) {
 
   document.getElementById('map-zoom-in').addEventListener('click', () => setZoom(zoom + 0.2));
   document.getElementById('map-zoom-out').addEventListener('click', () => setZoom(zoom - 0.2));
+  // Fit: frame every skill, stage title and the whole MARKETING label
+  // between the top toolbar and the bottom controls, centred. Never zooms
+  // in past 100%.
   document.getElementById('map-fit').addEventListener('click', () => {
     zoom = 1; panX = 0; panY = 0;
+    applyTransform();
+    const wr = wrap.getBoundingClientRect();
+    const cr = canvas.getBoundingClientRect();
+    const parts = canvas.querySelectorAll('.map-node-dot, .map-branch-title, .map-branch-subtitle, .map-hub-node, .map-hub-title, .map-hub-subtitle');
+    let box = null;
+    parts.forEach((el) => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const r = el.children.length || el.classList.contains('map-node-dot') || el.classList.contains('map-hub-node') ? el.getBoundingClientRect() : range.getBoundingClientRect();
+      box = box
+        ? { left: Math.min(box.left, r.left), top: Math.min(box.top, r.top), right: Math.max(box.right, r.right), bottom: Math.max(box.bottom, r.bottom) }
+        : { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
+    });
+    if (!box) return;
+    const margin = 16;
+    const topLimit = document.querySelector('.map-toolbar').getBoundingClientRect().bottom - wr.top;
+    const bottomLimit = Math.min(
+      document.querySelector('.map-zoom-controls').getBoundingClientRect().top,
+      document.querySelector('.map-hint').getBoundingClientRect().top,
+    ) - wr.top;
+    const availW = wr.width - margin * 2;
+    const availH = bottomLimit - topLimit - margin * 2;
+    zoom = Math.min(1, availW / (box.right - box.left), availH / (box.bottom - box.top));
+    // Screen position = canvas centre + (point - centre) * zoom + pan.
+    const cx = cr.left + cr.width / 2;
+    const cy = cr.top + cr.height / 2;
+    const midX = (box.left + box.right) / 2;
+    const midY = (box.top + box.bottom) / 2;
+    const targetX = wr.left + wr.width / 2;
+    const targetY = wr.top + topLimit + margin + availH / 2;
+    panX = targetX - (cx + (midX - cx) * zoom);
+    panY = targetY - (cy + (midY - cy) * zoom);
     applyTransform();
   });
   document.getElementById('map-fullscreen').addEventListener('click', () => {
