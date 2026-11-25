@@ -8,3 +8,6 @@
 2026-11-23T05:18:07.539Z link meta root
 2026-11-23T05:19:10.337Z audience-analysis root Meta (Facebook and Instagram): page_overview; Meta (Facebook and Instagram): page_posts; Meta (Facebook and Instagram): page_insights (failed); Meta (Facebook and Instagram): ig_profile; Meta (Facebook and Instagram): ig_media; Meta (Facebook and Instagram): list_comments; Meta (Facebook and Instagram): list_comments (failed); Meta (Facebook and Instagram): list_comments (failed); Meta (Facebook and Instagram): ig_media_insights; Meta (Facebook and Instagram): page_insights (failed)
 2026-11-25T06:41:07.018Z test canva FAIL 5079ms 
+2026-11-25T10:50:40.677Z test google-sheets OK 12785ms Google Sheets: list_spreadsheets
+2026-11-25T10:50:50.179Z test meta OK 9375ms Meta (Facebook and Instagram): page_overview
+2026-11-25T10:51:01.366Z test canva OK 11077ms Canva: list-brand-kits
