@@ -1484,7 +1484,7 @@ async function renderApps(view) {
   const business = clientLabel(state.activeClient);
 
   view.innerHTML = `
-    <div class="hero">
+    <div class="hero hero-wide">
       <h1>Connected apps</h1>
       <p>Let skills read your real data and save drafts in your apps, for ${escapeHtml(business)}. Apps can never publish, send, or spend; you always do that yourself.</p>
     </div>
@@ -1580,7 +1580,7 @@ async function renderProfile(view) {
   let savedText = profile.brandMd.trim();
 
   view.innerHTML = `
-    <div class="hero">
+    <div class="hero hero-wide">
       <h1>${escapeHtml(profile.label)} profile</h1>
       <p>This brand profile is what every skill reads before writing for you. Edit it directly, or let AI suggest changes from posts you liked or disliked. Nothing changes until you click Save.</p>
     </div>
