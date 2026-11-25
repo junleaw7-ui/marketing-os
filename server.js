@@ -86,6 +86,50 @@ function briefsFromMemory() {
   return briefs;
 }
 
+// A short title for a draft, the same way for every skill. Most skills open
+// with a header "Type — subject" (e.g. "Image Brief — Christmas closure
+// notice, Instagram Story"): the subject is the title. When the subject is
+// only a date or a name ("July 2026", "Bloom Retail, 18 Nov 2026"), the type
+// is kept in front so it still says what the draft is. Caption Writing has no
+// header, so its caption's first sentence is used. Falls back to the first
+// meaningful line, then the brief.
+const MONTH_OR_DATE = /^(\d{1,4}([–\-\/.]\d{1,4})*|jan(uary)?|feb(ruary)?|mar(ch)?|apr(il)?|may|june?|july?|aug(ust)?|sep(t(ember)?)?|oct(ober)?|nov(ember)?|dec(ember)?|q[1-4]|week)$/i;
+
+function cleanDraftLines(body) {
+  return String(body || '').split('\n')
+    .map((raw) => raw.replace(/[*_#`>]/g, '').trim())
+    .filter((line) => line && !/^-{3,}$/.test(line) && !/^\|/.test(line) && !/^draft only/i.test(line)
+      && !/^(reading|i'll|i will|let me|now drafting|drafting|here's|here is|okay|ok,|checking|one thing to flag|to draft)\b/i.test(line)
+      // The model talking about its own work, not the draft.
+      && !/\b(I|I'm|I've|I'll|I need|I have|I must)\b|BRAND\.md|\bthe brief\b|memory (tail|context)|brand guide/.test(line));
+}
+
+function draftTitle(body, brief) {
+  const lines = cleanDraftLines(body);
+  for (const line of lines.slice(0, 4)) {
+    const header = line.match(/^([A-Z][A-Za-z'& ]{2,40}?)\s+[—–]\s+(.+)$/);
+    if (!header) continue;
+    const [, label, subject] = header;
+    const words = subject.split(/[\s,]+/).filter(Boolean);
+    const named = words.filter((w) => !MONTH_OR_DATE.test(w));
+    return oneLine(named.length <= 2 ? `${label}: ${subject}` : subject, 120);
+  }
+  for (let i = 0; i < Math.min(lines.length, 10); i++) {
+    const field = lines[i].match(/^(Caption|Headline|Subject|Hook|Ad text)(\s*\([^)]*\))?:\s*(.*)$/i);
+    if (!field) continue;
+    // The value may sit on the line after "Caption:".
+    const value = field[3].trim() || lines[i + 1] || '';
+    if (value.split(/\s+/).length >= 3) {
+      const sentence = value.match(/^.*?[.!?](\s|$)/);
+      return oneLine(sentence ? sentence[0] : value, 120);
+    }
+  }
+  if (brief) return oneLine(brief, 120);
+  // Skip short labels like "Platform: Facebook" and numbered questions.
+  const first = lines.find((l) => !/^[A-Za-z][A-Za-z ()/]{1,30}:\s*(\S+\s*){0,3}$/.test(l) && !/^\d+\.\s/.test(l));
+  return oneLine(first || lines[0] || '', 120);
+}
+
 // For drafts with no brief at all: the first line of the draft that says
 // what it is about, without code fences, markdown, or short labels like
 // "Platform: Instagram", and without a "Lead Magnet —" style prefix.
@@ -720,7 +764,8 @@ app.get('/history', (req, res) => {
         status: parsed.status,
         timestamp: parsed.timestamp || Number(filenameTimestamp),
         preview: parsed.body.slice(0, 150).trim(),
-        topic: parsed.brief || memoryBriefs[filename] || topicFromBody(parsed.body),
+        title: draftTitle(parsed.body, parsed.brief || memoryBriefs[filename]),
+        brief: parsed.brief || memoryBriefs[filename] || '',
         starred: Boolean(parsed.starred),
       };
     })

@@ -136,6 +136,59 @@ function applyGlobalSearch() {
   }
 }
 
+// Search suggestions: skills whose name (or, after those, description)
+// matches what's typed. Picking one opens that skill.
+async function renderSearchResults() {
+  const resultsEl = document.getElementById('search-results');
+  const input = document.getElementById('global-search');
+  const term = (input.value || '').trim().toLowerCase();
+  if (!term) { hideSearchResults(); return; }
+  const skills = await loadSkills().catch(() => []);
+  if ((input.value || '').trim().toLowerCase() !== term) return; // typed on
+  const words = term.split(/\s+/);
+  let scored = skills.map((s) => {
+    const name = s.skillName.replace(/-/g, ' ');
+    const desc = (s.description || '').toLowerCase();
+    let score = 0;
+    if (name.startsWith(term)) score = 3;
+    else if (words.every((w) => name.includes(w))) score = 2;
+    else if (words.every((w) => desc.includes(w))) score = 1;
+    return { s, score };
+  }).filter((x) => x.score).sort((a, b) => b.score - a.score || a.s.skillName.localeCompare(b.s.skillName));
+  // Name matches when there are any; description matches only otherwise.
+  const byName = scored.filter((x) => x.score >= 2);
+  scored = (byName.length ? byName : scored).slice(0, 8);
+  state.searchIndex = scored.length ? 0 : -1;
+  resultsEl.innerHTML = scored.length
+    ? scored.map(({ s }, i) => {
+      const firstSentence = (s.description || '').split(/(?<=\.)\s/)[0];
+      return `
+        <div class="search-result" role="option" data-skill="${escapeHtml(s.skillName)}" aria-selected="${i === 0}">
+          <div class="sr-name">${escapeHtml(toLabel(s.skillName))} <span class="sr-stage">${escapeHtml(s.stage || '')}</span></div>
+          <div class="sr-desc">${escapeHtml(firstSentence.length > 110 ? firstSentence.slice(0, 107) + '…' : firstSentence)}</div>
+        </div>`;
+    }).join('')
+    : `<div class="sr-empty">No skill matches "${escapeHtml(term)}".</div>`;
+  resultsEl.hidden = false;
+  input.setAttribute('aria-expanded', 'true');
+}
+
+function hideSearchResults() {
+  const resultsEl = document.getElementById('search-results');
+  resultsEl.hidden = true;
+  document.getElementById('global-search').setAttribute('aria-expanded', 'false');
+}
+
+function pickSearchResult(skillName) {
+  const input = document.getElementById('global-search');
+  input.value = '';
+  state.globalSearch = '';
+  applyGlobalSearch();
+  hideSearchResults();
+  input.blur();
+  openSkillPanel(skillName);
+}
+
 function clientLabel(clientName) {
   if (!clientName) return 'Pixel & Co.';
   const found = (state.clients || []).find((c) => c.name === clientName);
@@ -320,15 +373,38 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   const globalSearch = document.getElementById('global-search');
+  const resultsEl = document.getElementById('search-results');
   globalSearch.addEventListener('input', (e) => {
     state.globalSearch = e.target.value;
     applyGlobalSearch();
+    renderSearchResults();
   });
+  globalSearch.addEventListener('focus', renderSearchResults);
+  globalSearch.addEventListener('blur', () => setTimeout(hideSearchResults, 150));
   globalSearch.addEventListener('keydown', (e) => {
-    if (e.key !== 'Enter') return;
-    const route = currentRoute();
-    if (route !== '/map' && route !== '/chart') location.hash = '#/map';
-    else applyGlobalSearch();
+    const items = [...resultsEl.querySelectorAll('.search-result')];
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      if (!items.length) return;
+      e.preventDefault();
+      const step = e.key === 'ArrowDown' ? 1 : -1;
+      state.searchIndex = (state.searchIndex + step + items.length) % items.length;
+      items.forEach((el, i) => el.setAttribute('aria-selected', String(i === state.searchIndex)));
+      items[state.searchIndex].scrollIntoView({ block: 'nearest' });
+    } else if (e.key === 'Enter') {
+      if (items.length) {
+        e.preventDefault();
+        pickSearchResult(items[Math.max(0, state.searchIndex)].dataset.skill);
+      }
+    } else if (e.key === 'Escape') {
+      hideSearchResults();
+    }
+  });
+  // mousedown, so the pick happens before the input loses focus.
+  resultsEl.addEventListener('mousedown', (e) => {
+    const item = e.target.closest('.search-result');
+    if (!item) return;
+    e.preventDefault();
+    pickSearchResult(item.dataset.skill);
   });
 });
 
@@ -1592,7 +1668,7 @@ function renderReferenceList() {
       <label class="ref-pick"><input type="radio" name="ref-pick" value=""${current ? '' : ' checked'}> <span class="ref-topic">None</span></label>
     </div>`;
   const rows = drafts.map((h) => {
-    const topic = h.topic || toLabel(h.skillName);
+    const topic = h.title || toLabel(h.skillName);
     const meta = showOther ? `${toLabel(h.skillName)} · ${formatTimestamp(h.timestamp)}` : formatTimestamp(h.timestamp);
     return `
     <div class="ref-item" data-file="${escapeHtml(h.filename)}">
@@ -1619,8 +1695,11 @@ async function openReferenceModal(filename) {
   if (!h) return;
   const modal = document.getElementById('ref-modal');
   modal.dataset.file = filename;
-  document.getElementById('ref-modal-title').textContent = h.topic || toLabel(h.skillName);
+  document.getElementById('ref-modal-title').textContent = h.title || toLabel(h.skillName);
   document.getElementById('ref-modal-meta').textContent = `${h.starred ? '★ Starred · ' : ''}${toLabel(h.skillName)} · ${formatTimestamp(h.timestamp)}`;
+  const briefEl = document.getElementById('ref-modal-brief');
+  briefEl.textContent = h.brief ? `You asked: ${h.brief}` : '';
+  briefEl.hidden = !h.brief;
   const textEl = document.getElementById('ref-modal-text');
   const cache = state.refDetails || (state.refDetails = {});
   textEl.textContent = cache[filename] === undefined ? 'Loading draft…' : cache[filename];

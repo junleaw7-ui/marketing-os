@@ -47,11 +47,12 @@ profile**, and your previous version is always kept as a backup.
 
 Start on the **Dashboard** page — it has quick-launch buttons for the
 skills you'll use most, plus a search bar at the very top of the page
-that finds any skill by name from anywhere in the app. You can also
+that finds any skill by name from anywhere in the app: start typing and
+matching skills drop down; pick one to open it. You can also
 browse everything visually on the **Map** or **Chart** pages (see
 below).
 
-Click on a skill and a panel slides in from the side. Before you click
+Click on a skill and it opens in a box in the middle of the screen. Before you click
 Run, it helps to have on hand:
 - The basic facts of what you're announcing or writing about (an offer,
   an update, a topic)

@@ -17,7 +17,8 @@
       <a href="#/" class="logo">Pixel <span>&amp; Co.</span></a>
       <div class="nav-search">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-        <input type="text" id="global-search" placeholder="Search skills..." autocomplete="off">
+        <input type="text" id="global-search" placeholder="Search skills..." autocomplete="off" role="combobox" aria-expanded="false" aria-controls="search-results" aria-autocomplete="list">
+        <div class="search-results" id="search-results" role="listbox" hidden></div>
       </div>
       <label class="business-switch" title="Which business are you drafting for?">
         <span class="visually-hidden">Business</span>
@@ -89,6 +90,7 @@
         <div class="ref-modal-heading">
           <h3 id="ref-modal-title"></h3>
           <div class="ref-modal-meta" id="ref-modal-meta"></div>
+          <div class="ref-modal-brief" id="ref-modal-brief" hidden></div>
         </div>
         <button type="button" class="ref-modal-close" id="ref-modal-close" aria-label="Close">&times;</button>
       </div>
