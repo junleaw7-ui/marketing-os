@@ -81,6 +81,25 @@
   </div>
 </aside>
 
+<div class="ref-modal" id="ref-modal" hidden>
+  <div class="ref-modal-backdrop" id="ref-modal-backdrop"></div>
+  <div class="ref-modal-wrap">
+    <div class="ref-modal-box" role="dialog" aria-modal="true" aria-labelledby="ref-modal-title">
+      <div class="ref-modal-head">
+        <div class="ref-modal-heading">
+          <h3 id="ref-modal-title"></h3>
+          <div class="ref-modal-meta" id="ref-modal-meta"></div>
+        </div>
+        <button type="button" class="ref-modal-close" id="ref-modal-close" aria-label="Close">&times;</button>
+      </div>
+      <div class="ref-modal-text" id="ref-modal-text"></div>
+      <div class="ref-modal-actions">
+        <button type="button" class="run-btn ref-modal-use" id="ref-modal-use">Use this draft</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <div class="toast-container" id="toast-container"></div>
 
 <script src="app.js"></script>

@@ -73,8 +73,9 @@ brief box, pick the earlier draft from the list, and the assistant reads
 its full text before drafting. The list shows that skill's own drafts for
 your business, each with what you asked for and when; tick **Show other
 skills' drafts** to pick one made by a different skill (e.g. a caption to
-check before posting). Click a draft's title to open or close its full
-text, and tick the circle beside it to use it. Starred drafts are listed
+check before posting). Click a draft's title to read it in full in a
+pop-up, then click **Use this draft** (or tick the circle beside it in the
+list). Close the pop-up with × or by clicking outside it. Starred drafts are listed
 first. Leave it on "None" for anything that doesn't need to build on past
 work.
 

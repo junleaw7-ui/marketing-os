@@ -599,29 +599,68 @@ a { color: inherit; text-decoration: none; }
   color: inherit;
   cursor: pointer;
 }
-.ref-chevron { color: var(--text-secondary); font-size: 0.8rem; line-height: 1.4; flex: none; }
+.ref-chevron { color: var(--text-secondary); font-size: 1.1rem; line-height: 1.2; flex: none; }
 .ref-star { color: #d99a1e; }
-.ref-detail {
-  grid-column: 2;
-  margin-top: 8px;
+
+/* Reference draft pop-up: centred over the page, above the skill panel. */
+.ref-modal { position: fixed; inset: 0; z-index: 150; }
+.ref-modal[hidden] { display: none; }
+.ref-modal-backdrop { position: absolute; inset: 0; background: rgba(10, 10, 20, 0.6); }
+.ref-modal-wrap {
+  position: relative;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  padding: 24px max(16px, env(safe-area-inset-right, 0px)) 24px max(16px, env(safe-area-inset-left, 0px));
+  pointer-events: none;
+}
+.ref-modal-box {
+  pointer-events: auto;
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  max-height: 100%;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-}
-.ref-detail-brief { font-size: 0.8rem; color: var(--text-secondary); }
-.ref-detail-text {
-  white-space: pre-wrap;
-  font-size: 0.8rem;
-  line-height: 1.5;
-  max-height: 220px;
-  overflow-y: auto;
-  padding: 8px 10px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
+  gap: 16px;
+  padding: 24px;
   background: var(--surface);
-  color: var(--text-primary);
-  user-select: text;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: var(--shadow-lift);
 }
+.ref-modal-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+.ref-modal-heading { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.ref-modal-heading h3 { margin: 0; font-size: 1.1rem; color: var(--text-primary); }
+.ref-modal-meta { font-size: 0.8rem; color: var(--text-secondary); }
+.ref-modal-close {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text-primary);
+  font-size: 1.3rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.ref-modal-close:hover { background: var(--accent-soft); }
+.ref-modal-text {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  font-size: 0.9rem;
+  line-height: 1.6;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--background);
+  color: var(--text-primary);
+}
+.ref-modal-actions { display: flex; justify-content: flex-end; }
+.ref-modal-actions .ref-modal-use { width: auto; padding: 10px 24px; }
 .ref-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .ref-topic {
   font-size: 0.85rem;

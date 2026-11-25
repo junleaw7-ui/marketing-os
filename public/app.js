@@ -308,7 +308,15 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   document.getElementById('ref-list').addEventListener('click', (e) => {
     const toggle = e.target.closest('.ref-toggle');
-    if (toggle) toggleReferenceDetails(toggle.closest('.ref-item').dataset.file);
+    if (toggle) openReferenceModal(toggle.closest('.ref-item').dataset.file);
+  });
+  document.getElementById('ref-modal-close').addEventListener('click', closeReferenceModal);
+  document.getElementById('ref-modal-backdrop').addEventListener('click', closeReferenceModal);
+  document.getElementById('ref-modal-use').addEventListener('click', () => {
+    document.getElementById('panel-reference').value = document.getElementById('ref-modal').dataset.file || '';
+    renderReferenceList();
+    closeReferenceModal();
+    showToast('This draft will be used as the reference.', 'success');
   });
 
   const globalSearch = document.getElementById('global-search');
@@ -1579,7 +1587,6 @@ function renderReferenceList() {
     document.getElementById('panel-reference').value = '';
   }
   const current = document.getElementById('panel-reference').value;
-  const open = state.refOpen || (state.refOpen = new Set());
   const none = `
     <div class="ref-item">
       <label class="ref-pick"><input type="radio" name="ref-pick" value=""${current ? '' : ' checked'}> <span class="ref-topic">None</span></label>
@@ -1587,18 +1594,16 @@ function renderReferenceList() {
   const rows = drafts.map((h) => {
     const topic = h.topic || toLabel(h.skillName);
     const meta = showOther ? `${toLabel(h.skillName)} · ${formatTimestamp(h.timestamp)}` : formatTimestamp(h.timestamp);
-    const isOpen = open.has(h.filename);
     return `
-    <div class="ref-item${isOpen ? ' open' : ''}" data-file="${escapeHtml(h.filename)}">
+    <div class="ref-item" data-file="${escapeHtml(h.filename)}">
       <label class="ref-pick" title="Use this draft"><input type="radio" name="ref-pick" value="${escapeHtml(h.filename)}"${h.filename === current ? ' checked' : ''} aria-label="Use this draft"></label>
-      <button type="button" class="ref-toggle" aria-expanded="${isOpen}">
+      <button type="button" class="ref-toggle" aria-haspopup="dialog" title="Open this draft">
         <span class="ref-text">
           <span class="ref-topic">${h.starred ? '<span class="ref-star" aria-label="Starred">★</span> ' : ''}${escapeHtml(topic)}</span>
           <span class="ref-meta">${escapeHtml(meta)}</span>
         </span>
-        <span class="ref-chevron" aria-hidden="true">${isOpen ? '▴' : '▾'}</span>
+        <span class="ref-chevron" aria-hidden="true">›</span>
       </button>
-      <div class="ref-detail"${isOpen ? '' : ' hidden'}>${isOpen ? refDetailHtml(h) : ''}</div>
     </div>`;
   });
   const empty = drafts.length ? '' : `<div class="ref-empty">${showOther
@@ -1607,29 +1612,35 @@ function renderReferenceList() {
   listEl.innerHTML = none + rows.join('') + empty;
 }
 
-// Details shown when a reference row is opened: the full brief, then the
-// draft itself (loaded once, then kept).
-function refDetailHtml(h) {
+// Opening a reference draft shows it in a centred pop-up over the page:
+// topic, skill and date, the full draft, and "Use this draft".
+async function openReferenceModal(filename) {
+  const h = (state.referenceDrafts || []).find((d) => d.filename === filename);
+  if (!h) return;
+  const modal = document.getElementById('ref-modal');
+  modal.dataset.file = filename;
+  document.getElementById('ref-modal-title').textContent = h.topic || toLabel(h.skillName);
+  document.getElementById('ref-modal-meta').textContent = `${h.starred ? '★ Starred · ' : ''}${toLabel(h.skillName)} · ${formatTimestamp(h.timestamp)}`;
+  const textEl = document.getElementById('ref-modal-text');
   const cache = state.refDetails || (state.refDetails = {});
-  const body = cache[h.filename];
-  return `
-    ${h.topic ? `<div class="ref-detail-brief">${escapeHtml(h.topic)}</div>` : ''}
-    <div class="ref-detail-text">${body === undefined ? 'Loading draft…' : escapeHtml(body)}</div>`;
-}
-
-async function toggleReferenceDetails(filename) {
-  const open = state.refOpen || (state.refOpen = new Set());
-  if (open.has(filename)) open.delete(filename); else open.add(filename);
-  renderReferenceList();
-  const cache = state.refDetails || (state.refDetails = {});
-  if (open.has(filename) && cache[filename] === undefined) {
+  textEl.textContent = cache[filename] === undefined ? 'Loading draft…' : cache[filename];
+  modal.hidden = false;
+  document.getElementById('ref-modal-close').focus();
+  if (cache[filename] === undefined) {
     try {
       cache[filename] = (await fetchJson(`/history/${encodeURIComponent(filename)}`)).content.trim();
     } catch (err) {
       cache[filename] = 'Could not load this draft.';
     }
-    renderReferenceList();
+    if (modal.dataset.file === filename) textEl.textContent = cache[filename];
   }
+}
+
+function closeReferenceModal() {
+  const modal = document.getElementById('ref-modal');
+  modal.hidden = true;
+  const back = document.querySelector(`#ref-list .ref-item[data-file="${CSS.escape(modal.dataset.file || '')}"] .ref-toggle`);
+  if (back) back.focus();
 }
 
 const LADDER_LABELS = { 'human-led': 'Human-led', 'human-assisted': 'Human-assisted', 'fully-autonomous': 'Fully autonomous' };
@@ -1700,8 +1711,8 @@ async function openSkillPanel(skillName) {
   document.getElementById('panel-reference').value = '';
   document.getElementById('ref-show-other').checked = false;
   state.referenceDrafts = [];
-  state.refOpen = new Set();
   state.refDetails = {};
+  document.getElementById('ref-modal').hidden = true;
   renderReferenceList();
   loadHistory().then((history) => {
     if (!activeSkill || activeSkill.skillName !== skill.skillName) return;
@@ -1735,6 +1746,7 @@ function renderAppCalls(el, calls) {
 }
 
 function closeSkillPanel() {
+  document.getElementById('ref-modal').hidden = true;
   document.getElementById('skill-overlay').classList.remove('open');
   activeSkill = null;
 }
