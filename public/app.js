@@ -606,29 +606,14 @@ async function renderMap(view) {
   // biggest stage by far) gets both the widest angular band and its own
   // larger base radius / radius step so its 14 skills have real breathing
   // room instead of bunching up near the hub.
-  // Layout (replaces the fan above): every stage except Foundation sits on
-  // one wide arc around the hub, left to right in pipeline order, with
-  // even spacing between skills and a small gap between stages. Foundation
-  // (the brand core) sits alone above the hub. Lines from the hub are then
-  // straight rays that never cross another stage's skills, and each stage's
-  // title goes just inside the arc beside its first skill.
-  const HUB = { x: 50, y: 92 };
-  const RING = { rx: 46, ry: 76 };          // % of canvas width / height
-  const ARC = { from: 170, to: 10, gap: 8 }; // degrees; 0 = east, 90 = up; ends clear the zoom buttons
-  const at = (angle, r) => {
-    const rad = (angle * Math.PI) / 180;
-    return { nx: HUB.x + Math.cos(rad) * RING.rx * r, ny: HUB.y - Math.sin(rad) * RING.ry * r };
+  const BRANCH_DIR = {
+    foundation: { center: 170, spread: 8, baseRadius: 30, radiusStep: 10 },
+    capture: { center: 138, spread: 34, baseRadius: 26, radiusStep: 8 },
+    generate: { center: 76, spread: 82, baseRadius: 36, radiusStep: 4.6 },
+    orchestrate: { center: 18, spread: 22, baseRadius: 28, radiusStep: 12 },
   };
-  const ringStages = stages.filter((s) => s !== 'foundation');
-  const ringCount = ringStages.reduce((n, st) => n + skills.filter((s) => s.stage === st).length, 0);
-  const step = (ARC.from - ARC.to - ARC.gap * (ringStages.length - 1)) / Math.max(1, ringCount - 1);
-  const stageAngles = {};
-  let angle = ARC.from;
-  ringStages.forEach((st) => {
-    const n = skills.filter((s) => s.stage === st).length;
-    stageAngles[st] = Array.from({ length: n }, (_, i) => angle - i * step);
-    angle -= (n - 1) * step + step + ARC.gap;
-  });
+
+  const HUB = { x: 50, y: 92 };
   // Every node's position is computed once, in the same 0-100 percentage
   // space used to place its HTML element. The SVG connector lines reuse
   // these exact numbers (viewBox="0 0 100 100") instead of measuring
@@ -638,17 +623,21 @@ async function renderMap(view) {
   const linePaths = [];
   const branches = stages.map((stage) => {
     const stageSkills = skills.filter((s) => s.stage === stage);
-    if (!stageSkills.length) return '';
-    const isCore = stage === 'foundation';
+    const nodeCount = stageSkills.length || 1;
+    const baseAngle = BRANCH_DIR[stage].center;
+    const angularSpread = BRANCH_DIR[stage].spread;
+    const baseRadius = BRANCH_DIR[stage].baseRadius;
+    const radiusStep = BRANCH_DIR[stage].radiusStep;
 
-    // Angles for this stage. The chain starts at the end nearest the top
-    // (ties: the left end), so the hub's line runs up to the first skill.
-    let angles = isCore
-      ? stageSkills.map((_, i) => 90 + ((stageSkills.length - 1) / 2 - i) * 12)
-      : stageAngles[stage].slice();
-    const radius = isCore ? 0.42 : 1;
-    if (Math.abs(90 - angles[angles.length - 1]) < Math.abs(90 - angles[0])) angles.reverse();
-    const positions = stageSkills.map((s, j) => ({ skill: s, angle: angles[j], ...at(angles[j], radius) }));
+    const positions = stageSkills.map((s, j) => {
+      const t = nodeCount === 1 ? 0 : (j / (nodeCount - 1)) - 0.5;
+      const angle = baseAngle + t * angularSpread;
+      const radius = baseRadius + j * radiusStep + (j % 2 === 0 ? 0 : radiusStep * 0.4);
+      const rad = (angle * Math.PI) / 180;
+      const nx = HUB.x + Math.cos(rad) * radius * 0.86;
+      const ny = HUB.y - Math.sin(rad) * radius * 0.95;
+      return { skill: s, nx: Math.max(4, Math.min(96, nx)), ny: Math.max(6, Math.min(90, ny)) };
+    });
 
     let prevX = HUB.x;
     let prevY = HUB.y;
@@ -665,21 +654,13 @@ async function renderMap(view) {
       </div>
     `).join('');
 
-    // Stage title beside the first skill: just inside the arc, moved a
-    // little toward the rest of the stage so it sits off the hub's line.
-    // Foundation's title sits to the right of its skill.
-    let labelStyle;
-    if (isCore) {
-      labelStyle = `left:${positions[0].nx.toFixed(1)}%; top:${positions[0].ny.toFixed(1)}%; transform: translate(34px, -50%); text-align: left;`;
-    } else {
-      const first = angles[0];
-      const toward = angles.length > 1 ? Math.sign(angles[1] - angles[0]) : (first > 90 ? 1 : -1);
-      const l = at(first + toward * 10, 0.8);
-      labelStyle = `left:${l.nx.toFixed(1)}%; top:${l.ny.toFixed(1)}%; transform: translate(-50%, -50%); text-align: center;`;
-    }
+    const labelRadius = baseRadius + (nodeCount - 1) * radiusStep + radiusStep + 10;
+    const labelRad = (baseAngle * Math.PI) / 180;
+    const lx = HUB.x + Math.cos(labelRad) * labelRadius * 0.62;
+    const ly = HUB.y - Math.sin(labelRad) * labelRadius * 0.82;
 
     return `
-      <div class="map-branch" style="${labelStyle}">
+      <div class="map-branch" style="left:${Math.max(14, Math.min(86, lx)).toFixed(1)}%; top:${Math.max(2, ly).toFixed(1)}%; transform: translateX(-50%);">
         <div class="map-branch-header">
           <div class="map-branch-title">${escapeHtml(DOMAIN_META[stage].label)}</div>
           <div class="map-branch-subtitle">${escapeHtml(DOMAIN_META[stage].subtitle)}</div>
