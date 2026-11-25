@@ -1565,6 +1565,11 @@ a { color: inherit; text-decoration: none; }
   z-index: 20;
 }
 .map-node:hover .map-node-tooltip { opacity: 1; }
+/* The hovered skill (and its name) comes in front of every other skill,
+   line and stage title. Each skill has z-index 3, so without this a later
+   skill covers an earlier skill's name. */
+.map-node:hover { z-index: 20; }
+.map-node.tip-below .map-node-tooltip { bottom: auto; top: calc(100% + 8px); }
 
 @media (max-width: 900px) {
   .chart-row, .chart-stagebar { grid-template-columns: 130px repeat(4, minmax(160px, 1fr)); }

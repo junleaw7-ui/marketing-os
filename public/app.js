@@ -814,6 +814,14 @@ async function renderMap(view) {
       if (dragMoved) return;
       openSkillPanel(el.getAttribute('data-skill'));
     });
+    // The toolbar sits above the map, so a name that would pop up under it
+    // shows below the skill instead.
+    el.addEventListener('mouseenter', () => {
+      el.classList.remove('tip-below');
+      const tip = el.querySelector('.map-node-tooltip').getBoundingClientRect();
+      const bar = document.querySelector('.map-toolbar').getBoundingClientRect();
+      if (tip.top < bar.bottom + 4 && tip.bottom > bar.top) el.classList.add('tip-below');
+    });
   });
 
   applyGlobalSearch();
