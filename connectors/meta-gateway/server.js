@@ -100,7 +100,7 @@ const TOOLS = {
     },
   },
   page_insights: {
-    description: 'Facebook Page insight metrics (comma-separated metric names; Meta renames metrics over time, so if one is rejected, report the error). period: day, week, or days_28. Optional since/until (YYYY-MM-DD).',
+    description: 'Facebook Page insight metrics (comma-separated metric names). Accepted in Graph API v27 (checked 25 Nov 2026): page_media_view, page_total_media_view_unique, page_post_engagements, page_views_total, page_follows, page_daily_follows_unique. The old page_impressions* metrics were retired by Meta and are rejected. Meta renames metrics over time, so if one is rejected, report the error. period: day, week, or days_28. Optional since/until (YYYY-MM-DD).',
     schema: { type: 'object', properties: { metrics: { type: 'string' }, period: { type: 'string', enum: ['day', 'week', 'days_28'] }, since: { type: 'string' }, until: { type: 'string' } }, required: ['metrics'] },
     run: async (a) => {
       if (!METRIC_RE.test(a.metrics || '')) throw new Error('metrics must be comma-separated metric names.');
