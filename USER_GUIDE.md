@@ -73,8 +73,10 @@ brief box, pick the earlier draft from the list, and the assistant reads
 its full text before drafting. The list shows that skill's own drafts for
 your business, each with what you asked for and when; tick **Show other
 skills' drafts** to pick one made by a different skill (e.g. a caption to
-check before posting). Leave it on "None" for anything that doesn't need
-to build on past work.
+check before posting). Click a draft's title to open or close its full
+text, and tick the circle beside it to use it. Starred drafts are listed
+first. Leave it on "None" for anything that doesn't need to build on past
+work.
 
 ## Reading the output
 
@@ -131,7 +133,8 @@ zero until you've actually run some skills.
 Every draft you've generated for the business picked in the menu lives
 on the **History** page — most recent first. Click on any entry to read the full draft, filter by
 category using the buttons at the top, or **Copy** or download any
-draft as a text file. You can highlight part of an open draft to copy it;
+draft as a text file. Click the **☆** beside a draft to star it: starred
+drafts stay pinned at the top of History and of the reference list. You can highlight part of an open draft to copy it;
 click its title row to close it. Nothing is ever deleted automatically.
 
 ---

@@ -128,6 +128,7 @@ function parseOutputFile(content) {
     timestamp: fields.timestamp ? Number(fields.timestamp) : null,
     apps: fields.apps || null,
     brief: fields.brief || null,
+    starred: fields.starred === 'true',
     body: match[2],
     hasFrontmatter: true,
   };
@@ -720,12 +721,44 @@ app.get('/history', (req, res) => {
         timestamp: parsed.timestamp || Number(filenameTimestamp),
         preview: parsed.body.slice(0, 150).trim(),
         topic: parsed.brief || memoryBriefs[filename] || topicFromBody(parsed.body),
+        starred: Boolean(parsed.starred),
       };
     })
     .filter(Boolean)
     .sort((a, b) => b.timestamp - a.timestamp);
 
   res.json(entries);
+});
+
+// Star (favourite) a draft so it's pinned to the top of History and the
+// reference picker. Stored in the draft's own frontmatter, so it stays with
+// that business.
+app.post('/history/:filename/star', (req, res) => {
+  const { filename } = req.params;
+  const starred = Boolean(req.body && req.body.starred);
+  const match = HISTORY_FILENAME_RE.exec(filename);
+  if (!match) return res.status(400).json({ error: 'Invalid filename.' });
+  const resolvedPath = path.join(OUTPUT_DIR, filename);
+  if (path.dirname(resolvedPath) !== OUTPUT_DIR) return res.status(400).json({ error: 'Invalid filename.' });
+
+  let content;
+  try { content = fs.readFileSync(resolvedPath, 'utf8'); } catch (err) {
+    return res.status(404).json({ error: 'Output file not found.' });
+  }
+  const fm = content.match(/^---\n([\s\S]*?)\n---\n?/);
+  let updated;
+  if (fm) {
+    const lines = fm[1].split('\n').filter((l) => !/^starred:/.test(l));
+    if (starred) lines.push('starred: true');
+    updated = `---\n${lines.join('\n')}\n---\n` + content.slice(fm[0].length);
+  } else {
+    // Older drafts with no frontmatter: add one that keeps what the
+    // filename says, so the draft still belongs to the same business.
+    const [, fileClient, fileSkill, fileTimestamp] = match;
+    updated = buildOutputFrontmatter({ status: 'approved', skill: fileSkill, client: fileClient || null, timestamp: Number(fileTimestamp) }).replace(/---\n$/, starred ? 'starred: true\n---\n' : '---\n') + content;
+  }
+  fs.writeFileSync(resolvedPath, updated);
+  res.json({ ok: true, starred });
 });
 
 app.get('/history/:filename', (req, res) => {

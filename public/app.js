@@ -193,8 +193,13 @@ async function loadSkills() {
 // through here, so businesses never mix.
 async function loadHistory() {
   const all = await fetchJson('/history');
-  state.history = all.filter((h) => (h.client || '') === state.activeClient);
+  state.history = sortStarredFirst(all.filter((h) => (h.client || '') === state.activeClient));
   return state.history;
+}
+
+// Starred (favourite) drafts pinned on top, newest first within each group.
+function sortStarredFirst(list) {
+  return list.slice().sort((a, b) => (Number(Boolean(b.starred)) - Number(Boolean(a.starred))) || (b.timestamp - a.timestamp));
 }
 
 // Copy text, with a fallback for browsers that refuse the clipboard API.
@@ -300,6 +305,10 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('ref-show-other').addEventListener('change', renderReferenceList);
   document.getElementById('ref-list').addEventListener('change', (e) => {
     if (e.target.name === 'ref-pick') document.getElementById('panel-reference').value = e.target.value;
+  });
+  document.getElementById('ref-list').addEventListener('click', (e) => {
+    const toggle = e.target.closest('.ref-toggle');
+    if (toggle) toggleReferenceDetails(toggle.closest('.ref-item').dataset.file);
   });
 
   const globalSearch = document.getElementById('global-search');
@@ -816,7 +825,7 @@ async function renderHistory(view) {
   ]);
   // Scoped to the business picked in the nav — each business only sees its
   // own drafts (the files themselves are untouched, just not shown here).
-  const history = historyAll.filter((h) => (h.client || '') === state.activeClient);
+  let history = historyAll; // already this business only, starred first
   const domains = Array.from(new Set(skills.map((s) => s.domain)));
   let activeDomain = 'all';
 
@@ -848,7 +857,10 @@ async function renderHistory(view) {
     list.innerHTML = filtered.map((h) => `
       <div class="history-item" data-filename="${escapeHtml(h.filename)}">
         <div class="hi-top">
-          <span class="hi-skill">${escapeHtml(toLabel(h.skillName))}</span>
+          <span class="hi-title">
+            <button type="button" class="star-btn${h.starred ? ' on' : ''}" data-star="${escapeHtml(h.filename)}" aria-pressed="${h.starred ? 'true' : 'false'}" title="${h.starred ? 'Unpin from top' : 'Star to pin to the top'}">${h.starred ? '★' : '☆'}</button>
+            <span class="hi-skill">${escapeHtml(toLabel(h.skillName))}</span>
+          </span>
           <span class="hi-tools">
             <button type="button" class="download-btn hi-copy-btn" data-copy="${escapeHtml(h.filename)}">Copy</button>
             <button type="button" class="download-btn" data-download="${escapeHtml(h.filename)}">Download .txt</button>
@@ -859,7 +871,6 @@ async function renderHistory(view) {
         <div class="hi-full"></div>
         <div class="hi-actions" hidden>
           <button type="button" class="request-changes-btn" data-filename="${escapeHtml(h.filename)}">Request Changes</button>
-          <button type="button" class="request-changes-btn hi-copy-btn" data-copy="${escapeHtml(h.filename)}">Copy</button>
         </div>
         <div class="hi-revise-form" hidden>
           <div class="revise-step-notes">
@@ -889,7 +900,7 @@ async function renderHistory(view) {
 
     list.querySelectorAll('.history-item').forEach((el) => {
       el.addEventListener('click', async (e) => {
-        if (e.target.closest('.download-btn') || e.target.closest('.hi-actions') || e.target.closest('.hi-revise-form')) return;
+        if (e.target.closest('.download-btn') || e.target.closest('.star-btn') || e.target.closest('.hi-actions') || e.target.closest('.hi-revise-form')) return;
         // Let the owner highlight and copy part of an open draft: clicks in
         // the draft text, or a click that ends a text selection, don't close
         // it. Clicking the title row still does.
@@ -998,6 +1009,29 @@ async function renderHistory(view) {
           showToast('Saved — future drafts will apply this.', 'success');
         } catch (err) {
           showToast(err.message || 'Something went wrong.', 'error');
+        }
+      });
+    });
+
+    list.querySelectorAll('.star-btn').forEach((btn) => {
+      btn.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        const filename = btn.getAttribute('data-star');
+        const entry = history.find((h) => h.filename === filename);
+        const starred = !(entry && entry.starred);
+        try {
+          const res = await fetch(`/history/${encodeURIComponent(filename)}/star`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ starred }),
+          });
+          if (!res.ok) throw new Error();
+          if (entry) entry.starred = starred;
+          history = sortStarredFirst(history);
+          renderList();
+          showToast(starred ? 'Starred. Pinned to the top.' : 'Unstarred.', 'success');
+        } catch (err) {
+          showToast('Could not update the star. Try again.', 'error');
         }
       });
     });
@@ -1545,23 +1579,57 @@ function renderReferenceList() {
     document.getElementById('panel-reference').value = '';
   }
   const current = document.getElementById('panel-reference').value;
-  const row = (value, topic, meta) => `
-    <label class="ref-item">
-      <input type="radio" name="ref-pick" value="${escapeHtml(value)}"${value === current ? ' checked' : ''}>
-      <span class="ref-text">
-        <span class="ref-topic" title="${escapeHtml(topic)}">${escapeHtml(topic)}</span>
-        ${meta ? `<span class="ref-meta">${escapeHtml(meta)}</span>` : ''}
-      </span>
-    </label>`;
-  const rows = drafts.map((h) => row(
-    h.filename,
-    h.topic || toLabel(h.skillName),
-    showOther ? `${toLabel(h.skillName)} · ${formatTimestamp(h.timestamp)}` : formatTimestamp(h.timestamp),
-  ));
+  const open = state.refOpen || (state.refOpen = new Set());
+  const none = `
+    <div class="ref-item">
+      <label class="ref-pick"><input type="radio" name="ref-pick" value=""${current ? '' : ' checked'}> <span class="ref-topic">None</span></label>
+    </div>`;
+  const rows = drafts.map((h) => {
+    const topic = h.topic || toLabel(h.skillName);
+    const meta = showOther ? `${toLabel(h.skillName)} · ${formatTimestamp(h.timestamp)}` : formatTimestamp(h.timestamp);
+    const isOpen = open.has(h.filename);
+    return `
+    <div class="ref-item${isOpen ? ' open' : ''}" data-file="${escapeHtml(h.filename)}">
+      <label class="ref-pick" title="Use this draft"><input type="radio" name="ref-pick" value="${escapeHtml(h.filename)}"${h.filename === current ? ' checked' : ''} aria-label="Use this draft"></label>
+      <button type="button" class="ref-toggle" aria-expanded="${isOpen}">
+        <span class="ref-text">
+          <span class="ref-topic">${h.starred ? '<span class="ref-star" aria-label="Starred">★</span> ' : ''}${escapeHtml(topic)}</span>
+          <span class="ref-meta">${escapeHtml(meta)}</span>
+        </span>
+        <span class="ref-chevron" aria-hidden="true">${isOpen ? '▴' : '▾'}</span>
+      </button>
+      <div class="ref-detail"${isOpen ? '' : ' hidden'}>${isOpen ? refDetailHtml(h) : ''}</div>
+    </div>`;
+  });
   const empty = drafts.length ? '' : `<div class="ref-empty">${showOther
     ? `No earlier drafts for ${escapeHtml(clientLabel(state.activeClient))} yet.`
     : `No earlier ${escapeHtml(toLabel(activeSkill.skillName))} drafts for ${escapeHtml(clientLabel(state.activeClient))} yet.`}</div>`;
-  listEl.innerHTML = row('', 'None', '') + rows.join('') + empty;
+  listEl.innerHTML = none + rows.join('') + empty;
+}
+
+// Details shown when a reference row is opened: the full brief, then the
+// draft itself (loaded once, then kept).
+function refDetailHtml(h) {
+  const cache = state.refDetails || (state.refDetails = {});
+  const body = cache[h.filename];
+  return `
+    ${h.topic ? `<div class="ref-detail-brief">${escapeHtml(h.topic)}</div>` : ''}
+    <div class="ref-detail-text">${body === undefined ? 'Loading draft…' : escapeHtml(body)}</div>`;
+}
+
+async function toggleReferenceDetails(filename) {
+  const open = state.refOpen || (state.refOpen = new Set());
+  if (open.has(filename)) open.delete(filename); else open.add(filename);
+  renderReferenceList();
+  const cache = state.refDetails || (state.refDetails = {});
+  if (open.has(filename) && cache[filename] === undefined) {
+    try {
+      cache[filename] = (await fetchJson(`/history/${encodeURIComponent(filename)}`)).content.trim();
+    } catch (err) {
+      cache[filename] = 'Could not load this draft.';
+    }
+    renderReferenceList();
+  }
 }
 
 const LADDER_LABELS = { 'human-led': 'Human-led', 'human-assisted': 'Human-assisted', 'fully-autonomous': 'Fully autonomous' };
@@ -1632,6 +1700,8 @@ async function openSkillPanel(skillName) {
   document.getElementById('panel-reference').value = '';
   document.getElementById('ref-show-other').checked = false;
   state.referenceDrafts = [];
+  state.refOpen = new Set();
+  state.refDetails = {};
   renderReferenceList();
   loadHistory().then((history) => {
     if (!activeSkill || activeSkill.skillName !== skill.skillName) return;
