@@ -26,7 +26,10 @@
       "performance-mining": "read",
       "audience-analysis": "read",
       "content-strategy-and-bets": "read+draft",
-      "publishing": "read+draft"
+      "publishing": "read+draft",
+      "caption-writing": "read",
+      "hook-writing": "read",
+      "newsletter-and-broadcast": "read"
     },
     "setup": [
       "Nothing to set up. Turn it on for a business to try connected skills with demo numbers."
@@ -99,7 +102,9 @@
       "performance-mining": "read",
       "audience-analysis": "read",
       "content-strategy-and-bets": "read+draft",
-      "publishing": "read+draft"
+      "publishing": "read+draft",
+      "caption-writing": "read",
+      "newsletter-and-broadcast": "read"
     },
     "setup": [
       "In Google Cloud Console, create a project and enable the Google Sheets API and Google Drive API.",
@@ -151,7 +156,12 @@
       "audience-analysis": "read",
       "content-strategy-and-bets": "read",
       "publishing": "read",
-      "ad-creative": "read"
+      "ad-creative": "read",
+      "caption-writing": "read",
+      "hook-writing": "read",
+      "script-writing": "read",
+      "final-publish-approval": "read",
+      "brand-voice-and-taste": "read"
     },
     "setup": [
       "Go to developers.facebook.com, create an app (type: Business), and open Tools > Graph API Explorer.",
@@ -243,6 +253,27 @@
     "credit": "Uses Canva's official MCP server (https://www.canva.dev/docs/apps/mcp/). Drafts are new private designs in your Canva account; tools that edit, overwrite, publish, comment, move, or upload are blocked.",
     "_note": "Classified against the live server on 25 Nov 2026 (45 tools; it differs from the docs). Test connection reports any new, unclassified tool."
   },
+  "web-search": {
+    "name": "Web search",
+    "summary": "Lets skills look things up on the public web (a competitor's site or posts, what a trend is) and cite each link. Read only; no account or key needed.",
+    "status": "available",
+    "builtinTools": [
+      "WebSearch"
+    ],
+    "readTools": [
+      "WebSearch"
+    ],
+    "draftTools": [],
+    "blockedTools": [],
+    "skills": {
+      "competitor-analysis": "read",
+      "trend-monitoring": "read"
+    },
+    "setup": [
+      "Nothing to set up: it uses Claude's built-in web search. Switch it on below for each business that wants it."
+    ],
+    "credit": "Claude's built-in WebSearch tool. Results are public web pages, treated as [EXTERNAL] data."
+  },
   "postiz": {
     "name": "Postiz (scheduler)",
     "summary": "Save finished posts as drafts in your Postiz scheduler, for you to approve and publish.",
@@ -253,6 +284,29 @@
     },
     "setup": [
       "Coming next: needs a Postiz account (cloud or self-hosted) and an API key."
+    ]
+  },
+  "email-brevo": {
+    "name": "Email newsletters (Brevo)",
+    "summary": "Read past email campaign results and contact list sizes, and save a newsletter as a draft campaign in Brevo for you to send.",
+    "status": "coming-next",
+    "skills": {
+      "newsletter-and-broadcast": "read+draft",
+      "performance-mining": "read"
+    },
+    "setup": [
+      "Coming next: needs a Brevo account and an MCP token. Brevo's own MCP server (mcp.brevo.com) has separate modules for campaigns, analytics and contacts; only the analytics and draft tools would be allowed, never send or schedule."
+    ]
+  },
+  "whatsapp-business": {
+    "name": "WhatsApp Business",
+    "summary": "Read your approved WhatsApp message templates so broadcasts match them, and save new templates as drafts for Meta to approve.",
+    "status": "coming-next",
+    "skills": {
+      "newsletter-and-broadcast": "read+draft"
+    },
+    "setup": [
+      "Coming next: needs a WhatsApp Business Platform account (Meta Business, a phone number ID and an access token). Sending messages would be blocked; you send broadcasts yourself."
     ]
   }
 }

@@ -161,7 +161,7 @@ async function renderSearchResults() {
   state.searchIndex = scored.length ? 0 : -1;
   resultsEl.innerHTML = scored.length
     ? scored.map(({ s }, i) => {
-      const firstSentence = (s.description || '').split(/(?<=\.)\s/)[0];
+      const firstSentence = s.summary || (s.description || '').split(/(?<=\.)\s/)[0];
       return `
         <div class="search-result" role="option" data-skill="${escapeHtml(s.skillName)}" aria-selected="${i === 0}">
           <div class="sr-name">${escapeHtml(toLabel(s.skillName))} <span class="sr-stage">${escapeHtml(s.stage || '')}</span></div>
@@ -347,6 +347,14 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('nav-links').classList.toggle('open');
   });
   document.getElementById('panel-close').addEventListener('click', closeSkillPanel);
+  // Puts the example brief in the box as a starting point. The example's
+  // facts are made up, so the owner is reminded to change them.
+  document.getElementById('panel-example-use').addEventListener('click', () => {
+    const brief = document.getElementById('panel-brief');
+    brief.value = document.getElementById('panel-example-text').textContent;
+    brief.focus();
+    showToast('Example added. Change the details to your own before you run it.', 'success');
+  });
   document.getElementById('reference-toggle').addEventListener('click', () => {
     const picker = document.getElementById('reference-picker');
     picker.hidden = !picker.hidden;
@@ -1814,7 +1822,10 @@ async function openSkillPanel(skillName) {
 
   document.getElementById('panel-domain-badge').textContent = domainShort(skill.domain);
   document.getElementById('panel-skill-name').textContent = toLabel(skill.skillName);
-  document.getElementById('panel-when').textContent = skill.whenToUse || skill.description || '';
+  document.getElementById('panel-when').textContent = skill.summary || skill.whenToUse || skill.description || '';
+  const exampleEl = document.getElementById('panel-example');
+  document.getElementById('panel-example-text').textContent = skill.example || '';
+  exampleEl.hidden = !skill.example;
 
   const ladderEl = document.getElementById('panel-ladder');
   if (skill.tier || skill.ladder) {
@@ -1873,12 +1884,32 @@ async function openSkillPanel(skillName) {
   const appsEl = document.getElementById('panel-apps');
   appsEl.hidden = true;
   appsEl.innerHTML = '';
+  // One plain line about apps: on for this business, could be switched on,
+  // coming later, or not needed at all.
+  const statusEl = document.getElementById('panel-apps-status');
+  statusEl.hidden = true;
+  statusEl.innerHTML = '';
   loadConnectors().then((apps) => {
     if (!activeSkill || activeSkill.skillName !== skill.skillName) return;
-    const using = apps.filter((a) => a.linked && a.skills[skill.skillName]);
-    if (!using.length) return;
-    appsEl.innerHTML = `<span class="app-skills-label">Uses your apps</span>${using.map((a) => `<span class="app-skill">${escapeHtml(a.name)} · ${escapeHtml(accessLabel(a.skills[skill.skillName]))}</span>`).join('')}`;
-    appsEl.hidden = false;
+    const forSkill = apps.filter((a) => a.skills[skill.skillName]);
+    const using = forSkill.filter((a) => a.linked);
+    const canUse = forSkill.filter((a) => !a.linked && a.status !== 'coming-next');
+    const later = forSkill.filter((a) => a.status === 'coming-next');
+    const business = clientLabel(state.activeClient);
+    const names = (list) => list.map((a) => escapeHtml(a.name)).join(', ');
+    const parts = [];
+    if (using.length) {
+      appsEl.innerHTML = `<span class="app-skills-label">Uses your apps</span>${using.map((a) => `<span class="app-skill">${escapeHtml(a.name)} · ${escapeHtml(accessLabel(a.skills[skill.skillName]))}</span>`).join('')}`;
+      appsEl.hidden = false;
+    }
+    if (canUse.length) parts.push(`Can also read ${names(canUse)}: switch ${canUse.length > 1 ? 'them' : 'it'} on for ${escapeHtml(business)} in <a href="#/apps">Apps</a>.`);
+    if (later.length) parts.push(`Coming later: ${names(later)}.`);
+    if (!forSkill.length) parts.push('No app needed: it works from what you type.');
+    else if (!using.length) parts.push('Works from what you type until then.');
+    if (parts.length) {
+      statusEl.innerHTML = parts.join(' ');
+      statusEl.hidden = false;
+    }
   }).catch(() => {});
 
   document.getElementById('skill-overlay').classList.add('open');

@@ -1,5 +1,7 @@
 ---
 name: lead-magnet-builds
+summary: Makes a short free guide or checklist customers get for their WhatsApp number or email, plus the message that sends it.
+example: A short weekend-visit guide for families coming to our cafe: opening hours Sat-Sun 8am-3pm, high chairs available, groups of 8+ WhatsApp ahead.
 description: Builds a short, genuinely useful freebie for a Malaysian SME — a checklist, guide, price list, care card, or planner — that customers get in exchange for their WhatsApp number or email, plus the message that delivers it and one follow-up. Use to collect interested customers' contacts, not for a full course or product.
 tier: fully-autonomous
 stage: orchestrate

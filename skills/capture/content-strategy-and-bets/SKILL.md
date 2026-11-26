@@ -1,5 +1,7 @@
 ---
 name: content-strategy-and-bets
+summary: Plans a month of posts that fits the time you actually have, around Malaysian festive and seasonal moments.
+example: Plan December 2026 for us. I have about 2 hours a week. We close 25 Dec and launch a Christmas brunch set on 1 Dec.
 description: Drafts a month's content plan for a Malaysian SME — 3–5 content "bets" plus a simple week-by-week plan that fits the owner's time, built around Malaysian festive and seasonal moments. Use for monthly planning, not a single post.
 tier: human-led
 stage: capture

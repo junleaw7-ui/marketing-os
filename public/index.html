@@ -50,13 +50,18 @@
       <span class="domain-badge" id="panel-domain-badge"></span>
       <h2 id="panel-skill-name"></h2>
       <p class="panel-when" id="panel-when"></p>
-      <div class="panel-ladder" id="panel-ladder" hidden></div>
       <div class="panel-apps" id="panel-apps" hidden></div>
+      <div class="panel-apps-status" id="panel-apps-status" hidden></div>
+      <div class="panel-ladder" id="panel-ladder" hidden></div>
     </div>
     <label class="brief-label">
       What do you need?
       <textarea class="brief-input" id="panel-brief" rows="4" placeholder="Describe what you need in a sentence or two..."></textarea>
     </label>
+    <div class="panel-example" id="panel-example" hidden>
+      <div class="panel-example-text"><span class="panel-example-label">Example:</span> <span id="panel-example-text"></span></div>
+      <button type="button" class="panel-example-use" id="panel-example-use">Use this example</button>
+    </div>
     <button type="button" class="reference-toggle" id="reference-toggle">+ Reference a prior draft</button>
     <div class="reference-picker" id="reference-picker" hidden>
       <div class="ref-head">

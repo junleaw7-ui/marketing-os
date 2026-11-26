@@ -1,5 +1,7 @@
 ---
 name: thumbnail-and-cover-design
+summary: Writes a design brief for a cover image (Reels/TikTok cover, carousel cover or Shopee main photo) you can make in Canva.
+example: Shopee main product photo for our Mother's Day carnation bouquet. No text on the image.
 description: Writes a design brief a Malaysian SME owner can make in Canva or with a phone for a cover image — a Reels/TikTok cover, carousel cover, YouTube thumbnail, or Shopee/Lazada main product photo — with the right size, short overlay text, and composition that survives cropping. Use for the one image that earns the tap, not full image generation.
 tier: human-assisted
 stage: generate

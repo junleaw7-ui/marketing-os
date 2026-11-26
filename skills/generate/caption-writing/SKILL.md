@@ -1,5 +1,7 @@
 ---
 name: caption-writing
+summary: Writes a ready-to-post caption for Instagram, Facebook, TikTok or LinkedIn, in English, BM or a mix.
+example: Instagram caption for our new kaya toast set, RM9.90, weekdays from 1 Dec. Friendly, a bit of BM is fine. Ask people to walk in.
 description: Writes a platform-native social caption for a Malaysian SME, in English, BM, or a natural mix, from a chosen hook or topic. Use for a standalone post caption, distinct from a full video script.
 tier: fully-autonomous
 stage: generate
@@ -75,6 +77,19 @@ If the platform or topic is missing, ask for it instead of guessing.
 9. Hashtags: 3–8 for Instagram, 0–3 for Facebook and TikTok, 0–3 for
    LinkedIn. Mix one or two local tags (e.g. a town such as #PetalingJaya,
    or #MalaysianSME) with topic tags. Don't stuff.
+
+## Connected apps
+
+If the prompt lists connected apps, use them to ground the caption, not to
+replace the brief:
+- Meta (Facebook and Instagram): read the owner's recent posts first, so
+  the caption doesn't repeat an angle or opening line they used lately,
+  and note which recent posts got the most comments or shares.
+- Google Sheets or Sample data: if the brief mentions a planned post or a
+  date, read the content calendar and use that row's idea and notes.
+Facts in the caption (prices, dates, hours, what's included) still come
+only from the brief, never from app data. Say in one line what you
+checked. This skill only reads; it never saves anything to an app.
 
 ## Output format
 

@@ -1,5 +1,7 @@
 ---
 name: performance-mining
+summary: Looks at your numbers (likes, WhatsApp enquiries, sales) and tells you what is working, with the maths shown.
+example: October: Raya promo post got 40 WhatsApp messages, the kopi Reel got 2,300 views and 11 messages, normal photo posts got about 5 each. What worked?
 description: Finds patterns in the real numbers a Malaysian SME owner provides (Meta Business Suite, TikTok, Shopee/Lazada, WhatsApp enquiries, walk-ins), showing every calculation and marking weak evidence as anecdotal, then points to what to try next. Use when the owner has numbers to look at, not for drafting content.
 tier: fully-autonomous
 stage: capture

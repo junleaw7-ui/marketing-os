@@ -1,5 +1,7 @@
 ---
 name: video-production
+summary: Turns a video script into a phone shoot plan: each shot, how to frame it, and simple editing steps.
+example: Shoot plan for my 12-second bouquet price-reveal Reel. One phone on a tripod, me plus one helper, at the shop at noon. [attach the script]
 description: Turns a finished short-video script into a phone shoot plan for a Malaysian SME — numbered shots with framing, what's in frame, length, and sound, plus a shoot-day checklist and simple editing steps (vertical 9:16, captions). Use after script-writing, before filming.
 tier: fully-autonomous
 stage: generate

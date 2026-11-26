@@ -1,5 +1,7 @@
 ---
 name: image-generation
+summary: Writes a photo plan and an AI image prompt for a post image, at the right size for the platform.
+example: Instagram Story telling customers we're closed on 25 Dec and open again on 26 Dec. Christmas feel.
 description: Writes a brief for a Malaysian SME's post image — a phone-photo shot plan for the real product, plus an AI image prompt for backgrounds, festive scenes, or illustrations only — at the right platform size, with text added afterwards in Canva. Use when a static image is needed, not for video or carousel slides.
 tier: human-assisted
 stage: generate

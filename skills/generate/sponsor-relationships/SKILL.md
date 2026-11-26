@@ -1,5 +1,7 @@
 ---
 name: sponsor-relationships
+summary: Drafts messages to partner shops and small influencers (KOLs) for cross-promotions, invites and thank-yous.
+example: WhatsApp to Sweet Crumbs bakery next door: swap Mother's Day flyers at each other's counter.
 description: Drafts messages for a Malaysian SME's local partnerships — cross-promotions with nearby businesses, invitations to micro-influencers (KOLs), and check-ins or thank-yous — plus a short KOL brief with disclosure. The owner decides who to approach and on what terms. Use for partner and KOL communication, not customer marketing.
 tier: human-led
 stage: generate

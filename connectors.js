@@ -117,6 +117,13 @@ function createConnectors(root) {
     const disallowed = [];
     const lines = [];
     for (const { id, entry, canDraft } of apps) {
+      // An app can be one of Claude's own read-only tools (e.g. WebSearch)
+      // instead of an MCP server: allow just those tools, by exact name.
+      if (entry.builtinTools) {
+        entry.builtinTools.forEach((t) => allowed.push(t));
+        lines.push(`- ${entry.name} (read only): tools ${entry.builtinTools.join(', ')}`);
+        continue;
+      }
       mcpServers[id] = entry.mcp;
       const read = entry.readTools || [];
       const draft = entry.draftTools || [];
@@ -152,7 +159,7 @@ function createConnectors(root) {
 
     return {
       ids: apps.map((a) => a.id),
-      names: Object.fromEntries(apps.flatMap((a) => [[a.id, a.entry.name], [`${a.id}-drafts`, a.entry.name]])),
+      names: Object.fromEntries(apps.flatMap((a) => [[a.id, a.entry.name], [`${a.id}-drafts`, a.entry.name], ...(a.entry.builtinTools || []).map((t) => [`builtin:${t}`, a.entry.name])])),
       args: [
         '--mcp-config', JSON.stringify({ mcpServers }),
         '--strict-mcp-config',
@@ -181,7 +188,9 @@ function createConnectors(root) {
         liveTools = (msg.tools || []).filter((t) => t.startsWith('mcp__'));
       } else if (msg.type === 'assistant') {
         for (const block of (msg.message && msg.message.content) || []) {
-          const m = block.type === 'tool_use' && /^mcp__([^_].*?)__(.+)$/.exec(block.name);
+          let m = block.type === 'tool_use' && /^mcp__([^_].*?)__(.+)$/.exec(block.name);
+          // Built-in tools that an app switched on (e.g. Web search).
+          if (!m && block.type === 'tool_use' && names[`builtin:${block.name}`]) m = [null, `builtin:${block.name}`, block.name];
           if (m) {
             const call = { app: names[m[1]] || m[1], tool: m[2], ok: true };
             pending[block.id] = call;

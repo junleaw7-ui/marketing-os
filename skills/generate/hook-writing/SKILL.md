@@ -1,5 +1,7 @@
 ---
 name: hook-writing
+summary: Gives you five strong opening lines for a post, video or ad, ranked, so you can pick the angle first.
+example: Hooks for a TikTok about our Mother's Day bouquets, from RM89, order on WhatsApp before 7 May.
 description: Writes and ranks five opening lines for a Malaysian SME's post, video, or ad, from four hook families, informed by performance-mining patterns where available. Use before a caption, script, or carousel, to pick the angle first.
 tier: fully-autonomous
 stage: generate
@@ -56,6 +58,17 @@ If the topic or platform is missing, ask for it instead of guessing.
 7. Avoid AI-sounding lines: no "it's not X, it's Y" (in BM: no "bukan X,
    tapi Y"), no "Here's the thing", no stock openers ("In today's world").
 8. Rank the five and give a one-line reason for the top pick.
+
+## Connected apps
+
+If the prompt lists Meta (Facebook and Instagram) or Sample data as a
+connected app, read the owner's recent posts and their likes, comments
+and shares before writing. Use them to rank the hooks (which family of
+opening line has worked for this owner) and to avoid repeating recent
+openings. Cite the posts you used, e.g. "your 12 Nov Reel, 40 comments".
+If there are fewer than 3 posts with numbers, say the ranking is a
+judgement, not a pattern. Facts in the hooks still come only from the
+brief. This skill only reads; it never saves anything to an app.
 
 ## Output format
 

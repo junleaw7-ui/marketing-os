@@ -1,5 +1,7 @@
 ---
 name: script-writing
+summary: Writes a short video script you can film on your phone: what to show, what to say, and the on-screen text.
+example: 30-second Reel showing how we make our kaya toast. Hook: 'Our kaya takes 3 hours. Worth it.' Hands only with a voiceover.
 description: Writes a short video script (TikTok, Reels, Shorts) for a Malaysian SME from a chosen hook, as timed beats an owner can film on a phone — what to show, what to say, and the on-screen text. Use after hook-writing, when a full script is needed.
 tier: fully-autonomous
 stage: generate
@@ -59,6 +61,15 @@ If the topic or hook is missing, ask for it instead of guessing.
 8. Never invent prices, results, reviews, or claims. Never imply a track
    record for something new. Avoid AI-sounding lines (no "it's not X,
    it's Y", in BM no "bukan X, tapi Y").
+
+## Connected apps
+
+If the prompt lists Meta (Facebook and Instagram) as a connected app,
+read the owner's recent Reels and videos and their numbers before
+writing, and keep the length and on-camera style close to what has
+worked for them. Cite what you used. Prices, dates and offer details
+still come only from the brief. This skill only reads; it never saves
+anything to an app.
 
 ## Output format
 

@@ -1,5 +1,7 @@
 ---
 name: newsletter-and-broadcast
+summary: Writes a WhatsApp broadcast or email newsletter about your real news: a promo, a festive greeting, a reminder or a monthly round-up.
+example: WhatsApp broadcast: new Christmas brunch set, RM25, walk in from 1 Dec, weekends only.
 description: Drafts a WhatsApp broadcast (promo, festive greeting, reminder, or monthly round-up) or an email newsletter for a Malaysian SME, using only real updates. WhatsApp first; email for longer round-ups.
 tier: fully-autonomous
 stage: orchestrate
@@ -85,6 +87,17 @@ instead of guessing.
    brief describes as new. Don't add terms or promises the brief didn't
    state, such as "free delivery", "limited slots", "while stocks last",
    "no obligation", or "no pitch".
+
+## Connected apps
+
+If the prompt lists Google Sheets or Sample data as a connected app, read
+the content calendar for the period in the brief and use the rows marked
+as offers, events or closures as the updates to announce, citing the
+sheet and row date. Never read customer names, phone numbers or emails
+into the message. Anything not in the brief or the calendar is not
+announced. If the calendar and the brief disagree, follow the brief and
+flag the difference. This skill only reads; it never saves anything to
+an app.
 
 ## Output format
 

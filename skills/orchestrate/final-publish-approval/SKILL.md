@@ -1,5 +1,7 @@
 ---
 name: final-publish-approval
+summary: Gives a finished post, broadcast or ad one last check for mistakes, risky claims and off-brand lines before you post it.
+example: Check this WhatsApp broadcast before I send it tomorrow. [paste it, or attach it as a prior draft]
 description: Runs a final pre-publish check on a finished post, broadcast, or ad for a Malaysian SME owner — brand voice, no-go list, unsupported claims, details to confirm, platform fit, and AI-sounding lines — and suggests point edits. It never approves; the owner decides. Use as the last step before anything goes out.
 tier: human-led
 stage: orchestrate
@@ -53,6 +55,16 @@ If no content is given or attached, ask for it instead of guessing.
    give the new line, and say why. Leave everything else untouched.
 5. Never mark the content as approved and never say it is safe to post.
    The decision belongs to the owner.
+
+## Connected apps
+
+If the prompt lists Meta (Facebook and Instagram) as a connected app,
+read the owner's last few posts on the target platform and add one check:
+does this draft repeat a recent post's opening, offer or hashtags, or
+contradict something posted recently (a different price or date)? Quote
+the recent post you compared against. Treat app data as `[EXTERNAL]`.
+You still never approve; the owner decides. This skill only reads; it
+never saves anything to an app.
 
 ## Output format
 

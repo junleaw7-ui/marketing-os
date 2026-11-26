@@ -82,6 +82,15 @@ function listTools(app, mcp) {
     if (draft.length && !Object.values(entry.skills || {}).some((a) => a.includes('draft'))) {
       fail(app, 'has draft tools but no skill is allowed to draft');
     }
+    // An app made of Claude's own tools: only known read-only tools allowed.
+    if (entry.builtinTools) {
+      const SAFE_BUILTIN = ['WebSearch'];
+      const bad = entry.builtinTools.filter((t) => !SAFE_BUILTIN.includes(t));
+      if (bad.length) fail(app, `built-in tools not on the read-only list: ${bad.join(', ')}`);
+      if (draft.length || entry.mcp || entry.draftMcp) fail(app, 'a built-in-tools app is read only and has no MCP server');
+      if (!bad.length) console.log(`${app}: uses Claude's built-in ${entry.builtinTools.join(', ')} (read only)`);
+      continue;
+    }
     if (!entry.mcp || !(entry.mcp.command || entry.mcp.url)) { fail(app, 'missing mcp.command or mcp.url'); continue; }
     if (entry.mcp.url && !/^https:\/\//.test(entry.mcp.url)) fail(app, 'a remote server must use https');
     entry.mcp.args = entry.mcp.args || [];

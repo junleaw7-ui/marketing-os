@@ -1,5 +1,7 @@
 ---
 name: landing-page-copy
+summary: Writes a simple mobile-friendly page for one offer: headline, what you get, how to order, and FAQs.
+example: Link-in-bio page for Mother's Day bouquets: from RM89, delivery to Subang and PJ for RM15, order on WhatsApp before 7 May.
 description: Writes a simple, mobile-first landing page for a Malaysian SME offer — headline, what you get, how to order, FAQ, and a WhatsApp or order button — with two headline options, a page title and description, and [NEED: ...] markers wherever proof or details are missing. Use for a dedicated page or shop description, not a social caption.
 tier: fully-autonomous
 stage: generate

@@ -1,5 +1,7 @@
 ---
 name: deck-production
+summary: Drafts a short pitch deck, slide by slide, for a client, mall, school or event organiser.
+example: Pitch to the event manager at a Subang mall for a booth at their Mother's Day weekend market. We sell bouquets from RM89.
 description: Drafts a slide-by-slide pitch deck for a Malaysian SME — to a corporate client, event organiser, mall, school, or partner — with a headline, three points, and speaker notes per slide, marking any missing proof as [NEED: ...] instead of inventing it. Use for a presentation, not a social carousel.
 tier: fully-autonomous
 stage: generate

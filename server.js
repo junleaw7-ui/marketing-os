@@ -187,13 +187,26 @@ function listClients() {
   });
 }
 
+// The SKILL.md text a run's prompt gets: without the dashboard-only
+// "summary:" and "example:" lines. The example brief has made-up facts
+// (prices, dates) that must never leak into a real draft.
+function skillForPrompt(skillPath) {
+  return fs.readFileSync(skillPath, 'utf8').replace(/^(summary|example):.*\r?\n/gm, '');
+}
+
 function parseSkillMd(content) {
   const frontmatterMatch = content.match(/^---\n([\s\S]*?)\n---/);
   let description = '';
   let tier = null;
   let buildsOn = null;
   let replaces = '';
+  let summary = '';
+  let example = '';
   if (frontmatterMatch) {
+    const summaryMatch = frontmatterMatch[1].match(/^summary:\s*(.+)$/m);
+    if (summaryMatch) summary = summaryMatch[1].trim();
+    const exampleMatch = frontmatterMatch[1].match(/^example:\s*(.+)$/m);
+    if (exampleMatch) example = exampleMatch[1].trim();
     const descMatch = frontmatterMatch[1].match(/description:\s*(.+)/);
     if (descMatch) description = descMatch[1].trim();
     const tierMatch = frontmatterMatch[1].match(/tier:\s*(.+)/);
@@ -207,7 +220,7 @@ function parseSkillMd(content) {
   const whenToUse = whenMatch ? whenMatch[1].trim().replace(/\s+/g, ' ') : '';
   const ladderMatch = content.match(/## Maturity ladder\n+([\s\S]*?)\n##/);
   const ladder = ladderMatch ? ladderMatch[1].trim() : '';
-  return { description, whenToUse, tier, buildsOn, replaces, ladder };
+  return { description, summary, example, whenToUse, tier, buildsOn, replaces, ladder };
 }
 
 function extractSection(content, heading) {
@@ -348,7 +361,7 @@ app.post('/run-skill', (req, res) => {
   const activeTodos = isClientRun
     ? 'None.'
     : fs.readFileSync(path.join(ROOT, 'memory', 'active-todos.md'), 'utf8');
-  const skillMd = fs.readFileSync(SKILL_INDEX[skillName].path, 'utf8');
+  const skillMd = skillForPrompt(SKILL_INDEX[skillName].path);
   const connectorRun = CONNECTORS.forRun(skillName, isClientRun ? clientName : '');
   const prompt = [
     `Use the "${skillName}" skill as defined below. Follow its process and`,
@@ -569,7 +582,7 @@ app.post('/onboard/draft', (req, res) => {
   const { answers, error } = cleanOnboardAnswers(req.body && req.body.answers);
   if (error) return res.status(400).json({ error });
 
-  const skillMd = fs.readFileSync(SKILL_INDEX['brand-voice-and-taste'].path, 'utf8');
+  const skillMd = skillForPrompt(SKILL_INDEX['brand-voice-and-taste'].path);
   const prompt = [
     `You are helping a Malaysian SME owner set up their business profile in a`,
     `marketing system. Use the "brand-voice-and-taste" skill below in`,
@@ -659,7 +672,7 @@ app.post('/profile/refine', (req, res) => {
     ? brandMd.trim().slice(0, MAX_BRAND_MD)
     : fs.readFileSync(paths.brandMdPath, 'utf8');
 
-  const skillMd = fs.readFileSync(SKILL_INDEX['brand-voice-and-taste'].path, 'utf8');
+  const skillMd = skillForPrompt(SKILL_INDEX['brand-voice-and-taste'].path);
   const prompt = [
     `You are helping a business owner refine their brand profile in a`,
     `marketing system. Use the "brand-voice-and-taste" skill below in`,
@@ -730,8 +743,8 @@ app.post('/clients', (req, res) => {
 app.get('/skills', (req, res) => {
   const skills = Object.entries(SKILL_INDEX).map(([skillName, { path: skillPath, domain }]) => {
     const content = fs.readFileSync(skillPath, 'utf8');
-    const { description, whenToUse, tier, buildsOn, replaces, ladder } = parseSkillMd(content);
-    return { skillName, domain, stage: domain, description, whenToUse, tier, buildsOn, replaces, ladder };
+    const { description, summary, example, whenToUse, tier, buildsOn, replaces, ladder } = parseSkillMd(content);
+    return { skillName, domain, stage: domain, description, summary, example, whenToUse, tier, buildsOn, replaces, ladder };
   });
   res.json(skills);
 });

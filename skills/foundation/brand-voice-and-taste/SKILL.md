@@ -1,5 +1,7 @@
 ---
 name: brand-voice-and-taste
+summary: Writes down how your business should sound, so every other skill writes like you.
+example: Make our captions sound less formal and more like how I talk to regulars. Mix in some BM, keep emojis to one per post.
 description: Drafts or refines a Malaysian SME's brand voice, tone, and creative taste as a BRAND.md, the foundation every other skill reads from. Use when setting up a new business or updating its voice, not for producing any single piece of content.
 tier: human-led
 stage: foundation
@@ -75,6 +77,17 @@ If a required input is missing, ask for it instead of guessing.
    includes "exclusive") rather than silently picking one.
 9. In **Refine existing** mode, read the current `BRAND.md` in full first
    and change only what the owner's examples justify.
+
+## Connected apps
+
+If the prompt lists Meta (Facebook and Instagram) as a connected app and
+you are refining an existing profile, you may read the owner's recent
+posts as examples of how they really write: their usual length, language
+mix, emoji use and sign-offs. Treat them as `[EXTERNAL]` evidence, quote
+the posts you used, and suggest changes only; the owner approves every
+change. Never copy customer comments or names into `BRAND.md`. When
+setting up a brand-new business, use only the owner's answers. This
+skill only reads; it never saves anything to an app.
 
 ## Output format
 

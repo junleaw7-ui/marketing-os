@@ -1,5 +1,7 @@
 ---
 name: audience-analysis
+summary: Turns what customers ask, say and review into simple customer profiles: who buys, why, and where to reach them.
+example: Most WhatsApp questions are about delivery to Subang and whether we do custom cards. Shopee reviews mention packaging a lot. Who are our main customers?
 description: Turns what a Malaysian SME owner actually sees from customers — WhatsApp questions, comments, Google or Shopee reviews, who walks in — into short customer profiles with their own words, what triggers a purchase, and where to reach them, each marked by how well the evidence supports it. Use for audience work, not for drafting content.
 tier: fully-autonomous
 stage: capture
