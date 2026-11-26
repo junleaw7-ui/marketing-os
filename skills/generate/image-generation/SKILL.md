@@ -59,7 +59,14 @@ If the topic or placement is missing, ask for it instead of guessing.
 
 If the prompt lists Canva as connected, you may search the owner's designs
 and brand kit so the image prompts match their colours and style; say what
-you looked at. This skill does not create Canva designs.
+you looked at. Create a new Canva design only when the brief asks for it
+(e.g. "set it up in Canva"): use create-design at the size in this brief,
+or create-design-from-brand-template when the brief names a template. Put
+in only the text overlay from this brief, leave the image area empty for
+the owner's photo or the AI image, and give the owner the design's edit
+link. Never generate the product itself, and never change, move, comment
+on, or export an existing design. The new design is a draft in the owner's
+Canva account; nothing is published.
 
 ## Output format
 

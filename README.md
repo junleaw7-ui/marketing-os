@@ -45,7 +45,9 @@ persistent Obsidian memory layer, and a non-technical web dashboard.
   can insert at the top or overwrite cells, so they are blocked), **Canva**
   (read, and new designs as drafts), and **Web search** (Claude's built-in
   WebSearch, read only, no key) for Competitor Analysis and Trend
-  Monitoring. Postiz, Brevo email and WhatsApp Business are listed as
+  Monitoring, and a **Web page reader** (the official mcp-server-fetch,
+  pinned, public pages only) for Competitor Analysis and Landing Page
+  Copy. Postiz, Brevo email and WhatsApp Business are listed as
   coming next. Each skill's box in the dashboard says which apps it uses,
   could use, or that it needs none. Run `npm run validate` after changing `connectors.json`:
   it starts each local app server and fails if any tool it offers isn't

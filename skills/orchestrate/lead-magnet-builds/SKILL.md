@@ -50,7 +50,23 @@ If the business or audience is missing, ask for it instead of guessing.
    often, so they know what they're agreeing to. Include a way to stop
    updates.
 7. Draft the delivery message (WhatsApp or email) and one follow-up a
-   few days later that offers a natural next step, not a hard sell.
+   few days later that offers a natural next step, not a hard sell. The
+   next step may only be something the brief or `BRAND.md` says the
+   business offers; never add a free service, review, discount, or call
+   that isn't stated. If nothing is stated, invite them to reply with
+   questions.
+
+## Connected apps
+
+If the prompt lists Canva as connected, you may search the owner's brand
+kit and templates so the freebie matches their look; say what you used.
+Create a new Canva design only when the brief asks for it (e.g. "make it
+in Canva"): use create-design, or create-design-from-brand-template when
+the brief names a template. Put in only the freebie text from this draft,
+keep every `[NEED: ...]` marker visible so the owner fills it in, and give
+the owner the design's edit link. Never change, move, comment on, or
+export an existing design. The new design is a draft in the owner's Canva
+account; nothing is published or sent to customers.
 
 ## Output format
 

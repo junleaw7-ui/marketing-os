@@ -239,10 +239,11 @@
       "request-outline-review"
     ],
     "skills": {
-      "image-generation": "read",
+      "image-generation": "read+draft",
       "thumbnail-and-cover-design": "read+draft",
       "carousel-production": "read+draft",
-      "deck-production": "read+draft"
+      "deck-production": "read+draft",
+      "lead-magnet-builds": "read+draft"
     },
     "setup": [
       "In a terminal in this project folder, run: claude mcp add --transport http canva https://mcp.canva.com/mcp",
@@ -273,6 +274,37 @@
       "Nothing to set up: it uses Claude's built-in web search. Switch it on below for each business that wants it."
     ],
     "credit": "Claude's built-in WebSearch tool. Results are public web pages, treated as [EXTERNAL] data."
+  },
+  "web-page": {
+    "name": "Web page reader",
+    "summary": "Lets skills read one public web page by its link (a competitor's menu or Shopee listing, your own current page) and quote it. Read only; no account or key needed.",
+    "status": "available",
+    "mcp": {
+      "command": "uvx",
+      "args": [
+        "--with",
+        "mcp==2.3.0",
+        "mcp-server-fetch==2026.11.4",
+        "--no-readability-js"
+      ]
+    },
+    "requiredCommands": [
+      "uvx"
+    ],
+    "readTools": [
+      "fetch"
+    ],
+    "draftTools": [],
+    "blockedTools": [],
+    "skills": {
+      "competitor-analysis": "read",
+      "landing-page-copy": "read"
+    },
+    "setup": [
+      "Nothing to set up beyond uv (already installed for Google Sheets). Switch it on below for each business that wants it.",
+      "It only reads public pages: local and private network addresses are refused, and sites that ask robots not to fetch are respected."
+    ],
+    "credit": "mcp-server-fetch, the reference fetch server from the Model Context Protocol project (MIT), pinned to 2026.11.4 with mcp 2.3.0. Readability.js is switched off so it never starts Node.js or downloads packages while running."
   },
   "postiz": {
     "name": "Postiz (scheduler)",

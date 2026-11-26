@@ -260,7 +260,12 @@ function dropNarration(output) {
   let i = 0;
   const NARRATION = /^(reading|let me|i'll|i will|i'm going to|now (reading|checking|drafting)|checking|looking at|pulling|fetching|first,? i)\b.{0,160}$/i;
   while (i < lines.length && (!lines[i].trim() || NARRATION.test(lines[i].trim()))) i++;
-  if (i === 0 || !lines.slice(0, i).some((l) => l.trim())) return output;
+  if (i === 0 || !lines.slice(0, i).some((l) => l.trim())) {
+    // A draft that simply opens with a "---" rule loses that rule too.
+    if (!/^-{3,}\s*$/.test(lines[i] || '')) return output;
+    i++;
+    while (i < lines.length && !lines[i].trim()) i++;
+  }
   while (i < lines.length && (!lines[i].trim() || /^-{3,}\s*$/.test(lines[i]))) i++;
   return lines.slice(i).join('\n');
 }
