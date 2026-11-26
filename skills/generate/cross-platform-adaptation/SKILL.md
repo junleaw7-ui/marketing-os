@@ -1,7 +1,7 @@
 ---
 name: cross-platform-adaptation
 summary: Turns one finished post into versions for other platforms, keeping every fact the same.
-example: Turn my Instagram caption about the RM15 buka puasa set into a WhatsApp broadcast and a TikTok caption. [paste caption, or attach it as a prior draft]
+example: Turn this Instagram caption into a WhatsApp broadcast and a TikTok caption: "Buka puasa sets are back from tonight! Murtabak, dates and sirap bandung, RM15 per set, from 6pm. Walk in or WhatsApp to reserve."
 description: Turns one finished piece of a Malaysian SME's content (a caption, script, carousel, or broadcast) into versions for other platforms — Instagram, Facebook, TikTok, WhatsApp, LinkedIn, Xiaohongshu — keeping every fact the same, and suggests spacing them over 1-2 weeks. Use after content exists, not for new content.
 tier: fully-autonomous
 stage: generate

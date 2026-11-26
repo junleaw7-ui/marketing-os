@@ -42,8 +42,12 @@ persistent Obsidian memory layer, and a non-technical web dashboard.
   only its read tools; drafts go through `connectors/sheets-draft-gateway/`,
   which can only append one row, marked "Draft - owner to review", to a
   sheet inside the owner's shared folder (the vendor's own add/update tools
-  can insert at the top or overwrite cells, so they are blocked). Canva and
-  Postiz are next. Run `npm run validate` after changing `connectors.json`:
+  can insert at the top or overwrite cells, so they are blocked), **Canva**
+  (read, and new designs as drafts), and **Web search** (Claude's built-in
+  WebSearch, read only, no key) for Competitor Analysis and Trend
+  Monitoring. Postiz, Brevo email and WhatsApp Business are listed as
+  coming next. Each skill's box in the dashboard says which apps it uses,
+  could use, or that it needs none. Run `npm run validate` after changing `connectors.json`:
   it starts each local app server and fails if any tool it offers isn't
   classified as read, draft, or blocked, if a draft gateway offers anything
   beyond its draft tools, or if a server version isn't pinned

@@ -1,7 +1,7 @@
 ---
 name: publishing
 summary: Gives you a checklist and a good time to post a finished piece, and shows how to schedule it yourself.
-example: Ready to post this WhatsApp broadcast about tonight's buka puasa sets (from 6pm, RM15). When should I send it? [attach the final draft]
+example: When should I send this WhatsApp broadcast? "Buka puasa sets from 6pm tonight, RM15. Murtabak, dates and sirap bandung. Walk in!" The sets start today.
 description: Prepares a Malaysian SME owner to publish a finished post, broadcast, or listing — a per-platform checklist, a posting slot based only on their own history, and how to schedule it in the platform's own tools. The owner always presses publish. Use after content is final, not for drafting.
 tier: human-assisted
 stage: generate

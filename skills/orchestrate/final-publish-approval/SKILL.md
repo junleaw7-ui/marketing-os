@@ -1,7 +1,7 @@
 ---
 name: final-publish-approval
 summary: Gives a finished post, broadcast or ad one last check for mistakes, risky claims and off-brand lines before you post it.
-example: Check this WhatsApp broadcast before I send it tomorrow. [paste it, or attach it as a prior draft]
+example: Check this WhatsApp broadcast before I send it tomorrow: "Hi all! Our Christmas brunch set is here, RM25, the most popular brunch in PJ! Limited slots, book now before it sells out!" The brief was: RM25, walk in, weekends from 1 Dec.
 description: Runs a final pre-publish check on a finished post, broadcast, or ad for a Malaysian SME owner — brand voice, no-go list, unsupported claims, details to confirm, platform fit, and AI-sounding lines — and suggests point edits. It never approves; the owner decides. Use as the last step before anything goes out.
 tier: human-led
 stage: orchestrate

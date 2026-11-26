@@ -250,6 +250,21 @@ function appendMemory(memoryPath, skillName, status, outputFilename, appsUsed, b
 // characters exactly is slow and unreliable for the model, so the count is
 // filled in here instead: "(max 40)" becomes "(22/40)", or a visible flag
 // when the line is over the platform limit.
+// When a skill calls an app, the model sometimes writes a line about what
+// it is about to do ("Reading the sample data tables now.") before the
+// tool call, and that line ends up at the top of the draft. Drop such
+// opening lines (and a "---" right after them). Lines that report what was
+// checked ("Checked the content calendar: ...") are kept.
+function dropNarration(output) {
+  const lines = String(output || '').split('\n');
+  let i = 0;
+  const NARRATION = /^(reading|let me|i'll|i will|i'm going to|now (reading|checking|drafting)|checking|looking at|pulling|fetching|first,? i)\b.{0,160}$/i;
+  while (i < lines.length && (!lines[i].trim() || NARRATION.test(lines[i].trim()))) i++;
+  if (i === 0 || !lines.slice(0, i).some((l) => l.trim())) return output;
+  while (i < lines.length && (!lines[i].trim() || /^-{3,}\s*$/.test(lines[i]))) i++;
+  return lines.slice(i).join('\n');
+}
+
 function applyCharCounts(output) {
   return output.replace(/^(.*?)\(max (\d+)\):[ \t]*(.+)$/gm, (line, label, maxStr, text) => {
     const max = Number(maxStr);
@@ -420,7 +435,7 @@ app.post('/run-skill', (req, res) => {
       apps: appsUsed,
       brief,
     });
-    const output = applyCharCounts(stdout);
+    const output = applyCharCounts(dropNarration(stdout));
     fs.writeFileSync(outputPath, frontmatter + output);
 
     logLine('invocations.log', `${new Date().toISOString()} ${skillName} SUCCESS`);
