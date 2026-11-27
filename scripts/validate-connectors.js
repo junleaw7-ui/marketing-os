@@ -82,8 +82,13 @@ function listTools(app, mcp) {
     if (propose.length && !Object.values(entry.skills || {}).some((a) => a.includes('propose'))) fail(app, 'has approval tools but no skill may propose');
     const dupes = all.filter((t, i) => all.indexOf(t) !== i);
     if (dupes.length) fail(app, `tools listed more than once: ${[...new Set(dupes)].join(', ')}`);
+    // reviewedReadTools: read tools whose name sounds like a write, checked by
+    // hand (e.g. pendpost's publish_preview only returns a preview). Each
+    // needs a reason in reviewedReadToolsNote.
+    const reviewed = entry.reviewedReadTools || [];
+    if (reviewed.length && !entry.reviewedReadToolsNote) fail(app, 'reviewedReadTools needs a reviewedReadToolsNote saying why');
     for (const t of read) {
-      if (WRITE_WORDS.test(t)) fail(app, `read tool "${t}" looks like it changes something; move it to draftTools or blockedTools`);
+      if (WRITE_WORDS.test(t) && !reviewed.includes(t)) fail(app, `read tool "${t}" looks like it changes something; move it to draftTools or blockedTools`);
     }
     if (draft.length && !Object.values(entry.skills || {}).some((a) => a.includes('draft'))) {
       fail(app, 'has draft tools but no skill is allowed to draft');
@@ -98,13 +103,15 @@ function listTools(app, mcp) {
       continue;
     }
     if (!entry.mcp || !(entry.mcp.command || entry.mcp.url)) { fail(app, 'missing mcp.command or mcp.url'); continue; }
-    if (entry.mcp.url && !/^https:\/\//.test(entry.mcp.url)) fail(app, 'a remote server must use https');
+    if (entry.mcp.url && !/^https:\/\//.test(entry.mcp.url) && !/^http:\/\/127\.0\.0\.1:\d+\//.test(entry.mcp.url)) fail(app, 'a server must use https, or run locally on 127.0.0.1');
     entry.mcp.args = entry.mcp.args || [];
 
     // With a separate draft server, the main server must offer no draft
     // tools, and the draft server must offer exactly the draft tools.
-    const mainTools = entry.draftMcp ? [...read, ...propose, ...blocked] : all;
-    const mainExpected = entry.draftMcp ? [...read, ...propose] : [...read, ...draft, ...propose];
+    // Tools on separate gateways (draftMcp, proposeMcp) are not on the main server.
+    const onMain = (list, gateway) => (gateway ? [] : list);
+    const mainTools = [...read, ...onMain(draft, entry.draftMcp), ...onMain(propose, entry.proposeMcp), ...blocked];
+    const mainExpected = [...read, ...onMain(draft, entry.draftMcp), ...onMain(propose, entry.proposeMcp)];
 
     // If the main server is told which tools to register, that list must be
     // exactly the read tools (plus draft tools when they live on it).
@@ -126,6 +133,14 @@ function listTools(app, mcp) {
       if (!unclassified.length && !missing.length) console.log(`${app}: server offers ${offered.length} tools, all classified`);
     } else {
       console.log(`${app}: external server, catalogue checked (tool list checked at connection test)`);
+    }
+
+    if (entry.proposeMcp) {
+      if (entry.proposeMcp.command !== 'node') { fail(app, 'proposeMcp must be a local node gateway'); continue; }
+      const offered = await listTools(`${app}-approvals`, entry.proposeMcp);
+      if (!offered) { fail(app, 'approvals gateway did not answer tools/list within 10s'); continue; }
+      if ([...offered].sort().join(',') !== [...propose].sort().join(',')) fail(app, `approvals gateway must offer exactly the approval tools (${propose.join(', ')}); it offers ${offered.join(', ')}`);
+      else console.log(`${app}: approvals gateway offers only ${offered.join(', ')}`);
     }
 
     if (entry.draftMcp) {

@@ -1132,3 +1132,44 @@ fs.mkdirSync(OUTPUT_DIR, { recursive: true });
 app.listen(PORT, HOST, () => {
   console.log(`Pixel & Co. dashboard server running at http://${HOST}:${PORT}`);
 });
+
+/* ---------- pendpost (local scheduler), started only when switched on ---------- */
+// PENDPOST_ENABLED=1 in .env starts the pinned pendpost in connectors/pendpost
+// on 127.0.0.1:8090 with its cloud features pointed at a dead local address.
+// PENDPOST_MODE=mock simulates every platform (pendpost requires a temp
+// workspace for that, so mock data never mixes with real posts). Real Meta
+// publishing uses its own token, PENDPOST_META_PAGE_TOKEN, never the
+// read-only token the Meta gateway uses.
+function startPendpost() {
+  if (process.env.PENDPOST_ENABLED !== '1') return;
+  const bin = path.join(ROOT, 'connectors', 'pendpost', 'node_modules', 'pendpost', 'bin', 'pendpost.mjs');
+  if (!fs.existsSync(bin)) {
+    console.log('pendpost: not installed (run npm install in connectors/pendpost).');
+    return;
+  }
+  fetch('http://127.0.0.1:8090/api/health', { signal: AbortSignal.timeout(1500) })
+    .then(() => console.log('pendpost: already running on 127.0.0.1:8090.'))
+    .catch(() => {
+      const mock = process.env.PENDPOST_MODE === 'mock';
+      const workspace = mock
+        ? path.join(require('os').tmpdir(), 'marketing-os-pendpost-mock')
+        : path.join(ROOT, 'connectors', 'pendpost', 'workspace');
+      fs.mkdirSync(workspace, { recursive: true });
+      const env = {
+        PATH: process.env.PATH, SYSTEMROOT: process.env.SYSTEMROOT, TEMP: process.env.TEMP, TMP: process.env.TMP,
+        HOME: process.env.HOME, USERPROFILE: process.env.USERPROFILE, APPDATA: process.env.APPDATA,
+        PENDPOST_ROOT: workspace, PENDPOST_PORT: '8090', PENDPOST_HOST: '127.0.0.1',
+        PENDPOST_CLOUD_BASE: 'http://127.0.0.1:9',
+        ...(mock ? { PENDPOST_MODE: 'mock' } : {}),
+        ...(process.env.PENDPOST_META_PAGE_TOKEN ? { META_PAGE_TOKEN: process.env.PENDPOST_META_PAGE_TOKEN, META_PAGE_ID: process.env.META_PAGE_ID || '' } : {}),
+      };
+      const out = fs.openSync(path.join(ROOT, 'logs', 'pendpost.log'), 'a');
+      const child = require('child_process').spawn(process.execPath, [bin], { env, stdio: ['ignore', out, out] });
+      console.log(`pendpost: started on http://127.0.0.1:8090 (${mock ? 'mock mode, nothing goes live' : 'live mode'}).`);
+      const stop = () => { try { child.kill(); } catch (err) { /* already gone */ } };
+      process.on('exit', stop);
+      process.on('SIGINT', () => { stop(); process.exit(0); });
+      process.on('SIGTERM', () => { stop(); process.exit(0); });
+    });
+}
+startPendpost();

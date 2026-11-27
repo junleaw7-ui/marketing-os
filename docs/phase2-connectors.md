@@ -114,22 +114,41 @@ Status: **built, waiting for test.**
 
 ## 3. pendpost (replaces Postiz): drafts, and scheduling only after approval
 
-Status: **reviewed, next to build.** Postiz needs Docker or a server;
-pendpost runs on plain Node, which this PC already has.
+Status: **built; tested in mock mode on 27 Nov 2026 (owner approval step
+pending).** Postiz needs Docker or a server; pendpost runs on plain Node,
+which this PC already has.
+
+Mock test so far: Publishing (Sunrise Cafe), asked to schedule a Telegram
+post, called plan_list → campaign_create → plan_create_post →
+platform_validate → propose_schedule_post, and said it was waiting for
+approval. The preview showed platform, Malaysia time, photo status,
+pendpost's readiness and the exact caption. In pendpost itself, the
+agent's own approve_post call was refused ("cannot approve it (no
+self-approval)"), and an owner approval was published by the mock
+scheduler at its time. A second proposal had its caption changed after
+proposing, to check that the executor refuses it.
+
+Limitation: pendpost's local MCP endpoint (127.0.0.1:8090/mcp) has no
+password, so any program on this computer could call approve_post as
+"owner". Skills can't: approve_post is not among the 8 tools they get,
+and they have no shell or network tools. Keep this computer's accounts
+to people you trust.
 
 - **Server:** `pendpost` from npm, MIT, zero dependencies, Node 22+, binds
   127.0.0.1 only. Pin: the newest release at least two weeks old at
-  install time (2.14.0 was published 18 Nov 2026), checked again before
-  install. Run with its cloud address pointed at a dead local address so
+  install time: 2.13.1 (12 Nov 2026), installed with `--ignore-scripts`;
+  one package, no dependencies, integrity recorded in
+  `connectors/pendpost/package-lock.json`. Run with its cloud address pointed at a dead local address so
   it never contacts pendpost's servers; its install ping is already off by
   default.
 - **Why:** closest open-source match to this plan (draft → approved →
   scheduled, a human approval queue, activity log, kill switch,
   Instagram/Facebook publishing, a mock driver for testing).
 - **Allowed for skills (read and draft):** `plan_list`, `plan_get`,
-  `publish_preview`, `platform_validate`, `brand_lint`, `account_status`,
+  `publish_preview`, `platform_validate`, `brand_lint`, `campaign_create`,
   `plan_create_post`, `plan_update_post`. In pendpost a new post is always
-  a draft.
+  a draft. (`account_status` is blocked: it shows the end of the Meta
+  token.)
 - **Approval-gated:** scheduling a post. The skill calls our
   `propose_schedule_post` (campaign, post id, time). The preview shows the
   final caption per platform from `publish_preview`, the platforms and

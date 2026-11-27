@@ -24,3 +24,8 @@ clients/*
 actions/
 connectors/sample-data/data/demo-outbox.txt
 logs/actions.log
+
+# pendpost: installed package and its local data
+connectors/pendpost/node_modules/
+connectors/pendpost/workspace/
+logs/pendpost.log

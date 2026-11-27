@@ -57,6 +57,28 @@ instead of guessing.
 8. Avoid AI-sounding lines (no "it's not X, it's Y", in BM no "bukan X,
    tapi Y").
 
+## Connected apps
+
+If the prompt lists pendpost as a connected app and the brief asks to
+schedule or post this content (e.g. "schedule it", "post it on Friday"):
+1. Use the final text exactly as drafted above; never add claims, prices
+   or details to it.
+2. Create a campaign if needed (campaign_create, id like
+   `<business>-<yyyy-mm>`), then one post per platform version with plan_create_post (post ids like
+   `<topic>-<platform>`): actor
+   "agent", platforms from the brief, the caption, and scheduledAt (ISO
+   time) from the brief or your suggested slot. Facebook and Instagram
+   posts need a photo or video, which the owner attaches in pendpost; say
+   so if none was given.
+3. Run platform_validate and fix only length or format problems it
+   reports.
+4. Call propose_schedule_post once per post (at most one per platform). It does not publish: the owner
+   approves it on the Approvals page, and pendpost posts it at that time.
+5. Say in one line that it is waiting for the owner's approval. In the
+   rest of the output call it "waiting for your approval", never
+   "approved", "scheduled" or "live". Never call any other pendpost tool.
+If the brief doesn't ask to schedule or post, don't touch pendpost.
+
 ## Output format
 
 ```
