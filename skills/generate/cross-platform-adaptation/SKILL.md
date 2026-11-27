@@ -22,6 +22,9 @@ it reworked for other platforms, so each version suits where it's posted.
 - The original platform
 - Target platforms: Instagram / Facebook / TikTok / WhatsApp broadcast or
   Status / LinkedIn / Xiaohongshu (XHS)
+  (when pendpost is connected, any platform the owner has connected in
+  pendpost, such as Telegram or X, also works; treat it like a short
+  Facebook text post)
 - Optional: language per platform (e.g. English on LinkedIn, mixed on
   TikTok, Chinese on XHS). If not given, follow the active `BRAND.md`.
 

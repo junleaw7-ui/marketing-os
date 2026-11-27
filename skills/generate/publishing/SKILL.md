@@ -22,6 +22,9 @@ anything; `settings.json` denies that, and the owner always does it.
 
 - The final content and where it's going: Instagram / Facebook / TikTok /
   WhatsApp broadcast / LinkedIn / Shopee or Lazada listing
+  (when pendpost is connected, any platform the owner has connected in
+  pendpost, such as Telegram or X, also works; treat it like a short
+  Facebook text post)
 - Optional: when the owner usually posts, and any times that have worked
   (from their own numbers or performance-mining)
 - Optional: deadlines (e.g. an offer that starts Monday)
