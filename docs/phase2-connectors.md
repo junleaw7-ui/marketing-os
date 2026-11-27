@@ -114,8 +114,8 @@ Status: **built, waiting for test.**
 
 ## 3. pendpost (replaces Postiz): drafts, and scheduling only after approval
 
-Status: **built; tested in mock mode on 27 Nov 2026 (owner approval step
-pending).** Postiz needs Docker or a server; pendpost runs on plain Node,
+Status: **built and tested in mock mode, 27 Nov 2026.** Live posting waits
+for Meta publish permissions. Postiz needs Docker or a server; pendpost runs on plain Node,
 which this PC already has.
 
 Mock test so far: Publishing (Sunrise Cafe), asked to schedule a Telegram
@@ -126,7 +126,12 @@ pendpost's readiness and the exact caption. In pendpost itself, the
 agent's own approve_post call was refused ("cannot approve it (no
 self-approval)"), and an owner approval was published by the mock
 scheduler at its time. A second proposal had its caption changed after
-proposing, to check that the executor refuses it.
+proposing; the owner's approval of it was refused ("The post changed after
+it was sent for approval") and it stayed a draft. The other was approved
+by the owner and is approved in pendpost. A post for a platform not
+connected in pendpost (LinkedIn) is now refused before it reaches the
+owner. Bug found and fixed: publish_preview returns every post in a
+campaign, so the gateway now picks the post by id.
 
 Limitation: pendpost's local MCP endpoint (127.0.0.1:8090/mcp) has no
 password, so any program on this computer could call approve_post as

@@ -41,9 +41,19 @@ async function propose(args) {
   if (!snap.scheduledAt) throw new Error('Set scheduledAt on the post (plan_update_post) before asking for approval.');
   if (Date.parse(snap.scheduledAt) < Date.now() - 60 * 1000) throw new Error('scheduledAt is in the past. Pick a future time first.');
   const preview = await pendpostCall('publish_preview', { campaign, postId });
-  const lanes = ((preview.posts || [])[0] || {}).platforms || [];
+  // publish_preview returns every post in the campaign: use only this one.
+  const mine = (preview.posts || []).find((x) => x.postId === postId && x.campaign === campaign);
+  if (!mine) throw new Error(`pendpost gave no readiness check for "${postId}". Try again.`);
+  const lanes = mine.platforms || [];
   const mock = lanes.some((l) => l.mode === 'mock');
   const blockers = lanes.flatMap((l) => (l.blockers || []).filter((b) => !/approval is/.test(b)).map((b) => `${l.platform}: ${b}`));
+  // Don't ask the owner to approve a post that can't go out: a platform
+  // that isn't connected in pendpost blocks the proposal. (A missing photo
+  // doesn't: the owner can attach it in pendpost before approving.)
+  const notConnected = blockers.filter((b) => /not set up|not connected|not configured|credentials not configured|nicht eingerichtet|nicht verbunden/i.test(b));
+  if (notConnected.length) {
+    throw new Error(`Not sent for approval: ${notConnected.join('; ')}. Connect that platform in pendpost (${PENDPOST_URL}, Setup) or remove it from the post.`);
+  }
   const media = snap.media.length ? snap.media.join(', ') : 'none attached';
   const needsMedia = snap.platforms.some((p) => ['facebook', 'instagram'].includes(p)) && !snap.media.length;
   const text = [

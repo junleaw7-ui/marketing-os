@@ -12,7 +12,8 @@ const ACTIONS = {
     if (now.captionHash !== p.captionHash) throw new Error('The post changed after it was sent for approval (caption, platforms or time). Nothing was approved; ask the skill to prepare it again.');
     if (now.approval !== 'draft') throw new Error(`The post is already "${now.approval}" in pendpost.`);
     await pendpostCall('approve_post', { campaign: p.campaign, postId: p.postId, actor: 'owner', note: 'Approved on the Marketing OS Approvals page' });
-    return `Approved in pendpost. It publishes on ${p.platforms.join(', ')} at ${p.scheduledAt}${now.media.length ? '' : ' (no photo attached: Facebook/Instagram will refuse it until one is added)'}. pendpost's scheduler does the posting; check its activity log for the result.`;
+    const needsPhoto = p.platforms.some((x) => ['facebook', 'instagram'].includes(x)) && !now.media.length;
+    return `Approved in pendpost. It publishes on ${p.platforms.join(', ')} at ${p.scheduledAt}${needsPhoto ? ' (no photo attached yet: Facebook/Instagram will refuse it until you add one in pendpost)' : ''}. pendpost's scheduler does the posting; check its activity log for the result.`;
   },
 };
 
