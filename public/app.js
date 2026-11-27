@@ -456,13 +456,16 @@ const DASHBOARD_RANGES = [7, 14, 30, 90];
 
 const DASHBOARD_DEFS = [
   {
-    key: 'pipeline', icon: 'shield', title: 'Publishing Pipeline', subtitle: 'What is pending vs. approved, right now',
+    key: 'pipeline', icon: 'shield', title: 'Publishing Pipeline', subtitle: 'Drafts you marked ready, and what was sent from the Outbox',
     compute(h, skillMap, days) {
-      const pending = h.filter((x) => x.status === 'pending').length;
-      const approved = h.filter((x) => x.status === 'approved').length;
+      const count = (stage) => h.filter((x) => x.stage === stage).length;
+      // "Marked ready" counts every draft the owner finished, including ones
+      // later sent; "Sent" counts only sends the owner approved in the Outbox.
+      const markedReady = h.filter((x) => x.status === 'ready').length;
       return {
-        stats: [['Pending', pending], ['Approved', approved], ['Total drafted', h.length]],
-        body: `<div class="ac-title">Runs, last ${days} days</div><div class="ac-chart">${dcAreaChart(dayBuckets(h, days))}</div>`,
+        stats: [['Marked ready', markedReady], ['Sent from Outbox', count('sent')], ['Still drafts', count('draft')], ['Waiting for your OK', count('waiting')]],
+        body: `<div class="ac-title">Runs, last ${days} days</div><div class="ac-chart">${dcAreaChart(dayBuckets(h, days))}</div>
+          <p class="ac-note">Total drafted: ${h.length}. Posts you copy and post yourself count as ready, not sent: only the Outbox knows what was sent.</p>`,
       };
     },
   },
@@ -994,15 +997,20 @@ async function renderHistory(view) {
   let history = historyAll; // already this business only, starred first
   const domains = Array.from(new Set(skills.map((s) => s.domain)));
   let activeDomain = 'all';
+  let activeStage = 'all';
 
   view.innerHTML = `
     <div class="hero">
-      <h1>History</h1>
-      <p>Every draft produced for ${escapeHtml(clientLabel(state.activeClient))}, most recent first.</p>
+      <h1>Drafts</h1>
+      <p>Every draft written for ${escapeHtml(clientLabel(state.activeClient))}, most recent first. Mark a draft ready once it's how you'd post it.</p>
     </div>
     <div class="history-controls">
+      <div class="filter-tabs" id="history-stage-tabs">
+        <button type="button" class="filter-tab active" data-stage="all">All</button>
+        ${Object.keys(STAGE_LABELS).map((s) => `<button type="button" class="filter-tab" data-stage="${s}">${escapeHtml(STAGE_LABELS[s])}</button>`).join('')}
+      </div>
       <div class="filter-tabs" id="history-filter-tabs">
-        <button type="button" class="filter-tab active" data-filter="all">All domains</button>
+        <button type="button" class="filter-tab active" data-filter="all">All stages of the pipeline</button>
         ${domains.map((d) => `<button type="button" class="filter-tab" data-filter="${escapeHtml(d)}">${escapeHtml(domainShort(d))}</button>`).join('')}
       </div>
     </div>
@@ -1015,9 +1023,9 @@ async function renderHistory(view) {
   }
 
   function renderList() {
-    const filtered = activeDomain === 'all'
-      ? history
-      : history.filter((h) => skillDomain(h.skillName) === activeDomain);
+    const filtered = history
+      .filter((h) => activeDomain === 'all' || skillDomain(h.skillName) === activeDomain)
+      .filter((h) => activeStage === 'all' || (h.stage || 'draft') === activeStage);
 
     const list = document.getElementById('history-list');
     list.innerHTML = filtered.map((h) => `
@@ -1026,6 +1034,7 @@ async function renderHistory(view) {
           <span class="hi-title">
             <button type="button" class="star-btn${h.starred ? ' on' : ''}" data-star="${escapeHtml(h.filename)}" aria-pressed="${h.starred ? 'true' : 'false'}" title="${h.starred ? 'Unpin from top' : 'Star to pin to the top'}">${h.starred ? '★' : '☆'}</button>
             <span class="hi-skill">${escapeHtml(toLabel(h.skillName))}</span>
+            ${stageChip(h.stage || 'draft')}
           </span>
           <span class="hi-tools">
             <button type="button" class="download-btn hi-copy-btn" data-copy="${escapeHtml(h.filename)}">Copy</button>
@@ -1037,6 +1046,11 @@ async function renderHistory(view) {
         <div class="hi-full"></div>
         <div class="hi-actions" hidden>
           <button type="button" class="request-changes-btn" data-filename="${escapeHtml(h.filename)}">Request Changes</button>
+          ${h.status === 'ready'
+            ? `<button type="button" class="secondary-btn hi-unready-btn" data-filename="${escapeHtml(h.filename)}">Move back to draft</button>`
+            : `<button type="button" class="secondary-btn hi-ready-btn" data-filename="${escapeHtml(h.filename)}">Mark ready as is</button>`}
+          ${h.stage === 'waiting' ? '<a class="hi-outbox-link" href="#/approvals">Waiting in the Outbox →</a>' : ''}
+          ${h.sends && h.sends.sent ? '<a class="hi-outbox-link" href="#/approvals">Sent from the Outbox →</a>' : ''}
         </div>
         <div class="hi-revise-form" hidden>
           <div class="revise-step-notes">
@@ -1052,17 +1066,17 @@ async function renderHistory(view) {
           <div class="revise-loading" hidden>Generating revision<span class="dots"><span>.</span><span>.</span><span>.</span></span></div>
           <div class="revise-step-review" hidden>
             <label class="brief-label">
-              Tweak if needed, then save as final:
+              Tweak if needed, then mark it ready:
               <textarea class="revise-final-textarea" rows="6"></textarea>
             </label>
             <div class="panel-actions">
-              <button type="button" class="save-final-btn" data-filename="${escapeHtml(h.filename)}">Save as Final</button>
+              <button type="button" class="save-final-btn" data-filename="${escapeHtml(h.filename)}">Mark ready</button>
               <button type="button" class="back-to-notes-btn">Back</button>
             </div>
           </div>
         </div>
       </div>
-    `).join('') || `<div class="empty-state">No runs recorded yet.</div>`;
+    `).join('') || `<div class="empty-state">${history.length ? 'No drafts match these filters.' : 'No drafts yet. Pick something to make on the Create page.'}</div>`;
 
     list.querySelectorAll('.history-item').forEach((el) => {
       el.addEventListener('click', async (e) => {
@@ -1172,8 +1186,33 @@ async function renderHistory(view) {
           });
           if (!res.ok) throw new Error('Could not save the final version.');
           form.hidden = true;
-          showToast('Saved — future drafts will apply this.', 'success');
+          showToast('Marked ready. Future drafts will apply this.', 'success');
+          reloadAndReopen(filename);
         } catch (err) {
+          showToast(err.message || 'Something went wrong.', 'error');
+        }
+      });
+    });
+
+    // Mark ready without changes, or move a ready draft back to draft.
+    list.querySelectorAll('.hi-ready-btn, .hi-unready-btn').forEach((btn) => {
+      btn.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        const filename = btn.getAttribute('data-filename');
+        const toReady = btn.classList.contains('hi-ready-btn');
+        btn.disabled = true;
+        try {
+          const res = await fetch(`/history/${encodeURIComponent(filename)}/${toReady ? 'finalize' : 'status'}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(toReady ? {} : { status: 'draft' }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data.error || 'Could not change this draft.');
+          showToast(toReady ? 'Marked ready.' : 'Moved back to draft.', 'success');
+          reloadAndReopen(filename);
+        } catch (err) {
+          btn.disabled = false;
           showToast(err.message || 'Something went wrong.', 'error');
         }
       });
@@ -1243,7 +1282,32 @@ async function renderHistory(view) {
     renderList();
   });
 
+  document.getElementById('history-stage-tabs').addEventListener('click', (e) => {
+    const btn = e.target.closest('.filter-tab');
+    if (!btn) return;
+    activeStage = btn.getAttribute('data-stage');
+    document.querySelectorAll('#history-stage-tabs .filter-tab').forEach((b) => b.classList.remove('active'));
+    btn.classList.add('active');
+    renderList();
+  });
+
+  function openItem(filename) {
+    const el = document.querySelector(`#history-list .history-item[data-filename="${CSS.escape(filename)}"]`);
+    if (!el) return;
+    if (!el.classList.contains('expanded')) el.click();
+    el.scrollIntoView({ block: 'center' });
+  }
+
+  async function reloadAndReopen(filename) {
+    history = await loadHistory();
+    renderList();
+    openItem(filename);
+  }
+
   renderList();
+  // #/history?open=<file> (from the Outbox or the weekly plan) opens that draft.
+  const openFile = new URLSearchParams(location.hash.split('?')[1] || '').get('open');
+  if (openFile) openItem(openFile);
 }
 
 /* ---------- Settings ---------- */
@@ -2005,6 +2069,8 @@ async function openSkillPanel(skillName) {
   document.getElementById('panel-brief').placeholder = `Describe what you need for ${clientLabel(state.activeClient)} in a sentence or two...`;
   document.getElementById('panel-loading').hidden = true;
   document.getElementById('panel-output').hidden = true;
+  runToken += 1; // a run still going for the previous skill must not write here
+  resetPanelDraft();
   const runBtn = document.getElementById('panel-run');
   runBtn.disabled = false;
   runBtn.textContent = 'Run';
@@ -2076,14 +2142,61 @@ function closeSkillPanel() {
 }
 
 async function typewrite(el, text, myToken, isCurrentToken) {
-  el.textContent = '';
+  const prop = el.tagName === 'TEXTAREA' ? 'value' : 'textContent';
+  el[prop] = '';
   const chunkSize = 3;
   for (let i = 0; i < text.length; i += chunkSize) {
     if (!isCurrentToken(myToken)) return; // a newer run superseded this one — stop writing
-    el.textContent += text.slice(i, i + chunkSize);
+    el[prop] += text.slice(i, i + chunkSize);
+    if (prop === 'value') el.scrollTop = el.scrollHeight;
     // eslint-disable-next-line no-await-in-loop
     await new Promise((resolve) => setTimeout(resolve, 20));
   }
+  if (prop === 'value') el.scrollTop = 0;
+}
+
+/* ---------- Finishing a draft in the panel ---------- */
+
+// The draft just written in the panel: its file, the changes the owner
+// asked for (sent with Mark ready so memory knows why), and its stage.
+const panelDraft = { filename: '', notes: [], stage: 'draft', busy: false };
+
+const STAGE_LABELS = { draft: 'Draft', ready: 'Ready', waiting: 'Waiting for your OK', sent: 'Sent' };
+
+function stageChip(stage) {
+  return `<span class="stage-chip stage-${escapeHtml(stage)}">${escapeHtml(STAGE_LABELS[stage] || stage)}</span>`;
+}
+
+function setPanelStage(stage) {
+  panelDraft.stage = stage;
+  const chip = document.getElementById('panel-stage');
+  chip.className = `stage-chip stage-${stage}`;
+  chip.textContent = STAGE_LABELS[stage] || stage;
+  const readyBtn = document.getElementById('panel-ready');
+  readyBtn.textContent = stage === 'ready' ? 'Ready ✓' : 'Mark ready';
+  readyBtn.disabled = stage === 'ready' || panelDraft.busy;
+  document.getElementById('panel-hint').textContent = stage === 'ready'
+    ? 'Marked ready and saved in Drafts. Copy it to post it yourself. If you edit it again, click Save changes.'
+    : 'You can edit the text here. When it\'s how you\'d post it, click Mark ready: your edits are remembered for next time.';
+}
+
+function setPanelBusy(busy) {
+  panelDraft.busy = busy;
+  ['panel-changes', 'panel-revise-go'].forEach((id) => { document.getElementById(id).disabled = busy; });
+  document.getElementById('panel-ready').disabled = busy || panelDraft.stage === 'ready';
+  document.getElementById('panel-output-text').readOnly = busy;
+}
+
+function resetPanelDraft() {
+  panelDraft.filename = '';
+  panelDraft.notes = [];
+  document.getElementById('panel-revise').hidden = true;
+  document.getElementById('panel-revise-notes').value = '';
+  document.getElementById('panel-revise-loading').hidden = true;
+  document.getElementById('panel-next').hidden = true;
+  document.getElementById('panel-next').innerHTML = '';
+  setPanelBusy(false);
+  setPanelStage('draft');
 }
 
 // Guards against a slow/late response from a previous run overwriting the
@@ -2113,13 +2226,14 @@ document.addEventListener('DOMContentLoaded', () => {
     runBtn.classList.add('pulsing');
     loading.hidden = false;
     outputArea.hidden = true;
+    resetPanelDraft();
 
     try {
       const referenceFile = document.getElementById('panel-reference').value;
       const response = await fetch('/run-skill', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ skillName: activeSkill.skillName, brief, clientName: state.activeClient, referenceFile }),
+        body: JSON.stringify({ skillName: activeSkill.skillName, brief, clientName: state.activeClient, referenceFile, taskId: panelTaskId() }),
       });
       const data = await response.json();
       if (!isCurrentToken(myToken)) return;
@@ -2127,12 +2241,17 @@ document.addEventListener('DOMContentLoaded', () => {
 
       loading.hidden = true;
       outputArea.hidden = false;
+      panelDraft.filename = data.filename || '';
       const outputText = document.getElementById('panel-output-text');
       renderAppCalls(document.getElementById('panel-output-apps'), data.appCalls);
+      setPanelBusy(true);
       await typewrite(outputText, data.output, myToken, isCurrentToken);
       if (!isCurrentToken(myToken)) return;
-      showToast('Draft ready.', 'success');
+      setPanelBusy(false);
+      renderNextSteps(activeSkill.skillName, panelDraft.filename);
+      showToast('Draft written. It\'s saved in Drafts.', 'success');
       state.history = null; // invalidate cache so History/Home reflect the new run
+      onDraftWritten();
     } catch (err) {
       if (!isCurrentToken(myToken)) return;
       loading.hidden = true;
@@ -2147,10 +2266,90 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   document.getElementById('panel-copy').addEventListener('click', () => {
-    copyText(document.getElementById('panel-output-text').textContent, document.getElementById('panel-copy'));
+    copyText(document.getElementById('panel-output-text').value, document.getElementById('panel-copy'));
   });
 
-  document.getElementById('panel-save').addEventListener('click', () => {
-    showToast('Every run is saved to History automatically.', 'success');
+  // Editing a draft that was already marked ready: offer to save the edit.
+  document.getElementById('panel-output-text').addEventListener('input', () => {
+    if (panelDraft.stage !== 'ready') return;
+    const readyBtn = document.getElementById('panel-ready');
+    readyBtn.disabled = false;
+    readyBtn.textContent = 'Save changes';
+  });
+
+  document.getElementById('panel-changes').addEventListener('click', () => {
+    const box = document.getElementById('panel-revise');
+    box.hidden = !box.hidden;
+    if (!box.hidden) document.getElementById('panel-revise-notes').focus();
+  });
+
+  const reviseInPanel = async () => {
+    const notesInput = document.getElementById('panel-revise-notes');
+    const notes = notesInput.value.trim();
+    if (!notes) { showToast('Say what you want changed first.', 'error'); return; }
+    if (!panelDraft.filename) { showToast('This draft was not saved, so it can\'t be changed here.', 'error'); return; }
+    const editor = document.getElementById('panel-output-text');
+    const loading = document.getElementById('panel-revise-loading');
+    const file = panelDraft.filename;
+    setPanelBusy(true);
+    loading.hidden = false;
+    try {
+      const res = await fetch(`/history/${encodeURIComponent(file)}/revise`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ notes, currentText: editor.value }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Could not rewrite the draft.');
+      if (panelDraft.filename !== file) return; // a new run replaced this draft
+      editor.value = String(data.revised || '').trim();
+      panelDraft.notes.push(notes);
+      notesInput.value = '';
+      document.getElementById('panel-revise').hidden = true;
+      if (panelDraft.stage === 'ready') setPanelStage('draft');
+      showToast('Rewritten. Check it, then Mark ready.', 'success');
+    } catch (err) {
+      showToast(err.message || 'Something went wrong.', 'error');
+    } finally {
+      loading.hidden = true;
+      if (panelDraft.filename === file) setPanelBusy(false);
+    }
+  };
+  document.getElementById('panel-revise-go').addEventListener('click', reviseInPanel);
+  document.getElementById('panel-revise-notes').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); reviseInPanel(); }
+  });
+
+  document.getElementById('panel-ready').addEventListener('click', async () => {
+    const finalText = document.getElementById('panel-output-text').value.trim();
+    if (!finalText) { showToast('The draft is empty.', 'error'); return; }
+    if (!panelDraft.filename) { showToast('This draft was not saved, so it can\'t be marked ready.', 'error'); return; }
+    setPanelBusy(true);
+    try {
+      const res = await fetch(`/history/${encodeURIComponent(panelDraft.filename)}/finalize`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ finalText, notes: panelDraft.notes.join('; ') }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Could not mark it ready.');
+      panelDraft.notes = [];
+      state.history = null;
+      setPanelBusy(false);
+      setPanelStage('ready');
+      showToast(data.learned ? 'Marked ready. Your changes will shape future drafts.' : 'Marked ready.', 'success');
+      onDraftWritten();
+    } catch (err) {
+      setPanelBusy(false);
+      showToast(err.message || 'Something went wrong.', 'error');
+    }
   });
 });
+
+// Hooks filled in by later sections (next steps, weekly plan).
+function renderNextSteps() {}
+function panelTaskId() { return ''; }
+// Refresh whatever page is behind the panel that shows drafts.
+function onDraftWritten() {
+  if (currentRoute() === '/' || currentRoute() === '/history') router();
+}

@@ -78,11 +78,23 @@
     </div>
     <div class="output-area" id="panel-output" hidden>
       <div class="output-toolbar">
+        <span class="stage-chip stage-draft" id="panel-stage">Draft</span>
         <button type="button" class="copy-btn" id="panel-copy">Copy</button>
-        <button type="button" class="save-btn" id="panel-save">Save to History</button>
+        <button type="button" class="save-btn" id="panel-changes">Ask for changes</button>
+        <button type="button" class="save-btn ready-btn" id="panel-ready">Mark ready</button>
       </div>
-      <div class="output-text" id="panel-output-text"></div>
+      <p class="output-hint" id="panel-hint">You can edit the text here. When it's how you'd post it, click Mark ready: your edits are remembered for next time.</p>
+      <div class="panel-revise" id="panel-revise" hidden>
+        <label class="brief-label" for="panel-revise-notes">What should change? A few words is enough.</label>
+        <div class="panel-revise-row">
+          <input type="text" id="panel-revise-notes" autocomplete="off" placeholder="e.g. shorter, drop the price, more casual">
+          <button type="button" class="run-btn" id="panel-revise-go">Rewrite</button>
+        </div>
+        <div class="loading-state" id="panel-revise-loading" hidden>Rewriting<span class="dots"><span>.</span><span>.</span><span>.</span></span></div>
+      </div>
+      <textarea class="output-text output-editor" id="panel-output-text" rows="14" aria-label="Draft text" spellcheck="true"></textarea>
       <div class="output-apps" id="panel-output-apps" hidden></div>
+      <div class="next-steps" id="panel-next" hidden></div>
       <div class="draft-warning">Draft only — review before publishing.</div>
     </div>
   </div>

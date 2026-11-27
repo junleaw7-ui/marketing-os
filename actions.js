@@ -122,7 +122,21 @@ function createActions(root) {
     return { action: item };
   }
 
-  return { propose, list, read, decide };
+  // After a run finishes, its draft file exists: point the actions that run
+  // prepared (same business and skill, created since the run started) back
+  // to it. `draft` is outside the payload, so the payload hash is unchanged.
+  function linkDraft({ business, skill, since, draft }) {
+    ensureDir();
+    for (const f of fs.readdirSync(dir).filter((name) => name.endsWith('.json'))) {
+      const item = read(f.slice(0, -5));
+      if (!item || item.draft || (item.business || '') !== (business || '') || item.skill !== skill) continue;
+      if (Date.parse(item.createdAt) < since) continue;
+      item.draft = draft;
+      write(item);
+    }
+  }
+
+  return { propose, list, read, decide, linkDraft };
 }
 
 module.exports = { createActions, EXPIRE_HOURS };

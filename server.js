@@ -14,7 +14,8 @@ const TIMEOUT_MS = SETTINGS.execution.timeoutMs;
 // get a longer limit.
 const CONNECTOR_TIMEOUT_MS = SETTINGS.execution.connectorTimeoutMs || TIMEOUT_MS;
 const HOST = SETTINGS.server.host;
-const PORT = 3000;
+// PORT in the environment lets a second copy run for testing.
+const PORT = Number(process.env.PORT) || 3000;
 // "retrieval" (recent + relevant older entries) or "tail" (last N, the CP1
 // design); switchable so the evaluation can compare the two.
 const MEMORY_SETTINGS = { mode: 'retrieval', budget: 15, recent: 5, ...(SETTINGS.memory || {}) };
@@ -156,10 +157,20 @@ function describeAppCalls(calls) {
   return (calls || []).map((c) => `${c.app}: ${c.tool}${c.ok ? '' : ' (failed)'}`).join('; ');
 }
 
+// A draft's own status: "draft" until the owner clicks Mark ready, then
+// "ready". Whether it was sent comes from the Outbox (actions/), not from
+// here. Older files said "pending" (= draft) or had no status; files with no
+// frontmatter were counted as "approved" before, which now reads as ready.
+function normalizeStatus(status) {
+  if (!status || status === 'pending') return 'draft';
+  if (status === 'approved') return 'ready';
+  return status;
+}
+
 function parseOutputFile(content) {
   const match = content.match(/^---\n([\s\S]*?)\n---\n?([\s\S]*)$/);
   if (!match) {
-    return { status: 'approved', skill: null, client: null, timestamp: null, body: content, hasFrontmatter: false };
+    return { status: 'ready', skill: null, client: null, timestamp: null, body: content, hasFrontmatter: false };
   }
   const fields = {};
   for (const line of match[1].split('\n')) {
@@ -167,7 +178,8 @@ function parseOutputFile(content) {
     if (fieldMatch) fields[fieldMatch[1]] = fieldMatch[2];
   }
   return {
-    status: fields.status || 'approved',
+    status: normalizeStatus(fields.status || 'approved'),
+    readyAt: fields.readyAt ? Number(fields.readyAt) : null,
     skill: fields.skill || null,
     client: fields.client && fields.client !== 'none' ? fields.client : null,
     timestamp: fields.timestamp ? Number(fields.timestamp) : null,
@@ -177,6 +189,38 @@ function parseOutputFile(content) {
     body: match[2],
     hasFrontmatter: true,
   };
+}
+
+// Path of a draft in the output folder, or null for anything else.
+function draftPath(filename) {
+  if (typeof filename !== 'string' || !HISTORY_FILENAME_RE.test(filename)) return null;
+  const resolved = path.join(OUTPUT_DIR, filename);
+  return path.dirname(resolved) === OUTPUT_DIR ? resolved : null;
+}
+
+// Change frontmatter fields of a draft (null removes a field) and, when
+// `body` is given, its text. Older drafts with no frontmatter get one built
+// from their filename, so they stay with the same business.
+function updateDraftFile(filename, fields, body) {
+  const file = draftPath(filename);
+  const content = fs.readFileSync(file, 'utf8');
+  const fm = content.match(/^---\n([\s\S]*?)\n---\n?/);
+  let lines;
+  let rest;
+  if (fm) {
+    lines = fm[1].split('\n');
+    rest = content.slice(fm[0].length);
+  } else {
+    const [, fileClient, fileSkill, fileTimestamp] = filename.match(HISTORY_FILENAME_RE);
+    lines = buildOutputFrontmatter({ status: 'ready', skill: fileSkill, client: fileClient || null, timestamp: Number(fileTimestamp) })
+      .replace(/^---\n|---\n$/g, '').trim().split('\n');
+    rest = content;
+  }
+  for (const [key, value] of Object.entries(fields)) {
+    lines = lines.filter((l) => !l.startsWith(`${key}:`));
+    if (value !== null && value !== undefined && value !== false) lines.push(`${key}: ${value}`);
+  }
+  fs.writeFileSync(file, `---\n${lines.join('\n')}\n---\n${body === undefined ? rest : body}`);
 }
 
 function listClients() {
@@ -322,14 +366,25 @@ function getMemoryTail(memoryPath, maxEntries) {
 }
 
 app.post('/run-skill', (req, res) => {
+  const { skillName, brief, clientName, referenceFile, taskId } = req.body || {};
+  runSkill({ skillName, brief, clientName, referenceFile, taskId }, (err, result) => {
+    if (err) return res.status(err.status || 500).json({ error: err.error });
+    res.json(result);
+  });
+});
+
+// One skill run: builds the prompt, runs the CLI, saves the draft, writes
+// memory, and links the draft to any Outbox actions the run prepared and to
+// the weekly-plan task it was started from. done(err, { output, appCalls,
+// filename }); err is { status, error }.
+function runSkill({ skillName, brief, clientName, referenceFile, taskId }, done) {
   const startedAt = Date.now();
-  const { skillName, brief, clientName, referenceFile } = req.body || {};
 
   if (!isValidSkillName(skillName)) {
-    return res.status(400).json({ error: 'Unknown or invalid skill name.' });
+    return done({ status: 400, error: 'Unknown or invalid skill name.' });
   }
   if (typeof brief !== 'string' || brief.trim().length === 0) {
-    return res.status(400).json({ error: 'Brief is required.' });
+    return done({ status: 400, error: 'Brief is required.' });
   }
 
   let claudeMdPath = path.join(ROOT, 'CLAUDE.md');
@@ -339,7 +394,7 @@ app.post('/run-skill', (req, res) => {
   if (typeof clientName === 'string' && clientName.trim().length > 0) {
     const clientContext = resolveClientContext(clientName);
     if (!clientContext) {
-      return res.status(400).json({ error: 'Unknown client.' });
+      return done({ status: 400, error: 'Unknown client.' });
     }
     ({ claudeMdPath, brandMdPath, memoryPath } = clientContext);
   }
@@ -423,9 +478,7 @@ app.post('/run-skill', (req, res) => {
       // stdout too — the actual failure reason is usually in one of those.
       logLine('errors.log', `[${new Date().toISOString()}] [${skillName}] code=${err.code} killed=${err.killed} signal=${err.signal}\n${err.message}\nstdout: ${(stdout || '').slice(0, 500)}\nstderr: ${stderr}`);
       appendMemory(memoryPath, skillName, 'failed', null, appsUsed, brief);
-      return res.status(500).json({
-        error: 'The skill could not be completed. Please try again.',
-      });
+      return done({ status: 500, error: 'The skill could not be completed. Please try again.' });
     }
 
     const timestampSlug = Date.now();
@@ -434,7 +487,7 @@ app.post('/run-skill', (req, res) => {
     const outputFilename = `${filenamePrefix}${skillName}-${timestampSlug}.md`;
     const outputPath = path.join(OUTPUT_DIR, outputFilename);
     const frontmatter = buildOutputFrontmatter({
-      status: 'pending',
+      status: 'draft',
       skill: skillName,
       client: hasClient ? clientName : null,
       timestamp: timestampSlug,
@@ -447,9 +500,13 @@ app.post('/run-skill', (req, res) => {
     logLine('invocations.log', `${new Date().toISOString()} ${skillName} SUCCESS`);
     appendMemory(memoryPath, skillName, 'success', outputFilename, appsUsed, brief);
 
-    res.json({ output, appCalls });
+    // Sends this run prepared point back to this draft, so the Outbox and
+    // Drafts can show one another.
+    ACTIONS.linkDraft({ business: hasClient ? clientName : '', skill: skillName, since: startedAt, draft: outputFilename });
+
+    done(null, { output, appCalls, filename: outputFilename });
   });
-});
+}
 
 // The display name comes from the business's CLAUDE.md heading, so names
 // like "KL Bakes" aren't mangled by re-capitalising the folder name.
@@ -889,6 +946,28 @@ app.get('/skills', (req, res) => {
   res.json(skills);
 });
 
+// Outbox actions per draft: { waiting, sent, other } counts.
+function sendsByDraft() {
+  const out = {};
+  for (const a of ACTIONS.list()) {
+    if (!a.draft) continue;
+    const s = out[a.draft] || (out[a.draft] = { waiting: 0, sent: 0, other: 0 });
+    if (a.status === 'pending' || a.status === 'running') s.waiting += 1;
+    else if (a.status === 'done') s.sent += 1;
+    else s.other += 1;
+  }
+  return out;
+}
+
+// One stage per draft for the owner: draft → ready → waiting (in the
+// Outbox) → sent. A send in the Outbox moves a draft along even if it was
+// never marked ready.
+function draftStage(status, sends) {
+  if (sends && sends.sent) return 'sent';
+  if (sends && sends.waiting) return 'waiting';
+  return status === 'ready' ? 'ready' : 'draft';
+}
+
 app.get('/history', (req, res) => {
   let files;
   try {
@@ -897,6 +976,7 @@ app.get('/history', (req, res) => {
     return res.json([]);
   }
   const memoryBriefs = briefsFromMemory();
+  const sends = sendsByDraft();
 
   const entries = files
     .map((filename) => {
@@ -915,6 +995,9 @@ app.get('/history', (req, res) => {
         skillName: parsed.skill || filenameSkill,
         client: parsed.hasFrontmatter ? parsed.client : (filenameClient || null),
         status: parsed.status,
+        stage: draftStage(parsed.status, sends[filename]),
+        readyAt: parsed.readyAt,
+        sends: sends[filename] || null,
         timestamp: parsed.timestamp || Number(filenameTimestamp),
         preview: parsed.body.slice(0, 150).trim(),
         title: draftTitle(parsed.body, parsed.brief || memoryBriefs[filename]),
@@ -934,29 +1017,22 @@ app.get('/history', (req, res) => {
 app.post('/history/:filename/star', (req, res) => {
   const { filename } = req.params;
   const starred = Boolean(req.body && req.body.starred);
-  const match = HISTORY_FILENAME_RE.exec(filename);
-  if (!match) return res.status(400).json({ error: 'Invalid filename.' });
-  const resolvedPath = path.join(OUTPUT_DIR, filename);
-  if (path.dirname(resolvedPath) !== OUTPUT_DIR) return res.status(400).json({ error: 'Invalid filename.' });
-
-  let content;
-  try { content = fs.readFileSync(resolvedPath, 'utf8'); } catch (err) {
-    return res.status(404).json({ error: 'Output file not found.' });
-  }
-  const fm = content.match(/^---\n([\s\S]*?)\n---\n?/);
-  let updated;
-  if (fm) {
-    const lines = fm[1].split('\n').filter((l) => !/^starred:/.test(l));
-    if (starred) lines.push('starred: true');
-    updated = `---\n${lines.join('\n')}\n---\n` + content.slice(fm[0].length);
-  } else {
-    // Older drafts with no frontmatter: add one that keeps what the
-    // filename says, so the draft still belongs to the same business.
-    const [, fileClient, fileSkill, fileTimestamp] = match;
-    updated = buildOutputFrontmatter({ status: 'approved', skill: fileSkill, client: fileClient || null, timestamp: Number(fileTimestamp) }).replace(/---\n$/, starred ? 'starred: true\n---\n' : '---\n') + content;
-  }
-  fs.writeFileSync(resolvedPath, updated);
+  if (!draftPath(filename)) return res.status(400).json({ error: 'Invalid filename.' });
+  if (!fs.existsSync(draftPath(filename))) return res.status(404).json({ error: 'Output file not found.' });
+  updateDraftFile(filename, { starred: starred ? 'true' : null });
   res.json({ ok: true, starred });
+});
+
+// Move a draft back to "draft" (e.g. marked ready by mistake). Mark ready
+// goes through /finalize, so any edits are learned.
+app.post('/history/:filename/status', (req, res) => {
+  const { filename } = req.params;
+  const status = req.body && req.body.status;
+  if (!draftPath(filename)) return res.status(400).json({ error: 'Invalid filename.' });
+  if (status !== 'draft') return res.status(400).json({ error: 'Use Mark ready to mark a draft ready.' });
+  if (!fs.existsSync(draftPath(filename))) return res.status(404).json({ error: 'Output file not found.' });
+  updateDraftFile(filename, { status: 'draft', readyAt: null });
+  res.json({ ok: true, status });
 });
 
 app.get('/history/:filename', (req, res) => {
@@ -981,7 +1057,7 @@ app.get('/history/:filename', (req, res) => {
 
 app.post('/history/:filename/revise', (req, res) => {
   const { filename } = req.params;
-  const { notes } = req.body || {};
+  const { notes, currentText } = req.body || {};
 
   if (!HISTORY_FILENAME_RE.test(filename)) {
     return res.status(400).json({ error: 'Invalid filename.' });
@@ -1000,6 +1076,11 @@ app.post('/history/:filename/revise', (req, res) => {
     originalBody = parseOutputFile(fs.readFileSync(resolvedPath, 'utf8')).body;
   } catch (err) {
     return res.status(404).json({ error: 'Output file not found.' });
+  }
+  // From the skill panel the owner may already have edited the text or asked
+  // for one round of changes: revise what they see now, not the first draft.
+  if (typeof currentText === 'string' && currentText.trim() && currentText.length <= 40000) {
+    originalBody = currentText;
   }
 
   const prompt = [
@@ -1030,14 +1111,23 @@ app.post('/history/:filename/revise', (req, res) => {
 });
 
 app.post('/history/:filename/finalize', (req, res) => {
+  // Mark ready: the draft's status becomes "ready". If the owner changed the
+  // text (by hand or by asking for changes), the final text replaces the
+  // draft and the original plus the final go into MEMORY.md as a correction,
+  // so future drafts apply the same preference. Unchanged drafts write no
+  // memory entry.
   const { filename } = req.params;
-  const { finalText, notes } = req.body || {};
+  const { notes } = req.body || {};
+  let { finalText } = req.body || {};
 
   if (!HISTORY_FILENAME_RE.test(filename)) {
     return res.status(400).json({ error: 'Invalid filename.' });
   }
-  if (typeof finalText !== 'string' || finalText.trim().length === 0) {
-    return res.status(400).json({ error: 'Final text is required.' });
+  if (finalText !== undefined && (typeof finalText !== 'string' || finalText.trim().length === 0)) {
+    return res.status(400).json({ error: 'The final version is empty.' });
+  }
+  if (typeof finalText === 'string' && finalText.length > 40000) {
+    return res.status(400).json({ error: 'The final version is too long.' });
   }
 
   const resolvedPath = path.join(OUTPUT_DIR, filename);
@@ -1067,12 +1157,18 @@ app.post('/history/:filename/finalize', (req, res) => {
     ? `\nFounder asked for:\n${notes.trim()}\n`
     : '';
 
-  fs.appendFileSync(
-    memoryPath,
-    `\n## ${timestamp} — ${skillName} (correction)\nOriginal draft (${filename}):\n${originalContent.trim()}\n${notesBlock}\nFounder's final version:\n${finalText.trim()}\n`
-  );
+  // A browser text box turns \r\n into \n; that alone is not an edit.
+  const same = (a, b) => a.replace(/\r\n/g, '\n').trim() === b.replace(/\r\n/g, '\n').trim();
+  const changed = typeof finalText === 'string' && !same(finalText, originalContent);
+  if (changed) {
+    fs.appendFileSync(
+      memoryPath,
+      `\n## ${timestamp} — ${skillName} (correction)\nOriginal draft (${filename}):\n${originalContent.trim()}\n${notesBlock}\nFounder's final version:\n${finalText.trim()}\n`
+    );
+  }
+  updateDraftFile(filename, { status: 'ready', readyAt: Date.now() }, changed ? `${finalText.trim()}\n` : undefined);
 
-  res.json({ ok: true });
+  res.json({ ok: true, status: 'ready', learned: changed });
 });
 
 app.get('/settings', (req, res) => {
