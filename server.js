@@ -4,6 +4,7 @@ const { execFile } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const { createConnectors } = require('./connectors');
+const { createActions } = require('./actions');
 const { selectMemory, briefExcerpt } = require('./memory');
 
 const ROOT = __dirname;
@@ -467,6 +468,125 @@ app.get('/clients', (req, res) => {
 function isKnownBusiness(clientName) {
   return clientName === '' || (typeof clientName === 'string' && Boolean(resolveClientContext(clientName)));
 }
+
+/* ---------- Approvals: send / publish only after the owner says yes ---------- */
+// Design follows pendpost (github.com/pendpost/pendpost, MIT): actions wait
+// for a human decision in the dashboard, there is an activity log, a
+// pause-all switch, and a brand check before approval. Unlike pendpost,
+// approving is not a tool the model can call: only these HTTP routes,
+// reachable from the dashboard page, can approve.
+const ACTIONS = createActions(ROOT);
+const PAUSE_FILE = path.join(ROOT, 'actions', 'PAUSED');
+const APPROVER = 'owner (dashboard)';
+
+function actionsPaused() { return fs.existsSync(PAUSE_FILE); }
+
+// Only the dashboard page (same origin) may approve, reject, or pause.
+function fromDashboard(req) {
+  const origin = req.get('origin') || '';
+  return req.get('x-requested-with') === 'dashboard'
+    && [`http://localhost:${PORT}`, `http://127.0.0.1:${PORT}`].includes(origin);
+}
+
+function executorFor(connectorId) {
+  const catalog = JSON.parse(fs.readFileSync(path.join(ROOT, 'connectors.json'), 'utf8'));
+  const entry = catalog[connectorId];
+  if (!entry || !entry.executor) return null;
+  const file = path.resolve(ROOT, entry.executor);
+  if (!file.startsWith(path.join(ROOT, 'connectors') + path.sep)) return null;
+  return require(file);
+}
+
+// Brand check before approval (pendpost's brand_lint idea): simple,
+// predictable checks on the exact text that would go out.
+function brandCheck(action) {
+  const text = String(action.preview || '');
+  const warnings = [];
+  if (/\[(NEED|your name|name|insert|tbc|todo)[^\]]*\]/i.test(text) || /\bTODO\b/.test(text)) warnings.push('Has an unfilled placeholder such as [NEED: ...] or [your name].');
+  const claim = text.match(/\b(best|no\.?\s?1|#1|most popular|guaranteed?|cheapest|number one)\b/i);
+  if (claim) warnings.push(`Makes a claim that may be hard to prove: "${claim[0]}".`);
+  const pressure = text.match(/(limited slots|sells? out|hurry|last chance|act now|don't miss)/i);
+  if (pressure) warnings.push(`Uses pressure wording: "${pressure[0]}". Check it fits your brand.`);
+  if (/send_.*(message|template|campaign)|broadcast/i.test(action.action + ' ' + action.summary) && !/(STOP|unsubscribe|keluar|opt[- ]?out)/i.test(text)) warnings.push('No way to opt out (e.g. "Reply STOP").');
+  if (/https?:\/\//i.test(text)) warnings.push('Contains a link: open it once to check it works.');
+  // A weekday next to a date must match the calendar (e.g. "Saturday 1 Dec"
+  // when 1 Dec is a Tuesday). Uses the next time that date comes round.
+  const DAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+  const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+  const dayDate = /\b(mon|tue|wed|thu|fri|sat|sun)[a-z]*,?\s+(\d{1,2})(?:st|nd|rd|th)?\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b/gi;
+  for (const m of text.matchAll(dayDate)) {
+    const day = Number(m[2]);
+    const month = MONTHS.indexOf(m[3].toLowerCase());
+    const now = new Date();
+    let year = now.getFullYear();
+    if (new Date(year, month, day + 1) < now) year += 1;
+    const actual = new Date(year, month, day).getDay();
+    if (DAYS[actual] !== m[1].toLowerCase()) {
+      warnings.push(`Says "${m[0]}", but ${day} ${m[3]} ${year} is a ${['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][actual]}.`);
+    }
+  }
+  // Words the business's own BRAND.md lists to avoid (quoted terms in a
+  // section whose heading mentions avoid / no-go / never).
+  const ctx = action.business ? resolveClientContext(action.business) : { brandMdPath: path.join(ROOT, 'BRAND.md') };
+  try {
+    const brand = fs.readFileSync(ctx.brandMdPath, 'utf8');
+    const sections = brand.split(/\n(?=#{1,3} )/).filter((s) => /^#{1,3} .*(avoid|no-go|never)/i.test(s));
+    const terms = sections.flatMap((s) => [...s.matchAll(/["“]([^"”]{2,30})["”]/g)].map((m) => m[1]));
+    for (const t of terms) if (text.toLowerCase().includes(t.toLowerCase())) warnings.push(`Uses "${t}", which your brand profile says to avoid.`);
+  } catch (err) { /* no brand profile: skip */ }
+  return warnings;
+}
+
+function actionView(a) {
+  const { payload, payloadHash, ...rest } = a;
+  return { ...rest, warnings: a.status === 'pending' ? brandCheck(a) : [] };
+}
+
+app.get('/actions', (req, res) => {
+  const client = typeof req.query.client === 'string' ? req.query.client : '';
+  if (client && !CLIENT_NAME_RE.test(client)) return res.status(400).json({ error: 'Invalid business.' });
+  res.json({ paused: actionsPaused(), actions: ACTIONS.list(client).map(actionView) });
+});
+
+// Activity log for one business, newest first.
+app.get('/actions/log', (req, res) => {
+  const client = typeof req.query.client === 'string' ? req.query.client : '';
+  let lines = [];
+  try { lines = fs.readFileSync(path.join(ROOT, 'logs', 'actions.log'), 'utf8').trim().split('\n'); } catch (err) { /* none yet */ }
+  const entries = lines.map((l) => { try { return JSON.parse(l); } catch (err) { return null; } })
+    .filter((e) => e && (e.business === (client || 'pixel-and-co') || e.business === 'all'))
+    .reverse().slice(0, 100);
+  res.json(entries);
+});
+
+app.post('/actions/pause', (req, res) => {
+  if (!fromDashboard(req)) return res.status(403).json({ error: 'Only the dashboard can do this.' });
+  const paused = Boolean(req.body && req.body.paused);
+  fs.mkdirSync(path.dirname(PAUSE_FILE), { recursive: true });
+  if (paused) fs.writeFileSync(PAUSE_FILE, new Date().toISOString()); else if (fs.existsSync(PAUSE_FILE)) fs.unlinkSync(PAUSE_FILE);
+  fs.appendFileSync(path.join(ROOT, 'logs', 'actions.log'), JSON.stringify({ time: new Date().toISOString(), event: paused ? 'paused' : 'resumed', business: 'all', by: APPROVER }) + '\n');
+  res.json({ paused });
+});
+
+app.post('/actions/:id/decide', async (req, res) => {
+  if (!fromDashboard(req)) return res.status(403).json({ error: 'Only the dashboard can approve or reject.' });
+  const { decision, confirm, acknowledgeWarnings } = req.body || {};
+  if (confirm !== true) return res.status(400).json({ error: 'Confirm the decision first.' });
+  const item = ACTIONS.read(req.params.id);
+  if (!item) return res.status(404).json({ error: 'Action not found.' });
+  if (decision === 'approve') {
+    if (actionsPaused()) return res.status(423).json({ error: 'Sending is paused. Resume it on the Approvals page first.' });
+    if (brandCheck(item).length && acknowledgeWarnings !== true) return res.status(409).json({ error: 'Read the brand check warnings and confirm again.' });
+  }
+  let executor = null;
+  if (decision === 'approve') {
+    executor = executorFor(item.connector);
+    if (!executor || !executor.actions.includes(item.action)) return res.status(400).json({ error: `No executor for ${item.connector} / ${item.action}.` });
+  }
+  const out = await ACTIONS.decide(req.params.id, decision, (a) => executor.run(a), APPROVER);
+  if (out.error) return res.status(out.status || 400).json({ error: out.error });
+  res.json({ action: actionView(out.action) });
+});
 
 app.get('/connectors', (req, res) => {
   const clientName = typeof req.query.client === 'string' ? req.query.client : '';

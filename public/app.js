@@ -317,6 +317,8 @@ async function router() {
       renderOnboard(view);
     } else if (route === '/apps') {
       await renderApps(view);
+    } else if (route === '/approvals') {
+      await renderApprovals(view);
     } else if (route === '/profile') {
       await renderProfile(view);
     } else {
@@ -333,6 +335,7 @@ window.addEventListener('hashchange', router);
 document.addEventListener('DOMContentLoaded', () => {
   router();
   renderBusinessSelect();
+  refreshApprovalsCount();
   document.getElementById('business-select').addEventListener('change', (e) => {
     if (e.target.value === '__add__') {
       e.target.value = state.activeClient;
@@ -341,7 +344,8 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     setActiveClient(e.target.value);
     showToast(`Now drafting for ${clientLabel(state.activeClient)}.`, 'success');
-    if (['/', '/history', '/profile', '/apps'].includes(currentRoute())) router();
+    if (['/', '/history', '/profile', '/apps', '/approvals'].includes(currentRoute())) router();
+    refreshApprovalsCount();
   });
   document.getElementById('hamburger').addEventListener('click', () => {
     document.getElementById('nav-links').classList.toggle('open');
@@ -1484,6 +1488,146 @@ async function loadConnectors() {
 
 function accessLabel(access) {
   return access.includes('draft') ? 'Read + save drafts' : 'Read only';
+}
+
+/* ---------- Approvals: nothing is sent or published until you say yes ---------- */
+
+const ACTION_STATUS = {
+  pending: 'Waiting for you', running: 'Sending…', done: 'Sent', failed: 'Failed',
+  rejected: 'Rejected', expired: 'Expired',
+};
+
+async function refreshApprovalsCount() {
+  const el = document.getElementById('approvals-count');
+  if (!el) return;
+  try {
+    const data = await fetchJson(`/actions?client=${encodeURIComponent(state.activeClient)}`);
+    const n = data.actions.filter((a) => a.status === 'pending').length;
+    el.textContent = n;
+    el.hidden = !n;
+  } catch (err) { el.hidden = true; }
+}
+
+function postDashboard(url, body) {
+  return fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'dashboard' },
+    body: JSON.stringify(body),
+  }).then(async (res) => {
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Something went wrong.');
+    return data;
+  });
+}
+
+async function renderApprovals(view) {
+  view.innerHTML = `<div class="empty-state">Loading approvals...</div>`;
+  const business = clientLabel(state.activeClient);
+  const [data, log] = await Promise.all([
+    fetchJson(`/actions?client=${encodeURIComponent(state.activeClient)}`),
+    fetchJson(`/actions/log?client=${encodeURIComponent(state.activeClient)}`).catch(() => []),
+  ]);
+  const waiting = data.actions.filter((a) => a.status === 'pending');
+  const decided = data.actions.filter((a) => a.status !== 'pending');
+  const when = (iso) => formatTimestamp(Date.parse(iso));
+
+  const card = (a) => `
+    <div class="approval-card" data-id="${escapeHtml(a.id)}">
+      <div class="approval-head">
+        <div>
+          <h3>${escapeHtml(a.summary || a.action)}</h3>
+          <div class="approval-meta">${escapeHtml(toLabel(a.skill || 'skill'))} · ${escapeHtml(a.connector)} · prepared ${escapeHtml(when(a.createdAt))}${a.status === 'pending' ? ` · expires ${escapeHtml(when(a.expiresAt))}` : ''}</div>
+        </div>
+        <span class="approval-status s-${escapeHtml(a.status)}">${escapeHtml(ACTION_STATUS[a.status] || a.status)}</span>
+      </div>
+      <div class="approval-preview-label">Exactly what will go out</div>
+      <pre class="approval-preview">${escapeHtml(a.preview)}</pre>
+      ${a.warnings && a.warnings.length ? `
+        <div class="approval-warnings">
+          <strong>Brand check</strong>
+          <ul>${a.warnings.map((w) => `<li>${escapeHtml(w)}</li>`).join('')}</ul>
+        </div>` : (a.status === 'pending' ? '<div class="approval-ok">Brand check: nothing flagged.</div>' : '')}
+      ${a.result ? `<div class="approval-result">${escapeHtml(a.result)}</div>` : ''}
+      ${a.decidedAt ? `<div class="approval-meta">${escapeHtml(a.status === 'rejected' ? 'Rejected' : 'Approved')} by ${escapeHtml(a.decidedBy || 'owner')} · ${escapeHtml(when(a.decidedAt))}</div>` : ''}
+      ${a.status === 'pending' ? `
+        <div class="approval-actions">
+          <button type="button" class="approve-btn" data-step="ask">Approve…</button>
+          <button type="button" class="reject-btn">Reject</button>
+        </div>
+        <div class="approval-confirm" hidden>
+          ${a.warnings && a.warnings.length ? `<label class="approval-ack"><input type="checkbox" class="ack-box"> I've read the brand check and still want to send this.</label>` : ''}
+          <p>This will be sent for real through ${escapeHtml(a.connector)}. It can't be undone.</p>
+          <div class="approval-actions">
+            <button type="button" class="confirm-btn">Yes, send it now</button>
+            <button type="button" class="cancel-btn">Cancel</button>
+          </div>
+        </div>` : ''}
+    </div>`;
+
+  view.innerHTML = `
+    <div class="hero hero-wide">
+      <h1>Approvals</h1>
+      <p>When a skill prepares something to send or publish for ${escapeHtml(business)}, it waits here. Nothing goes out until you approve it, and anything you don't approve within 72 hours expires.</p>
+    </div>
+    <div class="approval-pause ${data.paused ? 'is-paused' : ''}">
+      <div>
+        <strong>${data.paused ? 'Sending is paused' : 'Sending is on'}</strong>
+        <span>${data.paused ? 'Nothing can be approved or sent for any business until you resume.' : 'Pause stops every approval and send at once, for all businesses.'}</span>
+      </div>
+      <button type="button" id="pause-toggle">${data.paused ? 'Resume sending' : 'Pause all sending'}</button>
+    </div>
+    <h2 class="approvals-h2">Waiting for you (${waiting.length})</h2>
+    <div class="approvals-list">${waiting.map(card).join('') || '<div class="empty-state">Nothing is waiting for approval.</div>'}</div>
+    ${decided.length ? `<details class="approvals-past"><summary>Decided (${decided.length})</summary><div class="approvals-list">${decided.map(card).join('')}</div></details>` : ''}
+    <details class="approvals-past">
+      <summary>Activity log (${log.length})</summary>
+      <div class="table-scroll">
+        <table class="activity-table">
+          <thead><tr><th>Time</th><th>Event</th><th>Skill</th><th>App</th><th>What</th><th>By</th><th>Result</th></tr></thead>
+          <tbody>${log.map((e) => `<tr><td>${escapeHtml(formatTimestamp(Date.parse(e.time)))}</td><td>${escapeHtml(e.event)}</td><td>${escapeHtml(e.skill ? toLabel(e.skill) : '')}</td><td>${escapeHtml(e.connector || '')}</td><td>${escapeHtml(e.summary || '')}</td><td>${escapeHtml(e.by || '')}</td><td>${escapeHtml(e.result || '')}</td></tr>`).join('') || '<tr><td colspan="7">No activity yet.</td></tr>'}</tbody>
+        </table>
+      </div>
+    </details>
+  `;
+
+  document.getElementById('pause-toggle').addEventListener('click', async () => {
+    try {
+      await postDashboard('/actions/pause', { paused: !data.paused });
+      showToast(data.paused ? 'Sending resumed.' : 'All sending paused.', 'success');
+      renderApprovals(view);
+    } catch (err) { showToast(err.message, 'error'); }
+  });
+
+  view.querySelectorAll('.approval-card').forEach((el) => {
+    const id = el.dataset.id;
+    const confirmBox = el.querySelector('.approval-confirm');
+    const decide = async (decision) => {
+      const ack = el.querySelector('.ack-box');
+      try {
+        const out = await postDashboard(`/actions/${encodeURIComponent(id)}/decide`, {
+          decision, confirm: true, acknowledgeWarnings: Boolean(ack && ack.checked),
+        });
+        const a = out.action;
+        showToast(a.status === 'done' ? 'Sent.' : a.status === 'rejected' ? 'Rejected. Nothing was sent.' : `Not sent: ${a.result || a.status}`, a.status === 'failed' ? 'error' : 'success');
+      } catch (err) { showToast(err.message, 'error'); }
+      refreshApprovalsCount();
+      renderApprovals(view);
+    };
+    const approveBtn = el.querySelector('.approve-btn');
+    if (approveBtn) approveBtn.addEventListener('click', () => { confirmBox.hidden = false; approveBtn.disabled = true; });
+    const cancel = el.querySelector('.cancel-btn');
+    if (cancel) cancel.addEventListener('click', () => { confirmBox.hidden = true; approveBtn.disabled = false; });
+    const confirmBtn = el.querySelector('.confirm-btn');
+    if (confirmBtn) confirmBtn.addEventListener('click', () => {
+      const ack = el.querySelector('.ack-box');
+      if (ack && !ack.checked) { showToast('Tick the box to confirm you read the brand check.', 'error'); return; }
+      confirmBtn.disabled = true;
+      decide('approve');
+    });
+    const reject = el.querySelector('.reject-btn');
+    if (reject) reject.addEventListener('click', () => decide('reject'));
+  });
+  refreshApprovalsCount();
 }
 
 async function renderApps(view) {

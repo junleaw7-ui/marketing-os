@@ -8,19 +8,20 @@
     "connectors": {
       "allowed": [
         "read",
-        "draft"
+        "draft",
+        "propose"
       ],
-      "note": "Connected apps (connectors.json) may only read data and save drafts inside the app. Publish, send, share, overwrite, and spend tools are blocked with --disallowedTools; only listed tools are allowed with --allowedTools."
+      "note": "Connected apps (connectors.json) may read data and save drafts inside the app. Send and publish happen only through propose_ tools that save a pending action; the owner approves it on the Approvals page and the server runs it (actions.js). Other publish, send, share, overwrite, and spend tools are blocked with --disallowedTools; only listed tools are allowed with --allowedTools."
     }
   },
   "hooks": {
     "block-dangerous-commands": {
       "enabled": true,
-      "note": "Placeholder — full rule set out of scope for this FYP (see Chapter 3 limitations). Denies destructive shell/file operations if wired to a PreToolUse hook."
+      "note": "Placeholder \u2014 full rule set out of scope for this FYP (see Chapter 3 limitations). Denies destructive shell/file operations if wired to a PreToolUse hook."
     },
     "protect-secrets": {
       "enabled": true,
-      "note": "Placeholder — full rule set out of scope for this FYP (see Chapter 3 limitations). Prevents .env or API key contents from being read/echoed if wired to a PreToolUse hook."
+      "note": "Placeholder \u2014 full rule set out of scope for this FYP (see Chapter 3 limitations). Prevents .env or API key contents from being read/echoed if wired to a PreToolUse hook."
     }
   },
   "execution": {
@@ -36,5 +37,11 @@
   "server": {
     "host": "127.0.0.1",
     "networkExposed": false
+  },
+  "approvals": {
+    "expireHours": 72,
+    "autoApprove": false,
+    "log": "logs/actions.log",
+    "note": "Pause all sending from the Approvals page (actions/PAUSED). Approving is only possible from the dashboard, never as a model tool."
   }
 }

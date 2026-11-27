@@ -10,7 +10,7 @@ Replaces CP1 proposal Sections 3.4.3 and 3.7 where they differ.
 | Simulated case study, no real SMEs | 3–5 real Malaysian SME owners set up their own business in the system and use it (Studies B, D). Pixel & Co. and Sunrise Cafe stay only for the repeatable lab runs (Studies A, C) |
 | Baselines stacked: no-BRAND.md Claude wins by construction; agent-vs-manual timing is a foregone conclusion (n=1, by the researcher) | Baseline is now one competent prompt containing the same BRAND.md and brief, same model ([baseline-prompt.md](baseline-prompt.md)). Agent-vs-manual timing is dropped. Time is measured as the owner's editing time until a draft is usable, for both conditions |
 | RQ2 never answered: 23 skills fixed a priori | RQ2 reworded and answered with data from owners: a task survey before the session plus which drafts they would actually use ([task-survey.md](task-survey.md)) |
-| Scope risk | Feature freeze from 27 Nov. Canva, Postiz, Google Sheets become future work. Multi-client is kept because self-serve owners each are a business; it is now evaluated through the owner sessions |
+| Scope risk | Feature freeze moved from 27 Nov to 4 Dec, to finish Phase 2 (approved sending through connected apps). Connectors that the owner has not set up by then stay as documented future work. Multi-client is kept because self-serve owners each are a business; it is now evaluated through the owner sessions |
 | Memory metric self-fulfilling (tail-15 always recalls those 15) | Memory now retrieves recent + relevant older entries. Study C measures recall as the log grows (15/50/150 entries), tail vs retrieval. The "two-week gap" is dropped: injection is deterministic, so elapsed time changes nothing |
 
 ## Research questions
@@ -128,11 +128,11 @@ tasks they asked for that no skill covers.
 
 | CP2 week | Dates | Work |
 |---|---|---|
-| 9 | 23–27 Nov | Confirm plan with supervisor; ethics check; recruit owners and 2 raters; feature freeze |
-| 10 | 30 Nov–4 Dec | Study A runs (60 outputs); Study C live runs; send rating packs |
-| 11 | 7–11 Dec | Owner sessions (Studies B, D + RQ2 survey) |
-| 12 | 14–18 Dec | Collect ratings; analysis |
-| 13 | 21–25 Dec | Report writing |
+| 9 | 23–27 Nov | Confirm plan with supervisor (incl. approved sending); ethics check; recruit owners and 2 raters |
+| 10 | 30 Nov–4 Dec | Phase 2: approval system and connectors tested; **feature freeze 4 Dec** |
+| 11 | 7–11 Dec | Study A runs (60 outputs); Study C live runs; send rating packs |
+| 12 | 14–18 Dec | Owner sessions (Studies B, D + RQ2 survey); collect ratings |
+| 13 | 21–25 Dec | Analysis and report writing |
 | 14 | 28 Dec | Submission |
 
 ## Pre-evaluation fix (to report)

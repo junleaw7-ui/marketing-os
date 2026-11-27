@@ -66,14 +66,20 @@ function listTools(app, mcp) {
   for (const [app, entry] of Object.entries(catalog)) {
     for (const [skill, access] of Object.entries(entry.skills || {})) {
       if (!skills.has(skill)) fail(app, `skill "${skill}" does not exist`);
-      if (!['read', 'read+draft'].includes(access)) fail(app, `skill "${skill}" has unknown access "${access}"`);
+      if (!['read', 'read+draft', 'read+propose', 'read+draft+propose'].includes(access)) fail(app, `skill "${skill}" has unknown access "${access}"`);
     }
     if (entry.status === 'coming-next') continue;
 
     const read = entry.readTools || [];
     const draft = entry.draftTools || [];
+    const propose = entry.proposeTools || [];
     const blocked = entry.blockedTools || [];
-    const all = [...read, ...draft, ...blocked];
+    const all = [...read, ...draft, ...propose, ...blocked];
+    // Approval tools only save a pending action; the name says so, and the
+    // app must have an executor the server runs after the owner approves.
+    for (const t of propose) if (!/^propose_/.test(t)) fail(app, `approval tool "${t}" must be named propose_...`);
+    if (propose.length && !entry.executor) fail(app, 'has approval tools but no executor');
+    if (propose.length && !Object.values(entry.skills || {}).some((a) => a.includes('propose'))) fail(app, 'has approval tools but no skill may propose');
     const dupes = all.filter((t, i) => all.indexOf(t) !== i);
     if (dupes.length) fail(app, `tools listed more than once: ${[...new Set(dupes)].join(', ')}`);
     for (const t of read) {
@@ -97,8 +103,8 @@ function listTools(app, mcp) {
 
     // With a separate draft server, the main server must offer no draft
     // tools, and the draft server must offer exactly the draft tools.
-    const mainTools = entry.draftMcp ? [...read, ...blocked] : all;
-    const mainExpected = entry.draftMcp ? read : [...read, ...draft];
+    const mainTools = entry.draftMcp ? [...read, ...propose, ...blocked] : all;
+    const mainExpected = entry.draftMcp ? [...read, ...propose] : [...read, ...draft, ...propose];
 
     // If the main server is told which tools to register, that list must be
     // exactly the read tools (plus draft tools when they live on it).

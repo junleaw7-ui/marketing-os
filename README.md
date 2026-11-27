@@ -54,7 +54,13 @@ persistent Obsidian memory layer, and a non-technical web dashboard.
   classified as read, draft, or blocked, if a draft gateway offers anything
   beyond its draft tools, or if a server version isn't pinned
 - Every skill run is a **draft** — the system never publishes, sends, or
-  posts anything on its own
+  posts anything on its own. When a brief asks to send, a skill can only
+  *prepare* the action: it waits on the **Approvals** page with a preview
+  and a brand check (placeholders, hard-to-prove claims, pressure wording,
+  missing opt-out, a weekday that doesn't match its date). Only the
+  owner's approval there makes the server send it. Actions expire after
+  72 hours, one switch pauses all sending, and every step is logged in
+  `logs/actions.log`. Design reference: pendpost (MIT)
 - Persistent memory (`MEMORY.md` + an Obsidian vault) so context carries
   across sessions. Each run's entry records a line from its brief. A run's
   prompt gets 15 entries: the 5 most recent plus the older entries most

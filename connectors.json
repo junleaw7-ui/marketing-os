@@ -29,12 +29,16 @@
       "publishing": "read+draft",
       "caption-writing": "read",
       "hook-writing": "read",
-      "newsletter-and-broadcast": "read"
+      "newsletter-and-broadcast": "read+propose"
     },
     "setup": [
       "Nothing to set up. Turn it on for a business to try connected skills with demo numbers."
     ],
-    "credit": "Written for this project."
+    "credit": "Written for this project.",
+    "proposeTools": [
+      "propose_demo_message"
+    ],
+    "executor": "connectors/sample-data/execute.js"
   },
   "google-sheets": {
     "name": "Google Sheets",

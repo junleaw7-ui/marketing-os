@@ -19,3 +19,8 @@ evaluation/results/
 clients/*
 !clients/bloom-retail/
 !clients/sunrise-cafe/
+
+# Pending and decided actions (owner approvals) and the demo outbox stay local
+actions/
+connectors/sample-data/data/demo-outbox.txt
+logs/actions.log

@@ -8,6 +8,8 @@ const path = require('path');
 const readline = require('readline');
 
 const DATA_DIR = process.env.SAMPLE_DATA_DIR || path.join(__dirname, 'data');
+// Proposals are saved for the owner's approval; this server never sends.
+const actions = require('../../actions').createActions(path.join(__dirname, '..', '..'));
 const DRAFTABLE = new Set(['content-calendar']);
 const LABEL = '[DEMO DATA: sample numbers for testing, not a real business]';
 
@@ -44,6 +46,19 @@ const TOOLS = [
     inputSchema: { type: 'object', properties: { table: { type: 'string', description: 'Table name from list_tables' } }, required: ['table'] },
   },
   {
+    name: 'propose_demo_message',
+    description: 'Prepare a demo WhatsApp or email message for the owner to approve. Nothing is sent now: it waits on the dashboard\'s Approvals page, and only the owner\'s approval "sends" it (to a local demo outbox, never to a real person).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        channel: { type: 'string', enum: ['whatsapp', 'email'] },
+        audience: { type: 'string', description: 'Who it goes to, e.g. "customers who opted in to updates"' },
+        message: { type: 'string', description: 'The exact message text, as drafted' },
+      },
+      required: ['channel', 'audience', 'message'],
+    },
+  },
+  {
     name: 'add_draft_row',
     description: 'Add one row to the content-calendar table. The row is always saved with status "Draft - owner to review"; nothing is published.',
     inputSchema: {
@@ -69,6 +84,22 @@ function callTool(name, args) {
     const p = tablePath(args && args.table);
     if (!p) throw new Error(`Unknown table "${args && args.table}". Use list_tables first.`);
     return `${LABEL}\nTable ${args.table}:\n${fs.readFileSync(p, 'utf8').trim()}`;
+  }
+  if (name === 'propose_demo_message') {
+    const { channel, audience, message } = args || {};
+    if (!['whatsapp', 'email'].includes(channel)) throw new Error('channel must be whatsapp or email.');
+    if (!message || String(message).length > 2000) throw new Error('message is required (max 2000 characters).');
+    const aud = String(audience || '').slice(0, 120);
+    const item = actions.propose({
+      business: process.env.ACTION_BUSINESS || '',
+      skill: process.env.ACTION_SKILL || '',
+      connector: 'sample-data',
+      action: 'send_demo_message',
+      summary: `Demo ${channel === 'email' ? 'email' : 'WhatsApp message'} to ${aud}`,
+      preview: `Send by: ${channel === 'email' ? 'Email' : 'WhatsApp'} (DEMO: goes to a local outbox file, not to anyone)\nTo: ${aud}\n\n${message}`,
+      payload: { channel, audience: aud, message: String(message) },
+    });
+    return `${LABEL}\nPrepared for approval (id ${item.id}). Nothing has been sent. The owner can approve or reject it on the dashboard's Approvals page within 72 hours.`;
   }
   if (name === 'add_draft_row') {
     const table = args && args.table;

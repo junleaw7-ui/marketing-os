@@ -1778,3 +1778,46 @@ a { color: inherit; text-decoration: none; }
 .app-credit { margin: 0; font-size: 0.75rem; color: var(--text-secondary); }
 
 .output-apps { font-size: 0.8rem; color: var(--accent); margin-top: 10px; }
+
+/* ---------- Approvals ---------- */
+.nav-count { display: inline-block; min-width: 18px; padding: 0 5px; margin-left: 4px; border-radius: 999px; background: var(--warning); color: #14141f; font-size: 0.7rem; font-weight: 700; text-align: center; line-height: 18px; }
+.nav-count[hidden] { display: none; }
+.approval-pause { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; padding: 14px 18px; margin-bottom: 24px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.approval-pause > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.approval-pause span { font-size: 0.85rem; color: var(--text-secondary); }
+.approval-pause.is-paused { border-color: var(--danger); }
+.approval-pause.is-paused strong { color: var(--danger); }
+.approval-pause button, .approval-actions button { padding: 8px 14px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text-primary); font: inherit; font-size: 0.85rem; font-weight: 600; cursor: pointer; }
+.approval-pause button:hover, .approval-actions button:hover { background: var(--accent-soft); }
+.approvals-h2 { font-size: 1.05rem; margin: 0 0 12px; }
+.approvals-list { display: grid; gap: 14px; margin-bottom: 24px; }
+.approval-card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 18px 20px; display: grid; gap: 10px; }
+.approval-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.approval-head > div { min-width: 0; }
+.approval-head h3 { margin: 0 0 4px; font-size: 1rem; }
+.approval-meta { font-size: 0.8rem; color: var(--text-secondary); }
+.approval-status { flex: none; font-size: 0.72rem; font-weight: 700; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border); color: var(--text-secondary); }
+.approval-status.s-pending { color: var(--warning); border-color: var(--warning); }
+.approval-status.s-done { color: var(--success); border-color: var(--success); }
+.approval-status.s-failed { color: var(--danger); border-color: var(--danger); }
+.approval-preview-label { font-size: 0.72rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-secondary); }
+.approval-preview { margin: 0; white-space: pre-wrap; font-family: inherit; font-size: 0.88rem; line-height: 1.55; padding: 12px 14px; border-radius: 8px; border: 1px solid var(--border); background: var(--background); color: var(--text-primary); max-height: 320px; overflow-y: auto; }
+.approval-warnings { padding: 10px 14px; border-radius: 8px; border: 1px solid var(--warning); font-size: 0.85rem; }
+.approval-warnings strong { color: var(--warning); }
+.approval-warnings ul { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 3px; }
+.approval-ok { font-size: 0.82rem; color: var(--success); }
+.approval-result { font-size: 0.85rem; padding: 8px 12px; border-radius: 8px; background: var(--surface-2); }
+.approval-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.approval-actions .approve-btn, .approval-actions .confirm-btn { background: var(--accent); color: var(--text-on-accent); border-color: var(--accent); }
+.approval-actions button:disabled { opacity: 0.5; cursor: default; }
+.approval-confirm { display: grid; gap: 8px; padding: 12px 14px; border-radius: 8px; border: 1px dashed var(--accent); }
+.approval-confirm p { margin: 0; font-size: 0.85rem; }
+.approval-ack { display: flex; gap: 8px; align-items: flex-start; font-size: 0.85rem; cursor: pointer; }
+.approvals-past { margin-bottom: 18px; }
+.approvals-past summary { cursor: pointer; font-weight: 600; margin-bottom: 12px; }
+.table-scroll { overflow-x: auto; }
+.activity-table { width: 100%; border-collapse: collapse; font-size: 0.8rem; min-width: 760px; }
+.activity-table th, .activity-table td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+.activity-table th { color: var(--text-secondary); font-weight: 600; }
+.approval-confirm[hidden] { display: none; }
+.nav-links a[data-route="/approvals"] { white-space: nowrap; }
