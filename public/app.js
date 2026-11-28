@@ -3233,7 +3233,7 @@ async function renderResults(view) {
       ${kpiCard({ label: 'Total Ads Spend', value: t.spend, before: was('spend'), fmt: RM, better: '', sub: `${t.campaigns} campaign${t.campaigns === 1 ? '' : 's'}`, cls: 'kpi-big' })}
       ${kpiCard({
         label: 'Total Sales', value: t.totalSales, before: was('totalSales'), fmt: RM, better: 'up', cls: 'kpi-big',
-        sub: `ROAS ${t.roas ?? '–'} (RM ${t.roas ?? '–'} of sales for each RM 1 spent)<br>${RM(t.trackedRevenue)} Meta tracked on your website${t.enteredSales ? ` + ${RM(t.enteredSales)} you entered` : ''}`,
+        sub: `${t.roas == null ? 'ROAS – (no ad spend in this range)' : `ROAS ${t.roas} (RM ${t.roas} of sales for each RM 1 spent)`}<br>${RM(t.trackedRevenue)} Meta tracked on your website${t.enteredSales ? ` + ${RM(t.enteredSales)} you entered` : ''}`,
       })}
     </div>`;
 
