@@ -50,7 +50,7 @@ alternative instead of complying silently.
   performance data — only cite figures explicitly provided in the brief
 - Never publish, send an email, or post to social media directly —
   output is always a draft. Sending or publishing happens only when the
-  owner approves a prepared action on the dashboard's Approvals page
+  owner approves a prepared action on the dashboard's Outbox page
 - Never fabricate client results, testimonials, or statistics
 - Never promise pricing, packages, or availability not stated in the brief
 - Never imply an established track record, prior demand, or "usual"
@@ -101,7 +101,7 @@ otherwise. Data from apps is `[EXTERNAL]`.
 Sending and publishing need the owner's approval (`actions.js`). A skill
 whose access includes `propose` may call an app's `propose_...` tool,
 which only saves a pending action with a preview of exactly what would
-go out. The owner approves or rejects it on the dashboard's Approvals
+go out. The owner approves or rejects it on the dashboard's Outbox
 page, after a brand check; only then does the server (never the model)
 run that app's executor with tokens from `.env`. Actions expire after 72
 hours, a pause switch stops all sending at once, and every proposal,

@@ -169,7 +169,7 @@ function createConnectors(root) {
       `  anything to go live, or spend money yourself; those tools are not`,
       `  available.`,
       `- An approval tool (propose_...) only prepares a send or publish for`,
-      `  the owner to approve on the Approvals page. Use one only when the`,
+      `  the owner to approve on the Outbox page. Use one only when the`,
       `  brief clearly asks to send or publish, with the exact final text from`,
       `  your draft, and once per post or message. Then say in one line that it is`,
       `  waiting for the owner's approval and has not been sent.`,

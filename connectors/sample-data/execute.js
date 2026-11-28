@@ -1,5 +1,5 @@
 // Executor for the Sample data (demo) app. Runs only from the server, only
-// after the owner approves an action on the Approvals page. "Sending" a demo
+// after the owner approves an action on the Outbox page. "Sending" a demo
 // message appends it to a local outbox file; it never reaches a person.
 const fs = require('fs');
 const path = require('path');

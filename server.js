@@ -632,7 +632,7 @@ app.post('/actions/:id/decide', async (req, res) => {
   const item = ACTIONS.read(req.params.id);
   if (!item) return res.status(404).json({ error: 'Action not found.' });
   if (decision === 'approve') {
-    if (actionsPaused()) return res.status(423).json({ error: 'Sending is paused. Resume it on the Approvals page first.' });
+    if (actionsPaused()) return res.status(423).json({ error: 'Sending is paused. Resume it on the Outbox page first.' });
     if (brandCheck(item).length && acknowledgeWarnings !== true) return res.status(409).json({ error: 'Read the brand check warnings and confirm again.' });
   }
   let executor = null;

@@ -4,7 +4,7 @@
 // plan_create_post), then calls this tool. It reads the post back from
 // pendpost, builds the preview the owner will approve, and saves a pending
 // action (actions.js). It never approves or publishes: only the owner's
-// approval on the dashboard's Approvals page makes the server call
+// approval on the dashboard's Outbox page makes the server call
 // pendpost's approve_post as "owner" (execute.js). pendpost's scheduler then
 // publishes the post at its scheduled time.
 const path = require('path');
@@ -16,7 +16,7 @@ const ID_RE = /^[a-z0-9][a-z0-9._-]{0,80}$/i;
 
 const TOOLS = [{
   name: 'propose_schedule_post',
-  description: 'Ask the owner to approve one pendpost draft post for publishing at its scheduled time. Create the post first with plan_create_post (with platforms, caption and scheduledAt). Nothing is published now: it waits on the dashboard\'s Approvals page; only the owner\'s approval lets pendpost publish it.',
+  description: 'Ask the owner to approve one pendpost draft post for publishing at its scheduled time. Create the post first with plan_create_post (with platforms, caption and scheduledAt). Nothing is published now: it waits on the dashboard\'s Outbox page; only the owner\'s approval lets pendpost publish it.',
   inputSchema: {
     type: 'object',
     properties: {
@@ -73,7 +73,7 @@ async function propose(args) {
     preview: text,
     payload: { campaign, postId, platforms: snap.platforms, scheduledAt: snap.scheduledAt, caption: snap.caption, captionHash: snap.captionHash },
   });
-  return `Prepared for approval (id ${item.id}). Nothing has been published. The owner can approve or reject it on the dashboard's Approvals page within 72 hours; pendpost then publishes it at ${snap.scheduledAt}.`;
+  return `Prepared for approval (id ${item.id}). Nothing has been published. The owner can approve or reject it on the dashboard's Outbox page within 72 hours; pendpost then publishes it at ${snap.scheduledAt}.`;
 }
 
 const send = (msg) => process.stdout.write(JSON.stringify(msg) + '\n');

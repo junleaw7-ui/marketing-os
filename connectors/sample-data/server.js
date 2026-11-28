@@ -47,7 +47,7 @@ const TOOLS = [
   },
   {
     name: 'propose_demo_message',
-    description: 'Prepare a demo WhatsApp or email message for the owner to approve. Nothing is sent now: it waits on the dashboard\'s Approvals page, and only the owner\'s approval "sends" it (to a local demo outbox, never to a real person).',
+    description: 'Prepare a demo WhatsApp or email message for the owner to approve. Nothing is sent now: it waits on the dashboard\'s Outbox page, and only the owner\'s approval "sends" it (to a local demo outbox, never to a real person).',
     inputSchema: {
       type: 'object',
       properties: {
@@ -99,7 +99,7 @@ function callTool(name, args) {
       preview: `Send by: ${channel === 'email' ? 'Email' : 'WhatsApp'} (DEMO: goes to a local outbox file, not to anyone)\nTo: ${aud}\n\n${message}`,
       payload: { channel, audience: aud, message: String(message) },
     });
-    return `${LABEL}\nPrepared for approval (id ${item.id}). Nothing has been sent. The owner can approve or reject it on the dashboard's Approvals page within 72 hours.`;
+    return `${LABEL}\nPrepared for approval (id ${item.id}). Nothing has been sent. The owner can approve or reject it on the dashboard's Outbox page within 72 hours.`;
   }
   if (name === 'add_draft_row') {
     const table = args && args.table;

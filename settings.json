@@ -11,7 +11,7 @@
         "draft",
         "propose"
       ],
-      "note": "Connected apps (connectors.json) may read data and save drafts inside the app. Send and publish happen only through propose_ tools that save a pending action; the owner approves it on the Approvals page and the server runs it (actions.js). Other publish, send, share, overwrite, and spend tools are blocked with --disallowedTools; only listed tools are allowed with --allowedTools."
+      "note": "Connected apps (connectors.json) may read data and save drafts inside the app. Send and publish happen only through propose_ tools that save a pending action; the owner approves it on the Outbox page and the server runs it (actions.js). Other publish, send, share, overwrite, and spend tools are blocked with --disallowedTools; only listed tools are allowed with --allowedTools."
     }
   },
   "hooks": {
@@ -42,6 +42,6 @@
     "expireHours": 72,
     "autoApprove": false,
     "log": "logs/actions.log",
-    "note": "Pause all sending from the Approvals page (actions/PAUSED). Approving is only possible from the dashboard, never as a model tool."
+    "note": "Pause all sending from the Outbox page (actions/PAUSED). Approving is only possible from the dashboard, never as a model tool."
   }
 }

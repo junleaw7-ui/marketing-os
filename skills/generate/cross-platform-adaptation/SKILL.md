@@ -76,7 +76,7 @@ schedule or post this content (e.g. "schedule it", "post it on Friday"):
 3. Run platform_validate and fix only length or format problems it
    reports.
 4. Call propose_schedule_post once per post (at most one per platform). It does not publish: the owner
-   approves it on the Approvals page, and pendpost posts it at that time.
+   approves it on the Outbox page, and pendpost posts it at that time.
 5. Say in one line that it is waiting for the owner's approval. In the
    rest of the output call it "waiting for your approval", never
    "approved", "scheduled" or "live". Never call any other pendpost tool.

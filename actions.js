@@ -3,7 +3,7 @@
 // How it works:
 // 1. During a skill run, a connector's gateway calls propose(): the action
 //    is saved as a pending JSON file in actions/. Nothing is sent.
-// 2. The dashboard's Approvals page shows a preview. Only the owner's click
+// 2. The dashboard's Outbox page shows a preview. Only the owner's click
 //    (POST /actions/:id/decide from the dashboard) approves or rejects it.
 // 3. On approval the server, never the model, runs the connector's
 //    executor. The executor checks the payload again before doing anything.

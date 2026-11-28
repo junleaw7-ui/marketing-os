@@ -312,7 +312,7 @@
   },
   "pendpost": {
     "name": "pendpost (scheduler)",
-    "summary": "Save finished posts as drafts in pendpost, your local post scheduler. A post only publishes after you approve it on the Approvals page; pendpost then posts it at the scheduled time.",
+    "summary": "Save finished posts as drafts in pendpost, your local post scheduler. A post only publishes after you approve it on the Outbox page; pendpost then posts it at the scheduled time.",
     "status": "available",
     "requiredEnv": [
       "PENDPOST_ENABLED"
@@ -483,7 +483,7 @@
       "Add PENDPOST_ENABLED=1 to .env and restart the dashboard: it starts pendpost on this computer only (http://127.0.0.1:8090), with its cloud features switched off.",
       "To try it safely first, also add PENDPOST_MODE=mock: every platform is simulated and nothing goes live.",
       "For real posts: open pendpost at http://127.0.0.1:8090, go to Setup, and connect the platforms you use. Facebook needs a Page token with pages_manage_posts; Instagram needs instagram_content_publish. Facebook and Instagram posts need a photo or video, which you attach in pendpost.",
-      "A post publishes only after you approve it on this dashboard's Approvals page."
+      "A post publishes only after you approve it on this dashboard's Outbox page."
     ],
     "credit": "pendpost 2.13.1 by Nomadik GmbH (MIT, github.com/pendpost/pendpost), pinned and installed with --ignore-scripts in connectors/pendpost/. Skills get 8 of its 138 tools (read and draft); approve, publish, schedule, reply and settings tools are blocked. Approving goes through this project's own approvals gateway and executor.",
     "reviewedReadTools": [

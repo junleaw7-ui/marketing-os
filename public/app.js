@@ -294,10 +294,19 @@ function currentRoute() {
   return hash.split('?')[0];
 }
 
+// Five nav items; the pages under each one.
+const NAV_GROUPS = {
+  '/': ['/'],
+  '/create': ['/create', '/map', '/chart'],
+  '/history': ['/history'],
+  '/approvals': ['/approvals'],
+  '/profile': ['/profile', '/apps', '/settings', '/onboard'],
+};
+
 async function router() {
   const route = currentRoute();
   document.querySelectorAll('.nav-links a').forEach((a) => {
-    a.classList.toggle('active', a.getAttribute('data-route') === route);
+    a.classList.toggle('active', (NAV_GROUPS[a.getAttribute('data-route')] || []).includes(route));
   });
   const view = document.getElementById('view');
   view.classList.remove('fade');
@@ -305,6 +314,8 @@ async function router() {
   try {
     if (route === '/') {
       await renderHome(view);
+    } else if (route === '/create') {
+      await renderCreate(view);
     } else if (route === '/map') {
       await renderMap(view);
     } else if (route === '/chart') {
@@ -344,7 +355,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     setActiveClient(e.target.value);
     showToast(`Now drafting for ${clientLabel(state.activeClient)}.`, 'success');
-    if (['/', '/history', '/profile', '/apps', '/approvals'].includes(currentRoute())) router();
+    if (['/', '/create', '/map', '/chart', '/history', '/profile', '/apps', '/approvals'].includes(currentRoute())) router();
     refreshApprovalsCount();
   });
   document.getElementById('hamburger').addEventListener('click', () => {
@@ -520,11 +531,48 @@ async function renderHome(view) {
     `).join('');
   }
 
+  const business = clientLabel(state.activeClient);
+  const drafts = history.filter((h) => (h.stage || 'draft') === 'draft');
+  const waiting = history.filter((h) => h.stage === 'waiting').length;
+  let outboxWaiting = waiting;
+  try {
+    const out = await fetchJson(`/actions?client=${encodeURIComponent(state.activeClient)}`);
+    outboxWaiting = out.actions.filter((a) => a.status === 'pending').length;
+  } catch (err) { /* keep the count from Drafts */ }
+
+  const guideAllDone = START_STEPS.every((step) => step.stage === 'foundation'
+    || history.some((h) => (skillMap[h.skillName] || {}).stage === step.stage));
+
+  view.innerHTML = `
+    <div class="home-head">
+      <div>
+        <div class="ds-eyebrow">Home</div>
+        <h1 class="home-title">${escapeHtml(business)}</h1>
+      </div>
+      <a href="#/create" class="run-btn home-create">Make something new</a>
+    </div>
+    <div id="home-week"></div>
+    <div class="needs-row">
+      <a class="needs-card" href="#/history">
+        <span class="needs-num">${drafts.length}</span>
+        <span class="needs-text">draft${drafts.length === 1 ? '' : 's'} not marked ready yet</span>
+      </a>
+      <a class="needs-card${outboxWaiting ? ' needs-alert' : ''}" href="#/approvals">
+        <span class="needs-num">${outboxWaiting}</span>
+        <span class="needs-text">waiting for your OK in the Outbox</span>
+      </a>
+    </div>
+    ${guideAllDone ? startGuideHtml(history, skills, { compact: true }) : startGuideHtml(history, skills)}
+    <div id="home-analytics"></div>
+  `;
+  renderHomeWeek(document.getElementById('home-week'), history);
+  const analytics = document.getElementById('home-analytics');
+
   function renderPicker() {
     const preview = filterByDays(history, 30);
-    view.innerHTML = `
+    analytics.innerHTML = `
       <div class="dashboards-section">
-        <div class="ds-eyebrow">The output layer</div>
+        <div class="ds-eyebrow">Your numbers</div>
         <div class="ds-title">Command Centers</div>
         <div class="ds-subtitle">Pick a dashboard to open it full-size. Every number is pulled live from ${escapeHtml(clientLabel(state.activeClient))}'s History, never illustrative.</div>
         <div class="dashboard-picker">
@@ -542,7 +590,7 @@ async function renderHome(view) {
         </div>
       </div>
     `;
-    view.querySelectorAll('.picker-card').forEach((el) => {
+    analytics.querySelectorAll('.picker-card').forEach((el) => {
       el.addEventListener('click', () => {
         state.dashboardOpen = Number(el.getAttribute('data-index'));
         renderDetail();
@@ -555,7 +603,7 @@ async function renderHome(view) {
     const rangeHistory = filterByDays(history, state.dashboardRange);
     const result = def.compute(rangeHistory, skillMap, state.dashboardRange);
 
-    view.innerHTML = `
+    analytics.innerHTML = `
       <div class="dashboards-section dashboard-detail">
         <button type="button" class="back-btn" id="db-back">&larr; All dashboards</button>
         <div class="dd-header">
@@ -577,7 +625,7 @@ async function renderHome(view) {
       state.dashboardOpen = null;
       renderPicker();
     });
-    view.querySelectorAll('.range-tab').forEach((btn) => {
+    analytics.querySelectorAll('.range-tab').forEach((btn) => {
       btn.addEventListener('click', () => {
         state.dashboardRange = Number(btn.getAttribute('data-range'));
         renderDetail();
@@ -588,6 +636,120 @@ async function renderHome(view) {
   if (state.dashboardOpen == null) renderPicker();
   else renderDetail();
 }
+
+/* ---------- Create: start from a goal, or browse every skill ---------- */
+
+// What owners come to do, each mapped to the skills that do it. A fixed list
+// (no model call): predictable, instant, and the same in every session. The
+// first skill of each goal is where to start. Brand Voice & Taste is in the
+// start guide (step 1) instead, since it's done at setup.
+const GOALS = [
+  { title: 'Promote an offer or product', hint: 'A new set, a sale, a festive special.', skills: ['caption-writing', 'hook-writing', 'newsletter-and-broadcast', 'ad-creative'] },
+  { title: 'Tell customers some news', hint: 'New opening hours, a closure, a new item, an event.', skills: ['newsletter-and-broadcast', 'caption-writing', 'image-generation'] },
+  { title: 'Make a short video', hint: 'A Reel or TikTok you film on your phone.', skills: ['script-writing', 'video-production', 'clip-extraction'] },
+  { title: 'Plan what to post', hint: 'A month of posts that fits the time you have.', skills: ['content-strategy-and-bets', 'trend-monitoring'] },
+  { title: 'See what is working', hint: 'Your numbers, your customers, a competitor.', skills: ['performance-mining', 'audience-analysis', 'competitor-analysis'] },
+  { title: 'Plan a photo or design', hint: 'Post images, carousels, video covers.', skills: ['image-generation', 'carousel-production', 'thumbnail-and-cover-design'] },
+  { title: 'Get more enquiries', hint: 'A free guide for sign-ups, or a simple order page.', skills: ['lead-magnet-builds', 'landing-page-copy'] },
+  { title: 'Work with partners', hint: 'Other shops, small influencers (KOLs), malls, organisers.', skills: ['sponsor-relationships', 'deck-production'] },
+  { title: 'Check or reuse a finished post', hint: 'A last check, other platforms, when to post.', skills: ['final-publish-approval', 'cross-platform-adaptation', 'publishing'] },
+];
+
+// Where to start: the four pipeline stages in order (Foundation → Capture →
+// Generate → Orchestrate), each with the one or two skills to use first.
+// A step is ticked once this business has a draft from that stage.
+const START_STEPS = [
+  { stage: 'foundation', title: 'Know how you sound', text: 'Your brand profile. Written when you set up; change it any time in My business.', skills: ['brand-voice-and-taste'] },
+  { stage: 'capture', title: 'Plan before you post', text: 'Plan the week or month around your time and the season. Add Performance Mining once you have numbers.', skills: ['content-strategy-and-bets', 'performance-mining'] },
+  { stage: 'generate', title: 'Write the posts', text: 'Start with captions and WhatsApp broadcasts. The other writing skills are there when you need them.', skills: ['caption-writing', 'newsletter-and-broadcast'] },
+  { stage: 'orchestrate', title: 'Check, then send', text: 'Give a finished post a last check. Anything sent through an app waits in your Outbox for your OK.', skills: ['final-publish-approval'] },
+];
+
+function startGuideHtml(history, skills, { compact } = {}) {
+  const stageOf = Object.fromEntries(skills.map((s) => [s.skillName, s.stage]));
+  const done = START_STEPS.map((step) => step.stage === 'foundation'
+    || history.some((h) => stageOf[h.skillName] === step.stage)
+    || (step.stage === 'orchestrate' && history.some((h) => h.stage === 'sent')));
+  const next = done.indexOf(false);
+  const skillBtn = (name) => `<button type="button" class="guide-skill" data-open-skill="${escapeHtml(name)}">${escapeHtml(toLabel(name))}</button>`;
+  if (compact) {
+    return `
+      <div class="start-strip" aria-label="Where to start">
+        <span class="start-strip-label">Where to start</span>
+        ${START_STEPS.map((step, i) => `
+          <span class="start-strip-step${done[i] ? ' done' : ''}${i === next ? ' next' : ''}">
+            <span class="start-num">${done[i] ? '✓' : i + 1}</span>${escapeHtml(step.title)}: ${skillBtn(step.skills[0])}
+          </span>`).join('<span class="start-strip-sep" aria-hidden="true">→</span>')}
+      </div>`;
+  }
+  return `
+    <section class="start-guide" aria-labelledby="start-guide-title">
+      <div class="start-guide-head">
+        <h2 id="start-guide-title">Where to start</h2>
+        <p>Work through the four stages in order the first time. After that, start from a goal below.</p>
+      </div>
+      <ol class="start-steps">
+        ${START_STEPS.map((step, i) => `
+          <li class="start-step${done[i] ? ' done' : ''}${i === next ? ' next' : ''}">
+            <div class="start-step-top">
+              <span class="start-num">${done[i] ? '✓' : i + 1}</span>
+              <span class="start-stage">${escapeHtml(DOMAIN_META[step.stage].label)}</span>
+              ${i === next ? '<span class="start-next">Next</span>' : ''}
+            </div>
+            <h3>${escapeHtml(step.title)}</h3>
+            <p>${escapeHtml(step.text)}</p>
+            <div class="start-skills">${step.skills.map(skillBtn).join('')}</div>
+          </li>`).join('')}
+      </ol>
+    </section>`;
+}
+
+function createTabs(active) {
+  const tabs = [['/create', 'Start from a goal'], ['/map', 'Map of all skills'], ['/chart', 'Chart by who does the work']];
+  return `<nav class="sub-tabs" aria-label="Create">${tabs.map(([route, label]) => `<a href="#${route}" class="sub-tab${route === active ? ' active' : ''}">${escapeHtml(label)}</a>`).join('')}</nav>`;
+}
+
+async function renderCreate(view) {
+  view.innerHTML = `<div class="empty-state">Loading...</div>`;
+  const [skills, history] = await Promise.all([loadSkills(), loadHistory().catch(() => [])]);
+  const byName = Object.fromEntries(skills.map((s) => [s.skillName, s]));
+  const skillRow = (name, first) => {
+    const s = byName[name];
+    if (!s) return '';
+    const tier = TIER_META[s.tier];
+    return `
+      <button type="button" class="goal-skill" data-open-skill="${escapeHtml(name)}">
+        <span class="goal-skill-name">${skillIcon(name, 14)} ${escapeHtml(toLabel(name))}${first ? ' <span class="goal-first">Start here</span>' : ''}</span>
+        <span class="goal-skill-desc">${escapeHtml(s.summary || s.description || '')}</span>
+        ${tier ? `<span class="goal-skill-tier tier-text-${escapeHtml(s.tier)}">${escapeHtml(tier.label)}</span>` : ''}
+      </button>`;
+  };
+  view.innerHTML = `
+    ${createTabs('/create')}
+    <div class="hero hero-wide">
+      <h1>What do you want to do?</h1>
+      <p>Pick a goal for ${escapeHtml(clientLabel(state.activeClient))}, then the skill that fits. Everything it writes is a draft for you to check.</p>
+    </div>
+    ${startGuideHtml(history, skills)}
+    <div class="goal-grid">
+      ${GOALS.map((g) => `
+        <article class="goal-card">
+          <h3>${escapeHtml(g.title)}</h3>
+          <p class="goal-hint">${escapeHtml(g.hint)}</p>
+          <div class="goal-skills">${g.skills.map((n, i) => skillRow(n, i === 0)).join('')}</div>
+        </article>`).join('')}
+    </div>
+    <p class="create-foot">Looking for something else? Search at the top, or see all ${skills.length} skills on the <a href="#/map">Map</a> (by pipeline stage) or the <a href="#/chart">Chart</a> (by how much of the work the AI does).</p>
+  `;
+}
+
+// Any element with data-open-skill opens that skill's panel.
+document.addEventListener('click', (e) => {
+  const el = e.target.closest('[data-open-skill]');
+  if (!el) return;
+  e.preventDefault();
+  openSkillPanel(el.getAttribute('data-open-skill'));
+});
 
 /* ---------- Map ---------- */
 
@@ -606,7 +768,7 @@ function starsHtml(count) {
 
 async function renderMap(view) {
   view.innerHTML = `<div class="empty-state">Loading map...</div>`;
-  const skills = await loadSkills();
+  const [skills, history] = await Promise.all([loadSkills(), loadHistory().catch(() => [])]);
   const stages = Object.keys(DOMAIN_META).sort((a, b) => DOMAIN_META[a].order - DOMAIN_META[b].order);
 
   // Each branch fans out from the hub at a base compass angle (0deg = east,
@@ -713,6 +875,8 @@ async function renderMap(view) {
   }).join('');
 
   view.innerHTML = `
+    ${createTabs('/map')}
+    ${startGuideHtml(history, skills, { compact: true })}
     <div class="map-page" id="map-page">
       <div class="map-toolbar">
         <div class="map-toolbar-left">
@@ -881,7 +1045,7 @@ async function renderMap(view) {
 
 async function renderChart(view) {
   view.innerHTML = `<div class="empty-state">Loading chart...</div>`;
-  const skills = await loadSkills();
+  const [skills, history] = await Promise.all([loadSkills(), loadHistory().catch(() => [])]);
   const stages = Object.keys(DOMAIN_META).sort((a, b) => DOMAIN_META[a].order - DOMAIN_META[b].order);
   const total = skills.length;
 
@@ -936,6 +1100,8 @@ async function renderChart(view) {
   }).join('');
 
   view.innerHTML = `
+    ${createTabs('/chart')}
+    ${startGuideHtml(history, skills, { compact: true })}
     <div class="cosmic-panel">
       <div class="cosmic-stars">${starsHtml(40)}</div>
       <div class="chart-header-bar">
@@ -1310,6 +1476,13 @@ async function renderHistory(view) {
   if (openFile) openItem(openFile);
 }
 
+/* ---------- My business: Profile, Apps, Settings ---------- */
+
+function businessTabs(active) {
+  const tabs = [['/profile', 'Brand profile'], ['/apps', 'Connected apps'], ['/settings', 'Settings']];
+  return `<nav class="sub-tabs" aria-label="My business">${tabs.map(([route, label]) => `<a href="#${route}" class="sub-tab${route === active ? ' active' : ''}">${escapeHtml(label)}</a>`).join('')}<a href="#/onboard" class="sub-tab sub-tab-add">+ Add a business</a></nav>`;
+}
+
 /* ---------- Settings ---------- */
 
 async function renderSettingsPage(view) {
@@ -1317,6 +1490,7 @@ async function renderSettingsPage(view) {
   const settings = await loadSettings();
 
   view.innerHTML = `
+    ${businessTabs('/settings')}
     <div class="hero">
       <h1>Settings</h1>
       <p>System configuration, read directly from the project's config files.</p>
@@ -1530,7 +1704,7 @@ function renderOnboard(view) {
       setActiveClient(data.clientName);
       await renderBusinessSelect();
       showToast(`Profile created. Now drafting for ${clientLabel(data.clientName)}.`, 'success');
-      location.hash = '#/map';
+      location.hash = '#/';
     } catch (err) {
       showToast(err.message || 'Something went wrong.', 'error');
       createBtn.disabled = false;
@@ -1557,7 +1731,7 @@ function accessLabel(access) {
 /* ---------- Approvals: nothing is sent or published until you say yes ---------- */
 
 const ACTION_STATUS = {
-  pending: 'Waiting for you', running: 'Sending…', done: 'Sent', failed: 'Failed',
+  pending: 'Waiting for your OK', running: 'Sending…', done: 'Sent', failed: 'Failed',
   rejected: 'Rejected', expired: 'Expired',
 };
 
@@ -1604,6 +1778,7 @@ async function renderApprovals(view) {
         </div>
         <span class="approval-status s-${escapeHtml(a.status)}">${escapeHtml(ACTION_STATUS[a.status] || a.status)}</span>
       </div>
+      ${a.draft ? `<a class="approval-draft-link" href="#/history?open=${encodeURIComponent(a.draft)}">Open the draft this came from →</a>` : ''}
       <div class="approval-preview-label">Exactly what will go out</div>
       <pre class="approval-preview">${escapeHtml(a.preview)}</pre>
       ${a.warnings && a.warnings.length ? `
@@ -1630,8 +1805,8 @@ async function renderApprovals(view) {
 
   view.innerHTML = `
     <div class="hero hero-wide">
-      <h1>Approvals</h1>
-      <p>When a skill prepares something to send or publish for ${escapeHtml(business)}, it waits here. Nothing goes out until you approve it, and anything you don't approve within 72 hours expires.</p>
+      <h1>Outbox</h1>
+      <p>When a skill prepares something to send or publish for ${escapeHtml(business)} through a connected app, it waits here for your OK. Nothing goes out until you approve it, and anything you don't approve within 72 hours expires. Posts you copy and post yourself never pass through here.</p>
     </div>
     <div class="approval-pause ${data.paused ? 'is-paused' : ''}">
       <div>
@@ -1640,8 +1815,8 @@ async function renderApprovals(view) {
       </div>
       <button type="button" id="pause-toggle">${data.paused ? 'Resume sending' : 'Pause all sending'}</button>
     </div>
-    <h2 class="approvals-h2">Waiting for you (${waiting.length})</h2>
-    <div class="approvals-list">${waiting.map(card).join('') || '<div class="empty-state">Nothing is waiting for approval.</div>'}</div>
+    <h2 class="approvals-h2">Waiting for your OK (${waiting.length})</h2>
+    <div class="approvals-list">${waiting.map(card).join('') || '<div class="empty-state">Nothing is waiting for your OK.</div>'}</div>
     ${decided.length ? `<details class="approvals-past"><summary>Decided (${decided.length})</summary><div class="approvals-list">${decided.map(card).join('')}</div></details>` : ''}
     <details class="approvals-past">
       <summary>Activity log (${log.length})</summary>
@@ -1700,6 +1875,7 @@ async function renderApps(view) {
   const business = clientLabel(state.activeClient);
 
   view.innerHTML = `
+    ${businessTabs('/apps')}
     <div class="hero hero-wide">
       <h1>Connected apps</h1>
       <p>Let skills read your real data and save drafts in your apps, for ${escapeHtml(business)}. Apps can never publish, send, or spend; you always do that yourself.</p>
@@ -1796,6 +1972,7 @@ async function renderProfile(view) {
   let savedText = profile.brandMd.trim();
 
   view.innerHTML = `
+    ${businessTabs('/profile')}
     <div class="hero hero-wide">
       <h1>${escapeHtml(profile.label)} profile</h1>
       <p>This brand profile is what every skill reads before writing for you. Edit it directly, or let AI suggest changes from posts you liked or disliked. Nothing changes until you click Save.</p>
@@ -2022,11 +2199,14 @@ function parseLadder(raw) {
   return rungs;
 }
 
-async function openSkillPanel(skillName) {
+// opts: { reference: draft filename to build on, brief: text to start the
+// brief with, taskId: weekly-plan task this run is for }.
+async function openSkillPanel(skillName, opts = {}) {
   const skills = await loadSkills();
   const skill = skills.find((s) => s.skillName === skillName);
   if (!skill) return;
   activeSkill = skill;
+  state.panelTaskId = opts.taskId || '';
 
   document.getElementById('panel-domain-badge').textContent = domainShort(skill.domain);
   document.getElementById('panel-skill-name').textContent = toLabel(skill.skillName);
@@ -2071,6 +2251,7 @@ async function openSkillPanel(skillName) {
   document.getElementById('panel-output').hidden = true;
   runToken += 1; // a run still going for the previous skill must not write here
   resetPanelDraft();
+  if (opts.brief) document.getElementById('panel-brief').value = opts.brief;
   const runBtn = document.getElementById('panel-run');
   runBtn.disabled = false;
   runBtn.textContent = 'Run';
@@ -2087,6 +2268,14 @@ async function openSkillPanel(skillName) {
   loadHistory().then((history) => {
     if (!activeSkill || activeSkill.skillName !== skill.skillName) return;
     state.referenceDrafts = history;
+    // Opened from a next-step chip: the earlier draft is already picked.
+    const ref = opts.reference && history.find((h) => h.filename === opts.reference);
+    if (ref) {
+      document.getElementById('ref-show-other').checked = ref.skillName !== skill.skillName;
+      document.getElementById('panel-reference').value = ref.filename;
+      document.getElementById('reference-picker').hidden = false;
+      document.getElementById('reference-toggle').textContent = '− Hide reference picker';
+    }
     renderReferenceList();
   }).catch(() => {});
 
@@ -2346,9 +2535,37 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 });
 
-// Hooks filled in by later sections (next steps, weekly plan).
-function renderNextSteps() {}
-function panelTaskId() { return ''; }
+// Next steps after a draft: the skills whose SKILL.md says they build on
+// this one (buildsOn), plus Final Publish Approval for anything written to
+// go out. Each opens with this draft attached as the reference.
+function nextSkillsFor(skillName, skills) {
+  const next = skills.filter((s) => s.buildsOn === skillName).map((s) => s.skillName);
+  const me = skills.find((s) => s.skillName === skillName);
+  if (me && me.stage === 'generate' && !next.includes('final-publish-approval')) next.push('final-publish-approval');
+  return next;
+}
+
+async function renderNextSteps(skillName, filename) {
+  const el = document.getElementById('panel-next');
+  const skills = await loadSkills().catch(() => []);
+  const next = filename ? nextSkillsFor(skillName, skills) : [];
+  if (!next.length || !activeSkill || activeSkill.skillName !== skillName) { el.hidden = true; return; }
+  el.innerHTML = `
+    <span class="next-label">Next, using this draft:</span>
+    ${next.map((n) => `<button type="button" class="next-chip" data-next="${escapeHtml(n)}">${skillIcon(n, 13)} ${escapeHtml(toLabel(n))}</button>`).join('')}`;
+  el.hidden = false;
+  el.querySelectorAll('.next-chip').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const from = toLabel(skillName);
+      openSkillPanel(btn.dataset.next, { reference: filename, brief: `Build on my ${from} draft (attached).` });
+    });
+  });
+}
+
+function panelTaskId() { return state.panelTaskId || ''; }
+
+// This week's plan on Home (weekly planning comes next).
+function renderHomeWeek(el) { el.hidden = true; }
 // Refresh whatever page is behind the panel that shows drafts.
 function onDraftWritten() {
   if (currentRoute() === '/' || currentRoute() === '/history') router();

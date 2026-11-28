@@ -1,5 +1,5 @@
 // Executor for pendpost. Runs only from the dashboard server, only after the
-// owner approves on the Approvals page. It re-reads the post and refuses if
+// owner approves on the Outbox page. It re-reads the post and refuses if
 // the caption, platforms or time changed since the proposal (adding a photo
 // is fine), then approves it in pendpost as "owner". pendpost's own
 // scheduler publishes it at the scheduled time.
@@ -11,7 +11,7 @@ const ACTIONS = {
     const now = await postSnapshot(p.campaign, p.postId);
     if (now.captionHash !== p.captionHash) throw new Error('The post changed after it was sent for approval (caption, platforms or time). Nothing was approved; ask the skill to prepare it again.');
     if (now.approval !== 'draft') throw new Error(`The post is already "${now.approval}" in pendpost.`);
-    await pendpostCall('approve_post', { campaign: p.campaign, postId: p.postId, actor: 'owner', note: 'Approved on the Marketing OS Approvals page' });
+    await pendpostCall('approve_post', { campaign: p.campaign, postId: p.postId, actor: 'owner', note: 'Approved on the Marketing OS Outbox page' });
     const needsPhoto = p.platforms.some((x) => ['facebook', 'instagram'].includes(x)) && !now.media.length;
     return `Approved in pendpost. It publishes on ${p.platforms.join(', ')} at ${p.scheduledAt}${needsPhoto ? ' (no photo attached yet: Facebook/Instagram will refuse it until you add one in pendpost)' : ''}. pendpost's scheduler does the posting; check its activity log for the result.`;
   },
