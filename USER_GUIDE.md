@@ -71,20 +71,17 @@ that needs your attention. **See full results** opens the Results page:
   last month), a custom range, or nothing. Each number shows the earlier
   figure and the change: green is better, red is worse.
 - **Total Ads Spend** and **Total Sales**: the sales Meta tracked on your
-  website plus any Shopee or walk-in sales you add, with ROAS (RM of
-  sales for each RM 1 spent).
+  website, with ROAS (RM of sales for each RM 1 spent).
 - **Leads**: Total Leads (form leads and chats started), Total Cost (what
   your lead and chat campaigns spent), Cost per Lead (Total Cost ÷ Total
   Leads) and CTR (how many of the people shown an ad clicked it).
-- **Campaigns**, each with its campaign ID (click to copy, to find it in
-  Ads Manager) and **Download CSV** for the whole table.
+- **Campaigns**: spend, results, cost per result, CTR and ROAS for each,
+  and **Download CSV** for the whole table (it includes campaign IDs).
 - **Recommendations**: **Working well** and **Needs attention**, each with
   why and what to do. A campaign is compared with your other campaigns
   with the same goal (or, if it's the only one, the same goal in the
   compare range); "How campaigns are judged" lists the rules. The system
   only advises: you change budgets yourself in Meta Ads Manager.
-- **Sales Meta can't see** (at the bottom): add Shopee, Lazada or walk-in
-  sales with their date. Don't add website sales; Meta already counts them.
 
 Ad Creative also asks what your ad is for (views, visits, chats or
 sales) and tells you which campaign type to pick in Meta and the one

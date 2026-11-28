@@ -3233,7 +3233,7 @@ async function renderResults(view) {
       ${kpiCard({ label: 'Total Ads Spend', value: t.spend, before: was('spend'), fmt: RM, better: '', sub: `${t.campaigns} campaign${t.campaigns === 1 ? '' : 's'}`, cls: 'kpi-big' })}
       ${kpiCard({
         label: 'Total Sales', value: t.totalSales, before: was('totalSales'), fmt: RM, better: 'up', cls: 'kpi-big',
-        sub: `ROAS ${t.roas ?? '–'} (RM ${t.roas ?? '–'} of sales for each RM 1 spent)<br>${RM(t.trackedRevenue)} Meta tracked on your website${t.enteredSales ? ` + ${RM(t.enteredSales)} you entered` : ''} · <button type="button" class="link-btn" id="sales-open">${t.enteredSales ? 'Edit' : 'Add'} Shopee or walk-in sales</button>`,
+        sub: `ROAS ${t.roas ?? '–'} (RM ${t.roas ?? '–'} of sales for each RM 1 spent)<br>${RM(t.trackedRevenue)} Meta tracked on your website${t.enteredSales ? ` + ${RM(t.enteredSales)} you entered` : ''}`,
       })}
     </div>`;
 
@@ -3250,20 +3250,18 @@ async function renderResults(view) {
   const rows = r.campaigns.map((x) => `
     <tr>
       <td>${escapeHtml(x.name)}</td>
-      <td><button type="button" class="camp-id" data-copy="${escapeHtml(x.id)}" title="Copy campaign ID">${escapeHtml(x.id || '–')}</button></td>
       <td>${escapeHtml(goals[x.goal].label)}</td>
       <td class="num">${RM(x.spend)}</td>
       <td class="num">${x.goal === 'views' ? `${NUM(x.reach)} reached` : NUM(x.results)}</td>
       <td class="num">${x.costPerResult == null ? '–' : RM(x.costPerResult)}</td>
       <td class="num">${PCT(x.ctr)}</td>
       <td class="num">${x.goal === 'sales' ? (x.roas ?? '–') : '–'}</td>
-      <td class="num${x.frequency > r.rules.tiringFrequency ? ' hot' : ''}">${x.frequency ? x.frequency.toFixed(1) : '–'}</td>
       <td><span class="verdict ${VERDICT_CLASS[x.check.status]}" title="${escapeHtml(x.check.why)}">${escapeHtml(x.check.label)}</span></td>
     </tr>`).join('');
 
   const recItem = (x) => `
     <li class="rec ${VERDICT_CLASS[x.status]}">
-      <div class="rec-head"><b>${escapeHtml(x.campaign)}</b> <span class="rec-id">ID ${escapeHtml(x.id)}</span></div>
+      <div class="rec-head"><b>${escapeHtml(x.campaign)}</b></div>
       <div><span class="verdict ${VERDICT_CLASS[x.status]}">${escapeHtml(x.label)}</span> ${escapeHtml(x.why)}</div>
       <div class="rec-todo">${escapeHtml(x.todo)}</div>
       ${x.flags.map((f) => `<div class="rec-flag">${escapeHtml(f.text)} <button type="button" class="link-btn" data-open-skill="ad-creative">Write a new ad</button></div>`).join('')}
@@ -3289,23 +3287,6 @@ async function renderResults(view) {
       </ul>
     </details>`;
 
-  const monday = (() => { const d = new Date(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return toLocalInput(d.getTime()).slice(0, 10); })();
-  const salesRows = (s.sales || []).slice().sort((a, b) => (a.week < b.week ? 1 : -1)).map((x) => `
-    <li><span>${escapeHtml(x.week)} · ${escapeHtml(x.channel)}${x.note ? ` · ${escapeHtml(x.note)}` : ''}</span><b>${RM(x.amount)}</b><button type="button" class="week-remove" data-sale="${escapeHtml(x.id)}" aria-label="Remove">&times;</button></li>`).join('');
-  const salesBox = `
-    <details class="res-card res-sales" id="sales-box"${state.salesOpen ? ' open' : ''}>
-      <summary><b>Sales Meta can't see</b> <span class="muted-note">Shopee, Lazada or walk-in sales from your ads. They count in Total Sales when their date is in the range.</span></summary>
-      <div class="tg-row">
-        <label class="brief-label">Date (or the week's first day)<input type="date" id="sl-week" max="${today}" value="${monday}"></label>
-        <label class="brief-label">Sales (RM)<input type="number" min="0" step="1" id="sl-amount"></label>
-        <label class="brief-label">Where<select id="sl-channel"><option value="shopee">Shopee</option><option value="lazada">Lazada</option><option value="walk-in">Walk-in</option><option value="other">Other</option></select></label>
-      </div>
-      <label class="brief-label">Note (optional)<input type="text" id="sl-note" autocomplete="off" placeholder="e.g. from Shopee seller centre"></label>
-      <button type="button" class="run-btn" id="sl-add">Add sales</button>
-      <p class="muted-note">Don't enter website sales: the Meta pixel already counts them.</p>
-      <ul class="sales-list">${salesRows || '<li class="muted-note">None entered yet.</li>'}</ul>
-    </details>`;
-
   view.innerHTML = `${controls(sourceBadge(r.source))}
     ${rangeLine}
     ${top}
@@ -3313,19 +3294,14 @@ async function renderResults(view) {
     <div class="res-h2-row"><h2 class="res-h2">Campaigns</h2><button type="button" class="secondary-btn" id="res-csv">Download CSV</button></div>
     <div class="table-scroll res-table">
       <table>
-        <thead><tr><th>Campaign</th><th>Campaign ID</th><th>Goal</th><th class="num">Spend</th><th class="num">Results</th><th class="num">Cost / result</th><th class="num">CTR</th><th class="num">ROAS</th><th class="num">Freq.</th><th>Check</th></tr></thead>
-        <tbody>${rows || '<tr><td colspan="10">No campaigns in this range.</td></tr>'}</tbody>
+        <thead><tr><th>Campaign</th><th>Goal</th><th class="num">Spend</th><th class="num">Results</th><th class="num">Cost / result</th><th class="num">CTR</th><th class="num">ROAS</th><th>Check</th></tr></thead>
+        <tbody>${rows || '<tr><td colspan="8">No campaigns in this range.</td></tr>'}</tbody>
       </table>
     </div>
     <p class="muted-note">Results are orders (sales), link clicks (visits), chats, leads, or people reached (views). ROAS is per campaign only for sales Meta can see on your website.</p>
-    ${recs}
-    ${salesBox}`;
+    ${recs}`;
 
   bindControls();
-  const reload = () => renderResults(view);
-  view.querySelectorAll('[data-copy]').forEach((btn) => btn.addEventListener('click', async () => {
-    try { await navigator.clipboard.writeText(btn.dataset.copy); showToast('Campaign ID copied.', 'success'); } catch (err) { showToast('Could not copy.', 'error'); }
-  }));
   document.getElementById('res-csv').addEventListener('click', () => {
     const blob = new Blob([`﻿${campaignsCsv(r)}`], { type: 'text/csv;charset=utf-8' });
     const a = document.createElement('a');
@@ -3334,25 +3310,6 @@ async function renderResults(view) {
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   });
-  const box = document.getElementById('sales-box');
-  box.addEventListener('toggle', () => { state.salesOpen = box.open; });
-  document.getElementById('sales-open').addEventListener('click', () => { box.open = true; box.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
-  document.getElementById('sl-add').addEventListener('click', async () => {
-    try {
-      const res = await fetch('/ads/sales', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ clientName: state.activeClient, week: document.getElementById('sl-week').value, amount: document.getElementById('sl-amount').value, channel: document.getElementById('sl-channel').value, note: document.getElementById('sl-note').value }),
-      });
-      if (!res.ok) throw new Error((await res.json()).error || 'Could not add.');
-      showToast('Sales added.', 'success');
-      reload();
-    } catch (err) { showToast(err.message, 'error'); }
-  });
-  view.querySelectorAll('[data-sale]').forEach((btn) => btn.addEventListener('click', async () => {
-    await fetch(`/ads/sales/${encodeURIComponent(btn.dataset.sale)}?client=${encodeURIComponent(state.activeClient)}`, { method: 'DELETE' });
-    reload();
-  }));
-
   function bindControls() {
     view.querySelectorAll('#res-period .filter-tab').forEach((btn) => btn.addEventListener('click', () => {
       q.period = btn.dataset.p;
