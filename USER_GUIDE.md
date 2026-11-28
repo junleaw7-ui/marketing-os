@@ -61,27 +61,30 @@ usage numbers, counted only from real drafts.
 
 ## Your ad results
 
-Below your week on Home is **How your ads are doing**: what you've spent
-this month, the sales Meta tracked on your website, and anything that
-needs your attention. **See all results** opens the Results page:
+Below your week on Home is **How your ads are doing**: this month's ad
+spend, sales and leads against the same days last month, and any campaign
+that needs your attention. **See full results** opens the Results page:
 
-- **Spend against your monthly budget**, with whether you're on pace.
-- **Results by goal.** Each ad is judged by what it was for: views by
-  cost per 1,000 people reached, visits to your website or Shopee by cost
-  per click, chats by cost per chat, website sales by ROAS (sales ÷
-  spend).
-- **Campaigns** with a check against your targets: On target, Over
-  target, Losing money, Too early to judge, or Tiring (people have seen
-  it too often). Hover a check to see why.
-- **What to do**, in plain words. The system only advises: you change
-  budgets yourself in Meta Ads Manager.
-- **Your budget and targets**: your monthly budget, the ROAS you want,
-  and the most you'll pay per click, chat, lead, or 1,000 people reached.
-- **Sales Meta can't see**: Meta can't see Shopee sales, so add them per
-  week here. Don't add website sales; Meta already counts them.
-- **Plan a budget**: say what you want (e.g. 30 chats) and it works out a
-  budget from your own past results, with the maths. It's your past
-  rate, not a promise.
+- **Pick the dates.** This month, last month, this quarter, last quarter,
+  or a custom range (pick From and To, then Apply).
+- **Compare with** the previous period (for this month: the same days of
+  last month), a custom range, or nothing. Each number shows the earlier
+  figure and the change: green is better, red is worse.
+- **Total Ads Spend** and **Total Sales**: the sales Meta tracked on your
+  website plus any Shopee or walk-in sales you add, with ROAS (RM of
+  sales for each RM 1 spent).
+- **Leads**: Total Leads (form leads and chats started), Total Cost (what
+  your lead and chat campaigns spent), Cost per Lead (Total Cost ÷ Total
+  Leads) and CTR (how many of the people shown an ad clicked it).
+- **Campaigns**, each with its campaign ID (click to copy, to find it in
+  Ads Manager) and **Download CSV** for the whole table.
+- **Recommendations**: **Working well** and **Needs attention**, each with
+  why and what to do. A campaign is compared with your other campaigns
+  with the same goal (or, if it's the only one, the same goal in the
+  compare range); "How campaigns are judged" lists the rules. The system
+  only advises: you change budgets yourself in Meta Ads Manager.
+- **Sales Meta can't see** (at the bottom): add Shopee, Lazada or walk-in
+  sales with their date. Don't add website sales; Meta already counts them.
 
 Ad Creative also asks what your ad is for (views, visits, chats or
 sales) and tells you which campaign type to pick in Meta and the one

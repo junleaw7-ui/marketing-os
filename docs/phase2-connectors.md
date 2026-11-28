@@ -90,7 +90,7 @@ Status: **built, waiting for test** (owner setup below).
   account ticked; extend it; get the Page token from `me/accounts`;
   replace `META_PAGE_ACCESS_TOKEN` in `.env`.
 
-## 2. Meta Ads: read results with `ads_read` only, judged against the owner's targets
+## 2. Meta Ads: read results with `ads_read` only, analysed by date range
 
 Status: **built 28 Nov 2026; tested with a sample ad account and a fake
 Graph API server; waiting for a real ad account to test.**
@@ -99,14 +99,16 @@ Graph API server; waiting for a real ad account to test.**
   `ads_results` tool (skills) and the dashboard's Results page. GET only,
   to `act_<id>/insights` only, fields `objective, spend, impressions, reach,
   frequency, clicks, ctr, cpm, actions, action_values, purchase_roas`,
-  campaign, ad or account level, `this_month`/`last_month`/`last_7d`/
-  `last_30d`, optional daily rows. It cannot create, edit, pause or
-  re-budget anything.
+  campaign, ad or account level, a `date_preset` (this/last month or
+  quarter, last 7 or 30 days) or an exact `time_range` (since/until), optional
+  daily rows. It cannot create, edit, pause or re-budget anything.
 - **Maths in code, not the model:** `ads.js` maps Meta's objective to a goal
   (views, visits, chats, leads, sales), works out results, cost per result,
-  sales value and ROAS, checks each campaign against the owner's targets
-  with written rules, tracks pacing against the monthly budget, and
-  suggests a budget from the business's own past cost per result. Skills
+  sales value and ROAS for any date range and a compare range, totals
+  (spend, sales including entered Shopee sales, leads from lead and chat
+  campaigns, cost per lead, CTR), checks each campaign against the
+  business's other campaigns with the same goal, and suggests a budget
+  from its own past cost per result (for skills). Skills
   that plan or write ads (Ad Creative, Performance Mining, Content
   Strategy) get an AD RESULTS block with these figures, to use as given.
 - **Owner's answers (28 Nov):** the owners sell on a website (Meta pixel
@@ -119,14 +121,27 @@ Graph API server; waiting for a real ad account to test.**
   Other businesses see the sample ad account
   (`connectors/sample-data/ads-sample.json`, clearly marked) when Sample
   data is on for them.
-- **Rules:** no result after RM 50 (or twice the target cost): "No results
-  yet"; fewer than 5 results: "Too early to judge"; cost per result more
-  than 20% over target: "Over target"; ROAS below 1: "Losing money"; below
-  the ROAS target: "Below ROAS target"; frequency over 3.5: "Tiring"; on
-  target with frequency under 3: may raise by up to 20% at a time.
-- **Tests:** `npm run test:ads` (8 checks: goals, exact maths, no ROAS on
-  views/visits, verdict rules, the 20% cap, pacing, budget suggestion,
-  and the Meta request: GET only, the right fields, no token in errors).
+- **Results page changed 29 Nov** at the owner's request: analysis first.
+  Date range picker and compare; Total Ads Spend, Total Sales, Total
+  Leads, Total Cost, Cost per Lead, CTR; campaign IDs; recommendations
+  split into working well and needs attention. The monthly budget,
+  targets, budget planner, "by goal" cards and daily chart were taken off
+  the page (targets are still read by skills if saved).
+- **Rules (Results page):** no result after RM 50: "No results"; fewer
+  than 5 results: "Too early to judge"; ROAS below 1: "Losing money";
+  cost per result at most 85% of the other same-goal campaigns' (judged
+  ones only; else the compare range): "Working well"; 125% or more:
+  "Costing more than the rest"; frequency over 3.5: "Tiring"; CTR under
+  60% of the account's after 1,000 impressions: "Few clicks". Working
+  well with frequency under 3: may raise by up to 20% at a time.
+- **Sample ad account over any range:** `ads.js` spreads each sample
+  month over its days with a fixed uneven weight (a whole month is exact)
+  and reuses last month, a little smaller, for older months.
+- **Tests:** `npm run test:ads` (13 checks: goals, exact maths, no ROAS
+  on views/visits, target verdicts, the 20% cap, pacing, budget
+  suggestion, date ranges, compare ranges, sample spreading and merging,
+  totals with leads/CPL/CTR, the campaign checks, and the Meta request:
+  GET only, the right fields, time_range, no token in errors).
 - **Owner setup:** the ad account ID from Ads Manager as
   `META_AD_ACCOUNT_ID`; a long-lived user token with `ads_read` only as
   `META_ADS_ACCESS_TOKEN` (about 60 days; renew the same way). Meta also

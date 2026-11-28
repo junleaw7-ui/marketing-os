@@ -3080,233 +3080,263 @@ function sourceBadge(source) {
   return '';
 }
 
-function goalResultText(g, goals) {
-  if (g.goal === 'views') return `${NUM(g.reach)} reached`;
-  return `${NUM(g.results)} ${goals[g.goal].result}`;
+// The range the Results page shows, kept while the dashboard is open.
+function resultsQuery() {
+  if (!state.resultsQuery) state.resultsQuery = { period: 'this_month', since: '', until: '', compare: 'previous', cSince: '', cUntil: '' };
+  return state.resultsQuery;
 }
 
-function goalCostText(g, goals) {
-  return g.costPerResult == null ? '–' : `${RM(g.costPerResult)} ${goals[g.goal].unit}`;
+async function loadAdResults(query) {
+  const q = { period: 'this_month', compare: 'previous', ...(query || {}) };
+  const params = new URLSearchParams({ client: state.activeClient || '' });
+  for (const k of ['period', 'since', 'until', 'compare', 'cSince', 'cUntil']) if (q[k]) params.set(k, q[k]);
+  const res = await fetch(`/ads/results?${params}`);
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(body.error || `Request failed: ${res.status}`);
+  return body;
 }
 
-// Daily spend (bars) against sales Meta tracked (line), this month.
-function trendSvg(daily) {
-  if (!daily || !daily.length) return '<p class="muted-note">The daily trend shows for this month once there is spend.</p>';
-  const w = 640, h = 170, padL = 44, padB = 22, padT = 10;
-  const max = Math.max(1, ...daily.map((d) => Math.max(d.spend, d.revenue)));
-  const step = (w - padL - 8) / daily.length;
-  const y = (v) => padT + (h - padT - padB) * (1 - v / max);
-  const bars = daily.map((d, i) => `<rect x="${(padL + i * step + step * 0.15).toFixed(1)}" y="${y(d.spend).toFixed(1)}" width="${(step * 0.7).toFixed(1)}" height="${(h - padB - y(d.spend)).toFixed(1)}" class="tr-bar"><title>Day ${d.day}: spend ${RM(d.spend)}</title></rect>`).join('');
-  const line = daily.map((d, i) => `${i ? 'L' : 'M'}${(padL + i * step + step / 2).toFixed(1)} ${y(d.revenue).toFixed(1)}`).join(' ');
-  const ticks = [0, max / 2, max].map((v) => `<text x="${padL - 6}" y="${(y(v) + 4).toFixed(1)}" text-anchor="end" class="tr-axis">${Math.round(v)}</text><line x1="${padL}" x2="${w - 8}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" class="tr-grid"/>`).join('');
-  const labels = daily.map((d, i) => (i % 7 === 0 || i === daily.length - 1 ? `<text x="${(padL + i * step + step / 2).toFixed(1)}" y="${h - 6}" text-anchor="middle" class="tr-axis">${d.day}</text>` : '')).join('');
+// "+12%" against the compare range. better: 'up', 'down', or '' (neither is
+// good or bad, e.g. spend): only then is the change coloured.
+function changePill(now, before, better) {
+  if (now == null || before == null) return '';
+  if (!before) return now ? '<span class="dl">new</span>' : '';
+  const pct = Math.round(((now - before) / before) * 100);
+  const cls = !pct || !better ? '' : ((pct > 0) === (better === 'up') ? ' up' : ' down');
+  return `<span class="dl${cls}">${pct > 0 ? '+' : ''}${pct}%</span>`;
+}
+
+function kpiCard({ label, value, before, fmt, better, sub, cls = '' }) {
+  const hasCmp = before !== undefined;
   return `
-    <figure class="trend">
-      <svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Daily ad spend as bars and sales Meta tracked as a line, this month">${ticks}${bars}<path d="${line}" class="tr-line"/>${labels}</svg>
-      <figcaption><span class="lg lg-bar"></span> Spend per day (RM) <span class="lg lg-line"></span> Sales Meta tracked per day (RM)</figcaption>
-    </figure>`;
+    <div class="kpi ${cls}">
+      <div class="l">${label}</div>
+      <div class="n">${fmt(value)}</div>
+      ${sub ? `<div class="t">${sub}</div>` : ''}
+      ${hasCmp ? `<div class="cmp">vs ${fmt(before)} ${changePill(value, before, better)}</div>` : ''}
+    </div>`;
 }
 
-async function loadAdResults(period) {
-  return fetchJson(`/ads/results?client=${encodeURIComponent(state.activeClient)}&period=${period || 'this_month'}`);
-}
+const PCT = (v) => (v === null || v === undefined ? '–' : `${Number(v).toFixed(2)}%`);
 
-// Home: a short version, with the top advice and a link to the full page.
+// Home: a short version, with what needs attention and a link to the page.
 async function renderHomeAds(el) {
   if (!el) return;
   let r;
-  try { r = await loadAdResults('this_month'); } catch (err) { el.innerHTML = ''; return; }
+  try { r = await loadAdResults({ period: 'this_month', compare: 'previous' }); } catch (err) { el.innerHTML = ''; return; }
   if (r.source === 'none') {
     el.innerHTML = `
       <section class="ads-home ads-empty">
         <div><div class="ds-eyebrow">Ads</div><h2 class="week-title">See what your ads earn</h2>
-        <p class="week-intro">Connect your Meta ad account to see spend, results and ROAS here, checked against your own targets. Or switch on Sample data in Connected apps to try it.</p></div>
+        <p class="week-intro">Connect your Meta ad account to see spend, sales, leads and which campaigns work. Or switch on Sample data in Connected apps to try it.</p></div>
         <a class="secondary-btn" href="#/results">Open Results</a>
       </section>`;
     return;
   }
-  const t = r.totals;
-  const top = (r.recommendations || []).filter((x) => x.status === 'bad' || x.status === 'warn' || x.flags.length).slice(0, 2);
+  const t = r.totals, c = r.compareTotals;
+  const top = (r.recommendations.attention || []).slice(0, 2);
   el.innerHTML = `
     <section class="ads-home">
       <div class="ads-home-head">
-        <div><div class="ds-eyebrow">Ads · ${escapeHtml(r.month)}</div><h2 class="week-title">How your ads are doing</h2></div>
+        <div><div class="ds-eyebrow">Ads · ${escapeHtml(r.range.label)}</div><h2 class="week-title">How your ads are doing</h2></div>
         ${sourceBadge(r.source)}
       </div>
       <div class="kpis">
-        <div class="kpi"><div class="l">Spent${r.pacing ? ` of ${RM(r.pacing.budget)}` : ''}</div><div class="n">${RM(t.spend)}</div>${r.pacing ? `<div class="pace"><span style="width:${r.pacing.pct}%"></span></div>` : '<div class="t">Set a monthly budget on Results</div>'}</div>
-        <div class="kpi"><div class="l">Sales Meta tracked</div><div class="n">${RM(t.trackedRevenue)}</div><div class="t">ROAS ${t.trackedRoas ?? '–'} on all ad spend${r.settings.targets.roas ? ` · target ${r.settings.targets.roas}` : ''}</div></div>
-        ${t.enteredSales ? `<div class="kpi"><div class="l">Incl. sales you entered</div><div class="n">${RM(t.trackedRevenue + t.enteredSales)}</div><div class="t">ROAS ${t.blendedRoas ?? '–'}</div></div>` : ''}
+        ${kpiCard({ label: 'Total Ads Spend', value: t.spend, before: c ? c.spend : undefined, fmt: RM, better: '' })}
+        ${kpiCard({ label: 'Total Sales', value: t.totalSales, before: c ? c.totalSales : undefined, fmt: RM, better: 'up', sub: `ROAS ${t.roas ?? '–'}` })}
+        ${kpiCard({ label: 'Total Leads', value: t.leads, before: c ? c.leads : undefined, fmt: NUM, better: 'up', sub: t.cpl != null ? `${RM(t.cpl)} per lead` : '' })}
       </div>
-      ${top.length ? `<ul class="ads-home-recs">${top.map((x) => `<li class="${VERDICT_CLASS[x.status]}"><b>${escapeHtml(x.campaign)}:</b> ${escapeHtml(x.flags[0] && x.status !== 'bad' ? x.flags[0] : x.text)}</li>`).join('')}</ul>` : '<p class="muted-note">Nothing needs your attention right now.</p>'}
-      <a class="link-btn" href="#/results">See all results, targets and budget planning →</a>
+      ${top.length ? `<ul class="ads-home-recs">${top.map((x) => `<li class="${VERDICT_CLASS[x.status]}"><b>${escapeHtml(x.campaign)}:</b> ${escapeHtml(x.label)}. ${escapeHtml(x.todo)}</li>`).join('')}</ul>` : '<p class="muted-note">No campaign needs your attention right now.</p>'}
+      <a class="link-btn" href="#/results">See full results →</a>
     </section>`;
 }
 
+function campaignsCsv(r) {
+  const head = ['Campaign', 'Campaign ID', 'Goal', 'Spend (RM)', 'Results', 'Cost per result (RM)', 'CTR (%)', 'ROAS', 'Frequency', 'Check', 'Why'];
+  const cell = (v) => {
+    const s = v === null || v === undefined ? '' : String(v);
+    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  const lines = r.campaigns.map((c) => [c.name, c.id, r.goalDefs[c.goal].label, c.spend, c.goal === 'views' ? c.reach : c.results, c.costPerResult, c.ctr, c.goal === 'sales' ? c.roas : '', c.frequency, c.check.label, c.check.why]);
+  return [head, ...lines].map((row) => row.map(cell).join(',')).join('\r\n');
+}
+
 async function renderResults(view) {
-  const period = state.resultsPeriod || 'this_month';
-  view.innerHTML = '<div class="empty-state">Loading ad results...</div>';
-  let r;
-  try { r = await loadAdResults(period); } catch (err) {
-    view.innerHTML = `<div class="hero"><h1>Results</h1></div><div class="empty-state">Couldn't load ad results: ${escapeHtml(err.message)}</div>`;
-    return;
-  }
+  const q = resultsQuery();
+  let r = null;
   const business = clientLabel(state.activeClient);
-  const goals = r.goalDefs;
-  const s = r.settings;
-  const head = `
+  const today = toLocalInput(Date.now()).slice(0, 10);
+  const tab = (p, label) => `<button type="button" class="filter-tab${q.period === p ? ' active' : ''}" data-p="${p}">${label}</button>`;
+  const dates = (prefix, since, until, hidden) => `
+    <div class="range-dates" id="${prefix}-dates"${hidden ? ' hidden' : ''}>
+      <label>From <input type="date" id="${prefix}-since" max="${today}" value="${escapeHtml(since || '')}"></label>
+      <label>To <input type="date" id="${prefix}-until" max="${today}" value="${escapeHtml(until || '')}"></label>
+      <button type="button" class="secondary-btn" id="${prefix}-apply">Apply</button>
+    </div>`;
+  const controls = (badge) => `
     <div class="hero hero-wide">
       <h1>Results</h1>
-      <p>What ${escapeHtml(business)}'s ads spent and earned, against your own targets. The system only advises: you change ads and budgets in Meta Ads Manager.</p>
+      <p>What ${escapeHtml(business)}'s ads spent and brought in, and which campaigns work. The system only advises: you change ads and budgets in Meta Ads Manager.</p>
     </div>
     <div class="results-bar">
-      <div class="filter-tabs" id="res-period">
-        <button type="button" class="filter-tab${period === 'this_month' ? ' active' : ''}" data-p="this_month">This month</button>
-        <button type="button" class="filter-tab${period === 'last_month' ? ' active' : ''}" data-p="last_month">Last month</button>
+      <div class="range-pick">
+        <div class="filter-tabs" id="res-period">
+          ${tab('this_month', 'This month')}${tab('last_month', 'Last month')}${tab('this_quarter', 'This quarter')}${tab('last_quarter', 'Last quarter')}${tab('custom', 'Custom range')}
+        </div>
+        ${dates('rg', q.since, q.until, q.period !== 'custom')}
       </div>
-      ${sourceBadge(r.source)}
+      <div class="range-pick">
+        <label class="range-compare">Compare with
+          <select id="res-compare">
+            <option value="previous"${q.compare === 'previous' ? ' selected' : ''}>Previous period</option>
+            <option value="custom"${q.compare === 'custom' ? ' selected' : ''}>Custom range</option>
+            <option value="none"${q.compare === 'none' ? ' selected' : ''}>No comparison</option>
+          </select>
+        </label>
+        ${dates('cp', q.cSince, q.cUntil, q.compare !== 'custom')}
+      </div>
+      ${badge || ''}
     </div>`;
 
+  // Custom ranges wait for Apply; presets load straight away.
+  const needsDates = (q.period === 'custom' && !(q.since && q.until)) || (q.compare === 'custom' && !(q.cSince && q.cUntil));
+  view.innerHTML = `${controls()}<div class="empty-state">${needsDates ? 'Pick the dates, then Apply.' : 'Loading ad results...'}</div>`;
+  bindControls();
+  if (needsDates) return;
+
+  try { r = await loadAdResults(q); } catch (err) {
+    view.innerHTML = `${controls()}<div class="empty-state">${escapeHtml(err.message)}</div>`;
+    bindControls();
+    return;
+  }
+
   if (r.source === 'none') {
-    view.innerHTML = `${head}
+    view.innerHTML = `${controls()}
       <div class="empty-state">
         <p><b>No ad account connected for ${escapeHtml(business)}.</b></p>
         <p>Pixel &amp; Co.: add <code>META_AD_ACCOUNT_ID</code> and <code>META_ADS_ACCESS_TOKEN</code> (with <code>ads_read</code> only) to .env, and switch Meta on in <a href="#/apps">Connected apps</a>. Demo businesses: switch on <b>Sample data</b> in Connected apps to try this page with a sample ad account.</p>
       </div>`;
-    bindPeriod();
+    bindControls();
     return;
   }
 
-  const t = r.totals;
-  const prevGoals = r.previous ? r.previous.goals : {};
-  const delta = (now, before, lowerIsBetter) => {
-    if (now == null || before == null || !before) return '';
-    const pct = Math.round(((now - before) / before) * 100);
-    if (!pct) return '<span class="dl">same as last month</span>';
-    const good = lowerIsBetter ? pct < 0 : pct > 0;
-    return `<span class="dl ${good ? 'up' : 'down'}">${pct > 0 ? '+' : ''}${pct}% vs last month</span>`;
-  };
-  const goalCardsHtml = Object.values(r.goals || {}).map((x) => {
-    const target = x.goal === 'sales' ? (s.targets.roas ? `target ROAS ${s.targets.roas}` : 'no ROAS target') : (s.targets.costPer[x.goal] ? `target ${RM(s.targets.costPer[x.goal])}` : 'no target');
-    const prev = prevGoals[x.goal];
-    return `
-      <div class="kpi">
-        <div class="l">${escapeHtml(goals[x.goal].label)} · ${x.campaigns} campaign${x.campaigns === 1 ? '' : 's'}</div>
-        <div class="n">${escapeHtml(goalResultText(x, goals))}</div>
-        <div class="t">${escapeHtml(x.goal === 'sales' ? `ROAS ${x.roas ?? '–'} · ${RM(x.costPerResult)} per order` : goalCostText(x, goals))} · ${escapeHtml(target)}</div>
-        ${prev ? delta(x.goal === 'sales' ? x.roas : x.costPerResult, x.goal === 'sales' ? prev.roas : prev.costPerResult, x.goal !== 'sales') : ''}
-      </div>`;
-  }).join('');
+  const t = r.totals, c = r.compareTotals;
+  const goals = r.goalDefs;
+  const was = (k) => (c ? c[k] : undefined);
+  const s = r.settings;
 
-  const rows = r.campaigns.map((c) => `
-    <tr>
-      <td>${escapeHtml(c.name)}</td>
-      <td>${escapeHtml(goals[c.goal].label)}</td>
-      <td class="num">${RM(c.spend)}</td>
-      <td class="num">${c.goal === 'views' ? `${NUM(c.reach)} reached` : `${NUM(c.results)}`}</td>
-      <td class="num">${c.costPerResult == null ? '–' : RM(c.costPerResult)}</td>
-      <td class="num">${c.goal === 'sales' ? (c.roas ?? '–') : '–'}</td>
-      <td class="num${c.frequency > r.rules.tiringFrequency ? ' hot' : ''}">${c.frequency ? c.frequency.toFixed(1) : '–'}</td>
-      <td><span class="verdict ${VERDICT_CLASS[c.verdict.status]}" title="${escapeHtml(c.verdict.reason)}">${escapeHtml(c.verdict.label)}</span>${c.verdict.flags.length ? ' <span class="verdict v-warn">Tiring</span>' : ''}</td>
-    </tr>`).join('');
+  const rangeLine = `
+    <p class="range-line">Showing <b>${escapeHtml(r.range.label)}</b> (${r.range.days} day${r.range.days === 1 ? '' : 's'})${r.compare ? ` · compared with <b>${escapeHtml(r.compare.label)}</b>` : ''}</p>`;
 
-  const recs = (r.recommendations || []).map((x) => `
-    <li class="rec ${VERDICT_CLASS[x.status]}">
-      <div><b>${escapeHtml(x.campaign)}: ${escapeHtml(x.label)}.</b> ${escapeHtml(x.text)}</div>
-      ${x.flags.map((f) => `<div class="rec-flag">${escapeHtml(f)} <button type="button" class="link-btn" data-open-skill="ad-creative">Ad Creative</button></div>`).join('')}
-    </li>`).join('');
-
-  const salesRows = (s.sales || []).slice().sort((a, b) => (a.week < b.week ? 1 : -1)).map((x) => `
-    <li><span>Week of ${escapeHtml(x.week)} · ${escapeHtml(x.channel)}${x.note ? ` · ${escapeHtml(x.note)}` : ''}</span><b>${RM(x.amount)}</b><button type="button" class="week-remove" data-sale="${escapeHtml(x.id)}" aria-label="Remove">&times;</button></li>`).join('');
-
-  const monday = (() => { const d = new Date(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return toLocalInput(d.getTime()).slice(0, 10); })();
-  const p = r.pacing;
-
-  view.innerHTML = `${head}
-    <div class="kpis res-kpis">
-      <div class="kpi"><div class="l">Ad spend${p ? ` · budget ${RM(p.budget)}` : ''}</div><div class="n">${RM(t.spend)}</div>
-        ${p ? `<div class="pace"><span style="width:${p.pct}%"></span></div><div class="t ${p.status === 'over' ? 'bad' : p.status === 'under' ? 'warn' : 'ok'}">${p.status === 'over' ? 'Spending faster than planned' : p.status === 'under' ? 'Spending slower than planned' : 'On pace'}: day ${p.day} of ${p.daysInMonth}, expected ${RM(p.expected)}, heading for ${RM(p.projected)}</div>` : (period === 'this_month' ? '<div class="t">Set a monthly budget below to track pacing</div>' : '')}
-        ${r.previous ? delta(t.spend, r.previous.spend, false).replace(/ (up|down)"/, '"') : ''}</div>
-      <div class="kpi"><div class="l">Sales Meta tracked (website)</div><div class="n">${RM(t.trackedRevenue)}</div><div class="t">ROAS ${t.trackedRoas ?? '–'} on all ad spend${r.goals.sales ? ` · ${r.goals.sales.roas} on sales campaigns` : ''}${s.targets.roas ? ` · target ${s.targets.roas}` : ''}</div></div>
-      <div class="kpi"><div class="l">Including sales you entered</div><div class="n">${RM(t.trackedRevenue + t.enteredSales)}</div><div class="t">${t.enteredSales ? `ROAS ${t.blendedRoas} · ${RM(t.enteredSales)} entered (e.g. Shopee)` : 'Enter Shopee sales below'}</div></div>
-    </div>
-    <h2 class="res-h2">By goal</h2>
-    <div class="kpis">${goalCardsHtml || '<p class="muted-note">No campaigns in this period.</p>'}</div>
-    ${period === 'this_month' ? `<h2 class="res-h2">Day by day</h2>${trendSvg(r.daily)}` : ''}
-    <h2 class="res-h2">Campaigns</h2>
-    <div class="table-scroll res-table">
-      <table>
-        <thead><tr><th>Campaign</th><th>Goal</th><th class="num">Spend</th><th class="num">Result</th><th class="num">Cost / result</th><th class="num">ROAS</th><th class="num">Freq.</th><th>Check</th></tr></thead>
-        <tbody>${rows || '<tr><td colspan="8">No campaigns in this period.</td></tr>'}</tbody>
-      </table>
-    </div>
-    <p class="muted-note">Cost per result means cost per order (sales), per click (visits), per chat, per lead, or per 1,000 people reached (views). ROAS is only per campaign for sales Meta can see on your website.</p>
-    <h2 class="res-h2">What to do</h2>
-    <ul class="recs">${recs || '<li class="rec v-none">No advice yet: set your targets below.</li>'}</ul>
-    <details class="res-rules"><summary>How these checks are decided</summary>
-      <ul>
-        <li>No ${'result'} after RM ${r.rules.noResultSpend} spent (or twice your target cost): <b>No results yet</b>.</li>
-        <li>Fewer than ${r.rules.minResults} results: <b>Too early to judge</b>.</li>
-        <li>Cost per result more than ${Math.round((r.rules.overTarget - 1) * 100)}% over your target: <b>Over target</b>; ROAS below 1: <b>Losing money</b>; below your ROAS target: <b>Below ROAS target</b>.</li>
-        <li>The average person has seen an ad more than ${r.rules.tiringFrequency} times: <b>Tiring</b>.</li>
-        <li>On target and seen fewer than ${r.rules.raiseFrequency} times: you could raise its budget by up to ${r.rules.raiseMax * 100}% at a time.</li>
-      </ul>
-    </details>
-
-    <div class="res-grid">
-      <section class="res-card">
-        <h3>Your budget and targets</h3>
-        <p class="muted-note">Your own numbers. The system compares against them; it never promises you'll reach them.</p>
-        <label class="brief-label">Monthly ad budget (RM)<input type="number" min="0" step="10" id="tg-budget" value="${s.monthlyBudget || ''}"></label>
-        <label class="brief-label">Target ROAS for website sales (e.g. 3 = RM 3 of sales per RM 1 spent)<input type="number" min="0" step="0.1" id="tg-roas" value="${s.targets.roas || ''}"></label>
-        <div class="tg-row">
-          <label class="brief-label">Max RM per click (visits)<input type="number" min="0" step="0.05" id="tg-traffic" value="${s.targets.costPer.traffic || ''}"></label>
-          <label class="brief-label">Max RM per chat<input type="number" min="0" step="0.1" id="tg-chats" value="${s.targets.costPer.chats || ''}"></label>
-          <label class="brief-label">Max RM per lead<input type="number" min="0" step="0.1" id="tg-leads" value="${s.targets.costPer.leads || ''}"></label>
-          <label class="brief-label">Max RM per 1,000 reached<input type="number" min="0" step="0.5" id="tg-views" value="${s.targets.costPer.views || ''}"></label>
-        </div>
-        <button type="button" class="run-btn" id="tg-save">Save targets</button>
-      </section>
-      <section class="res-card">
-        <h3>Sales Meta can't see</h3>
-        <p class="muted-note">Shopee, Lazada or walk-in sales from your ads, per week. Don't enter website sales: the Meta pixel already counts them.</p>
-        <div class="tg-row">
-          <label class="brief-label">Week starting<input type="date" id="sl-week" value="${monday}"></label>
-          <label class="brief-label">Sales (RM)<input type="number" min="0" step="1" id="sl-amount"></label>
-          <label class="brief-label">Where<select id="sl-channel"><option value="shopee">Shopee</option><option value="lazada">Lazada</option><option value="walk-in">Walk-in</option><option value="other">Other</option></select></label>
-        </div>
-        <label class="brief-label">Note (optional)<input type="text" id="sl-note" autocomplete="off" placeholder="e.g. from Shopee seller centre"></label>
-        <button type="button" class="run-btn" id="sl-add">Add sales</button>
-        <ul class="sales-list">${salesRows || '<li class="muted-note">None entered yet.</li>'}</ul>
-      </section>
-      <section class="res-card">
-        <h3>Plan a budget</h3>
-        <p class="muted-note">From your own past results this month and last month. It's the past rate, not a promise.</p>
-        <div class="tg-row">
-          <label class="brief-label">I want<input type="number" min="1" id="pl-wanted" placeholder="e.g. 30"></label>
-          <label class="brief-label">of<select id="pl-goal">
-            <option value="chats">chats</option><option value="traffic">clicks to my shop</option><option value="sales">RM of website sales</option><option value="views">people reached</option><option value="leads">leads</option>
-          </select></label>
-        </div>
-        <button type="button" class="secondary-btn" id="pl-go">Work it out</button>
-        <p class="plan-out" id="pl-out"></p>
-      </section>
+  const top = `
+    <div class="kpis res-kpis res-top">
+      ${kpiCard({ label: 'Total Ads Spend', value: t.spend, before: was('spend'), fmt: RM, better: '', sub: `${t.campaigns} campaign${t.campaigns === 1 ? '' : 's'}`, cls: 'kpi-big' })}
+      ${kpiCard({
+        label: 'Total Sales', value: t.totalSales, before: was('totalSales'), fmt: RM, better: 'up', cls: 'kpi-big',
+        sub: `ROAS ${t.roas ?? '–'} (RM ${t.roas ?? '–'} of sales for each RM 1 spent)<br>${RM(t.trackedRevenue)} Meta tracked on your website${t.enteredSales ? ` + ${RM(t.enteredSales)} you entered` : ''} · <button type="button" class="link-btn" id="sales-open">${t.enteredSales ? 'Edit' : 'Add'} Shopee or walk-in sales</button>`,
+      })}
     </div>`;
 
-  bindPeriod();
+  const leadNote = t.leadCampaigns ? `from ${t.leadCampaigns} lead and chat campaign${t.leadCampaigns === 1 ? '' : 's'}` : 'no lead or chat campaigns in this range';
+  const leads = `
+    <h2 class="res-h2">Leads</h2>
+    <div class="kpis res-leads">
+      ${kpiCard({ label: 'Total Leads', value: t.leads, before: was('leads'), fmt: NUM, better: 'up', sub: 'Form leads and chats started' })}
+      ${kpiCard({ label: 'Total Cost', value: t.leadCost, before: was('leadCost'), fmt: RM, better: '', sub: `Spend ${leadNote}` })}
+      ${kpiCard({ label: 'Cost per Lead (CPL)', value: t.cpl, before: was('cpl'), fmt: RM, better: 'down', sub: 'Total Cost ÷ Total Leads' })}
+      ${kpiCard({ label: 'CTR', value: t.ctr, before: was('ctr'), fmt: PCT, better: 'up', sub: 'Clicks ÷ times shown, all campaigns' })}
+    </div>`;
+
+  const rows = r.campaigns.map((x) => `
+    <tr>
+      <td>${escapeHtml(x.name)}</td>
+      <td><button type="button" class="camp-id" data-copy="${escapeHtml(x.id)}" title="Copy campaign ID">${escapeHtml(x.id || '–')}</button></td>
+      <td>${escapeHtml(goals[x.goal].label)}</td>
+      <td class="num">${RM(x.spend)}</td>
+      <td class="num">${x.goal === 'views' ? `${NUM(x.reach)} reached` : NUM(x.results)}</td>
+      <td class="num">${x.costPerResult == null ? '–' : RM(x.costPerResult)}</td>
+      <td class="num">${PCT(x.ctr)}</td>
+      <td class="num">${x.goal === 'sales' ? (x.roas ?? '–') : '–'}</td>
+      <td class="num${x.frequency > r.rules.tiringFrequency ? ' hot' : ''}">${x.frequency ? x.frequency.toFixed(1) : '–'}</td>
+      <td><span class="verdict ${VERDICT_CLASS[x.check.status]}" title="${escapeHtml(x.check.why)}">${escapeHtml(x.check.label)}</span></td>
+    </tr>`).join('');
+
+  const recItem = (x) => `
+    <li class="rec ${VERDICT_CLASS[x.status]}">
+      <div class="rec-head"><b>${escapeHtml(x.campaign)}</b> <span class="rec-id">ID ${escapeHtml(x.id)}</span></div>
+      <div><span class="verdict ${VERDICT_CLASS[x.status]}">${escapeHtml(x.label)}</span> ${escapeHtml(x.why)}</div>
+      <div class="rec-todo">${escapeHtml(x.todo)}</div>
+      ${x.flags.map((f) => `<div class="rec-flag">${escapeHtml(f.text)} <button type="button" class="link-btn" data-open-skill="ad-creative">Write a new ad</button></div>`).join('')}
+    </li>`;
+  const rec = r.recommendations;
+  const recs = `
+    <h2 class="res-h2">Recommendations</h2>
+    <div class="rec-cols">
+      <section><h3 class="rec-title v-good">Working well (${rec.good.length})</h3>
+        <ul class="recs">${rec.good.map(recItem).join('') || '<li class="rec v-none">None stands out yet.</li>'}</ul></section>
+      <section><h3 class="rec-title v-bad">Needs attention (${rec.attention.length})</h3>
+        <ul class="recs">${rec.attention.map(recItem).join('') || '<li class="rec v-none">Nothing needs your attention.</li>'}</ul></section>
+    </div>
+    ${rec.ok.length ? `<details class="res-more"><summary>About average (${rec.ok.length})</summary><ul class="recs">${rec.ok.map(recItem).join('')}</ul></details>` : ''}
+    ${rec.wait.length ? `<details class="res-more"><summary>Too early to judge (${rec.wait.length})</summary><ul class="recs">${rec.wait.map(recItem).join('')}</ul></details>` : ''}
+    <details class="res-rules"><summary>How campaigns are judged</summary>
+      <ul>
+        <li>Each campaign is compared with your <b>other campaigns with the same goal</b> in this range (cost per order, click, chat, lead or 1,000 reached; ROAS for sales). If it's the only one, with the same goal in the compare range.</li>
+        <li><b>Working well</b>: at most ${Math.round(r.rules.better * 100)}% of their cost (or that much better ROAS). <b>Costing more than the rest</b>: ${Math.round(r.rules.worse * 100)}% of their cost or more.</li>
+        <li><b>Losing money</b>: a sales campaign whose tracked sales are less than its spend (ROAS below 1).</li>
+        <li><b>No results</b>: RM ${r.rules.noResultSpend} spent with nothing to show. <b>Too early to judge</b>: fewer than ${r.rules.minResults} results.</li>
+        <li><b>Tiring</b>: the average person has seen it more than ${r.rules.tiringFrequency} times. <b>Few clicks</b>: CTR below ${Math.round(r.rules.lowCtr * 100)}% of your account's CTR, after ${NUM(r.rules.minImpressions)} views.</li>
+      </ul>
+    </details>`;
+
+  const monday = (() => { const d = new Date(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return toLocalInput(d.getTime()).slice(0, 10); })();
+  const salesRows = (s.sales || []).slice().sort((a, b) => (a.week < b.week ? 1 : -1)).map((x) => `
+    <li><span>${escapeHtml(x.week)} · ${escapeHtml(x.channel)}${x.note ? ` · ${escapeHtml(x.note)}` : ''}</span><b>${RM(x.amount)}</b><button type="button" class="week-remove" data-sale="${escapeHtml(x.id)}" aria-label="Remove">&times;</button></li>`).join('');
+  const salesBox = `
+    <details class="res-card res-sales" id="sales-box"${state.salesOpen ? ' open' : ''}>
+      <summary><b>Sales Meta can't see</b> <span class="muted-note">Shopee, Lazada or walk-in sales from your ads. They count in Total Sales when their date is in the range.</span></summary>
+      <div class="tg-row">
+        <label class="brief-label">Date (or the week's first day)<input type="date" id="sl-week" max="${today}" value="${monday}"></label>
+        <label class="brief-label">Sales (RM)<input type="number" min="0" step="1" id="sl-amount"></label>
+        <label class="brief-label">Where<select id="sl-channel"><option value="shopee">Shopee</option><option value="lazada">Lazada</option><option value="walk-in">Walk-in</option><option value="other">Other</option></select></label>
+      </div>
+      <label class="brief-label">Note (optional)<input type="text" id="sl-note" autocomplete="off" placeholder="e.g. from Shopee seller centre"></label>
+      <button type="button" class="run-btn" id="sl-add">Add sales</button>
+      <p class="muted-note">Don't enter website sales: the Meta pixel already counts them.</p>
+      <ul class="sales-list">${salesRows || '<li class="muted-note">None entered yet.</li>'}</ul>
+    </details>`;
+
+  view.innerHTML = `${controls(sourceBadge(r.source))}
+    ${rangeLine}
+    ${top}
+    ${leads}
+    <div class="res-h2-row"><h2 class="res-h2">Campaigns</h2><button type="button" class="secondary-btn" id="res-csv">Download CSV</button></div>
+    <div class="table-scroll res-table">
+      <table>
+        <thead><tr><th>Campaign</th><th>Campaign ID</th><th>Goal</th><th class="num">Spend</th><th class="num">Results</th><th class="num">Cost / result</th><th class="num">CTR</th><th class="num">ROAS</th><th class="num">Freq.</th><th>Check</th></tr></thead>
+        <tbody>${rows || '<tr><td colspan="10">No campaigns in this range.</td></tr>'}</tbody>
+      </table>
+    </div>
+    <p class="muted-note">Results are orders (sales), link clicks (visits), chats, leads, or people reached (views). ROAS is per campaign only for sales Meta can see on your website.</p>
+    ${recs}
+    ${salesBox}`;
+
+  bindControls();
   const reload = () => renderResults(view);
-  document.getElementById('tg-save').addEventListener('click', async () => {
-    const val = (id) => document.getElementById(id).value;
-    try {
-      const res = await fetch('/ads/targets', {
-        method: 'PUT', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ clientName: state.activeClient, monthlyBudget: val('tg-budget'), roas: val('tg-roas'), costPer: { traffic: val('tg-traffic'), chats: val('tg-chats'), leads: val('tg-leads'), views: val('tg-views') } }),
-      });
-      if (!res.ok) throw new Error((await res.json()).error || 'Could not save.');
-      showToast('Targets saved.', 'success');
-      reload();
-    } catch (err) { showToast(err.message, 'error'); }
+  view.querySelectorAll('[data-copy]').forEach((btn) => btn.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(btn.dataset.copy); showToast('Campaign ID copied.', 'success'); } catch (err) { showToast('Could not copy.', 'error'); }
+  }));
+  document.getElementById('res-csv').addEventListener('click', () => {
+    const blob = new Blob([`﻿${campaignsCsv(r)}`], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `ad-campaigns-${r.range.since}-to-${r.range.until}.csv`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   });
+  const box = document.getElementById('sales-box');
+  box.addEventListener('toggle', () => { state.salesOpen = box.open; });
+  document.getElementById('sales-open').addEventListener('click', () => { box.open = true; box.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
   document.getElementById('sl-add').addEventListener('click', async () => {
     try {
       const res = await fetch('/ads/sales', {
@@ -3322,18 +3352,35 @@ async function renderResults(view) {
     await fetch(`/ads/sales/${encodeURIComponent(btn.dataset.sale)}?client=${encodeURIComponent(state.activeClient)}`, { method: 'DELETE' });
     reload();
   }));
-  document.getElementById('pl-go').addEventListener('click', async () => {
-    const out = document.getElementById('pl-out');
-    try {
-      const data = await fetchJson(`/ads/suggest?client=${encodeURIComponent(state.activeClient)}&goal=${encodeURIComponent(document.getElementById('pl-goal').value)}&wanted=${encodeURIComponent(document.getElementById('pl-wanted').value)}`);
-      out.textContent = data.maths + (r.source === 'sample' ? ' (Worked out from the sample ad account.)' : '');
-    } catch (err) { out.textContent = 'Enter how many you want first.'; }
-  });
 
-  function bindPeriod() {
+  function bindControls() {
     view.querySelectorAll('#res-period .filter-tab').forEach((btn) => btn.addEventListener('click', () => {
-      state.resultsPeriod = btn.dataset.p;
+      q.period = btn.dataset.p;
+      if (q.period === 'custom') {
+        // Start from the range on screen, so the owner only adjusts it.
+        if (!q.since && r && r.range) { q.since = r.range.since; q.until = r.range.until; }
+      }
       renderResults(view);
     }));
+    const apply = (prefix, a, b) => {
+      const btn = document.getElementById(`${prefix}-apply`);
+      if (!btn) return;
+      btn.addEventListener('click', () => {
+        const since = document.getElementById(`${prefix}-since`).value;
+        const until = document.getElementById(`${prefix}-until`).value;
+        if (!since || !until) { showToast('Pick both dates.', 'error'); return; }
+        if (since > until) { showToast('The start date is after the end date.', 'error'); return; }
+        q[a] = since; q[b] = until;
+        renderResults(view);
+      });
+    };
+    apply('rg', 'since', 'until');
+    apply('cp', 'cSince', 'cUntil');
+    const cmp = document.getElementById('res-compare');
+    cmp.addEventListener('change', () => {
+      q.compare = cmp.value;
+      if (q.compare === 'custom' && !q.cSince && r && r.compare) { q.cSince = r.compare.since; q.cUntil = r.compare.until; }
+      renderResults(view);
+    });
   }
 }

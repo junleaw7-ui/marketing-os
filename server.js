@@ -1398,7 +1398,13 @@ app.get('/ads/results', async (req, res) => {
   const business = adsBusiness(req.query.client);
   if (business === null) return res.status(400).json({ error: 'Unknown business.' });
   try {
-    res.json(await ADS.results(business, req.query.period === 'last_month' ? 'last_month' : 'this_month'));
+    const str = (v) => (typeof v === 'string' ? v : '');
+    const out = await ADS.results(business, {
+      period: str(req.query.period), since: str(req.query.since), until: str(req.query.until),
+      compare: str(req.query.compare), cSince: str(req.query.cSince), cUntil: str(req.query.cUntil),
+    });
+    if (out.error) return res.status(400).json(out);
+    res.json(out);
   } catch (err) {
     logLine('errors.log', `[${new Date().toISOString()}] [ads results] ${err.message}`);
     res.status(502).json({ error: err.message });

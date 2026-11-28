@@ -7,8 +7,11 @@
 // - Sales value and ROAS come only from what Meta tracks (website pixel). Shopee
 //   sales Meta can't see are entered by the owner and only counted in the
 //   month's "ROAS including sales you entered", never per campaign.
-// - Verdicts follow the written rules in RULES below; the system only
-//   advises. Budgets are changed by the owner in Ads Manager.
+// - The Results page judges each campaign against the business's own other
+//   campaigns with the same goal (assess), by the written rules in RULES;
+//   the system only advises. Budgets are changed by the owner in Ads Manager.
+// - Any date range: this or last month or quarter, or custom, compared with
+//   the previous period or a range the owner picks.
 // - Per-business settings (monthly budget, targets, sales entered) live in
 //   memory/ads-settings.json (Pixel & Co.) or clients/<name>/ads-settings.json.
 const fs = require('fs');
@@ -16,11 +19,11 @@ const path = require('path');
 const crypto = require('crypto');
 
 const GOALS = {
-  sales: { label: 'Sales', result: 'orders', unit: 'per order' },
-  traffic: { label: 'Visits', result: 'link clicks', unit: 'per click' },
-  chats: { label: 'Chats', result: 'chats started', unit: 'per chat' },
-  leads: { label: 'Leads', result: 'leads', unit: 'per lead' },
-  views: { label: 'Views', result: 'people reached', unit: 'per 1,000 reached' },
+  sales: { label: 'Sales', result: 'orders', one: 'order', unit: 'per order' },
+  traffic: { label: 'Visits', result: 'link clicks', one: 'link click', unit: 'per click' },
+  chats: { label: 'Chats', result: 'chats started', one: 'chat started', unit: 'per chat' },
+  leads: { label: 'Leads', result: 'leads', one: 'lead', unit: 'per lead' },
+  views: { label: 'Views', result: 'people reached', one: 'person reached', unit: 'per 1,000 reached' },
 };
 
 const PURCHASE = ['purchase', 'offsite_conversion.fb_pixel_purchase', 'omni_purchase', 'onsite_web_purchase'];
@@ -35,6 +38,10 @@ const RULES = {
   raiseFrequency: 3, // only suggest raising when frequency is below this
   raiseMax: 0.2, // raise a working campaign by at most 20% at a time
   noResultSpend: 50, // RM spent with no result (when no target is set)
+  better: 0.85, // cost per result at most 85% of the others' average: working well
+  worse: 1.25, // cost per result at least 125% of that average: costing more than the rest
+  lowCtr: 0.6, // CTR below 60% of the account's CTR: few people click
+  minImpressions: 1000, // only judge CTR after this many impressions
 };
 
 const num = (v) => (v === undefined || v === null || v === '' ? 0 : Number(v) || 0);
@@ -91,6 +98,9 @@ function normaliseCampaign(row) {
     ctr: num(row.ctr),
     cpm: num(row.cpm),
     results,
+    // Leads for the Results page: lead forms plus chats started (for a small
+    // Malaysian business a WhatsApp or Messenger chat is usually the lead).
+    leads: actionValue(row.actions, LEAD) + actionValue(row.actions, CHAT),
     costPerResult,
     revenue: round2(revenue),
     roas,
@@ -184,6 +194,269 @@ function suggestBudget(history, goal, wanted) {
   return { budget, maths: `${w} ${GOALS[goal].result} × your past RM ${g.costPerResult.toFixed(2)} ${GOALS[goal].unit} = about RM ${budget.toFixed(2)}. That's at your past rate; new ads can do better or worse.` };
 }
 
+/* ---------- Date ranges ---------- */
+
+const PERIODS = { this_month: 'This month', last_month: 'Last month', this_quarter: 'This quarter', last_quarter: 'Last quarter', custom: 'Custom range' };
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const dayNum = (d) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000;
+const dayCount = (a, b) => dayNum(b) - dayNum(a) + 1;
+const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+const minDate = (a, b) => (a < b ? a : b);
+const maxDate = (a, b) => (a > b ? a : b);
+const today0 = (now) => new Date(now.getFullYear(), now.getMonth(), now.getDate());
+
+function parseDate(v) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(v || '')) return null;
+  const [y, m, d] = v.split('-').map(Number);
+  const dt = new Date(y, m - 1, d);
+  return dt.getMonth() === m - 1 && dt.getDate() === d ? dt : null;
+}
+
+function rangeLabel(a, b) {
+  const dm = (d) => `${d.getDate()} ${MONTHS[d.getMonth()]}`;
+  if (iso(a) === iso(b)) return `${dm(a)} ${a.getFullYear()}`;
+  if (a.getFullYear() !== b.getFullYear()) return `${dm(a)} ${a.getFullYear()} – ${dm(b)} ${b.getFullYear()}`;
+  if (a.getMonth() === b.getMonth()) return `${a.getDate()}–${dm(b)} ${b.getFullYear()}`;
+  return `${dm(a)} – ${dm(b)} ${b.getFullYear()}`;
+}
+
+function checkRange(period, since, until, now) {
+  const today = today0(now);
+  if (!since || !until) return { error: 'Pick a start and an end date.' };
+  if (since > until) return { error: 'The start date is after the end date.' };
+  if (since > today) return { error: 'That range is in the future.' };
+  const end = minDate(until, today);
+  // Meta keeps ad insights for 37 months.
+  if (since < new Date(today.getFullYear(), today.getMonth() - 37, today.getDate() + 1)) return { error: 'Meta keeps ad results for 37 months. Pick a later start date.' };
+  return { period, since: iso(since), until: iso(end), days: dayCount(since, end), label: rangeLabel(since, end) };
+}
+
+// The range the owner picked: a preset, or custom since/until.
+function resolveRange(q = {}, now = new Date()) {
+  const today = today0(now);
+  const period = PERIODS[q.period] ? q.period : 'this_month';
+  const qStart = (d) => new Date(d.getFullYear(), d.getMonth() - (d.getMonth() % 3), 1);
+  if (period === 'this_month') return checkRange(period, new Date(today.getFullYear(), today.getMonth(), 1), today, now);
+  if (period === 'last_month') return checkRange(period, new Date(today.getFullYear(), today.getMonth() - 1, 1), new Date(today.getFullYear(), today.getMonth(), 0), now);
+  if (period === 'this_quarter') return checkRange(period, qStart(today), today, now);
+  if (period === 'last_quarter') {
+    const s = qStart(today);
+    return checkRange(period, new Date(s.getFullYear(), s.getMonth() - 3, 1), new Date(s.getFullYear(), s.getMonth(), 0), now);
+  }
+  return checkRange('custom', parseDate(q.since), parseDate(q.until), now);
+}
+
+// What to compare with. "previous": for a month or quarter, the same days of
+// the month or quarter before (1–29 Nov against 1–29 Oct, so part of a month
+// is never set against a whole one); for a custom range, the same number of
+// days just before it. "custom": a range the owner picks. "none": off.
+function resolveCompare(range, q = {}, now = new Date()) {
+  const mode = ['none', 'custom'].includes(q.compare) ? q.compare : 'previous';
+  if (mode === 'none') return null;
+  if (mode === 'custom') {
+    const r = checkRange('custom', parseDate(q.cSince), parseDate(q.cUntil), now);
+    return r.error ? { error: `Compare range: ${r.error.charAt(0).toLowerCase()}${r.error.slice(1)}` } : { ...r, mode };
+  }
+  const since = parseDate(range.since);
+  const months = { this_month: 1, last_month: 1, this_quarter: 3, last_quarter: 3 }[range.period];
+  if (months) {
+    const s = new Date(since.getFullYear(), since.getMonth() - months, 1);
+    const end = new Date(s.getFullYear(), s.getMonth() + months, 0);
+    return { ...checkRange('previous', s, minDate(addDays(s, range.days - 1), end), now), mode };
+  }
+  const u = addDays(since, -1);
+  return { ...checkRange('previous', addDays(u, -(range.days - 1)), u, now), mode };
+}
+
+/* ---------- Sample ad account over any range ---------- */
+// The sample holds one month's totals per campaign for this month (up to
+// today) and last month. Each campaign's month is spread over its days with a
+// fixed uneven weight, so any range gets its share; months before last month
+// reuse last month's campaigns, a little smaller each month back. A whole
+// month gives exactly the sample's figures.
+
+const COUNT_FIELDS = ['impressions', 'reach', 'clicks'];
+
+function dayWeight(seed, d) {
+  return 1 + 0.35 * Math.sin(dayNum(d) * 1.7 + seed) + 0.15 * Math.sin(dayNum(d) * 0.45 + seed * 2);
+}
+
+function shareOf(seed, mStart, mEnd, s, u) {
+  let all = 0, part = 0;
+  for (let d = mStart; d <= mEnd; d = addDays(d, 1)) {
+    const w = dayWeight(seed, d);
+    all += w;
+    if (d >= s && d <= u) part += w;
+  }
+  return all ? part / all : 0;
+}
+
+function scaleRow(row, f) {
+  const out = { ...row, spend: String(round2(num(row.spend) * f)), _scaled: true };
+  for (const k of COUNT_FIELDS) out[k] = String(Math.round(num(row[k]) * f));
+  out.actions = (row.actions || []).map((a) => ({ ...a, value: String(Math.round(num(a.value) * f)) }));
+  out.action_values = (row.action_values || []).map((a) => ({ ...a, value: String(round2(num(a.value) * f)) }));
+  return out;
+}
+
+// One row per campaign: sums spend, counts, actions and sales value, then
+// works out frequency, CTR and CPM again from the sums. Rows that were not
+// scaled or merged are returned exactly as they came.
+function mergeRows(list) {
+  const by = new Map();
+  for (const row of list) {
+    const key = row.campaign_id || row.campaign_name;
+    const m = by.get(key);
+    if (!m) { by.set(key, { row, n: 1 }); continue; }
+    if (m.n === 1) m.row = { ...m.row, actions: (m.row.actions || []).map((a) => ({ ...a })), action_values: (m.row.action_values || []).map((a) => ({ ...a })) };
+    m.n += 1;
+    const t = m.row;
+    t.spend = String(round2(num(t.spend) + num(row.spend)));
+    for (const k of COUNT_FIELDS) t[k] = String(num(t[k]) + num(row[k]));
+    for (const field of ['actions', 'action_values']) {
+      for (const a of row[field] || []) {
+        const hit = t[field].find((x) => x.action_type === a.action_type);
+        if (hit) hit.value = String(round2(num(hit.value) + num(a.value)));
+        else t[field].push({ ...a });
+      }
+    }
+  }
+  return [...by.values()].map(({ row, n }) => {
+    if (n === 1 && !row._scaled) return row;
+    const { _scaled, purchase_roas: _roas, ...m } = row;
+    const imp = num(m.impressions), reach = num(m.reach);
+    return { ...m, frequency: reach ? (imp / reach).toFixed(2) : '0', ctr: imp ? ((num(m.clicks) / imp) * 100).toFixed(2) : '0', cpm: imp ? ((num(m.spend) / imp) * 1000).toFixed(2) : '0' };
+  }).filter((m) => num(m.spend) > 0 || num(m.impressions) > 0);
+}
+
+function sampleRows(sample, sinceIso, untilIso, now = new Date()) {
+  const since = parseDate(sinceIso), until = parseDate(untilIso), today = today0(now);
+  const out = [];
+  for (let k = 0; k <= 37; k += 1) {
+    const mStart = new Date(today.getFullYear(), today.getMonth() - k, 1);
+    const mEnd = k === 0 ? today : new Date(mStart.getFullYear(), mStart.getMonth() + 1, 0);
+    if (mEnd < since) break;
+    const s = maxDate(since, mStart), u = minDate(until, mEnd);
+    if (s > u) continue;
+    const scale = k <= 1 ? 1 : Math.pow(0.92, k - 1);
+    for (const row of (k === 0 ? sample.this_month : sample.last_month) || []) {
+      const f = shareOf(Number(String(row.campaign_id).slice(-3)) || 1, mStart, mEnd, s, u) * scale;
+      if (f > 0) out.push(f === 1 ? row : scaleRow(row, f));
+    }
+  }
+  return mergeRows(out);
+}
+
+/* ---------- Totals and campaign checks for the Results page ---------- */
+
+// Total Ads Spend, Total Sales (Meta tracked + entered), and the leads
+// numbers: Total Leads and Total Cost are from lead and chat campaigns, so
+// Cost per Lead is what those campaigns cost per lead. CTR is all campaigns.
+function summarise(campaigns, sales, range) {
+  const sum = (f, list = campaigns) => round2(list.reduce((a, c) => a + f(c), 0));
+  const spend = sum((c) => c.spend);
+  const tracked = sum((c) => c.revenue);
+  const entered = round2((sales || []).filter((x) => x.week >= range.since && x.week <= range.until).reduce((a, x) => a + x.amount, 0));
+  const leadCamps = campaigns.filter((c) => c.goal === 'leads' || c.goal === 'chats');
+  const leads = leadCamps.reduce((a, c) => a + c.leads, 0);
+  const leadCost = sum((c) => c.spend, leadCamps);
+  const impressions = campaigns.reduce((a, c) => a + c.impressions, 0);
+  const clicks = campaigns.reduce((a, c) => a + c.clicks, 0);
+  return {
+    spend,
+    trackedRevenue: tracked,
+    enteredSales: entered,
+    totalSales: round2(tracked + entered),
+    roas: spend ? round2((tracked + entered) / spend) : null,
+    trackedRoas: spend ? round2(tracked / spend) : null,
+    leads,
+    leadCost,
+    leadCampaigns: leadCamps.length,
+    cpl: leads ? round2(leadCost / leads) : null,
+    impressions,
+    clicks,
+    ctr: impressions ? round2((clicks / impressions) * 100) : null,
+    campaigns: campaigns.length,
+  };
+}
+
+const costText = (goal, v) => `RM ${Number(v).toFixed(2)} ${GOALS[goal].unit}`;
+
+// Cost per result (or ROAS for sales) of the other campaigns with this goal.
+function othersBenchmark(c, g) {
+  if (!g || g.campaigns < 2) return null;
+  const spend = g.spend - c.spend;
+  if (c.goal === 'sales') return spend > 0 ? round2((g.revenue - c.revenue) / spend) : null;
+  if (c.goal === 'views') { const reach = g.reach - c.reach; return reach > 0 ? round2((spend / reach) * 1000) : null; }
+  const results = g.results - c.results;
+  return results > 0 ? round2(spend / results) : null;
+}
+
+// The best campaign per goal (lowest cost per result, highest ROAS for
+// sales), among those with enough results to judge.
+function bestByGoal(campaigns) {
+  const out = {};
+  for (const c of campaigns) {
+    if (c.goal !== 'views' && c.results < RULES.minResults) continue;
+    const score = c.goal === 'sales' ? -(c.roas || 0) : c.costPerResult;
+    if (score == null) continue;
+    if (!out[c.goal] || score < out[c.goal].score) out[c.goal] = { id: c.id, name: c.name, score };
+  }
+  return out;
+}
+
+// How one campaign is doing, without targets: against the business's other
+// campaigns with the same goal in this range, or, if it is the only one, the
+// same goal in the compare range. Returns status (good, ok, warn, bad,
+// wait), a short label, why, what to do, and flags (tiring, few clicks).
+function assess(c, { goals = {}, prevGoals = null, ctr = null, days = 0, best = {} } = {}) {
+  const flags = [];
+  const G = GOALS[c.goal];
+  if (c.frequency > RULES.tiringFrequency) flags.push({ code: 'tiring', text: `Seen ${c.frequency.toFixed(1)} times by the average person (over ${RULES.tiringFrequency}): people stop responding to an ad they keep seeing. Try a new image or first line.` });
+  if (c.impressions >= RULES.minImpressions && ctr && c.ctr < ctr * RULES.lowCtr) flags.push({ code: 'low-ctr', text: `CTR ${c.ctr.toFixed(2)}% is well below your account's ${ctr.toFixed(2)}%: few people who see it click. The image or first line may not be catching attention.` });
+  // A daily figure only for a month or less: over longer ranges a campaign
+  // may not have run every day, so its average a day would be too low.
+  const daily = days > 0 && days <= 31 ? c.spend / days : 0;
+  const moveTo = best[c.goal] && best[c.goal].id !== c.id ? ` Its budget could go to "${best[c.goal].name}", your best ${G.label.toLowerCase()} campaign in this range.` : '';
+  const done = (status, label, why, todo) => {
+    const warned = flags.length && ['good', 'ok', 'wait'].includes(status);
+    const extra = flags[0] && flags[0].code === 'tiring' ? 'tiring' : 'few clicks';
+    return { status: warned ? 'warn' : status, label: warned ? `${label}, but ${extra}` : label, why, todo, flags };
+  };
+  const losing = () => done('bad', 'Losing money', `Tracked sales RM ${c.revenue.toFixed(2)} are less than the RM ${c.spend.toFixed(2)} spent (ROAS ${c.roas}, below 1).`, `Pause it or change the ad, unless it brings sales Meta can't see (for example Shopee).${moveTo}`);
+
+  if (c.goal !== 'views' && c.results === 0) {
+    if (c.spend >= RULES.noResultSpend) return done('bad', 'No results', `RM ${c.spend.toFixed(2)} spent and no ${G.result} (rule: none after RM ${RULES.noResultSpend}).`, `Pause it, or change the ad and test again.${moveTo}`);
+    return done('wait', 'Too early to judge', `No ${G.result} yet, but only RM ${c.spend.toFixed(2)} spent.`, 'Leave it a few more days.');
+  }
+  if (c.goal !== 'views' && c.results < RULES.minResults) {
+    if (c.goal === 'sales' && c.roas < 1 && c.spend >= RULES.noResultSpend) return losing();
+    return done('wait', 'Too early to judge', `Only ${c.results} ${c.results === 1 ? G.one : G.result} so far (rule: wait for ${RULES.minResults}).`, 'Leave it a few more days.');
+  }
+  if (c.goal === 'sales' && c.roas < 1) return losing();
+
+  let bench = othersBenchmark(c, goals[c.goal]);
+  let against = `your other ${G.label.toLowerCase()} campaigns`;
+  if (bench == null && prevGoals && prevGoals[c.goal]) {
+    bench = c.goal === 'sales' ? prevGoals[c.goal].roas : prevGoals[c.goal].costPerResult;
+    against = `your ${G.label.toLowerCase()} campaigns in the compare range`;
+  }
+  const keep = c.frequency >= RULES.raiseFrequency ? 'Keep it running as it is.'
+    : `Keep it running. For more, raise its budget by up to ${RULES.raiseMax * 100}% at a time${daily > 0 ? ` (about RM ${daily.toFixed(2)} → RM ${(daily * (1 + RULES.raiseMax)).toFixed(2)} a day)` : ''} and check again after a week.`;
+  if (!(bench > 0)) {
+    if (c.goal === 'sales') return done('ok', 'Earning more than it costs', `ROAS ${c.roas}: RM ${c.roas} of tracked sales for each RM 1 spent. No other sales campaign to compare with.`, 'Keep it running and check again next week.');
+    return done('ok', 'Nothing to compare with', `${costText(c.goal, c.costPerResult)}. It's your only ${G.label.toLowerCase()} campaign here.`, 'Keep it running and check again next week.');
+  }
+  // Below 1 is better: this cost against the average, or the average ROAS against this ROAS.
+  const ratio = c.goal === 'sales' ? bench / c.roas : c.costPerResult / bench;
+  const mine = c.goal === 'sales' ? `ROAS ${c.roas}` : costText(c.goal, c.costPerResult);
+  const theirs = c.goal === 'sales' ? `ROAS ${bench}` : costText(c.goal, bench);
+  if (ratio <= RULES.better) return done('good', 'Working well', `${mine}, better than ${against} (${theirs}).`, keep);
+  if (ratio >= RULES.worse) return done('bad', 'Costing more than the rest', `${mine}, worse than ${against} (${theirs}).`, `Change the image or first line and test again, or pause it.${moveTo}`);
+  return done('ok', 'About average', `${mine}, close to ${against} (${theirs}).`, 'Keep it running and check again next week.');
+}
+
 function createAds({ root, clientsDir, settings, connectors, adsFetch, sample }) {
   const fileFor = (business) => (business ? path.join(clientsDir, business, 'ads-settings.json') : path.join(root, 'memory', 'ads-settings.json'));
   const liveBusiness = () => ((settings.ads && typeof settings.ads.liveBusiness === 'string') ? settings.ads.liveBusiness : '');
@@ -239,77 +512,57 @@ function createAds({ root, clientsDir, settings, connectors, adsFetch, sample })
     return 'none';
   }
 
+  // Rows per campaign for a range. Real ad account: one Meta request with the
+  // exact range, cached for 10 minutes. Sample: spread over the range.
   const cache = new Map();
-  async function rows(source, period) {
-    if (source === 'sample') {
-      return { campaigns: sample[period] || [], daily: period === 'this_month' ? sample.this_month_daily || [] : [], daysElapsed: period === 'this_month' ? sample.daysElapsed : null };
-    }
-    const key = `${period}`;
+  async function rows(source, range) {
+    if (source === 'sample') return sampleRows(sample, range.since, range.until);
+    const key = `${range.since}|${range.until}`;
     const hit = cache.get(key);
     if (hit && Date.now() - hit.at < 10 * 60 * 1000) return hit.data;
-    const [campaigns, daily] = await Promise.all([
-      adsFetch.adsInsights({ preset: period, level: 'campaign' }),
-      period === 'this_month' ? adsFetch.adsInsights({ preset: period, level: 'account', daily: true }) : Promise.resolve([]),
-    ]);
-    const data = { campaigns, daily, daysElapsed: null };
+    const data = await adsFetch.adsInsights({ since: range.since, until: range.until, level: 'campaign' });
     cache.set(key, { at: Date.now(), data });
     return data;
   }
 
-  function monthBounds(period, now = new Date()) {
-    const start = new Date(now.getFullYear(), now.getMonth() - (period === 'last_month' ? 1 : 0), 1);
-    const end = new Date(start.getFullYear(), start.getMonth() + 1, 0);
-    const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-    return { start: iso(start), end: iso(end), label: start.toLocaleString('en-MY', { month: 'long', year: 'numeric' }) };
-  }
-
-  // Everything the Results page shows, for this month or last month.
-  async function results(business, period = 'this_month') {
-    if (!['this_month', 'last_month'].includes(period)) period = 'this_month';
+  // Everything the Results page shows for a range, and the same totals for
+  // the compare range. query: { period, since, until, compare, cSince,
+  // cUntil }; a period name alone also works.
+  async function results(business, query = {}) {
+    const q = typeof query === 'string' ? { period: query } : (query || {});
+    const range = resolveRange(q);
+    if (range.error) return { error: range.error };
+    const cmp = resolveCompare(range, q);
+    if (cmp && cmp.error) return { error: cmp.error };
     const source = sourceFor(business);
     const s = readSettings(business);
-    const bounds = monthBounds(period);
-    const base = { source, period, month: bounds.label, settings: s, rules: RULES, goalDefs: GOALS };
+    const base = { source, periods: PERIODS, range, compare: cmp, month: range.label, settings: s, rules: RULES, goalDefs: GOALS };
     if (source === 'none') return base;
-    const data = await rows(source, period);
-    const daysElapsed = period === 'this_month' ? (data.daysElapsed || new Date().getDate()) : null;
-    const campaigns = data.campaigns.map(normaliseCampaign).map((c) => ({ ...c, verdict: verdict(c, s.targets, daysElapsed || 30) }));
-    const goals = byGoal(campaigns);
-    const spend = round2(campaigns.reduce((a, c) => a + c.spend, 0));
-    const tracked = round2(campaigns.reduce((a, c) => a + c.revenue, 0));
-    const entered = round2(s.sales.filter((x) => x.week >= bounds.start && x.week <= bounds.end).reduce((a, x) => a + x.amount, 0));
-    const daily = data.daily.map((d, i) => ({ day: i + 1, date: d.date_start, spend: num(d.spend), revenue: actionValue(d.action_values, PURCHASE) }));
-    // Previous month, for "against last month" on this month's cards.
-    let previous = null;
-    if (period === 'this_month') {
-      try {
-        const prev = (await rows(source, 'last_month')).campaigns.map(normaliseCampaign);
-        previous = { spend: round2(prev.reduce((a, c) => a + c.spend, 0)), goals: byGoal(prev) };
-      } catch (err) { previous = null; }
+    const list = (await rows(source, range)).map(normaliseCampaign);
+    let prev = null;
+    if (cmp) {
+      try { prev = (await rows(source, cmp)).map(normaliseCampaign); } catch (err) { prev = null; }
     }
-    const ORDER = ['bad', 'warn', 'good', 'wait', 'none'];
-    const rank = (x) => Math.min(ORDER.indexOf(x.status), x.flags.length ? 1 : 9);
-    const recs = campaigns
-      .filter((c) => c.verdict.status !== 'none' || c.verdict.flags.length)
-      .map((c) => ({ campaign: c.name, status: c.verdict.status, label: c.verdict.label, text: c.verdict.reason, flags: c.verdict.flags.map((f) => f.text) }))
-      // Anything flagged (e.g. tiring) ranks with the warnings.
-      .sort((a, b) => rank(a) - rank(b));
+    const goals = byGoal(list);
+    const totals = summarise(list, s.sales, range);
+    // Benchmarks only from campaigns with enough results to judge.
+    const judged = (l) => byGoal(l.filter((c) => c.goal === 'views' || c.results >= RULES.minResults));
+    const ctx = { goals: judged(list), prevGoals: prev ? judged(prev) : null, ctr: totals.ctr, days: range.days, best: bestByGoal(list) };
+    const campaigns = list.map((c) => ({ ...c, check: assess(c, ctx) })).sort((a, b) => b.spend - a.spend);
+    const item = (c) => ({ id: c.id, campaign: c.name, goal: c.goal, status: c.check.status, label: c.check.label, why: c.check.why, todo: c.check.todo, flags: c.check.flags.map((f) => ({ code: f.code, text: f.text })) });
+    const pick = (...st) => campaigns.filter((c) => st.includes(c.check.status));
     return {
       ...base,
-      daysElapsed,
-      totals: {
-        spend,
-        trackedRevenue: tracked,
-        trackedRoas: spend ? round2(tracked / spend) : null,
-        enteredSales: entered,
-        blendedRoas: spend ? round2((tracked + entered) / spend) : null,
-      },
-      pacing: period === 'this_month' ? pacing(spend, s.monthlyBudget, new Date(), data.daysElapsed) : null,
+      totals,
+      compareTotals: prev ? summarise(prev, s.sales, cmp) : null,
       goals,
-      previous,
       campaigns,
-      recommendations: recs,
-      daily,
+      recommendations: {
+        good: pick('good').map(item),
+        attention: [...pick('bad'), ...pick('warn')].map(item),
+        ok: pick('ok').map(item),
+        wait: pick('wait').map(item),
+      },
     };
   }
 
@@ -317,7 +570,7 @@ function createAds({ root, clientsDir, settings, connectors, adsFetch, sample })
   async function suggest(business, goal, wanted) {
     const source = sourceFor(business);
     if (source === 'none') return { error: 'Connect an ad account (or the sample data) first.' };
-    const all = [...(await rows(source, 'this_month')).campaigns, ...(await rows(source, 'last_month')).campaigns].map(normaliseCampaign);
+    const all = [...(await rows(source, resolveRange({ period: 'this_month' }))), ...(await rows(source, resolveRange({ period: 'last_month' })))].map(normaliseCampaign);
     return suggestBudget(byGoal(all), goal, wanted);
   }
 
@@ -326,7 +579,7 @@ function createAds({ root, clientsDir, settings, connectors, adsFetch, sample })
   // data when it is.
   async function promptBlock(business) {
     try {
-      const r = await results(business, 'this_month');
+      const r = await results(business, { period: 'this_month', compare: 'none' });
       if (r.source === 'none' || !r.campaigns || !r.campaigns.length) return '';
       const label = r.source === 'sample' ? '[SAMPLE AD ACCOUNT: made-up numbers for testing, not this business]' : '[EXTERNAL: Meta ad account, read only]';
       const lines = Object.values(r.goals).map((g) => `- ${GOALS[g.goal].label}: RM ${g.spend.toFixed(2)} spent, ${g.goal === 'views' ? `${g.reach} people reached, RM ${Number(g.costPerResult).toFixed(2)} per 1,000 reached` : `${g.results} ${GOALS[g.goal].result}, RM ${g.costPerResult == null ? "–" : Number(g.costPerResult).toFixed(2)} ${GOALS[g.goal].unit}`}${g.roas !== null ? `, ROAS ${g.roas} on tracked sales` : ''}`);
@@ -346,4 +599,7 @@ function createAds({ root, clientsDir, settings, connectors, adsFetch, sample })
   return { results, suggest, saveTargets, addSale, removeSale, readSettings, sourceFor, promptBlock };
 }
 
-module.exports = { createAds, normaliseCampaign, goalOf, verdict, byGoal, pacing, suggestBudget, RULES, GOALS };
+module.exports = {
+  createAds, normaliseCampaign, goalOf, verdict, byGoal, pacing, suggestBudget, RULES, GOALS,
+  PERIODS, resolveRange, resolveCompare, sampleRows, mergeRows, summarise, assess, bestByGoal,
+};

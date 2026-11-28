@@ -70,7 +70,71 @@ const test = async (name, fn) => {
     assert.strictEqual(chats.budget, 81.3);
     assert.ok(/not|better or worse/i.test(chats.maths));
     assert.strictEqual(ads.suggestBudget(g, 'sales', 3000).budget, 879.77); // 3000 / 3.41
-    assert.strictEqual(ads.suggestBudget(g, 'leads', 10).budget, null); // no history: suggests a small test
+    assert.strictEqual(ads.suggestBudget(g, 'leads', 10).budget, 46.1); // 10 × (64.50 / 14 = 4.61)
+    assert.strictEqual(ads.suggestBudget({}, 'leads', 10).budget, null); // no history: suggests a small test
+  });
+
+  const now = new Date(2026, 10, 29); // 29 Nov 2026
+  await test('date ranges: months, quarters, custom, and their limits', () => {
+    const r = (q) => ads.resolveRange(q, now);
+    assert.deepStrictEqual([r({ period: 'this_month' }).since, r({ period: 'this_month' }).until, r({ period: 'this_month' }).days], ['2026-11-01', '2026-11-29', 29]);
+    assert.deepStrictEqual([r({ period: 'last_month' }).since, r({ period: 'last_month' }).until], ['2026-10-01', '2026-10-31']);
+    assert.deepStrictEqual([r({ period: 'this_quarter' }).since, r({ period: 'this_quarter' }).days], ['2026-10-01', 60]);
+    assert.deepStrictEqual([r({ period: 'last_quarter' }).since, r({ period: 'last_quarter' }).until], ['2026-07-01', '2026-09-30']);
+    assert.strictEqual(r({ period: 'custom', since: '2026-11-10', until: '2026-11-20' }).label, '10–20 Nov 2026');
+    assert.strictEqual(r({ period: 'custom', since: '2026-11-20', until: '2026-12-31' }).until, '2026-11-29'); // never past today
+    assert.ok(r({ period: 'custom', since: '2026-11-20', until: '2026-11-10' }).error);
+    assert.ok(r({ period: 'custom', since: '2026-02-30', until: '2026-03-01' }).error); // not a real date
+    assert.ok(r({ period: 'custom', since: '2023-01-01', until: '2023-02-01' }).error); // older than 37 months
+  });
+
+  await test('compare: same days of the month before, or the days just before', () => {
+    const c = (q) => ads.resolveCompare(ads.resolveRange(q, now), q, now);
+    assert.deepStrictEqual([c({ period: 'this_month' }).since, c({ period: 'this_month' }).until], ['2026-10-01', '2026-10-29']);
+    assert.deepStrictEqual([c({ period: 'last_month' }).since, c({ period: 'last_month' }).until], ['2026-09-01', '2026-09-30']);
+    assert.deepStrictEqual([c({ period: 'this_quarter' }).since, c({ period: 'this_quarter' }).until], ['2026-07-01', '2026-08-29']);
+    assert.deepStrictEqual([c({ period: 'custom', since: '2026-11-10', until: '2026-11-20' }).since, c({ period: 'custom', since: '2026-11-10', until: '2026-11-20' }).until], ['2026-10-30', '2026-11-09']);
+    assert.strictEqual(c({ period: 'this_month', compare: 'none' }), null);
+    assert.strictEqual(c({ period: 'this_month', compare: 'custom', cSince: '2025-11-01', cUntil: '2025-11-29' }).label, '1–29 Nov 2025');
+    assert.ok(c({ period: 'this_month', compare: 'custom' }).error);
+  });
+
+  await test('sample account: a whole month is exact, ranges split and merge', () => {
+    const month = ads.sampleRows(sample, '2026-11-01', '2026-11-29', now);
+    assert.deepStrictEqual(month, sample.this_month); // unchanged rows, same figures
+    const a = ads.sampleRows(sample, '2026-11-01', '2026-11-14', now), b = ads.sampleRows(sample, '2026-11-15', '2026-11-29', now);
+    const spend = (rows) => rows.reduce((t, x) => t + Number(x.spend), 0);
+    assert.ok(Math.abs(spend(a) + spend(b) - spend(month)) < 0.05, 'two halves add up to the month');
+    const quarter = ads.sampleRows(sample, '2026-10-01', '2026-11-29', now).map(ads.normaliseCampaign);
+    const wa = quarter.filter((x) => x.name === 'Ask us on WhatsApp');
+    assert.strictEqual(wa.length, 1); // same campaign ID in both months: one row
+    assert.strictEqual(wa[0].spend, 68); // 38.00 + 30.00
+    assert.strictEqual(wa[0].results, 21); // 14 + 7 chats
+  });
+
+  await test('totals: total sales, leads from lead and chat campaigns, CPL and CTR', () => {
+    const t = ads.summarise(camps, [{ week: '2026-11-09', amount: 300 }, { week: '2026-10-20', amount: 999 }], { since: '2026-11-01', until: '2026-11-29' });
+    assert.strictEqual(t.spend, 605.8);
+    assert.strictEqual(t.totalSales, 1500.5); // 1,200.50 Meta tracked + 300 entered in range
+    assert.strictEqual(t.roas, 2.48);
+    assert.strictEqual(t.leads, 28); // 14 form leads + 14 chats
+    assert.strictEqual(t.leadCost, 102.5); // 64.50 + 38.00
+    assert.strictEqual(t.cpl, 3.66);
+    assert.strictEqual(t.ctr, Math.round((t.clicks / t.impressions) * 10000) / 100);
+  });
+
+  await test('campaign checks without targets: against the others with the same goal', () => {
+    const ctx = { goals: ads.byGoal(camps), prevGoals: ads.byGoal(sample.last_month.map(ads.normaliseCampaign)), ctr: 1.57, days: 29, best: ads.bestByGoal(camps) };
+    const check = (n) => ads.assess(byName(n), ctx);
+    assert.strictEqual(check('Christmas').status, 'good'); // ROAS 4.44 against the other sales campaigns
+    assert.strictEqual(check('Restock').status, 'warn'); // too early, but tiring
+    assert.ok(check('Restock').flags.some((f) => f.code === 'tiring'));
+    assert.strictEqual(check('Ask us').status, 'good'); // RM 2.71 a chat against RM 4.29 last month
+    assert.ok(/compare range/.test(check('Ask us').why));
+    assert.strictEqual(ads.assess({ ...byName('New tote'), spend: 60, impressions: 500 }, ctx).status, 'bad'); // RM 60, no orders
+    assert.strictEqual(ads.assess({ ...byName('Christmas'), roas: 0.8, revenue: 198.72 }, ctx).label, 'Losing money');
+    assert.ok(/raise its budget by up to 20%/.test(check('Christmas').todo));
+    assert.ok(!/a day/.test(ads.assess(byName('Christmas'), { ...ctx, days: 60 }).todo)); // no daily RM over a quarter
   });
 
   await test('Meta read: GET only, the right fields, token never in errors', async () => {
@@ -96,6 +160,13 @@ const test = async (name, fn) => {
     for (const f of ['objective', 'frequency', 'action_values', 'purchase_roas', 'ctr', 'cpm']) assert.ok(u.searchParams.get('fields').includes(f), `missing field ${f}`);
     await assert.rejects(fetchAds.adsInsights({ preset: 'this_month' }), (err) => !err.message.includes('TESTTOKEN123') && /\[token\]/.test(err.message));
     await assert.rejects(fetchAds.adsInsights({ preset: 'lifetime' }), /date_preset/);
+    seen.length = 0;
+    server.removeAllListeners('request');
+    server.on('request', (req, res) => { seen.push(new URL(req.url, 'http://x')); res.setHeader('Content-Type', 'application/json'); res.end('{"data":[]}'); });
+    await fetchAds.adsInsights({ since: '2026-10-01', until: '2026-11-29' });
+    assert.deepStrictEqual(JSON.parse(seen[0].searchParams.get('time_range')), { since: '2026-10-01', until: '2026-11-29' });
+    assert.strictEqual(seen[0].searchParams.get('date_preset'), null);
+    await assert.rejects(fetchAds.adsInsights({ since: '2026-11-29', until: '2026-10-01' }), /since first/);
     server.close();
   });
 
