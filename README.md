@@ -21,19 +21,19 @@ persistent Obsidian memory layer, and a non-technical web dashboard.
   Chinese, or mixed); the `brand-voice-and-taste` skill drafts their
   `BRAND.md`; the owner edits and approves it before
   `clients/<business>/` is created. A business menu in the nav switches
-  which profile skills and History use, and businesses never share
+  which profile skills and Drafts use, and businesses never share
   memory or brand voice
-- **Profile** page: the owner edits their `BRAND.md` directly, or pastes a
+- **My business → Brand profile**: the owner edits their `BRAND.md` directly, or pastes a
   post they liked/disliked (or a note like "less formal") and the
   `brand-voice-and-taste` skill suggests an updated profile to review.
   Nothing is saved until the owner clicks Save; the replaced version is
   kept as `BRAND.previous.md`
-- **Apps** page (connected apps via MCP): skills such as performance-mining
+- **My business → Connected apps** (via MCP): skills such as performance-mining
   and content-strategy-and-bets can read a business's real data and save
   drafts in its apps. Each app is switched on per business. Only read and
   draft tools are allowed (`--allowedTools`); publish, send, and share tools
   are removed (`--disallowedTools`). Every run records which app tools it
-  used, in History, `MEMORY.md`, and `logs/connectors.log`. Available now:
+  used, in Drafts, `MEMORY.md`, and `logs/connectors.log`. Available now:
   a **Sample data (demo)** app for testing without accounts, **Meta**
   (Facebook Page and Instagram, read only, through a gateway in
   `connectors/meta-gateway/` that can only send GET requests and strips
@@ -55,7 +55,7 @@ persistent Obsidian memory layer, and a non-technical web dashboard.
   beyond its draft tools, or if a server version isn't pinned
 - Every skill run is a **draft** — the system never publishes, sends, or
   posts anything on its own. When a brief asks to send, a skill can only
-  *prepare* the action: it waits on the **Approvals** page with a preview
+  *prepare* the action: it waits in the **Outbox** with a preview
   and a brand check (placeholders, hard-to-prove claims, pressure wording,
   missing opt-out, a weekday that doesn't match its date). Only the
   owner's approval there makes the server send it. Actions expire after
@@ -71,13 +71,28 @@ persistent Obsidian memory layer, and a non-technical web dashboard.
   synthetic logs of 15, 50, and 150 entries; it calls no model. Keyword
   matching misses facts that a brief only paraphrases (e.g. "masterclass"
   for "workshop")
-- A dashboard (Dashboard / **Map** / **Chart** / History / Settings) that
-  lets a non-technical founder run any skill, see the whole skill set as
-  a visual map or a tier-by-stage chart, and read real usage analytics
-  (runs over time, approval funnel, top skills, tier breakdown) computed
-  live from the selected business's History data — all without
-  touching a terminal. A persistent search bar in the nav filters the
-  Map and Chart views instantly by skill name.
+- A dashboard with five pages, so a non-technical founder never touches a
+  terminal:
+  - **Home**: this week's plan (or next week's, from Saturday). "Plan my
+    week" runs Content Strategy & Bets for one week with the hours the
+    owner has, attaching the latest Performance Mining draft if there is
+    one; the planned items become tasks, each opening the skill that
+    drafts it and following that draft's stage (`plans.js`). Then what
+    needs the owner (drafts not ready, Outbox items), a "Where to start"
+    guide, and usage analytics from real drafts only.
+  - **Create**: nine goals ("Promote an offer", "Tell customers some
+    news", ...) from a fixed table, each with the 2-4 skills that do it;
+    a "Where to start" guide walking the four pipeline stages in order;
+    and the **Map** (skills by stage) and **Chart** (skills by maturity
+    tier) as other views of all 23 skills.
+  - **Drafts**: every draft with its stage (Draft → Ready → Waiting for
+    your OK → Sent). In the skill panel or here, the owner edits the
+    text, asks for changes, and clicks **Mark ready**; changed drafts go
+    into `MEMORY.md` as a correction. Under each new draft, next-step
+    chips (from `buildsOn`) open the next skill with the draft attached.
+  - **Outbox**: sends and posts waiting for the owner's OK (above).
+  - **My business**: brand profile, connected apps, settings.
+  A search bar in the nav finds any skill by name.
 
 ## Local setup
 
@@ -106,7 +121,7 @@ persistent Obsidian memory layer, and a non-technical web dashboard.
 `skills/capture/`, `skills/generate/`, and `skills/orchestrate/` for the
 full list (each skill is a `SKILL.md` following the
 [agentskills.io](https://agentskills.io) standard, extended with `tier`,
-`buildsOn`, and `replaces` frontmatter fields). The dashboard's Skills,
+`buildsOn`, and `replaces` frontmatter fields). The dashboard's Create,
 Map, and Chart pages all read this live from the server (`GET /skills`),
 so none of them drift from what's actually on disk.
 

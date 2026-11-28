@@ -1,6 +1,6 @@
 # Owner session script (Studies B and D, RQ2 survey)
 
-About 60 minutes, one participant at a time, on the researcher's laptop
+About 65 minutes, one participant at a time, on the researcher's laptop
 with the dashboard running at http://127.0.0.1:3000.
 
 ## Before the session (researcher)
@@ -29,7 +29,7 @@ Give the information sheet; collect signed consent.
 
 Participant fills in [task-survey.md](task-survey.md).
 
-## 3. Tasks with think-aloud (25 min)
+## 3. Tasks with think-aloud (30 min)
 
 Read each task aloud. Don't help unless they are stuck for 2 minutes. If
 you do help, mark the task "assisted". For each task record: completed
@@ -38,14 +38,21 @@ yes / assisted / no, time, hesitations, errors, and quotes.
 1. **Set up your business.** "Add your own business to the tool. When it
    shows you the brand profile it wrote, change anything that doesn't
    sound like you, then approve it."
-2. **Get a draft.** "Get the tool to write a post you might really use
+2. **Plan your week.** "You have about 3 hours for marketing next week.
+   Get the tool to plan it."
+   - Note whether they find "Plan my week" on Home without help.
+3. **Get a draft.** "Get the tool to write a post you might really use
    this month for your business."
-   - Whatever skill they choose is fine. Note which one and how they found it.
-3. **Ask for a change.** "You want that draft to be shorter (or any change
-   you like). Ask the tool to change it."
-4. **Find a skill.** "Find the part of the tool that writes a WhatsApp
-   broadcast to your customers, using the Map or the Chart page."
-5. **Adjust your voice.** "You feel the tool sounds a bit too formal for
+   - Whatever skill they choose is fine. Note which one and how they
+     found it: a task in the week plan, a goal on Create, the search bar,
+     the Map, or the Chart.
+4. **Ask for a change.** "You want that draft to be shorter (or any change
+   you like). Ask the tool to change it, then mark it ready."
+   - Note whether they do it in the open draft or go to Drafts.
+5. **Find a skill.** "Find the part of the tool that writes a WhatsApp
+   broadcast to your customers."
+   - Any route is fine; note which one (goal, search, Map, Chart).
+6. **Adjust your voice.** "You feel the tool sounds a bit too formal for
    you. Change that for future drafts."
 
 Skill runs take up to 2 minutes. Say so the first time, and use the

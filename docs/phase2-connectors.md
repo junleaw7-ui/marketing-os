@@ -7,7 +7,7 @@ drafts, and (only after the owner says yes) publish or send.
 
 1. Read first, draft second, act last. Every connector starts read-only.
 2. Anything that sends, publishes, posts, spends money, or deletes needs
-   the owner's approval: the skill prepares it, the Approvals page shows a
+   the owner's approval: the skill prepares it, the Outbox page shows a
    preview, and nothing happens without the owner's "yes". No auto-approve.
 3. Least privilege: only the scopes a skill needs. Tokens live in `.env`
    only, never in code, logs, prompts, previews, or action files.
@@ -30,10 +30,10 @@ a tool the model can call.
 | Part | How |
 |---|---|
 | Prepare | A skill whose access includes `propose` may call an app's `propose_...` tool. It only saves `actions/<id>.json`: the exact preview the owner will see, and the payload the executor will use. |
-| Review | Dashboard → **Approvals**: preview, a brand check (placeholders, hard-to-prove claims, pressure wording, missing opt-out, links, a weekday that doesn't match its date, words BRAND.md says to avoid), Approve → "Yes, send it now", or Reject. Warnings need a tick to confirm. |
+| Review | Dashboard → **Outbox** (was Approvals): preview, a brand check (placeholders, hard-to-prove claims, pressure wording, missing opt-out, links, a weekday that doesn't match its date, words BRAND.md says to avoid), Approve → "Yes, send it now", or Reject. Warnings need a tick to confirm. |
 | Act | `POST /actions/:id/decide`, accepted only from the dashboard page (same origin, a dashboard header, `confirm: true`). The server runs the app's executor (`connectors/<app>/execute.js`), which checks the payload again and reads tokens from `.env`. The payload hash must match what was proposed. |
 | Limits | Expires after 72 hours. **Pause all sending** blocks every approval for every business. |
-| Log | `proposed`, `approved`/`rejected`, `done`/`failed`, `expired`, `paused`/`resumed`, each with business, skill, connector, action, summary, result and `by`. Shown on the Approvals page. |
+| Log | `proposed`, `approved`/`rejected`, `done`/`failed`, `expired`, `paused`/`resumed`, each with business, skill, connector, action, summary, result and `by`. Shown on the Outbox page. |
 
 Test: Newsletter & Broadcast (Sunrise Cafe) proposed a WhatsApp message
 through Sample data. Requests without the dashboard header, without
@@ -172,7 +172,7 @@ to people you trust.
   `pages_manage_posts`; Instagram `instagram_content_publish` and a public
   image URL. Until Meta grants these, only drafts are possible.
 - **Test:** pendpost in mock mode: create a draft, propose, approve on the
-  Approvals page, check the mock driver "published" it and both logs agree.
+  Outbox page, check the mock driver "published" it and both logs agree.
 - **Owner setup:** none to build and test in mock mode. For real posts:
   the Meta publish permissions above.
 

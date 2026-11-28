@@ -6,10 +6,18 @@ dashboard day-to-day. No technical knowledge needed.
 ## What this is
 
 This dashboard is a marketing assistant. Instead of writing every social
-post, email, or report from scratch, you pick what you need, describe it
-in a sentence or two, and get back a ready-to-review draft in under a
-minute. It never posts, sends, or publishes anything on its own — every
-single thing it produces is a **draft** for you to look over first.
+post, email, or report from scratch, you say what you need in a sentence
+or two and get back a draft in under a minute or two. It never posts,
+sends, or publishes anything on its own. Everything it writes is a
+**draft** for you to check first.
+
+The menu at the top has five pages:
+
+- **Home**: your plan for the week, and anything waiting for you
+- **Create**: start something new, from a goal or from the full list
+- **Drafts**: everything the assistant has written for you
+- **Outbox**: anything waiting for your OK before it's sent
+- **My business**: your brand profile, connected apps, and settings
 
 ## Setting up your business (first time only)
 
@@ -18,129 +26,150 @@ page. Answer the questions about what you sell, who your customers are,
 where you post, and how you want to sound. Only the starred ones are
 required, but pasting a post you liked (and saying why) makes a big
 difference. Click **Draft my brand profile**, read what comes back, edit
-anything that doesn't sound like you, and click **Create**. From then on,
-every skill writes for your business. You can switch businesses any time
-from the same menu.
+anything that doesn't sound like you, and click **Create**. You land on
+Home, ready to plan your week. You can switch businesses any time from
+the same menu.
 
-## Letting skills use your apps
+## Planning your week (Home)
 
-Open **Apps** in the top menu to see which apps can be connected, which
-skills use each one, and whether it can only read or also save drafts.
-Tick **Use for [your business]** to switch an app on; it's off until you
-do. Once it's on, skills like Performance Mining read your numbers
-themselves instead of asking you to paste them, and after each run you'll
-see a "Data used" line showing exactly what was read. Apps can never
-publish, send, or spend: at most they save a draft, like a calendar row
-marked for you to review. Use **Test connection** if you're unsure an app
-is working. **Sample data (demo)** lets you try this with made-up numbers.
+Home starts with your week. Monday to Friday it plans the current week;
+from Saturday it plans the week ahead.
 
-## Changing how you sound later
+Say how many hours you have for marketing that week, and anything
+happening (a new item, a sale, a closure), then click **Plan my week**.
+It takes up to two minutes. You get a short list that fits your time,
+for example two captions and one WhatsApp broadcast. If you ran
+Performance Mining in the last five weeks, the plan builds on what it
+found.
 
-Open **Profile** in the top menu. You can edit your brand profile
-directly, or let the AI help: paste a post you liked or disliked and say
-why, or just type what you want changed (e.g. "less formal", "more BM").
-Click **Suggest changes**, read the suggested version, and click **Use
-this version** if you like it. Nothing changes until you click **Save
-profile**, and your previous version is always kept as a backup.
+For each item on the list:
 
-## Picking a skill and what to have ready
+- **Draft it** opens the right skill with the item already written in
+  as your brief. Add any details, then click Run.
+- Once drafted, the item shows where its draft is: Drafted, Ready,
+  Waiting for your OK, or Sent. **Open draft** takes you to it.
+- Tick the box when you've posted it yourself.
+- Use **+ Add a task** for something the plan missed, or × to remove one.
 
-Start on the **Dashboard** page — it has quick-launch buttons for the
-skills you'll use most, plus a search bar at the very top of the page
-that finds any skill by name from anywhere in the app: start typing and
-matching skills drop down; pick one to open it. You can also
-browse everything visually on the **Map** or **Chart** pages (see
-below).
+**Plan again** makes a new list but keeps anything you already drafted
+or ticked. **See the full plan** opens the whole plan, with the reasons
+behind each item.
 
-Click on a skill and it opens in a box in the middle of the screen. Before you click
-Run, it helps to have on hand:
-- The basic facts of what you're announcing or writing about (an offer,
-  an update, a topic)
-- Any real numbers you want included (follower counts, results, prices)
-  — the assistant will never invent numbers on its own, so if you want a
-  stat in there, you need to give it to the assistant
-- Which platform or format you want, if the skill needs to know (e.g.
-  LinkedIn vs Instagram)
+Below the plan, Home shows how many drafts you haven't marked ready yet
+and how many things are waiting in the Outbox. Further down are your
+usage numbers, counted only from real drafts.
 
-Type a sentence or two describing what you need, hit **Run**, and wait —
-most drafts appear within a minute; bigger jobs like ad sets or monthly plans can take up to two minutes.
+## Where to start
 
-## Building on something you already made
+Home and Create both show a **Where to start** guide. It walks through
+the four stages the skills are grouped in, in order:
 
-If a skill needs to react to something you drafted earlier — reviewing a
-caption before it goes out, adapting a script into a shorter clip — you
-don't need to retype it. Click **+ Reference a prior draft** under the
-brief box, pick the earlier draft from the list, and the assistant reads
-its full text before drafting. The list shows that skill's own drafts for
-your business, each with what you asked for and when; tick **Show other
-skills' drafts** to pick one made by a different skill (e.g. a caption to
-check before posting). Click a draft's title to read it in full in a
-pop-up, then click **Use this draft** (or tick the circle beside it in the
-list). Close the pop-up with × or by clicking outside it. Starred drafts are listed
-first. Leave it on "None" for anything that doesn't need to build on past
-work.
+1. **Know how you sound** (Foundation): your brand profile, written
+   when you set up.
+2. **Plan before you post** (Capture): Content Strategy & Bets, and
+   Performance Mining once you have numbers.
+3. **Write the posts** (Generate): start with Caption Writing and
+   Newsletter & Broadcast.
+4. **Check, then send** (Orchestrate): Final Publish Approval gives a
+   finished post one last check.
 
-## Reading the output
+Each step gets a tick once you've made a draft from that stage, and the
+next step is highlighted.
 
-Every draft comes with a note at the bottom: **"Draft only — review
-before publishing."** That's not decoration — it means exactly what it
-says. Read it over, check it sounds right, fix anything that needs
-fixing, and only then copy it out and actually post or send it yourself.
-The assistant does not do that last step for you.
+## Making something new (Create)
 
-## If a draft isn't quite right
+Create starts with what you want to do, for example **Promote an offer
+or product**, **Tell customers some news** or **Make a short video**.
+Each goal lists the two to four skills that do it, with the best one to
+start with marked **Start here**. Click a skill to open it.
 
-If a draft needs changes before you'd actually use it, click **Request
-Changes** on it in the History page. Instead of rewriting the whole
-thing yourself, just tell the assistant what to change — a few words is
-enough, e.g. "shorter, drop the pricing mention, more casual tone." It
-generates a revised draft on the spot. You can tweak that revision
-further in the box before saving, and once you click **Save as Final**,
-both the original draft and what you asked for are saved so future
-drafts actually apply the same preference — you shouldn't have to keep
-asking for the same fix twice.
+You can also type in the search bar at the top of any page to find a
+skill by name, or see all 23 skills on the **Map** (grouped by stage) or
+the **Chart** (grouped by how much of the work the AI does: Human-led,
+Human-assisted, or Fully autonomous). Every output is still a draft for
+you to check, whatever the tier.
 
-## Seeing the whole skill set at a glance
+Before you click Run, it helps to have:
 
-Two extra pages help you see everything the assistant can do, not just
-one skill at a time:
+- The basic facts of what you're announcing or writing about
+- Any real numbers you want included (prices, results, follower counts).
+  The assistant never invents numbers, so if you want one in there, give
+  it
+- Which platform or format you want, if the skill needs to know
 
-- **Map** shows every skill radiating out from the brand core in four
-  branches — Foundation, Capture, Generate, Orchestrate. Think of it as:
-  first we establish the brand basics, then we gather insight, then we
-  produce the actual content, then we get it out the door. Hover a node
-  to see its name; the search bar in the top nav dims everything except
-  matches.
-- **Chart** groups the same skills by how much of the work is done by AI
-  versus a person: **Human-led** (you drive it, the assistant just
-  drafts supporting text), **Human-assisted** (the assistant drafts, you
-  approve), and **Fully autonomous** (the assistant produces a ready
-  draft on its own — though you still always review it before
-  publishing, same as everything else in this system).
+Each skill has an **Example**. **Use this example** puts it in the box,
+but change its details to your own before running.
 
-Click any skill on either page to open it and run it, exactly like
-clicking it on the Dashboard.
+## Finishing a draft
 
-## Real-time analytics on the Dashboard
+The draft appears in the same box, and you can finish it there:
 
-Below the quick actions, the Dashboard shows real usage analytics,
-computed live from your actual History — never sample or invented
-numbers: runs over the last 14 days, the approval funnel (pending vs.
-approved), your most-used skills, and a breakdown of runs by maturity
-tier. It only counts the business picked in the menu. Everything reads
-zero until you've actually run some skills.
+- **Edit the text directly** in the box.
+- **Ask for changes**: say what to change in a few words ("shorter, drop
+  the price, more casual") and click **Rewrite**. It rewrites what's on
+  screen, including your own edits.
+- **Mark ready** when it's how you'd post it. If you changed anything,
+  the assistant remembers the change so future drafts get it right the
+  first time.
+- **Copy** to paste it where you post it.
 
-## Finding past drafts again
+Under a new draft, **Next, using this draft** suggests what usually
+comes next. For example, after a caption it suggests a carousel or a
+final check. Click one and that skill opens with your draft already
+attached.
 
-Every draft you've generated for the business picked in the menu lives
-on the **History** page — most recent first. Click on any entry to read the full draft, filter by
-category using the buttons at the top, or **Copy** or download any
-draft as a text file. Click the **☆** beside a draft to star it: starred
-drafts stay pinned at the top of History and of the reference list. You can highlight part of an open draft to copy it;
-click its title row to close it. Nothing is ever deleted automatically.
+You can also build on any older draft yourself: click **+ Reference a
+prior draft** under the brief box and pick one. Tick **Show other
+skills' drafts** to pick one from a different skill. Starred drafts are
+listed first.
+
+## Drafts
+
+Every draft for the business picked in the menu is on the **Drafts**
+page, newest first, with its stage:
+
+- **Draft**: written, not finished yet
+- **Ready**: you marked it ready
+- **Waiting for your OK**: it's in the Outbox
+- **Sent**: you approved it in the Outbox and it went out
+
+Filter by stage or by pipeline stage, click a draft to read it, and use
+**Request Changes**, **Mark ready as is**, or **Move back to draft**.
+**Copy** and **Download .txt** are on every draft. Click ☆ to star a
+draft and pin it to the top. Nothing is ever deleted automatically.
+
+## The Outbox
+
+Some skills can prepare a WhatsApp message or a scheduled post through
+a connected app. These are never sent on their own. They wait in the
+**Outbox**, showing exactly what will go out, plus a brand check that
+flags things like an unfilled placeholder, a hard-to-prove claim, or a
+weekday that doesn't match its date. Nothing goes out until you click
+**Approve**, then **Yes, send it now**. Anything you don't approve
+within 72 hours expires. **Pause all sending** stops everything at once.
+Each item links to the draft it came from.
+
+Posts you copy and post yourself never go through the Outbox, so they
+count as Ready, not Sent.
+
+## My business
+
+- **Brand profile**: edit how you sound directly, or let the AI help.
+  Paste a post you liked or disliked and say why, or just type what you
+  want changed ("less formal", "more BM"). Click **Suggest changes**,
+  read the suggestion, and click **Use this version** if you like it.
+  Nothing changes until you click **Save profile**, and your previous
+  version is kept as a backup.
+- **Connected apps**: see which apps skills can use, and tick **Use for
+  [your business]** to switch one on. Once it's on, skills like
+  Performance Mining read your numbers themselves, and each draft shows
+  a "Data used" line. Apps can only read or save drafts inside the app.
+  Sending always goes through the Outbox. **Sample data (demo)** lets
+  you try this with made-up numbers.
+- **Settings**: system details.
 
 ---
 
 Looking for setup instructions, technical details, or how this system is
-built? See `README.md` instead — this guide is just for using the
+built? See `README.md` instead. This guide is just for using the
 dashboard day-to-day.
