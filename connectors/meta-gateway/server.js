@@ -15,14 +15,13 @@
 // META_ADS_ACCESS_TOKEN (optional, for ad results); META_GRAPH_VERSION
 // (default below). META_GRAPH_BASE may point at a local test server only.
 const readline = require('readline');
+const { adsInsights } = require('./ads-fetch');
 
 const VERSION = process.env.META_GRAPH_VERSION || 'v23.0';
 const TEST_BASE = process.env.META_GRAPH_BASE || '';
 const BASE = /^http:\/\/127\.0\.0\.1:\d+$/.test(TEST_BASE) ? TEST_BASE : 'https://graph.facebook.com';
 const PAGE_TOKEN = process.env.META_PAGE_ACCESS_TOKEN || '';
 const PAGE_ID = process.env.META_PAGE_ID || '';
-const ADS_TOKEN = process.env.META_ADS_ACCESS_TOKEN || '';
-const AD_ACCOUNT = (process.env.META_AD_ACCOUNT_ID || '').replace(/^act_/, '');
 let igUserId = process.env.META_IG_USER_ID || '';
 
 const ID_RE = /^\d+(_\d+)?$/;
@@ -156,17 +155,14 @@ const TOOLS = {
     },
   },
   ads_results: {
-    description: 'Ad results per campaign for the connected ad account: spend, impressions, reach, clicks, and actions. date_preset: last_7d, last_30d, last_month, this_month.',
-    schema: { type: 'object', properties: { date_preset: { type: 'string', enum: ['last_7d', 'last_30d', 'last_month', 'this_month'] } } },
-    run: async (a) => {
-      if (!AD_ACCOUNT) throw new Error('No ad account is set up (META_AD_ACCOUNT_ID).');
-      const data = await graphGet(`act_${assertId(AD_ACCOUNT, 'META_AD_ACCOUNT_ID')}/insights`, {
-        level: 'campaign',
-        fields: 'campaign_name,spend,impressions,reach,clicks,actions',
-        date_preset: a.date_preset || 'last_30d',
-      }, ADS_TOKEN);
-      return data.data || [];
-    },
+    description: 'Ad results for the connected ad account: objective (what each campaign is for: awareness/views, traffic, engagement/messages, leads, sales), spend, impressions, reach, frequency, clicks, CTR, CPM, actions (results), action_values (sales value) and purchase_roas. date_preset: this_month, last_month, last_7d, last_30d. level: campaign (default), ad, or account. daily: true for one row per day.',
+    schema: { type: 'object', properties: {
+      date_preset: { type: 'string', enum: ['this_month', 'last_month', 'last_7d', 'last_30d'] },
+      level: { type: 'string', enum: ['campaign', 'ad', 'account'] },
+      daily: { type: 'boolean' },
+    } },
+    // Same read as the dashboard's Results page (ads-fetch.js): GET only.
+    run: async (a) => adsInsights({ preset: a.date_preset || 'last_30d', level: a.level || 'campaign', daily: Boolean(a.daily) }),
   },
 };
 

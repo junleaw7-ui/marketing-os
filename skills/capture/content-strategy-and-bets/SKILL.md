@@ -66,8 +66,10 @@ guessing.
    about, and the skill that drafts it:
    caption-writing, newsletter-and-broadcast, ad-creative,
    carousel-production, script-writing, or hook-writing.
-6. Ads: only plan an ad-creative item if the owner gave an ad budget,
-   and keep within it.
+6. Ads: only plan an ad-creative item if the owner gave an ad budget
+   (in the brief, or as the monthly budget in an AD RESULTS block), and
+   keep within it. Name the goal for each ad item (views, visits, chats
+   or sales). Use the block's figures as given; never work out new ones.
 7. Never promise a bet will produce a result. Describe each as a bet to
    try and review, not a guarantee.
 

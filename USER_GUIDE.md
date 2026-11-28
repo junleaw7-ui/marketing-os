@@ -59,6 +59,35 @@ Below the plan, Home shows how many drafts you haven't marked ready yet
 and how many things are waiting in the Outbox. Further down are your
 usage numbers, counted only from real drafts.
 
+## Your ad results
+
+Below your week on Home is **How your ads are doing**: what you've spent
+this month, the sales Meta tracked on your website, and anything that
+needs your attention. **See all results** opens the Results page:
+
+- **Spend against your monthly budget**, with whether you're on pace.
+- **Results by goal.** Each ad is judged by what it was for: views by
+  cost per 1,000 people reached, visits to your website or Shopee by cost
+  per click, chats by cost per chat, website sales by ROAS (sales ÷
+  spend).
+- **Campaigns** with a check against your targets: On target, Over
+  target, Losing money, Too early to judge, or Tiring (people have seen
+  it too often). Hover a check to see why.
+- **What to do**, in plain words. The system only advises: you change
+  budgets yourself in Meta Ads Manager.
+- **Your budget and targets**: your monthly budget, the ROAS you want,
+  and the most you'll pay per click, chat, lead, or 1,000 people reached.
+- **Sales Meta can't see**: Meta can't see Shopee sales, so add them per
+  week here. Don't add website sales; Meta already counts them.
+- **Plan a budget**: say what you want (e.g. 30 chats) and it works out a
+  budget from your own past results, with the maths. It's your past
+  rate, not a promise.
+
+Ad Creative also asks what your ad is for (views, visits, chats or
+sales) and tells you which campaign type to pick in Meta and the one
+number to judge it by. A yellow **SAMPLE** badge means the numbers are
+from a made-up ad account for trying the page out, not yours.
+
 ## Where to start
 
 Home and Create both show a **Where to start** guide. It walks through

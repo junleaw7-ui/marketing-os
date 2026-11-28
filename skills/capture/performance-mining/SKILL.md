@@ -56,6 +56,15 @@ If no numbers are given, ask for them instead of guessing.
 
 ## Connected apps
 
+If the prompt has an AD RESULTS block, it was computed by the dashboard:
+use its figures exactly and never recalculate them. Judge each kind of
+campaign by its own number: views by cost per 1,000 people reached,
+visits by cost per click, chats by cost per chat, sales by ROAS. Never
+judge a views or visits campaign by sales. Say that Shopee sales are not
+in Meta's figures. If the block says SAMPLE AD ACCOUNT, say the ad
+figures are sample numbers, not the business's.
+
+
 If the prompt lists connected apps, read the owner's numbers from them
 before asking for numbers: list the tables or sheets, then read the ones
 that match the period and platform in the brief. Cite the table or sheet

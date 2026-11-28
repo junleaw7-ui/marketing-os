@@ -6,7 +6,8 @@
   "scripts": {
     "start": "node server.js",
     "validate": "node scripts/validate-connectors.js",
-    "test:memory": "node scripts/memory-retrieval-test.js"
+    "test:memory": "node scripts/memory-retrieval-test.js",
+    "test:ads": "node scripts/ads-test.js"
   },
   "dependencies": {
     "dotenv": "^16.4.5",

@@ -8,6 +8,8 @@ const { createActions } = require('./actions');
 const { selectMemory, briefExcerpt } = require('./memory');
 const { createPlans, parsePlanTasks } = require('./plans');
 const { createScheduler } = require('./connectors/pendpost/schedule');
+const { createAds } = require('./ads');
+const adsFetch = require('./connectors/meta-gateway/ads-fetch');
 
 const ROOT = __dirname;
 const SETTINGS = JSON.parse(fs.readFileSync(path.join(ROOT, 'settings.json'), 'utf8'));
@@ -370,9 +372,15 @@ function getMemoryTail(memoryPath, maxEntries) {
   return [header, ...tailEntries].join('\n').trimEnd();
 }
 
-app.post('/run-skill', (req, res) => {
+// Skills that plan or write ads get this business's ad results, computed by
+// ads.js, so figures in drafts are exact (and marked as sample data when so).
+const AD_SKILLS = new Set(['ad-creative', 'performance-mining', 'content-strategy-and-bets']);
+
+app.post('/run-skill', async (req, res) => {
   const { skillName, brief, clientName, referenceFile, taskId } = req.body || {};
-  runSkill({ skillName, brief, clientName, referenceFile, taskId }, (err, result) => {
+  const business = typeof clientName === 'string' ? clientName : '';
+  const adsBlock = AD_SKILLS.has(skillName) && isKnownBusiness(business) ? await ADS.promptBlock(business) : '';
+  runSkill({ skillName, brief, clientName, referenceFile, taskId, adsBlock }, (err, result) => {
     if (err) return res.status(err.status || 500).json({ error: err.error });
     res.json(result);
   });
@@ -382,7 +390,7 @@ app.post('/run-skill', (req, res) => {
 // memory, and links the draft to any Outbox actions the run prepared and to
 // the weekly-plan task it was started from. done(err, { output, appCalls,
 // filename }); err is { status, error }.
-function runSkill({ skillName, brief, clientName, referenceFile, taskId, referenceNote }, done) {
+function runSkill({ skillName, brief, clientName, referenceFile, taskId, referenceNote, adsBlock }, done) {
   const startedAt = Date.now();
 
   if (!isValidSkillName(skillName)) {
@@ -467,6 +475,7 @@ function runSkill({ skillName, brief, clientName, referenceFile, taskId, referen
     skillMd,
     `--- END SKILL DEFINITION ---`,
     referenceBlock,
+    adsBlock || '',
     ``,
     `Brief: ${brief}`,
   ].join('\n');
@@ -540,6 +549,10 @@ function isKnownBusiness(clientName) {
 // reachable from the dashboard page, can approve.
 const ACTIONS = createActions(ROOT);
 const SCHEDULER = createScheduler({ actions: ACTIONS, settings: SETTINGS, labelFor: (name) => businessLabel(name) });
+const ADS = createAds({
+  root: ROOT, clientsDir: CLIENTS_DIR, settings: SETTINGS, connectors: CONNECTORS, adsFetch,
+  sample: JSON.parse(fs.readFileSync(path.join(ROOT, 'connectors', 'sample-data', 'ads-sample.json'), 'utf8')),
+});
 const PAUSE_FILE = path.join(ROOT, 'actions', 'PAUSED');
 const APPROVER = 'owner (dashboard)';
 
@@ -1314,7 +1327,7 @@ app.get('/plan', async (req, res) => {
 
 // Plan this week: one Content Strategy & Bets run for this week only. Its
 // draft is saved like any other; the planned items become tasks.
-app.post('/plan', (req, res) => {
+app.post('/plan', async (req, res) => {
   const { clientName, notes } = req.body || {};
   const business = planBusiness(clientName);
   if (business === null) return res.status(400).json({ error: 'Unknown business.' });
@@ -1337,6 +1350,7 @@ app.post('/plan', (req, res) => {
     clientName: business,
     referenceFile: performance,
     referenceNote: performance ? 'attached automatically: the latest Performance Mining draft for this business' : undefined,
+    adsBlock: await ADS.promptBlock(business),
   }, (err, result) => {
     if (err) return res.status(err.status || 500).json({ error: err.error });
     const { tasks, review } = parsePlanTasks(result.output, isValidSkillName);
@@ -1370,6 +1384,59 @@ app.delete('/plan/tasks/:id', (req, res) => {
   const out = PLANS.removeTask(business, req.params.id);
   if (out.error) return res.status(400).json(out);
   res.json(planView(business));
+});
+
+/* ---------- Ad results (Results page) ---------- */
+// Read only and advice only: nothing here can change an ad or a budget.
+
+function adsBusiness(value) {
+  const business = typeof value === 'string' ? value : '';
+  return isKnownBusiness(business) ? business : null;
+}
+
+app.get('/ads/results', async (req, res) => {
+  const business = adsBusiness(req.query.client);
+  if (business === null) return res.status(400).json({ error: 'Unknown business.' });
+  try {
+    res.json(await ADS.results(business, req.query.period === 'last_month' ? 'last_month' : 'this_month'));
+  } catch (err) {
+    logLine('errors.log', `[${new Date().toISOString()}] [ads results] ${err.message}`);
+    res.status(502).json({ error: err.message });
+  }
+});
+
+app.get('/ads/suggest', async (req, res) => {
+  const business = adsBusiness(req.query.client);
+  if (business === null) return res.status(400).json({ error: 'Unknown business.' });
+  try {
+    const out = await ADS.suggest(business, String(req.query.goal || ''), req.query.wanted);
+    if (out.error) return res.status(400).json(out);
+    res.json(out);
+  } catch (err) { res.status(502).json({ error: err.message }); }
+});
+
+app.put('/ads/targets', (req, res) => {
+  const { clientName, monthlyBudget, roas, costPer } = req.body || {};
+  const business = adsBusiness(clientName);
+  if (business === null) return res.status(400).json({ error: 'Unknown business.' });
+  res.json({ settings: ADS.saveTargets(business, { monthlyBudget, roas, costPer }) });
+});
+
+app.post('/ads/sales', (req, res) => {
+  const { clientName, week, amount, channel, note } = req.body || {};
+  const business = adsBusiness(clientName);
+  if (business === null) return res.status(400).json({ error: 'Unknown business.' });
+  const out = ADS.addSale(business, { week, amount, channel, note });
+  if (out.error) return res.status(400).json(out);
+  res.json(out);
+});
+
+app.delete('/ads/sales/:id', (req, res) => {
+  const business = adsBusiness(req.query.client);
+  if (business === null) return res.status(400).json({ error: 'Unknown business.' });
+  const out = ADS.removeSale(business, String(req.params.id || ''));
+  if (out.error) return res.status(404).json(out);
+  res.json(out);
 });
 
 app.get('/settings', (req, res) => {

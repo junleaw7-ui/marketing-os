@@ -47,5 +47,9 @@
   "pendpost": {
     "liveBusiness": "",
     "note": "Who may schedule real posts when pendpost is LIVE (no PENDPOST_MODE=mock): \"\" = Pixel & Co. Other businesses can schedule only in mock mode."
+  },
+  "ads": {
+    "liveBusiness": "",
+    "note": "Which business the real Meta ad account (META_AD_ACCOUNT_ID) belongs to: \"\" = Pixel & Co. Other businesses see the sample ad account when the Sample data app is on for them, never this account."
   }
 }

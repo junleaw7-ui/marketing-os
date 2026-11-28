@@ -80,6 +80,15 @@ persistent Obsidian memory layer, and a non-technical web dashboard.
     drafts it and following that draft's stage (`plans.js`). Then what
     needs the owner (drafts not ready, Outbox items), a "Where to start"
     guide, and usage analytics from real drafts only.
+  - **Results** (from Home): ad spend against the monthly budget, results
+    by goal (views, visits, chats, sales), ROAS on sales Meta tracks plus
+    "including sales you entered" (Shopee), a daily trend, every campaign
+    checked against the owner's own targets with written rules, what to
+    do next (advice only), and a budget planner from the business's own
+    past cost per result. All maths in `ads.js`, never by the model; read
+    only through `connectors/meta-gateway/ads-fetch.js`. Demo businesses
+    use a clearly marked sample ad account. The old usage dashboards
+    ("Command Centers") are under My business → Settings.
   - **Create**: nine goals ("Promote an offer", "Tell customers some
     news", ...) from a fixed table, each with the 2-4 skills that do it;
     a "Where to start" guide walking the four pipeline stages in order;

@@ -22,6 +22,10 @@ and pays for the ad themselves; this skill only drafts.
 
 - What the ad is for: the product, offer, or occasion, in the owner's
   own words
+- The goal: more people **seeing** it (views), more **visits** to the
+  website or Shopee shop, more **chats**, or more **sales** on the
+  website. If the brief doesn't say, ask; the goal decides the campaign
+  type and how it is judged
 - Platform: Facebook & Instagram (Meta) / TikTok / Google Search /
   Shopee or Lazada
 - Where the ad should send people: WhatsApp chat, shop page, website,
@@ -67,19 +71,40 @@ guessing.
 4. For Meta ads that send people to WhatsApp, use a click-to-WhatsApp
    button ("Send WhatsApp Message") and suggest a pre-filled first
    message, e.g. "Hi, I'd like to order the Raya cookie set".
-5. Budget (only if the owner gave one): split their stated RM amount
+5. Name the Meta campaign objective that matches the goal, and the one
+   number to judge it by:
+
+   | Goal | Meta objective | Judge it by |
+   |------|----------------|-------------|
+   | Views | Awareness | Cost per 1,000 people reached |
+   | Visits (website or Shopee) | Traffic | Cost per link click |
+   | Chats | Engagement (messages) | Cost per chat started |
+   | Sales on the website | Sales (with the Meta pixel) | ROAS (sales ÷ spend) |
+
+   Sales on Shopee can't be seen by Meta, so a Shopee ad is a Traffic
+   ad: judge it by cost per click, and tell the owner to compare it
+   with their Shopee sales themselves. Never promise views turn into
+   sales.
+6. Budget (only if the owner gave one): split their stated RM amount
    evenly across the days they gave (or suggest 7 days if none), as one
    ad set running all three variations. Say when to check: after 3–4
    days, compare the variations on the result that matters to them
    (WhatsApp chats started, orders, or clicks) and move the remaining
    budget to the best one. Never estimate reach, clicks, cost per
    result, or sales. Never suggest spending more than the owner stated.
-6. Never guarantee or imply a result ("guaranteed sales", "double your
+   If the owner gave no budget but says how many results they want, and
+   the prompt has an AD RESULTS block with this goal's past cost per
+   result (or past ROAS for sales), you may suggest a budget from it with
+   the maths, e.g. "30 chats × your past RM 2.71 per chat = about RM
+   81.30", and say plainly it is the past rate, not a promise. Use the
+   block's figures exactly; never work out new ones. If the block says
+   SAMPLE AD ACCOUNT, say the figures are sample numbers.
+7. Never guarantee or imply a result ("guaranteed sales", "double your
    orders"). Don't describe qualities the brief or `BRAND.md` doesn't
    state (e.g. "fresh", "hand-picked", "premium", "halal"). Never invent prices, discounts, stock limits, deadlines, or
    reviews. Don't add urgency the brief didn't state ("last chance",
    "limited stock"). Never imply a track record for something new.
-7. Avoid AI-sounding copy: no "it's not X, it's Y" (in BM: no "bukan X,
+8. Avoid AI-sounding copy: no "it's not X, it's Y" (in BM: no "bukan X,
    tapi Y"), no stock phrases ("elevate", "game-changer", "unlock"), no
    emoji as bullet points.
 
@@ -89,6 +114,7 @@ guessing.
 Ad Creative — [product/offer], [platform]
 Language: [English / BM / Mixed]
 Sends people to: [destination]
+Goal: [Views / Visits / Chats / Sales] — Meta objective: [Awareness / Traffic / Engagement / Sales] — judge it by: [the one number]
 
 Variation A — [angle]
 [platform fields, each labelled with its limit, e.g. Headline (max 40): ...]
@@ -100,7 +126,7 @@ Variation B — [angle]
 Variation C — [angle]
 [...]
 
-Budget plan: [even split of the owner's RM budget across the days, one ad set with all three variations, and when/how to compare them; or "No budget given — add one to get a plan"]
+Budget plan: [even split of the owner's RM budget across the days, one ad set with all three variations, and when/how to compare them; or a suggestion from past results with the maths; or "No budget given — add one to get a plan"]
 Check before launching:
 - [any detail to confirm: price, date, code, WhatsApp number, link]
 - Every word describing your product (e.g. fresh, handmade) is true
@@ -130,6 +156,7 @@ for 10 days. Language: mixed.
 Ad Creative — Raya cookie sets, Facebook & Instagram
 Language: Mixed
 Sends people to: WhatsApp chat (click-to-WhatsApp)
+Goal: Chats — Meta objective: Engagement (messages) — judge it by: cost per chat started
 
 Variation A — Product
 Primary text (max 125): Four homemade Raya cookie flavours in one tin, RM45. WhatsApp us to order before 20 March.

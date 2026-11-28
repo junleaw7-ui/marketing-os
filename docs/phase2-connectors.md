@@ -90,27 +90,47 @@ Status: **built, waiting for test** (owner setup below).
   account ticked; extend it; get the Page token from `me/accounts`;
   replace `META_PAGE_ACCESS_TOKEN` in `.env`.
 
-## 2. Meta Ads: read results with `ads_read` only
+## 2. Meta Ads: read results with `ads_read` only, judged against the owner's targets
 
-Status: **built, waiting for test.**
+Status: **built 28 Nov 2026; tested with a sample ad account and a fake
+Graph API server; waiting for a real ad account to test.**
 
-- **Server:** the same Meta gateway, tool `ads_results` (spend,
-  impressions, reach, clicks, actions per campaign for a date range).
-  Meta's own ads MCP servers can create and change campaigns; this one
-  can't.
-- **Scopes:** `ads_read` only, on a separate user token
-  (`META_ADS_ACCESS_TOKEN`) so the Page token never needs ad access.
-- **Allowed:** `ads_results`. **Approval-gated:** none. **Blocked:**
-  creating, editing, activating or pausing ads, and changing budgets (no
-  code path).
-- **Skills:** Performance Mining (results by campaign, shown with the
-  maths); Ad Creative (which past ad's angle earned more clicks, as a
-  suggestion only; it never forecasts results).
-- **Test (when set up):** Performance Mining for the last 30 days; the
-  draft cites `ads_results` and the log shows the call.
-- **Owner setup:** the ad account ID from Ads Manager (`act=` digits) as
-  `META_AD_ACCOUNT_ID`; the long-lived user token (with `ads_read`) as
-  `META_ADS_ACCESS_TOKEN`. It lasts about 60 days; renew it the same way.
+- **Read:** `connectors/meta-gateway/ads-fetch.js`, shared by the gateway's
+  `ads_results` tool (skills) and the dashboard's Results page. GET only,
+  to `act_<id>/insights` only, fields `objective, spend, impressions, reach,
+  frequency, clicks, ctr, cpm, actions, action_values, purchase_roas`,
+  campaign, ad or account level, `this_month`/`last_month`/`last_7d`/
+  `last_30d`, optional daily rows. It cannot create, edit, pause or
+  re-budget anything.
+- **Maths in code, not the model:** `ads.js` maps Meta's objective to a goal
+  (views, visits, chats, leads, sales), works out results, cost per result,
+  sales value and ROAS, checks each campaign against the owner's targets
+  with written rules, tracks pacing against the monthly budget, and
+  suggests a budget from the business's own past cost per result. Skills
+  that plan or write ads (Ad Creative, Performance Mining, Content
+  Strategy) get an AD RESULTS block with these figures, to use as given.
+- **Owner's answers (28 Nov):** the owners sell on a website (Meta pixel
+  tracks purchases, so ROAS per campaign) or on Shopee (Meta can't see
+  those sales: the owner enters weekly Shopee sales, counted only in the
+  month's "ROAS including sales you entered"). Advice only: no budget is
+  ever changed by the system.
+- **Which account:** the real ad account belongs to `settings.json`
+  `ads.liveBusiness` ("" = Pixel & Co.), with Meta switched on for it.
+  Other businesses see the sample ad account
+  (`connectors/sample-data/ads-sample.json`, clearly marked) when Sample
+  data is on for them.
+- **Rules:** no result after RM 50 (or twice the target cost): "No results
+  yet"; fewer than 5 results: "Too early to judge"; cost per result more
+  than 20% over target: "Over target"; ROAS below 1: "Losing money"; below
+  the ROAS target: "Below ROAS target"; frequency over 3.5: "Tiring"; on
+  target with frequency under 3: may raise by up to 20% at a time.
+- **Tests:** `npm run test:ads` (8 checks: goals, exact maths, no ROAS on
+  views/visits, verdict rules, the 20% cap, pacing, budget suggestion,
+  and the Meta request: GET only, the right fields, no token in errors).
+- **Owner setup:** the ad account ID from Ads Manager as
+  `META_AD_ACCOUNT_ID`; a long-lived user token with `ads_read` only as
+  `META_ADS_ACCESS_TOKEN` (about 60 days; renew the same way). Meta also
+  offers developer sandbox ad accounts for testing calls without spend.
 
 ## 3. pendpost (replaces Postiz): the owner schedules, pendpost posts
 

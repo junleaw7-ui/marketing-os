@@ -1,0 +1,560 @@
+{
+  "_note": "SAMPLE AD ACCOUNT for testing the Results page without a real ad account. Numbers are made up, shaped like the Meta Marketing API insights response (fields from connectors/meta-gateway/ads-fetch.js). A small online shop selling on its website (Meta pixel tracks purchases) and on Shopee (Meta cannot see those sales). this_month runs to day 28.",
+  "daysElapsed": 28,
+  "this_month": [
+    {
+      "campaign_id": "120200000000000001",
+      "campaign_name": "Christmas gift box - website sales",
+      "objective": "OUTCOME_SALES",
+      "spend": "248.40",
+      "impressions": "31200",
+      "reach": "14800",
+      "frequency": "2.11",
+      "clicks": "612",
+      "ctr": "1.96",
+      "cpm": "7.96",
+      "actions": [
+        {
+          "action_type": "link_click",
+          "value": "540"
+        },
+        {
+          "action_type": "landing_page_view",
+          "value": "410"
+        },
+        {
+          "action_type": "add_to_cart",
+          "value": "58"
+        },
+        {
+          "action_type": "purchase",
+          "value": "19"
+        },
+        {
+          "action_type": "offsite_conversion.fb_pixel_purchase",
+          "value": "19"
+        }
+      ],
+      "action_values": [
+        {
+          "action_type": "purchase",
+          "value": "1102.5"
+        },
+        {
+          "action_type": "offsite_conversion.fb_pixel_purchase",
+          "value": "1102.5"
+        }
+      ],
+      "purchase_roas": [
+        {
+          "action_type": "omni_purchase",
+          "value": "4.44"
+        }
+      ]
+    },
+    {
+      "campaign_id": "120200000000000002",
+      "campaign_name": "Shopee store visits - 11.11 follow-up",
+      "objective": "OUTCOME_TRAFFIC",
+      "spend": "96.20",
+      "impressions": "14100",
+      "reach": "9100",
+      "frequency": "1.55",
+      "clicks": "388",
+      "ctr": "2.75",
+      "cpm": "6.82",
+      "actions": [
+        {
+          "action_type": "link_click",
+          "value": "351"
+        }
+      ]
+    },
+    {
+      "campaign_id": "120200000000000003",
+      "campaign_name": "Behind the scenes Reel",
+      "objective": "OUTCOME_AWARENESS",
+      "spend": "54.60",
+      "impressions": "21800",
+      "reach": "12400",
+      "frequency": "1.76",
+      "clicks": "95",
+      "ctr": "0.44",
+      "cpm": "2.50",
+      "actions": [
+        {
+          "action_type": "video_view",
+          "value": "8100"
+        },
+        {
+          "action_type": "link_click",
+          "value": "61"
+        }
+      ]
+    },
+    {
+      "campaign_id": "120200000000000004",
+      "campaign_name": "Restock reminder - past visitors",
+      "objective": "OUTCOME_SALES",
+      "spend": "61.80",
+      "impressions": "7300",
+      "reach": "1850",
+      "frequency": "3.95",
+      "clicks": "70",
+      "ctr": "0.96",
+      "cpm": "8.47",
+      "actions": [
+        {
+          "action_type": "link_click",
+          "value": "66"
+        },
+        {
+          "action_type": "add_to_cart",
+          "value": "9"
+        },
+        {
+          "action_type": "purchase",
+          "value": "2"
+        },
+        {
+          "action_type": "offsite_conversion.fb_pixel_purchase",
+          "value": "2"
+        }
+      ],
+      "action_values": [
+        {
+          "action_type": "purchase",
+          "value": "98"
+        },
+        {
+          "action_type": "offsite_conversion.fb_pixel_purchase",
+          "value": "98"
+        }
+      ],
+      "purchase_roas": [
+        {
+          "action_type": "omni_purchase",
+          "value": "1.59"
+        }
+      ]
+    },
+    {
+      "campaign_id": "120200000000000005",
+      "campaign_name": "Ask us on WhatsApp",
+      "objective": "OUTCOME_ENGAGEMENT",
+      "spend": "38.00",
+      "impressions": "5200",
+      "reach": "3900",
+      "frequency": "1.33",
+      "clicks": "64",
+      "ctr": "1.23",
+      "cpm": "7.31",
+      "actions": [
+        {
+          "action_type": "onsite_conversion.messaging_conversation_started_7d",
+          "value": "14"
+        },
+        {
+          "action_type": "link_click",
+          "value": "52"
+        }
+      ]
+    },
+    {
+      "campaign_id": "120200000000000006",
+      "campaign_name": "New tote bag launch",
+      "objective": "OUTCOME_SALES",
+      "spend": "42.30",
+      "impressions": "4800",
+      "reach": "3100",
+      "frequency": "1.55",
+      "clicks": "41",
+      "ctr": "0.85",
+      "cpm": "8.81",
+      "actions": [
+        {
+          "action_type": "link_click",
+          "value": "37"
+        },
+        {
+          "action_type": "add_to_cart",
+          "value": "3"
+        }
+      ]
+    }
+  ],
+  "last_month": [
+    {
+      "campaign_id": "120200000000000011",
+      "campaign_name": "Raya open house - website sales",
+      "objective": "OUTCOME_SALES",
+      "spend": "210.00",
+      "impressions": "26400",
+      "reach": "13100",
+      "frequency": "2.02",
+      "clicks": "480",
+      "ctr": "1.82",
+      "cpm": "7.95",
+      "actions": [
+        {
+          "action_type": "link_click",
+          "value": "430"
+        },
+        {
+          "action_type": "landing_page_view",
+          "value": "320"
+        },
+        {
+          "action_type": "add_to_cart",
+          "value": "41"
+        },
+        {
+          "action_type": "purchase",
+          "value": "12"
+        },
+        {
+          "action_type": "offsite_conversion.fb_pixel_purchase",
+          "value": "12"
+        }
+      ],
+      "action_values": [
+        {
+          "action_type": "purchase",
+          "value": "690"
+        },
+        {
+          "action_type": "offsite_conversion.fb_pixel_purchase",
+          "value": "690"
+        }
+      ],
+      "purchase_roas": [
+        {
+          "action_type": "omni_purchase",
+          "value": "3.29"
+        }
+      ]
+    },
+    {
+      "campaign_id": "120200000000000012",
+      "campaign_name": "Shopee 10.10 store visits",
+      "objective": "OUTCOME_TRAFFIC",
+      "spend": "80.00",
+      "impressions": "11800",
+      "reach": "8200",
+      "frequency": "1.44",
+      "clicks": "312",
+      "ctr": "2.64",
+      "cpm": "6.78",
+      "actions": [
+        {
+          "action_type": "link_click",
+          "value": "290"
+        }
+      ]
+    },
+    {
+      "campaign_id": "120200000000000013",
+      "campaign_name": "Shop tour Reel",
+      "objective": "OUTCOME_AWARENESS",
+      "spend": "40.00",
+      "impressions": "16600",
+      "reach": "9800",
+      "frequency": "1.69",
+      "clicks": "70",
+      "ctr": "0.42",
+      "cpm": "2.41",
+      "actions": [
+        {
+          "action_type": "video_view",
+          "value": "6100"
+        },
+        {
+          "action_type": "link_click",
+          "value": "44"
+        }
+      ]
+    }
+  ],
+  "this_month_daily": [
+    {
+      "date_start": "day-01",
+      "spend": "15.02",
+      "action_values": [
+        {
+          "action_type": "purchase",
+          "value": "24.59"
+        }
+      ]
+    },
+    {
+      "date_start": "day-02",
+      "spend": "17.97",
+      "action_values": [
+        {
+          "action_type": "purchase",
+          "value": "29.42"
+        }
+      ]
+    },
+    {
+      "date_start": "day-03",
+      "spend": "20.60",
+      "action_values": [
+        {
+          "action_type": "purchase",
+          "value": "33.72"
+        }
+      ]
+    },
+    {
+      "date_start": "day-04",
+      "spend": "22.61",
+      "action_values": [
+        {
+          "action_type": "purchase",
+          "value": "37.01"
+        }
+      ]
+    },
+    {
+      "date_start": "day-05",
+      "spend": "23.78",
+      "action_values": [
+        {
+          "action_type": "purchase",
+          "value": "38.93"
+        }
+      ]
+    },
+    {
+      "date_start": "day-06",
+      "spend": "24.00",
+      "action_values": [
+        {
+          "action_type": "purchase",
+          "value": "39.28"
+        }
+      ]
+    },
+    {
+      "date_start": "day-07",
+      "spend": "23.22",
+      "action_values": [
+        {
+          "action_type": "purchase",
+          "value": "38.01"
+        }
+      ]
+    },
+    {
+      "date_start": "day-08",
+      "spend": "21.54",
+      "action_values": [
+        {
+          "action_type": "purchase",
+          "value": "35.26"
+        }
+      ]
+    },
+    {
+      "date_start": "day-09",
+      "spend": "19.14",
+      "action_values": [
+        {
+          "action_type": "purchase",
+          "value": "31.34"
+        }
+      ]
+    },
+    {
+      "date_start": "day-10",
+      "spend": "16.29",
+      "action_values": [
+        {
+          "action_type": "purchase",
+          "value": "26.68"
+        }
+      ]
+    },
+    {
+      "date_start": "day-11",
+      "spend": "13.31",
+      "action_values": [
+        {
+          "action_type": "purchase",
+          "value": "21.78"
+        }
+      ]
+    },
+    {
+      "date_start": "day-12",
+      "spend": "10.50",
+      "action_values": [
+        {
+          "action_type": "purchase",
+          "value": "17.20"
+        }
+      ]
+    },
+    {
+      "date_start": "day-13",
+      "spend": "8.20",
+      "action_values": [
+        {
+          "action_type": "purchase",
+          "value": "13.43"
+        }
+      ]
+    },
+    {
+      "date_start": "day-14",
+      "spend": "6.65",
+      "action_values": [
+        {
+          "action_type": "purchase",
+          "value": "10.88"
+        }
+      ]
+    },
+    {
+      "date_start": "day-15",
+      "spend": "6.02",
+      "action_values": [
+        {
+          "action_type": "purchase",
+          "value": "9.85"
+        }
+      ]
+    },
+    {
+      "date_start": "day-16",
+      "spend": "6.38",
+      "action_values": [
+        {
+          "action_type": "purchase",
+          "value": "10.44"
+        }
+      ]
+    },
+    {
+      "date_start": "day-17",
+      "spend": "7.69",
+      "action_values": [
+        {
+          "action_type": "purchase",
+          "value": "12.59"
+        }
+      ]
+    },
+    {
+      "date_start": "day-18",
+      "spend": "9.81",
+      "action_values": [
+        {
+          "action_type": "purchase",
+          "value": "16.06"
+        }
+      ]
+    },
+    {
+      "date_start": "day-19",
+      "spend": "12.50",
+      "action_values": [
+        {
+          "action_type": "purchase",
+          "value": "20.47"
+        }
+      ]
+    },
+    {
+      "date_start": "day-20",
+      "spend": "22.99",
+      "action_values": [
+        {
+          "action_type": "purchase",
+          "value": "65.85"
+        }
+      ]
+    },
+    {
+      "date_start": "day-21",
+      "spend": "25.91",
+      "action_values": [
+        {
+          "action_type": "purchase",
+          "value": "74.22"
+        }
+      ]
+    },
+    {
+      "date_start": "day-22",
+      "spend": "28.46",
+      "action_values": [
+        {
+          "action_type": "purchase",
+          "value": "81.52"
+        }
+      ]
+    },
+    {
+      "date_start": "day-23",
+      "spend": "30.35",
+      "action_values": [
+        {
+          "action_type": "purchase",
+          "value": "86.96"
+        }
+      ]
+    },
+    {
+      "date_start": "day-24",
+      "spend": "31.39",
+      "action_values": [
+        {
+          "action_type": "purchase",
+          "value": "89.93"
+        }
+      ]
+    },
+    {
+      "date_start": "day-25",
+      "spend": "31.45",
+      "action_values": [
+        {
+          "action_type": "purchase",
+          "value": "90.10"
+        }
+      ]
+    },
+    {
+      "date_start": "day-26",
+      "spend": "30.53",
+      "action_values": [
+        {
+          "action_type": "purchase",
+          "value": "87.47"
+        }
+      ]
+    },
+    {
+      "date_start": "day-27",
+      "spend": "28.73",
+      "action_values": [
+        {
+          "action_type": "purchase",
+          "value": "82.31"
+        }
+      ]
+    },
+    {
+      "date_start": "day-28",
+      "spend": "26.26",
+      "action_values": [
+        {
+          "action_type": "purchase",
+          "value": "75.20"
+        }
+      ]
+    }
+  ]
+}

@@ -33,3 +33,7 @@ logs/pendpost.log
 # This week's plans (Home): per machine, like drafts
 memory/weekly-plans.json
 clients/*/weekly-plans.json
+
+# Ad targets, budget and sales the owner entered: per machine, like drafts
+memory/ads-settings.json
+clients/*/ads-settings.json
