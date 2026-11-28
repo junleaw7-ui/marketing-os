@@ -3259,12 +3259,31 @@ async function renderResults(view) {
       <td><span class="verdict ${VERDICT_CLASS[x.check.status]}" title="${escapeHtml(x.check.why)}">${escapeHtml(x.check.label)}</span></td>
     </tr>`).join('');
 
+  // Approve (working campaigns only): opens the campaign in Facebook Ads
+  // Manager and copies its name; the owner clicks Duplicate there, which keeps
+  // the same budget, audience and placements. The dashboard never writes to Meta.
+  const approvedAt = Object.fromEntries((s.approved || []).map((a) => [a.id, a.at]));
+  const approveHtml = (x) => {
+    if (x.status !== 'good') return '';
+    const when = approvedAt[x.id];
+    return `
+      <div class="rec-approve">
+        <button type="button" class="run-btn approve-btn" data-approve="${escapeHtml(x.id)}" data-name="${escapeHtml(x.campaign)}">${when ? 'Open again in Ads Manager' : 'Approve and copy in Ads Manager'}</button>
+        ${when ? `<span class="muted-note">Approved ${escapeHtml(new Date(when).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }))}</span>` : ''}
+        <ol class="approve-steps" hidden>
+          <li>Ads Manager opened in a new tab${r.source === 'meta' ? ' with this campaign selected' : ''}. Its name is copied: paste it in the search box if you can't see it.</li>
+          <li>Tick the campaign and click <b>Duplicate</b>. Keep it as a whole campaign: the copy keeps the same budget, audience, ads and Facebook/Instagram placements.</li>
+          <li>Check it, then <b>Publish</b>. The copy starts spending only when you publish it.</li>
+        </ol>
+      </div>`;
+  };
   const recItem = (x) => `
     <li class="rec ${VERDICT_CLASS[x.status]}">
       <div class="rec-head"><b>${escapeHtml(x.campaign)}</b></div>
       <div><span class="verdict ${VERDICT_CLASS[x.status]}">${escapeHtml(x.label)}</span> ${escapeHtml(x.why)}</div>
       <div class="rec-todo">${escapeHtml(x.todo)}</div>
       ${x.flags.map((f) => `<div class="rec-flag">${escapeHtml(f.text)} <button type="button" class="link-btn" data-open-skill="ad-creative">Write a new ad</button></div>`).join('')}
+      ${approveHtml(x)}
     </li>`;
   const rec = r.recommendations;
   const recs = `
@@ -3302,6 +3321,22 @@ async function renderResults(view) {
     ${recs}`;
 
   bindControls();
+  view.querySelectorAll('[data-approve]').forEach((btn) => btn.addEventListener('click', async () => {
+    const id = btn.dataset.approve;
+    // Open the tab first, while it still counts as the owner's click (pop-up blockers).
+    const url = r.adAccountId
+      ? `https://adsmanager.facebook.com/adsmanager/manage/campaigns?act=${encodeURIComponent(r.adAccountId)}&selected_campaign_ids=${encodeURIComponent(id)}`
+      : 'https://adsmanager.facebook.com/adsmanager/manage/campaigns';
+    window.open(url, '_blank', 'noopener');
+    btn.closest('.rec-approve').querySelector('.approve-steps').hidden = false;
+    try { await navigator.clipboard.writeText(btn.dataset.name); } catch (err) { /* the steps still say what to search */ }
+    if (r.source !== 'meta') showToast('Sample campaign: Ads Manager opens without it. With your real ad account it opens this campaign.', 'info');
+    try {
+      const res = await fetch('/ads/approve', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ clientName: state.activeClient, campaignId: id, name: btn.dataset.name }) });
+      if (!res.ok) throw new Error((await res.json()).error || 'Could not save.');
+      btn.textContent = 'Open again in Ads Manager';
+    } catch (err) { showToast(err.message, 'error'); }
+  }));
   document.getElementById('res-csv').addEventListener('click', () => {
     const blob = new Blob([`﻿${campaignsCsv(r)}`], { type: 'text/csv;charset=utf-8' });
     const a = document.createElement('a');

@@ -82,6 +82,11 @@ that needs your attention. **See full results** opens the Results page:
   with the same goal (or, if it's the only one, the same goal in the
   compare range); "How campaigns are judged" lists the rules. The system
   only advises: you change budgets yourself in Meta Ads Manager.
+- **Approve and copy in Ads Manager** (on Working well campaigns): opens
+  Facebook Ads Manager with that campaign selected and copies its name.
+  There, tick it, click **Duplicate** (same budget, audience, ads and
+  Facebook/Instagram placements), check it, and **Publish**. The dashboard
+  never changes your ads: the copy spends only once you publish it.
 
 Ad Creative also asks what your ad is for (views, visits, chats or
 sales) and tells you which campaign type to pick in Meta and the one

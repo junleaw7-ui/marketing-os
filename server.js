@@ -1437,6 +1437,18 @@ app.post('/ads/sales', (req, res) => {
   res.json(out);
 });
 
+// Approve copying a working campaign: saved as a note only. The owner makes
+// the copy with Duplicate in Ads Manager; the server never writes to Meta.
+app.post('/ads/approve', (req, res) => {
+  const { clientName, campaignId, name } = req.body || {};
+  const business = adsBusiness(clientName);
+  if (business === null) return res.status(400).json({ error: 'Unknown business.' });
+  const out = ADS.approveCampaign(business, { campaignId, name });
+  if (out.error) return res.status(400).json(out);
+  logLine('connectors.log', `[${new Date().toISOString()}] [ads approve] ${business || 'pixel-and-co'} approved copying campaign ${campaignId} (owner duplicates it in Ads Manager)`);
+  res.json(out);
+});
+
 app.delete('/ads/sales/:id', (req, res) => {
   const business = adsBusiness(req.query.client);
   if (business === null) return res.status(400).json({ error: 'Unknown business.' });

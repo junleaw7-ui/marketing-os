@@ -493,6 +493,19 @@ function createAds({ root, clientsDir, settings, connectors, adsFetch, sample })
     writeSettings(business, s);
     return { settings: s };
   }
+  // The owner approved copying a working campaign. Only a note for the
+  // dashboard ("Approved on ..."): the copy itself is made by the owner in
+  // Ads Manager (Duplicate). Nothing is sent to Meta.
+  function approveCampaign(business, { campaignId, name }) {
+    const id = String(campaignId || '');
+    if (!/^\d{1,30}$/.test(id)) return { error: 'Unknown campaign.' };
+    const s = readSettings(business);
+    s.approved = (s.approved || []).filter((x) => x.id !== id);
+    s.approved.push({ id, name: String(name || '').slice(0, 200), at: new Date().toISOString() });
+    writeSettings(business, s);
+    return { approved: s.approved };
+  }
+
   function removeSale(business, id) {
     const s = readSettings(business);
     const before = s.sales.length;
@@ -536,7 +549,9 @@ function createAds({ root, clientsDir, settings, connectors, adsFetch, sample })
     if (cmp && cmp.error) return { error: cmp.error };
     const source = sourceFor(business);
     const s = readSettings(business);
-    const base = { source, periods: PERIODS, range, compare: cmp, month: range.label, settings: s, rules: RULES, goalDefs: GOALS };
+    // The ad account ID (not a secret) lets Approve open the campaign in Ads Manager.
+    const adAccountId = source === 'meta' ? String(process.env.META_AD_ACCOUNT_ID || '').replace(/^act_/, '') : '';
+    const base = { source, periods: PERIODS, range, compare: cmp, month: range.label, settings: s, rules: RULES, goalDefs: GOALS, adAccountId };
     if (source === 'none') return base;
     const list = (await rows(source, range)).map(normaliseCampaign);
     let prev = null;
@@ -596,7 +611,7 @@ function createAds({ root, clientsDir, settings, connectors, adsFetch, sample })
     } catch (err) { return ''; }
   }
 
-  return { results, suggest, saveTargets, addSale, removeSale, readSettings, sourceFor, promptBlock };
+  return { results, suggest, saveTargets, addSale, removeSale, approveCampaign, readSettings, sourceFor, promptBlock };
 }
 
 module.exports = {
