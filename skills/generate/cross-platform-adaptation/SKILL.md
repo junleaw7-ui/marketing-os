@@ -22,9 +22,8 @@ it reworked for other platforms, so each version suits where it's posted.
 - The original platform
 - Target platforms: Instagram / Facebook / TikTok / WhatsApp broadcast or
   Status / LinkedIn / Xiaohongshu (XHS)
-  (when pendpost is connected, any platform the owner has connected in
-  pendpost, such as Telegram or X, also works; treat it like a short
-  Facebook text post)
+  (another platform the owner names, such as Telegram or X, also works;
+  treat it like a short Facebook text post)
 - Optional: language per platform (e.g. English on LinkedIn, mixed on
   TikTok, Chinese on XHS). If not given, follow the active `BRAND.md`.
 
@@ -62,25 +61,10 @@ instead of guessing.
 
 ## Connected apps
 
-If the prompt lists pendpost as a connected app and the brief asks to
-schedule or post this content (e.g. "schedule it", "post it on Friday"):
-1. Use the final text exactly as drafted above; never add claims, prices
-   or details to it.
-2. Create a campaign if needed (campaign_create, id like
-   `<business>-<yyyy-mm>`), then one post per platform version with plan_create_post (post ids like
-   `<topic>-<platform>`): actor
-   "agent", platforms from the brief, the caption, and scheduledAt (ISO
-   time) from the brief or your suggested slot. Facebook and Instagram
-   posts need a photo or video, which the owner attaches in pendpost; say
-   so if none was given.
-3. Run platform_validate and fix only length or format problems it
-   reports.
-4. Call propose_schedule_post once per post (at most one per platform). It does not publish: the owner
-   approves it on the Outbox page, and pendpost posts it at that time.
-5. Say in one line that it is waiting for the owner's approval. In the
-   rest of the output call it "waiting for your approval", never
-   "approved", "scheduled" or "live". Never call any other pendpost tool.
-If the brief doesn't ask to schedule or post, don't touch pendpost.
+This skill never schedules or posts. To schedule a finished post, the
+owner marks it ready and uses Schedule… on it in Drafts, where they pick
+the exact text, time and photo themselves. If the brief asks to schedule,
+say so in one line.
 
 ## Output format
 

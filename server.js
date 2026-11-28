@@ -7,6 +7,7 @@ const { createConnectors } = require('./connectors');
 const { createActions } = require('./actions');
 const { selectMemory, briefExcerpt } = require('./memory');
 const { createPlans, parsePlanTasks } = require('./plans');
+const { createScheduler } = require('./connectors/pendpost/schedule');
 
 const ROOT = __dirname;
 const SETTINGS = JSON.parse(fs.readFileSync(path.join(ROOT, 'settings.json'), 'utf8'));
@@ -22,6 +23,8 @@ const PORT = Number(process.env.PORT) || 3000;
 const MEMORY_SETTINGS = { mode: 'retrieval', budget: 15, recent: 5, ...(SETTINGS.memory || {}) };
 
 const app = express();
+// The Schedule form sends a photo or video as base64 (up to 50 MB of video).
+app.use('/schedule/prepare', express.json({ limit: '75mb' }));
 app.use(express.json());
 app.use(express.static(path.join(ROOT, 'public')));
 
@@ -536,6 +539,7 @@ function isKnownBusiness(clientName) {
 // approving is not a tool the model can call: only these HTTP routes,
 // reachable from the dashboard page, can approve.
 const ACTIONS = createActions(ROOT);
+const SCHEDULER = createScheduler({ actions: ACTIONS, settings: SETTINGS, labelFor: (name) => businessLabel(name) });
 const PAUSE_FILE = path.join(ROOT, 'actions', 'PAUSED');
 const APPROVER = 'owner (dashboard)';
 
@@ -602,10 +606,16 @@ function actionView(a) {
   return { ...rest, warnings: a.status === 'pending' ? brandCheck(a) : [] };
 }
 
-app.get('/actions', (req, res) => {
+// Asks pendpost what happened to scheduled posts. Never fails a page.
+async function syncScheduled() {
+  try { await SCHEDULER.sync(); } catch (err) { logLine('errors.log', `[${new Date().toISOString()}] [pendpost sync] ${err.message}`); }
+}
+
+app.get('/actions', async (req, res) => {
   const client = typeof req.query.client === 'string' ? req.query.client : '';
   if (client && !CLIENT_NAME_RE.test(client)) return res.status(400).json({ error: 'Invalid business.' });
-  res.json({ paused: actionsPaused(), actions: ACTIONS.list(client).map(actionView) });
+  await syncScheduled();
+  res.json({ paused: actionsPaused(), pendpost: SCHEDULER.status(client), actions: ACTIONS.list(client).map(actionView) });
 });
 
 // Activity log for one business, newest first.
@@ -619,13 +629,87 @@ app.get('/actions/log', (req, res) => {
   res.json(entries);
 });
 
-app.post('/actions/pause', (req, res) => {
+app.post('/actions/pause', async (req, res) => {
   if (!fromDashboard(req)) return res.status(403).json({ error: 'Only the dashboard can do this.' });
   const paused = Boolean(req.body && req.body.paused);
   fs.mkdirSync(path.dirname(PAUSE_FILE), { recursive: true });
   if (paused) fs.writeFileSync(PAUSE_FILE, new Date().toISOString()); else if (fs.existsSync(PAUSE_FILE)) fs.unlinkSync(PAUSE_FILE);
   fs.appendFileSync(path.join(ROOT, 'logs', 'actions.log'), JSON.stringify({ time: new Date().toISOString(), event: paused ? 'paused' : 'resumed', business: 'all', by: APPROVER }) + '\n');
+  // Posts already approved in pendpost must not go out while paused either:
+  // stop (or restart) pendpost's own scheduler for every business.
+  try { await SCHEDULER.setPaused(paused, listClients()); } catch (err) { /* pendpost off */ }
   res.json({ paused });
+});
+
+/* ---------- Scheduling with pendpost (owner only, no model) ---------- */
+
+function businessLabel(name) {
+  if (!name) return 'Pixel & Co.';
+  try {
+    const heading = fs.readFileSync(path.join(CLIENTS_DIR, name, 'CLAUDE.md'), 'utf8').match(/^#\s*(.+)/m);
+    return heading ? heading[1].split('—')[0].trim() : name;
+  } catch (err) { return name; }
+}
+
+app.get('/schedule/status', (req, res) => {
+  const business = typeof req.query.client === 'string' ? req.query.client : '';
+  if (!isKnownBusiness(business)) return res.status(400).json({ error: 'Unknown business.' });
+  const linked = CONNECTORS.list(business).some((a) => a.id === 'pendpost' && a.linked);
+  res.json({ ...SCHEDULER.status(business), linked });
+});
+
+// The Schedule form's Check step: creates the post in pendpost as a draft
+// and a pending action. Nothing is approved here.
+app.post('/schedule/prepare', async (req, res) => {
+  if (!fromDashboard(req)) return res.status(403).json({ error: 'Only the dashboard can schedule.' });
+  const { clientName, draft, text, platforms, scheduledAt, media, altText } = req.body || {};
+  const business = typeof clientName === 'string' ? clientName : '';
+  if (!isKnownBusiness(business)) return res.status(400).json({ error: 'Unknown business.' });
+  if (!CONNECTORS.list(business).some((a) => a.id === 'pendpost' && a.linked)) {
+    return res.status(400).json({ error: 'Switch pendpost on for this business first (My business → Connected apps).' });
+  }
+  let skill = '';
+  if (draft) {
+    const m = typeof draft === 'string' && draft.match(HISTORY_FILENAME_RE);
+    if (!m || (m[1] || '') !== business || !fs.existsSync(draftPath(draft))) return res.status(400).json({ error: 'That draft is not one of this business\'s drafts.' });
+    skill = m[2];
+  }
+  try {
+    const out = await SCHEDULER.prepare({ business, skill, draft: draft || '', text, platforms, scheduledAt, media, altText });
+    if (out.error) return res.status(out.status || 400).json({ error: out.error });
+    res.json({ action: actionView(out.action), blockers: out.blockers, mode: out.mode });
+  } catch (err) {
+    logLine('errors.log', `[${new Date().toISOString()}] [schedule prepare] ${err.message}`);
+    res.status(502).json({ error: err.message });
+  }
+});
+
+app.post('/actions/:id/cancel', async (req, res) => {
+  if (!fromDashboard(req)) return res.status(403).json({ error: 'Only the dashboard can cancel.' });
+  if (!(req.body && req.body.confirm === true)) return res.status(400).json({ error: 'Confirm first.' });
+  const item = ACTIONS.read(req.params.id);
+  if (!item || item.connector !== 'pendpost') return res.status(404).json({ error: 'Scheduled post not found.' });
+  if (!['scheduled', 'failed'].includes(item.status)) return res.status(409).json({ error: `This post is ${item.status}; it can't be cancelled.` });
+  try {
+    const out = await SCHEDULER.cancel(item, APPROVER);
+    if (out.error) return res.status(out.status || 400).json({ error: out.error });
+    res.json({ action: actionView(out.action) });
+  } catch (err) { res.status(502).json({ error: err.message }); }
+});
+
+app.post('/actions/:id/reschedule', async (req, res) => {
+  if (!fromDashboard(req)) return res.status(403).json({ error: 'Only the dashboard can change the time.' });
+  const { scheduledAt, confirm } = req.body || {};
+  if (confirm !== true) return res.status(400).json({ error: 'Confirm first.' });
+  if (actionsPaused()) return res.status(423).json({ error: 'Sending is paused. Resume it on the Outbox page first.' });
+  const item = ACTIONS.read(req.params.id);
+  if (!item || item.connector !== 'pendpost') return res.status(404).json({ error: 'Scheduled post not found.' });
+  if (!['scheduled', 'failed'].includes(item.status)) return res.status(409).json({ error: `This post is ${item.status}; its time can't be changed.` });
+  try {
+    const out = await SCHEDULER.reschedule(item, scheduledAt, APPROVER);
+    if (out.error) return res.status(out.status || 400).json({ error: out.error });
+    res.json({ action: actionView(out.action) });
+  } catch (err) { res.status(502).json({ error: err.message }); }
 });
 
 app.post('/actions/:id/decide', async (req, res) => {
@@ -645,6 +729,8 @@ app.post('/actions/:id/decide', async (req, res) => {
   }
   const out = await ACTIONS.decide(req.params.id, decision, (a) => executor.run(a), APPROVER);
   if (out.error) return res.status(out.status || 400).json({ error: out.error });
+  // A rejected pendpost post is deleted from pendpost too, so no draft is left behind.
+  if (decision === 'reject' && item.connector === 'pendpost') await SCHEDULER.discard(item).catch(() => {});
   res.json({ action: actionView(out.action) });
 });
 
@@ -949,29 +1035,36 @@ app.get('/skills', (req, res) => {
   res.json(skills);
 });
 
-// Outbox actions per draft: { waiting, sent, other } counts.
+// Outbox actions per draft: { waiting, scheduled, sent, failed, other }.
+// "sent" counts a message sent (done) or a post pendpost published; an
+// approved pendpost post is only "scheduled" until pendpost reports back.
 function sendsByDraft() {
   const out = {};
   for (const a of ACTIONS.list()) {
     if (!a.draft) continue;
-    const s = out[a.draft] || (out[a.draft] = { waiting: 0, sent: 0, other: 0 });
+    const s = out[a.draft] || (out[a.draft] = { waiting: 0, scheduled: 0, sent: 0, failed: 0, other: 0 });
     if (a.status === 'pending' || a.status === 'running') s.waiting += 1;
-    else if (a.status === 'done') s.sent += 1;
+    else if (a.status === 'scheduled') s.scheduled += 1;
+    else if (a.status === 'done' || a.status === 'published') s.sent += 1;
+    else if (a.status === 'failed') s.failed += 1;
     else s.other += 1;
   }
   return out;
 }
 
 // One stage per draft for the owner: draft → ready → waiting (in the
-// Outbox) → sent. A send in the Outbox moves a draft along even if it was
-// never marked ready.
+// Outbox) → scheduled → sent, or failed. A send in the Outbox moves a draft
+// along even if it was never marked ready.
 function draftStage(status, sends) {
   if (sends && sends.sent) return 'sent';
+  if (sends && sends.scheduled) return 'scheduled';
   if (sends && sends.waiting) return 'waiting';
+  if (sends && sends.failed) return 'failed';
   return status === 'ready' ? 'ready' : 'draft';
 }
 
-app.get('/history', (req, res) => {
+app.get('/history', async (req, res) => {
+  await syncScheduled();
   let files;
   try {
     files = fs.readdirSync(OUTPUT_DIR);
@@ -1212,7 +1305,8 @@ function latestPerformanceDraft(business) {
   return best ? best.f : '';
 }
 
-app.get('/plan', (req, res) => {
+app.get('/plan', async (req, res) => {
+  await syncScheduled();
   const business = planBusiness(req.query.client);
   if (business === null) return res.status(400).json({ error: 'Unknown business.' });
   res.json(planView(business));
@@ -1344,14 +1438,15 @@ app.listen(PORT, HOST, () => {
 // publishing uses its own token, PENDPOST_META_PAGE_TOKEN, never the
 // read-only token the Meta gateway uses.
 function startPendpost() {
+  const PP_PORT = Number(process.env.PENDPOST_PORT || 8090); // the same port connectors/pendpost/client.js uses
   if (process.env.PENDPOST_ENABLED !== '1') return;
   const bin = path.join(ROOT, 'connectors', 'pendpost', 'node_modules', 'pendpost', 'bin', 'pendpost.mjs');
   if (!fs.existsSync(bin)) {
     console.log('pendpost: not installed (run npm install in connectors/pendpost).');
     return;
   }
-  fetch('http://127.0.0.1:8090/api/health', { signal: AbortSignal.timeout(1500) })
-    .then(() => console.log('pendpost: already running on 127.0.0.1:8090.'))
+  fetch(`http://127.0.0.1:${PP_PORT}/api/health`, { signal: AbortSignal.timeout(1500) })
+    .then(() => console.log(`pendpost: already running on 127.0.0.1:${PP_PORT}.`))
     .catch(() => {
       const mock = process.env.PENDPOST_MODE === 'mock';
       const workspace = mock
@@ -1361,14 +1456,14 @@ function startPendpost() {
       const env = {
         PATH: process.env.PATH, SYSTEMROOT: process.env.SYSTEMROOT, TEMP: process.env.TEMP, TMP: process.env.TMP,
         HOME: process.env.HOME, USERPROFILE: process.env.USERPROFILE, APPDATA: process.env.APPDATA,
-        PENDPOST_ROOT: workspace, PENDPOST_PORT: '8090', PENDPOST_HOST: '127.0.0.1',
+        PENDPOST_ROOT: workspace, PENDPOST_PORT: String(PP_PORT), PENDPOST_HOST: '127.0.0.1',
         PENDPOST_CLOUD_BASE: 'http://127.0.0.1:9',
         ...(mock ? { PENDPOST_MODE: 'mock' } : {}),
         ...(process.env.PENDPOST_META_PAGE_TOKEN ? { META_PAGE_TOKEN: process.env.PENDPOST_META_PAGE_TOKEN, META_PAGE_ID: process.env.META_PAGE_ID || '' } : {}),
       };
       const out = fs.openSync(path.join(ROOT, 'logs', 'pendpost.log'), 'a');
       const child = require('child_process').spawn(process.execPath, [bin], { env, stdio: ['ignore', out, out] });
-      console.log(`pendpost: started on http://127.0.0.1:8090 (${mock ? 'mock mode, nothing goes live' : 'live mode'}).`);
+      console.log(`pendpost: started on http://127.0.0.1:${PP_PORT} (${mock ? 'mock mode, nothing goes live' : 'live mode'}).`);
       const stop = () => { try { child.kill(); } catch (err) { /* already gone */ } };
       process.on('exit', stop);
       process.on('SIGINT', () => { stop(); process.exit(0); });

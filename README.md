@@ -90,7 +90,13 @@ persistent Obsidian memory layer, and a non-technical web dashboard.
     text, asks for changes, and clicks **Mark ready**; changed drafts go
     into `MEMORY.md` as a correction. Under each new draft, next-step
     chips (from `buildsOn`) open the next skill with the draft attached.
-  - **Outbox**: sends and posts waiting for the owner's OK (above).
+  - **Outbox**: sends waiting for the owner's OK (above), and scheduled
+    posts. **Schedule…** on a Ready draft lets the owner pick the text,
+    Facebook/Instagram, time and photo; the server (no model) creates the
+    post in pendpost, checks it, and one confirm approves it. The Outbox
+    follows it to Published or Failed (synced from pendpost on page load),
+    with Cancel and Change time. LIVE posting is for Pixel & Co. only; demo
+    businesses use mock mode (`connectors/pendpost/schedule.js`).
   - **My business**: brand profile, connected apps, settings.
   A search bar in the nav finds any skill by name.
 

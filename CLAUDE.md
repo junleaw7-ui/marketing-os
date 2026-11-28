@@ -109,6 +109,12 @@ decision and result is written to `logs/actions.log`. There is no
 auto-approve. The design follows pendpost (github.com/pendpost/pendpost,
 MIT), except that approving is never a tool the model can call.
 
+Scheduling Facebook and Instagram posts with pendpost is done by the
+owner, not by skills: Schedule… on a Ready draft lets the owner pick the
+exact text, time and photo, and one confirm approves it. No skill gets
+any pendpost tool. When pendpost is LIVE only Pixel & Co. can schedule;
+the demo businesses can schedule in mock mode only.
+
 ## Git workflow
 
 After completing any meaningful unit of work — a new skill, a config

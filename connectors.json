@@ -312,7 +312,7 @@
   },
   "pendpost": {
     "name": "pendpost (scheduler)",
-    "summary": "Save finished posts as drafts in pendpost, your local post scheduler. A post only publishes after you approve it on the Outbox page; pendpost then posts it at the scheduled time.",
+    "summary": "Schedule finished posts to Facebook and Instagram. You pick the text, time and photo with Schedule… on a Ready draft and confirm once; pendpost posts it at that time, and the dashboard shows when it is published or if it fails.",
     "status": "available",
     "requiredEnv": [
       "PENDPOST_ENABLED"
@@ -321,28 +321,9 @@
       "type": "http",
       "url": "http://127.0.0.1:8090/mcp"
     },
-    "proposeMcp": {
-      "command": "node",
-      "args": [
-        "${PROJECT_ROOT}/connectors/pendpost/approvals-gateway.js"
-      ]
-    },
     "executor": "connectors/pendpost/execute.js",
-    "readTools": [
-      "plan_list",
-      "plan_get",
-      "publish_preview",
-      "platform_validate",
-      "brand_lint"
-    ],
-    "draftTools": [
-      "campaign_create",
-      "plan_create_post",
-      "plan_update_post"
-    ],
-    "proposeTools": [
-      "propose_schedule_post"
-    ],
+    "readTools": [],
+    "draftTools": [],
     "blockedTools": [
       "account_status",
       "activity_log",
@@ -352,6 +333,8 @@
       "asset_upload",
       "assets_list",
       "autonomy_revoke",
+      "brand_lint",
+      "campaign_create",
       "campaign_set_active",
       "campaign_set_internal",
       "clear_cover",
@@ -425,9 +408,15 @@
       "pinterest_board_update",
       "pinterest_boards_list",
       "pinterest_list_board_sections",
+      "plan_create_post",
       "plan_delete_post",
+      "plan_get",
+      "plan_list",
+      "plan_update_post",
+      "platform_validate",
       "presubmit_check",
       "publish_due_run",
+      "publish_preview",
       "radar_agent_comparison",
       "radar_agent_scan",
       "radar_agent_stop",
@@ -475,21 +464,15 @@
       "youtube_playlists_list",
       "youtube_update_profile"
     ],
-    "skills": {
-      "publishing": "read+draft+propose",
-      "cross-platform-adaptation": "read+draft+propose"
-    },
+    "skills": {},
     "setup": [
       "Add PENDPOST_ENABLED=1 to .env and restart the dashboard: it starts pendpost on this computer only (http://127.0.0.1:8090), with its cloud features switched off.",
-      "To try it safely first, also add PENDPOST_MODE=mock: every platform is simulated and nothing goes live.",
-      "For real posts: open pendpost at http://127.0.0.1:8090, go to Setup, and connect the platforms you use. Facebook needs a Page token with pages_manage_posts; Instagram needs instagram_content_publish. Facebook and Instagram posts need a photo or video, which you attach in pendpost.",
-      "A post publishes only after you approve it on this dashboard's Outbox page."
+      "To try it safely, also add PENDPOST_MODE=mock: every platform is simulated and nothing goes live. In mock mode any business can schedule.",
+      "For real posts (LIVE, no PENDPOST_MODE): only Pixel & Co. can schedule (settings.json pendpost.liveBusiness). Open pendpost at http://127.0.0.1:8090, go to Setup, and connect Facebook (Page token with pages_manage_posts; enable Facebook in pendpost's config) and Instagram (instagram_content_publish). Instagram photos also need a public media host, set once in pendpost's Settings.",
+      "Switch pendpost on for the business here, then use Schedule… on a Ready draft. Approve only in this dashboard: pendpost's own page is for connecting accounts."
     ],
-    "credit": "pendpost 2.13.1 by Nomadik GmbH (MIT, github.com/pendpost/pendpost), pinned and installed with --ignore-scripts in connectors/pendpost/. Skills get 8 of its 138 tools (read and draft); approve, publish, schedule, reply and settings tools are blocked. Approving goes through this project's own approvals gateway and executor.",
-    "reviewedReadTools": [
-      "publish_preview"
-    ],
-    "reviewedReadToolsNote": "publish_preview is marked read-only by pendpost and only reports, per platform, whether a post is ready and why not (checked 27 Nov 2026 in mock mode). It never publishes."
+    "credit": "pendpost 2.13.1 by Nomadik GmbH (MIT, github.com/pendpost/pendpost), pinned and installed with --ignore-scripts in connectors/pendpost/. No skill gets any pendpost tool. Only the dashboard server calls it, and approving happens only after the owner confirms on the dashboard.",
+    "serverOnly": "No skill uses pendpost. The dashboard server calls it directly for the owner (connectors/pendpost/schedule.js): create the post as a draft, upload the photo, approve after the owner confirms, cancel, change time, read status. Tools stay classified here so npm run validate checks the full tool list."
   },
   "email-brevo": {
     "name": "Email newsletters (Brevo)",

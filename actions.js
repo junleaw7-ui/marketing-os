@@ -41,14 +41,17 @@ function createActions(root) {
 
   function write(action) { ensureDir(); fs.writeFileSync(fileFor(action.id), JSON.stringify(action, null, 2) + '\n'); }
 
-  // Called by a connector gateway. `preview` is the plain-text view the owner
-  // approves; `payload` is exactly what the executor will use.
-  function propose({ business, skill, connector, action, summary, preview, payload }) {
+  // Called by a connector gateway (source "skill") or by the dashboard server
+  // when the owner prepares a send themselves (source "owner", e.g. the
+  // Schedule form). `preview` is the plain-text view the owner approves;
+  // `payload` is exactly what the executor will use.
+  function propose({ business, skill, connector, action, summary, preview, payload, source, draft }) {
     if (!connector || !action || !preview) throw new Error('An action needs a connector, an action name and a preview.');
     const now = Date.now();
     const item = {
       id: crypto.randomBytes(8).toString('hex'),
       status: 'pending',
+      source: source === 'owner' ? 'owner' : 'skill',
       business: business || '',
       skill: skill || '',
       connector,
@@ -59,10 +62,30 @@ function createActions(root) {
       payloadHash: hash(payload),
       createdAt: new Date(now).toISOString(),
       expiresAt: new Date(now + EXPIRE_HOURS * 3600 * 1000).toISOString(),
+      ...(draft ? { draft } : {}),
     };
     write(item);
     log('proposed', item);
     return item;
+  }
+
+  // After approval, for actions that complete later (a scheduled post):
+  // record what happened next. Only these moves are allowed:
+  //   scheduled → published | failed | cancelled | scheduled (new time)
+  //   failed → published | scheduled (tried again) | cancelled
+  const LATER = { scheduled: ['published', 'failed', 'cancelled', 'scheduled'], failed: ['published', 'scheduled', 'cancelled', 'failed'] };
+  function update(id, status, { result, payload, by, event } = {}) {
+    const item = read(id);
+    if (!item) return { error: 'Action not found.', status: 404 };
+    if (!(LATER[item.status] || []).includes(status)) return { error: `This action is ${item.status}; it can't become ${status}.`, status: 409 };
+    if (item.status === status && status !== 'scheduled' && (result === undefined || result === item.result)) return { action: item };
+    item.status = status;
+    if (result !== undefined) item.result = String(result || '').slice(0, 1000);
+    if (payload) { item.payload = payload; item.payloadHash = hash(payload); }
+    item.updatedAt = new Date().toISOString();
+    write(item);
+    log(event || status, item, { by: by || 'pendpost', result: item.result });
+    return { action: item };
   }
 
   function expireIfDue(item) {
@@ -110,9 +133,12 @@ function createActions(root) {
     write(item);
     log('approved', item, { by });
     try {
+      // An executor may return { status: 'scheduled', result } when the
+      // action only completes later (pendpost posts at the scheduled time).
       const result = await run(item);
-      item.status = 'done';
-      item.result = String(result || 'Done.').slice(0, 1000);
+      const later = result && typeof result === 'object' && result.status === 'scheduled';
+      item.status = later ? 'scheduled' : 'done';
+      item.result = String((later ? result.result : result) || 'Done.').slice(0, 1000);
     } catch (err) {
       item.status = 'failed';
       item.result = String(err.message || err).slice(0, 1000);
@@ -136,7 +162,7 @@ function createActions(root) {
     }
   }
 
-  return { propose, list, read, decide, linkDraft };
+  return { propose, list, read, decide, linkDraft, update };
 }
 
 module.exports = { createActions, EXPIRE_HOURS };

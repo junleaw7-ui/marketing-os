@@ -354,6 +354,7 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
     setActiveClient(e.target.value);
+    state.scheduleStatus = null;
     showToast(`Now drafting for ${clientLabel(state.activeClient)}.`, 'success');
     if (['/', '/create', '/map', '/chart', '/history', '/profile', '/apps', '/approvals'].includes(currentRoute())) router();
     refreshApprovalsCount();
@@ -1155,8 +1156,8 @@ function dcAreaChart(values) {
 
 async function renderHistory(view) {
   view.innerHTML = `<div class="empty-state">Loading history...</div>`;
-  const [historyAll, skills] = await Promise.all([
-    loadHistory(), loadSkills().catch(() => []),
+  const [historyAll, skills, sched] = await Promise.all([
+    loadHistory(), loadSkills().catch(() => []), loadScheduleStatus(),
   ]);
   // Scoped to the business picked in the nav — each business only sees its
   // own drafts (the files themselves are untouched, just not shown here).
@@ -1215,7 +1216,10 @@ async function renderHistory(view) {
           ${h.status === 'ready'
             ? `<button type="button" class="secondary-btn hi-unready-btn" data-filename="${escapeHtml(h.filename)}">Move back to draft</button>`
             : `<button type="button" class="secondary-btn hi-ready-btn" data-filename="${escapeHtml(h.filename)}">Mark ready as is</button>`}
+          ${sched.linked && h.status === 'ready' && !['waiting', 'scheduled', 'sent'].includes(h.stage) ? `<button type="button" class="secondary-btn hi-schedule-btn" data-filename="${escapeHtml(h.filename)}">Schedule…</button>` : ''}
           ${h.stage === 'waiting' ? '<a class="hi-outbox-link" href="#/approvals">Waiting in the Outbox →</a>' : ''}
+          ${h.stage === 'scheduled' ? '<a class="hi-outbox-link" href="#/approvals">Scheduled: see the Outbox →</a>' : ''}
+          ${h.stage === 'failed' ? '<a class="hi-outbox-link" href="#/approvals">Failed to post: see the Outbox →</a>' : ''}
           ${h.sends && h.sends.sent ? '<a class="hi-outbox-link" href="#/approvals">Sent from the Outbox →</a>' : ''}
         </div>
         <div class="hi-revise-form" hidden>
@@ -1357,6 +1361,16 @@ async function renderHistory(view) {
         } catch (err) {
           showToast(err.message || 'Something went wrong.', 'error');
         }
+      });
+    });
+
+    list.querySelectorAll('.hi-schedule-btn').forEach((btn) => {
+      btn.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        try {
+          const data = await fetchJson(`/history/${encodeURIComponent(btn.dataset.filename)}`);
+          openScheduleForm(btn.dataset.filename, data.content);
+        } catch (err) { showToast('Could not open this draft.', 'error'); }
       });
     });
 
@@ -1732,6 +1746,7 @@ function accessLabel(access) {
 
 const ACTION_STATUS = {
   pending: 'Waiting for your OK', running: 'Sending…', done: 'Sent', failed: 'Failed',
+  scheduled: 'Scheduled', published: 'Published', cancelled: 'Cancelled',
   rejected: 'Rejected', expired: 'Expired',
 };
 
@@ -1766,7 +1781,10 @@ async function renderApprovals(view) {
     fetchJson(`/actions/log?client=${encodeURIComponent(state.activeClient)}`).catch(() => []),
   ]);
   const waiting = data.actions.filter((a) => a.status === 'pending');
-  const decided = data.actions.filter((a) => a.status !== 'pending');
+  // Approved posts pendpost will publish later, and ones it couldn't post.
+  const scheduled = data.actions.filter((a) => a.status === 'scheduled' || (a.status === 'failed' && a.connector === 'pendpost' && a.updatedAt));
+  const decided = data.actions.filter((a) => !waiting.includes(a) && !scheduled.includes(a));
+  const pp = data.pendpost || {};
   const when = (iso) => formatTimestamp(Date.parse(iso));
 
   const card = (a) => `
@@ -1774,7 +1792,7 @@ async function renderApprovals(view) {
       <div class="approval-head">
         <div>
           <h3>${escapeHtml(a.summary || a.action)}</h3>
-          <div class="approval-meta">${escapeHtml(toLabel(a.skill || 'skill'))} · ${escapeHtml(a.connector)} · prepared ${escapeHtml(when(a.createdAt))}${a.status === 'pending' ? ` · expires ${escapeHtml(when(a.expiresAt))}` : ''}</div>
+          <div class="approval-meta">${a.source === 'owner' ? 'Prepared by you' : escapeHtml(toLabel(a.skill || 'skill'))} · ${escapeHtml(a.connector)} · prepared ${escapeHtml(when(a.createdAt))}${a.status === 'pending' ? ` · expires ${escapeHtml(when(a.expiresAt))}` : ''}</div>
         </div>
         <span class="approval-status s-${escapeHtml(a.status)}">${escapeHtml(ACTION_STATUS[a.status] || a.status)}</span>
       </div>
@@ -1795,18 +1813,30 @@ async function renderApprovals(view) {
         </div>
         <div class="approval-confirm" hidden>
           ${a.warnings && a.warnings.length ? `<label class="approval-ack"><input type="checkbox" class="ack-box"> I've read the brand check and still want to send this.</label>` : ''}
-          <p>This will be sent for real through ${escapeHtml(a.connector)}. It can't be undone.</p>
+          <p>${a.connector === 'pendpost' ? `pendpost will post this at its time${pp.mode === 'mock' ? ' (mock mode: simulated)' : ', for real'}. You can cancel it until then.` : `This will be sent for real through ${escapeHtml(a.connector)}. It can't be undone.`}</p>
           <div class="approval-actions">
-            <button type="button" class="confirm-btn">Yes, send it now</button>
+            <button type="button" class="confirm-btn">${a.connector === 'pendpost' ? 'Yes, schedule it' : 'Yes, send it now'}</button>
             <button type="button" class="cancel-btn">Cancel</button>
           </div>
+        </div>` : ''}
+      ${(a.status === 'scheduled' || (a.status === 'failed' && a.updatedAt)) && a.connector === 'pendpost' ? `
+        <div class="approval-actions sched-actions">
+          <button type="button" class="secondary-btn resched-toggle">${a.status === 'failed' ? 'Try again at a new time' : 'Change time'}</button>
+          <button type="button" class="reject-btn cancel-post-btn">Cancel post</button>
+        </div>
+        <div class="resched-box" hidden>
+          <label class="brief-label">New time
+            <input type="datetime-local" class="resched-time" value="${escapeHtml(toLocalInput(Date.now() + 24 * 3600 * 1000))}">
+          </label>
+          <button type="button" class="run-btn resched-go">Move it</button>
         </div>` : ''}
     </div>`;
 
   view.innerHTML = `
     <div class="hero hero-wide">
       <h1>Outbox</h1>
-      <p>When a skill prepares something to send or publish for ${escapeHtml(business)} through a connected app, it waits here for your OK. Nothing goes out until you approve it, and anything you don't approve within 72 hours expires. Posts you copy and post yourself never pass through here.</p>
+      <p>Anything that would go out for ${escapeHtml(business)} through a connected app waits here for your OK, and posts you schedule are followed here until pendpost publishes them. Nothing goes out until you approve it; anything you don't approve within 72 hours expires. Posts you copy and post yourself never pass through here.</p>
+      ${pp.enabled ? `<p class="pp-mode pp-${escapeHtml(pp.mode)}">pendpost: ${pp.mode === 'mock' ? 'MOCK (simulated, nothing goes live)' : 'LIVE (posts for real)'}${pp.allowed ? '' : ` · ${escapeHtml(pp.reason || '')}`}</p>` : ''}
     </div>
     <div class="approval-pause ${data.paused ? 'is-paused' : ''}">
       <div>
@@ -1817,6 +1847,7 @@ async function renderApprovals(view) {
     </div>
     <h2 class="approvals-h2">Waiting for your OK (${waiting.length})</h2>
     <div class="approvals-list">${waiting.map(card).join('') || '<div class="empty-state">Nothing is waiting for your OK.</div>'}</div>
+    ${scheduled.length ? `<h2 class="approvals-h2">Scheduled (${scheduled.length})</h2><div class="approvals-list">${scheduled.map(card).join('')}</div>` : ''}
     ${decided.length ? `<details class="approvals-past"><summary>Decided (${decided.length})</summary><div class="approvals-list">${decided.map(card).join('')}</div></details>` : ''}
     <details class="approvals-past">
       <summary>Activity log (${log.length})</summary>
@@ -1847,7 +1878,7 @@ async function renderApprovals(view) {
           decision, confirm: true, acknowledgeWarnings: Boolean(ack && ack.checked),
         });
         const a = out.action;
-        showToast(a.status === 'done' ? 'Sent.' : a.status === 'rejected' ? 'Rejected. Nothing was sent.' : `Not sent: ${a.result || a.status}`, a.status === 'failed' ? 'error' : 'success');
+        showToast(a.status === 'done' ? 'Sent.' : a.status === 'scheduled' ? 'Scheduled. pendpost posts it at its time.' : a.status === 'rejected' ? 'Rejected. Nothing was sent.' : `Not sent: ${a.result || a.status}`, a.status === 'failed' ? 'error' : 'success');
       } catch (err) { showToast(err.message, 'error'); }
       refreshApprovalsCount();
       renderApprovals(view);
@@ -1863,15 +1894,42 @@ async function renderApprovals(view) {
       confirmBtn.disabled = true;
       decide('approve');
     });
-    const reject = el.querySelector('.reject-btn');
+    const reject = el.querySelector('.reject-btn:not(.cancel-post-btn)');
     if (reject) reject.addEventListener('click', () => decide('reject'));
+    // Scheduled pendpost posts: cancel, or move to a new time.
+    const cancelPost = el.querySelector('.cancel-post-btn');
+    if (cancelPost) {
+      cancelPost.addEventListener('click', async () => {
+        if (cancelPost.dataset.armed !== '1') { cancelPost.dataset.armed = '1'; cancelPost.textContent = 'Click again to cancel it'; return; }
+        cancelPost.disabled = true;
+        try {
+          await postDashboard(`/actions/${encodeURIComponent(id)}/cancel`, { confirm: true });
+          showToast('Cancelled. Nothing will be posted.', 'success');
+        } catch (err) { showToast(err.message, 'error'); }
+        renderApprovals(view);
+      });
+    }
+    const reschedToggle = el.querySelector('.resched-toggle');
+    if (reschedToggle) {
+      reschedToggle.addEventListener('click', () => { el.querySelector('.resched-box').hidden = false; });
+      el.querySelector('.resched-go').addEventListener('click', async (e) => {
+        const value = el.querySelector('.resched-time').value;
+        if (!value) { showToast('Pick a new time.', 'error'); return; }
+        e.target.disabled = true;
+        try {
+          await postDashboard(`/actions/${encodeURIComponent(id)}/reschedule`, { confirm: true, scheduledAt: new Date(value).toISOString() });
+          showToast('Moved to the new time.', 'success');
+        } catch (err) { showToast(err.message, 'error'); e.target.disabled = false; return; }
+        renderApprovals(view);
+      });
+    }
   });
   refreshApprovalsCount();
 }
 
 async function renderApps(view) {
   view.innerHTML = `<div class="empty-state">Loading apps...</div>`;
-  const apps = await loadConnectors();
+  const [apps, sched] = await Promise.all([loadConnectors(), loadScheduleStatus()]);
   const business = clientLabel(state.activeClient);
 
   view.innerHTML = `
@@ -1903,6 +1961,8 @@ async function renderApps(view) {
                 <span class="app-skills-label">Used by</span>
                 ${skills.map(([skill, access]) => `<span class="app-skill" title="${escapeHtml(accessLabel(access))}">${escapeHtml(toLabel(skill))} · ${escapeHtml(accessLabel(access))}</span>`).join('')}
               </div>` : ''}
+            ${a.id === 'pendpost' && sched.enabled ? `<p class="pp-mode pp-${escapeHtml(sched.mode)}">${sched.mode === 'mock' ? 'MOCK: simulated, nothing goes live. Any business can try it.' : `LIVE: posts for real. Only ${escapeHtml(sched.liveBusiness || 'Pixel & Co.')} can schedule.`}${sched.allowed ? '' : ` ${escapeHtml(sched.reason || '')}`}</p>` : ''}
+            ${a.id === 'pendpost' ? '<p class="app-summary">No skill uses pendpost. Switch it on, then use Schedule… on a Ready draft.</p>' : ''}
             ${a.missing.length ? `<p class="app-missing">Still needed: ${escapeHtml(a.missing.join(', '))}</p>` : ''}
             ${a.status !== 'ready' && a.setup.length ? `
               <details class="app-setup">
@@ -1931,6 +1991,7 @@ async function renderApps(view) {
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'Could not change this app.');
+        state.scheduleStatus = null;
         showToast(box.checked ? `Switched on for ${business}.` : `Switched off for ${business}.`, 'success');
       } catch (err) {
         box.checked = !box.checked;
@@ -2350,7 +2411,7 @@ async function typewrite(el, text, myToken, isCurrentToken) {
 // asked for (sent with Mark ready so memory knows why), and its stage.
 const panelDraft = { filename: '', notes: [], stage: 'draft', busy: false };
 
-const STAGE_LABELS = { draft: 'Draft', ready: 'Ready', waiting: 'Waiting for your OK', sent: 'Sent' };
+const STAGE_LABELS = { draft: 'Draft', ready: 'Ready', waiting: 'Waiting for your OK', scheduled: 'Scheduled', sent: 'Sent', failed: 'Failed to post' };
 
 function stageChip(stage) {
   return `<span class="stage-chip stage-${escapeHtml(stage)}">${escapeHtml(STAGE_LABELS[stage] || stage)}</span>`;
@@ -2364,6 +2425,9 @@ function setPanelStage(stage) {
   const readyBtn = document.getElementById('panel-ready');
   readyBtn.textContent = stage === 'ready' ? 'Ready ✓' : 'Mark ready';
   readyBtn.disabled = stage === 'ready' || panelDraft.busy;
+  const schedBtn = document.getElementById('panel-schedule');
+  schedBtn.hidden = true;
+  if (stage === 'ready') loadScheduleStatus().then((st) => { if (panelDraft.stage === 'ready') schedBtn.hidden = !st.linked; });
   document.getElementById('panel-hint').textContent = stage === 'ready'
     ? 'Marked ready and saved in Drafts. Copy it to post it yourself. If you edit it again, click Save changes.'
     : 'You can edit the text here. When it\'s how you\'d post it, click Mark ready: your edits are remembered for next time.';
@@ -2466,6 +2530,10 @@ document.addEventListener('DOMContentLoaded', () => {
     readyBtn.textContent = 'Save changes';
   });
 
+  document.getElementById('panel-schedule').addEventListener('click', () => {
+    openScheduleForm(panelDraft.filename, document.getElementById('panel-output-text').value);
+  });
+
   document.getElementById('panel-changes').addEventListener('click', () => {
     const box = document.getElementById('panel-revise');
     box.hidden = !box.hidden;
@@ -2566,7 +2634,7 @@ function panelTaskId() { return state.panelTaskId || ''; }
 
 /* ---------- This week (Home) ---------- */
 
-const TASK_STAGE_LABELS = { todo: 'To do', draft: 'Drafted', ready: 'Ready', waiting: 'Waiting for your OK', sent: 'Sent', done: 'Done' };
+const TASK_STAGE_LABELS = { todo: 'To do', draft: 'Drafted', ready: 'Ready', waiting: 'Waiting for your OK', scheduled: 'Scheduled', sent: 'Sent', failed: 'Failed to post', done: 'Done' };
 
 function taskStageChip(stage) {
   return `<span class="stage-chip stage-${escapeHtml(stage)}">${escapeHtml(TASK_STAGE_LABELS[stage] || stage)}</span>`;
@@ -2762,4 +2830,227 @@ async function renderHomeWeek(el) {
 // Refresh whatever page is behind the panel that shows drafts.
 function onDraftWritten() {
   if (currentRoute() === '/' || currentRoute() === '/history') router();
+}
+
+/* ---------- Schedule a Ready draft with pendpost (owner only) ---------- */
+
+// Value for a datetime-local input, in this computer's time zone.
+function toLocalInput(ms) {
+  const d = new Date(ms);
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+// Whether the Schedule button shows for this business: pendpost switched on
+// for it (Connected apps), and whether it may schedule now (LIVE is Pixel &
+// Co. only). Cached per business.
+async function loadScheduleStatus() {
+  const client = state.activeClient;
+  if (state.scheduleStatus && state.scheduleStatus.client === client) return state.scheduleStatus.data;
+  let data = { linked: false };
+  try { data = await fetchJson(`/schedule/status?client=${encodeURIComponent(client)}`); } catch (err) { /* off */ }
+  state.scheduleStatus = { client, data };
+  return data;
+}
+
+// The text that would actually be posted, picked out of a draft: a Caption
+// Writing draft's Caption (plus Hashtags), else the whole draft without its
+// "Note:" and "Draft only" lines. The owner edits it on the form anyway.
+function postableText(body) {
+  const lines = String(body || '').replace(/\r\n/g, '\n').split('\n');
+  const LABEL = /^\s*\**\s*(Platform|Language|Caption|Hashtags|Alternative first line|Check before posting|Note|Facts kept|Original)\s*\**\s*:/i;
+  const grab = (name) => {
+    const re = new RegExp(`^\\s*\\**\\s*${name}\\s*\\**\\s*:`, 'i');
+    const i = lines.findIndex((l) => re.test(l));
+    if (i < 0) return '';
+    const out = [lines[i].replace(/^[^:]*:\s*\**\s*/, '')];
+    for (let j = i + 1; j < lines.length && !LABEL.test(lines[j]); j++) out.push(lines[j]);
+    return out.join('\n').trim();
+  };
+  const caption = grab('Caption');
+  const tags = grab('Hashtags');
+  const alt = grab('Alternative first line');
+  if (caption) return { text: tags && !/^(none|n\/a|-)$/i.test(tags) ? `${caption}\n\n${tags}` : caption, alt };
+  return { text: lines.filter((l) => !/draft only/i.test(l) && !/^\s*Note:/i.test(l)).join('\n').trim(), alt: '' };
+}
+
+function readFileBase64(file) {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result).split(',')[1] || '');
+    r.onerror = () => reject(new Error('Could not read that file.'));
+    r.readAsDataURL(file);
+  });
+}
+
+async function openScheduleForm(draftFile, body) {
+  const st = await loadScheduleStatus();
+  const { text, alt } = postableText(body);
+  let actionId = '';
+  const old = document.getElementById('sched-modal');
+  if (old) old.remove();
+  const wrap = document.createElement('div');
+  wrap.className = 'sched-modal';
+  wrap.id = 'sched-modal';
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "this computer's time";
+  const tomorrow9 = new Date();
+  tomorrow9.setDate(tomorrow9.getDate() + 1);
+  tomorrow9.setHours(9, 0, 0, 0);
+  const modeLine = st.enabled
+    ? `<p class="pp-mode pp-${escapeHtml(st.mode)}">pendpost: ${st.mode === 'mock' ? 'MOCK, simulated: nothing goes live' : 'LIVE: this posts for real'}</p>`
+    : '';
+  const form = `
+      <div id="sched-edit">
+        <label class="brief-label" for="sched-text">Text to post <span class="sched-count" id="sched-count"></span></label>
+        <textarea class="brief-input" id="sched-text" rows="7">${escapeHtml(text)}</textarea>
+        ${alt ? `<label class="sched-alt"><input type="checkbox" id="sched-use-alt"> Use the alternative first line: “${escapeHtml(alt)}”</label>` : ''}
+        <div class="sched-row">
+          <div class="brief-label">Where
+            <div class="sched-checks">
+              <label><input type="checkbox" class="sched-pf" value="facebook" checked> Facebook</label>
+              <label><input type="checkbox" class="sched-pf" value="instagram"> Instagram</label>
+            </div>
+          </div>
+          <label class="brief-label" for="sched-when">When (${escapeHtml(tz)})
+            <input type="datetime-local" id="sched-when" value="${escapeHtml(toLocalInput(tomorrow9.getTime()))}">
+          </label>
+        </div>
+        <label class="brief-label" for="sched-media">Photo or video
+          <input type="file" id="sched-media" accept=".jpg,.jpeg,.png,.mp4,.mov">
+        </label>
+        <p class="sched-note">Facebook and Instagram posts need one. Photos up to 4 MB (.jpg, .png), videos up to 50 MB (.mp4, .mov, posted as a Reel). Instagram photos also need a public media host, set once in pendpost's Settings.</p>
+        <label class="brief-label" for="sched-alttext">Describe the photo (optional, for people using screen readers)
+          <input type="text" id="sched-alttext" autocomplete="off">
+        </label>
+        <button type="button" class="run-btn" id="sched-check-btn">Check</button>
+        <div class="loading-state" id="sched-loading" hidden>Checking with pendpost<span class="dots"><span>.</span><span>.</span><span>.</span></span></div>
+      </div>
+      <div id="sched-check" hidden></div>`;
+  wrap.innerHTML = `
+    <div class="sched-backdrop"></div>
+    <div class="sched-box" role="dialog" aria-modal="true" aria-labelledby="sched-title">
+      <div class="sched-head">
+        <h3 id="sched-title">Schedule this post</h3>
+        <button type="button" class="ref-modal-close" id="sched-close" aria-label="Close">&times;</button>
+      </div>
+      ${modeLine}
+      ${st.allowed ? form : `<p class="sched-blocked">${escapeHtml(st.reason || 'pendpost is not available for this business.')}</p>`}
+    </div>`;
+  document.body.appendChild(wrap);
+
+  // Leaving after Check: the prepared post is removed from pendpost again.
+  const discard = async () => {
+    if (!actionId) return;
+    const id = actionId;
+    actionId = '';
+    try { await postDashboard(`/actions/${encodeURIComponent(id)}/decide`, { decision: 'reject', confirm: true }); } catch (err) { /* already gone */ }
+    refreshApprovalsCount();
+  };
+  const close = async () => { await discard(); wrap.remove(); };
+  wrap.querySelector('#sched-close').addEventListener('click', close);
+  wrap.querySelector('.sched-backdrop').addEventListener('click', close);
+  if (!st.allowed) return;
+
+  const textEl = wrap.querySelector('#sched-text');
+  const countEl = wrap.querySelector('#sched-count');
+  const count = () => {
+    countEl.textContent = `${textEl.value.length} / 2,200`;
+    countEl.classList.toggle('over', textEl.value.length > 2200);
+  };
+  textEl.addEventListener('input', count);
+  count();
+  const altBox = wrap.querySelector('#sched-use-alt');
+  if (altBox) {
+    const original = textEl.value;
+    altBox.addEventListener('change', () => {
+      const parts = original.split('\n');
+      textEl.value = altBox.checked ? [alt, ...parts.slice(1)].join('\n') : original;
+      count();
+    });
+  }
+
+  const editEl = wrap.querySelector('#sched-edit');
+  const checkEl = wrap.querySelector('#sched-check');
+  const checkBtn = wrap.querySelector('#sched-check-btn');
+  checkBtn.addEventListener('click', async () => {
+    const platforms = [...wrap.querySelectorAll('.sched-pf:checked')].map((c) => c.value);
+    const whenVal = wrap.querySelector('#sched-when').value;
+    const file = wrap.querySelector('#sched-media').files[0];
+    if (!platforms.length) { showToast('Pick Facebook, Instagram, or both.', 'error'); return; }
+    if (!whenVal) { showToast('Pick a date and time.', 'error'); return; }
+    if (!file) { showToast('Add a photo or video.', 'error'); return; }
+    const loading = wrap.querySelector('#sched-loading');
+    checkBtn.disabled = true;
+    loading.hidden = false;
+    try {
+      const media = { name: file.name, base64: await readFileBase64(file) };
+      const out = await postDashboard('/schedule/prepare', {
+        clientName: state.activeClient,
+        draft: draftFile || '',
+        text: textEl.value,
+        platforms,
+        scheduledAt: new Date(whenVal).toISOString(),
+        media,
+        altText: wrap.querySelector('#sched-alttext').value,
+      });
+      actionId = out.action.id;
+      renderCheck(out);
+    } catch (err) {
+      showToast(err.message, 'error');
+    } finally {
+      checkBtn.disabled = false;
+      loading.hidden = true;
+    }
+  });
+
+  function renderCheck(out) {
+    const a = out.action;
+    const warnings = a.warnings || [];
+    const blockers = out.blockers || [];
+    editEl.hidden = true;
+    checkEl.hidden = false;
+    const results = [
+      ...(blockers.length ? blockers.map((b) => `<li class="bad">✕ ${escapeHtml(b)}</li>`) : ['<li class="good">✓ pendpost: ready to post once you confirm</li>']),
+      ...(warnings.length ? warnings.map((w) => `<li class="warn">! ${escapeHtml(w)}</li>`) : ['<li class="good">✓ Brand check: nothing flagged</li>']),
+    ].join('');
+    checkEl.innerHTML = `
+      <div class="sched-summary">${escapeHtml(a.summary || '')}</div>
+      <ul class="sched-results">${results}</ul>
+      <div class="approval-preview-label">Exactly what will go out</div>
+      <pre class="approval-preview">${escapeHtml(a.preview || '')}</pre>
+      ${blockers.length ? '<p class="sched-note">Fix these first: go back and change the platforms or the photo, or finish the setup in pendpost.</p>' : ''}
+      ${!blockers.length && warnings.length ? "<label class=\"approval-ack\"><input type=\"checkbox\" id=\"sched-ack\"> I've read the brand check and still want to schedule this.</label>" : ''}
+      <div class="approval-actions">
+        ${blockers.length ? '' : '<button type="button" class="confirm-btn" id="sched-go">Schedule it</button>'}
+        <button type="button" class="secondary-btn" id="sched-back">Back to edit</button>
+      </div>`;
+    checkEl.querySelector('#sched-back').addEventListener('click', async () => {
+      await discard();
+      checkEl.hidden = true;
+      editEl.hidden = false;
+    });
+    const go = checkEl.querySelector('#sched-go');
+    if (!go) return;
+    go.addEventListener('click', async () => {
+      const ack = checkEl.querySelector('#sched-ack');
+      if (ack && !ack.checked) { showToast('Tick the box to confirm you read the brand check.', 'error'); return; }
+      go.disabled = true;
+      try {
+        const res = await postDashboard(`/actions/${encodeURIComponent(actionId)}/decide`, {
+          decision: 'approve', confirm: true, acknowledgeWarnings: Boolean(ack && ack.checked),
+        });
+        actionId = '';
+        if (res.action.status !== 'scheduled') throw new Error(res.action.result || 'pendpost did not schedule it.');
+        showToast('Scheduled. pendpost posts it at its time; follow it in the Outbox.', 'success');
+        wrap.remove();
+        state.history = null;
+        refreshApprovalsCount();
+        router();
+      } catch (err) {
+        go.disabled = false;
+        showToast(err.message, 'error');
+        if (!actionId) { checkEl.hidden = true; editEl.hidden = false; }
+      }
+    });
+  }
 }

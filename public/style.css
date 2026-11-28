@@ -2060,3 +2060,45 @@ a { color: inherit; text-decoration: none; }
 .goal-skill-name { flex-wrap: wrap; }
 .goal-first { white-space: nowrap; }
 .week-card .ds-eyebrow, .home-head .ds-eyebrow { text-align: left; margin-left: 0; }
+
+/* ---------- Scheduling with pendpost ---------- */
+
+.stage-chip.stage-scheduled { color: var(--accent); }
+.stage-chip.stage-failed { color: var(--danger); }
+.pp-mode { display: inline-block; margin: 8px 0 0; padding: 4px 10px; border-radius: 6px; font-size: 0.78rem; font-weight: 700; border: 1px solid currentColor; }
+.pp-mode.pp-mock { color: var(--text-secondary); }
+.pp-mode.pp-live { color: var(--danger); }
+.sched-btn { border-color: var(--accent) !important; color: var(--accent) !important; font-weight: 700; }
+.sched-modal { position: fixed; inset: 0; z-index: 200; display: flex; align-items: flex-start; justify-content: center; padding: max(24px, env(safe-area-inset-top, 0px)) 16px 24px; overflow-y: auto; }
+.sched-backdrop { position: fixed; inset: 0; background: rgba(5, 5, 10, 0.7); }
+.sched-box { position: relative; width: min(640px, 100%); background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 20px 22px; box-shadow: var(--shadow-lift); display: flex; flex-direction: column; gap: 12px; }
+.sched-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.sched-head h3 { margin: 0; font-family: var(--serif); font-size: 1.2rem; }
+#sched-edit { display: flex; flex-direction: column; gap: 12px; }
+#sched-edit input[type="text"], #sched-edit input[type="datetime-local"], #sched-edit input[type="file"] {
+  width: 100%; margin-top: 4px; padding: 8px 10px; border-radius: 7px; border: 1px solid var(--border);
+  background: var(--background); color: var(--text-primary); font: inherit; font-size: 0.86rem;
+}
+.sched-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 560px) { .sched-row { grid-template-columns: 1fr; } }
+.sched-checks { display: flex; gap: 14px; margin-top: 8px; font-size: 0.88rem; }
+.sched-alt { font-size: 0.82rem; color: var(--text-secondary); }
+.sched-count { float: right; font-weight: 400; color: var(--text-secondary); font-size: 0.75rem; }
+.sched-count.over { color: var(--danger); }
+.sched-note { margin: 0; font-size: 0.76rem; color: var(--text-secondary); line-height: 1.45; }
+.sched-blocked { margin: 0; padding: 12px; border-radius: 8px; border: 1px solid var(--warning); color: var(--warning); font-size: 0.86rem; }
+.sched-summary { font-weight: 700; }
+.sched-results { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; }
+.sched-results .good { color: var(--success); }
+.sched-results .warn { color: var(--warning); }
+.sched-results .bad { color: var(--danger); }
+.sched-actions { margin-top: 10px; }
+.resched-box { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin-top: 10px; }
+.resched-box input { padding: 8px 10px; border-radius: 7px; border: 1px solid var(--border); background: var(--background); color: var(--text-primary); font: inherit; margin-top: 4px; }
+.resched-box .run-btn { width: auto; padding: 9px 16px; }
+.approval-status.s-scheduled { color: var(--accent); }
+.approval-status.s-published { color: var(--success); }
+.approval-status.s-cancelled { color: var(--text-secondary); }
+
+/* The hidden attribute always wins over a display rule (.hi-actions, .resched-box, .next-steps...). */
+[hidden] { display: none !important; }

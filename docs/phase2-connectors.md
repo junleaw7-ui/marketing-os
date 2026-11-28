@@ -112,69 +112,83 @@ Status: **built, waiting for test.**
   `META_AD_ACCOUNT_ID`; the long-lived user token (with `ads_read`) as
   `META_ADS_ACCESS_TOKEN`. It lasts about 60 days; renew it the same way.
 
-## 3. pendpost (replaces Postiz): drafts, and scheduling only after approval
+## 3. pendpost (replaces Postiz): the owner schedules, pendpost posts
 
-Status: **built and tested in mock mode, 27 Nov 2026.** Live posting waits
-for Meta publish permissions. Postiz needs Docker or a server; pendpost runs on plain Node,
-which this PC already has.
+Status: **reworked 28 Nov 2026, tested in mock mode.** Live posting waits
+for Meta publish permissions.
 
-Mock test so far: Publishing (Sunrise Cafe), asked to schedule a Telegram
-post, called plan_list → campaign_create → plan_create_post →
-platform_validate → propose_schedule_post, and said it was waiting for
-approval. The preview showed platform, Malaysia time, photo status,
-pendpost's readiness and the exact caption. In pendpost itself, the
-agent's own approve_post call was refused ("cannot approve it (no
-self-approval)"), and an owner approval was published by the mock
-scheduler at its time. A second proposal had its caption changed after
-proposing; the owner's approval of it was refused ("The post changed after
-it was sent for approval") and it stayed a draft. The other was approved
-by the owner and is approved in pendpost. A post for a platform not
-connected in pendpost (LinkedIn) is now refused before it reaches the
-owner. Bug found and fixed: publish_preview returns every post in a
-campaign, so the gateway now picks the post by id.
+**How it works now.** No skill touches pendpost. On a Ready draft the
+owner clicks **Schedule…**, picks the exact text (prefilled from the
+draft's Caption and Hashtags), Facebook and/or Instagram, the time, and a
+photo or video, and clicks **Check**. The dashboard server
+(`connectors/pendpost/schedule.js`) uploads the file, creates the post in
+pendpost as a draft, runs pendpost's readiness check (`publish_preview`)
+and our brand check, and saves a pending action with the exact preview.
+**Schedule it** is the owner's one confirm: it goes through the same
+`/actions/:id/decide` route as any approval (pause switch, brand-check
+acknowledgement, payload hash, `logs/actions.log`), and the executor
+approves the post in pendpost as "owner". The action is then
+**Scheduled**. When the Outbox, Drafts or Home loads, the server reads each
+scheduled post's state from pendpost and moves it to **Published**,
+**Failed** (with pendpost's reason) or **Cancelled**. Scheduled posts can be
+cancelled or moved to a new time from the Outbox (`unschedule`,
+`reschedule`, owner only, logged).
 
-Limitation: pendpost's local MCP endpoint (127.0.0.1:8090/mcp) has no
-password, so any program on this computer could call approve_post as
-"owner". Skills can't: approve_post is not among the 8 tools they get,
-and they have no shell or network tools. Keep this computer's accounts
-to people you trust.
+Why it changed (review of 28 Nov):
+- The executor didn't recheck the time: a proposal approved after its time
+  went to pendpost anyway. It now refuses times in the past or under 2
+  minutes away.
+- An approved pendpost action showed as "Sent" though nothing had posted,
+  and a later failure never came back. It is now Scheduled, then synced.
+- One pendpost workspace served every business. Each business is now its
+  own pendpost client (Pixel & Co. = "default", others by folder name),
+  and in LIVE mode only `settings.json` `pendpost.liveBusiness` ("" =
+  Pixel & Co.) can schedule; the demo businesses can schedule in mock mode
+  only, so a demo post can never reach a real account.
+- Scheduling took a whole skill run and the model re-typed the final
+  caption. Publishing and Cross-Platform Adaptation no longer have pendpost
+  steps; the approvals gateway (`propose_schedule_post`) was removed.
+- The pause switch only blocked new approvals; posts already approved in
+  pendpost would still go out. Pause now also stops pendpost's scheduler for
+  every business (`scheduler_set`), and resume starts it again.
+
+Mock test (28 Nov, Sunrise Cafe, throwaway pendpost workspace): input
+checks refused a time under 5 minutes, TikTok, a missing photo, a .gif,
+a business with pendpost switched off, and a request without the dashboard
+header. Check created the post with the photo attached; Instagram was
+blocked with "needs a public image URL" (as expected without a public media
+host); Facebook only was ready. Schedule it while sending was paused was
+refused (423). Reject deleted the post from pendpost. The executor refused
+a past time. pendpost's states were mapped: posted → Published,
+terminal publish-failed → Failed, retrying → still Scheduled, overdue under
+15 minutes → still Scheduled, parked → Cancelled. Pause stopped and resume
+restarted the scheduler for both clients. Approving and the publish itself
+were not run end to end here because sending was paused on this computer.
 
 - **Server:** `pendpost` from npm, MIT, zero dependencies, Node 22+, binds
-  127.0.0.1 only. Pin: the newest release at least two weeks old at
-  install time: 2.13.1 (12 Nov 2026), installed with `--ignore-scripts`;
-  one package, no dependencies, integrity recorded in
-  `connectors/pendpost/package-lock.json`. Run with its cloud address pointed at a dead local address so
-  it never contacts pendpost's servers; its install ping is already off by
-  default.
-- **Why:** closest open-source match to this plan (draft → approved →
-  scheduled, a human approval queue, activity log, kill switch,
-  Instagram/Facebook publishing, a mock driver for testing).
-- **Allowed for skills (read and draft):** `plan_list`, `plan_get`,
-  `publish_preview`, `platform_validate`, `brand_lint`, `campaign_create`,
-  `plan_create_post`, `plan_update_post`. In pendpost a new post is always
-  a draft. (`account_status` is blocked: it shows the end of the Meta
-  token.)
-- **Approval-gated:** scheduling a post. The skill calls our
-  `propose_schedule_post` (campaign, post id, time). The preview shows the
-  final caption per platform from `publish_preview`, the platforms and
-  the time. On approval, our executor calls pendpost's own approve
-  endpoint as the owner; pendpost then publishes at that time.
-- **Blocked (about 140 tools):** `approve_post`, `reject_post`,
-  `publish_due_run`, `scheduler_set`, `reschedule`, `unschedule`,
-  `mark_posted`, `edit_published`, replies, comment moderation, profile
-  changes, `config_set`, `token_refresh`, Radar, engagement and cloud
-  tools. The validator lists every tool pendpost offers and fails if any is
-  unclassified.
-- **Skills:** Publishing (creates the post from the final draft, then
-  proposes the schedule); Cross-Platform Adaptation (one draft per platform
-  in one campaign, then one proposal).
+  127.0.0.1 only (`PENDPOST_PORT`, default 8090). Pin: 2.13.1, installed
+  with `--ignore-scripts`; integrity in
+  `connectors/pendpost/package-lock.json`. Cloud address pointed at a dead
+  local address, so it never contacts pendpost's servers.
+- **Tools:** all 138 are blocked for models in `connectors.json` (the
+  validator still checks the full list). The server uses `client_list`,
+  `client_create`, `plan_list`, `campaign_create`, `asset_upload`,
+  `plan_create_post`, `plan_get`, `publish_preview`, `approve_post`
+  (after the owner's confirm only), `unschedule`, `reschedule`,
+  `plan_delete_post` and `scheduler_set`.
+- **Media:** uploaded with `asset_upload` into the business's client and
+  referenced as `path: data/media/<file>` (a bare `file` is resolved from
+  the client root and reads as missing). Photos .jpg/.png up to 4 MB
+  (Facebook's limit), videos .mp4/.mov up to 50 MB, posted as a Reel.
 - **Platform permissions (in pendpost's own setup):** Facebook
-  `pages_manage_posts`; Instagram `instagram_content_publish` and a public
-  image URL. Until Meta grants these, only drafts are possible.
-- **Test:** pendpost in mock mode: create a draft, propose, approve on the
-  Outbox page, check the mock driver "published" it and both logs agree.
-- **Owner setup:** none to build and test in mock mode. For real posts:
-  the Meta publish permissions above.
+  `pages_manage_posts`, and Facebook enabled in pendpost's config (it is
+  off by default). Instagram `instagram_content_publish`. Instagram photos
+  also need a public media host set once in pendpost's Settings (Meta's API
+  cannot take a photo from this computer); Instagram videos upload directly.
+- **Limitation:** pendpost's own page and its local MCP endpoint have no
+  password, so a person at this computer could approve there, skipping the
+  brand check and our log. The setup steps say to approve only in the
+  dashboard.
 
 ## 4. Brevo (free plan): read stats, save draft campaigns, send after approval
 

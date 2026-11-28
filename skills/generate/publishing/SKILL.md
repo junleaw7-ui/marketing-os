@@ -22,9 +22,8 @@ anything; `settings.json` denies that, and the owner always does it.
 
 - The final content and where it's going: Instagram / Facebook / TikTok /
   WhatsApp broadcast / LinkedIn / Shopee or Lazada listing
-  (when pendpost is connected, any platform the owner has connected in
-  pendpost, such as Telegram or X, also works; treat it like a short
-  Facebook text post)
+  (another platform the owner names, such as Telegram or X, also works;
+  treat it like a short Facebook text post)
 - Optional: when the owner usually posts, and any times that have worked
   (from their own numbers or performance-mining)
 - Optional: deadlines (e.g. an offer that starts Monday)
@@ -67,24 +66,10 @@ recently, and base the suggested slot on them. Add a draft row for this
 post to the calendar only when the brief asks for it. Nothing is
 published or scheduled to go live by this skill.
 
-If the prompt lists pendpost as a connected app and the brief asks to
-schedule or post this content (e.g. "schedule it", "post it on Friday"):
-1. Use the final text exactly as drafted above; never add claims, prices
-   or details to it.
-2. Create a campaign if needed (campaign_create, id like
-   `<business>-<yyyy-mm>`), then one post with plan_create_post: actor
-   "agent", platforms from the brief, the caption, and scheduledAt (ISO
-   time) from the brief or your suggested slot. Facebook and Instagram
-   posts need a photo or video, which the owner attaches in pendpost; say
-   so if none was given.
-3. Run platform_validate and fix only length or format problems it
-   reports.
-4. Call propose_schedule_post once. It does not publish: the owner
-   approves it on the Outbox page, and pendpost posts it at that time.
-5. Say in one line that it is waiting for the owner's approval. In the
-   rest of the output call it "waiting for your approval", never
-   "approved", "scheduled" or "live". Never call any other pendpost tool.
-If the brief doesn't ask to schedule or post, don't touch pendpost.
+This skill never schedules or posts. To schedule a finished post, the
+owner marks it ready and uses Schedule… on it in Drafts, where they pick
+the exact text, time and photo themselves. If the brief asks to schedule,
+say so in one line.
 
 ## Output format
 
@@ -98,7 +83,7 @@ Before publishing:
 After publishing:
 - [ ] [item]
 
-How to schedule: [platform tool, or "Post manually at the chosen time"]
+How to schedule: [platform tool, or "Post manually at the chosen time"; for Facebook or Instagram, add "or use Schedule… on the ready draft in Drafts if pendpost is switched on"]
 Note: Draft only — review before publishing. This system does not publish, schedule, or send content; you do.
 ```
 

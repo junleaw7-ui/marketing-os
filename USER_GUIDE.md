@@ -131,23 +131,59 @@ page, newest first, with its stage:
 - **Draft**: written, not finished yet
 - **Ready**: you marked it ready
 - **Waiting for your OK**: it's in the Outbox
-- **Sent**: you approved it in the Outbox and it went out
+- **Scheduled**: approved, and pendpost will post it at its time
+- **Sent**: it went out (pendpost published it, or a message was sent)
+- **Failed to post**: pendpost couldn't post it; the Outbox says why
 
 Filter by stage or by pipeline stage, click a draft to read it, and use
 **Request Changes**, **Mark ready as is**, or **Move back to draft**.
 **Copy** and **Download .txt** are on every draft. Click ☆ to star a
 draft and pin it to the top. Nothing is ever deleted automatically.
 
+## Scheduling a post (Facebook and Instagram)
+
+If pendpost is switched on for your business (My business → Connected
+apps), a **Schedule…** button appears on drafts you've marked ready, both
+in the skill box and in Drafts.
+
+1. Check the **text to post**. It's taken from the draft's caption and
+   hashtags; change anything you like, or tick the alternative first
+   line.
+2. Pick **Facebook**, **Instagram**, or both, and the **date and time**.
+3. Add the **photo or video** (photos up to 4 MB, videos up to 50 MB,
+   posted as a Reel), and a short description of the photo if you like.
+4. Click **Check**. You see exactly what will go out, whether pendpost
+   is ready to post it, and the brand check. If something is wrong, click
+   **Back to edit**: nothing has been scheduled.
+5. Click **Schedule it**. That's the only confirm. pendpost posts it at
+   that time.
+
+Your scheduled posts are listed in the Outbox under **Scheduled**, where
+you can **Change time** or **Cancel post** until they go out. Each time you
+open the Outbox, Drafts or Home, the dashboard asks pendpost what happened,
+and the post moves to **Published** or **Failed** (with the reason, and a
+**Try again at a new time** button).
+
+The badge at the top of the Outbox says whether pendpost is **MOCK** (a
+practice run: nothing goes live) or **LIVE** (posts for real). In LIVE
+mode only Pixel & Co. can schedule; the demo businesses can practise in
+mock mode. Instagram photos need a public media host set once in
+pendpost's own Settings. Use pendpost's own page only to connect your
+accounts. Approve posts here, so the brand check and the log always apply.
+
 ## The Outbox
 
-Some skills can prepare a WhatsApp message or a scheduled post through
-a connected app. These are never sent on their own. They wait in the
-**Outbox**, showing exactly what will go out, plus a brand check that
-flags things like an unfilled placeholder, a hard-to-prove claim, or a
-weekday that doesn't match its date. Nothing goes out until you click
-**Approve**, then **Yes, send it now**. Anything you don't approve
-within 72 hours expires. **Pause all sending** stops everything at once.
-Each item links to the draft it came from.
+Some skills can prepare a WhatsApp message through a connected app.
+These are never sent on their own. They wait in the **Outbox** under
+**Waiting for your OK**, showing exactly what will go out, plus a brand
+check that flags things like an unfilled placeholder, a hard-to-prove
+claim, or a weekday that doesn't match its date. Nothing goes out until
+you click **Approve**, then **Yes, send it now**. Anything you don't
+approve within 72 hours expires. Each item links to the draft it came
+from.
+
+**Pause all sending** stops everything at once: no approvals, and
+pendpost holds any scheduled posts until you resume.
 
 Posts you copy and post yourself never go through the Outbox, so they
 count as Ready, not Sent.
