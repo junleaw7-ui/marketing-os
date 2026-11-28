@@ -6,6 +6,7 @@ const path = require('path');
 const { createConnectors } = require('./connectors');
 const { createActions } = require('./actions');
 const { selectMemory, briefExcerpt } = require('./memory');
+const { createPlans, parsePlanTasks } = require('./plans');
 
 const ROOT = __dirname;
 const SETTINGS = JSON.parse(fs.readFileSync(path.join(ROOT, 'settings.json'), 'utf8'));
@@ -44,6 +45,7 @@ const OUTPUT_DIR = path.join(ROOT, 'memory', 'obsidian-vault', 'output');
 const CLIENTS_DIR = path.join(ROOT, 'clients');
 const HISTORY_FILENAME_RE = /^(?:([a-z0-9-]+)__)?([a-z0-9-]+)-(\d+)\.md$/;
 const CLIENT_NAME_RE = /^[a-z0-9-]+$/;
+const PLANS = createPlans({ root: ROOT, clientsDir: CLIENTS_DIR });
 
 function resolveClientContext(clientName) {
   if (!CLIENT_NAME_RE.test(clientName)) return null;
@@ -377,7 +379,7 @@ app.post('/run-skill', (req, res) => {
 // memory, and links the draft to any Outbox actions the run prepared and to
 // the weekly-plan task it was started from. done(err, { output, appCalls,
 // filename }); err is { status, error }.
-function runSkill({ skillName, brief, clientName, referenceFile, taskId }, done) {
+function runSkill({ skillName, brief, clientName, referenceFile, taskId, referenceNote }, done) {
   const startedAt = Date.now();
 
   if (!isValidSkillName(skillName)) {
@@ -414,7 +416,7 @@ function runSkill({ skillName, brief, clientName, referenceFile, taskId }, done)
           const referenceSkill = referenceParsed.skill || (referenceMatch && referenceMatch[2]) || 'unknown skill';
           referenceBlock = [
             ``,
-            `--- REFERENCED PRIOR OUTPUT (explicitly attached by the founder, from "${referenceSkill}") ---`,
+            `--- REFERENCED PRIOR OUTPUT (${referenceNote || 'explicitly attached by the founder'}, from "${referenceSkill}") ---`,
             referenceParsed.body.trim(),
             `--- END REFERENCED PRIOR OUTPUT ---`,
           ].join('\n');
@@ -503,6 +505,7 @@ function runSkill({ skillName, brief, clientName, referenceFile, taskId }, done)
     // Sends this run prepared point back to this draft, so the Outbox and
     // Drafts can show one another.
     ACTIONS.linkDraft({ business: hasClient ? clientName : '', skill: skillName, since: startedAt, draft: outputFilename });
+    if (taskId) PLANS.linkDraft(hasClient ? clientName : '', taskId, outputFilename);
 
     done(null, { output, appCalls, filename: outputFilename });
   });
@@ -1169,6 +1172,110 @@ app.post('/history/:filename/finalize', (req, res) => {
   updateDraftFile(filename, { status: 'ready', readyAt: Date.now() }, changed ? `${finalText.trim()}\n` : undefined);
 
   res.json({ ok: true, status: 'ready', learned: changed });
+});
+
+/* ---------- This week's plan (Home) ---------- */
+
+// The plan with each task's stage: done (ticked by the owner), else the
+// stage of the draft made for it, else todo.
+function planView(business) {
+  const { week, label, upcoming, plan } = PLANS.current(business);
+  if (!plan) return { week, label, upcoming, plan: null };
+  const sends = sendsByDraft();
+  const tasks = plan.tasks.map((t) => {
+    let stage = 'todo';
+    if (t.draft && draftPath(t.draft) && fs.existsSync(draftPath(t.draft))) {
+      stage = draftStage(parseOutputFile(fs.readFileSync(draftPath(t.draft), 'utf8')).status, sends[t.draft]);
+    }
+    return { ...t, stage: t.done ? 'done' : stage };
+  });
+  return { week, label, upcoming, plan: { ...plan, tasks } };
+}
+
+function planBusiness(value) {
+  const business = typeof value === 'string' ? value : '';
+  return isKnownBusiness(business) ? business : null;
+}
+
+// The business's latest Performance Mining draft from the last 35 days, so
+// the plan builds on real results when there are some.
+function latestPerformanceDraft(business) {
+  const prefix = business ? `${business}__performance-mining-` : 'performance-mining-';
+  const cutoff = Date.now() - 35 * 24 * 3600 * 1000;
+  let best = null;
+  for (const f of fs.readdirSync(OUTPUT_DIR)) {
+    const m = f.match(HISTORY_FILENAME_RE);
+    if (!m || !f.startsWith(prefix) || (m[1] || '') !== (business || '')) continue;
+    const ts = Number(m[3]);
+    if (ts >= cutoff && (!best || ts > best.ts)) best = { f, ts };
+  }
+  return best ? best.f : '';
+}
+
+app.get('/plan', (req, res) => {
+  const business = planBusiness(req.query.client);
+  if (business === null) return res.status(400).json({ error: 'Unknown business.' });
+  res.json(planView(business));
+});
+
+// Plan this week: one Content Strategy & Bets run for this week only. Its
+// draft is saved like any other; the planned items become tasks.
+app.post('/plan', (req, res) => {
+  const { clientName, notes } = req.body || {};
+  const business = planBusiness(clientName);
+  if (business === null) return res.status(400).json({ error: 'Unknown business.' });
+  const hours = Number(req.body && req.body.hours);
+  if (!Number.isFinite(hours) || hours <= 0 || hours > 40) return res.status(400).json({ error: 'Say how many hours you have this week (1 to 40).' });
+  const note = typeof notes === 'string' ? oneLine(notes, 500) : '';
+  const { label, upcoming } = PLANS.current(business);
+  const which = upcoming ? 'next week' : 'this week';
+  const performance = latestPerformanceDraft(business);
+  const brief = [
+    `Plan ${which} only: ${label}.`,
+    `Time available: about ${hours} hour${hours === 1 ? '' : 's'} ${which}.`,
+    `Give a single week ("Week 1 (${label})") in the week-by-week plan.`,
+    note ? `Happening ${which}: ${note}` : '',
+    performance ? 'My latest Performance Mining draft is attached: build on what it found.' : '',
+  ].filter(Boolean).join(' ');
+  runSkill({
+    skillName: 'content-strategy-and-bets',
+    brief,
+    clientName: business,
+    referenceFile: performance,
+    referenceNote: performance ? 'attached automatically: the latest Performance Mining draft for this business' : undefined,
+  }, (err, result) => {
+    if (err) return res.status(err.status || 500).json({ error: err.error });
+    const { tasks, review } = parsePlanTasks(result.output, isValidSkillName);
+    if (tasks.length) PLANS.savePlan(business, { tasks, review, planDraft: result.filename, hours, notes: note });
+    res.json({ ...planView(business), found: tasks.length, output: result.output, filename: result.filename, usedPerformance: performance || null });
+  });
+});
+
+app.post('/plan/tasks', (req, res) => {
+  const { clientName, skill, topic, platform } = req.body || {};
+  const business = planBusiness(clientName);
+  if (business === null) return res.status(400).json({ error: 'Unknown business.' });
+  if (!isValidSkillName(skill)) return res.status(400).json({ error: 'Pick a skill for this task.' });
+  if (typeof topic !== 'string' || !topic.trim()) return res.status(400).json({ error: 'Say what the task is about.' });
+  const out = PLANS.addTask(business, { skill, topic: oneLine(topic, 200), platform: oneLine(platform, 60) });
+  if (out.error) return res.status(400).json(out);
+  res.json(planView(business));
+});
+
+app.patch('/plan/tasks/:id', (req, res) => {
+  const business = planBusiness(req.body && req.body.clientName);
+  if (business === null) return res.status(400).json({ error: 'Unknown business.' });
+  const out = PLANS.updateTask(business, req.params.id, { done: req.body.done });
+  if (out.error) return res.status(400).json(out);
+  res.json(planView(business));
+});
+
+app.delete('/plan/tasks/:id', (req, res) => {
+  const business = planBusiness(req.query.client);
+  if (business === null) return res.status(400).json({ error: 'Unknown business.' });
+  const out = PLANS.removeTask(business, req.params.id);
+  if (out.error) return res.status(400).json(out);
+  res.json(planView(business));
 });
 
 app.get('/settings', (req, res) => {

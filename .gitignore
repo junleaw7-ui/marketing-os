@@ -29,3 +29,7 @@ logs/actions.log
 connectors/pendpost/node_modules/
 connectors/pendpost/workspace/
 logs/pendpost.log
+
+# This week's plans (Home): per machine, like drafts
+memory/weekly-plans.json
+clients/*/weekly-plans.json

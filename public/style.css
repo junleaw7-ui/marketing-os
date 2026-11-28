@@ -2001,3 +2001,62 @@ a { color: inherit; text-decoration: none; }
 .needs-alert { border-color: var(--warning); }
 .needs-alert .needs-num { color: var(--warning); }
 .needs-text { font-size: 0.85rem; color: var(--text-secondary); }
+
+/* ---------- This week (Home) ---------- */
+
+.week-card {
+  background: var(--surface);
+  border: 1px solid var(--accent);
+  border-radius: 14px;
+  padding: 20px 22px;
+  margin-bottom: 20px;
+}
+.week-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 12px; margin-bottom: 14px; }
+.week-title { margin: 0; font-family: var(--serif); font-size: 1.3rem; }
+.week-intro { margin: 0 0 14px; font-size: 0.88rem; color: var(--text-secondary); max-width: 62ch; }
+.week-progress { display: flex; flex-direction: column; gap: 6px; min-width: 180px; font-size: 0.8rem; color: var(--text-secondary); }
+.week-progress strong { color: var(--text-primary); }
+.week-bar { display: block; height: 6px; border-radius: 999px; background: var(--background); border: 1px solid var(--border); overflow: hidden; }
+.week-bar span { display: block; height: 100%; background: var(--success); }
+
+.week-tasks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.week-task {
+  display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px;
+  padding: 11px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--background);
+}
+.week-task-body { min-width: 0; }
+.week-task-topic { font-size: 0.9rem; font-weight: 600; overflow-wrap: anywhere; }
+.week-platform { font-size: 0.7rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--accent); margin-right: 4px; }
+.week-task-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 3px; font-size: 0.76rem; color: var(--text-secondary); }
+.stage-row-done .week-task-topic, .stage-row-sent .week-task-topic { text-decoration: line-through; text-decoration-color: var(--text-secondary); color: var(--text-secondary); }
+.week-check input { width: 18px; height: 18px; accent-color: var(--success); cursor: pointer; }
+.week-task-actions { display: flex; align-items: center; gap: 6px; }
+.week-btn { width: auto; padding: 7px 14px; font-size: 0.8rem; border-radius: 7px; display: inline-block; }
+.week-remove { background: none; border: none; color: var(--text-secondary); font-size: 1.2rem; line-height: 1; cursor: pointer; padding: 4px 6px; border-radius: 6px; }
+.week-remove:hover { color: var(--danger); }
+.week-review { margin: 14px 0 0; font-size: 0.82rem; color: var(--text-secondary); }
+.week-review strong { color: var(--text-primary); }
+.week-foot { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; margin-top: 14px; font-size: 0.82rem; }
+.week-foot a { color: var(--accent); text-decoration: underline; }
+.link-btn { background: none; border: none; padding: 0; color: var(--accent); font: inherit; font-size: 0.82rem; cursor: pointer; text-decoration: underline; }
+.week-add { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; align-items: end; margin-top: 14px; padding-top: 14px; border-top: 1px dashed var(--border); }
+.week-add input, .week-add select, .week-form input {
+  width: 100%; padding: 9px 11px; border-radius: 7px; border: 1px solid var(--border);
+  background: var(--background); color: var(--text-primary); font: inherit; font-size: 0.86rem; margin-top: 4px;
+}
+.week-add .run-btn { padding: 10px; font-size: 0.85rem; }
+.week-form { margin-top: 14px; display: flex; flex-direction: column; gap: 10px; }
+.week-card > .week-form:first-of-type { margin-top: 0; }
+.week-form-row { display: grid; grid-template-columns: minmax(160px, 220px) 1fr; gap: 12px; }
+@media (max-width: 640px) {
+  .week-form-row { grid-template-columns: 1fr; }
+  .week-task { grid-template-columns: auto 1fr; }
+  .week-task-actions { grid-column: 1 / -1; justify-content: flex-end; }
+}
+.week-note { margin: 0; font-size: 0.76rem; color: var(--text-secondary); }
+.week-empty { margin-top: 14px; }
+.week-empty p { font-size: 0.85rem; color: var(--text-secondary); }
+.week-form[hidden], .week-add[hidden] { display: none; }
+.goal-skill-name { flex-wrap: wrap; }
+.goal-first { white-space: nowrap; }
+.week-card .ds-eyebrow, .home-head .ds-eyebrow { text-align: left; margin-left: 0; }

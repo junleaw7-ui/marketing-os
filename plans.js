@@ -1,0 +1,180 @@
+// This week's plan for one business: a short task list made from a
+// Content Strategy & Bets run, shown on Home.
+//
+// Each task names the skill that drafts it. "Draft it" opens that skill with
+// the task as the brief; the draft it produces is linked back to the task,
+// so the task's stage follows the draft (draft → ready → waiting → sent).
+// The owner can also tick a task done (posted it themselves), add one, or
+// remove one. Plans are kept per business and per week (Monday's date):
+// memory/weekly-plans.json for Pixel & Co., clients/<name>/weekly-plans.json
+// for each business. They stay on this machine (.gitignore).
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+
+const MAX_TASKS = 12;
+const TASK_ID_RE = /^[a-f0-9]{8,16}$/;
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+// Monday 00:00 (server's local time) of the week `date` falls in.
+function weekStart(date = new Date()) {
+  const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+  return d;
+}
+
+// The week being planned: this week Monday to Friday, and from Saturday on
+// the coming week, so weekend planning is for the days ahead.
+function planningWeekStart(now = new Date()) {
+  const shifted = new Date(now);
+  shifted.setDate(shifted.getDate() + 2);
+  return weekStart(shifted);
+}
+
+function isoDate(d) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+// "Mon 23 Nov – Sun 29 Nov 2026": the days are written out so the plan
+// never has to work out a weekday itself.
+function weekLabel(start) {
+  const end = new Date(start);
+  end.setDate(end.getDate() + 6);
+  const f = (d) => `${DAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}`;
+  return `${f(start)} – ${f(end)} ${end.getFullYear()}`;
+}
+
+// Planned items from a Content Strategy & Bets draft. Its format lists them
+// as "- [platform] — [what it's about] — Skill: [skill name]" under
+// "Week 1 (...)". Only the first week is taken, and only skills that exist.
+function parsePlanTasks(output, isSkill) {
+  const tasks = [];
+  let week = 0;
+  for (const raw of String(output || '').split('\n')) {
+    const line = raw.replace(/[*_`]/g, '').trim();
+    if (/^week\s+\d+/i.test(line)) { week += 1; continue; }
+    if (week > 1) break;
+    const m = line.match(/^[-•]\s*(.+?)\s*[—–-]?\s*Skill:\s*([a-z][a-z-]*)/i);
+    if (!m) continue;
+    const skill = m[2].toLowerCase();
+    if (!isSkill(skill)) continue;
+    const parts = m[1].replace(/\s*[—–-]\s*$/, '').split(/\s+[—–]\s+|\s+-\s+/).map((p) => p.trim()).filter(Boolean);
+    const platform = parts.length > 1 ? parts[0] : '';
+    const topic = (parts.length > 1 ? parts.slice(1).join(' — ') : parts[0] || '').slice(0, 200);
+    if (!topic) continue;
+    tasks.push({ platform: platform.slice(0, 60), topic, skill });
+    if (tasks.length >= MAX_TASKS) break;
+  }
+  // Bold markers ("**How to review:**") are dropped before matching.
+  const review = (String(output || '').replace(/[*_`]/g, '').match(/^\s*How to review:\s*(.+)$/im) || [])[1] || '';
+  return { tasks, review: review.trim().slice(0, 400) };
+}
+
+function createPlans({ root, clientsDir }) {
+  const fileFor = (business) => (business
+    ? path.join(clientsDir, business, 'weekly-plans.json')
+    : path.join(root, 'memory', 'weekly-plans.json'));
+
+  function readAll(business) {
+    try { return JSON.parse(fs.readFileSync(fileFor(business), 'utf8')); } catch (err) { return {}; }
+  }
+
+  function writeAll(business, all) {
+    const file = fileFor(business);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, JSON.stringify(all, null, 2) + '\n');
+  }
+
+  const newTask = (t) => ({
+    id: crypto.randomBytes(6).toString('hex'),
+    platform: String(t.platform || '').slice(0, 60),
+    topic: String(t.topic || '').slice(0, 200),
+    skill: t.skill,
+    draft: '',
+    done: false,
+    source: t.source || 'plan',
+  });
+
+  function current(business) {
+    const start = planningWeekStart();
+    const week = isoDate(start);
+    // upcoming: the week hasn't started yet (planning on a weekend).
+    return { week, label: weekLabel(start), upcoming: start > new Date(), plan: readAll(business)[week] || null };
+  }
+
+  // A new plan for this week. Tasks already drafted or ticked done are kept,
+  // so planning again never loses work.
+  function savePlan(business, { tasks, review, planDraft, hours, notes }) {
+    const all = readAll(business);
+    const week = isoDate(planningWeekStart());
+    const kept = ((all[week] && all[week].tasks) || []).filter((t) => t.draft || t.done);
+    all[week] = {
+      week,
+      createdAt: new Date().toISOString(),
+      hours,
+      notes: String(notes || '').slice(0, 500),
+      planDraft,
+      review,
+      tasks: [...kept, ...tasks.map(newTask)].slice(0, MAX_TASKS),
+    };
+    writeAll(business, all);
+    return all[week];
+  }
+
+  function withPlan(business, fn) {
+    const all = readAll(business);
+    const week = isoDate(planningWeekStart());
+    if (!all[week]) all[week] = { week, createdAt: new Date().toISOString(), hours: null, notes: '', planDraft: '', review: '', tasks: [] };
+    const result = fn(all[week]);
+    if (result && result.error) return result;
+    writeAll(business, all);
+    return { plan: all[week] };
+  }
+
+  function addTask(business, task) {
+    return withPlan(business, (plan) => {
+      if (plan.tasks.length >= MAX_TASKS) return { error: `A week holds at most ${MAX_TASKS} tasks.` };
+      plan.tasks.push(newTask({ ...task, source: 'owner' }));
+      return null;
+    });
+  }
+
+  function updateTask(business, id, { done }) {
+    if (!TASK_ID_RE.test(id || '')) return { error: 'Unknown task.' };
+    return withPlan(business, (plan) => {
+      const task = plan.tasks.find((t) => t.id === id);
+      if (!task) return { error: 'Unknown task.' };
+      task.done = Boolean(done);
+      return null;
+    });
+  }
+
+  function removeTask(business, id) {
+    if (!TASK_ID_RE.test(id || '')) return { error: 'Unknown task.' };
+    return withPlan(business, (plan) => {
+      const before = plan.tasks.length;
+      plan.tasks = plan.tasks.filter((t) => t.id !== id);
+      return plan.tasks.length === before ? { error: 'Unknown task.' } : null;
+    });
+  }
+
+  // The draft a "Draft it" run produced. Looks in every week, so a task
+  // drafted just after midnight on Monday still gets its draft.
+  function linkDraft(business, id, draft) {
+    if (!TASK_ID_RE.test(id || '')) return;
+    const all = readAll(business);
+    for (const plan of Object.values(all)) {
+      const task = (plan.tasks || []).find((t) => t.id === id);
+      if (task) {
+        task.draft = draft;
+        writeAll(business, all);
+        return;
+      }
+    }
+  }
+
+  return { current, savePlan, addTask, updateTask, removeTask, linkDraft };
+}
+
+module.exports = { createPlans, parsePlanTasks, weekStart, planningWeekStart, weekLabel, isoDate };

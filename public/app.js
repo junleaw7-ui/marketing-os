@@ -2564,8 +2564,201 @@ async function renderNextSteps(skillName, filename) {
 
 function panelTaskId() { return state.panelTaskId || ''; }
 
-// This week's plan on Home (weekly planning comes next).
-function renderHomeWeek(el) { el.hidden = true; }
+/* ---------- This week (Home) ---------- */
+
+const TASK_STAGE_LABELS = { todo: 'To do', draft: 'Drafted', ready: 'Ready', waiting: 'Waiting for your OK', sent: 'Sent', done: 'Done' };
+
+function taskStageChip(stage) {
+  return `<span class="stage-chip stage-${escapeHtml(stage)}">${escapeHtml(TASK_STAGE_LABELS[stage] || stage)}</span>`;
+}
+
+function planFetch(url, method, body) {
+  return fetch(url, {
+    method,
+    headers: { 'Content-Type': 'application/json' },
+    body: body ? JSON.stringify(body) : undefined,
+  }).then(async (res) => {
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Something went wrong.');
+    return data;
+  });
+}
+
+// A week's plan made by Content Strategy & Bets, or the form to make one.
+// Each task opens its skill with the task as the brief; the draft made is
+// linked back, so the task's stage follows it.
+async function renderHomeWeek(el) {
+  const client = state.activeClient;
+  let data;
+  try {
+    data = await fetchJson(`/plan?client=${encodeURIComponent(client)}`);
+  } catch (err) {
+    el.innerHTML = '';
+    return;
+  }
+  if (client !== state.activeClient) return;
+  const skills = await loadSkills().catch(() => []);
+  const plan = data.plan;
+
+  const planForm = (again) => `
+    <div class="week-form" id="week-form"${again ? ' hidden' : ''}>
+      <div class="week-form-row">
+        <label class="brief-label week-hours">Hours you have for marketing
+          <input type="number" id="week-hours" min="1" max="40" step="0.5" value="${escapeHtml(String((plan && plan.hours) || 3))}">
+        </label>
+        <label class="brief-label week-notes">Anything happening that week? (optional)
+          <input type="text" id="week-notes" autocomplete="off" placeholder="e.g. new Christmas brunch set from 1 Dec, closed 25 Dec" value="${escapeHtml((plan && plan.notes) || '')}">
+        </label>
+      </div>
+      ${again ? '<p class="week-note">Planning again adds new tasks. Tasks you already drafted or ticked done are kept.</p>' : ''}
+      <button type="button" class="run-btn" id="week-plan-btn">${again ? 'Plan again' : 'Plan my week'}</button>
+      <p class="week-note">Uses Content Strategy &amp; Bets for that one week, and your latest Performance Mining draft if you have one from the last 5 weeks. Takes up to two minutes. The plan is saved in Drafts too.</p>
+      <div class="loading-state" id="week-loading" hidden>Planning your week<span class="dots"><span>.</span><span>.</span><span>.</span></span></div>
+    </div>`;
+
+  if (!plan || !plan.tasks.length) {
+    el.innerHTML = `
+      <section class="week-card">
+        <div class="week-head">
+          <div>
+            <div class="ds-eyebrow">${data.upcoming ? 'Next week' : 'This week'}</div>
+            <h2 class="week-title">${escapeHtml(data.label)}</h2>
+          </div>
+        </div>
+        <p class="week-intro">Plan ${data.upcoming ? 'next' : 'this'} week's posts around the time you actually have. You get a short list, and each item opens the skill that drafts it.</p>
+        ${planForm(false)}
+        <div id="week-result"></div>
+      </section>`;
+  } else {
+    const finished = plan.tasks.filter((t) => ['ready', 'sent', 'done'].includes(t.stage)).length;
+    const pct = Math.round((finished / plan.tasks.length) * 100);
+    el.innerHTML = `
+      <section class="week-card">
+        <div class="week-head">
+          <div>
+            <div class="ds-eyebrow">${data.upcoming ? 'Next week' : 'This week'}</div>
+            <h2 class="week-title">${escapeHtml(data.label)}</h2>
+          </div>
+          <div class="week-progress" aria-label="${finished} of ${plan.tasks.length} ready or done">
+            <span><strong>${finished}</strong> of ${plan.tasks.length} ready or done</span>
+            <span class="week-bar"><span style="width:${pct}%"></span></span>
+          </div>
+        </div>
+        <ul class="week-tasks">
+          ${plan.tasks.map((t) => `
+            <li class="week-task stage-row-${escapeHtml(t.stage)}" data-task="${escapeHtml(t.id)}">
+              <label class="week-check" title="Tick when it's posted">
+                <input type="checkbox" class="week-done" ${t.done ? 'checked' : ''} aria-label="Done: ${escapeHtml(t.topic)}">
+              </label>
+              <div class="week-task-body">
+                <div class="week-task-topic">${t.platform ? `<span class="week-platform">${escapeHtml(t.platform)}</span> ` : ''}${escapeHtml(t.topic)}</div>
+                <div class="week-task-meta">${escapeHtml(toLabel(t.skill))} ${taskStageChip(t.stage)}</div>
+              </div>
+              <div class="week-task-actions">
+                ${t.draft
+                  ? `<a class="secondary-btn week-btn" href="#/history?open=${encodeURIComponent(t.draft)}">Open draft</a>`
+                  : `<button type="button" class="run-btn week-btn week-draft-btn">Draft it</button>`}
+                <button type="button" class="week-remove" aria-label="Remove this task" title="Remove">&times;</button>
+              </div>
+            </li>`).join('')}
+        </ul>
+        ${plan.review ? `<p class="week-review"><strong>At the end of the week:</strong> ${escapeHtml(plan.review)}</p>` : ''}
+        <div class="week-foot">
+          ${plan.planDraft ? `<a href="#/history?open=${encodeURIComponent(plan.planDraft)}">See the full plan</a>` : ''}
+          <button type="button" class="link-btn" id="week-add-toggle">+ Add a task</button>
+          <button type="button" class="link-btn" id="week-again-toggle">Plan again</button>
+        </div>
+        <div class="week-add" id="week-add" hidden>
+          <label class="brief-label">Skill
+            <select id="week-add-skill">${skills.slice().sort((a, b) => (DOMAIN_META[b.stage] && DOMAIN_META[b.stage].order === 3) - (DOMAIN_META[a.stage] && DOMAIN_META[a.stage].order === 3) || a.skillName.localeCompare(b.skillName)).map((s) => `<option value="${escapeHtml(s.skillName)}">${escapeHtml(toLabel(s.skillName))}</option>`).join('')}</select>
+          </label>
+          <label class="brief-label">Platform (optional)<input type="text" id="week-add-platform" autocomplete="off" placeholder="e.g. Instagram"></label>
+          <label class="brief-label">What it's about<input type="text" id="week-add-topic" autocomplete="off" placeholder="e.g. weekend opening hours"></label>
+          <button type="button" class="run-btn" id="week-add-btn">Add task</button>
+        </div>
+        ${planForm(true)}
+        <div id="week-result"></div>
+      </section>`;
+  }
+
+  const rerender = () => renderHomeWeek(el);
+
+  const planBtn = el.querySelector('#week-plan-btn');
+  planBtn.addEventListener('click', async () => {
+    const hours = Number(el.querySelector('#week-hours').value);
+    const notes = el.querySelector('#week-notes').value.trim();
+    const loading = el.querySelector('#week-loading');
+    planBtn.disabled = true;
+    planBtn.classList.add('pulsing');
+    loading.hidden = false;
+    try {
+      const out = await planFetch('/plan', 'POST', { clientName: client, hours, notes });
+      state.history = null;
+      if (client !== state.activeClient) return;
+      if (!out.found) {
+        el.querySelector('#week-result').innerHTML = `
+          <div class="week-empty">
+            <p>The plan didn't list any tasks, usually because it needs more details. Here's what it said:</p>
+            <pre class="output-text">${escapeHtml(out.output || '')}</pre>
+          </div>`;
+        return;
+      }
+      showToast(`Planned ${out.found} task${out.found === 1 ? '' : 's'} for this week.`, 'success');
+      rerender();
+    } catch (err) {
+      showToast(err.message, 'error');
+    } finally {
+      planBtn.disabled = false;
+      planBtn.classList.remove('pulsing');
+      loading.hidden = true;
+    }
+  });
+
+  if (!plan || !plan.tasks.length) return;
+
+  el.querySelector('#week-again-toggle').addEventListener('click', () => {
+    const form = el.querySelector('#week-form');
+    form.hidden = !form.hidden;
+  });
+  el.querySelector('#week-add-toggle').addEventListener('click', () => {
+    const box = el.querySelector('#week-add');
+    box.hidden = !box.hidden;
+  });
+  el.querySelector('#week-add-btn').addEventListener('click', async () => {
+    try {
+      await planFetch('/plan/tasks', 'POST', {
+        clientName: client,
+        skill: el.querySelector('#week-add-skill').value,
+        platform: el.querySelector('#week-add-platform').value,
+        topic: el.querySelector('#week-add-topic').value,
+      });
+      rerender();
+    } catch (err) { showToast(err.message, 'error'); }
+  });
+
+  el.querySelectorAll('.week-task').forEach((row) => {
+    const id = row.dataset.task;
+    const task = plan.tasks.find((t) => t.id === id);
+    const draftBtn = row.querySelector('.week-draft-btn');
+    if (draftBtn) {
+      draftBtn.addEventListener('click', () => {
+        openSkillPanel(task.skill, { brief: task.platform ? `${task.platform} — ${task.topic}` : task.topic, taskId: id });
+      });
+    }
+    row.querySelector('.week-done').addEventListener('change', async (e) => {
+      try {
+        await planFetch(`/plan/tasks/${encodeURIComponent(id)}`, 'PATCH', { clientName: client, done: e.target.checked });
+        rerender();
+      } catch (err) { showToast(err.message, 'error'); }
+    });
+    row.querySelector('.week-remove').addEventListener('click', async () => {
+      try {
+        await planFetch(`/plan/tasks/${encodeURIComponent(id)}?client=${encodeURIComponent(client)}`, 'DELETE');
+        rerender();
+      } catch (err) { showToast(err.message, 'error'); }
+    });
+  });
+}
 // Refresh whatever page is behind the panel that shows drafts.
 function onDraftWritten() {
   if (currentRoute() === '/' || currentRoute() === '/history') router();
