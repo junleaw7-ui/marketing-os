@@ -20,6 +20,7 @@ html {
   --ios-sheet: cubic-bezier(0.32, 0.72, 0, 1);
 }
 html.dark {
+  --accent-light: #64b5ff !important;
   --ios-bg: #000000;
   --ios-glass: rgba(30, 30, 32, 0.58);
   --ios-glass-edge: rgba(255, 255, 255, 0.13);

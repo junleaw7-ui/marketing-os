@@ -35,7 +35,7 @@
         <a href="#/create" data-route="/create">Create</a>
         <a href="#/history" data-route="/history">Drafts</a>
         <a href="#/approvals" data-route="/approvals">Outbox <span class="nav-count" id="approvals-count" hidden></span></a>
-        <a href="#/profile" data-route="/profile">My business</a>
+        <a href="#/profile" data-route="/profile"><span class="nav-long">My business</span><span class="nav-short">Business</span></a>
       </div>
     </div>
   </nav>
@@ -43,9 +43,9 @@
   <main id="view"></main>
 </div>
 
-<aside class="skill-overlay" id="skill-overlay">
+<aside class="skill-overlay" id="skill-overlay" inert>
   <div class="skill-overlay-backdrop" id="skill-overlay-backdrop"></div>
-  <div class="skill-panel" id="skill-panel" role="dialog" aria-modal="true">
+  <div class="skill-panel" id="skill-panel" role="dialog" aria-modal="true" aria-labelledby="panel-skill-name">
     <button type="button" class="panel-close" id="panel-close" aria-label="Close">&times;</button>
     <div class="panel-header">
       <span class="domain-badge" id="panel-domain-badge"></span>
@@ -121,7 +121,7 @@
   </div>
 </div>
 
-<div class="toast-container" id="toast-container"></div>
+<div class="toast-container" id="toast-container" role="status" aria-live="polite"></div>
 
 <script src="app.js"></script>
 </body>

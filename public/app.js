@@ -225,6 +225,7 @@ function showToast(message, type) {
   const container = document.getElementById('toast-container');
   const toast = document.createElement('div');
   toast.className = `toast${type ? ' ' + type : ''}`;
+  if (type === 'error') toast.setAttribute('role', 'alert');
   toast.textContent = message;
   container.appendChild(toast);
   // Slides back up before it goes (iOS banner style).
@@ -250,6 +251,52 @@ function moveNavPill() {
   pill.style.transform = `translateX(${active.offsetLeft}px)`;
 }
 window.addEventListener('resize', moveNavPill);
+
+// Every pop-up behaves the same for keyboard and screen-reader users: focus
+// moves into it, Tab stays inside, Escape closes the top one, and focus goes
+// back to whatever opened it. trapDialog returns a release function.
+const dialogStack = [];
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), video[controls], [tabindex]:not([tabindex="-1"])';
+
+function focusablesIn(box) {
+  return [...box.querySelectorAll(FOCUSABLE)].filter((el) => !el.closest('[hidden]') && el.getClientRects().length);
+}
+
+function trapDialog(box, { onEscape, initialFocus } = {}) {
+  const entry = { box, onEscape, opener: document.activeElement };
+  dialogStack.push(entry);
+  requestAnimationFrame(() => {
+    const target = (initialFocus && box.querySelector(initialFocus)) || focusablesIn(box)[0] || box;
+    if (target === box && !box.hasAttribute('tabindex')) box.setAttribute('tabindex', '-1');
+    target.focus({ preventScroll: true });
+  });
+  return function release() {
+    const i = dialogStack.indexOf(entry);
+    if (i === -1) return;
+    dialogStack.splice(i, 1);
+    const back = entry.opener;
+    if (back && back.isConnected && back.getClientRects().length && !back.closest('[inert]')) back.focus({ preventScroll: true });
+  };
+}
+
+document.addEventListener('keydown', (e) => {
+  // Drop pop-ups that were removed without being released.
+  while (dialogStack.length && !dialogStack[dialogStack.length - 1].box.isConnected) dialogStack.pop();
+  const top = dialogStack[dialogStack.length - 1];
+  if (!top) return;
+  if (e.key === 'Escape') {
+    e.preventDefault();
+    if (top.onEscape) top.onEscape();
+  } else if (e.key === 'Tab') {
+    const items = focusablesIn(top.box);
+    if (!items.length) { e.preventDefault(); return; }
+    const first = items[0];
+    const last = items[items.length - 1];
+    const inside = top.box.contains(document.activeElement);
+    if (e.shiftKey && (document.activeElement === first || !inside)) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && (document.activeElement === last || !inside)) { e.preventDefault(); first.focus(); }
+  }
+});
 
 async function fetchJson(url) {
   const res = await fetch(url);
@@ -903,6 +950,7 @@ async function renderMap(view) {
 
   view.innerHTML = `
     ${createTabs('/map')}
+    <h1 class="visually-hidden">Map of all skills</h1>
     <div class="map-page" id="map-page">
       <div class="map-toolbar">
         <div class="map-toolbar-left">
@@ -1138,9 +1186,9 @@ async function renderChart(view) {
           ${TIER_ORDER.map((t) => `<span class="chart-legend-item"><span class="chart-legend-swatch tier-${t}"></span>${escapeHtml(TIER_META[t].label)}</span>`).join('')}
         </div>
       </div>
-      <div class="chart-grid">
+      <div class="chart-grid" tabindex="0" role="region" aria-label="Skills by stage and who does the work">
         <div class="chart-stagebar">
-          <div class="chart-rollout-label">Rollout order<br><span style="opacity:.6">first <span class="rl-arrow">&rarr;</span> last</span></div>
+          <div class="chart-rollout-label">Rollout order<br><span>first <span class="rl-arrow">&rarr;</span> last</span></div>
           ${stageCards}
         </div>
         ${rows}
@@ -1548,25 +1596,25 @@ async function renderSettingsPage(view) {
     </div>
     <div class="settings-grid">
       <div class="settings-card">
-        <h3>Business Name</h3>
+        <h2>Business Name</h2>
         <p>${escapeHtml(settings.businessName || 'Not available')}</p>
       </div>
       <div class="settings-card">
-        <h3>Brand Voice Summary</h3>
+        <h2>Brand Voice Summary</h2>
         <p>${escapeHtml(settings.brandVoiceSummary || 'Not available')}</p>
       </div>
       <div class="settings-card">
-        <h3>Active TODOs</h3>
+        <h2>Active TODOs</h2>
         <ul>${(settings.activeTodos || []).map((t) => `<li>${escapeHtml(t)}</li>`).join('') || '<li>No active todos</li>'}</ul>
       </div>
       <div class="settings-card">
-        <h3>System Status</h3>
+        <h2>System Status</h2>
         <p>Skills loaded: ${settings.skillCount}</p>
         <p>Domains: ${settings.domainCount}</p>
         <p>Last run: ${settings.lastInvocation ? formatTimestamp(settings.lastInvocation) : 'No runs yet'}</p>
       </div>
       <div class="settings-card">
-        <h3>Repository</h3>
+        <h2>Repository</h2>
         <p><a href="https://github.com/junleaw7-ui/pixel-and-co-agent-os" target="_blank" rel="noopener">github.com/junleaw7-ui/pixel-and-co-agent-os</a></p>
       </div>
     </div>
@@ -1597,7 +1645,7 @@ function renderOnboard(view) {
     </div>
     <div class="onboard-form" id="onboard-step-answers">
       <div class="onboard-section">
-        <h3>1. The basics</h3>
+        <h2>1. The basics</h2>
         <p class="onboard-hint">What you'd tell a new customer.</p>
         <div class="onboard-grid">
           ${onboardField('businessName', 'Business name', { required: true, placeholder: 'e.g. Kedai Kek Mak Ngah' })}
@@ -1615,7 +1663,7 @@ function renderOnboard(view) {
       </div>
 
       <div class="onboard-section">
-        <h3>2. Customers & channels</h3>
+        <h2>2. Customers & channels</h2>
         <p class="onboard-hint">Who buys from you, and where they find you.</p>
         ${onboardField('customers', 'Who are your customers?', { required: true, multiline: true, placeholder: 'e.g. Working mums and families ordering for Raya and birthdays' })}
         <div class="brief-label">Platforms you use <span class="onboard-required">*</span>
@@ -1626,7 +1674,7 @@ function renderOnboard(view) {
       </div>
 
       <div class="onboard-section">
-        <h3>3. Voice & language</h3>
+        <h2>3. Voice & language</h2>
         <p class="onboard-hint">How you want to sound.</p>
         ${onboardField('vibe', 'Three words for your vibe', { required: true, placeholder: 'e.g. homely, honest, cheerful' })}
         <label class="brief-label">Language <span class="onboard-required">*</span>
@@ -1638,7 +1686,7 @@ function renderOnboard(view) {
       </div>
 
       <div class="onboard-section">
-        <h3>4. Examples & no-go (optional)</h3>
+        <h2>4. Examples & no-go (optional)</h2>
         <p class="onboard-hint">Real examples help most. Paste a post and say why you liked or disliked it.</p>
         ${onboardField('likedExample', 'A post you liked, and why', { multiline: true })}
         ${onboardField('dislikedExample', 'A post you disliked, and why', { multiline: true })}
@@ -1655,7 +1703,7 @@ function renderOnboard(view) {
 
     <div class="onboard-form onboard-review" id="onboard-step-review" hidden>
       <div class="onboard-section">
-        <h3>Review your brand profile</h3>
+        <h2>Review your brand profile</h2>
         <p class="onboard-hint">This is a draft. Edit anything that doesn't sound like you. It's saved only when you click Create.</p>
         <div class="onboard-notes" id="ob-notes"></div>
         <label class="brief-label">Brand profile (BRAND.md)
@@ -1890,7 +1938,7 @@ async function renderApprovals(view) {
     ${decided.length ? `<details class="approvals-past"><summary>Decided (${decided.length})</summary><div class="approvals-list">${decided.map(card).join('')}</div></details>` : ''}
     <details class="approvals-past">
       <summary>Activity log (${log.length})</summary>
-      <div class="table-scroll">
+      <div class="table-scroll" tabindex="0" role="region" aria-label="Activity log">
         <table class="activity-table">
           <thead><tr><th>Time</th><th>Event</th><th>Skill</th><th>App</th><th>What</th><th>By</th><th>Result</th></tr></thead>
           <tbody>${log.map((e) => `<tr><td>${escapeHtml(formatTimestamp(Date.parse(e.time)))}</td><td>${escapeHtml(e.event)}</td><td>${escapeHtml(e.skill ? toLabel(e.skill) : '')}</td><td>${escapeHtml(e.connector || '')}</td><td>${escapeHtml(e.summary || '')}</td><td>${escapeHtml(e.by || '')}</td><td>${escapeHtml(e.result || '')}</td></tr>`).join('') || '<tr><td colspan="7">No activity yet.</td></tr>'}</tbody>
@@ -1985,7 +2033,7 @@ async function renderApps(view) {
           <article class="app-card" data-app="${escapeHtml(a.id)}">
             <div class="app-head">
               <div>
-                <h3>${escapeHtml(a.name)}</h3>
+                <h2>${escapeHtml(a.name)}</h2>
                 <p class="app-summary">${escapeHtml(a.summary || '')}</p>
               </div>
               <span class="app-status ${st.cls}">${st.label}</span>
@@ -2080,9 +2128,9 @@ async function renderProfile(view) {
     </div>
     <div class="onboard-form profile-form">
       <div class="onboard-section onboard-review">
-        <h3>Brand profile (BRAND.md)</h3>
+        <h2 id="pf-brand-title">Brand profile (BRAND.md)</h2>
         <p class="onboard-hint">Your previous version is kept as a backup each time you save.</p>
-        <textarea class="brief-input" id="pf-brand"></textarea>
+        <textarea class="brief-input" id="pf-brand" aria-labelledby="pf-brand-title"></textarea>
       </div>
       <div class="onboard-actions">
         <button type="button" class="run-btn" id="pf-save" disabled>Save profile</button>
@@ -2090,7 +2138,7 @@ async function renderProfile(view) {
       </div>
 
       <div class="onboard-section" style="margin-top:24px">
-        <h3>Improve with AI</h3>
+        <h2>Improve with AI</h2>
         <p class="onboard-hint">Fill in at least one. The AI suggests an updated profile for you to review — it never saves on its own.</p>
         <label class="brief-label">A post you liked, and why
           <textarea class="brief-input" id="pf-liked" rows="3"></textarea>
@@ -2110,7 +2158,7 @@ async function renderProfile(view) {
       </div>
 
       <div class="onboard-section onboard-review" id="pf-suggestion" hidden>
-        <h3>Suggested profile</h3>
+        <h2>Suggested profile</h2>
         <div class="onboard-notes" id="pf-summary"></div>
         <textarea class="brief-input" id="pf-suggested"></textarea>
         <div class="onboard-actions" style="margin-top:12px">
@@ -2268,7 +2316,8 @@ async function openReferenceModal(filename) {
   const cache = state.refDetails || (state.refDetails = {});
   textEl.textContent = cache[filename] === undefined ? 'Loading draft…' : cache[filename];
   modal.hidden = false;
-  document.getElementById('ref-modal-close').focus();
+  if (state.releaseRefModal) state.releaseRefModal();
+  state.releaseRefModal = trapDialog(modal.querySelector('.ref-modal-box'), { onEscape: closeReferenceModal, initialFocus: '#ref-modal-close' });
   if (cache[filename] === undefined) {
     try {
       cache[filename] = (await fetchJson(`/history/${encodeURIComponent(filename)}`)).content.trim();
@@ -2282,6 +2331,7 @@ async function openReferenceModal(filename) {
 function closeReferenceModal() {
   const modal = document.getElementById('ref-modal');
   modal.hidden = true;
+  if (state.releaseRefModal) { state.releaseRefModal(); state.releaseRefModal = null; }
   const back = document.querySelector(`#ref-list .ref-item[data-file="${CSS.escape(modal.dataset.file || '')}"] .ref-toggle`);
   if (back) back.focus();
 }
@@ -2413,7 +2463,12 @@ async function openSkillPanel(skillName, opts = {}) {
     }
   }).catch(() => {});
 
-  document.getElementById('skill-overlay').classList.add('open');
+  const overlay = document.getElementById('skill-overlay');
+  const wasOpen = overlay.classList.contains('open');
+  overlay.inert = false;
+  overlay.classList.add('open');
+  if (!wasOpen) state.releaseSkillPanel = trapDialog(document.getElementById('skill-panel'), { onEscape: closeSkillPanel, initialFocus: '#panel-brief' });
+  else document.getElementById('panel-brief').focus({ preventScroll: true });
 }
 
 function renderAppCalls(el, calls) {
@@ -2427,9 +2482,12 @@ function renderAppCalls(el, calls) {
 }
 
 function closeSkillPanel() {
-  document.getElementById('ref-modal').hidden = true;
-  document.getElementById('skill-overlay').classList.remove('open');
+  if (!document.getElementById('ref-modal').hidden) closeReferenceModal();
+  const overlay = document.getElementById('skill-overlay');
+  overlay.classList.remove('open');
+  overlay.inert = true;
   activeSkill = null;
+  if (state.releaseSkillPanel) { state.releaseSkillPanel(); state.releaseSkillPanel = null; }
 }
 
 async function typewrite(el, text, myToken, isCurrentToken) {
@@ -3148,7 +3206,9 @@ async function openScheduleForm(draftFile, body, opts = {}) {
     try { await postDashboard(`/actions/${encodeURIComponent(id)}/decide`, { decision: 'reject', confirm: true }); } catch (err) { /* already gone */ }
     refreshApprovalsCount();
   };
-  const close = async () => { await discard(); wrap.remove(); };
+  let release = () => {};
+  const close = async () => { await discard(); wrap.remove(); release(); };
+  release = trapDialog(wrap.querySelector('.sched-box'), { onEscape: close });
   wrap.querySelector('#sched-close').addEventListener('click', close);
   wrap.querySelector('.sched-backdrop').addEventListener('click', close);
   if (!st.allowed) return;
@@ -3247,6 +3307,7 @@ async function openScheduleForm(draftFile, body, opts = {}) {
         if (res.action.status !== 'scheduled') throw new Error(res.action.result || 'pendpost did not schedule it.');
         showToast('Scheduled. pendpost posts it at its time; follow it in the Outbox.', 'success');
         wrap.remove();
+        release();
         state.history = null;
         refreshApprovalsCount();
         router();
@@ -3503,7 +3564,7 @@ async function renderResults(view) {
     ${top}
     ${leads}
     <div class="res-h2-row"><h2 class="res-h2">Campaigns</h2><button type="button" class="secondary-btn" id="res-csv">Download CSV</button></div>
-    <div class="table-scroll res-table">
+    <div class="table-scroll res-table" tabindex="0" role="region" aria-label="Campaigns">
       <table>
         <thead><tr><th>Campaign</th><th>Goal</th><th class="num">Spend</th><th class="num">Results</th><th class="num">Cost / result</th><th class="num">CTR</th><th class="num">ROAS</th><th>Check</th></tr></thead>
         <tbody>${rows || '<tr><td colspan="8">No campaigns in this range.</td></tr>'}</tbody>
@@ -3718,7 +3779,7 @@ async function renderStudio(view) {
     </div>
     <div class="studio-grid">
       <section class="studio-card">
-        <h3><span class="studio-step">1</span> Your product photo</h3>
+        <h2><span class="studio-step">1</span> Your product photo</h2>
         <div id="st-selected"></div>
         <label class="studio-drop">
           <input type="file" id="st-file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp">
@@ -3727,7 +3788,7 @@ async function renderStudio(view) {
         <p class="studio-note">A clear photo of the real product works best: good light, the whole product in view, nothing covering the label. Every new photo is made from this one.</p>
       </section>
       <section class="studio-card">
-        <h3><span class="studio-step">2</span> New photo</h3>
+        <h2><span class="studio-step">2</span> New photo</h2>
         <div class="studio-chips" role="radiogroup" aria-label="Kind of photo">${radio('st-preset', Object.entries(st.presets).map(([id, p]) => [id, p.label]))}</div>
         <p class="studio-hint" id="st-preset-hint"></p>
         <label class="brief-label" for="st-scene">Setting <span id="st-scene-need"></span>
@@ -3746,7 +3807,7 @@ async function renderStudio(view) {
         <p class="studio-note">Gemini redraws the whole picture, so a label, logo or text can come out slightly wrong. Words and prices are left off: add them in Canva afterwards. AI photos carry Google's invisible SynthID watermark.</p>
       </section>
       <section class="studio-card">
-        <h3><span class="studio-step">3</span> Video</h3>
+        <h2><span class="studio-step">3</span> Video</h2>
         <div class="studio-chips" role="radiogroup" aria-label="Camera movement">${radio('st-motion', Object.entries(st.motions))}</div>
         <div class="studio-row">
           <label class="brief-label">Length
@@ -3970,7 +4031,9 @@ function openMediaCompare(item, items, onDone) {
       <div class="studio-row"><button type="button" class="run-btn" id="mc-save">Save</button></div>
     </div>`;
   document.body.appendChild(wrap);
-  const close = () => wrap.remove();
+  let release = () => {};
+  const close = () => { wrap.remove(); release(); };
+  release = trapDialog(wrap.querySelector('.sched-box'), { onEscape: close, initialFocus: '#mc-close' });
   wrap.querySelector('#mc-close').addEventListener('click', close);
   wrap.querySelector('.sched-backdrop').addEventListener('click', close);
   wrap.querySelector('#mc-save').addEventListener('click', async () => {

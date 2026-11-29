@@ -169,6 +169,8 @@ h1, h2, h3, h4 { font-family: var(--font-display); letter-spacing: -0.018em; }
 }
 
 /* Notification badge: iOS red. */
+/* Full tab names on wide screens; short ones in the phone tab bar. */
+.nav-short { display: none; }
 .nav-count { background: var(--danger); color: #fff; font-weight: 600; font-variant-numeric: tabular-nums; }
 
 /* ---------- Page entrance ---------- */
@@ -195,6 +197,7 @@ h1, h2, h3, h4 { font-family: var(--font-display); letter-spacing: -0.018em; }
   line-height: 1.12;
 }
 .ds-title, .week-title, .dd-title, .dc-title, .picker-title, .sched-head h3,
+.settings-card h2, .onboard-section h2, .app-head h2, .studio-card h2,
 .start-guide-head h2, .chart-header-bar h1, .cosmic-title, .map-hub-title {
   font-family: var(--font-display);
   font-weight: 700;
@@ -242,11 +245,11 @@ h1, h2, h3, h4 { font-family: var(--font-display); letter-spacing: -0.018em; }
 
 /* Prominent button: filled tint with a glass sheen. */
 .run-btn, .approval-actions .approve-btn, .approval-actions .confirm-btn {
-  background: var(--accent);
+  background: var(--accent-fill);
   color: #fff;
   font-weight: 600;
   letter-spacing: -0.01em;
-  box-shadow: 0 6px 18px color-mix(in srgb, var(--accent) 30%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--accent-fill) 35%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.28);
 }
 .run-btn { padding: 13px 22px; font-size: 1rem; }
 .run-btn:hover { opacity: 1; filter: brightness(1.08); }
@@ -291,6 +294,8 @@ h1, h2, h3, h4 { font-family: var(--font-display); letter-spacing: -0.018em; }
   letter-spacing: 0;
 }
 .stage-chip { padding: 3px 10px; font-size: 0.7rem; }
+/* A badge that wraps to two lines keeps soft corners instead of a squashed pill. */
+.pp-mode { border-radius: 12px; padding: 5px 12px; line-height: 1.35; }
 .domain-badge { font-weight: 600; letter-spacing: 0; }
 .next-chip, .guide-skill, .goal-first, .studio-pick span {
   border-radius: 999px;
@@ -302,8 +307,8 @@ h1, h2, h3, h4 { font-family: var(--font-display); letter-spacing: -0.018em; }
 }
 .guide-skill { background: var(--fill); color: var(--text-primary); }
 .guide-skill:hover { background: var(--accent-soft); color: var(--accent); }
-.next-chip:hover { background: var(--accent); color: #fff; }
-.studio-pick input:checked + span { background: var(--accent); color: #fff; }
+.next-chip:hover { background: var(--accent-fill); color: #fff; }
+.studio-pick input:checked + span { background: var(--accent-fill); color: #fff; }
 
 /* ---------- Segmented controls ---------- */
 
@@ -421,8 +426,8 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
   transition: background 200ms ease, border-color 200ms ease, transform 380ms var(--ease-spring);
 }
 .week-check input[type="checkbox"]:checked {
-  background: var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8.4 6.8 11 12 5' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 14px no-repeat;
-  border-color: var(--accent);
+  background: var(--accent-fill) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8.4 6.8 11 12 5' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 14px no-repeat;
+  border-color: var(--accent-fill);
   animation: checkPop 420ms var(--ease-spring);
 }
 @keyframes checkPop { 0% { transform: scale(0.7); } 100% { transform: scale(1); } }
@@ -605,6 +610,8 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
     text-overflow: ellipsis;
   }
   .nav-pill { top: 4px; bottom: 4px; }
+  .nav-long { display: none; }
+  .nav-short { display: inline; }
   #view { padding-bottom: 110px; }
   .toast-container { top: 8px; }
   .skill-panel { padding: 30px 18px 22px; border-radius: 26px; }
