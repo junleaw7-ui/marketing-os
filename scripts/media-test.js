@@ -4,7 +4,7 @@ const assert = require('assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { createMedia, buildImagePrompt, readGeminiImage } = require('../media');
+const { createMedia, buildImagePrompt, readGeminiImage, priceFrom } = require('../media');
 
 const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(40, 1)]);
 const JPG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(40, 2)]);
@@ -248,6 +248,16 @@ function setup({ env = { GEMINI_API_KEY: 'g-key', HIGGSFIELD_API_KEY_ID: 'id', H
     assert.ok(m.remove('', item.id).ok);
     assert.ok(!fs.existsSync(path.join(root, 'memory', 'media', `${item.id}.png`)));
     assert.strictEqual(m.fileOf('', '../../.env'), null);
+  });
+
+  await test('price: usd field, or the per-second sentence Seedance 2.5 sends (real reply, 29 Nov 2026)', async () => {
+    assert.deepStrictEqual(priceFrom({ usd: '0.31' }, '720p', 5), { usd: 0.31 });
+    const real = { type: 'description', pricing_description: 'Standard self-serve rates in USD per video second: 480p: $0.1177; 720p: $0.2647; 1080p: $0.6518. Total price = selected rate × output duration in seconds.' };
+    assert.deepStrictEqual(priceFrom(real, '720p', 5), { usd: 1.32, rate: 0.2647 });
+    assert.deepStrictEqual(priceFrom(real, '720p', 10), { usd: 2.65, rate: 0.2647 });
+    assert.strictEqual(priceFrom(real, undefined, 5).usd, null, 'no resolution in the request: show the text instead');
+    assert.match(priceFrom(real, undefined, 5).note, /720p: \$0.2647/);
+    assert.deepStrictEqual(priceFrom({}, '720p', 5), { usd: null, note: '' });
   });
 
   await test('prompt never asks for text on the picture', async () => {

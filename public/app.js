@@ -3598,7 +3598,7 @@ async function renderStudio(view) {
     try {
       const est = await postDashboard('/media/video/estimate', videoBody());
       confirmEl.innerHTML = `
-        <p class="studio-price">${est.usd === null ? "Higgsfield didn't give a price for this one. Check it in the Higgsfield console first if you're unsure." : `This ${est.seconds}-second video costs about <b>${escapeHtml(usd(est.usd))}</b> from your Higgsfield balance.`}</p>
+        <p class="studio-price">${est.usd === null ? (est.note ? `Higgsfield's price: ${escapeHtml(est.note)}` : "Higgsfield didn't give a price for this one. Check it in the Higgsfield console first if you're unsure.") : `This ${est.seconds}-second video costs about <b>${escapeHtml(usd(est.usd))}</b> from your Higgsfield balance${est.rate ? ` (${escapeHtml(usd(est.rate))} a second)` : ''}.`}</p>
         <div class="studio-row"><button type="button" class="run-btn" id="st-video-go">Make the video</button><button type="button" class="secondary-btn" id="st-video-back">Not now</button></div>`;
       confirmEl.hidden = false;
       videoBtn.hidden = true;

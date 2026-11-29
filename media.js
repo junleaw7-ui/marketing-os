@@ -98,6 +98,19 @@ const VIDEO_MODELS = {
 
 const SAFETY_REASONS = ['SAFETY', 'IMAGE_SAFETY', 'PROHIBITED_CONTENT', 'IMAGE_PROHIBITED_CONTENT', 'BLOCKLIST', 'SPII'];
 
+// Higgsfield's estimate gives {"usd": "0.31"} for some models, and for
+// others (Seedance 2.5, checked 29 Nov 2026) only a sentence: "Standard
+// self-serve rates in USD per video second: 480p: $0.1177; 720p: $0.2647;
+// ...". Then the per-second rate for our resolution times the length.
+function priceFrom(data, resolution, seconds) {
+  const usd = data && data.usd !== undefined ? Number(data.usd) : NaN;
+  if (Number.isFinite(usd)) return { usd };
+  const text = data && typeof data.pricing_description === 'string' ? data.pricing_description : '';
+  const m = resolution && /per (?:video )?second/i.test(text) && text.match(new RegExp(`${resolution}:\\s*\\$([0-9.]+)`));
+  if (m) return { usd: Math.round(Number(m[1]) * seconds * 100) / 100, rate: Number(m[1]) };
+  return { usd: null, note: text.slice(0, 300) };
+}
+
 function sniffImage(buf) {
   if (buf.length > 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return { mime: 'image/jpeg', ext: 'jpg' };
   if (buf.length > 8 && buf.slice(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return { mime: 'image/png', ext: 'png' };
@@ -372,8 +385,7 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
       const body = v.build({ imageUrl: 'https://example.com/product.jpg', prompt: v.prompt, duration: v.secs });
       const res = await fetchFn(`${hfBase}/estimate/${cfg.videoModel}`, { method: 'POST', headers: hfHeaders(), body: JSON.stringify(body) });
       const data = await res.json().catch(() => ({}));
-      const usd = res.ok && data.usd !== undefined ? Number(data.usd) : null;
-      return { usd: Number.isFinite(usd) ? usd : null, seconds: v.secs, model: cfg.videoModel };
+      return { ...priceFrom(res.ok ? data : {}, body.resolution, v.secs), seconds: v.secs, model: cfg.videoModel };
     } catch (err) {
       return { usd: null, seconds: v.secs, model: cfg.videoModel };
     }
@@ -517,4 +529,4 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
   return { status, list, fileOf, addUpload, generateImages, setCheck, remove, estimateVideo, startVideo, cancelVideo, pollOnce, resume, isId: (id) => ID_RE.test(String(id)) };
 }
 
-module.exports = { createMedia, buildImagePrompt, buildVideoPrompt, readGeminiImage, sniffImage, PRESETS, MOTIONS, VIDEO_MODELS };
+module.exports = { createMedia, priceFrom, buildImagePrompt, buildVideoPrompt, readGeminiImage, sniffImage, PRESETS, MOTIONS, VIDEO_MODELS };
