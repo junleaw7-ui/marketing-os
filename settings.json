@@ -55,10 +55,15 @@
   "media": {
     "imageModel": "gemini-nano-banana-2.1",
     "imagePriceUsd": 0.034,
-    "videoModel": "bytedance/seedance-2.5/image-to-video",
+    "videoModel": "sand/magi-2/image-to-video",
     "dailyImages": 40,
     "dailyVideos": 6,
-    "videoTimeoutMin": 20,
-    "note": "Photos & videos page (media.js). Gemini puts the owner's real product photo in a new scene; Higgsfield turns a photo into a short clip. The server calls them only on the owner's click; no skill gets these tools. Daily limits are shared by all businesses. imagePriceUsd is Google's listed 1K price (Nov 2026), shown as a guide; video prices come from Higgsfield's estimate endpoint. videoModel: bytedance/seedance-2.5/image-to-video (default), bytedance/seedance-2.0/image-to-video, kling-video/v3.0/std/image-to-video, kling-video/v2.6/pro/image-to-video or wan/v2.6/image-to-video."
+    "videoTimeoutMin": 30,
+    "videoChoices": [
+      "sand/magi-2/image-to-video",
+      "bytedance/seedance-2.5/image-to-video"
+    ],
+    "dailyVideoSeconds": 600,
+    "note": "Photos & videos page (media.js). Gemini puts the owner's real product photo in a new scene; Higgsfield turns a photo into a video. The server calls them only on the owner's click; no skill gets these tools. videoModel is the default and videoChoices are offered on the page (MAGI-2: 30 s max, 1080p, US$0.08/s listed; Seedance 2.5: 30 s max, 720p, US$0.2647/s). Lengths 5 s to 3 min: anything longer than a model's longest clip is made in parts, each starting from the last frame of the one before, joined with ffmpeg (ffmpeg-static). Daily limits are shared by all businesses: dailyVideos jobs and dailyVideoSeconds seconds. videoTimeoutMin is per part."
   }
 }

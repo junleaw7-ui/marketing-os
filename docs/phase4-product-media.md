@@ -39,13 +39,28 @@ GPU. It stays the fallback if hosted output changes products too often.
    Festive season, Flat lay, Space for text, Describe it yourself; sizes
    1:1, 4:5, 9:16, 16:9; 1 to 4 at a time. The prompt never asks for
    words, prices or logos on the picture (added in Canva afterwards).
-3. **Short video** (Higgsfield, default
-   `bytedance/seedance-2.0/image-to-video`, 720p, no audio; Kling 3.0,
-   Kling 2.6 Pro and Wan 2.6 also supported): slow zoom in, turn around
-   it, or still camera with gentle movement; 5 or 10 seconds. The price
-   is shown first. The server polls every 6 seconds, keeps polling after
-   a restart, gives up after 20 minutes, downloads the MP4, then deletes
-   the request on Higgsfield.
+3. **Video** (Higgsfield; the page offers **MAGI-2**
+   `sand/magi-2/image-to-video`, the default, 1080p, US$0.08/s listed,
+   and **Seedance 2.5** `bytedance/seedance-2.5/image-to-video`, 720p,
+   no audio, US$0.2647/s): slow zoom in, turn around it, or still camera
+   with gentle movement; 5 s, 10 s, 30 s, 1, 2 or 3 minutes. Both models
+   make at most 30 s per request, so longer videos are made in 30-second
+   parts: each part's last frame (ffmpeg) is uploaded as the next part's
+   start image with "continue smoothly from this frame", and the parts
+   are joined into one MP4 (ffmpeg concat, re-encoded if needed). If a
+   later part fails or is canceled, the parts already made (and charged)
+   are joined and kept. The price (estimate for one part times the
+   parts) is shown first. The server polls every 6 seconds, keeps
+   polling after a restart, gives up on a part after 30 minutes,
+   downloads each part, then deletes the request on Higgsfield. Daily
+   limits: 6 videos and 600 seconds of video.
+   On 29 Nov 2026 MAGI-2 answered `403 model_unavailable` for this API
+   key and was not in the key's `GET /models` catalog (it is marked
+   "Higgsfield Exclusive"/"Contact sales"), so the page says so and the
+   owner can pick Seedance 2.5. MAGI-2's input schema is not published:
+   `image_url`, `prompt` and `duration` are assumed from the other
+   image-to-video models. Chaining parts can let the product drift over
+   a long video; the owner's side-by-side check covers the whole video.
 4. **Check**: AI results start as "needs check". Only the owner's own
    photos and checked results can be used in the Schedule form or as
    the start of a video.

@@ -143,10 +143,14 @@ but change its details to your own before running.
    festive season, flat lay, space for text, or describe it yourself),
    add the setting if you like, pick the size and how many, then **Make**.
    Gemini puts your product in the new scene in about 10 to 30 seconds.
-3. **Short video**: pick how the camera moves and the length, then
-   **Check the price**. You see what Higgsfield will charge before you
-   click **Make the video**. It takes about 1 to 5 minutes; you can leave
-   the page.
+3. **Video**: pick how the camera moves, the length (5 seconds up to
+   3 minutes) and the video model, then **Check the price**. You see
+   what Higgsfield will charge before you click **Make the video**.
+   Videos longer than 30 seconds are made in 30-second parts, each
+   starting where the last one ended, and joined into one video, so a
+   3-minute video takes a while; you can leave the page. If a later part
+   fails, you keep the parts that were made. If the page says your
+   Higgsfield account can't use MAGI-2 yet, pick Seedance 2.5.
 
 Every AI photo and video starts as **needs your check**. Click **Compare
 and check** to see it next to your real photo. Look at the shape,

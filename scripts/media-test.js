@@ -4,7 +4,7 @@ const assert = require('assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { createMedia, buildImagePrompt, readGeminiImage, priceFrom } = require('../media');
+const { createMedia, buildImagePrompt, readGeminiImage, priceFrom, planParts } = require('../media');
 
 const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(40, 1)]);
 const JPG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(40, 2)]);
@@ -27,26 +27,48 @@ function fakeApis() {
   const s = {
     calls,
     gemini: () => reply(200, { candidates: [{ content: { parts: [{ text: 'Here you go' }, { inlineData: { mimeType: 'image/png', data: PNG.toString('base64') } }] }, finishReason: 'STOP' }] }),
+    // Status replies for every request, in order (each part is a new request).
     hfStatus: ['queued', 'in_progress', 'completed'],
-    statusUrl: `${HF}/requests/req-1/status`,
+    statusUrl: null, // set to override the status URL Higgsfield sends back
+    magi: 'ok', // 'unavailable': MAGI-2 answers 403 model_unavailable
+    estimate: { usd: '0.31' },
+    requests: 0,
   };
+  const partVideo = (n) => Buffer.concat([MP4, Buffer.from(`part-${n}`)]);
+  s.partVideo = partVideo;
   s.fetchFn = async (url, opts = {}) => {
     calls.push({ url, method: opts.method || 'GET', headers: opts.headers || {}, body: opts.body });
     if (url.includes(':generateContent')) return s.gemini(url, opts);
     if (url === `${HF}/files/generate-upload-url`) return reply(200, { upload_url: 'https://storage.example/put?sig=1', public_url: 'https://cdn.example/in.jpg', upload_headers: { 'x-amz-tagging': 'retention=temporary' } });
     if (url.startsWith('https://storage.example/')) return reply(200, {});
-    if (url.startsWith(`${HF}/estimate/`)) return reply(200, { usd: '0.31' });
-    if (url === `${HF}/bytedance/seedance-2.5/image-to-video`) return reply(200, { status: 'queued', request_id: 'req-1', status_url: s.statusUrl, cancel_url: `${HF}/requests/req-1/cancel` });
-    if (url === `${HF}/requests/req-1/status`) {
-      const st = s.hfStatus.length > 1 ? s.hfStatus.shift() : s.hfStatus[0];
-      return reply(200, st === 'completed' ? { status: st, video: { url: 'https://cdn.example/out.mp4' } } : { status: st });
+    if (url.startsWith(`${HF}/estimate/sand/magi-2`) && s.magi === 'unavailable') return reply(403, { detail: 'model_unavailable' });
+    if (url.startsWith(`${HF}/estimate/`)) return reply(200, s.estimate);
+    if (url === `${HF}/sand/magi-2/image-to-video` && s.magi === 'unavailable') return reply(403, { detail: 'model_unavailable' });
+    if (url === `${HF}/bytedance/seedance-2.5/image-to-video` || url === `${HF}/sand/magi-2/image-to-video` || url === `${HF}/kling-video/v2.6/pro/image-to-video`) {
+      const n = ++s.requests;
+      return reply(200, { status: 'queued', request_id: `req-${n}`, status_url: s.statusUrl || `${HF}/requests/req-${n}/status`, cancel_url: `${HF}/requests/req-${n}/cancel` });
     }
-    if (url === 'https://cdn.example/out.mp4') return reply(200, MP4);
-    if (url === `${HF}/requests/req-1/cancel`) return reply(202, {});
-    if (url === `${HF}/requests/req-1` && opts.method === 'DELETE') return reply(200, { status: 'deleted' });
+    let m = url.match(/\/requests\/req-(\d+)\/status$/);
+    if (m) {
+      const st = s.hfStatus.length > 1 ? s.hfStatus.shift() : s.hfStatus[0];
+      return reply(200, st === 'completed' ? { status: st, video: { url: `https://cdn.example/out-${m[1]}.mp4` } } : { status: st });
+    }
+    m = url.match(/^https:\/\/cdn\.example\/out-(\d+)\.mp4$/);
+    if (m) return reply(200, partVideo(m[1]));
+    if (/\/requests\/req-\d+\/cancel$/.test(url)) return reply(202, {});
+    if (/\/requests\/req-\d+$/.test(url) && opts.method === 'DELETE') return reply(200, { status: 'deleted' });
     return reply(404, { detail: `no fake for ${url}` });
   };
   return s;
+}
+
+// Stands in for ffmpeg: the "last frame" is a JPEG naming its part, and
+// joining puts the part files one after another.
+function fakeVideoTools() {
+  const t = { frames: [], joins: [] };
+  t.lastFrame = async (file) => { t.frames.push(path.basename(file)); return Buffer.concat([JPG, Buffer.from(path.basename(file))]); };
+  t.join = async (files, out) => { t.joins.push(files.map((f) => path.basename(f))); fs.writeFileSync(out, Buffer.concat(files.map((f) => fs.readFileSync(f)))); };
+  return t;
 }
 
 function setup({ env = { GEMINI_API_KEY: 'g-key', HIGGSFIELD_API_KEY_ID: 'id', HIGGSFIELD_API_KEY_SECRET: 'secret' }, media = {} } = {}) {
@@ -54,10 +76,22 @@ function setup({ env = { GEMINI_API_KEY: 'g-key', HIGGSFIELD_API_KEY_ID: 'id', H
   const clientsDir = path.join(root, 'clients');
   fs.mkdirSync(path.join(clientsDir, 'bloom-retail'), { recursive: true });
   const apis = fakeApis();
+  const tools = fakeVideoTools();
   let t = Date.parse('2026-11-29T03:00:00Z');
   const logs = [];
-  const m = createMedia({ root, clientsDir, settings: { media }, env, fetchFn: apis.fetchFn, now: () => t, pollMs: 60000, logFn: (l) => logs.push(l) });
-  return { m, apis, root, clientsDir, logs, advance: (ms) => { t += ms; } };
+  // Most tests use Seedance 2.5; MAGI-2 (the real default) has its own tests.
+  const m = createMedia({ root, clientsDir, settings: { media: { videoModel: 'bytedance/seedance-2.5/image-to-video', ...media } }, env, fetchFn: apis.fetchFn, now: () => t, pollMs: 60000, logFn: (l) => logs.push(l), videoTools: tools });
+  return { m, apis, tools, root, clientsDir, logs, advance: (ms) => { t += ms; } };
+}
+
+// Polls a video until it is no longer being made (each poll is one status check).
+async function pollUntilDone(m, id, max = 100) {
+  let item;
+  for (let i = 0; i < max; i++) {
+    item = await m.pollOnce('', id);
+    if (!['queued', 'in_progress'].includes(item.status)) return item;
+  }
+  return item;
 }
 
 (async () => {
@@ -144,7 +178,7 @@ function setup({ env = { GEMINI_API_KEY: 'g-key', HIGGSFIELD_API_KEY_ID: 'id', H
     const { item } = m.addUpload('', { base64: PNG.toString('base64') });
     const ai = (await m.generateImages('', { sourceId: item.id, preset: 'clean', aspect: '1:1' })).items[0];
     assert.match((await m.generateImages('', { sourceId: ai.id, preset: 'clean', aspect: '1:1' })).error, /Check that AI photo first/);
-    assert.match((await m.startVideo('', { sourceId: ai.id, motion: 'push' })).error, /Check that AI photo first/);
+    assert.match((await m.startVideo('', { sourceId: ai.id, motion: 'push', duration: 5 })).error, /Check that AI photo first/);
     assert.strictEqual(m.setCheck('', ai.id, true).item.check, 'ok');
     assert.strictEqual((await m.generateImages('', { sourceId: ai.id, preset: 'banner', aspect: '16:9' })).items[0].rootId, item.id);
     assert.match(m.setCheck('', item.id, true).error, /need no check/);
@@ -161,7 +195,7 @@ function setup({ env = { GEMINI_API_KEY: 'g-key', HIGGSFIELD_API_KEY_ID: 'id', H
     const { m, apis, root } = setup();
     const { item } = m.addUpload('', { base64: JPG.toString('base64') });
     const est = await m.estimateVideo('', { sourceId: item.id, motion: 'orbit', duration: 5 });
-    assert.deepStrictEqual(est, { usd: 0.31, seconds: 5, model: 'bytedance/seedance-2.5/image-to-video' });
+    assert.deepStrictEqual(est, { usd: 0.31, seconds: 5, parts: 1, partSeconds: 5, model: 'bytedance/seedance-2.5/image-to-video', modelLabel: 'Seedance 2.5 (720p)' });
     const { item: v } = await m.startVideo('', { sourceId: item.id, motion: 'orbit', note: 'kopitiam table', duration: 10 });
     assert.strictEqual(v.status, 'queued');
     assert.strictEqual(v.requestId, undefined, 'request details stay on the server');
@@ -185,7 +219,7 @@ function setup({ env = { GEMINI_API_KEY: 'g-key', HIGGSFIELD_API_KEY_ID: 'id', H
     assert.match((await m.cancelVideo('', v.id)).error, /already started/);
     const done = await m.pollOnce('', v.id);
     assert.strictEqual(done.status, 'done');
-    assert.ok(fs.readFileSync(path.join(root, 'memory', 'media', `${v.id}.mp4`)).equals(MP4));
+    assert.ok(fs.readFileSync(path.join(root, 'memory', 'media', `${v.id}.mp4`)).equals(apis.partVideo("1")));
     assert.ok(apis.calls.some((c) => c.method === 'DELETE' && c.url === `${HF}/requests/req-1`));
     assert.strictEqual(m.list('').find((i) => i.id === v.id).check, 'pending');
     assert.strictEqual(m.fileOf('', v.id).mime, 'video/mp4');
@@ -195,7 +229,7 @@ function setup({ env = { GEMINI_API_KEY: 'g-key', HIGGSFIELD_API_KEY_ID: 'id', H
     const { m, apis } = setup();
     apis.statusUrl = 'https://evil.example/steal';
     const { item } = m.addUpload('', { base64: PNG.toString('base64') });
-    const { item: v } = await m.startVideo('', { sourceId: item.id, motion: 'push' });
+    const { item: v } = await m.startVideo('', { sourceId: item.id, motion: 'push', duration: 5 });
     await m.pollOnce('', v.id);
     assert.ok(!apis.calls.some((c) => c.url.startsWith('https://evil.example')));
   });
@@ -204,38 +238,38 @@ function setup({ env = { GEMINI_API_KEY: 'g-key', HIGGSFIELD_API_KEY_ID: 'id', H
     const { m, apis, advance } = setup();
     const { item } = m.addUpload('', { base64: PNG.toString('base64') });
     apis.hfStatus = ['nsfw'];
-    let { item: v } = await m.startVideo('', { sourceId: item.id, motion: 'ambient' });
+    let { item: v } = await m.startVideo('', { sourceId: item.id, motion: 'ambient', duration: 5 });
     const r = await m.pollOnce('', v.id);
     assert.strictEqual(r.status, 'failed');
     assert.match(r.error, /content filter/);
 
     apis.hfStatus = ['queued'];
-    ({ item: v } = await m.startVideo('', { sourceId: item.id, motion: 'push' }));
+    ({ item: v } = await m.startVideo('', { sourceId: item.id, motion: 'push', duration: 5 }));
     assert.strictEqual((await m.cancelVideo('', v.id)).item.status, 'canceled');
 
-    ({ item: v } = await m.startVideo('', { sourceId: item.id, motion: 'push' }));
-    advance(21 * 60000);
-    assert.match((await m.pollOnce('', v.id)).error, /after 20 minutes/);
+    ({ item: v } = await m.startVideo('', { sourceId: item.id, motion: 'push', duration: 5 }));
+    advance(31 * 60000);
+    assert.match((await m.pollOnce('', v.id)).error, /after 30 minutes/);
   });
 
   await test('video: missing key, unknown model, and daily limit', async () => {
     const a = setup({ env: { GEMINI_API_KEY: 'g' } });
     const p = a.m.addUpload('', { base64: PNG.toString('base64') }).item;
-    assert.match((await a.m.startVideo('', { sourceId: p.id, motion: 'push' })).error, /HIGGSFIELD_API_KEY_ID/);
+    assert.match((await a.m.startVideo('', { sourceId: p.id, motion: 'push', duration: 5 })).error, /HF_CREDENTIALS/);
     const b = setup({ media: { videoModel: 'made/up' } });
     const q = b.m.addUpload('', { base64: PNG.toString('base64') }).item;
-    assert.match((await b.m.startVideo('', { sourceId: q.id, motion: 'push' })).error, /not one this system knows/);
+    assert.match((await b.m.startVideo('', { sourceId: q.id, motion: 'push', duration: 5 })).error, /not one this system knows/);
     const c = setup({ media: { dailyVideos: 1 } });
     const r = c.m.addUpload('', { base64: PNG.toString('base64') }).item;
-    await c.m.startVideo('', { sourceId: r.id, motion: 'push' });
-    assert.match((await c.m.startVideo('', { sourceId: r.id, motion: 'push' })).error, /limit of 1 videos/);
+    await c.m.startVideo('', { sourceId: r.id, motion: 'push', duration: 5 });
+    assert.match((await c.m.startVideo('', { sourceId: r.id, motion: 'push', duration: 5 })).error, /limit of 1 videos/);
   });
 
   await test('HF_CREDENTIALS (key-id:key-secret, the SDK name) is used as the Higgsfield key', async () => {
     const { m, apis } = setup({ env: { HF_CREDENTIALS: 'kid:ksec' } });
     const { item } = m.addUpload('', { base64: PNG.toString('base64') });
     assert.ok(m.status().higgsfield.ready);
-    await m.startVideo('', { sourceId: item.id, motion: 'push' });
+    await m.startVideo('', { sourceId: item.id, motion: 'push', duration: 5 });
     assert.strictEqual(apis.calls.find((c) => c.url === `${HF}/files/generate-upload-url`).headers.Authorization, 'Key kid:ksec');
   });
 
@@ -243,11 +277,114 @@ function setup({ env = { GEMINI_API_KEY: 'g-key', HIGGSFIELD_API_KEY_ID: 'id', H
     const { m, apis, root } = setup();
     const { item } = m.addUpload('', { base64: PNG.toString('base64') });
     apis.hfStatus = ['queued'];
-    const { item: v } = await m.startVideo('', { sourceId: item.id, motion: 'push' });
+    const { item: v } = await m.startVideo('', { sourceId: item.id, motion: 'push', duration: 5 });
     assert.match(m.remove('', v.id).error, /cancel it first/);
     assert.ok(m.remove('', item.id).ok);
     assert.ok(!fs.existsSync(path.join(root, 'memory', 'media', `${item.id}.png`)));
     assert.strictEqual(m.fileOf('', '../../.env'), null);
+  });
+
+  await test('lengths: only the listed ones; long videos are whole parts of the model\'s longest clip', async () => {
+    assert.deepStrictEqual(planParts('sand/magi-2/image-to-video', 5), [5]);
+    assert.deepStrictEqual(planParts('sand/magi-2/image-to-video', 30), [30]);
+    assert.deepStrictEqual(planParts('sand/magi-2/image-to-video', 180), [30, 30, 30, 30, 30, 30]);
+    assert.deepStrictEqual(planParts('kling-video/v2.6/pro/image-to-video', 60), [10, 10, 10, 10, 10, 10]);
+    const { m } = setup();
+    const { item } = m.addUpload('', { base64: PNG.toString('base64') });
+    assert.match((await m.startVideo('', { sourceId: item.id, motion: 'push', duration: 7 })).error, /Pick a length/);
+    assert.match((await m.startVideo('', { sourceId: item.id, motion: 'push', duration: 60, model: 'wan/v2.6/image-to-video' })).error, /one of the video models on the page/);
+    assert.deepStrictEqual(m.status().lengths, { 5: '5 seconds', 10: '10 seconds', 30: '30 seconds', 60: '1 minute', 120: '2 minutes', 180: '3 minutes' });
+  });
+
+  await test('3-minute video: 6 parts of 30 s, each from the last frame of the one before, joined into one MP4', async () => {
+    const { m, apis, tools, root } = setup();
+    apis.hfStatus = ['completed'];
+    const { item } = m.addUpload('', { base64: JPG.toString('base64') });
+    const est = await m.estimateVideo('', { sourceId: item.id, motion: 'push', duration: 180 });
+    assert.strictEqual(est.parts, 6);
+    assert.strictEqual(est.usd, 1.86, 'estimate for one 30 s part (0.31) times 6');
+    const { item: v } = await m.startVideo('', { sourceId: item.id, motion: 'push', duration: 180 });
+    assert.strictEqual(v.title, 'Slow zoom in, 3 minutes');
+    assert.deepStrictEqual([v.partsTotal, v.partsDone], [6, 0]);
+    assert.strictEqual(v.parts, undefined, 'part request details stay on the server');
+    const done = await pollUntilDone(m, v.id);
+    assert.strictEqual(done.status, 'done');
+    assert.strictEqual(done.error, undefined);
+    const subs = apis.calls.filter((c) => c.url === `${HF}/bytedance/seedance-2.5/image-to-video`).map((c) => JSON.parse(c.body));
+    assert.strictEqual(subs.length, 6);
+    assert.ok(subs.every((b) => b.duration === 30));
+    assert.doesNotMatch(subs[0].prompt, /Continue smoothly/);
+    assert.ok(subs.slice(1).every((b) => /Continue smoothly from this frame/.test(b.prompt)));
+    // Parts 2-6 start from the last frame of parts 1-5, uploaded as JPEG.
+    assert.deepStrictEqual(tools.frames, ['part01.mp4', 'part02.mp4', 'part03.mp4', 'part04.mp4', 'part05.mp4']);
+    const uploads = apis.calls.filter((c) => c.url === `${HF}/files/generate-upload-url`).map((c) => JSON.parse(c.body).content_type);
+    assert.deepStrictEqual(uploads, ['image/jpeg', 'image/jpeg', 'image/jpeg', 'image/jpeg', 'image/jpeg', 'image/jpeg']);
+    const puts = apis.calls.filter((c) => c.method === 'PUT');
+    assert.ok(Buffer.from(puts[1].body).toString('latin1').endsWith('part01.mp4'));
+    assert.deepStrictEqual(tools.joins, [['part01.mp4', 'part02.mp4', 'part03.mp4', 'part04.mp4', 'part05.mp4', 'part06.mp4']]);
+    const media = path.join(root, 'memory', 'media');
+    assert.ok(fs.readFileSync(path.join(media, `${v.id}.mp4`)).equals(Buffer.concat(['1', '2', '3', '4', '5', '6'].map(apis.partVideo))));
+    assert.ok(!fs.existsSync(path.join(media, `${v.id}-parts`)), 'part files are removed after joining');
+    const listed = m.list('').find((i) => i.id === v.id);
+    assert.deepStrictEqual([listed.partsTotal, listed.partsDone], [6, 6]);
+    assert.strictEqual(apis.calls.filter((c) => c.method === 'DELETE').length, 6);
+    assert.strictEqual(m.status().used.videoSeconds, 180);
+  });
+
+  await test('a later part fails: the parts already made (and paid for) are joined and kept', async () => {
+    const { m, apis, tools } = setup();
+    apis.hfStatus = ['completed', 'completed', 'failed'];
+    const { item } = m.addUpload('', { base64: PNG.toString('base64') });
+    const { item: v } = await m.startVideo('', { sourceId: item.id, motion: 'orbit', duration: 120 });
+    const done = await pollUntilDone(m, v.id);
+    assert.strictEqual(done.status, 'done');
+    assert.match(done.error, /Stopped after part 2 of 4.*first 1 minute; only the finished parts were charged/);
+    assert.deepStrictEqual(tools.joins, [['part01.mp4', 'part02.mp4']]);
+    assert.strictEqual(done.madeSeconds, 60);
+  });
+
+  await test('first part fails: nothing to keep, failed and not charged', async () => {
+    const { m, apis } = setup();
+    apis.hfStatus = ['failed'];
+    const { item } = m.addUpload('', { base64: PNG.toString('base64') });
+    const { item: v } = await m.startVideo('', { sourceId: item.id, motion: 'orbit', duration: 60 });
+    const done = await pollUntilDone(m, v.id);
+    assert.strictEqual(done.status, 'failed');
+    assert.match(done.error, /could not make part 1 of 2.*not charged/);
+  });
+
+  await test('MAGI-2: default model; clear message while the account cannot use it', async () => {
+    const { m, apis } = setup({ media: { videoModel: 'sand/magi-2/image-to-video' } });
+    assert.strictEqual(m.status().higgsfield.model, 'sand/magi-2/image-to-video');
+    assert.deepStrictEqual(m.status().higgsfield.models.map((x) => x.id), ['sand/magi-2/image-to-video', 'bytedance/seedance-2.5/image-to-video']);
+    const { item } = m.addUpload('', { base64: PNG.toString('base64') });
+    apis.magi = 'unavailable';
+    assert.match((await m.estimateVideo('', { sourceId: item.id, motion: 'push', duration: 30 })).error, /can't use MAGI-2 \(1080p\) yet/);
+    assert.match((await m.startVideo('', { sourceId: item.id, motion: 'push', duration: 30 })).error, /can't use MAGI-2 \(1080p\) yet/);
+    assert.strictEqual(m.status().used.videos, 0, 'a refused start does not count');
+    // Picking Seedance 2.5 on the page works meanwhile.
+    const ok = await m.startVideo('', { sourceId: item.id, motion: 'push', duration: 5, model: 'bytedance/seedance-2.5/image-to-video' });
+    assert.strictEqual(ok.item.model, 'bytedance/seedance-2.5/image-to-video');
+  });
+
+  await test('MAGI-2 when available: 1 minute as 2 parts of 30 s; listed US$0.08/s when the estimate has no number', async () => {
+    const { m, apis } = setup({ media: { videoModel: 'sand/magi-2/image-to-video' } });
+    apis.estimate = { type: 'description', pricing_description: 'Contact sales' };
+    const { item } = m.addUpload('', { base64: PNG.toString('base64') });
+    const est = await m.estimateVideo('', { sourceId: item.id, motion: 'push', duration: 60 });
+    assert.deepStrictEqual([est.usd, est.rate, est.listed, est.parts], [4.8, 0.08, true, 2]);
+    const { item: v } = await m.startVideo('', { sourceId: item.id, motion: 'push', duration: 60 });
+    assert.strictEqual(v.modelLabel, 'MAGI-2 (1080p)');
+    const body = JSON.parse(apis.calls.find((c) => c.url === `${HF}/sand/magi-2/image-to-video`).body);
+    assert.deepStrictEqual(Object.keys(body).sort(), ['duration', 'image_url', 'prompt']);
+    assert.strictEqual(body.duration, 30);
+  });
+
+  await test('daily limit on seconds of video', async () => {
+    const { m } = setup({ media: { dailyVideoSeconds: 200 } });
+    const { item } = m.addUpload('', { base64: PNG.toString('base64') });
+    await m.startVideo('', { sourceId: item.id, motion: 'push', duration: 180 });
+    assert.match((await m.startVideo('', { sourceId: item.id, motion: 'push', duration: 30 })).error, /limit of 200 seconds of video \(180 used\)/);
   });
 
   await test('price: usd field, or the per-second sentence Seedance 2.5 sends (real reply, 29 Nov 2026)', async () => {

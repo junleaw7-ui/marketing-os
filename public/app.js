@@ -3400,7 +3400,10 @@ const DOTS = '<span class="dots"><span>.</span><span>.</span><span>.</span></spa
 
 function mediaBadge(i) {
   if (i.source === 'upload') return '<span class="media-badge real">Your photo</span>';
-  if (mediaMaking(i)) return `<span class="media-badge making">${i.status === 'queued' ? 'Waiting to start' : 'Making video'}${DOTS}</span>`;
+  if (mediaMaking(i)) {
+    const part = i.partsTotal > 1 ? ` · part ${Math.min(i.partsDone + 1, i.partsTotal)} of ${i.partsTotal}` : '';
+    return `<span class="media-badge making">${i.status === 'queued' && !i.partsDone ? 'Waiting to start' : 'Making video'}${escapeHtml(part)}${DOTS}</span>`;
+  }
   if (i.status === 'failed' || i.status === 'canceled') return `<span class="media-badge failed">${i.status === 'canceled' ? 'Canceled' : 'Not made'}</span>`;
   const what = i.kind === 'video' ? 'AI video' : 'AI photo';
   return i.check === 'ok' ? `<span class="media-badge ok">${what} · checked</span>` : `<span class="media-badge pending">${what} · needs your check</span>`;
@@ -3408,7 +3411,7 @@ function mediaBadge(i) {
 
 function mediaCardHtml(i, selId) {
   let media;
-  if (!i.file) media = `<div class="media-thumb media-empty">${mediaMaking(i) ? 'Usually 1–5 minutes. You can leave this page.' : escapeHtml(i.error || '')}</div>`;
+  if (!i.file) media = `<div class="media-thumb media-empty">${mediaMaking(i) ? 'A few minutes per 30-second part. You can leave this page.' : escapeHtml(i.error || '')}</div>`;
   else if (i.kind === 'video') media = `<video class="media-thumb" src="${escapeHtml(mediaSrc(i))}" controls muted playsinline preload="metadata"></video>`;
   else media = `<img class="media-thumb" src="${escapeHtml(mediaSrc(i))}" alt="${escapeHtml(i.title)}" loading="lazy">`;
   const btns = [];
@@ -3461,7 +3464,7 @@ async function renderStudio(view) {
     <div class="studio-status">
       ${setup(st.gemini.ready, 'Photos (Gemini)', 'GEMINI_API_KEY')}
       ${setup(st.higgsfield.ready, 'Videos (Higgsfield)', 'HIGGSFIELD_API_KEY_ID and _SECRET')}
-      <span class="studio-chip">Today: ${st.used.images}/${st.limits.images} photos · ${st.used.videos}/${st.limits.videos} videos</span>
+      <span class="studio-chip">Today: ${st.used.images}/${st.limits.images} photos · ${st.used.videos}/${st.limits.videos} videos (${Math.round((st.used.videoSeconds || 0) / 60 * 10) / 10}/${Math.round(st.limits.videoSeconds / 60)} min)</span>
     </div>
     <div class="studio-grid">
       <section class="studio-card">
@@ -3493,19 +3496,23 @@ async function renderStudio(view) {
         <p class="studio-note">Gemini redraws the whole picture, so a label, logo or text can come out slightly wrong. Words and prices are left off: add them in Canva afterwards. AI photos carry Google's invisible SynthID watermark.</p>
       </section>
       <section class="studio-card">
-        <h3><span class="studio-step">3</span> Short video</h3>
+        <h3><span class="studio-step">3</span> Video</h3>
         <div class="studio-chips" role="radiogroup" aria-label="Camera movement">${radio('st-motion', Object.entries(st.motions))}</div>
         <div class="studio-row">
           <label class="brief-label">Length
-            <select id="st-dur"><option value="5">5 seconds</option><option value="10">10 seconds</option></select>
+            <select id="st-dur">${Object.entries(st.lengths).map(([v, l]) => `<option value="${escapeHtml(v)}">${escapeHtml(l)}</option>`).join('')}</select>
+          </label>
+          <label class="brief-label">Video model
+            <select id="st-vmodel">${st.higgsfield.models.map((m) => `<option value="${escapeHtml(m.id)}"${m.id === st.higgsfield.model ? ' selected' : ''}>${escapeHtml(m.label)}</option>`).join('')}</select>
           </label>
         </div>
+        <p class="studio-hint" id="st-dur-hint"></p>
         <label class="brief-label" for="st-vnote">Anything moving in the scene? (optional)
           <input type="text" class="brief-input" id="st-vnote" maxlength="300" placeholder='e.g. "steam rising from the cup"'>
         </label>
         <button type="button" class="run-btn" id="st-video">Check the price</button>
         <div id="st-video-confirm" hidden></div>
-        <p class="studio-note">Starts from the photo in step 1 (your own, or an AI photo you've checked). Higgsfield usually takes 1–5 minutes and the video appears below. Failed or blocked videos are not charged.</p>
+        <p class="studio-note">Starts from the photo in step 1 (your own, or an AI photo you've checked). Each 30-second part usually takes a few minutes; you can leave this page. Failed or blocked parts are not charged.</p>
       </section>
     </div>
     <div class="studio-lib-head">
@@ -3592,13 +3599,28 @@ async function renderStudio(view) {
     finally { loading.hidden = true; paint(); }
   });
 
-  const videoBody = () => ({ clientName: state.activeClient, sourceId: (pick() || {}).id, motion: motion(), duration: Number(view.querySelector('#st-dur').value), note: view.querySelector('#st-vnote').value });
+  const videoBody = () => ({ clientName: state.activeClient, sourceId: (pick() || {}).id, motion: motion(), duration: Number(view.querySelector('#st-dur').value), model: view.querySelector('#st-vmodel').value, note: view.querySelector('#st-vnote').value });
+  // Longer than the model's longest clip: say it is made in parts.
+  const durHint = () => {
+    const secs = Number(view.querySelector('#st-dur').value);
+    const m = st.higgsfield.models.find((x) => x.id === view.querySelector('#st-vmodel').value) || {};
+    view.querySelector('#st-dur-hint').textContent = m.maxSecs && secs > m.maxSecs
+      ? `${m.label} makes up to ${m.maxSecs} seconds at a time, so this is made as ${Math.ceil(secs / m.maxSecs)} parts of ${m.maxSecs} seconds. Each part starts from the last frame of the one before, then they are joined into one video.`
+      : '';
+  };
+  view.querySelectorAll('#st-dur, #st-vmodel').forEach((el) => el.addEventListener('change', () => { durHint(); resetVideo(); }));
+  durHint();
   videoBtn.addEventListener('click', async () => {
     videoBtn.disabled = true;
     try {
       const est = await postDashboard('/media/video/estimate', videoBody());
+      const len = st.lengths[est.seconds] || `${est.seconds} seconds`;
+      const parts = est.parts > 1 ? ` It is made as ${est.parts} parts of ${est.partSeconds} seconds, so it takes longer (roughly a few minutes per part).` : '';
+      const price = est.usd === null
+        ? (est.note ? `Higgsfield's price: ${escapeHtml(est.note)}` : "Higgsfield didn't give a price for this one. Check it in the Higgsfield console first if you're unsure.")
+        : `This ${escapeHtml(len)} video with ${escapeHtml(est.modelLabel)} costs about <b>${escapeHtml(usd(est.usd))}</b> from your Higgsfield balance${est.rate ? ` (${escapeHtml(usd(est.rate))} a second${est.listed ? ', Higgsfield\'s listed price' : ''})` : ''}.`;
       confirmEl.innerHTML = `
-        <p class="studio-price">${est.usd === null ? (est.note ? `Higgsfield's price: ${escapeHtml(est.note)}` : "Higgsfield didn't give a price for this one. Check it in the Higgsfield console first if you're unsure.") : `This ${est.seconds}-second video costs about <b>${escapeHtml(usd(est.usd))}</b> from your Higgsfield balance${est.rate ? ` (${escapeHtml(usd(est.rate))} a second)` : ''}.`}</p>
+        <p class="studio-price">${price}${escapeHtml(parts)}</p>
         <div class="studio-row"><button type="button" class="run-btn" id="st-video-go">Make the video</button><button type="button" class="secondary-btn" id="st-video-back">Not now</button></div>`;
       confirmEl.hidden = false;
       videoBtn.hidden = true;

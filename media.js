@@ -86,15 +86,35 @@ const MOTIONS = {
 };
 const KEEP_PRODUCT_VIDEO = 'The product itself stays still and unchanged the whole time: the same shape, colours, label, logo and printed text. No new objects in front of it, no people, no text or captions on screen. Realistic, calm motion.';
 
-// What each Higgsfield image-to-video model takes (docs.higgsfield.ai,
-// read 29 Nov 2026). Lengths 5 and 10 seconds work for all of them.
+// What each Higgsfield image-to-video model takes (docs.higgsfield.ai and
+// open.higgsfield.ai, read 29 Nov 2026). maxSecs is the longest single
+// clip; longer videos are made in parts of maxSecs (see LENGTHS).
+// rateUsd is the listed price per second, used only when Higgsfield's
+// estimate gives no number.
 const VIDEO_MODELS = {
-  'bytedance/seedance-2.5/image-to-video': (o) => ({ image_url: o.imageUrl, prompt: o.prompt, duration: o.duration, resolution: '720p', generate_audio: false }),
-  'bytedance/seedance-2.0/image-to-video': (o) => ({ image_url: o.imageUrl, prompt: o.prompt, duration: o.duration, resolution: '720p', generate_audio: false }),
-  'kling-video/v3.0/std/image-to-video': (o) => ({ image_url: o.imageUrl, prompt: o.prompt, duration: o.duration, sound: 'off' }),
-  'kling-video/v2.6/pro/image-to-video': (o) => ({ image_url: o.imageUrl, prompt: o.prompt, duration: o.duration, sound: 'off' }),
-  'wan/v2.6/image-to-video': (o) => ({ image_url: o.imageUrl, prompt: o.prompt, duration: o.duration, resolution: '720p', negative_prompt: 'text, captions, changed label, distorted product' }),
+  // MAGI-2 (Sand AI): 4-30 s, 1080p only, US$0.08/s (open.higgsfield.ai
+  // model page). Its input schema is not published; image_url, prompt and
+  // duration follow the other image-to-video models.
+  'sand/magi-2/image-to-video': { label: 'MAGI-2 (1080p)', maxSecs: 30, resolution: '1080p', rateUsd: 0.08, build: (o) => ({ image_url: o.imageUrl, prompt: o.prompt, duration: o.duration }) },
+  'bytedance/seedance-2.5/image-to-video': { label: 'Seedance 2.5 (720p)', maxSecs: 30, resolution: '720p', rateUsd: 0.2647, build: (o) => ({ image_url: o.imageUrl, prompt: o.prompt, duration: o.duration, resolution: '720p', generate_audio: false }) },
+  'bytedance/seedance-2.0/image-to-video': { label: 'Seedance 2.0 (720p)', maxSecs: 15, resolution: '720p', build: (o) => ({ image_url: o.imageUrl, prompt: o.prompt, duration: o.duration, resolution: '720p', generate_audio: false }) },
+  'kling-video/v3.0/std/image-to-video': { label: 'Kling 3.0', maxSecs: 15, build: (o) => ({ image_url: o.imageUrl, prompt: o.prompt, duration: o.duration, sound: 'off' }) },
+  'kling-video/v2.6/pro/image-to-video': { label: 'Kling 2.6 Pro', maxSecs: 10, build: (o) => ({ image_url: o.imageUrl, prompt: o.prompt, duration: o.duration, sound: 'off' }) },
+  'wan/v2.6/image-to-video': { label: 'Wan 2.6 (720p)', maxSecs: 15, resolution: '720p', build: (o) => ({ image_url: o.imageUrl, prompt: o.prompt, duration: o.duration, resolution: '720p', negative_prompt: 'text, captions, changed label, distorted product' }) },
 };
+
+// Lengths the owner can pick. Every maxSecs above divides the longer ones,
+// so a long video is whole parts of the same length.
+const LENGTHS = { 5: '5 seconds', 10: '10 seconds', 30: '30 seconds', 60: '1 minute', 120: '2 minutes', 180: '3 minutes' };
+const lengthLabel = (secs) => LENGTHS[secs] || `${secs} seconds`;
+
+// How a video of `total` seconds is made with this model: one clip, or
+// parts that each start from the last frame of the one before.
+function planParts(model, total) {
+  const m = VIDEO_MODELS[model];
+  const part = total <= m.maxSecs ? total : m.maxSecs;
+  return Array.from({ length: Math.ceil(total / part) }, () => part);
+}
 
 const SAFETY_REASONS = ['SAFETY', 'IMAGE_SAFETY', 'PROHIBITED_CONTENT', 'IMAGE_PROHIBITED_CONTENT', 'BLOCKLIST', 'SPII'];
 
@@ -156,16 +176,54 @@ function readGeminiImage(data) {
   return { error: `Gemini didn't send back a picture${said ? `: "${said}"` : ''}. Try again, or describe the setting differently.`, reason: reason || 'NO_IMAGE' };
 }
 
-function createMedia({ root, clientsDir, settings = {}, env = process.env, fetchFn = (...a) => fetch(...a), now = () => Date.now(), pollMs = 6000, logFn } = {}) {
+// ffmpeg (from the ffmpeg-static package) for long videos: the last frame of
+// one part starts the next, and the parts are joined into one MP4.
+function runFfmpeg(args) {
+  const { execFile } = require('child_process');
+  const bin = require('ffmpeg-static');
+  return new Promise((resolve, reject) => {
+    execFile(bin, ['-hide_banner', '-loglevel', 'error', '-y', ...args], { windowsHide: true, timeout: 10 * 60000, maxBuffer: 8 * 1024 * 1024 }, (err, stdout, stderr) => {
+      if (err) reject(new Error(`ffmpeg: ${String(stderr || err.message).trim().slice(0, 300)}`));
+      else resolve();
+    });
+  });
+}
+
+const ffmpegTools = {
+  async lastFrame(videoFile) {
+    const out = `${videoFile}.last.jpg`;
+    await runFfmpeg(['-sseof', '-1', '-i', videoFile, '-update', '1', '-q:v', '2', out]);
+    const buf = fs.readFileSync(out);
+    fs.rmSync(out, { force: true });
+    return buf;
+  },
+  async join(files, out) {
+    const list = `${out}.txt`;
+    fs.writeFileSync(list, files.map((f) => `file '${f.replace(/\\/g, '/').replace(/'/g, "'\\''")}'`).join('\n'));
+    try {
+      await runFfmpeg(['-f', 'concat', '-safe', '0', '-i', list, '-c', 'copy', '-movflags', '+faststart', out]);
+    } catch (err) {
+      // Parts that differ slightly can't be copied as they are: re-encode.
+      await runFfmpeg(['-f', 'concat', '-safe', '0', '-i', list, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-c:a', 'aac', '-movflags', '+faststart', out]);
+    } finally {
+      fs.rmSync(list, { force: true });
+    }
+  },
+};
+
+function createMedia({ root, clientsDir, settings = {}, env = process.env, fetchFn = (...a) => fetch(...a), now = () => Date.now(), pollMs = 6000, logFn, videoTools = ffmpegTools } = {}) {
   const cfg = {
     imageModel: 'gemini-nano-banana-2.1',
     imagePriceUsd: 0.034,
-    videoModel: 'bytedance/seedance-2.5/image-to-video',
+    videoModel: 'sand/magi-2/image-to-video',
+    videoChoices: ['sand/magi-2/image-to-video', 'bytedance/seedance-2.5/image-to-video'],
     dailyImages: 40,
     dailyVideos: 6,
-    videoTimeoutMin: 20,
+    dailyVideoSeconds: 600,
+    videoTimeoutMin: 30,
     ...(settings.media || {}),
   };
+  const videoChoices = [...new Set([cfg.videoModel, ...(cfg.videoChoices || [])])].filter((m) => VIDEO_MODELS[m]);
   const geminiBase = (env.GEMINI_API_BASE || GEMINI_BASE).replace(/\/$/, '');
   const hfBase = (env.HIGGSFIELD_API_BASE || HIGGSFIELD_BASE).replace(/\/$/, '');
   const hfOrigin = new URL(hfBase).origin;
@@ -222,27 +280,37 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
       const u = JSON.parse(fs.readFileSync(usageFile, 'utf8'));
       if (u.date === today()) return u;
     } catch (err) { /* new day or no file */ }
-    return { date: today(), images: 0, videos: 0 };
+    return { date: today(), images: 0, videos: 0, videoSeconds: 0 };
   }
   function addUsage(kind, n) {
     const u = usage();
-    u[kind] += n;
+    u[kind] = (u[kind] || 0) + n;
     fs.mkdirSync(path.dirname(usageFile), { recursive: true });
     fs.writeFileSync(usageFile, JSON.stringify(u));
   }
 
   function view(item) {
-    const { requestId, statusUrl, cancelUrl, ...rest } = item;
-    return { ...rest, ext: item.file ? path.extname(item.file).slice(1) : '', url: item.file ? `/media/file/${item.id}` : '' };
+    // Request IDs and status URLs stay on the server.
+    const { requestId, statusUrl, cancelUrl, parts, ...rest } = item;
+    const out = { ...rest, ext: item.file ? path.extname(item.file).slice(1) : '', url: item.file ? `/media/file/${item.id}` : '' };
+    if (Array.isArray(parts)) {
+      out.partsTotal = parts.length;
+      out.partsDone = parts.filter((p) => p.status === 'done').length;
+    }
+    return out;
   }
 
   function status() {
     const u = usage();
     return {
       gemini: { ready: Boolean(geminiKey()), model: cfg.imageModel, priceUsd: cfg.imagePriceUsd },
-      higgsfield: { ready: Boolean(hfKey()), model: cfg.videoModel, known: Boolean(VIDEO_MODELS[cfg.videoModel]) },
-      limits: { images: cfg.dailyImages, videos: cfg.dailyVideos },
-      used: { images: u.images, videos: u.videos },
+      higgsfield: {
+        ready: Boolean(hfKey()), model: cfg.videoModel, known: Boolean(VIDEO_MODELS[cfg.videoModel]),
+        models: videoChoices.map((id) => ({ id, label: VIDEO_MODELS[id].label, maxSecs: VIDEO_MODELS[id].maxSecs })),
+      },
+      lengths: LENGTHS,
+      limits: { images: cfg.dailyImages, videos: cfg.dailyVideos, videoSeconds: cfg.dailyVideoSeconds },
+      used: { images: u.images, videos: u.videos, videoSeconds: u.videoSeconds || 0 },
       presets: Object.fromEntries(Object.entries(PRESETS).map(([id, p]) => [id, { label: p.label, hint: p.hint, needsScene: Boolean(p.needsScene) }])),
       aspects: ASPECTS,
       motions: Object.fromEntries(Object.entries(MOTIONS).map(([id, m]) => [id, m.label])),
@@ -360,34 +428,50 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
     idx.items = idx.items.filter((i) => i.id !== id);
     writeIndex(business, idx);
     if (item.file) fs.rmSync(path.join(dirFor(business), item.file), { force: true });
+    fs.rmSync(path.join(dirFor(business), `${id}-parts`), { recursive: true, force: true });
     log(`[delete] ${business || 'pixel-and-co'} ${id}`);
     return { ok: true };
   }
 
   /* ---------- Video (Higgsfield) ---------- */
+  // Up to the model's longest clip, one request. Longer: parts of maxSecs,
+  // each started from the last frame of the part before, joined at the end.
 
-  function videoRequest(motion, note, duration) {
+  const partsDir = (business, id) => path.join(dirFor(business), `${id}-parts`);
+  const MODEL_UNAVAILABLE = (label) => `Your Higgsfield account can't use ${label} yet (Higgsfield says the model is unavailable). Ask Higgsfield to switch it on for your API key, or pick another video model.`;
+  const CONTINUE = ' Continue smoothly from this frame, with the same product, light and scene.';
+
+  function videoRequest({ motion, note, duration, model } = {}) {
     if (!MOTIONS[motion]) return { error: 'Pick how the camera moves.' };
-    const build = VIDEO_MODELS[cfg.videoModel];
-    if (!build) return { error: `media.videoModel "${cfg.videoModel}" in settings.json is not one this system knows. Use one of: ${Object.keys(VIDEO_MODELS).join(', ')}.` };
-    const secs = Number(duration) === 10 ? 10 : 5;
-    return { build, secs, prompt: buildVideoPrompt(motion, note) };
+    const id = model || cfg.videoModel;
+    if (!VIDEO_MODELS[id]) return { error: `Video model "${id}" is not one this system knows. Use one of: ${Object.keys(VIDEO_MODELS).join(', ')}.` };
+    if (model && !videoChoices.includes(model)) return { error: 'Pick one of the video models on the page.' };
+    const total = Number(duration);
+    if (!LENGTHS[total]) return { error: 'Pick a length.' };
+    const m = VIDEO_MODELS[id];
+    return { id, m, total, parts: planParts(id, total), prompt: buildVideoPrompt(motion, note) };
   }
 
-  // Price for this exact request, from Higgsfield's own estimate endpoint.
-  async function estimateVideo(business, { sourceId, motion, note, duration } = {}) {
-    if (!hfKey()) return { error: 'Higgsfield is not set up: add HIGGSFIELD_API_KEY_ID and HIGGSFIELD_API_KEY_SECRET to .env and restart.' };
-    const s = usableSource(business, sourceId);
+  // Price for this exact request, from Higgsfield's own estimate endpoint
+  // (one part, times the number of parts).
+  async function estimateVideo(business, body = {}) {
+    if (!hfKey()) return { error: 'Higgsfield is not set up: add HF_CREDENTIALS to .env.local and restart.' };
+    const s = usableSource(business, body.sourceId);
     if (s.error) return s;
-    const v = videoRequest(motion, note, duration);
+    const v = videoRequest(body);
     if (v.error) return v;
+    const base = { seconds: v.total, parts: v.parts.length, partSeconds: v.parts[0], model: v.id, modelLabel: v.m.label };
     try {
-      const body = v.build({ imageUrl: 'https://example.com/product.jpg', prompt: v.prompt, duration: v.secs });
-      const res = await fetchFn(`${hfBase}/estimate/${cfg.videoModel}`, { method: 'POST', headers: hfHeaders(), body: JSON.stringify(body) });
+      const req = v.m.build({ imageUrl: 'https://example.com/product.jpg', prompt: v.prompt, duration: v.parts[0] });
+      const res = await fetchFn(`${hfBase}/estimate/${v.id}`, { method: 'POST', headers: hfHeaders(), body: JSON.stringify(req) });
       const data = await res.json().catch(() => ({}));
-      return { ...priceFrom(res.ok ? data : {}, body.resolution, v.secs), seconds: v.secs, model: cfg.videoModel };
+      if (res.status === 403 || res.status === 404) return { error: MODEL_UNAVAILABLE(v.m.label), ...base };
+      const one = priceFrom(res.ok ? data : {}, v.m.resolution, v.parts[0]);
+      if (one.usd !== null) return { ...base, usd: Math.round(one.usd * v.parts.length * 100) / 100, ...(one.rate ? { rate: one.rate } : {}) };
+      if (v.m.rateUsd) return { ...base, usd: Math.round(v.m.rateUsd * v.total * 100) / 100, rate: v.m.rateUsd, listed: true };
+      return { ...base, usd: null, note: one.note };
     } catch (err) {
-      return { usd: null, seconds: v.secs, model: cfg.videoModel };
+      return v.m.rateUsd ? { ...base, usd: Math.round(v.m.rateUsd * v.total * 100) / 100, rate: v.m.rateUsd, listed: true } : { ...base, usd: null };
     }
   }
 
@@ -401,11 +485,13 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
     return data.public_url;
   }
 
-  function hfError(statusCode, data, step) {
-    if (statusCode === 401 || statusCode === 403) return 'Higgsfield did not accept the API key. Check HIGGSFIELD_API_KEY_ID and HIGGSFIELD_API_KEY_SECRET in .env.';
-    if (statusCode === 402) return 'The Higgsfield account has no balance left. Top it up in the Higgsfield console.';
+  function hfError(statusCode, data, step, label) {
+    const detail = data && (data.detail || data.message || data.error);
+    if (statusCode === 403 && /model_unavailable|model_not_found/.test(String(detail))) return MODEL_UNAVAILABLE(label || 'this model');
+    if (statusCode === 401) return 'Higgsfield did not accept the API key. Check HF_CREDENTIALS in .env.local.';
+    if (statusCode === 402 || statusCode === 403) return 'Higgsfield refused: not enough balance on the account, or the key is not allowed. Check the Higgsfield console.';
     if (statusCode === 429) return 'Higgsfield is busy (queue full). Try again in a few minutes.';
-    const msg = (data && (data.detail || data.message || data.error)) || `HTTP ${statusCode}`;
+    const msg = detail || `HTTP ${statusCode}`;
     return `Higgsfield ${step} failed: ${typeof msg === 'string' ? msg : JSON.stringify(msg).slice(0, 200)}`;
   }
 
@@ -415,75 +501,146 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
     return fallback;
   }
 
-  async function startVideo(business, { sourceId, motion, note, duration } = {}) {
-    if (!hfKey()) return { error: 'Higgsfield is not set up: add HIGGSFIELD_API_KEY_ID and HIGGSFIELD_API_KEY_SECRET to .env and restart.' };
-    const s = usableSource(business, sourceId);
+  // Uploads the start image and submits one part. Returns the part's
+  // request details, or throws with an owner-friendly message.
+  async function submitPart(model, buf, mime, prompt, secs) {
+    const imageUrl = await uploadToHiggsfield(buf, mime);
+    const res = await fetchFn(`${hfBase}/${model}`, { method: 'POST', headers: { ...hfHeaders(), 'Idempotency-Key': newId() }, body: JSON.stringify(VIDEO_MODELS[model].build({ imageUrl, prompt, duration: secs })) });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.request_id) throw new Error(hfError(res.status, data, 'submit', VIDEO_MODELS[model].label));
+    const rid = String(data.request_id);
+    return {
+      status: data.status || 'queued', requestId: rid, startedAt: now(),
+      statusUrl: hfUrl(data.status_url, `${hfBase}/requests/${encodeURIComponent(rid)}/status`),
+      cancelUrl: hfUrl(data.cancel_url, `${hfBase}/requests/${encodeURIComponent(rid)}/cancel`),
+    };
+  }
+
+  async function startVideo(business, body = {}) {
+    if (!hfKey()) return { error: 'Higgsfield is not set up: add HF_CREDENTIALS to .env.local and restart.' };
+    const s = usableSource(business, body.sourceId);
     if (s.error) return s;
-    const v = videoRequest(motion, note, duration);
+    const v = videoRequest(body);
     if (v.error) return v;
     const u = usage();
     if (u.videos + 1 > cfg.dailyVideos) return { error: `Today's limit of ${cfg.dailyVideos} videos is reached. It resets tomorrow, or change media.dailyVideos in settings.json.` };
-    addUsage('videos', 1);
+    if ((u.videoSeconds || 0) + v.total > cfg.dailyVideoSeconds) return { error: `This would go over today's limit of ${cfg.dailyVideoSeconds} seconds of video (${u.videoSeconds || 0} used). It resets tomorrow, or change media.dailyVideoSeconds in settings.json.` };
 
-    let submit;
+    let first;
     try {
-      const imageUrl = await uploadToHiggsfield(s.buf, s.type.mime);
-      const res = await fetchFn(`${hfBase}/${cfg.videoModel}`, { method: 'POST', headers: { ...hfHeaders(), 'Idempotency-Key': newId() }, body: JSON.stringify(v.build({ imageUrl, prompt: v.prompt, duration: v.secs })) });
-      submit = await res.json().catch(() => ({}));
-      if (!res.ok || !submit.request_id) throw new Error(hfError(res.status, submit, 'submit'));
+      first = await submitPart(v.id, s.buf, s.type.mime, v.prompt, v.parts[0]);
     } catch (err) {
-      log(`[video] ${business || 'pixel-and-co'} from ${sourceId} failed to start: ${err.message}`);
+      log(`[video] ${business || 'pixel-and-co'} from ${s.src.id} failed to start: ${err.message}`);
       return { error: err.message };
     }
+    addUsage('videos', 1);
+    addUsage('videoSeconds', v.total);
     const id = newId();
     const item = {
       id, kind: 'video', source: 'higgsfield', file: '', parentId: s.src.id, rootId: s.src.rootId || s.src.id,
-      title: `${MOTIONS[motion].label}, ${v.secs} s`, motion, scene: clean(note, 300), seconds: v.secs, model: cfg.videoModel, prompt: v.prompt,
-      status: submit.status || 'queued', requestId: String(submit.request_id),
-      statusUrl: hfUrl(submit.status_url, `${hfBase}/requests/${encodeURIComponent(submit.request_id)}/status`),
-      cancelUrl: hfUrl(submit.cancel_url, `${hfBase}/requests/${encodeURIComponent(submit.request_id)}/cancel`),
+      title: `${MOTIONS[body.motion].label}, ${lengthLabel(v.total)}`, motion: body.motion, scene: clean(body.note, 300),
+      seconds: v.total, model: v.id, modelLabel: v.m.label, prompt: v.prompt,
+      status: first.status, current: 0,
+      parts: v.parts.map((secs, n) => (n === 0 ? { secs, ...first } : { secs, status: 'waiting' })),
       check: 'pending', createdAt: now(),
     };
     const idx = readIndex(business);
     idx.items.push(item);
     writeIndex(business, idx);
-    log(`[video] ${business || 'pixel-and-co'} ${id} submitted request=${item.requestId} model=${cfg.videoModel} from ${sourceId}`);
+    log(`[video] ${business || 'pixel-and-co'} ${id} submitted part 1/${v.parts.length} request=${first.requestId} model=${v.id} total=${v.total}s from ${s.src.id}`);
     schedulePoll(business, id);
     return { item: view(item) };
   }
 
-  const NSFW_MSG = "Higgsfield's content filter stopped this video. Try another photo or a different scene. You were not charged.";
+  const NSFW_MSG = "Higgsfield's content filter stopped this video. Try another photo or a different scene.";
 
-  // One status check; downloads the video when it is done.
-  async function pollOnce(business, id) {
+  // Ends a video: joins the parts that were made into one MP4. With none
+  // made, it is failed (or canceled) instead.
+  async function finish(business, id, endStatus, reason) {
     const item = getItem(business, id);
-    if (!item || item.kind !== 'video' || !['queued', 'in_progress'].includes(item.status)) return item;
-    if (now() - item.createdAt > cfg.videoTimeoutMin * 60000) {
-      log(`[video] ${business || 'pixel-and-co'} ${id} gave up after ${cfg.videoTimeoutMin} min`);
-      return update(business, id, { status: 'failed', error: `Still not ready after ${cfg.videoTimeoutMin} minutes. Check the Higgsfield console (request ${item.requestId}).` });
+    const dir = partsDir(business, id);
+    const done = item.parts.filter((p) => p.status === 'done' && p.file);
+    const parts = item.parts.map((p) => (p.status === 'done' ? p : { ...p, status: p.status === 'waiting' ? 'skipped' : p.status }));
+    if (!done.length) {
+      fs.rmSync(dir, { recursive: true, force: true });
+      const error = endStatus === 'canceled' ? 'Canceled. You were not charged.' : `${reason} You were not charged.`;
+      log(`[video] ${business || 'pixel-and-co'} ${id} ${endStatus}: ${reason || ''}`);
+      return update(business, id, { status: endStatus, error, parts });
     }
-    const res = await fetchFn(item.statusUrl, { headers: hfHeaders() });
+    const file = `${id}.mp4`;
+    const out = path.join(dirFor(business), file);
+    try {
+      if (done.length === 1) fs.copyFileSync(path.join(dir, done[0].file), out);
+      else await videoTools.join(done.map((p) => path.join(dir, p.file)), out);
+    } catch (err) {
+      log(`[video] ${business || 'pixel-and-co'} ${id} join failed: ${err.message}`);
+      return update(business, id, { status: 'failed', error: `The parts were made but could not be joined (${err.message}). They are kept in ${path.basename(dir)}.`, parts });
+    }
+    fs.rmSync(dir, { recursive: true, force: true });
+    const short = done.length < item.parts.length;
+    const secs = done.reduce((t, p) => t + p.secs, 0);
+    const error = short ? `Stopped after part ${done.length} of ${item.parts.length} (${reason || 'stopped'}). You have the first ${lengthLabel(secs)}; only the finished parts were charged.` : undefined;
+    log(`[video] ${business || 'pixel-and-co'} ${id} done, ${done.length}/${item.parts.length} parts, ${fs.statSync(out).size} bytes`);
+    return update(business, id, { status: 'done', file, doneAt: now(), parts, madeSeconds: secs, error });
+  }
+
+  // One status check of the current part. When a part is done it is saved,
+  // and the next part starts from its last frame; after the last, all parts
+  // are joined.
+  async function pollOnce(business, id) {
+    let item = getItem(business, id);
+    if (!item || item.kind !== 'video' || !['queued', 'in_progress'].includes(item.status)) return item;
+    const n = item.current || 0;
+    const part = item.parts[n];
+    const label = item.parts.length > 1 ? `part ${n + 1} of ${item.parts.length}` : 'video';
+    if (now() - (part.startedAt || item.createdAt) > cfg.videoTimeoutMin * 60000) {
+      return finish(business, id, 'failed', `${label} still not ready after ${cfg.videoTimeoutMin} minutes; check the Higgsfield console (request ${part.requestId})`);
+    }
+    const res = await fetchFn(part.statusUrl, { headers: hfHeaders() });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) return item; // try again next time
+    const setPart = (fields, extra = {}) => {
+      const parts = item.parts.map((p, i) => (i === n ? { ...p, ...fields } : p));
+      return update(business, id, { parts, ...extra });
+    };
+
     if (data.status === 'completed') {
       const url = data.video && data.video.url;
-      if (!url || !/^https:\/\//.test(url) && !url.startsWith(hfBase)) return update(business, id, { status: 'failed', error: 'Higgsfield finished but sent no video link.' });
+      if (!url || (!/^https:\/\//.test(url) && !url.startsWith(hfBase))) return finish(business, id, 'failed', `Higgsfield finished ${label} but sent no video link.`);
       const vid = await fetchFn(url);
       const buf = Buffer.from(await vid.arrayBuffer());
-      if (!vid.ok || !isMp4(buf)) return update(business, id, { status: 'failed', error: 'The finished video could not be downloaded. Try again from the Higgsfield console.' });
-      const file = `${id}.mp4`;
-      fs.writeFileSync(path.join(dirFor(business), file), buf);
-      log(`[video] ${business || 'pixel-and-co'} ${id} done, ${buf.length} bytes`);
+      if (!vid.ok || !isMp4(buf)) return finish(business, id, 'failed', `${label} could not be downloaded.`);
+      const dir = partsDir(business, id);
+      fs.mkdirSync(dir, { recursive: true });
+      const file = `part${String(n + 1).padStart(2, '0')}.mp4`;
+      fs.writeFileSync(path.join(dir, file), buf);
       // Our copy is saved, so remove it from Higgsfield now instead of in 7 days.
-      fetchFn(`${hfBase}/requests/${encodeURIComponent(item.requestId)}`, { method: 'DELETE', headers: hfHeaders() }).catch(() => {});
-      return update(business, id, { status: 'done', file, doneAt: now() });
+      fetchFn(`${hfBase}/requests/${encodeURIComponent(part.requestId)}`, { method: 'DELETE', headers: hfHeaders() }).catch(() => {});
+      item = setPart({ status: 'done', file });
+      log(`[video] ${business || 'pixel-and-co'} ${id} ${label} done, ${buf.length} bytes`);
+      if (n + 1 >= item.parts.length) return finish(business, id, 'done');
+
+      // Next part, from the last frame of this one.
+      let next;
+      try {
+        const frame = await videoTools.lastFrame(path.join(dir, file));
+        next = await submitPart(item.model, frame, 'image/jpeg', item.prompt + CONTINUE, item.parts[n + 1].secs);
+      } catch (err) {
+        return finish(business, id, 'failed', `part ${n + 2} could not start: ${err.message}`);
+      }
+      const parts = item.parts.map((p, i) => (i === n + 1 ? { ...p, ...next } : p));
+      log(`[video] ${business || 'pixel-and-co'} ${id} submitted part ${n + 2}/${item.parts.length} request=${next.requestId}`);
+      return update(business, id, { parts, current: n + 1, status: 'in_progress' });
     }
     if (['failed', 'nsfw', 'canceled'].includes(data.status)) {
-      const error = data.status === 'nsfw' ? NSFW_MSG : data.status === 'canceled' ? 'Canceled. You were not charged.' : `Higgsfield could not make this video${data.error ? `: ${String(data.error).slice(0, 200)}` : ''}. You were not charged.`;
-      log(`[video] ${business || 'pixel-and-co'} ${id} ${data.status}`);
-      return update(business, id, { status: data.status === 'canceled' ? 'canceled' : 'failed', error });
+      setPart({ status: data.status });
+      if (data.status === 'canceled') return finish(business, id, 'canceled', 'canceled');
+      const reason = data.status === 'nsfw' ? NSFW_MSG : `Higgsfield could not make ${label}${data.error ? `: ${String(data.error).slice(0, 200)}` : ''}.`;
+      return finish(business, id, 'failed', reason);
     }
-    if (data.status && data.status !== item.status) return update(business, id, { status: data.status });
+    if (data.status && data.status !== part.status) {
+      return setPart({ status: data.status }, { status: n > 0 ? 'in_progress' : data.status });
+    }
     return item;
   }
 
@@ -505,23 +662,30 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
     timers.set(key, t);
   }
 
+  // Cancel works while the current part is still waiting at Higgsfield.
+  // Parts already made are kept and joined.
   async function cancelVideo(business, id) {
     const item = getItem(business, id);
-    if (!item || item.kind !== 'video') return { error: 'Not found.' };
-    if (item.status !== 'queued') return { error: item.status === 'in_progress' ? 'Higgsfield has already started this one, so it can no longer be canceled.' : 'This video is not waiting.' };
-    const res = await fetchFn(item.cancelUrl, { method: 'POST', headers: hfHeaders() });
-    if (res.status === 202 || res.ok) {
-      log(`[video] ${business || 'pixel-and-co'} ${id} canceled by owner`);
-      return { item: view(update(business, id, { status: 'canceled', error: 'Canceled. You were not charged.' })) };
+    if (!item || item.kind !== 'video' || !Array.isArray(item.parts)) return { error: 'Not found.' };
+    const part = item.parts[item.current || 0];
+    if (!['queued', 'in_progress'].includes(item.status) || part.status !== 'queued') {
+      return { error: part.status === 'in_progress' ? 'Higgsfield has already started this part, so it can no longer be canceled. Try again when the next part is waiting.' : 'This video is not waiting.' };
     }
-    return { error: 'Higgsfield has already started this one, so it can no longer be canceled.' };
+    const res = await fetchFn(part.cancelUrl, { method: 'POST', headers: hfHeaders() });
+    if (res.status === 202 || res.ok) {
+      const parts = item.parts.map((p, i) => (i === (item.current || 0) ? { ...p, status: 'canceled' } : p));
+      update(business, id, { parts });
+      log(`[video] ${business || 'pixel-and-co'} ${id} canceled by owner`);
+      return { item: view(await finish(business, id, 'canceled', 'canceled by you')) };
+    }
+    return { error: 'Higgsfield has already started this part, so it can no longer be canceled.' };
   }
 
   // After a restart, keep checking videos that were still being made.
   function resume(businesses) {
     for (const b of businesses) {
       for (const item of readIndex(b).items) {
-        if (item.kind === 'video' && ['queued', 'in_progress'].includes(item.status)) schedulePoll(b, item.id);
+        if (item.kind === 'video' && Array.isArray(item.parts) && ['queued', 'in_progress'].includes(item.status)) schedulePoll(b, item.id);
       }
     }
   }
@@ -529,4 +693,4 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
   return { status, list, fileOf, addUpload, generateImages, setCheck, remove, estimateVideo, startVideo, cancelVideo, pollOnce, resume, isId: (id) => ID_RE.test(String(id)) };
 }
 
-module.exports = { createMedia, priceFrom, buildImagePrompt, buildVideoPrompt, readGeminiImage, sniffImage, PRESETS, MOTIONS, VIDEO_MODELS };
+module.exports = { createMedia, ffmpegTools, priceFrom, planParts, LENGTHS, buildImagePrompt, buildVideoPrompt, readGeminiImage, sniffImage, PRESETS, MOTIONS, VIDEO_MODELS };
