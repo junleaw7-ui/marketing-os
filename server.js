@@ -8,7 +8,7 @@ const path = require('path');
 const { createConnectors } = require('./connectors');
 const { createActions } = require('./actions');
 const { selectMemory, briefExcerpt } = require('./memory');
-const { createPlans, parsePlanTasks } = require('./plans');
+const { createPlans, parsePlanTasks, PICTURE_SKILLS } = require('./plans');
 const { createScheduler } = require('./connectors/pendpost/schedule');
 const { createAds } = require('./ads');
 const adsFetch = require('./connectors/meta-gateway/ads-fetch');
@@ -524,7 +524,7 @@ function runSkill({ skillName, brief, clientName, referenceFile, taskId, referen
     // Sends this run prepared point back to this draft, so the Outbox and
     // Drafts can show one another.
     ACTIONS.linkDraft({ business: hasClient ? clientName : '', skill: skillName, since: startedAt, draft: outputFilename });
-    if (taskId) PLANS.linkDraft(hasClient ? clientName : '', taskId, outputFilename);
+    if (taskId) PLANS.linkDraft(hasClient ? clientName : '', taskId, outputFilename, skillName);
 
     done(null, { output, appCalls, filename: outputFilename });
   });
@@ -1093,6 +1093,13 @@ app.get('/history', async (req, res) => {
   }
   const memoryBriefs = briefsFromMemory();
   const sends = sendsByDraft();
+  // Which post (weekly-plan task) each draft belongs to, per business.
+  const postMaps = {};
+  const postOf = (client, filename) => {
+    const key = client || '';
+    if (!(key in postMaps)) postMaps[key] = isKnownBusiness(key) ? PLANS.postsByDraft(key) : {};
+    return postMaps[key][filename] || null;
+  };
 
   const entries = files
     .map((filename) => {
@@ -1119,6 +1126,7 @@ app.get('/history', async (req, res) => {
         title: draftTitle(parsed.body, parsed.brief || memoryBriefs[filename]),
         brief: parsed.brief || memoryBriefs[filename] || '',
         starred: Boolean(parsed.starred),
+        post: postOf(parsed.hasFrontmatter ? parsed.client : (filenameClient || null), filename),
       };
     })
     .filter(Boolean)
@@ -1289,20 +1297,89 @@ app.post('/history/:filename/finalize', (req, res) => {
 
 /* ---------- This week's plan (Home) ---------- */
 
-// The plan with each task's stage: done (ticked by the owner), else the
-// stage of the draft made for it, else todo.
+// The words that would go out, taken from a draft: a Caption (plus
+// Hashtags) when the draft has one, else the draft without its notes. Same
+// rule as the Schedule form (postableText in app.js).
+function postText(body) {
+  const lines = String(body || '').replace(/\r\n/g, '\n').split('\n');
+  const LABEL = /^\s*\**\s*[A-Z][A-Za-z &()-]{1,40}\s*\**\s*:/;
+  const grab = (name) => {
+    const re = new RegExp(`^\\s*\\**\\s*${name}\\s*\\**\\s*:`, 'i');
+    const i = lines.findIndex((l) => re.test(l));
+    if (i < 0) return '';
+    const out = [lines[i].replace(/^[^:]*:\s*\**\s*/, '')];
+    for (let j = i + 1; j < lines.length && !LABEL.test(lines[j]); j++) out.push(lines[j]);
+    return out.join('\n').trim();
+  };
+  const caption = grab('Caption');
+  if (caption) return `${caption}\n${grab('Hashtags')}`.trim();
+  return lines.filter((l) => !/draft only/i.test(l) && !/^\s*\**\s*(Note|Check before posting)\s*\**\s*:/i.test(l)).join('\n').trim();
+}
+
+// Whether a post needs a photo or video: feeds and Reels do, WhatsApp
+// broadcasts and emails don't.
+function needsPicture(t) {
+  const where = `${t.platform} ${t.skill}`;
+  if (/whatsapp|email|newsletter|telegram|sms|broadcast/i.test(where)) return false;
+  if (PICTURE_SKILLS.has(t.skill)) return true;
+  return /instagram|facebook|tiktok|reel|stor(y|ies)|xiaohongshu|shopee|lazada|google business/i.test(t.platform)
+    || ['caption-writing', 'ad-creative', 'carousel-production'].includes(t.skill);
+}
+
+function readDraft(file) {
+  const p = file && draftPath(file);
+  if (!p || !fs.existsSync(p)) return null;
+  return parseOutputFile(fs.readFileSync(p, 'utf8'));
+}
+
+// The photo or video for a post: the one the owner added to it, else the
+// newest one made from this post in Photos & videos.
+function postMedia(t, items) {
+  const item = (t.media && items.find((i) => i.id === t.media)) || items.find((i) => i.postId === t.id && i.source !== 'upload');
+  if (!item) return null;
+  const making = item.kind === 'video' && ['queued', 'in_progress'].includes(item.status);
+  return {
+    id: item.id, kind: item.kind, title: item.title, url: item.url, source: item.source, check: item.check, making,
+    usable: Boolean(item.file) && (item.check === 'real' || item.check === 'ok'),
+  };
+}
+
+// One post card: the task's stage (done when ticked, else its words draft's
+// stage) and each step: Words, Picture, When, Check.
+function postView(business, t, sends, actions, items) {
+  const pictureOnly = PICTURE_SKILLS.has(t.skill);
+  const words = readDraft(t.draft);
+  let stage = 'todo';
+  if (words) stage = draftStage(words.status, sends[t.draft]);
+  const media = postMedia(t, items);
+  const scheduled = t.draft && actions.find((a) => a.draft === t.draft && ['scheduled', 'done', 'published'].includes(a.status));
+  const warnings = words && !pictureOnly
+    ? brandCheck({ preview: postText(words.body), business, action: '', summary: `${t.skill} ${t.platform}` })
+    : [];
+  if (media && !media.usable && !media.making && media.check === 'pending') warnings.push('The AI photo or video is not checked yet: compare it with your real product first.');
+  return {
+    ...t,
+    stage: t.done ? 'done' : stage,
+    post: {
+      words: { needed: !pictureOnly, draft: pictureOnly ? '' : t.draft, stage },
+      picture: { needed: needsPicture(t) || Boolean(media) || Boolean(t.pictureDraft), draft: pictureOnly ? t.draft : t.pictureDraft, media },
+      when: { draft: t.whenDraft || '', scheduledAt: scheduled && scheduled.payload ? scheduled.payload.scheduledAt || '' : '' },
+      check: { ran: Boolean(words) && !pictureOnly, warnings, deeper: t.checkDraft && readDraft(t.checkDraft) ? t.checkDraft : '' },
+    },
+  };
+}
+
+// The plan, with each task as a post card.
 function planView(business) {
   const { week, label, upcoming, plan } = PLANS.current(business);
   if (!plan) return { week, label, upcoming, plan: null };
   const sends = sendsByDraft();
-  const tasks = plan.tasks.map((t) => {
-    let stage = 'todo';
-    if (t.draft && draftPath(t.draft) && fs.existsSync(draftPath(t.draft))) {
-      stage = draftStage(parseOutputFile(fs.readFileSync(draftPath(t.draft), 'utf8')).status, sends[t.draft]);
-    }
-    return { ...t, stage: t.done ? 'done' : stage };
-  });
-  return { week, label, upcoming, plan: { ...plan, tasks } };
+  const actions = ACTIONS.list(business);
+  let items = [];
+  try { items = MEDIA.list(business); } catch (err) { /* no media yet */ }
+  const tasks = plan.tasks.map((t) => postView(business, t, sends, actions, items));
+  const campaigns = [...new Set(tasks.map((t) => t.campaign).filter(Boolean))];
+  return { week, label, upcoming, plan: { ...plan, tasks, campaigns } };
 }
 
 function planBusiness(value) {
@@ -1367,12 +1444,12 @@ app.post('/plan', async (req, res) => {
 });
 
 app.post('/plan/tasks', (req, res) => {
-  const { clientName, skill, topic, platform } = req.body || {};
+  const { clientName, skill, topic, platform, campaign } = req.body || {};
   const business = planBusiness(clientName);
   if (business === null) return res.status(400).json({ error: 'Unknown business.' });
   if (!isValidSkillName(skill)) return res.status(400).json({ error: 'Pick a skill for this task.' });
   if (typeof topic !== 'string' || !topic.trim()) return res.status(400).json({ error: 'Say what the task is about.' });
-  const out = PLANS.addTask(business, { skill, topic: oneLine(topic, 200), platform: oneLine(platform, 60) });
+  const out = PLANS.addTask(business, { skill, topic: oneLine(topic, 200), platform: oneLine(platform, 60), campaign: oneLine(campaign, 60) });
   if (out.error) return res.status(400).json(out);
   res.json(planView(business));
 });
@@ -1380,7 +1457,14 @@ app.post('/plan/tasks', (req, res) => {
 app.patch('/plan/tasks/:id', (req, res) => {
   const business = planBusiness(req.body && req.body.clientName);
   if (business === null) return res.status(400).json({ error: 'Unknown business.' });
-  const out = PLANS.updateTask(business, req.params.id, { done: req.body.done });
+  const { done, media, campaign } = req.body;
+  // A photo or video added to a post must be one of this business's own.
+  if (media && !MEDIA.list(business).some((i) => i.id === media && i.file)) return res.status(400).json({ error: 'That photo or video is not in this business\'s Photos & videos.' });
+  const out = PLANS.updateTask(business, req.params.id, {
+    done: done === undefined ? undefined : Boolean(done),
+    media: media === undefined ? undefined : String(media || ''),
+    campaign: typeof campaign === 'string' ? oneLine(campaign, 60) : undefined,
+  });
   if (out.error) return res.status(400).json(out);
   res.json(planView(business));
 });

@@ -1382,7 +1382,7 @@ async function renderHistory(view) {
         const h = history.find((x) => x.filename === btn.dataset.filename) || {};
         try {
           const data = await fetchJson(`/history/${encodeURIComponent(btn.dataset.filename)}`);
-          openStudioFrom({ text: data.content, skillName: h.skillName, draft: btn.dataset.filename, taskId: h.postId || '', postTopic: h.postTopic || '' });
+          openStudioFrom({ text: data.content, skillName: h.skillName, draft: btn.dataset.filename, taskId: (h.post && h.post.id) || '', postTopic: (h.post && h.post.topic) || '' });
         } catch (err) { showToast('Could not open this draft.', 'error'); }
       });
     });
@@ -1392,7 +1392,8 @@ async function renderHistory(view) {
         e.stopPropagation();
         try {
           const data = await fetchJson(`/history/${encodeURIComponent(btn.dataset.filename)}`);
-          openScheduleForm(btn.dataset.filename, data.content);
+          const h = history.find((x) => x.filename === btn.dataset.filename) || {};
+          openScheduleForm(btn.dataset.filename, data.content, { mediaId: (h.post && h.post.media) || '' });
         } catch (err) { showToast('Could not open this draft.', 'error'); }
       });
     });
@@ -2661,7 +2662,7 @@ async function renderNextSteps(skillName, filename) {
   el.querySelectorAll('.next-chip').forEach((btn) => {
     btn.addEventListener('click', () => {
       const from = toLabel(skillName);
-      openSkillPanel(btn.dataset.next, { reference: filename, brief: `Build on my ${from} draft (attached).` });
+      openSkillPanel(btn.dataset.next, { reference: filename, brief: `Build on my ${from} draft (attached).`, taskId: panelTaskId(), taskTopic: state.panelTaskTopic || '' });
     });
   });
 }
@@ -2688,6 +2689,186 @@ function planFetch(url, method, body) {
   });
 }
 
+/* ---------- Post cards (Home) ---------- */
+// Each planned task is one post with four steps: Words (the skill drafts
+// it), Picture (a brief, then Photos & videos on the owner's click), When
+// (Schedule… or post it yourself) and Check (the brand check, plus an
+// optional deeper check by Final Publish Approval). Nothing here sends or
+// makes anything by itself: every button opens a skill, a page or a form.
+
+const STEP_TONE = { done: 'Done', now: 'Now', wait: 'Later', off: '' };
+
+function skillOfDraft(file) {
+  const m = String(file || '').match(/^(?:[a-z0-9-]+__)?([a-z0-9-]+)-\d+\.md$/);
+  return m ? m[1] : '';
+}
+
+function postStepHtml(name, tone, body) {
+  return `
+    <div class="post-step post-step-${tone}">
+      <div class="post-step-head"><b>${escapeHtml(name)}</b>${STEP_TONE[tone] ? `<span class="post-tone">${STEP_TONE[tone]}</span>` : ''}</div>
+      ${body}
+    </div>`;
+}
+
+const draftLink = (file, label) => `<a class="post-link" href="#/history?open=${encodeURIComponent(file)}">${escapeHtml(label)}</a>`;
+const postBtn = (act, label, primary) => `<button type="button" class="${primary ? 'run-btn' : 'secondary-btn'} post-btn" data-act="${act}">${escapeHtml(label)}</button>`;
+
+function postWordsStep(t) {
+  const w = t.post.words;
+  if (!w.needed) return postStepHtml('Words', 'off', '<p>This post is a picture. Its plan is under Picture.</p>');
+  if (!w.draft) return postStepHtml('Words', 'now', `<p>Not written yet.</p>${postBtn('draft', 'Draft it', true)}`);
+  if (w.stage === 'draft') return postStepHtml('Words', 'now', `<p>Written. Read it, change anything, then mark it ready.</p>${draftLink(w.draft, 'Open draft')}`);
+  return postStepHtml('Words', 'done', `<p>${escapeHtml(STAGE_LABELS[w.stage] || 'Ready')}.</p>${draftLink(w.draft, 'Open draft')}`);
+}
+
+function postPictureStep(t) {
+  const pic = t.post.picture;
+  const m = pic.media;
+  const thumb = m && m.url ? (m.kind === 'video'
+    ? `<video class="post-thumb" src="${escapeHtml(mediaSrc(m))}" muted playsinline preload="metadata"></video>`
+    : `<img class="post-thumb" src="${escapeHtml(mediaSrc(m))}" alt="${escapeHtml(m.title)}" loading="lazy">`) : '';
+  if (m && m.making) return postStepHtml('Picture', 'wait', '<p>Your video is being made. It shows here when it is ready.</p>');
+  if (m && m.usable) return postStepHtml('Picture', 'done', `${thumb}<p>${m.source === 'upload' ? 'Your own photo.' : `AI ${m.kind}, checked by you.`}</p>${postBtn('studio', 'Change')}`);
+  if (m) return postStepHtml('Picture', 'now', `${thumb}<p>Compare it with your real product before using it.</p>${postBtn('studio', 'Compare and check', true)}`);
+  if (pic.draft) {
+    return postStepHtml('Picture', 'now', `<p>The picture plan is written.</p>${postBtn('studio-brief', 'Make it in Photos & videos', true)}${draftLink(pic.draft, 'Open plan')}`);
+  }
+  if (!pic.needed) return postStepHtml('Picture', 'off', `<p>Not needed for this post.</p><button type="button" class="link-btn" data-act="studio">Add one anyway</button>`);
+  return postStepHtml('Picture', t.post.words.draft ? 'now' : 'wait', `<p>No picture yet.</p>${postBtn('plan-picture', 'Plan the picture', Boolean(t.post.words.draft))}<button type="button" class="link-btn" data-act="studio">Use my own photo</button>`);
+}
+
+function postWhenStep(t, sched) {
+  const stage = t.post.words.needed ? t.post.words.stage : (t.post.picture.media && t.post.picture.media.usable ? 'ready' : 'todo');
+  const advice = t.post.when.draft ? draftLink(t.post.when.draft, 'See time advice') : (t.post.words.draft ? '<button type="button" class="link-btn" data-act="when-advice">Suggest a good time</button>' : '');
+  if (t.done) return postStepHtml('When', 'done', '<p>You ticked it as posted.</p>');
+  if (stage === 'sent') return postStepHtml('When', 'done', '<p>Posted.</p>');
+  if (stage === 'scheduled') {
+    const at = t.post.when.scheduledAt ? new Date(t.post.when.scheduledAt).toLocaleString('en-MY', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '';
+    return postStepHtml('When', 'done', `<p>Scheduled${at ? ` for ${escapeHtml(at)}` : ''}.</p><a class="post-link" href="#/approvals">Change in the Outbox</a>`);
+  }
+  if (stage === 'waiting') return postStepHtml('When', 'now', '<p>Waiting for your OK.</p><a class="post-link" href="#/approvals">Open the Outbox</a>');
+  if (stage === 'failed') return postStepHtml('When', 'now', '<p>It failed to post.</p><a class="post-link" href="#/approvals">See why in the Outbox</a>');
+  if (stage === 'ready' && t.post.words.needed) {
+    return sched.linked
+      ? postStepHtml('When', 'now', `<p>Pick the time and check what goes out.</p>${postBtn('schedule', 'Schedule…', true)}${advice}`)
+      : postStepHtml('When', 'now', `<p>Copy it and post it yourself, then tick the box.</p>${advice}`);
+  }
+  if (stage === 'ready') return postStepHtml('When', 'now', '<p>Download the picture, post it yourself, then tick the box.</p>');
+  return postStepHtml('When', 'wait', `<p>Once the ${t.post.words.needed ? 'words are' : 'picture is'} ready.</p>${advice}`);
+}
+
+function postCheckStep(t) {
+  const c = t.post.check;
+  const deeper = c.deeper ? draftLink(c.deeper, 'See the deeper check') : (t.post.words.draft ? '<button type="button" class="link-btn" data-act="deeper">Deeper check</button>' : '');
+  if (!c.ran && !c.warnings.length) return postStepHtml('Check', 'wait', '<p>Runs once the words are written.</p>');
+  if (c.warnings.length) {
+    return postStepHtml('Check', 'now', `<p>${c.warnings.length} thing${c.warnings.length === 1 ? '' : 's'} to look at:</p><ul class="post-warnings">${c.warnings.map((w) => `<li>${escapeHtml(w)}</li>`).join('')}</ul>${deeper}`);
+  }
+  return postStepHtml('Check', 'done', `<p>Brand check found nothing. It runs again before anything is sent.</p>${deeper}`);
+}
+
+function postCardHtml(t, sched) {
+  return `
+    <li class="post-card stage-row-${escapeHtml(t.stage)}" data-task="${escapeHtml(t.id)}">
+      <div class="post-head">
+        <label class="week-check" title="Tick when it's posted">
+          <input type="checkbox" class="week-done" ${t.done ? 'checked' : ''} aria-label="Posted: ${escapeHtml(t.topic)}">
+        </label>
+        <div class="week-task-body">
+          <div class="week-task-topic">${t.platform ? `<span class="week-platform">${escapeHtml(t.platform)}</span> ` : ''}${escapeHtml(t.topic)}</div>
+          <div class="week-task-meta">${escapeHtml(toLabel(t.skill))} ${taskStageChip(t.stage)}
+            <button type="button" class="link-btn post-campaign-btn" data-act="campaign">${t.campaign ? `Campaign: ${escapeHtml(t.campaign)}` : '+ Campaign'}</button>
+          </div>
+          <div class="post-campaign-edit" hidden>
+            <input type="text" class="post-campaign-input" list="week-campaigns" maxlength="60" value="${escapeHtml(t.campaign || '')}" placeholder="e.g. Christmas brunch" aria-label="Campaign for ${escapeHtml(t.topic)}">
+            <button type="button" class="secondary-btn post-btn" data-act="campaign-save">Save</button>
+          </div>
+        </div>
+        <button type="button" class="week-remove" aria-label="Remove this post" title="Remove">&times;</button>
+      </div>
+      <div class="post-steps">
+        ${postWordsStep(t)}${postPictureStep(t)}${postWhenStep(t, sched)}${postCheckStep(t)}
+      </div>
+    </li>`;
+}
+
+// Posts grouped by campaign (in the order campaigns first appear), then the
+// rest.
+function postGroupsHtml(plan, sched) {
+  const campaigns = plan.campaigns || [];
+  const list = (tasks) => `<ul class="week-tasks">${tasks.map((t) => postCardHtml(t, sched)).join('')}</ul>`;
+  if (!campaigns.length) return list(plan.tasks);
+  const rest = plan.tasks.filter((t) => !t.campaign);
+  return [
+    ...campaigns.map((c) => {
+      const tasks = plan.tasks.filter((t) => t.campaign === c);
+      return `<div class="post-group"><h3 class="post-group-title">${escapeHtml(c)} <span>${tasks.length} post${tasks.length === 1 ? '' : 's'}</span></h3>${list(tasks)}</div>`;
+    }),
+    rest.length ? `<div class="post-group"><h3 class="post-group-title">Other posts <span>${rest.length}</span></h3>${list(rest)}</div>` : '',
+  ].join('');
+}
+
+function wirePostCards(el, plan, client, rerender) {
+  const patch = (id, body) => planFetch(`/plan/tasks/${encodeURIComponent(id)}`, 'PATCH', { clientName: client, ...body });
+  el.querySelectorAll('.post-card').forEach((card) => {
+    const t = plan.tasks.find((x) => x.id === card.dataset.task);
+    if (!t) return;
+    const brief = t.platform ? `${t.platform} — ${t.topic}` : t.topic;
+    const fromPost = { taskId: t.id, taskTopic: t.topic };
+    const wordsDraft = t.post.words.draft;
+    const actions = {
+      draft: () => openSkillPanel(t.skill, { brief, ...fromPost }),
+      'plan-picture': () => openSkillPanel('image-generation', { brief: `Picture for this post: ${brief}`, reference: wordsDraft, ...fromPost }),
+      'when-advice': () => openSkillPanel('publishing', { brief: `When should I post this? ${brief}`, reference: wordsDraft, ...fromPost }),
+      deeper: () => openSkillPanel('final-publish-approval', { brief: `Give this post a last check before it goes out: ${brief}`, reference: wordsDraft, ...fromPost }),
+      studio: () => {
+        state.studioHandoff = { client, taskId: t.id, postTopic: t.topic, skillName: '', draft: '' };
+        location.hash = '#/studio';
+      },
+      'studio-brief': async () => {
+        const file = t.post.picture.draft;
+        const data = await fetchJson(`/history/${encodeURIComponent(file)}`);
+        openStudioFrom({ text: data.content, skillName: skillOfDraft(file), draft: file, taskId: t.id, postTopic: t.topic });
+      },
+      schedule: async () => {
+        const data = await fetchJson(`/history/${encodeURIComponent(wordsDraft)}`);
+        const m = t.post.picture.media;
+        openScheduleForm(wordsDraft, data.content, { mediaId: m && m.usable ? m.id : '' });
+      },
+      campaign: () => {
+        const box = card.querySelector('.post-campaign-edit');
+        box.hidden = !box.hidden;
+        if (!box.hidden) box.querySelector('input').focus();
+      },
+      'campaign-save': async () => {
+        await patch(t.id, { campaign: card.querySelector('.post-campaign-input').value });
+        rerender();
+      },
+    };
+    card.addEventListener('click', async (e) => {
+      const btn = e.target.closest('[data-act]');
+      if (!btn || !actions[btn.dataset.act]) return;
+      try { await actions[btn.dataset.act](); } catch (err) { showToast(err.message || 'Something went wrong.', 'error'); }
+    });
+    card.querySelector('.post-campaign-input').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); actions['campaign-save']().catch((err) => showToast(err.message, 'error')); }
+    });
+    card.querySelector('.week-done').addEventListener('change', async (e) => {
+      try {
+        await patch(t.id, { done: e.target.checked });
+        rerender();
+      } catch (err) { showToast(err.message, 'error'); }
+    });
+    card.querySelector('.week-remove').addEventListener('click', async () => {
+      try {
+        await planFetch(`/plan/tasks/${encodeURIComponent(t.id)}?client=${encodeURIComponent(client)}`, 'DELETE');
+        rerender();
+      } catch (err) { showToast(err.message, 'error'); }
+    });
+  });
+}
+
 // A week's plan made by Content Strategy & Bets, or the form to make one.
 // Each task opens its skill with the task as the brief; the draft made is
 // linked back, so the task's stage follows it.
@@ -2701,7 +2882,8 @@ async function renderHomeWeek(el) {
     return;
   }
   if (client !== state.activeClient) return;
-  const skills = await loadSkills().catch(() => []);
+  const [skills, sched] = await Promise.all([loadSkills().catch(() => []), loadScheduleStatus()]);
+  if (client !== state.activeClient) return;
   const plan = data.plan;
 
   const planForm = (again) => `
@@ -2748,24 +2930,7 @@ async function renderHomeWeek(el) {
             <span class="week-bar"><span style="width:${pct}%"></span></span>
           </div>
         </div>
-        <ul class="week-tasks">
-          ${plan.tasks.map((t) => `
-            <li class="week-task stage-row-${escapeHtml(t.stage)}" data-task="${escapeHtml(t.id)}">
-              <label class="week-check" title="Tick when it's posted">
-                <input type="checkbox" class="week-done" ${t.done ? 'checked' : ''} aria-label="Done: ${escapeHtml(t.topic)}">
-              </label>
-              <div class="week-task-body">
-                <div class="week-task-topic">${t.platform ? `<span class="week-platform">${escapeHtml(t.platform)}</span> ` : ''}${escapeHtml(t.topic)}</div>
-                <div class="week-task-meta">${escapeHtml(toLabel(t.skill))} ${taskStageChip(t.stage)}</div>
-              </div>
-              <div class="week-task-actions">
-                ${t.draft
-                  ? `<a class="secondary-btn week-btn" href="#/history?open=${encodeURIComponent(t.draft)}">Open draft</a>`
-                  : `<button type="button" class="run-btn week-btn week-draft-btn">Draft it</button>`}
-                <button type="button" class="week-remove" aria-label="Remove this task" title="Remove">&times;</button>
-              </div>
-            </li>`).join('')}
-        </ul>
+        ${postGroupsHtml(plan, sched)}
         ${plan.review ? `<p class="week-review"><strong>At the end of the week:</strong> ${escapeHtml(plan.review)}</p>` : ''}
         <div class="week-foot">
           ${plan.planDraft ? `<a href="#/history?open=${encodeURIComponent(plan.planDraft)}">See the full plan</a>` : ''}
@@ -2778,10 +2943,12 @@ async function renderHomeWeek(el) {
           </label>
           <label class="brief-label">Platform (optional)<input type="text" id="week-add-platform" autocomplete="off" placeholder="e.g. Instagram"></label>
           <label class="brief-label">What it's about<input type="text" id="week-add-topic" autocomplete="off" placeholder="e.g. weekend opening hours"></label>
+          <label class="brief-label">Campaign (optional)<input type="text" id="week-add-campaign" autocomplete="off" list="week-campaigns" maxlength="60" placeholder="e.g. Christmas brunch"></label>
           <button type="button" class="run-btn" id="week-add-btn">Add task</button>
         </div>
         ${planForm(true)}
         <div id="week-result"></div>
+        <datalist id="week-campaigns">${(plan.campaigns || []).map((c) => `<option value="${escapeHtml(c)}"></option>`).join('')}</datalist>
       </section>`;
   }
 
@@ -2835,33 +3002,13 @@ async function renderHomeWeek(el) {
         skill: el.querySelector('#week-add-skill').value,
         platform: el.querySelector('#week-add-platform').value,
         topic: el.querySelector('#week-add-topic').value,
+        campaign: el.querySelector('#week-add-campaign').value,
       });
       rerender();
     } catch (err) { showToast(err.message, 'error'); }
   });
 
-  el.querySelectorAll('.week-task').forEach((row) => {
-    const id = row.dataset.task;
-    const task = plan.tasks.find((t) => t.id === id);
-    const draftBtn = row.querySelector('.week-draft-btn');
-    if (draftBtn) {
-      draftBtn.addEventListener('click', () => {
-        openSkillPanel(task.skill, { brief: task.platform ? `${task.platform} — ${task.topic}` : task.topic, taskId: id });
-      });
-    }
-    row.querySelector('.week-done').addEventListener('change', async (e) => {
-      try {
-        await planFetch(`/plan/tasks/${encodeURIComponent(id)}`, 'PATCH', { clientName: client, done: e.target.checked });
-        rerender();
-      } catch (err) { showToast(err.message, 'error'); }
-    });
-    row.querySelector('.week-remove').addEventListener('click', async () => {
-      try {
-        await planFetch(`/plan/tasks/${encodeURIComponent(id)}?client=${encodeURIComponent(client)}`, 'DELETE');
-        rerender();
-      } catch (err) { showToast(err.message, 'error'); }
-    });
-  });
+  wirePostCards(el, plan, client, rerender);
 }
 // Refresh whatever page is behind the panel that shows drafts.
 function onDraftWritten() {
@@ -2919,7 +3066,7 @@ function readFileBase64(file) {
   });
 }
 
-async function openScheduleForm(draftFile, body) {
+async function openScheduleForm(draftFile, body, opts = {}) {
   const [st, library] = await Promise.all([loadScheduleStatus(), postableMedia()]);
   const { text, alt } = postableText(body);
   let actionId = '';
@@ -2955,7 +3102,7 @@ async function openScheduleForm(draftFile, body) {
           <input type="file" id="sched-media" accept=".jpg,.jpeg,.png,.mp4,.mov">
         </label>
         ${library.length ? `<label class="brief-label" for="sched-library">Or one from <a href="#/studio">Photos &amp; videos</a>
-          <select id="sched-library"><option value="">None</option>${library.map((i) => `<option value="${escapeHtml(i.id)}">${escapeHtml(`${i.source === 'upload' ? 'Your photo' : i.kind === 'video' ? 'AI video (checked)' : 'AI photo (checked)'}: ${i.title}`)}</option>`).join('')}</select>
+          <select id="sched-library"><option value="">None</option>${library.map((i) => `<option value="${escapeHtml(i.id)}"${i.id === opts.mediaId ? ' selected' : ''}>${escapeHtml(`${i.source === 'upload' ? 'Your photo' : i.kind === 'video' ? 'AI video (checked)' : 'AI photo (checked)'}: ${i.title}`)}</option>`).join('')}</select>
         </label>` : ''}
         <p class="sched-note">Facebook and Instagram posts need one. Photos up to 4 MB (.jpg, .png), videos up to 50 MB (.mp4, .mov, posted as a Reel). Instagram photos also need a public media host, set once in pendpost's Settings.</p>
         <label class="brief-label" for="sched-alttext">Describe the photo (optional, for people using screen readers)
@@ -3431,7 +3578,7 @@ function mediaBadge(i) {
   return i.check === 'ok' ? `<span class="media-badge ok">${what} · checked</span>` : `<span class="media-badge pending">${what} · needs your check</span>`;
 }
 
-function mediaCardHtml(i, selId) {
+function mediaCardHtml(i, selId, forPost) {
   let media;
   if (!i.file) media = `<div class="media-thumb media-empty">${mediaMaking(i) ? 'A few minutes per 30-second part. You can leave this page.' : escapeHtml(i.error || '')}</div>`;
   else if (i.kind === 'video') media = `<video class="media-thumb" src="${escapeHtml(mediaSrc(i))}" controls muted playsinline preload="metadata"></video>`;
@@ -3439,6 +3586,7 @@ function mediaCardHtml(i, selId) {
   const btns = [];
   if (mediaUsable(i)) btns.push(`<button type="button" class="secondary-btn" data-m-use="${i.id}"${i.id === selId ? ' disabled' : ''}>${i.id === selId ? 'In use above' : 'Use this'}</button>`);
   if (i.source !== 'upload' && i.file) btns.push(`<button type="button" class="${i.check === 'ok' ? 'secondary-btn' : 'run-btn'}" data-m-check="${i.id}">${i.check === 'ok' ? 'Compare' : 'Compare and check'}</button>`);
+  if (forPost && i.file) btns.push(`<button type="button" class="secondary-btn" data-m-post="${i.id}">Add to this post</button>`);
   if (i.kind === 'video' && i.status === 'queued') btns.push(`<button type="button" class="secondary-btn" data-m-cancel="${i.id}">Cancel</button>`);
   if (i.file) btns.push(`<a class="secondary-btn" href="${escapeHtml(mediaSrc(i, true))}" download>Download</a>`);
   if (!mediaMaking(i)) btns.push(`<button type="button" class="media-del" data-m-del="${i.id}">Delete</button>`);
@@ -3526,7 +3674,10 @@ async function renderStudio(view) {
   const hand = state.studioHandoff && state.studioHandoff.client === state.activeClient ? state.studioHandoff : null;
   const handBanner = hand ? `
     <div class="studio-handoff" role="status">
-      <p>Filled in from your <a href="#/history?open=${encodeURIComponent(hand.draft || '')}">${escapeHtml(toLabel(hand.skillName || 'skill'))} draft</a>${hand.postTopic ? ` for the post “${escapeHtml(hand.postTopic)}”` : ''}. Pick your real product photo in step 1, check the settings, then click Make. ${hand.taskId ? 'What you make is added to that post.' : ''}</p>
+      <p>${hand.draft
+        ? `Filled in from your <a href="#/history?open=${encodeURIComponent(hand.draft)}">${escapeHtml(toLabel(hand.skillName || 'skill'))} draft</a>${hand.postTopic ? ` for the post “${escapeHtml(hand.postTopic)}”` : ''}. Pick your real product photo in step 1, check the settings, then click Make.`
+        : `Making a picture for the post “${escapeHtml(hand.postTopic)}”. Upload or pick a photo, or click <b>Add to this post</b> on one below.`}
+        ${hand.taskId ? 'What you make here is added to that post.' : ''}</p>
       <div class="studio-row">${hand.taskId ? '<a class="secondary-btn" href="#/">Back to this week</a>' : ''}<button type="button" class="link-btn" id="st-hand-clear">Clear</button></div>
     </div>` : '';
   const setup = (ok, name, env) => `<span class="studio-chip ${ok ? 'ok' : 'off'}">${escapeHtml(name)}: ${ok ? 'ready' : `not set up <small>(${escapeHtml(env)} in .env)</small>`}</span>`;
@@ -3633,7 +3784,7 @@ async function renderStudio(view) {
     selEl.innerHTML = sel
       ? `<div class="studio-selected"><img src="${escapeHtml(mediaSrc(sel))}" alt="${escapeHtml(sel.title)}"><div><div class="media-title">${escapeHtml(sel.title)}</div>${mediaBadge(sel)}<p class="studio-hint">Steps 2 and 3 start from this photo. Pick another with "Use this" below.</p></div></div>`
       : '';
-    libEl.innerHTML = items.length ? items.map((i) => mediaCardHtml(i, sel && sel.id)).join('') : '<div class="empty-state">Nothing here yet. Upload a product photo to start.</div>';
+    libEl.innerHTML = items.length ? items.map((i) => mediaCardHtml(i, sel && sel.id, Boolean(hand && hand.taskId))).join('') : '<div class="empty-state">Nothing here yet. Upload a product photo to start.</div>';
     view.querySelector('#st-lib-count').textContent = items.length ? `${items.length} item${items.length === 1 ? '' : 's'} · kept on this computer, only for ${business}` : '';
     makeBtn.disabled = !sel || !st.gemini.ready;
     videoBtn.disabled = !sel || !st.higgsfield.ready;
@@ -3738,12 +3889,15 @@ async function renderStudio(view) {
   });
 
   libEl.addEventListener('click', async (e) => {
-    const t = e.target.closest('[data-m-use], [data-m-check], [data-m-cancel], [data-m-del]');
+    const t = e.target.closest('[data-m-use], [data-m-check], [data-m-cancel], [data-m-del], [data-m-post]');
     if (!t) return;
-    const item = items.find((i) => i.id === (t.dataset.mUse || t.dataset.mCheck || t.dataset.mCancel || t.dataset.mDel));
+    const item = items.find((i) => i.id === (t.dataset.mUse || t.dataset.mCheck || t.dataset.mCancel || t.dataset.mDel || t.dataset.mPost));
     if (!item) return;
     try {
-      if (t.dataset.mUse) {
+      if (t.dataset.mPost) {
+        await planFetch(`/plan/tasks/${encodeURIComponent(hand.taskId)}`, 'PATCH', { clientName: state.activeClient, media: item.id });
+        showToast(item.check === 'pending' ? 'Added to the post. Compare and check it before it can be posted.' : 'Added to the post.', 'success');
+      } else if (t.dataset.mUse) {
         state.studioSel[state.activeClient] = item.id;
         resetVideo();
         paint();

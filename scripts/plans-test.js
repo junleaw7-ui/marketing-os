@@ -1,0 +1,95 @@
+// Post cards: which step of a post each skill's draft fills, and the fields
+// the owner can change on a post. Uses a temporary folder, no server.
+// Run: npm run test:plans
+const assert = require('assert');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { createPlans, slotFor } = require('../plans');
+
+let passed = 0;
+function test(name, fn) {
+  try {
+    fn();
+    passed += 1;
+    console.log(`ok   ${name}`);
+  } catch (err) {
+    console.log(`FAIL ${name}\n     ${err.message}`);
+    process.exitCode = 1;
+  }
+}
+
+function setup() {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'plans-test-'));
+  const clientsDir = path.join(root, 'clients');
+  fs.mkdirSync(path.join(clientsDir, 'sunrise-cafe'), { recursive: true });
+  const plans = createPlans({ root, clientsDir });
+  plans.savePlan('sunrise-cafe', {
+    tasks: [
+      { platform: 'Instagram', topic: 'Christmas brunch set', skill: 'caption-writing' },
+      { platform: 'WhatsApp', topic: 'Closed on 25 Dec', skill: 'newsletter-and-broadcast' },
+      { platform: 'Instagram Story', topic: 'Opening hours', skill: 'image-generation' },
+    ],
+    review: '', planDraft: '', hours: 3, notes: '',
+  });
+  const tasks = () => plans.current('sunrise-cafe').plan.tasks;
+  return { plans, tasks };
+}
+
+test('each skill fills its own step of the post', () => {
+  const t = { skill: 'caption-writing', draft: '' };
+  assert.strictEqual(slotFor(t, 'caption-writing'), 'draft');
+  assert.strictEqual(slotFor(t, 'image-generation'), 'pictureDraft');
+  assert.strictEqual(slotFor(t, 'video-production'), 'pictureDraft');
+  assert.strictEqual(slotFor(t, 'final-publish-approval'), 'checkDraft');
+  assert.strictEqual(slotFor(t, 'publishing'), 'whenDraft');
+  assert.strictEqual(slotFor(t, 'hook-writing'), 'draft', 'empty words step: the first writing draft fills it');
+  assert.strictEqual(slotFor({ ...t, draft: 'x.md' }, 'carousel-production'), null, 'a carousel from the caption never replaces the caption');
+});
+
+test('linkDraft puts the picture plan and the deeper check on the post, not over the words', () => {
+  const { plans, tasks } = setup();
+  const id = tasks()[0].id;
+  plans.linkDraft('sunrise-cafe', id, 'sunrise-cafe__caption-writing-1764400000001.md', 'caption-writing');
+  plans.linkDraft('sunrise-cafe', id, 'sunrise-cafe__image-generation-1764400000002.md', 'image-generation');
+  plans.linkDraft('sunrise-cafe', id, 'sunrise-cafe__final-publish-approval-1764400000003.md', 'final-publish-approval');
+  plans.linkDraft('sunrise-cafe', id, 'sunrise-cafe__carousel-production-1764400000004.md', 'carousel-production');
+  const t = tasks()[0];
+  assert.strictEqual(t.draft, 'sunrise-cafe__caption-writing-1764400000001.md');
+  assert.strictEqual(t.pictureDraft, 'sunrise-cafe__image-generation-1764400000002.md');
+  assert.strictEqual(t.checkDraft, 'sunrise-cafe__final-publish-approval-1764400000003.md');
+});
+
+test('owner sets a campaign and a photo; bad photo ids are refused', () => {
+  const { plans, tasks } = setup();
+  const id = tasks()[0].id;
+  assert.ok(!plans.updateTask('sunrise-cafe', id, { campaign: '  Christmas   brunch ' }).error);
+  assert.strictEqual(tasks()[0].campaign, 'Christmas brunch');
+  assert.ok(!plans.updateTask('sunrise-cafe', id, { media: 'a1b2c3d4e5f6' }).error);
+  assert.strictEqual(tasks()[0].media, 'a1b2c3d4e5f6');
+  assert.match(plans.updateTask('sunrise-cafe', id, { media: '../x' }).error, /Unknown photo/);
+  assert.strictEqual(tasks()[0].done, false, 'changing the campaign or photo leaves done alone');
+  assert.ok(!plans.updateTask('sunrise-cafe', id, { media: '' }).error);
+  assert.strictEqual(tasks()[0].media, '');
+});
+
+test('planning again keeps posts that already have a picture', () => {
+  const { plans, tasks } = setup();
+  const id = tasks()[2].id;
+  plans.updateTask('sunrise-cafe', id, { media: 'a1b2c3d4e5f6' });
+  plans.savePlan('sunrise-cafe', { tasks: [{ platform: 'Facebook', topic: 'New menu', skill: 'caption-writing' }], review: '', planDraft: '', hours: 2, notes: '' });
+  assert.deepStrictEqual(tasks().map((t) => t.topic), ['Opening hours', 'New menu']);
+});
+
+test('postsByDraft finds the post for every draft it holds', () => {
+  const { plans, tasks } = setup();
+  const id = tasks()[0].id;
+  plans.linkDraft('sunrise-cafe', id, 'sunrise-cafe__caption-writing-1764400000001.md', 'caption-writing');
+  plans.linkDraft('sunrise-cafe', id, 'sunrise-cafe__image-generation-1764400000002.md', 'image-generation');
+  const map = plans.postsByDraft('sunrise-cafe');
+  assert.strictEqual(map['sunrise-cafe__caption-writing-1764400000001.md'].id, id);
+  assert.strictEqual(map['sunrise-cafe__image-generation-1764400000002.md'].topic, 'Christmas brunch set');
+  assert.deepStrictEqual(createPlans({ root: fs.mkdtempSync(path.join(os.tmpdir(), 'plans-test-')), clientsDir: '/nope' }).postsByDraft('other'), {}, 'businesses never see each other\'s posts');
+});
+
+console.log(`\n${passed} passed`);

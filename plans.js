@@ -5,7 +5,12 @@
 // the task as the brief; the draft it produces is linked back to the task,
 // so the task's stage follows the draft (draft → ready → waiting → sent).
 // The owner can also tick a task done (posted it themselves), add one, or
-// remove one. Plans are kept per business and per week (Monday's date):
+// remove one.
+//
+// Each task is one post. Besides its words draft it can hold the picture
+// brief (Image Generation / Video Production), the deeper check (Final
+// Publish Approval), the time advice (Publishing), the photo or video
+// attached from Photos & videos, and a campaign name that groups posts. Plans are kept per business and per week (Monday's date):
 // memory/weekly-plans.json for Pixel & Co., clients/<name>/weekly-plans.json
 // for each business. They stay on this machine (.gitignore).
 const fs = require('fs');
@@ -14,6 +19,20 @@ const crypto = require('crypto');
 
 const MAX_TASKS = 12;
 const TASK_ID_RE = /^[a-f0-9]{8,16}$/;
+const MEDIA_ID_RE = /^[a-f0-9]{12}$/;
+
+// Which part of a post a skill's draft fills. The task's own skill writes
+// the words; a few others fill their own step. Anything else run from the
+// post (e.g. a carousel from the caption) stays a normal draft.
+const PICTURE_SKILLS = new Set(['image-generation', 'thumbnail-and-cover-design', 'video-production']);
+const SLOT_FOR = { 'final-publish-approval': 'checkDraft', publishing: 'whenDraft' };
+function slotFor(task, skill) {
+  if (!skill || skill === task.skill) return 'draft';
+  if (PICTURE_SKILLS.has(skill)) return 'pictureDraft';
+  if (SLOT_FOR[skill]) return SLOT_FOR[skill];
+  return task.draft ? null : 'draft';
+}
+const cleanCampaign = (v) => String(v || '').replace(/\s+/g, ' ').trim().slice(0, 60);
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
@@ -92,6 +111,11 @@ function createPlans({ root, clientsDir }) {
     topic: String(t.topic || '').slice(0, 200),
     skill: t.skill,
     draft: '',
+    pictureDraft: '',
+    checkDraft: '',
+    whenDraft: '',
+    media: '',
+    campaign: cleanCampaign(t.campaign),
     done: false,
     source: t.source || 'plan',
   });
@@ -108,7 +132,7 @@ function createPlans({ root, clientsDir }) {
   function savePlan(business, { tasks, review, planDraft, hours, notes }) {
     const all = readAll(business);
     const week = isoDate(planningWeekStart());
-    const kept = ((all[week] && all[week].tasks) || []).filter((t) => t.draft || t.done);
+    const kept = ((all[week] && all[week].tasks) || []).filter((t) => t.draft || t.done || t.pictureDraft || t.media);
     all[week] = {
       week,
       createdAt: new Date().toISOString(),
@@ -140,12 +164,17 @@ function createPlans({ root, clientsDir }) {
     });
   }
 
-  function updateTask(business, id, { done }) {
+  // done: ticked as posted. media: the photo or video for this post ('' to
+  // take it off). campaign: the campaign it belongs to ('' for none).
+  function updateTask(business, id, { done, media, campaign } = {}) {
     if (!TASK_ID_RE.test(id || '')) return { error: 'Unknown task.' };
+    if (media !== undefined && media !== '' && !MEDIA_ID_RE.test(String(media))) return { error: 'Unknown photo or video.' };
     return withPlan(business, (plan) => {
       const task = plan.tasks.find((t) => t.id === id);
       if (!task) return { error: 'Unknown task.' };
-      task.done = Boolean(done);
+      if (done !== undefined) task.done = Boolean(done);
+      if (media !== undefined) task.media = String(media);
+      if (campaign !== undefined) task.campaign = cleanCampaign(campaign);
       return null;
     });
   }
@@ -159,22 +188,36 @@ function createPlans({ root, clientsDir }) {
     });
   }
 
-  // The draft a "Draft it" run produced. Looks in every week, so a task
-  // drafted just after midnight on Monday still gets its draft.
-  function linkDraft(business, id, draft) {
+  // The draft a run started from a post produced, in the step its skill
+  // fills. Looks in every week, so a task drafted just after midnight on
+  // Monday still gets its draft.
+  function linkDraft(business, id, draft, skill) {
     if (!TASK_ID_RE.test(id || '')) return;
     const all = readAll(business);
     for (const plan of Object.values(all)) {
       const task = (plan.tasks || []).find((t) => t.id === id);
       if (task) {
-        task.draft = draft;
+        const slot = slotFor(task, skill);
+        if (!slot) return;
+        task[slot] = draft;
         writeAll(business, all);
         return;
       }
     }
   }
 
-  return { current, savePlan, addTask, updateTask, removeTask, linkDraft };
+  // Every draft that belongs to a post, in any week: { draft: { id, topic } }.
+  function postsByDraft(business) {
+    const out = {};
+    for (const plan of Object.values(readAll(business))) {
+      for (const t of plan.tasks || []) {
+        for (const f of [t.draft, t.pictureDraft, t.checkDraft, t.whenDraft]) if (f) out[f] = { id: t.id, topic: t.topic, media: t.media || '' };
+      }
+    }
+    return out;
+  }
+
+  return { current, savePlan, addTask, updateTask, removeTask, linkDraft, postsByDraft };
 }
 
-module.exports = { createPlans, parsePlanTasks, weekStart, planningWeekStart, weekLabel, isoDate };
+module.exports = { createPlans, parsePlanTasks, weekStart, planningWeekStart, weekLabel, isoDate, slotFor, PICTURE_SKILLS };
