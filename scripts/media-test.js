@@ -184,6 +184,17 @@ async function pollUntilDone(m, id, max = 100) {
     assert.match(m.setCheck('', item.id, true).error, /need no check/);
   });
 
+  await test('a photo made from a skill\'s brief remembers its draft and post; bad values are dropped', async () => {
+    const { m } = setup();
+    const { item } = m.addUpload('', { base64: PNG.toString('base64') });
+    const made = (await m.generateImages('', { sourceId: item.id, preset: 'lifestyle', aspect: '4:5', draft: 'sunrise-cafe__image-generation-1764400000000.md', postId: 'a1b2c3d4e5f6' })).items[0];
+    assert.strictEqual(made.fromDraft, 'sunrise-cafe__image-generation-1764400000000.md');
+    assert.strictEqual(made.postId, 'a1b2c3d4e5f6');
+    const bad = (await m.generateImages('', { sourceId: item.id, preset: 'clean', aspect: '1:1', draft: '../../etc/passwd', postId: 'x; rm' })).items[0];
+    assert.strictEqual(bad.fromDraft, undefined);
+    assert.strictEqual(bad.postId, undefined);
+  });
+
   await test('daily image limit', async () => {
     const { m } = setup({ media: { dailyImages: 3 } });
     const { item } = m.addUpload('', { base64: PNG.toString('base64') });

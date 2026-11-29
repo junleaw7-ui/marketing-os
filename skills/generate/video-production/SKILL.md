@@ -48,6 +48,13 @@ If the script is missing, ask for it instead of guessing.
    first line or visual, add auto-captions and check their spelling,
    keep on-screen text inside the centre area, add the call to action at
    the end.
+8. If one product shot could also be made from the owner's photo, add
+   the `Animate a photo` line: the camera move (exactly one of "Slow zoom
+   in", "Turn around it", "Still camera, gentle movement"), then what
+   moves in the scene (steam, light, leaves). It is an option for the
+   dashboard's Photos & videos page, not a replacement for filming, and
+   never shows people or the product doing something it can't. Write
+   "Not needed" when every shot needs real filming.
 
 ## Output format
 
@@ -65,6 +72,7 @@ Shoot-day checklist:
 Editing steps:
 1. [step]
 
+Animate a photo: [camera move] — [what moves in the scene] — or "Not needed"
 Note: Draft only — review before publishing.
 ```
 
@@ -113,6 +121,7 @@ Editing steps:
 3. Keep on-screen text in the centre so it isn't covered by buttons
 4. End on shot 7 with "Walk in, Mon-Fri" on screen
 
+Animate a photo: Still camera, gentle movement — steam rising from the kopi
 Note: Draft only — review before publishing.
 ```
 

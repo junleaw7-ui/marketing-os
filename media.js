@@ -32,6 +32,17 @@ const GEMINI_BASE = 'https://generativelanguage.googleapis.com';
 const HIGGSFIELD_BASE = 'https://api.higgsfield.ai';
 const ID_RE = /^[a-f0-9]{12}$/;
 const MAX_UPLOAD_BYTES = 7 * 1024 * 1024;
+// What a photo or video was made for: the draft whose brief filled in the
+// form, and the post (weekly-plan task) it belongs to. Only stored, never
+// sent to Gemini or Higgsfield.
+const DRAFT_RE = /^(?:[a-z0-9][a-z0-9-]*__)?[a-z][a-z0-9-]*-\d{10,16}\.md$/;
+const POST_RE = /^[a-f0-9]{8,16}$/;
+function origin({ draft, postId } = {}) {
+  const out = {};
+  if (typeof draft === 'string' && DRAFT_RE.test(draft)) out.fromDraft = draft;
+  if (typeof postId === 'string' && POST_RE.test(postId)) out.postId = postId;
+  return out;
+}
 
 const ASPECTS = {
   '1:1': 'Square: feed, Shopee',
@@ -364,7 +375,7 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
     return { src, buf, type: sniffImage(buf) };
   }
 
-  async function generateImages(business, { sourceId, preset, scene, aspect, count } = {}) {
+  async function generateImages(business, { sourceId, preset, scene, aspect, count, draft, postId } = {}) {
     if (!geminiKey()) return { error: 'Gemini is not set up: add GEMINI_API_KEY to .env and restart the dashboard.' };
     if (!PRESETS[preset]) return { error: 'Pick a kind of photo.' };
     if (PRESETS[preset].needsScene && !clean(scene, 400)) return { error: 'Describe the setting for this kind of photo.' };
@@ -407,6 +418,7 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
         id, kind: 'photo', source: 'gemini', file, parentId: s.src.id, rootId: s.src.rootId || s.src.id,
         title: `${PRESETS[preset].label}${clean(scene, 60) ? `: ${clean(scene, 60)}` : ''}`,
         preset, scene: clean(scene, 400), aspect, model: cfg.imageModel, prompt, check: 'pending', createdAt: now(),
+        ...origin({ draft, postId }),
       };
       idx.items.push(item);
       made.push(item);
@@ -559,6 +571,7 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
       status: first.status, current: 0,
       parts: v.parts.map((secs, n) => (n === 0 ? { secs, ...first } : { secs, status: 'waiting' })),
       check: 'pending', createdAt: now(),
+      ...origin(body),
     };
     const idx = readIndex(business);
     idx.items.push(item);

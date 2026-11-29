@@ -155,6 +155,12 @@ but change its details to your own before running.
    account, contact Higgsfield sales to switch it on; your key and
    balance are fine.
 
+**From an Image Generation or Video Production draft:** click **Make this
+in Photos & videos** under the draft (in the skill box or in Drafts). The
+page opens with the draft's setting, size and camera move already filled
+in. Pick your real photo, check the settings and the price, and click
+Make. The skill only writes the plan; nothing is made until you click.
+
 Every AI photo and video starts as **needs your check**. Click **Compare
 and check** to see it next to your real photo. Look at the shape,
 colours, label and any printed words, because customers must get exactly

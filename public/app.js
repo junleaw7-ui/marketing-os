@@ -1228,6 +1228,7 @@ async function renderHistory(view) {
             ? `<button type="button" class="secondary-btn hi-unready-btn" data-filename="${escapeHtml(h.filename)}">Move back to draft</button>`
             : `<button type="button" class="secondary-btn hi-ready-btn" data-filename="${escapeHtml(h.filename)}">Mark ready as is</button>`}
           ${sched.linked && h.status === 'ready' && !['waiting', 'scheduled', 'sent'].includes(h.stage) ? `<button type="button" class="secondary-btn hi-schedule-btn" data-filename="${escapeHtml(h.filename)}">Schedule…</button>` : ''}
+          ${STUDIO_SKILLS.has(h.skillName) ? `<button type="button" class="secondary-btn hi-studio-btn" data-filename="${escapeHtml(h.filename)}">Make this in Photos &amp; videos</button>` : ''}
           ${h.stage === 'waiting' ? '<a class="hi-outbox-link" href="#/approvals">Waiting in the Outbox →</a>' : ''}
           ${h.stage === 'scheduled' ? '<a class="hi-outbox-link" href="#/approvals">Scheduled: see the Outbox →</a>' : ''}
           ${h.stage === 'failed' ? '<a class="hi-outbox-link" href="#/approvals">Failed to post: see the Outbox →</a>' : ''}
@@ -1372,6 +1373,17 @@ async function renderHistory(view) {
         } catch (err) {
           showToast(err.message || 'Something went wrong.', 'error');
         }
+      });
+    });
+
+    list.querySelectorAll('.hi-studio-btn').forEach((btn) => {
+      btn.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        const h = history.find((x) => x.filename === btn.dataset.filename) || {};
+        try {
+          const data = await fetchJson(`/history/${encodeURIComponent(btn.dataset.filename)}`);
+          openStudioFrom({ text: data.content, skillName: h.skillName, draft: btn.dataset.filename, taskId: h.postId || '', postTopic: h.postTopic || '' });
+        } catch (err) { showToast('Could not open this draft.', 'error'); }
       });
     });
 
@@ -2282,6 +2294,7 @@ async function openSkillPanel(skillName, opts = {}) {
   if (!skill) return;
   activeSkill = skill;
   state.panelTaskId = opts.taskId || '';
+  state.panelTaskTopic = opts.taskTopic || '';
 
   document.getElementById('panel-domain-badge').textContent = domainShort(skill.domain);
   document.getElementById('panel-skill-name').textContent = toLabel(skill.skillName);
@@ -2631,11 +2644,20 @@ async function renderNextSteps(skillName, filename) {
   const el = document.getElementById('panel-next');
   const skills = await loadSkills().catch(() => []);
   const next = filename ? nextSkillsFor(skillName, skills) : [];
-  if (!next.length || !activeSkill || activeSkill.skillName !== skillName) { el.hidden = true; return; }
+  const studio = Boolean(filename) && STUDIO_SKILLS.has(skillName);
+  if ((!next.length && !studio) || !activeSkill || activeSkill.skillName !== skillName) { el.hidden = true; return; }
   el.innerHTML = `
     <span class="next-label">Next, using this draft:</span>
+    ${studio ? '<button type="button" class="next-chip next-studio" id="panel-studio">Make this in Photos &amp; videos</button>' : ''}
     ${next.map((n) => `<button type="button" class="next-chip" data-next="${escapeHtml(n)}">${skillIcon(n, 13)} ${escapeHtml(toLabel(n))}</button>`).join('')}`;
   el.hidden = false;
+  const studioBtn = el.querySelector('#panel-studio');
+  if (studioBtn) {
+    const taskId = panelTaskId();
+    studioBtn.addEventListener('click', () => openStudioFrom({
+      text: document.getElementById('panel-output-text').value, skillName, draft: filename, taskId, postTopic: state.panelTaskTopic || '',
+    }));
+  }
   el.querySelectorAll('.next-chip').forEach((btn) => {
     btn.addEventListener('click', () => {
       const from = toLabel(skillName);
@@ -3451,6 +3473,45 @@ const STUDIO_PLACEHOLDERS = {
   custom: 'Describe the setting, e.g. "on a shelf in a bright, modern pharmacy"',
 };
 
+/* ---------- A skill's brief → Photos & videos ---------- */
+// Image Generation and Video Production end with one line for the Photos &
+// videos page ("Photos & videos scene:", "Animate a photo:"). The owner
+// opens the page with that line filled in, picks the real product photo and
+// clicks Make. Skills still never make photos or videos themselves.
+const STUDIO_SKILLS = new Set(['image-generation', 'video-production']);
+const STUDIO_MOTIONS = { 'slow zoom in': 'push', 'turn around it': 'orbit', 'still camera, gentle movement': 'ambient', 'still camera': 'ambient' };
+
+function studioBriefFrom(text) {
+  const body = String(text || '').replace(/\r\n/g, '\n').replace(/[*_`]/g, '');
+  const field = (re) => ((body.match(re) || [])[1] || '').trim();
+  const none = (v) => !v || /^(not needed|none|n\/a|-)\.?$/i.test(v);
+  const out = {};
+  const scene = field(/^\s*Photos\s*(?:&|and)\s*videos scene:\s*(.+)$/im);
+  if (!none(scene)) out.scene = scene.slice(0, 400);
+  const ratio = field(/^\s*Size:[^\n]*?\b(\d{1,2}:\d{1,2})\b/im) || field(/Format:[^\n]*?\b(\d{1,2}:\d{1,2})\b/i);
+  if (ratio) out.aspect = ratio;
+  const animate = field(/^\s*Animate a photo:\s*(.+)$/im);
+  if (!none(animate)) {
+    const [move, ...rest] = animate.split(/\s+[—–-]\s+/);
+    const motion = STUDIO_MOTIONS[move.trim().toLowerCase().replace(/\.$/, '')];
+    if (motion) {
+      out.motion = motion;
+      if (rest.length) out.note = rest.join(' — ').slice(0, 300);
+    }
+  }
+  return out.scene || out.motion ? out : null;
+}
+
+// Opens Photos & videos filled in from a draft's text. taskId/postTopic tie
+// what is made there to a post on Home.
+function openStudioFrom({ text, skillName, draft, taskId, postTopic }) {
+  const brief = studioBriefFrom(text);
+  if (!brief) showToast('This draft has no Photos & videos line (older drafts don\'t), so fill in the page yourself.', 'error');
+  state.studioHandoff = { ...(brief || {}), client: state.activeClient, skillName, draft, taskId: taskId || '', postTopic: postTopic || '' };
+  if (document.getElementById('skill-overlay').classList.contains('open')) closeSkillPanel();
+  if (currentRoute() === '/studio') router(); else location.hash = '#/studio';
+}
+
 async function renderStudio(view) {
   view.innerHTML = `${createTabs('/studio')}<div class="empty-state">Loading...</div>`;
   const [st, data] = await Promise.all([fetchJson(`/media/status?${mediaQ()}`), fetchJson(`/media?${mediaQ()}`)]);
@@ -3462,6 +3523,12 @@ async function renderStudio(view) {
     return chosen && mediaUsable(chosen) ? chosen : items.find((i) => i.source === 'upload') || null;
   };
   const vModel = st.higgsfield.models[0] || {};
+  const hand = state.studioHandoff && state.studioHandoff.client === state.activeClient ? state.studioHandoff : null;
+  const handBanner = hand ? `
+    <div class="studio-handoff" role="status">
+      <p>Filled in from your <a href="#/history?open=${encodeURIComponent(hand.draft || '')}">${escapeHtml(toLabel(hand.skillName || 'skill'))} draft</a>${hand.postTopic ? ` for the post “${escapeHtml(hand.postTopic)}”` : ''}. Pick your real product photo in step 1, check the settings, then click Make. ${hand.taskId ? 'What you make is added to that post.' : ''}</p>
+      <div class="studio-row">${hand.taskId ? '<a class="secondary-btn" href="#/">Back to this week</a>' : ''}<button type="button" class="link-btn" id="st-hand-clear">Clear</button></div>
+    </div>` : '';
   const setup = (ok, name, env) => `<span class="studio-chip ${ok ? 'ok' : 'off'}">${escapeHtml(name)}: ${ok ? 'ready' : `not set up <small>(${escapeHtml(env)} in .env)</small>`}</span>`;
   const radio = (name, entries) => entries.map(([id, label], n) => `<label class="studio-pick"><input type="radio" name="${name}" value="${escapeHtml(id)}"${n === 0 ? ' checked' : ''}><span>${escapeHtml(label)}</span></label>`).join('');
 
@@ -3471,6 +3538,7 @@ async function renderStudio(view) {
       <h1>Photos &amp; videos</h1>
       <p>Upload a real photo of ${escapeHtml(business)}'s product. Gemini puts that same product in a new scene, and Higgsfield turns a photo into a short clip. Everything made here is a draft: compare it with your real product before you post it.</p>
     </div>
+    ${handBanner}
     <div class="studio-status">
       ${setup(st.gemini.ready, 'Photos (Gemini)', 'GEMINI_API_KEY')}
       ${setup(st.higgsfield.ready, 'Videos (Higgsfield)', 'HIGGSFIELD_API_KEY_ID and _SECRET')}
@@ -3541,6 +3609,24 @@ async function renderStudio(view) {
   const sceneEl = view.querySelector('#st-scene');
   const preset = () => (view.querySelector('input[name="st-preset"]:checked') || {}).value;
   const motion = () => (view.querySelector('input[name="st-motion"]:checked') || {}).value;
+  // Which draft and post the next photo or video is made for (stored only).
+  const madeFor = () => (hand ? { draft: hand.draft || '', postId: hand.taskId || '' } : {});
+  const setRadio = (name, value) => {
+    const r = value && view.querySelector(`input[name="${name}"][value="${CSS.escape(value)}"]`);
+    if (r) r.checked = true;
+  };
+  const setSelect = (sel, value) => {
+    const el = view.querySelector(sel);
+    if (el && value && [...el.options].some((o) => o.value === value)) el.value = value;
+  };
+  if (hand) {
+    if (hand.scene) { setRadio('st-preset', 'lifestyle'); sceneEl.value = hand.scene; }
+    setSelect('#st-aspect', hand.aspect);
+    setSelect('#st-vshape', hand.aspect);
+    setRadio('st-motion', hand.motion);
+    if (hand.note) view.querySelector('#st-vnote').value = hand.note;
+    view.querySelector('#st-hand-clear').addEventListener('click', () => { state.studioHandoff = null; router(); });
+  }
 
   function paint() {
     const sel = pick();
@@ -3603,6 +3689,7 @@ async function renderStudio(view) {
       const out = await postDashboard('/media/images', {
         clientName: state.activeClient, sourceId: sel.id, preset: preset(), scene: sceneEl.value,
         aspect: view.querySelector('#st-aspect').value, count: Number(view.querySelector('#st-count').value),
+        ...madeFor(),
       });
       await reload();
       if (out.items.length) showToast(`${out.items.length} new photo${out.items.length === 1 ? '' : 's'} below. Compare and check each one before using it.`, 'success');
@@ -3611,7 +3698,7 @@ async function renderStudio(view) {
     finally { loading.hidden = true; paint(); }
   });
 
-  const videoBody = () => ({ clientName: state.activeClient, sourceId: (pick() || {}).id, motion: motion(), duration: Number(view.querySelector('#st-dur').value), model: vModel.id, aspect: (view.querySelector('#st-vshape') || {}).value, sound: Boolean((view.querySelector('#st-vsound') || {}).checked), note: view.querySelector('#st-vnote').value });
+  const videoBody = () => ({ clientName: state.activeClient, sourceId: (pick() || {}).id, motion: motion(), duration: Number(view.querySelector('#st-dur').value), model: vModel.id, aspect: (view.querySelector('#st-vshape') || {}).value, sound: Boolean((view.querySelector('#st-vsound') || {}).checked), note: view.querySelector('#st-vnote').value, ...madeFor() });
   // Longer than the model's longest clip: say it is made in parts.
   const durHint = () => {
     const secs = Number(view.querySelector('#st-dur').value);

@@ -54,6 +54,12 @@ If the topic or placement is missing, ask for it instead of guessing.
 6. Remind the owner to check any AI image closely before use: hands,
    objects, and cultural details (festive decor, clothing, food) are
    often wrong.
+7. When the image shows the real product in a new setting, write the
+   `Photos & videos scene` line: one short sentence describing only the
+   setting (surface, props, light, season), never the product itself.
+   The dashboard puts it into Photos & videos for the owner, who picks
+   their real photo and clicks Make. Write "Not needed" for images with
+   no product (a closure notice, a hiring graphic).
 
 ## Connected apps
 
@@ -77,6 +83,7 @@ Image type: [real photo / AI image / real photo on an AI background]
 
 Photo plan (real product): [what to shoot, light, angle, background, props — or "Not needed"]
 AI prompt (non-product only): [prompt — or "Not needed"]
+Photos & videos scene: [one line: the setting to put the owner's real product photo in — or "Not needed"]
 Avoid in the AI image: [text, logos, faces, other brands]
 Text overlay (max 30): [text, or "None"]
 Colours: [from BRAND.md, or "use your existing brand colours"]
@@ -106,6 +113,7 @@ Image type: real photo on an AI background
 
 Photo plan (real product): Use your photo of the tins; if retaking, shoot near a window in soft daylight, tins slightly open to show the cookies, phone held at a 45° angle.
 AI prompt (non-product only): Warm Hari Raya table setting background, green and gold tones, ketupat decorations and soft pelita lights, blurred and empty in the centre for a product to be placed, natural daylight, photographic style.
+Photos & videos scene: On a Hari Raya open house table with ketupat and soft pelita lights, green and gold tones, natural daylight.
 Avoid in the AI image: text, logos, people's faces, food items (your real cookies go in the centre)
 Text overlay (max 30): Kuih Raya dah sampai!
 Colours: use your existing brand colours for the text
