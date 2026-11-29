@@ -134,6 +134,32 @@ Before you click Run, it helps to have:
 Each skill has an **Example**. **Use this example** puts it in the box,
 but change its details to your own before running.
 
+## Product photos and videos (Create → Photos & videos)
+
+1. **Upload a photo** of your real product (JPG, PNG or WebP, up to
+   7 MB). Good light, the whole product in view, nothing covering the
+   label.
+2. **New photo**: pick a kind (clean shop photo, in a real setting,
+   festive season, flat lay, space for text, or describe it yourself),
+   add the setting if you like, pick the size and how many, then **Make**.
+   Gemini puts your product in the new scene in about 10 to 30 seconds.
+3. **Short video**: pick how the camera moves and the length, then
+   **Check the price**. You see what Higgsfield will charge before you
+   click **Make the video**. It takes about 1 to 5 minutes; you can leave
+   the page.
+
+Every AI photo and video starts as **needs your check**. Click **Compare
+and check** to see it next to your real photo. Look at the shape,
+colours, label and any printed words, because customers must get exactly
+what the picture shows. Tick **The product looks the same as my real
+one** only if it does; otherwise delete it and make another. Only your
+own photos and checked ones can be used when you schedule a post (**Or
+one from Photos & videos** in the Schedule form) or turned into a video.
+
+Words and prices are never put on the picture: add them in Canva. Your
+photos stay on this computer, in your business's own folder, and are
+only sent to Google or Higgsfield when you click Make.
+
 ## Finishing a draft
 
 The draft appears in the same box, and you can finish it there:

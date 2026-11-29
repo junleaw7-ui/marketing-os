@@ -1,50 +1,88 @@
-# Phase 4 (planned): product photos and videos from the owner's own photo
+# Phase 4: product photos and videos from the owner's own photo
 
-Status: **researched 28 Nov 2026, not built.** The owner asked for a
-separate image model: upload a real product photo, get posting images
-and short videos.
+Status: **built 29 Nov 2026** (Create → Photos & videos, `media.js`,
+`npm run test:media`). Researched 28 Nov with self-hosted open models;
+on 29 Nov the user chose hosted APIs instead: **Gemini** for photos and
+**Higgsfield** for video.
 
-## Rule that shapes the choice
+## Rule that shapes the design
 
 The product must stay the real product. Image Generation already forbids
 AI-made product photos, because a changed label, colour or shape would
-mislead customers. So the pipeline cuts the real product out and only
-changes what's around it, then animates the result. It never redraws the
-product from a text prompt.
+mislead customers. So the owner always starts from a real photo, the
+prompt asks for the product to stay exactly the same and only the scene
+to change, and **the owner checks every result side by side with the
+real photo** before it can be posted or animated.
 
-## Recommended open models
+## What was compared before building
 
-| Step | Model | Licence | Hardware (from the repo) | Why |
-|------|-------|---------|--------------------------|-----|
-| Cut out the product | **BiRefNet** (ZhengPeng7/BiRefNet) | MIT | about 3.5–5.5 GB GPU memory at 1024×1024 (figures differ in the README) | Clean edges; keeps product pixels unchanged. Avoid BRIA RMBG-1.4/2.0 (rembg's default): non-commercial weights. |
-| New scene around the product | **Qwen-Image-Edit-2511** (QwenLM/Qwen-Image) | Apache-2.0 | 20B model; a 4 GB VRAM mode exists through DiffSynth-Studio offloading (slow) | Instruction editing with consistency across images; diffusers and native ComfyUI support. FLUX.1 Kontext [dev] is the main alternative but its weights are non-commercial. |
-| Relight to match the scene (optional) | **IC-Light** (lllyasviel/IC-Light) | Apache-2.0 | not stated | Makes a cut-out product look lit by its new background. Use BiRefNet, not its bundled RMBG-1.4 (non-commercial). |
-| Photo to short video | **Wan 2.2 TI2V-5B** (Wan-Video/Wan2.2) | Apache-2.0 | at least 24 GB VRAM (e.g. RTX 4090), 720p, 24 fps | The only size that fits a consumer GPU; diffusers and ComfyUI. The 14B image-to-video model needs 80 GB. |
+| Project | Licence | What we took |
+|---|---|---|
+| triggerdotdev/examples, `product-image-generator` | Apache-2.0 | Upload a product photo, pass it as the reference image with style presets, add a "keep the product identical, only change background, lighting and angle" instruction to every prompt, copy results to our own storage. Its gaps we fixed: it never checks the result against the product, ignores safety blocks, and marks a batch "completed" even when a child fails. |
+| fmind/combo-banana | MIT | Upload once, then run several edits from it (our "Use this" on a checked AI photo). Its code was not reused. |
+| geopopos/higgsfield_ai_mcp | MIT | Higgsfield status values (queued, in_progress, completed, failed, nsfw), polling, not charged on failure. We did not give the model an MCP tool: the server calls Higgsfield on the owner's click, like pendpost scheduling. |
+| Google Gemini docs | | `generateContent` with the photo as `inlineData`, `responseModalities` and `imageConfig.aspectRatio`; editing template "Using the provided image of [subject] ... keep everything else exactly the same"; `finishReason` (`IMAGE_SAFETY`, `NO_IMAGE` ...) and `promptFeedback.blockReason` for blocks. |
+| Higgsfield docs | | Presigned upload (`/files/generate-upload-url`, then PUT without our key), submit to the model endpoint, poll `status_url`, download `video.url` (deleted by Higgsfield after 7 days), `/estimate/<model>` for the price, cancel only while queued. |
 
-Not chosen: **LTX-Video**. Its code is Apache-2.0 but the current weights
-use the LTX-2 Community License, and the repo says it is no longer under
-active development (successor: Lightricks/LTX-2). **HunyuanVideo**: its
-licence excludes some regions.
+The 28 Nov self-hosted plan (BiRefNet cut-out, Qwen-Image-Edit-2511,
+Wan 2.2 TI2V-5B) would keep product pixels unchanged but needs a 24 GB
+GPU. It stays the fallback if hosted output changes products too often.
 
-## Where it would run
+## How it works
 
-This laptop is unlikely to have a 24 GB GPU. Options, to decide before
-building:
+1. **Upload**: JPG, PNG or WebP up to 7 MB, checked by its first bytes,
+   saved in `memory/media/` (Pixel & Co.) or `clients/<business>/media/`
+   with an index in `media.json`. Gitignored; businesses never see each
+   other's files.
+2. **New photo** (Gemini, default `gemini-nano-banana-2.1`, about
+   US$0.034 each at 1K): presets Clean shop photo, In a real setting,
+   Festive season, Flat lay, Space for text, Describe it yourself; sizes
+   1:1, 4:5, 9:16, 16:9; 1 to 4 at a time. The prompt never asks for
+   words, prices or logos on the picture (added in Canva afterwards).
+3. **Short video** (Higgsfield, default
+   `bytedance/seedance-2.0/image-to-video`, 720p, no audio; Kling 3.0,
+   Kling 2.6 Pro and Wan 2.6 also supported): slow zoom in, turn around
+   it, or still camera with gentle movement; 5 or 10 seconds. The price
+   is shown first. The server polls every 6 seconds, keeps polling after
+   a restart, gives up after 20 minutes, downloads the MP4, then deletes
+   the request on Higgsfield.
+4. **Check**: AI results start as "needs check". Only the owner's own
+   photos and checked results can be used in the Schedule form or as
+   the start of a video.
 
-1. A hosted inference service that runs these same open models per
-   request (pay per image or video, API key in \`.env\`).
-2. A rented GPU running ComfyUI with these models, called by the server.
-3. A local GPU, if one is available.
+## Safety and cost
 
-Whichever it is, the server (never the model) calls it, uploads stay in
-the business's own folder, and results are drafts the owner reviews
-before using them, like every other output.
+- Only the dashboard (same origin, `X-Requested-With: dashboard`) can
+  upload, generate, check or delete.
+- Keys stay in `.env`: the Higgsfield key is sent only to Higgsfield's
+  own host (a `status_url` on any other host is ignored) and never to the
+  storage or download URLs.
+- Daily limits shared by all businesses (`settings.json` → `media`:
+  40 photos, 6 videos). Failed photos don't count.
+- Safety blocks and errors come back as plain messages (for example
+  "Google's safety filter stopped this picture").
+- Every upload, result, check and delete is written to `logs/media.log`.
+
+## Limitations
+
+- Gemini redraws the whole image, so small changes to a label or printed
+  text are possible. The owner's check is the safeguard; there is no
+  automatic comparison.
+- Gemini image models have no free tier; Higgsfield needs a paid balance.
+- AI photos carry Google's SynthID watermark; platforms may label them as
+  AI-made.
 
 ## Sources
 
-- https://github.com/ZhengPeng7/BiRefNet
-- https://github.com/QwenLM/Qwen-Image
-- https://github.com/lllyasviel/IC-Light
-- https://github.com/Wan-Video/Wan2.2
-- https://github.com/Lightricks/LTX-Video
-- https://github.com/danielgatis/rembg
+- https://aistudio.google.com/docs/image-generation and
+  https://aistudio.google.com/api-reference/generate-content
+- https://www.philschmid.de/gemini-image-generation-product
+- https://docs.higgsfield.ai/docs/concepts/file-uploads.md,
+  https://docs.higgsfield.ai/docs/concepts/requests.md,
+  https://docs.higgsfield.ai/docs/models/seedance-2/image-to-video.md,
+  https://docs.higgsfield.ai/docs/concepts/billing-and-retention.md
+- https://github.com/triggerdotdev/examples/tree/main/product-image-generator
+- https://github.com/fmind/combo-banana
+- https://github.com/geopopos/higgsfield_ai_mcp
+- Fallback models: https://github.com/ZhengPeng7/BiRefNet,
+  https://github.com/QwenLM/Qwen-Image, https://github.com/Wan-Video/Wan2.2

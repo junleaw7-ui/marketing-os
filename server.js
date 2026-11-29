@@ -11,6 +11,7 @@ const { createScheduler } = require('./connectors/pendpost/schedule');
 const { createAds } = require('./ads');
 const adsFetch = require('./connectors/meta-gateway/ads-fetch');
 const { createTokenExpiry } = require('./token-expiry');
+const { createMedia } = require('./media');
 const TOKEN_EXPIRY = createTokenExpiry();
 
 const ROOT = __dirname;
@@ -29,6 +30,8 @@ const MEMORY_SETTINGS = { mode: 'retrieval', budget: 15, recent: 5, ...(SETTINGS
 const app = express();
 // The Schedule form sends a photo or video as base64 (up to 50 MB of video).
 app.use('/schedule/prepare', express.json({ limit: '75mb' }));
+// Photos & videos: a product photo up to 7 MB, sent as base64.
+app.use('/media/upload', express.json({ limit: '12mb' }));
 app.use(express.json());
 app.use(express.static(path.join(ROOT, 'public')));
 
@@ -1458,6 +1461,55 @@ app.delete('/ads/sales/:id', (req, res) => {
   if (out.error) return res.status(404).json(out);
   res.json(out);
 });
+
+/* ---------- Photos & videos (Gemini images, Higgsfield video) ---------- */
+// The server calls Gemini and Higgsfield only when the owner clicks on the
+// dashboard; no skill or model has these tools. Results are drafts kept in
+// the business's own media folder (media.js).
+const MEDIA = createMedia({ root: ROOT, clientsDir: CLIENTS_DIR, settings: SETTINGS });
+MEDIA.resume(['', ...listClients()]);
+
+function mediaBusiness(value) {
+  const business = typeof value === 'string' ? value : '';
+  return isKnownBusiness(business) ? business : null;
+}
+
+// Wraps a media route: known business, dashboard-only for anything that
+// changes files or spends money, and one error shape.
+function mediaRoute(handler, { write = true } = {}) {
+  return async (req, res) => {
+    if (write && !fromDashboard(req)) return res.status(403).json({ error: 'Only the dashboard can do this.' });
+    const business = mediaBusiness(write ? (req.body || {}).clientName : req.query.client);
+    if (business === null) return res.status(400).json({ error: 'Unknown business.' });
+    try {
+      const out = await handler(business, req.body || {}, req);
+      if (out && out.error) return res.status(400).json(out);
+      res.json(out);
+    } catch (err) {
+      logLine('errors.log', `[${new Date().toISOString()}] [media ${req.path}] ${err.message}`);
+      res.status(502).json({ error: err.message });
+    }
+  };
+}
+
+app.get('/media/status', mediaRoute(() => MEDIA.status(), { write: false }));
+app.get('/media', mediaRoute((b) => ({ items: MEDIA.list(b) }), { write: false }));
+app.get('/media/file/:id', (req, res) => {
+  const business = mediaBusiness(req.query.client);
+  const f = business === null || !MEDIA.isId(req.params.id) ? null : MEDIA.fileOf(business, req.params.id);
+  if (!f) return res.status(404).end();
+  res.set('X-Content-Type-Options', 'nosniff');
+  res.set('Cache-Control', 'private, max-age=31536000, immutable');
+  if (req.query.download) res.attachment(f.name);
+  res.type(f.mime).sendFile(f.path);
+});
+app.post('/media/upload', mediaRoute((b, body) => MEDIA.addUpload(b, body)));
+app.post('/media/images', mediaRoute((b, body) => MEDIA.generateImages(b, body)));
+app.post('/media/video/estimate', mediaRoute((b, body) => MEDIA.estimateVideo(b, body)));
+app.post('/media/video', mediaRoute((b, body) => MEDIA.startVideo(b, body)));
+app.post('/media/:id/check', mediaRoute((b, body, req) => MEDIA.setCheck(b, req.params.id, Boolean(body.ok))));
+app.post('/media/:id/cancel', mediaRoute((b, body, req) => MEDIA.cancelVideo(b, req.params.id)));
+app.post('/media/:id/delete', mediaRoute((b, body, req) => MEDIA.remove(b, req.params.id)));
 
 app.get('/settings', (req, res) => {
   const claudeMd = fs.readFileSync(path.join(ROOT, 'CLAUDE.md'), 'utf8');

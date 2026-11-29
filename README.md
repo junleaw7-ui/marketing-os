@@ -28,6 +28,18 @@ persistent Obsidian memory layer, and a non-technical web dashboard.
   `brand-voice-and-taste` skill suggests an updated profile to review.
   Nothing is saved until the owner clicks Save; the replaced version is
   kept as `BRAND.previous.md`
+- **Create → Photos & videos**: the owner uploads a real product photo;
+  Gemini (`gemini-nano-banana-2.1`) puts that same product in a new scene
+  (clean shop photo, real setting, festive, flat lay, space for text) and
+  Higgsfield (Seedance 2.0 by default) turns a photo into a 5 or 10 second
+  clip. The server calls both only on the owner's click; no skill gets
+  these tools. Results are saved in the business's own folder
+  (`memory/media/` or `clients/<business>/media/`, gitignored). Every AI
+  photo or video starts as "needs check": the owner compares it side by
+  side with the real photo and ticks that the product matches before it
+  can be used in the Schedule form or animated. Daily limits and the video
+  price (from Higgsfield's estimate endpoint) are shown before spending.
+  Code in `media.js`; tested against fake APIs with `npm run test:media`
 - **My business → Connected apps** (via MCP): skills such as performance-mining
   and content-strategy-and-bets can read a business's real data and save
   drafts in its apps. Each app is switched on per business. Only read and

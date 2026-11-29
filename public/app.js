@@ -297,7 +297,7 @@ function currentRoute() {
 // Five nav items; the pages under each one.
 const NAV_GROUPS = {
   '/': ['/', '/results'],
-  '/create': ['/create', '/map', '/chart'],
+  '/create': ['/create', '/studio', '/map', '/chart'],
   '/history': ['/history'],
   '/approvals': ['/approvals'],
   '/profile': ['/profile', '/apps', '/settings', '/onboard'],
@@ -318,6 +318,8 @@ async function router() {
       await renderResults(view);
     } else if (route === '/create') {
       await renderCreate(view);
+    } else if (route === '/studio') {
+      await renderStudio(view);
     } else if (route === '/map') {
       await renderMap(view);
     } else if (route === '/chart') {
@@ -358,7 +360,7 @@ document.addEventListener('DOMContentLoaded', () => {
     setActiveClient(e.target.value);
     state.scheduleStatus = null;
     showToast(`Now drafting for ${clientLabel(state.activeClient)}.`, 'success');
-    if (['/', '/results', '/create', '/map', '/chart', '/history', '/profile', '/apps', '/approvals', '/settings'].includes(currentRoute())) router();
+    if (['/', '/results', '/create', '/studio', '/map', '/chart', '/history', '/profile', '/apps', '/approvals', '/settings'].includes(currentRoute())) router();
     refreshApprovalsCount();
   });
   document.getElementById('hamburger').addEventListener('click', () => {
@@ -715,7 +717,7 @@ function startGuideHtml(history, skills, { compact } = {}) {
 }
 
 function createTabs(active) {
-  const tabs = [['/create', 'Start from a goal'], ['/map', 'Map of all skills'], ['/chart', 'Chart by who does the work']];
+  const tabs = [['/create', 'Start from a goal'], ['/studio', 'Photos & videos'], ['/map', 'Map of all skills'], ['/chart', 'Chart by who does the work']];
   return `<nav class="sub-tabs" aria-label="Create">${tabs.map(([route, label]) => `<a href="#${route}" class="sub-tab${route === active ? ' active' : ''}">${escapeHtml(label)}</a>`).join('')}</nav>`;
 }
 
@@ -2896,7 +2898,7 @@ function readFileBase64(file) {
 }
 
 async function openScheduleForm(draftFile, body) {
-  const st = await loadScheduleStatus();
+  const [st, library] = await Promise.all([loadScheduleStatus(), postableMedia()]);
   const { text, alt } = postableText(body);
   let actionId = '';
   const old = document.getElementById('sched-modal');
@@ -2930,6 +2932,9 @@ async function openScheduleForm(draftFile, body) {
         <label class="brief-label" for="sched-media">Photo or video
           <input type="file" id="sched-media" accept=".jpg,.jpeg,.png,.mp4,.mov">
         </label>
+        ${library.length ? `<label class="brief-label" for="sched-library">Or one from <a href="#/studio">Photos &amp; videos</a>
+          <select id="sched-library"><option value="">None</option>${library.map((i) => `<option value="${escapeHtml(i.id)}">${escapeHtml(`${i.source === 'upload' ? 'Your photo' : i.kind === 'video' ? 'AI video (checked)' : 'AI photo (checked)'}: ${i.title}`)}</option>`).join('')}</select>
+        </label>` : ''}
         <p class="sched-note">Facebook and Instagram posts need one. Photos up to 4 MB (.jpg, .png), videos up to 50 MB (.mp4, .mov, posted as a Reel). Instagram photos also need a public media host, set once in pendpost's Settings.</p>
         <label class="brief-label" for="sched-alttext">Describe the photo (optional, for people using screen readers)
           <input type="text" id="sched-alttext" autocomplete="off">
@@ -2988,14 +2993,16 @@ async function openScheduleForm(draftFile, body) {
     const platforms = [...wrap.querySelectorAll('.sched-pf:checked')].map((c) => c.value);
     const whenVal = wrap.querySelector('#sched-when').value;
     const file = wrap.querySelector('#sched-media').files[0];
+    const libSel = wrap.querySelector('#sched-library');
+    const fromLibrary = !file && libSel && library.find((i) => i.id === libSel.value);
     if (!platforms.length) { showToast('Pick Facebook, Instagram, or both.', 'error'); return; }
     if (!whenVal) { showToast('Pick a date and time.', 'error'); return; }
-    if (!file) { showToast('Add a photo or video.', 'error'); return; }
+    if (!file && !fromLibrary) { showToast('Add a photo or video.', 'error'); return; }
     const loading = wrap.querySelector('#sched-loading');
     checkBtn.disabled = true;
     loading.hidden = false;
     try {
-      const media = { name: file.name, base64: await readFileBase64(file) };
+      const media = file ? { name: file.name, base64: await readFileBase64(file) } : await mediaAsUpload(fromLibrary);
       const out = await postDashboard('/schedule/prepare', {
         clientName: state.activeClient,
         draft: draftFile || '',
@@ -3376,4 +3383,324 @@ async function renderResults(view) {
       renderResults(view);
     });
   }
+}
+
+/* ---------- Photos & videos (Gemini photos, Higgsfield videos) ---------- */
+// The owner uploads a real product photo; the server asks Gemini for new
+// scenes around that product and Higgsfield for short clips (media.js).
+// Every AI result starts as "needs check": only after the owner ticks that
+// the product looks the same can it be used in a post or a video.
+
+const mediaQ = () => `client=${encodeURIComponent(state.activeClient)}`;
+const mediaSrc = (item, download) => `${item.url}?${mediaQ()}${download ? '&download=1' : ''}`;
+const mediaUsable = (i) => i.kind === 'photo' && (i.check === 'real' || i.check === 'ok');
+const mediaMaking = (i) => i.kind === 'video' && (i.status === 'queued' || i.status === 'in_progress');
+const usd = (n) => `US$${n < 0.01 ? n.toFixed(3) : n.toFixed(2)}`;
+const DOTS = '<span class="dots"><span>.</span><span>.</span><span>.</span></span>';
+
+function mediaBadge(i) {
+  if (i.source === 'upload') return '<span class="media-badge real">Your photo</span>';
+  if (mediaMaking(i)) return `<span class="media-badge making">${i.status === 'queued' ? 'Waiting to start' : 'Making video'}${DOTS}</span>`;
+  if (i.status === 'failed' || i.status === 'canceled') return `<span class="media-badge failed">${i.status === 'canceled' ? 'Canceled' : 'Not made'}</span>`;
+  const what = i.kind === 'video' ? 'AI video' : 'AI photo';
+  return i.check === 'ok' ? `<span class="media-badge ok">${what} · checked</span>` : `<span class="media-badge pending">${what} · needs your check</span>`;
+}
+
+function mediaCardHtml(i, selId) {
+  let media;
+  if (!i.file) media = `<div class="media-thumb media-empty">${mediaMaking(i) ? 'Usually 1–5 minutes. You can leave this page.' : escapeHtml(i.error || '')}</div>`;
+  else if (i.kind === 'video') media = `<video class="media-thumb" src="${escapeHtml(mediaSrc(i))}" controls muted playsinline preload="metadata"></video>`;
+  else media = `<img class="media-thumb" src="${escapeHtml(mediaSrc(i))}" alt="${escapeHtml(i.title)}" loading="lazy">`;
+  const btns = [];
+  if (mediaUsable(i)) btns.push(`<button type="button" class="secondary-btn" data-m-use="${i.id}"${i.id === selId ? ' disabled' : ''}>${i.id === selId ? 'In use above' : 'Use this'}</button>`);
+  if (i.source !== 'upload' && i.file) btns.push(`<button type="button" class="${i.check === 'ok' ? 'secondary-btn' : 'run-btn'}" data-m-check="${i.id}">${i.check === 'ok' ? 'Compare' : 'Compare and check'}</button>`);
+  if (i.kind === 'video' && i.status === 'queued') btns.push(`<button type="button" class="secondary-btn" data-m-cancel="${i.id}">Cancel</button>`);
+  if (i.file) btns.push(`<a class="secondary-btn" href="${escapeHtml(mediaSrc(i, true))}" download>Download</a>`);
+  if (!mediaMaking(i)) btns.push(`<button type="button" class="media-del" data-m-del="${i.id}">Delete</button>`);
+  return `
+    <article class="media-card${i.id === selId ? ' selected' : ''}">
+      ${media}
+      <div class="media-meta">
+        ${mediaBadge(i)}
+        <div class="media-title">${escapeHtml(i.title)}</div>
+        <div class="media-date">${escapeHtml(formatTimestamp(i.createdAt))}${i.aspect ? ` · ${escapeHtml(i.aspect)}` : ''}</div>
+        ${i.file && i.error ? `<div class="media-error">${escapeHtml(i.error)}</div>` : ''}
+        <div class="media-actions">${btns.join('')}</div>
+      </div>
+    </article>`;
+}
+
+const STUDIO_PLACEHOLDERS = {
+  clean: 'Optional, e.g. "slight reflection on the surface"',
+  lifestyle: 'Optional, e.g. "on a wooden kopitiam table with a cup of kopi beside it"',
+  festive: 'e.g. "Hari Raya open house table with ketupat, green and gold decorations"',
+  flatlay: 'Optional, e.g. "on light marble with pandan leaves and a few cookies"',
+  banner: 'Optional, e.g. "soft pastel pink background"',
+  custom: 'Describe the setting, e.g. "on a shelf in a bright, modern pharmacy"',
+};
+
+async function renderStudio(view) {
+  view.innerHTML = `${createTabs('/studio')}<div class="empty-state">Loading...</div>`;
+  const [st, data] = await Promise.all([fetchJson(`/media/status?${mediaQ()}`), fetchJson(`/media?${mediaQ()}`)]);
+  const business = clientLabel(state.activeClient);
+  state.studioSel = state.studioSel || {};
+  let items = data.items;
+  const pick = () => {
+    const chosen = items.find((i) => i.id === state.studioSel[state.activeClient]);
+    return chosen && mediaUsable(chosen) ? chosen : items.find((i) => i.source === 'upload') || null;
+  };
+  const setup = (ok, name, env) => `<span class="studio-chip ${ok ? 'ok' : 'off'}">${escapeHtml(name)}: ${ok ? 'ready' : `not set up <small>(${escapeHtml(env)} in .env)</small>`}</span>`;
+  const radio = (name, entries) => entries.map(([id, label], n) => `<label class="studio-pick"><input type="radio" name="${name}" value="${escapeHtml(id)}"${n === 0 ? ' checked' : ''}><span>${escapeHtml(label)}</span></label>`).join('');
+
+  view.innerHTML = `
+    ${createTabs('/studio')}
+    <div class="hero hero-wide">
+      <h1>Photos &amp; videos</h1>
+      <p>Upload a real photo of ${escapeHtml(business)}'s product. Gemini puts that same product in a new scene, and Higgsfield turns a photo into a short clip. Everything made here is a draft: compare it with your real product before you post it.</p>
+    </div>
+    <div class="studio-status">
+      ${setup(st.gemini.ready, 'Photos (Gemini)', 'GEMINI_API_KEY')}
+      ${setup(st.higgsfield.ready, 'Videos (Higgsfield)', 'HIGGSFIELD_API_KEY_ID and _SECRET')}
+      <span class="studio-chip">Today: ${st.used.images}/${st.limits.images} photos · ${st.used.videos}/${st.limits.videos} videos</span>
+    </div>
+    <div class="studio-grid">
+      <section class="studio-card">
+        <h3><span class="studio-step">1</span> Your product photo</h3>
+        <div id="st-selected"></div>
+        <label class="studio-drop">
+          <input type="file" id="st-file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp">
+          <span><b>Upload a product photo</b><br><small>JPG, PNG or WebP, up to 7 MB</small></span>
+        </label>
+        <p class="studio-note">A clear photo of the real product works best: good light, the whole product in view, nothing covering the label. Every new photo is made from this one.</p>
+      </section>
+      <section class="studio-card">
+        <h3><span class="studio-step">2</span> New photo</h3>
+        <div class="studio-chips" role="radiogroup" aria-label="Kind of photo">${radio('st-preset', Object.entries(st.presets).map(([id, p]) => [id, p.label]))}</div>
+        <p class="studio-hint" id="st-preset-hint"></p>
+        <label class="brief-label" for="st-scene">Setting <span id="st-scene-need"></span>
+          <textarea class="brief-input" id="st-scene" rows="2" maxlength="400"></textarea>
+        </label>
+        <div class="studio-row">
+          <label class="brief-label">Size
+            <select id="st-aspect">${Object.entries(st.aspects).map(([v, l]) => `<option value="${escapeHtml(v)}">${escapeHtml(l)}</option>`).join('')}</select>
+          </label>
+          <label class="brief-label">How many
+            <select id="st-count">${[1, 2, 3, 4].map((n) => `<option value="${n}"${n === 2 ? ' selected' : ''}>${n}</option>`).join('')}</select>
+          </label>
+        </div>
+        <button type="button" class="run-btn" id="st-make"></button>
+        <div class="loading-state" id="st-make-loading" hidden>Gemini is making your photos (about 10–30 seconds)${DOTS}</div>
+        <p class="studio-note">Gemini redraws the whole picture, so a label, logo or text can come out slightly wrong. Words and prices are left off: add them in Canva afterwards. AI photos carry Google's invisible SynthID watermark.</p>
+      </section>
+      <section class="studio-card">
+        <h3><span class="studio-step">3</span> Short video</h3>
+        <div class="studio-chips" role="radiogroup" aria-label="Camera movement">${radio('st-motion', Object.entries(st.motions))}</div>
+        <div class="studio-row">
+          <label class="brief-label">Length
+            <select id="st-dur"><option value="5">5 seconds</option><option value="10">10 seconds</option></select>
+          </label>
+        </div>
+        <label class="brief-label" for="st-vnote">Anything moving in the scene? (optional)
+          <input type="text" class="brief-input" id="st-vnote" maxlength="300" placeholder='e.g. "steam rising from the cup"'>
+        </label>
+        <button type="button" class="run-btn" id="st-video">Check the price</button>
+        <div id="st-video-confirm" hidden></div>
+        <p class="studio-note">Starts from the photo in step 1 (your own, or an AI photo you've checked). Higgsfield usually takes 1–5 minutes and the video appears below. Failed or blocked videos are not charged.</p>
+      </section>
+    </div>
+    <div class="studio-lib-head">
+      <h2>${escapeHtml(business)}'s photos and videos</h2>
+      <span class="studio-lib-count" id="st-lib-count"></span>
+    </div>
+    <div class="media-grid" id="st-lib"></div>`;
+
+  const libEl = view.querySelector('#st-lib');
+  const selEl = view.querySelector('#st-selected');
+  const makeBtn = view.querySelector('#st-make');
+  const videoBtn = view.querySelector('#st-video');
+  const confirmEl = view.querySelector('#st-video-confirm');
+  const sceneEl = view.querySelector('#st-scene');
+  const preset = () => (view.querySelector('input[name="st-preset"]:checked') || {}).value;
+  const motion = () => (view.querySelector('input[name="st-motion"]:checked') || {}).value;
+
+  function paint() {
+    const sel = pick();
+    selEl.innerHTML = sel
+      ? `<div class="studio-selected"><img src="${escapeHtml(mediaSrc(sel))}" alt="${escapeHtml(sel.title)}"><div><div class="media-title">${escapeHtml(sel.title)}</div>${mediaBadge(sel)}<p class="studio-hint">Steps 2 and 3 start from this photo. Pick another with "Use this" below.</p></div></div>`
+      : '';
+    libEl.innerHTML = items.length ? items.map((i) => mediaCardHtml(i, sel && sel.id)).join('') : '<div class="empty-state">Nothing here yet. Upload a product photo to start.</div>';
+    view.querySelector('#st-lib-count').textContent = items.length ? `${items.length} item${items.length === 1 ? '' : 's'} · kept on this computer, only for ${business}` : '';
+    makeBtn.disabled = !sel || !st.gemini.ready;
+    videoBtn.disabled = !sel || !st.higgsfield.ready;
+  }
+  function paintPreset() {
+    const p = st.presets[preset()];
+    view.querySelector('#st-preset-hint').textContent = p.hint;
+    view.querySelector('#st-scene-need').textContent = p.needsScene ? '(needed)' : '(optional)';
+    sceneEl.placeholder = STUDIO_PLACEHOLDERS[preset()] || '';
+    const n = Number(view.querySelector('#st-count').value);
+    makeBtn.textContent = `Make ${n} photo${n === 1 ? '' : 's'} (about ${usd(n * st.gemini.priceUsd)})`;
+  }
+  async function reload() {
+    items = (await fetchJson(`/media?${mediaQ()}`)).items;
+    paint();
+    watch();
+  }
+  // While a video is being made, look again every 8 seconds on this page.
+  function watch() {
+    clearTimeout(state.studioTimer);
+    if (!items.some(mediaMaking)) return;
+    const client = state.activeClient;
+    state.studioTimer = setTimeout(() => {
+      if (currentRoute() === '/studio' && state.activeClient === client && document.body.contains(libEl)) reload().catch(() => watch());
+    }, 8000);
+  }
+  const resetVideo = () => { confirmEl.hidden = true; videoBtn.hidden = false; };
+
+  view.querySelectorAll('input[name="st-preset"]').forEach((r) => r.addEventListener('change', paintPreset));
+  view.querySelector('#st-count').addEventListener('change', paintPreset);
+  view.querySelectorAll('input[name="st-motion"], #st-dur, #st-vnote').forEach((el) => el.addEventListener('change', resetVideo));
+
+  view.querySelector('#st-file').addEventListener('change', async (e) => {
+    const file = e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    if (file.size > 7 * 1024 * 1024) { showToast('That photo is over 7 MB. Send a smaller copy.', 'error'); return; }
+    try {
+      const out = await postDashboard('/media/upload', { clientName: state.activeClient, name: file.name.replace(/\.[^.]+$/, ''), base64: await readFileBase64(file) });
+      state.studioSel[state.activeClient] = out.item.id;
+      await reload();
+      showToast('Photo added. Now pick the kind of photo you want.', 'success');
+    } catch (err) { showToast(err.message, 'error'); }
+  });
+
+  makeBtn.addEventListener('click', async () => {
+    const sel = pick();
+    if (!sel) return;
+    const loading = view.querySelector('#st-make-loading');
+    makeBtn.disabled = true;
+    loading.hidden = false;
+    try {
+      const out = await postDashboard('/media/images', {
+        clientName: state.activeClient, sourceId: sel.id, preset: preset(), scene: sceneEl.value,
+        aspect: view.querySelector('#st-aspect').value, count: Number(view.querySelector('#st-count').value),
+      });
+      await reload();
+      if (out.items.length) showToast(`${out.items.length} new photo${out.items.length === 1 ? '' : 's'} below. Compare and check each one before using it.`, 'success');
+      if (out.errors && out.errors.length) showToast(out.errors[0], 'error');
+    } catch (err) { showToast(err.message, 'error'); }
+    finally { loading.hidden = true; paint(); }
+  });
+
+  const videoBody = () => ({ clientName: state.activeClient, sourceId: (pick() || {}).id, motion: motion(), duration: Number(view.querySelector('#st-dur').value), note: view.querySelector('#st-vnote').value });
+  videoBtn.addEventListener('click', async () => {
+    videoBtn.disabled = true;
+    try {
+      const est = await postDashboard('/media/video/estimate', videoBody());
+      confirmEl.innerHTML = `
+        <p class="studio-price">${est.usd === null ? "Higgsfield didn't give a price for this one. Check it in the Higgsfield console first if you're unsure." : `This ${est.seconds}-second video costs about <b>${escapeHtml(usd(est.usd))}</b> from your Higgsfield balance.`}</p>
+        <div class="studio-row"><button type="button" class="run-btn" id="st-video-go">Make the video</button><button type="button" class="secondary-btn" id="st-video-back">Not now</button></div>`;
+      confirmEl.hidden = false;
+      videoBtn.hidden = true;
+      confirmEl.querySelector('#st-video-back').addEventListener('click', resetVideo);
+      confirmEl.querySelector('#st-video-go').addEventListener('click', async (ev) => {
+        ev.target.disabled = true;
+        try {
+          await postDashboard('/media/video', videoBody());
+          resetVideo();
+          await reload();
+          showToast('Video started. It will appear below when it is ready.', 'success');
+        } catch (err) { showToast(err.message, 'error'); ev.target.disabled = false; }
+      });
+    } catch (err) { showToast(err.message, 'error'); }
+    finally { videoBtn.disabled = !pick() || !st.higgsfield.ready; }
+  });
+
+  libEl.addEventListener('click', async (e) => {
+    const t = e.target.closest('[data-m-use], [data-m-check], [data-m-cancel], [data-m-del]');
+    if (!t) return;
+    const item = items.find((i) => i.id === (t.dataset.mUse || t.dataset.mCheck || t.dataset.mCancel || t.dataset.mDel));
+    if (!item) return;
+    try {
+      if (t.dataset.mUse) {
+        state.studioSel[state.activeClient] = item.id;
+        resetVideo();
+        paint();
+        selEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      } else if (t.dataset.mCheck) {
+        openMediaCompare(item, items, reload);
+      } else if (t.dataset.mCancel) {
+        await postDashboard(`/media/${item.id}/cancel`, { clientName: state.activeClient });
+        await reload();
+        showToast('Canceled. You were not charged.', 'success');
+      } else if (t.dataset.mDel) {
+        if (!confirm(`Delete "${item.title}" from ${business}'s photos and videos?`)) return;
+        await postDashboard(`/media/${item.id}/delete`, { clientName: state.activeClient });
+        await reload();
+      }
+    } catch (err) { showToast(err.message, 'error'); }
+  });
+
+  paintPreset();
+  paint();
+  watch();
+}
+
+// Side by side with the owner's real photo; the owner ticks that the
+// product matches before the AI photo or video can be used.
+function openMediaCompare(item, items, onDone) {
+  const real = items.find((i) => i.id === item.rootId) || items.find((i) => i.id === item.parentId);
+  const old = document.getElementById('media-modal');
+  if (old) old.remove();
+  const wrap = document.createElement('div');
+  wrap.className = 'sched-modal';
+  wrap.id = 'media-modal';
+  const show = (i) => (i.kind === 'video'
+    ? `<video src="${escapeHtml(mediaSrc(i))}" controls autoplay muted loop playsinline></video>`
+    : `<img src="${escapeHtml(mediaSrc(i))}" alt="${escapeHtml(i.title)}">`);
+  wrap.innerHTML = `
+    <div class="sched-backdrop"></div>
+    <div class="sched-box media-compare-box" role="dialog" aria-modal="true" aria-labelledby="mc-title">
+      <div class="sched-head">
+        <h3 id="mc-title">Does the product still look like yours?</h3>
+        <button type="button" class="ref-modal-close" id="mc-close" aria-label="Close">&times;</button>
+      </div>
+      <div class="media-compare">
+        <figure>${real ? show(real) : '<div class="media-empty">Your original photo was deleted.</div>'}<figcaption>Your real photo</figcaption></figure>
+        <figure>${show(item)}<figcaption>${item.kind === 'video' ? 'AI video' : 'AI photo'}: ${escapeHtml(item.title)}</figcaption></figure>
+      </div>
+      <p class="studio-note">Look closely at the shape, colours, label, logo and any printed words. Customers must get exactly what the picture shows. If anything changed, delete it and make another.</p>
+      <label class="media-confirm"><input type="checkbox" id="mc-ok"${item.check === 'ok' ? ' checked' : ''}> The product looks the same as my real one</label>
+      <div class="studio-row"><button type="button" class="run-btn" id="mc-save">Save</button></div>
+    </div>`;
+  document.body.appendChild(wrap);
+  const close = () => wrap.remove();
+  wrap.querySelector('#mc-close').addEventListener('click', close);
+  wrap.querySelector('.sched-backdrop').addEventListener('click', close);
+  wrap.querySelector('#mc-save').addEventListener('click', async () => {
+    const ok = wrap.querySelector('#mc-ok').checked;
+    try {
+      await postDashboard(`/media/${item.id}/check`, { clientName: state.activeClient, ok });
+      close();
+      await onDone();
+      showToast(ok ? 'Checked. You can now use it in a post or as the start of a video.' : 'Saved as not checked.', 'success');
+    } catch (err) { showToast(err.message, 'error'); }
+  });
+}
+
+// Photos and videos the Schedule form may use: the owner's own photos and
+// AI ones the owner has checked.
+async function postableMedia() {
+  try {
+    const { items } = await fetchJson(`/media?${mediaQ()}`);
+    return items.filter((i) => i.file && (i.check === 'real' || i.check === 'ok') && ['jpg', 'jpeg', 'png', 'mp4'].includes(i.ext));
+  } catch (err) { return []; }
+}
+
+async function mediaAsUpload(item) {
+  const res = await fetch(mediaSrc(item));
+  if (!res.ok) throw new Error('Could not open that photo or video.');
+  const blob = await res.blob();
+  const ext = item.kind === 'video' ? 'mp4' : ({ 'image/png': 'png', 'image/webp': 'webp' }[blob.type] || 'jpg');
+  return { name: `${item.kind}-${item.id}.${ext}`, base64: await readFileBase64(blob) };
 }

@@ -109,6 +109,15 @@ decision and result is written to `logs/actions.log`. There is no
 auto-approve. The design follows pendpost (github.com/pendpost/pendpost,
 MIT), except that approving is never a tool the model can call.
 
+Product photos and videos (Create → Photos & videos, `media.js`) are
+made by the server, not by skills: the owner uploads a real product
+photo, and on the owner's click Gemini puts that product in a new scene
+and Higgsfield turns a photo into a short clip. No skill gets these
+tools. Every AI photo or video stays "needs check" until the owner
+confirms the product looks the same as the real one; only then can it be
+scheduled or animated. Image Generation's rule still holds: the product
+itself is never invented, only the scene around it.
+
 Scheduling Facebook and Instagram posts with pendpost is done by the
 owner, not by skills: Schedule… on a Ready draft lets the owner pick the
 exact text, time and photo, and one confirm approves it. No skill gets
