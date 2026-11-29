@@ -584,7 +584,7 @@ async function renderHome(view) {
         <span class="needs-text">waiting for your OK in the Outbox</span>
       </a>
     </div>
-    ${guideAllDone ? startGuideHtml(history, skills, { compact: true }) : startGuideHtml(history, skills)}
+    ${guideAllDone ? '' : startGuideHtml(history, skills)}
     <div id="home-ads"></div>
   `;
   renderHomeAds(document.getElementById('home-ads'));
@@ -702,23 +702,13 @@ const START_STEPS = [
   { stage: 'orchestrate', title: 'Check, then send', text: 'Give a finished post a last check. Anything sent through an app waits in your Outbox for your OK.', skills: ['final-publish-approval'] },
 ];
 
-function startGuideHtml(history, skills, { compact } = {}) {
+function startGuideHtml(history, skills) {
   const stageOf = Object.fromEntries(skills.map((s) => [s.skillName, s.stage]));
   const done = START_STEPS.map((step) => step.stage === 'foundation'
     || history.some((h) => stageOf[h.skillName] === step.stage)
     || (step.stage === 'orchestrate' && history.some((h) => h.stage === 'sent')));
   const next = done.indexOf(false);
   const skillBtn = (name) => `<button type="button" class="guide-skill" data-open-skill="${escapeHtml(name)}">${escapeHtml(toLabel(name))}</button>`;
-  if (compact) {
-    return `
-      <div class="start-strip" aria-label="Where to start">
-        <span class="start-strip-label">Where to start</span>
-        ${START_STEPS.map((step, i) => `
-          <span class="start-strip-step${done[i] ? ' done' : ''}${i === next ? ' next' : ''}">
-            <span class="start-num">${done[i] ? '✓' : i + 1}</span>${escapeHtml(step.title)}: ${skillBtn(step.skills[0])}
-          </span>`).join('<span class="start-strip-sep" aria-hidden="true">→</span>')}
-      </div>`;
-  }
   return `
     <section class="start-guide" aria-labelledby="start-guide-title">
       <div class="start-guide-head">
@@ -913,7 +903,6 @@ async function renderMap(view) {
 
   view.innerHTML = `
     ${createTabs('/map')}
-    ${startGuideHtml(history, skills, { compact: true })}
     <div class="map-page" id="map-page">
       <div class="map-toolbar">
         <div class="map-toolbar-left">
@@ -1138,7 +1127,6 @@ async function renderChart(view) {
 
   view.innerHTML = `
     ${createTabs('/chart')}
-    ${startGuideHtml(history, skills, { compact: true })}
     <div class="cosmic-panel">
       <div class="cosmic-stars">${starsHtml(40)}</div>
       <div class="chart-header-bar">

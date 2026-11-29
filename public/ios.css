@@ -214,7 +214,7 @@ h1, h2, h3, h4 { font-family: var(--font-display); letter-spacing: -0.018em; }
   border-radius: var(--r-card);
   box-shadow: var(--shadow);
 }
-.needs-card, .recent-item, .history-item, .kpi, .start-strip, .start-step, .chart-job-card,
+.needs-card, .recent-item, .history-item, .kpi, .start-step, .chart-job-card,
 .goal-skill, .ref-item, .panel-example, .panel-apps-status, .studio-drop, .approval-confirm,
 .sched-blocked, .output-text, .approval-preview, .media-compare img, .media-compare video {
   border-radius: var(--r-row);
