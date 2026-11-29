@@ -89,6 +89,7 @@ const KEEP_PRODUCT_VIDEO = 'The product itself stays still and unchanged the who
 // What each Higgsfield image-to-video model takes (docs.higgsfield.ai,
 // read 29 Nov 2026). Lengths 5 and 10 seconds work for all of them.
 const VIDEO_MODELS = {
+  'bytedance/seedance-2.5/image-to-video': (o) => ({ image_url: o.imageUrl, prompt: o.prompt, duration: o.duration, resolution: '720p', generate_audio: false }),
   'bytedance/seedance-2.0/image-to-video': (o) => ({ image_url: o.imageUrl, prompt: o.prompt, duration: o.duration, resolution: '720p', generate_audio: false }),
   'kling-video/v3.0/std/image-to-video': (o) => ({ image_url: o.imageUrl, prompt: o.prompt, duration: o.duration, sound: 'off' }),
   'kling-video/v2.6/pro/image-to-video': (o) => ({ image_url: o.imageUrl, prompt: o.prompt, duration: o.duration, sound: 'off' }),
@@ -146,7 +147,7 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
   const cfg = {
     imageModel: 'gemini-nano-banana-2.1',
     imagePriceUsd: 0.034,
-    videoModel: 'bytedance/seedance-2.0/image-to-video',
+    videoModel: 'bytedance/seedance-2.5/image-to-video',
     dailyImages: 40,
     dailyVideos: 6,
     videoTimeoutMin: 20,
@@ -158,7 +159,8 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
   const timers = new Map();
 
   const geminiKey = () => env.GEMINI_API_KEY || '';
-  const hfKey = () => (env.HIGGSFIELD_API_KEY_ID && env.HIGGSFIELD_API_KEY_SECRET ? `${env.HIGGSFIELD_API_KEY_ID}:${env.HIGGSFIELD_API_KEY_SECRET}` : (env.HF_KEY || ''));
+  // HF_CREDENTIALS (key-id:key-secret, in .env.local) is the SDK's name; the others also work.
+  const hfKey = () => env.HF_CREDENTIALS || (env.HIGGSFIELD_API_KEY_ID && env.HIGGSFIELD_API_KEY_SECRET ? `${env.HIGGSFIELD_API_KEY_ID}:${env.HIGGSFIELD_API_KEY_SECRET}` : (env.HF_KEY || ''));
   const hfHeaders = () => ({ Authorization: `Key ${hfKey()}`, 'Content-Type': 'application/json' });
 
   const dirFor = (business) => (business ? path.join(clientsDir, business, 'media') : path.join(root, 'memory', 'media'));

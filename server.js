@@ -1,3 +1,5 @@
+// .env.local first (Higgsfield HF_CREDENTIALS), then .env; neither overrides the other.
+require('dotenv').config({ path: require('path').join(__dirname, '.env.local') });
 require('dotenv').config();
 const express = require('express');
 const { execFile } = require('child_process');

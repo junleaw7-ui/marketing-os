@@ -36,7 +36,7 @@ function fakeApis() {
     if (url === `${HF}/files/generate-upload-url`) return reply(200, { upload_url: 'https://storage.example/put?sig=1', public_url: 'https://cdn.example/in.jpg', upload_headers: { 'x-amz-tagging': 'retention=temporary' } });
     if (url.startsWith('https://storage.example/')) return reply(200, {});
     if (url.startsWith(`${HF}/estimate/`)) return reply(200, { usd: '0.31' });
-    if (url === `${HF}/bytedance/seedance-2.0/image-to-video`) return reply(200, { status: 'queued', request_id: 'req-1', status_url: s.statusUrl, cancel_url: `${HF}/requests/req-1/cancel` });
+    if (url === `${HF}/bytedance/seedance-2.5/image-to-video`) return reply(200, { status: 'queued', request_id: 'req-1', status_url: s.statusUrl, cancel_url: `${HF}/requests/req-1/cancel` });
     if (url === `${HF}/requests/req-1/status`) {
       const st = s.hfStatus.length > 1 ? s.hfStatus.shift() : s.hfStatus[0];
       return reply(200, st === 'completed' ? { status: st, video: { url: 'https://cdn.example/out.mp4' } } : { status: st });
@@ -161,7 +161,7 @@ function setup({ env = { GEMINI_API_KEY: 'g-key', HIGGSFIELD_API_KEY_ID: 'id', H
     const { m, apis, root } = setup();
     const { item } = m.addUpload('', { base64: JPG.toString('base64') });
     const est = await m.estimateVideo('', { sourceId: item.id, motion: 'orbit', duration: 5 });
-    assert.deepStrictEqual(est, { usd: 0.31, seconds: 5, model: 'bytedance/seedance-2.0/image-to-video' });
+    assert.deepStrictEqual(est, { usd: 0.31, seconds: 5, model: 'bytedance/seedance-2.5/image-to-video' });
     const { item: v } = await m.startVideo('', { sourceId: item.id, motion: 'orbit', note: 'kopitiam table', duration: 10 });
     assert.strictEqual(v.status, 'queued');
     assert.strictEqual(v.requestId, undefined, 'request details stay on the server');
@@ -172,7 +172,7 @@ function setup({ env = { GEMINI_API_KEY: 'g-key', HIGGSFIELD_API_KEY_ID: 'id', H
     assert.strictEqual(put.method, 'PUT');
     assert.strictEqual(put.headers.Authorization, undefined, 'the key never goes to the storage URL');
     assert.strictEqual(put.headers['x-amz-tagging'], 'retention=temporary');
-    const sub = apis.calls.find((c) => c.url.endsWith('/bytedance/seedance-2.0/image-to-video') && !c.url.includes('estimate'));
+    const sub = apis.calls.find((c) => c.url.endsWith('/bytedance/seedance-2.5/image-to-video') && !c.url.includes('estimate'));
     const body = JSON.parse(sub.body);
     assert.strictEqual(body.image_url, 'https://cdn.example/in.jpg');
     assert.strictEqual(body.duration, 10);
@@ -229,6 +229,14 @@ function setup({ env = { GEMINI_API_KEY: 'g-key', HIGGSFIELD_API_KEY_ID: 'id', H
     const r = c.m.addUpload('', { base64: PNG.toString('base64') }).item;
     await c.m.startVideo('', { sourceId: r.id, motion: 'push' });
     assert.match((await c.m.startVideo('', { sourceId: r.id, motion: 'push' })).error, /limit of 1 videos/);
+  });
+
+  await test('HF_CREDENTIALS (key-id:key-secret, the SDK name) is used as the Higgsfield key', async () => {
+    const { m, apis } = setup({ env: { HF_CREDENTIALS: 'kid:ksec' } });
+    const { item } = m.addUpload('', { base64: PNG.toString('base64') });
+    assert.ok(m.status().higgsfield.ready);
+    await m.startVideo('', { sourceId: item.id, motion: 'push' });
+    assert.strictEqual(apis.calls.find((c) => c.url === `${HF}/files/generate-upload-url`).headers.Authorization, 'Key kid:ksec');
   });
 
   await test('delete removes the file; a video being made cannot be deleted', async () => {

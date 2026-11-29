@@ -55,10 +55,10 @@
   "media": {
     "imageModel": "gemini-nano-banana-2.1",
     "imagePriceUsd": 0.034,
-    "videoModel": "bytedance/seedance-2.0/image-to-video",
+    "videoModel": "bytedance/seedance-2.5/image-to-video",
     "dailyImages": 40,
     "dailyVideos": 6,
     "videoTimeoutMin": 20,
-    "note": "Photos & videos page (media.js). Gemini puts the owner's real product photo in a new scene; Higgsfield turns a photo into a short clip. The server calls them only on the owner's click; no skill gets these tools. Daily limits are shared by all businesses. imagePriceUsd is Google's listed 1K price (Nov 2026), shown as a guide; video prices come from Higgsfield's estimate endpoint. videoModel: bytedance/seedance-2.0/image-to-video, kling-video/v3.0/std/image-to-video, kling-video/v2.6/pro/image-to-video or wan/v2.6/image-to-video."
+    "note": "Photos & videos page (media.js). Gemini puts the owner's real product photo in a new scene; Higgsfield turns a photo into a short clip. The server calls them only on the owner's click; no skill gets these tools. Daily limits are shared by all businesses. imagePriceUsd is Google's listed 1K price (Nov 2026), shown as a guide; video prices come from Higgsfield's estimate endpoint. videoModel: bytedance/seedance-2.5/image-to-video (default), bytedance/seedance-2.0/image-to-video, kling-video/v3.0/std/image-to-video, kling-video/v2.6/pro/image-to-video or wan/v2.6/image-to-video."
   }
 }

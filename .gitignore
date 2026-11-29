@@ -42,3 +42,7 @@ clients/*/ads-settings.json
 memory/media/
 clients/*/media/
 memory/media-usage.json
+
+# Local secrets (Higgsfield HF_CREDENTIALS and any other key-id:secret pairs)
+.env.local
+.env.*.local
