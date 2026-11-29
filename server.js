@@ -10,7 +10,6 @@ const { createActions } = require('./actions');
 const { selectMemory, briefExcerpt } = require('./memory');
 const { createPlans, parsePlanTasks, PICTURE_SKILLS } = require('./plans');
 const { createScheduler } = require('./connectors/pendpost/schedule');
-const { applyPendpostTheme } = require('./connectors/pendpost/theme');
 const { createAds } = require('./ads');
 const adsFetch = require('./connectors/meta-gateway/ads-fetch');
 const { createTokenExpiry } = require('./token-expiry');
@@ -1672,8 +1671,6 @@ function startPendpost() {
     console.log('pendpost: not installed (run npm install in connectors/pendpost).');
     return;
   }
-  // Same iOS look as the dashboard (connectors/pendpost/ios-theme.css).
-  applyPendpostTheme();
   fetch(`http://127.0.0.1:${PP_PORT}/api/health`, { signal: AbortSignal.timeout(1500) })
     .then(() => console.log(`pendpost: already running on 127.0.0.1:${PP_PORT}.`))
     .catch(() => {

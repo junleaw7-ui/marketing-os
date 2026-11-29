@@ -227,29 +227,8 @@ function showToast(message, type) {
   toast.className = `toast${type ? ' ' + type : ''}`;
   toast.textContent = message;
   container.appendChild(toast);
-  // Slides back up before it goes (iOS banner style).
-  setTimeout(() => {
-    toast.classList.add('leaving');
-    setTimeout(() => toast.remove(), 320);
-  }, 3000);
+  setTimeout(() => toast.remove(), 3000);
 }
-
-// The glass pill behind the active nav item slides to it, like an iOS
-// segmented control. Hidden when the nav is the stacked mobile menu.
-function moveNavPill() {
-  const pill = document.getElementById('nav-pill');
-  const nav = document.getElementById('nav-links');
-  if (!pill || !nav) return;
-  const active = nav.querySelector('a.active');
-  if (!active || active.offsetParent === null || getComputedStyle(nav).flexDirection === 'column') {
-    pill.style.opacity = '0';
-    return;
-  }
-  pill.style.opacity = '1';
-  pill.style.width = `${active.offsetWidth}px`;
-  pill.style.transform = `translateX(${active.offsetLeft}px)`;
-}
-window.addEventListener('resize', moveNavPill);
 
 async function fetchJson(url) {
   const res = await fetch(url);
@@ -329,7 +308,6 @@ async function router() {
   document.querySelectorAll('.nav-links a').forEach((a) => {
     a.classList.toggle('active', (NAV_GROUPS[a.getAttribute('data-route')] || []).includes(route));
   });
-  moveNavPill();
   const view = document.getElementById('view');
   view.classList.remove('fade');
 
@@ -366,11 +344,6 @@ async function router() {
   }
 
   document.getElementById('nav-links').classList.remove('open');
-  // Replays the page entrance on every route change.
-  view.classList.remove('ios-enter');
-  void view.offsetWidth;
-  view.classList.add('ios-enter');
-  moveNavPill();
 }
 
 window.addEventListener('hashchange', router);
