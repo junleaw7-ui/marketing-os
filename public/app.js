@@ -3604,6 +3604,7 @@ function mediaCardHtml(i, selId, forPost) {
 }
 
 const VIDEO_SHAPES = {
+  adaptive: 'Same shape as the photo',
   auto: 'Same shape as the photo',
   '9:16': 'Tall 9:16: Reels, TikTok, Stories',
   '1:1': 'Square 1:1: feed',
@@ -3736,7 +3737,7 @@ async function renderStudio(view) {
             <select id="st-vshape">${(vModel.aspects || []).map((a) => `<option value="${escapeHtml(a)}">${escapeHtml(VIDEO_SHAPES[a] || a)}</option>`).join('')}</select>
           </label>
         </div>
-        ${vModel.sound ? '<label class="media-confirm studio-sound"><input type="checkbox" id="st-vsound"> With sound (made by the model, included in the price)</label>' : ''}
+        ${vModel.alwaysSound ? '<p class="studio-hint"><b>Sound: on.</b> Every video comes with soft background sound made by the model (no talking or music with words), included in the price.</p>' : vModel.sound ? '<label class="media-confirm studio-sound"><input type="checkbox" id="st-vsound"> With sound (made by the model, included in the price)</label>' : ''}
         <p class="studio-hint">Video model: <b>${escapeHtml(vModel.label || '')}</b>${vModel.rateUsd ? ` · ${escapeHtml(usd(vModel.rateUsd))} a second` : ''}</p>
         <p class="studio-hint" id="st-dur-hint"></p>
         <label class="brief-label" for="st-vnote">Anything moving in the scene? (optional)

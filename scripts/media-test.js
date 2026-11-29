@@ -44,7 +44,7 @@ function fakeApis() {
     if (url.startsWith(`${HF}/estimate/sand/magi-2`) && s.magi === 'unavailable') return reply(403, { detail: 'model_unavailable' });
     if (url.startsWith(`${HF}/estimate/`)) return reply(200, s.estimate);
     if (url === `${HF}/sand/magi-2/image-to-video` && s.magi === 'unavailable') return reply(403, { detail: 'model_unavailable' });
-    if (url === `${HF}/bytedance/seedance-2.5/image-to-video` || url === `${HF}/sand/magi-2/image-to-video` || url === `${HF}/kling-video/v2.6/pro/image-to-video` || url === `${HF}/minimax/h3-highspeed/image-to-video`) {
+    if (url === `${HF}/bytedance/seedance-2.5/image-to-video` || url === `${HF}/sand/magi-2/image-to-video` || url === `${HF}/kling-video/v2.6/pro/image-to-video` || url === `${HF}/minimax/h3-highspeed/image-to-video` || url === `${HF}/alibaba/wan-3.0-prime/image-to-video`) {
       const n = ++s.requests;
       return reply(200, { status: 'queued', request_id: `req-${n}`, status_url: s.statusUrl || `${HF}/requests/req-${n}/status`, cancel_url: `${HF}/requests/req-${n}/cancel` });
     }
@@ -402,12 +402,27 @@ async function pollUntilDone(m, id, max = 100) {
     assert.deepStrictEqual([last.aspect_ratio, last.generate_audio], ['9:16', false]);
   });
 
-  await test('default: MiniMax H3 Highspeed, 15 seconds only, one request with its documented fields', async () => {
+  await test('default: Wan 3.0 Prime, 15 seconds only, sound always on, one request with its documented fields', async () => {
     const plain = createMedia({ root: fs.mkdtempSync(path.join(os.tmpdir(), 'media-test-')), clientsDir: os.tmpdir(), env: { HF_CREDENTIALS: 'a:b' }, logFn: () => {} });
-    assert.strictEqual(plain.status().higgsfield.model, 'minimax/h3-highspeed/image-to-video');
+    assert.strictEqual(plain.status().higgsfield.model, 'alibaba/wan-3.0-prime/image-to-video');
     assert.deepStrictEqual(plain.status().lengths, { 15: '15 seconds' });
-    assert.deepStrictEqual(plain.status().higgsfield.models.map((x) => x.id), ['minimax/h3-highspeed/image-to-video']);
-    assert.strictEqual(plain.status().higgsfield.models[0].sound, false, 'H3 has no sound field');
+    assert.deepStrictEqual(plain.status().higgsfield.models.map((x) => x.id), ['alibaba/wan-3.0-prime/image-to-video']);
+    assert.deepStrictEqual([plain.status().higgsfield.models[0].sound, plain.status().higgsfield.models[0].alwaysSound], [true, true]);
+    assert.deepStrictEqual(plain.status().higgsfield.models[0].aspects, ['adaptive', '9:16', '1:1', '3:4', '4:3', '16:9']);
+
+    const w = setup({ media: { videoModel: 'alibaba/wan-3.0-prime/image-to-video', videoChoices: ['alibaba/wan-3.0-prime/image-to-video'], videoLengths: [15] } });
+    const photo = w.m.addUpload('', { base64: PNG.toString('base64') }).item;
+    // Higgsfield's real reply for Wan 3.0 Prime (29 Nov 2026): a rate per resolution, same with or without sound.
+    w.apis.estimate = { type: 'description', pricing_description: 'Standard self-serve rates in USD per video second: 480p: $0.0510; 720p: $0.1050; 1080p: $0.2100. Total price = selected rate × output duration in seconds.' };
+    const west = await w.m.estimateVideo('', { sourceId: photo.id, motion: 'push', duration: 15 });
+    assert.deepStrictEqual([west.usd, west.rate, west.parts], [1.58, 0.105, 1]);
+    // Sound stays on even if the page asks for it off.
+    await w.m.startVideo('', { sourceId: photo.id, motion: 'push', duration: 15, sound: false });
+    const wb = JSON.parse(w.apis.calls.find((c) => c.url === `${HF}/alibaba/wan-3.0-prime/image-to-video`).body);
+    assert.deepStrictEqual(Object.keys(wb).sort(), ['aspect_ratio', 'duration', 'generate_audio', 'image_url', 'prompt', 'resolution']);
+    assert.deepStrictEqual([wb.duration, wb.resolution, wb.aspect_ratio, wb.generate_audio], [15, '720p', 'adaptive', true]);
+    assert.match(wb.prompt, /Sound: soft, natural background sound.*No talking, voice-over, singing or lyrics./);
+    assert.strictEqual(w.m.list('').find((i) => i.kind === 'video').sound, true);
 
     const { m, apis, tools } = setup({ media: { videoModel: 'minimax/h3-highspeed/image-to-video', videoChoices: ['minimax/h3-highspeed/image-to-video'], videoLengths: [15] } });
     const { item } = m.addUpload('', { base64: PNG.toString('base64') });

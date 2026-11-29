@@ -78,6 +78,20 @@ no sound field. Fields from its API reference: `prompt` (required, max
 stays in the code, locked by Higgsfield; the part-joining code stays for
 longer lengths (`media.videoLengths`).
 
+**Update 29 Nov 2026 (later):** videos now use **Wan 3.0 Prime**
+(`alibaba/wan-3.0-prime/image-to-video`) at 15 seconds, 720p, with sound
+always on (`generate_audio: true`; the prompt asks for soft background
+sound, no talking or lyrics). Fields from its API reference: `prompt`
+and `image_url` (required), `end_image_url`, `duration` 2-30,
+`resolution` 480p/720p/1080p, `aspect_ratio` 16:9 4:3 1:1 3:4 9:16
+adaptive, `generate_audio` (default true), `enable_thinking`, `seed`.
+Higgsfield's estimate: US$0.105/s at 720p (US
+.58 for 15 s), the same with
+or without sound. Chosen after comparing free estimates for every
+image-to-video model in the account with sound: PixVerse V6 (US$0.90/15 s)
+and Wan 3.0 (US
+.13) were cheaper; the user picked Wan 3.0 Prime.
+
 ## Safety and cost
 
 - Only the dashboard (same origin, `X-Requested-With: dashboard`) can

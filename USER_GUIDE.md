@@ -164,8 +164,9 @@ but change its details to your own before running.
    Gemini puts your product in the new scene in about 10 to 30 seconds.
 3. **Video**: pick how the camera moves and the shape (same shape as
    the photo, tall 9:16 for Reels and TikTok, square, wide...), then
-   **Check the price**. Videos are 15 seconds, made with MiniMax H3
-   Highspeed (about US$0.90 each, no sound). You see what Higgsfield
+   **Check the price**. Videos are 15 seconds with sound, made with Wan
+   3.0 Prime (about US$1.58 each). The sound is soft background sound
+   that fits the scene, never talking or music with words. You see what Higgsfield
    will charge before you click **Make the video**. It usually takes a
    few minutes; you can leave the page.
 

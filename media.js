@@ -95,6 +95,8 @@ const MOTIONS = {
   orbit: { label: 'Turn around it', prompt: 'Slow, smooth camera arc around the product, about a quarter turn, keeping it centred.' },
   ambient: { label: 'Still camera, gentle movement', prompt: 'The camera stays still. Only the surroundings move gently: soft light changes, a little steam, leaves or background bokeh.' },
 };
+// For models that make sound: background sound only, never words.
+const VIDEO_SOUND = 'Sound: soft, natural background sound that fits the scene (room tone, gentle ambience, light everyday sounds). No talking, voice-over, singing or lyrics.';
 const KEEP_PRODUCT_VIDEO = 'The product itself stays still and unchanged the whole time: the same shape, colours, label, logo and printed text. No new objects in front of it, no people, no text or captions on screen. Realistic, calm motion.';
 
 // What each Higgsfield image-to-video model takes (docs.higgsfield.ai and
@@ -103,6 +105,20 @@ const KEEP_PRODUCT_VIDEO = 'The product itself stays still and unchanged the who
 // rateUsd is the listed price per second, used only when Higgsfield's
 // estimate gives no number.
 const VIDEO_MODELS = {
+  // Wan 3.0 Prime, from open.higgsfield.ai/models/alibaba/wan-3.0-prime/
+  // image-to-video/api-reference and docs.higgsfield.ai/docs/models/
+  // wan-3-prime/image-to-video.md (read 29 Nov 2026): prompt (required),
+  // image_url (required), end_image_url, duration 2-30 (default 5),
+  // resolution 480p 720p 1080p (default 1080p), aspect_ratio 16:9 4:3 1:1
+  // 3:4 9:16 adaptive (default adaptive), generate_audio ("Sound", default
+  // true), enable_thinking, seed. Higgsfield's estimate: 480p US$0.051/s,
+  // 720p US$0.105/s, 1080p US$0.21/s, the same with or without sound.
+  // alwaysSound: every video is sent with generate_audio true.
+  'alibaba/wan-3.0-prime/image-to-video': {
+    label: 'Wan 3.0 Prime (720p, with sound)', maxSecs: 30, resolution: '720p', rateUsd: 0.105,
+    aspects: ['adaptive', '9:16', '1:1', '3:4', '4:3', '16:9'], sound: true, alwaysSound: true,
+    build: (o) => ({ image_url: o.imageUrl, prompt: o.prompt, duration: o.duration, resolution: '720p', aspect_ratio: o.aspect || 'adaptive', generate_audio: true }),
+  },
   // MiniMax H3 Highspeed, from open.higgsfield.ai/models/minimax/
   // h3-highspeed/image-to-video/api-reference (read 30 Nov 2026): prompt
   // (required, max 7000), image_url (first frame), end_image_url, duration
@@ -184,9 +200,9 @@ function buildImagePrompt(presetId, scene) {
   ].filter(Boolean).join(' ');
 }
 
-function buildVideoPrompt(motionId, note) {
+function buildVideoPrompt(motionId, note, sound) {
   const extra = clean(note, 300);
-  return [MOTIONS[motionId].prompt, extra ? `Scene: ${extra}.` : '', KEEP_PRODUCT_VIDEO].filter(Boolean).join(' ');
+  return [MOTIONS[motionId].prompt, extra ? `Scene: ${extra}.` : '', KEEP_PRODUCT_VIDEO, sound ? VIDEO_SOUND : ''].filter(Boolean).join(' ');
 }
 
 // What Gemini sent back: the image, or the reason there is none.
@@ -245,8 +261,8 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
   const cfg = {
     imageModel: 'gemini-nano-banana-2.1',
     imagePriceUsd: 0.034,
-    videoModel: 'minimax/h3-highspeed/image-to-video',
-    videoChoices: ['minimax/h3-highspeed/image-to-video'],
+    videoModel: 'alibaba/wan-3.0-prime/image-to-video',
+    videoChoices: ['alibaba/wan-3.0-prime/image-to-video'],
     videoLengths: [15],
     dailyImages: 40,
     dailyVideos: 6,
@@ -338,7 +354,7 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
       gemini: { ready: Boolean(geminiKey()), model: cfg.imageModel, priceUsd: cfg.imagePriceUsd },
       higgsfield: {
         ready: Boolean(hfKey()), model: cfg.videoModel, known: Boolean(VIDEO_MODELS[cfg.videoModel]),
-        models: videoChoices.map((id) => ({ id, label: VIDEO_MODELS[id].label, maxSecs: VIDEO_MODELS[id].maxSecs, rateUsd: VIDEO_MODELS[id].rateUsd, aspects: VIDEO_MODELS[id].aspects || [], sound: Boolean(VIDEO_MODELS[id].sound) })),
+        models: videoChoices.map((id) => ({ id, label: VIDEO_MODELS[id].label, maxSecs: VIDEO_MODELS[id].maxSecs, rateUsd: VIDEO_MODELS[id].rateUsd, aspects: VIDEO_MODELS[id].aspects || [], sound: Boolean(VIDEO_MODELS[id].sound), alwaysSound: Boolean(VIDEO_MODELS[id].alwaysSound) })),
       },
       lengths: Object.fromEntries(videoLengths.map((n) => [n, lengthLabel(n)])),
       limits: { images: cfg.dailyImages, videos: cfg.dailyVideos, videoSeconds: cfg.dailyVideoSeconds },
@@ -485,8 +501,8 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
     if (!videoLengths.includes(total)) return { error: 'Pick a length.' };
     const m = VIDEO_MODELS[id];
     if (m.aspects && aspect !== undefined && !m.aspects.includes(aspect)) return { error: 'Pick a video shape.' };
-    const opts = { aspect: m.aspects ? (aspect || m.aspects[0]) : undefined, sound: Boolean(m.sound && sound) };
-    return { id, m, total, opts, parts: planParts(id, total), prompt: buildVideoPrompt(motion, note) };
+    const opts = { aspect: m.aspects ? (aspect || m.aspects[0]) : undefined, sound: Boolean(m.alwaysSound || (m.sound && sound)) };
+    return { id, m, total, opts, parts: planParts(id, total), prompt: buildVideoPrompt(motion, note, opts.sound) };
   }
 
   // Price for this exact request, from Higgsfield's own estimate endpoint

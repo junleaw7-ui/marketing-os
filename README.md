@@ -31,9 +31,10 @@ persistent Obsidian memory layer, and a non-technical web dashboard.
 - **Create → Photos & videos**: the owner uploads a real product photo;
   Gemini (`gemini-nano-banana-2.1`) puts that same product in a new scene
   (clean shop photo, real setting, festive, flat lay, space for text) and
-  Higgsfield turns a photo into a 15-second video with MiniMax H3
-  Highspeed (768p, about US$0.90 a video, no sound; shape "same as the
-  photo" or 9:16 to 21:9). Lengths and model are set in `settings.json`
+  Higgsfield turns a photo into a 15-second video with sound using Wan
+  3.0 Prime (720p, about US$1.58 a video; `generate_audio` always on,
+  background sound only, no talking; shape "same as the photo" or 9:16
+  to 16:9). Lengths and model are set in `settings.json`
   → `media`; lengths longer than a model's longest clip are made in
   parts joined with ffmpeg (`ffmpeg-static`; its install script must be
   allowed by npm). The server calls both only on the owner's click; no skill gets
