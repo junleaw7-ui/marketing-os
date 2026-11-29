@@ -10,6 +10,8 @@ const { createPlans, parsePlanTasks } = require('./plans');
 const { createScheduler } = require('./connectors/pendpost/schedule');
 const { createAds } = require('./ads');
 const adsFetch = require('./connectors/meta-gateway/ads-fetch');
+const { createTokenExpiry } = require('./token-expiry');
+const TOKEN_EXPIRY = createTokenExpiry();
 
 const ROOT = __dirname;
 const SETTINGS = JSON.parse(fs.readFileSync(path.join(ROOT, 'settings.json'), 'utf8'));
@@ -750,7 +752,7 @@ app.post('/actions/:id/decide', async (req, res) => {
 app.get('/connectors', (req, res) => {
   const clientName = typeof req.query.client === 'string' ? req.query.client : '';
   if (!isKnownBusiness(clientName)) return res.status(400).json({ error: 'Unknown business.' });
-  res.json(CONNECTORS.list(clientName));
+  res.json(CONNECTORS.list(clientName).map((a) => ({ ...a, tokens: a.status === 'ready' ? TOKEN_EXPIRY.forApp(a.id) : [] })));
 });
 
 app.put('/connectors/:id', (req, res) => {
@@ -1513,6 +1515,7 @@ fs.mkdirSync(OUTPUT_DIR, { recursive: true });
 
 app.listen(PORT, HOST, () => {
   console.log(`Pixel & Co. dashboard server running at http://${HOST}:${PORT}`);
+  TOKEN_EXPIRY.refresh().catch(() => {}); // token end dates for the Apps page
 });
 
 /* ---------- pendpost (local scheduler), started only when switched on ---------- */

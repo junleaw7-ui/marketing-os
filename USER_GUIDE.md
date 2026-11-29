@@ -235,7 +235,10 @@ count as Ready, not Sent.
   Performance Mining read your numbers themselves, and each draft shows
   a "Data used" line. Apps can only read or save drafts inside the app.
   Sending always goes through the Outbox. **Sample data (demo)** lets
-  you try this with made-up numbers.
+  you try this with made-up numbers. The Meta card also shows when your
+  Page and Ads tokens stop working. It turns orange 14 days before the
+  end date and red once a token no longer works, so you can make a new
+  one in time.
 - **Settings**: system details.
 
 ---

@@ -1766,6 +1766,9 @@ a { color: inherit; text-decoration: none; }
 .app-skill { font-size: 0.76rem; padding: 3px 9px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
 
 .app-missing { margin: 0; font-size: 0.82rem; color: var(--warning); }
+.app-token { margin: 0; font-size: 0.82rem; color: var(--text-secondary); }
+.app-token-warn { color: var(--warning); }
+.app-token-bad { color: var(--danger); font-weight: 600; }
 .app-setup summary { cursor: pointer; font-size: 0.85rem; font-weight: 600; color: var(--accent); }
 .app-setup ol { margin: 8px 0 0; padding-left: 20px; font-size: 0.85rem; color: var(--text-secondary); display: grid; gap: 4px; }
 

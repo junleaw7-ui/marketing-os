@@ -1974,6 +1974,7 @@ async function renderApps(view) {
               </div>` : ''}
             ${a.id === 'pendpost' && sched.enabled ? `<p class="pp-mode pp-${escapeHtml(sched.mode)}">${sched.mode === 'mock' ? 'MOCK: simulated, nothing goes live. Any business can try it.' : `LIVE: posts for real. Only ${escapeHtml(sched.liveBusiness || 'Pixel & Co.')} can schedule.`}${sched.allowed ? '' : ` ${escapeHtml(sched.reason || '')}`}</p>` : ''}
             ${a.id === 'pendpost' ? '<p class="app-summary">No skill uses pendpost. Switch it on, then use Schedule… on a Ready draft.</p>' : ''}
+            ${(a.tokens || []).map((t) => `<p class="app-token app-token-${escapeHtml(t.level)}">${escapeHtml(t.text)}</p>`).join('')}
             ${a.missing.length ? `<p class="app-missing">Still needed: ${escapeHtml(a.missing.join(', '))}</p>` : ''}
             ${a.status !== 'ready' && a.setup.length ? `
               <details class="app-setup">
