@@ -547,7 +547,6 @@ async function renderHome(view) {
       </div>
       <a href="#/create" class="run-btn home-create">Make something new</a>
     </div>
-    <div id="home-week"></div>
     <div class="needs-row">
       <a class="needs-card" href="#/history">
         <span class="needs-num">${drafts.length}</span>
@@ -561,7 +560,6 @@ async function renderHome(view) {
     ${guideAllDone ? startGuideHtml(history, skills, { compact: true }) : startGuideHtml(history, skills)}
     <div id="home-ads"></div>
   `;
-  renderHomeWeek(document.getElementById('home-week'), history);
   renderHomeAds(document.getElementById('home-ads'));
 }
 
@@ -2872,6 +2870,9 @@ function wirePostCards(el, plan, client, rerender) {
 // A week's plan made by Content Strategy & Bets, or the form to make one.
 // Each task opens its skill with the task as the brief; the draft made is
 // linked back, so the task's stage follows it.
+// The week plan and its post cards (Words, Picture, When, Check). Not shown
+// on Home since 29 Nov 2026 (owner's choice); kept for a later "This week"
+// page. Saved plans stay in Drafts.
 async function renderHomeWeek(el) {
   const client = state.activeClient;
   let data;

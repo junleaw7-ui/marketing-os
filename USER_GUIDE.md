@@ -30,57 +30,16 @@ anything that doesn't sound like you, and click **Create**. You land on
 Home, ready to plan your week. You can switch businesses any time from
 the same menu.
 
-## Planning your week (Home)
+## Home
 
-Home starts with your week. Monday to Friday it plans the current week;
-from Saturday it plans the week ahead.
-
-Say how many hours you have for marketing that week, and anything
-happening (a new item, a sale, a closure), then click **Plan my week**.
-It takes up to two minutes. You get a short list that fits your time,
-for example two captions and one WhatsApp broadcast. If you ran
-Performance Mining in the last five weeks, the plan builds on what it
-found.
-
-Each item on the list is one **post card** with four steps. The step
-marked **Now** is the one to do next:
-
-- **Words**: **Draft it** opens the right skill with the item already
-  written in as your brief. Add any details, then click Run. **Open
-  draft** takes you to it; mark it ready when it's how you'd post it.
-- **Picture**: for Instagram, Facebook and similar posts. **Plan the
-  picture** writes a photo plan with Image Generation, then **Make it in
-  Photos & videos** opens that page filled in. Or click **Use my own
-  photo**. What you make there is added to the post; compare and check
-  any AI photo before it can be posted. WhatsApp broadcasts and emails
-  don't need one.
-- **When**: once the words are ready, **Schedule…** opens the Schedule
-  form with the post's photo already picked (or copy it and post it
-  yourself). **Suggest a good time** asks the Publishing skill.
-- **Check**: the brand check reads the words as soon as they're written
-  and lists anything to look at (a claim that's hard to prove, a missing
-  "Reply STOP", a weekday that doesn't match its date). It runs again
-  before anything is sent. **Deeper check** asks Final Publish Approval
-  for a full read.
-
-Tick the box when you've posted it yourself. Use **+ Add a task** for
-something the plan missed, or × to remove one.
-
-**Campaigns:** click **+ Campaign** on a post and type a name (e.g.
-"Christmas brunch") to group posts for one offer or season. Posts in
-the same campaign are listed together.
-
-**Plan again** makes a new list but keeps anything you already drafted
-or ticked. **See the full plan** opens the whole plan, with the reasons
-behind each item.
-
-Below the plan, Home shows how many drafts you haven't marked ready yet
-and how many things are waiting in the Outbox. Further down are your
-usage numbers, counted only from real drafts.
+Home shows how many drafts you haven't marked ready yet and how many
+things are waiting in the Outbox, then the start guide and your ad
+results. (The weekly planner and its post cards were taken off Home on
+29 Nov 2026; plans you already made are still in Drafts.)
 
 ## Your ad results
 
-Below your week on Home is **How your ads are doing**: this month's ad
+On Home, **How your ads are doing** shows this month's ad
 spend, sales and leads against the same days last month, and any campaign
 that needs your attention. **See full results** opens the Results page:
 
