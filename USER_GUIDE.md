@@ -162,17 +162,12 @@ but change its details to your own before running.
    festive season, flat lay, space for text, or describe it yourself),
    add the setting if you like, pick the size and how many, then **Make**.
    Gemini puts your product in the new scene in about 10 to 30 seconds.
-3. **Video**: pick how the camera moves, the length (5 seconds up to
-   3 minutes), the shape (tall 9:16 for Reels and TikTok, square, wide...)
-   and whether you want sound, then **Check the price**. You see
-   what Higgsfield will charge before you click **Make the video**.
-   Videos longer than 30 seconds are made in 30-second parts, each
-   starting where the last one ended, and joined into one video, so a
-   3-minute video takes a while; you can leave the page. If a later part
-   fails, you keep the parts that were made. Videos are made with
-   MAGI-2. If the page says Higgsfield hasn't unlocked MAGI-2 for your
-   account, contact Higgsfield sales to switch it on; your key and
-   balance are fine.
+3. **Video**: pick how the camera moves and the shape (same shape as
+   the photo, tall 9:16 for Reels and TikTok, square, wide...), then
+   **Check the price**. Videos are 15 seconds, made with MiniMax H3
+   Highspeed (about US$0.90 each, no sound). You see what Higgsfield
+   will charge before you click **Make the video**. It usually takes a
+   few minutes; you can leave the page.
 
 **From an Image Generation or Video Production draft:** click **Make this
 in Photos & videos** under the draft (in the skill box or in Drafts). The

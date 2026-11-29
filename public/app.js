@@ -3580,7 +3580,7 @@ function mediaBadge(i) {
 
 function mediaCardHtml(i, selId, forPost) {
   let media;
-  if (!i.file) media = `<div class="media-thumb media-empty">${mediaMaking(i) ? 'A few minutes per 30-second part. You can leave this page.' : escapeHtml(i.error || '')}</div>`;
+  if (!i.file) media = `<div class="media-thumb media-empty">${mediaMaking(i) ? 'Usually a few minutes. You can leave this page.' : escapeHtml(i.error || '')}</div>`;
   else if (i.kind === 'video') media = `<video class="media-thumb" src="${escapeHtml(mediaSrc(i))}" controls muted playsinline preload="metadata"></video>`;
   else media = `<img class="media-thumb" src="${escapeHtml(mediaSrc(i))}" alt="${escapeHtml(i.title)}" loading="lazy">`;
   const btns = [];
@@ -3604,6 +3604,7 @@ function mediaCardHtml(i, selId, forPost) {
 }
 
 const VIDEO_SHAPES = {
+  auto: 'Same shape as the photo',
   '9:16': 'Tall 9:16: Reels, TikTok, Stories',
   '1:1': 'Square 1:1: feed',
   '3:4': 'Portrait 3:4',
@@ -3743,7 +3744,7 @@ async function renderStudio(view) {
         </label>
         <button type="button" class="run-btn" id="st-video">Check the price</button>
         <div id="st-video-confirm" hidden></div>
-        <p class="studio-note">Starts from the photo in step 1 (your own, or an AI photo you've checked). Each 30-second part usually takes a few minutes; you can leave this page. Failed or blocked parts are not charged.</p>
+        <p class="studio-note">Starts from the photo in step 1 (your own, or an AI photo you've checked). It usually takes a few minutes; you can leave this page. Failed or blocked videos are not charged.</p>
       </section>
     </div>
     <div class="studio-lib-head">

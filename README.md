@@ -31,12 +31,12 @@ persistent Obsidian memory layer, and a non-technical web dashboard.
 - **Create → Photos & videos**: the owner uploads a real product photo;
   Gemini (`gemini-nano-banana-2.1`) puts that same product in a new scene
   (clean shop photo, real setting, festive, flat lay, space for text) and
-  Higgsfield turns a photo into a video of 5 s, 10 s, 30 s, 1, 2 or 3
-  minutes with MAGI-2 (1080p, shape 9:16 to 21:9, sound optional;
-  Higgsfield must unlock MAGI-2 for the account first). Models make up
-  to 30 s at a time, so longer videos are made in 30-second parts, each
-  starting from the last frame of the one before, joined with ffmpeg
-  (`ffmpeg-static`; its install script must be allowed by npm). The server calls both only on the owner's click; no skill gets
+  Higgsfield turns a photo into a 15-second video with MiniMax H3
+  Highspeed (768p, about US$0.90 a video, no sound; shape "same as the
+  photo" or 9:16 to 21:9). Lengths and model are set in `settings.json`
+  → `media`; lengths longer than a model's longest clip are made in
+  parts joined with ffmpeg (`ffmpeg-static`; its install script must be
+  allowed by npm). The server calls both only on the owner's click; no skill gets
   these tools. Results are saved in the business's own folder
   (`memory/media/` or `clients/<business>/media/`, gitignored). Every AI
   photo or video starts as "needs check": the owner compares it side by

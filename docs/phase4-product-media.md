@@ -68,6 +68,16 @@ GPU. It stays the fallback if hosted output changes products too often.
    photos and checked results can be used in the Schedule form or as
    the start of a video.
 
+**Update 30 Nov 2026:** videos now use **MiniMax H3 Highspeed**
+(`minimax/h3-highspeed/image-to-video`, in this key's model list) at
+**15 seconds only**: one request, 768P, US$0.06/s (Higgsfield's estimate:
+US$0.90 for 15 s), `aspect_ratio` "auto" (same as the photo) by default,
+no sound field. Fields from its API reference: `prompt` (required, max
+7000), `image_url`, `end_image_url`, `duration` 4-15, `resolution`
+480P/768P, `aspect_ratio` auto adaptive 21:9 16:9 4:3 1:1 3:4 9:16. MAGI-2
+stays in the code, locked by Higgsfield; the part-joining code stays for
+longer lengths (`media.videoLengths`).
+
 ## Safety and cost
 
 - Only the dashboard (same origin, `X-Requested-With: dashboard`) can

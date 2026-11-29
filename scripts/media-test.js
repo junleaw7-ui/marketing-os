@@ -44,7 +44,7 @@ function fakeApis() {
     if (url.startsWith(`${HF}/estimate/sand/magi-2`) && s.magi === 'unavailable') return reply(403, { detail: 'model_unavailable' });
     if (url.startsWith(`${HF}/estimate/`)) return reply(200, s.estimate);
     if (url === `${HF}/sand/magi-2/image-to-video` && s.magi === 'unavailable') return reply(403, { detail: 'model_unavailable' });
-    if (url === `${HF}/bytedance/seedance-2.5/image-to-video` || url === `${HF}/sand/magi-2/image-to-video` || url === `${HF}/kling-video/v2.6/pro/image-to-video`) {
+    if (url === `${HF}/bytedance/seedance-2.5/image-to-video` || url === `${HF}/sand/magi-2/image-to-video` || url === `${HF}/kling-video/v2.6/pro/image-to-video` || url === `${HF}/minimax/h3-highspeed/image-to-video`) {
       const n = ++s.requests;
       return reply(200, { status: 'queued', request_id: `req-${n}`, status_url: s.statusUrl || `${HF}/requests/req-${n}/status`, cancel_url: `${HF}/requests/req-${n}/cancel` });
     }
@@ -79,8 +79,9 @@ function setup({ env = { GEMINI_API_KEY: 'g-key', HIGGSFIELD_API_KEY_ID: 'id', H
   const tools = fakeVideoTools();
   let t = Date.parse('2026-11-29T03:00:00Z');
   const logs = [];
-  // Most tests use Seedance 2.5; MAGI-2 (the real default) has its own tests.
-  const m = createMedia({ root, clientsDir, settings: { media: { videoModel: 'bytedance/seedance-2.5/image-to-video', ...media } }, env, fetchFn: apis.fetchFn, now: () => t, pollMs: 60000, logFn: (l) => logs.push(l), videoTools: tools });
+  // Most tests use Seedance 2.5 and every length, to cover parts and joining;
+  // the real default (MiniMax H3 Highspeed, 15 s) has its own tests.
+  const m = createMedia({ root, clientsDir, settings: { media: { videoModel: 'bytedance/seedance-2.5/image-to-video', videoLengths: [5, 10, 30, 60, 120, 180], ...media } }, env, fetchFn: apis.fetchFn, now: () => t, pollMs: 60000, logFn: (l) => logs.push(l), videoTools: tools });
   return { m, apis, tools, root, clientsDir, logs, advance: (ms) => { t += ms; } };
 }
 
@@ -365,7 +366,7 @@ async function pollUntilDone(m, id, max = 100) {
   });
 
   await test('MAGI-2 only: clear message while Higgsfield has not unlocked it for the account', async () => {
-    const { m, apis } = setup({ media: { videoModel: 'sand/magi-2/image-to-video' } });
+    const { m, apis } = setup({ media: { videoModel: 'sand/magi-2/image-to-video', videoChoices: ['sand/magi-2/image-to-video'] } });
     assert.strictEqual(m.status().higgsfield.model, 'sand/magi-2/image-to-video');
     assert.deepStrictEqual(m.status().higgsfield.models.map((x) => x.id), ['sand/magi-2/image-to-video']);
     assert.deepStrictEqual(m.status().higgsfield.models[0].aspects, ['9:16', '1:1', '3:4', '4:3', '16:9', '21:9']);
@@ -378,7 +379,7 @@ async function pollUntilDone(m, id, max = 100) {
   });
 
   await test('MAGI-2 when available: 1 minute as 2 parts of 30 s; listed US$0.08/s when the estimate has no number', async () => {
-    const { m, apis } = setup({ media: { videoModel: 'sand/magi-2/image-to-video' } });
+    const { m, apis } = setup({ media: { videoModel: 'sand/magi-2/image-to-video', videoChoices: ['sand/magi-2/image-to-video'] } });
     apis.estimate = { type: 'description', pricing_description: 'Contact sales' };
     const { item } = m.addUpload('', { base64: PNG.toString('base64') });
     const est = await m.estimateVideo('', { sourceId: item.id, motion: 'push', duration: 60 });
@@ -399,6 +400,31 @@ async function pollUntilDone(m, id, max = 100) {
     await m.startVideo('', { sourceId: item.id, motion: 'push', duration: 5 });
     const last = JSON.parse(apis.calls.filter((c) => c.url === `${HF}/sand/magi-2/image-to-video`).pop().body);
     assert.deepStrictEqual([last.aspect_ratio, last.generate_audio], ['9:16', false]);
+  });
+
+  await test('default: MiniMax H3 Highspeed, 15 seconds only, one request with its documented fields', async () => {
+    const plain = createMedia({ root: fs.mkdtempSync(path.join(os.tmpdir(), 'media-test-')), clientsDir: os.tmpdir(), env: { HF_CREDENTIALS: 'a:b' }, logFn: () => {} });
+    assert.strictEqual(plain.status().higgsfield.model, 'minimax/h3-highspeed/image-to-video');
+    assert.deepStrictEqual(plain.status().lengths, { 15: '15 seconds' });
+    assert.deepStrictEqual(plain.status().higgsfield.models.map((x) => x.id), ['minimax/h3-highspeed/image-to-video']);
+    assert.strictEqual(plain.status().higgsfield.models[0].sound, false, 'H3 has no sound field');
+
+    const { m, apis, tools } = setup({ media: { videoModel: 'minimax/h3-highspeed/image-to-video', videoChoices: ['minimax/h3-highspeed/image-to-video'], videoLengths: [15] } });
+    const { item } = m.addUpload('', { base64: PNG.toString('base64') });
+    assert.match((await m.startVideo('', { sourceId: item.id, motion: 'push', duration: 5 })).error, /Pick a length/);
+    apis.estimate = { type: 'estimate', credits: '14.400', usd: '0.900', discount: null }; // real reply, 30 Nov 2026
+    const est = await m.estimateVideo('', { sourceId: item.id, motion: 'push', duration: 15 });
+    assert.deepStrictEqual([est.usd, est.parts, est.modelLabel], [0.9, 1, 'MiniMax H3 Highspeed (768p)']);
+    apis.hfStatus = ['completed'];
+    const { item: v } = await m.startVideo('', { sourceId: item.id, motion: 'orbit', duration: 15, sound: true });
+    assert.strictEqual(v.title, 'Turn around it, 15 seconds');
+    const done = await pollUntilDone(m, v.id);
+    assert.strictEqual(done.status, 'done');
+    assert.deepStrictEqual(tools.joins, [], 'one clip, nothing to join');
+    const body = JSON.parse(apis.calls.find((c) => c.url === `${HF}/minimax/h3-highspeed/image-to-video`).body);
+    assert.deepStrictEqual(Object.keys(body).sort(), ['aspect_ratio', 'duration', 'image_url', 'prompt', 'resolution']);
+    assert.deepStrictEqual([body.duration, body.resolution, body.aspect_ratio], [15, '768P', 'auto']);
+    assert.match((await m.startVideo('', { sourceId: item.id, motion: 'push', duration: 15, aspect: '4:5' })).error, /video shape/);
   });
 
   await test('daily limit on seconds of video', async () => {

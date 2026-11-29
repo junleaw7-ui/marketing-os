@@ -103,6 +103,17 @@ const KEEP_PRODUCT_VIDEO = 'The product itself stays still and unchanged the who
 // rateUsd is the listed price per second, used only when Higgsfield's
 // estimate gives no number.
 const VIDEO_MODELS = {
+  // MiniMax H3 Highspeed, from open.higgsfield.ai/models/minimax/
+  // h3-highspeed/image-to-video/api-reference (read 30 Nov 2026): prompt
+  // (required, max 7000), image_url (first frame), end_image_url, duration
+  // 4-15 (default 5), resolution 480P or 768P (default 768P), aspect_ratio
+  // auto adaptive 21:9 16:9 4:3 1:1 3:4 9:16 (default auto), aigc_watermark.
+  // No sound field. US$0.06/s at 768P (estimate for 15 s: US$0.90).
+  'minimax/h3-highspeed/image-to-video': {
+    label: 'MiniMax H3 Highspeed (768p)', maxSecs: 15, resolution: '768P', rateUsd: 0.06,
+    aspects: ['auto', '9:16', '1:1', '3:4', '4:3', '16:9', '21:9'],
+    build: (o) => ({ image_url: o.imageUrl, prompt: o.prompt, duration: o.duration, resolution: '768P', aspect_ratio: o.aspect || 'auto' }),
+  },
   // MAGI-2 (Sand AI), from open.higgsfield.ai/models/sand/magi-2/
   // image-to-video/api-reference (read 29 Nov 2026): image_url (required),
   // prompt, duration 4-30 (default 5), resolution "1080p" only,
@@ -123,7 +134,8 @@ const VIDEO_MODELS = {
 
 // Lengths the owner can pick. Every maxSecs above divides the longer ones,
 // so a long video is whole parts of the same length.
-const LENGTHS = { 5: '5 seconds', 10: '10 seconds', 30: '30 seconds', 60: '1 minute', 120: '2 minutes', 180: '3 minutes' };
+// Names for lengths; which ones the page offers is media.videoLengths.
+const LENGTHS = { 5: '5 seconds', 10: '10 seconds', 15: '15 seconds', 30: '30 seconds', 60: '1 minute', 120: '2 minutes', 180: '3 minutes' };
 const lengthLabel = (secs) => LENGTHS[secs] || `${secs} seconds`;
 
 // How a video of `total` seconds is made with this model: one clip, or
@@ -233,8 +245,9 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
   const cfg = {
     imageModel: 'gemini-nano-banana-2.1',
     imagePriceUsd: 0.034,
-    videoModel: 'sand/magi-2/image-to-video',
-    videoChoices: ['sand/magi-2/image-to-video'],
+    videoModel: 'minimax/h3-highspeed/image-to-video',
+    videoChoices: ['minimax/h3-highspeed/image-to-video'],
+    videoLengths: [15],
     dailyImages: 40,
     dailyVideos: 6,
     dailyVideoSeconds: 600,
@@ -242,6 +255,7 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
     ...(settings.media || {}),
   };
   const videoChoices = [...new Set([cfg.videoModel, ...(cfg.videoChoices || [])])].filter((m) => VIDEO_MODELS[m]);
+  const videoLengths = (cfg.videoLengths || [15]).map(Number).filter((n) => Number.isInteger(n) && n > 0);
   const geminiBase = (env.GEMINI_API_BASE || GEMINI_BASE).replace(/\/$/, '');
   const hfBase = (env.HIGGSFIELD_API_BASE || HIGGSFIELD_BASE).replace(/\/$/, '');
   const hfOrigin = new URL(hfBase).origin;
@@ -326,7 +340,7 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
         ready: Boolean(hfKey()), model: cfg.videoModel, known: Boolean(VIDEO_MODELS[cfg.videoModel]),
         models: videoChoices.map((id) => ({ id, label: VIDEO_MODELS[id].label, maxSecs: VIDEO_MODELS[id].maxSecs, rateUsd: VIDEO_MODELS[id].rateUsd, aspects: VIDEO_MODELS[id].aspects || [], sound: Boolean(VIDEO_MODELS[id].sound) })),
       },
-      lengths: LENGTHS,
+      lengths: Object.fromEntries(videoLengths.map((n) => [n, lengthLabel(n)])),
       limits: { images: cfg.dailyImages, videos: cfg.dailyVideos, videoSeconds: cfg.dailyVideoSeconds },
       used: { images: u.images, videos: u.videos, videoSeconds: u.videoSeconds || 0 },
       presets: Object.fromEntries(Object.entries(PRESETS).map(([id, p]) => [id, { label: p.label, hint: p.hint, needsScene: Boolean(p.needsScene) }])),
@@ -468,7 +482,7 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
     if (!VIDEO_MODELS[id]) return { error: `Video model "${id}" is not one this system knows. Use one of: ${Object.keys(VIDEO_MODELS).join(', ')}.` };
     if (model && !videoChoices.includes(model)) return { error: 'Pick one of the video models on the page.' };
     const total = Number(duration);
-    if (!LENGTHS[total]) return { error: 'Pick a length.' };
+    if (!videoLengths.includes(total)) return { error: 'Pick a length.' };
     const m = VIDEO_MODELS[id];
     if (m.aspects && aspect !== undefined && !m.aspects.includes(aspect)) return { error: 'Pick a video shape.' };
     const opts = { aspect: m.aspects ? (aspect || m.aspects[0]) : undefined, sound: Boolean(m.sound && sound) };
