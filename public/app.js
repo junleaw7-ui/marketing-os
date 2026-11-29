@@ -3312,7 +3312,6 @@ async function renderHomeAds(el) {
     return;
   }
   const t = r.totals, c = r.compareTotals;
-  const top = (r.recommendations.attention || []).slice(0, 2);
   el.innerHTML = `
     <section class="ads-home">
       <div class="ads-home-head">
@@ -3324,8 +3323,7 @@ async function renderHomeAds(el) {
         ${kpiCard({ label: 'Total Sales', value: t.totalSales, before: c ? c.totalSales : undefined, fmt: RM, better: 'up', sub: `ROAS ${t.roas ?? '–'}` })}
         ${kpiCard({ label: 'Total Leads', value: t.leads, before: c ? c.leads : undefined, fmt: NUM, better: 'up', sub: t.cpl != null ? `${RM(t.cpl)} per lead` : '' })}
       </div>
-      ${top.length ? `<ul class="ads-home-recs">${top.map((x) => `<li class="${VERDICT_CLASS[x.status]}"><b>${escapeHtml(x.campaign)}:</b> ${escapeHtml(x.label)}. ${escapeHtml(x.todo)}</li>`).join('')}</ul>` : '<p class="muted-note">No campaign needs your attention right now.</p>'}
-      <a class="link-btn" href="#/results">See full results →</a>
+      <div class="ads-home-foot"><a class="secondary-btn" href="#/results">See full results</a></div>
     </section>`;
 }
 
@@ -3352,6 +3350,7 @@ async function renderResults(view) {
       <button type="button" class="secondary-btn" id="${prefix}-apply">Apply</button>
     </div>`;
   const controls = (badge) => `
+    <button type="button" class="secondary-btn back-btn" id="res-back">← Back</button>
     <div class="hero hero-wide">
       <h1>Results</h1>
       <p>What ${escapeHtml(business)}'s ads spent and brought in, and which campaigns work. The system only advises: you change ads and budgets in Meta Ads Manager.</p>
@@ -3524,6 +3523,10 @@ async function renderResults(view) {
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   });
   function bindControls() {
+    // Back to Home, where Results is opened from (date changes add history
+    // entries, so the browser's back would only step through old ranges).
+    const back = view.querySelector('#res-back');
+    if (back) back.addEventListener('click', () => { location.hash = '#/'; });
     view.querySelectorAll('#res-period .filter-tab').forEach((btn) => btn.addEventListener('click', () => {
       q.period = btn.dataset.p;
       if (q.period === 'custom') {
