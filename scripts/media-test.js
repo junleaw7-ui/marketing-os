@@ -353,18 +353,17 @@ async function pollUntilDone(m, id, max = 100) {
     assert.match(done.error, /could not make part 1 of 2.*not charged/);
   });
 
-  await test('MAGI-2: default model; clear message while the account cannot use it', async () => {
+  await test('MAGI-2 only: clear message while Higgsfield has not unlocked it for the account', async () => {
     const { m, apis } = setup({ media: { videoModel: 'sand/magi-2/image-to-video' } });
     assert.strictEqual(m.status().higgsfield.model, 'sand/magi-2/image-to-video');
-    assert.deepStrictEqual(m.status().higgsfield.models.map((x) => x.id), ['sand/magi-2/image-to-video', 'bytedance/seedance-2.5/image-to-video']);
+    assert.deepStrictEqual(m.status().higgsfield.models.map((x) => x.id), ['sand/magi-2/image-to-video']);
+    assert.deepStrictEqual(m.status().higgsfield.models[0].aspects, ['9:16', '1:1', '3:4', '4:3', '16:9', '21:9']);
     const { item } = m.addUpload('', { base64: PNG.toString('base64') });
     apis.magi = 'unavailable';
-    assert.match((await m.estimateVideo('', { sourceId: item.id, motion: 'push', duration: 30 })).error, /can't use MAGI-2 \(1080p\) yet/);
-    assert.match((await m.startVideo('', { sourceId: item.id, motion: 'push', duration: 30 })).error, /can't use MAGI-2 \(1080p\) yet/);
+    assert.match((await m.estimateVideo('', { sourceId: item.id, motion: 'push', duration: 30 })).error, /hasn't unlocked MAGI-2 \(1080p\) for your account.*key and balance work/);
+    assert.match((await m.startVideo('', { sourceId: item.id, motion: 'push', duration: 30 })).error, /hasn't unlocked MAGI-2 \(1080p\) for your account.*key and balance work/);
     assert.strictEqual(m.status().used.videos, 0, 'a refused start does not count');
-    // Picking Seedance 2.5 on the page works meanwhile.
-    const ok = await m.startVideo('', { sourceId: item.id, motion: 'push', duration: 5, model: 'bytedance/seedance-2.5/image-to-video' });
-    assert.strictEqual(ok.item.model, 'bytedance/seedance-2.5/image-to-video');
+    assert.match((await m.startVideo('', { sourceId: item.id, motion: 'push', duration: 5, model: 'bytedance/seedance-2.5/image-to-video' })).error, /one of the video models on the page/, 'Seedance is not offered');
   });
 
   await test('MAGI-2 when available: 1 minute as 2 parts of 30 s; listed US$0.08/s when the estimate has no number', async () => {
@@ -373,11 +372,22 @@ async function pollUntilDone(m, id, max = 100) {
     const { item } = m.addUpload('', { base64: PNG.toString('base64') });
     const est = await m.estimateVideo('', { sourceId: item.id, motion: 'push', duration: 60 });
     assert.deepStrictEqual([est.usd, est.rate, est.listed, est.parts], [4.8, 0.08, true, 2]);
-    const { item: v } = await m.startVideo('', { sourceId: item.id, motion: 'push', duration: 60 });
+    assert.match((await m.startVideo('', { sourceId: item.id, motion: 'push', duration: 60, aspect: '4:5' })).error, /video shape/);
+    apis.hfStatus = ['completed'];
+    const { item: v } = await m.startVideo('', { sourceId: item.id, motion: 'push', duration: 60, aspect: '1:1', sound: true });
     assert.strictEqual(v.modelLabel, 'MAGI-2 (1080p)');
-    const body = JSON.parse(apis.calls.find((c) => c.url === `${HF}/sand/magi-2/image-to-video`).body);
-    assert.deepStrictEqual(Object.keys(body).sort(), ['duration', 'image_url', 'prompt']);
-    assert.strictEqual(body.duration, 30);
+    await pollUntilDone(m, v.id);
+    const bodies = apis.calls.filter((c) => c.url === `${HF}/sand/magi-2/image-to-video`).map((c) => JSON.parse(c.body));
+    assert.strictEqual(bodies.length, 2);
+    // The fields on MAGI-2's API reference page; both parts keep the shape and sound.
+    for (const b of bodies) {
+      assert.deepStrictEqual(Object.keys(b).sort(), ['aspect_ratio', 'duration', 'generate_audio', 'image_url', 'prompt', 'resolution']);
+      assert.deepStrictEqual([b.duration, b.resolution, b.aspect_ratio, b.generate_audio], [30, '1080p', '1:1', true]);
+    }
+    // No shape picked: tall 9:16 for Reels; sound off unless ticked.
+    await m.startVideo('', { sourceId: item.id, motion: 'push', duration: 5 });
+    const last = JSON.parse(apis.calls.filter((c) => c.url === `${HF}/sand/magi-2/image-to-video`).pop().body);
+    assert.deepStrictEqual([last.aspect_ratio, last.generate_audio], ['9:16', false]);
   });
 
   await test('daily limit on seconds of video', async () => {

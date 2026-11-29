@@ -32,7 +32,8 @@ persistent Obsidian memory layer, and a non-technical web dashboard.
   Gemini (`gemini-nano-banana-2.1`) puts that same product in a new scene
   (clean shop photo, real setting, festive, flat lay, space for text) and
   Higgsfield turns a photo into a video of 5 s, 10 s, 30 s, 1, 2 or 3
-  minutes (MAGI-2 by default, Seedance 2.5 also offered). Models make up
+  minutes with MAGI-2 (1080p, shape 9:16 to 21:9, sound optional;
+  Higgsfield must unlock MAGI-2 for the account first). Models make up
   to 30 s at a time, so longer videos are made in 30-second parts, each
   starting from the last frame of the one before, joined with ffmpeg
   (`ffmpeg-static`; its install script must be allowed by npm). The server calls both only on the owner's click; no skill gets

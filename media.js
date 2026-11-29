@@ -92,10 +92,17 @@ const KEEP_PRODUCT_VIDEO = 'The product itself stays still and unchanged the who
 // rateUsd is the listed price per second, used only when Higgsfield's
 // estimate gives no number.
 const VIDEO_MODELS = {
-  // MAGI-2 (Sand AI): 4-30 s, 1080p only, US$0.08/s (open.higgsfield.ai
-  // model page). Its input schema is not published; image_url, prompt and
-  // duration follow the other image-to-video models.
-  'sand/magi-2/image-to-video': { label: 'MAGI-2 (1080p)', maxSecs: 30, resolution: '1080p', rateUsd: 0.08, build: (o) => ({ image_url: o.imageUrl, prompt: o.prompt, duration: o.duration }) },
+  // MAGI-2 (Sand AI), from open.higgsfield.ai/models/sand/magi-2/
+  // image-to-video/api-reference (read 29 Nov 2026): image_url (required),
+  // prompt, duration 4-30 (default 5), resolution "1080p" only,
+  // aspect_ratio 21:9 16:9 4:3 1:1 3:4 9:16 (default 16:9), generate_audio
+  // (default true), seed. US$0.08 per second, audio included. One MAGI-2
+  // generation at a time per account; more wait in Higgsfield's queue.
+  'sand/magi-2/image-to-video': {
+    label: 'MAGI-2 (1080p)', maxSecs: 30, resolution: '1080p', rateUsd: 0.08,
+    aspects: ['9:16', '1:1', '3:4', '4:3', '16:9', '21:9'], sound: true,
+    build: (o) => ({ image_url: o.imageUrl, prompt: o.prompt, duration: o.duration, resolution: '1080p', aspect_ratio: o.aspect || '9:16', generate_audio: Boolean(o.sound) }),
+  },
   'bytedance/seedance-2.5/image-to-video': { label: 'Seedance 2.5 (720p)', maxSecs: 30, resolution: '720p', rateUsd: 0.2647, build: (o) => ({ image_url: o.imageUrl, prompt: o.prompt, duration: o.duration, resolution: '720p', generate_audio: false }) },
   'bytedance/seedance-2.0/image-to-video': { label: 'Seedance 2.0 (720p)', maxSecs: 15, resolution: '720p', build: (o) => ({ image_url: o.imageUrl, prompt: o.prompt, duration: o.duration, resolution: '720p', generate_audio: false }) },
   'kling-video/v3.0/std/image-to-video': { label: 'Kling 3.0', maxSecs: 15, build: (o) => ({ image_url: o.imageUrl, prompt: o.prompt, duration: o.duration, sound: 'off' }) },
@@ -216,7 +223,7 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
     imageModel: 'gemini-nano-banana-2.1',
     imagePriceUsd: 0.034,
     videoModel: 'sand/magi-2/image-to-video',
-    videoChoices: ['sand/magi-2/image-to-video', 'bytedance/seedance-2.5/image-to-video'],
+    videoChoices: ['sand/magi-2/image-to-video'],
     dailyImages: 40,
     dailyVideos: 6,
     dailyVideoSeconds: 600,
@@ -306,7 +313,7 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
       gemini: { ready: Boolean(geminiKey()), model: cfg.imageModel, priceUsd: cfg.imagePriceUsd },
       higgsfield: {
         ready: Boolean(hfKey()), model: cfg.videoModel, known: Boolean(VIDEO_MODELS[cfg.videoModel]),
-        models: videoChoices.map((id) => ({ id, label: VIDEO_MODELS[id].label, maxSecs: VIDEO_MODELS[id].maxSecs })),
+        models: videoChoices.map((id) => ({ id, label: VIDEO_MODELS[id].label, maxSecs: VIDEO_MODELS[id].maxSecs, rateUsd: VIDEO_MODELS[id].rateUsd, aspects: VIDEO_MODELS[id].aspects || [], sound: Boolean(VIDEO_MODELS[id].sound) })),
       },
       lengths: LENGTHS,
       limits: { images: cfg.dailyImages, videos: cfg.dailyVideos, videoSeconds: cfg.dailyVideoSeconds },
@@ -438,10 +445,12 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
   // each started from the last frame of the part before, joined at the end.
 
   const partsDir = (business, id) => path.join(dirFor(business), `${id}-parts`);
-  const MODEL_UNAVAILABLE = (label) => `Your Higgsfield account can't use ${label} yet (Higgsfield says the model is unavailable). Ask Higgsfield to switch it on for your API key, or pick another video model.`;
+  // Higgsfield answers 403 model_unavailable when a model is not unlocked for
+  // the account (MAGI-2 is sold through Higgsfield sales). Key and balance are fine then.
+  const MODEL_UNAVAILABLE = (label) => `Higgsfield hasn't unlocked ${label} for your account yet (it answers "model_unavailable"). Your API key and balance work; MAGI-2 is enabled by Higgsfield sales. Ask them to switch it on for your API key (Contact sales on open.higgsfield.ai, or support@higgsfield.ai).`;
   const CONTINUE = ' Continue smoothly from this frame, with the same product, light and scene.';
 
-  function videoRequest({ motion, note, duration, model } = {}) {
+  function videoRequest({ motion, note, duration, model, aspect, sound } = {}) {
     if (!MOTIONS[motion]) return { error: 'Pick how the camera moves.' };
     const id = model || cfg.videoModel;
     if (!VIDEO_MODELS[id]) return { error: `Video model "${id}" is not one this system knows. Use one of: ${Object.keys(VIDEO_MODELS).join(', ')}.` };
@@ -449,7 +458,9 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
     const total = Number(duration);
     if (!LENGTHS[total]) return { error: 'Pick a length.' };
     const m = VIDEO_MODELS[id];
-    return { id, m, total, parts: planParts(id, total), prompt: buildVideoPrompt(motion, note) };
+    if (m.aspects && aspect !== undefined && !m.aspects.includes(aspect)) return { error: 'Pick a video shape.' };
+    const opts = { aspect: m.aspects ? (aspect || m.aspects[0]) : undefined, sound: Boolean(m.sound && sound) };
+    return { id, m, total, opts, parts: planParts(id, total), prompt: buildVideoPrompt(motion, note) };
   }
 
   // Price for this exact request, from Higgsfield's own estimate endpoint
@@ -462,7 +473,7 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
     if (v.error) return v;
     const base = { seconds: v.total, parts: v.parts.length, partSeconds: v.parts[0], model: v.id, modelLabel: v.m.label };
     try {
-      const req = v.m.build({ imageUrl: 'https://example.com/product.jpg', prompt: v.prompt, duration: v.parts[0] });
+      const req = v.m.build({ imageUrl: 'https://example.com/product.jpg', prompt: v.prompt, duration: v.parts[0], ...v.opts });
       const res = await fetchFn(`${hfBase}/estimate/${v.id}`, { method: 'POST', headers: hfHeaders(), body: JSON.stringify(req) });
       const data = await res.json().catch(() => ({}));
       if (res.status === 403 || res.status === 404) return { error: MODEL_UNAVAILABLE(v.m.label), ...base };
@@ -503,11 +514,16 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
 
   // Uploads the start image and submits one part. Returns the part's
   // request details, or throws with an owner-friendly message.
-  async function submitPart(model, buf, mime, prompt, secs) {
+  async function submitPart(model, buf, mime, prompt, secs, opts = {}) {
     const imageUrl = await uploadToHiggsfield(buf, mime);
-    const res = await fetchFn(`${hfBase}/${model}`, { method: 'POST', headers: { ...hfHeaders(), 'Idempotency-Key': newId() }, body: JSON.stringify(VIDEO_MODELS[model].build({ imageUrl, prompt, duration: secs })) });
+    const res = await fetchFn(`${hfBase}/${model}`, { method: 'POST', headers: { ...hfHeaders(), 'Idempotency-Key': newId() }, body: JSON.stringify(VIDEO_MODELS[model].build({ imageUrl, prompt, duration: secs, ...opts })) });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok || !data.request_id) throw new Error(hfError(res.status, data, 'submit', VIDEO_MODELS[model].label));
+    if (!res.ok || !data.request_id) {
+      // Higgsfield support asks for this ID when reporting a refused request.
+      const cid = res.headers && typeof res.headers.get === 'function' ? res.headers.get('x-correlation-id') : '';
+      if (cid) log(`[video] ${model} refused HTTP ${res.status} ${JSON.stringify(data).slice(0, 120)} x-correlation-id=${cid}`);
+      throw new Error(hfError(res.status, data, 'submit', VIDEO_MODELS[model].label));
+    }
     const rid = String(data.request_id);
     return {
       status: data.status || 'queued', requestId: rid, startedAt: now(),
@@ -528,7 +544,7 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
 
     let first;
     try {
-      first = await submitPart(v.id, s.buf, s.type.mime, v.prompt, v.parts[0]);
+      first = await submitPart(v.id, s.buf, s.type.mime, v.prompt, v.parts[0], v.opts);
     } catch (err) {
       log(`[video] ${business || 'pixel-and-co'} from ${s.src.id} failed to start: ${err.message}`);
       return { error: err.message };
@@ -539,7 +555,7 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
     const item = {
       id, kind: 'video', source: 'higgsfield', file: '', parentId: s.src.id, rootId: s.src.rootId || s.src.id,
       title: `${MOTIONS[body.motion].label}, ${lengthLabel(v.total)}`, motion: body.motion, scene: clean(body.note, 300),
-      seconds: v.total, model: v.id, modelLabel: v.m.label, prompt: v.prompt,
+      seconds: v.total, model: v.id, modelLabel: v.m.label, prompt: v.prompt, aspect: v.opts.aspect, sound: v.opts.sound,
       status: first.status, current: 0,
       parts: v.parts.map((secs, n) => (n === 0 ? { secs, ...first } : { secs, status: 'waiting' })),
       check: 'pending', createdAt: now(),
@@ -624,7 +640,7 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
       let next;
       try {
         const frame = await videoTools.lastFrame(path.join(dir, file));
-        next = await submitPart(item.model, frame, 'image/jpeg', item.prompt + CONTINUE, item.parts[n + 1].secs);
+        next = await submitPart(item.model, frame, 'image/jpeg', item.prompt + CONTINUE, item.parts[n + 1].secs, { aspect: item.aspect, sound: item.sound });
       } catch (err) {
         return finish(business, id, 'failed', `part ${n + 2} could not start: ${err.message}`);
       }

@@ -39,10 +39,11 @@ GPU. It stays the fallback if hosted output changes products too often.
    Festive season, Flat lay, Space for text, Describe it yourself; sizes
    1:1, 4:5, 9:16, 16:9; 1 to 4 at a time. The prompt never asks for
    words, prices or logos on the picture (added in Canva afterwards).
-3. **Video** (Higgsfield; the page offers **MAGI-2**
-   `sand/magi-2/image-to-video`, the default, 1080p, US$0.08/s listed,
-   and **Seedance 2.5** `bytedance/seedance-2.5/image-to-video`, 720p,
-   no audio, US$0.2647/s): slow zoom in, turn around it, or still camera
+3. **Video** (Higgsfield **MAGI-2** only, `sand/magi-2/image-to-video`:
+   1080p, US$0.08/s with audio included; fields from its API reference:
+   `image_url`, `prompt`, `duration` 4-30, `resolution` "1080p",
+   `aspect_ratio` 21:9 16:9 4:3 1:1 3:4 9:16, `generate_audio`, `seed`;
+   the page offers the shape, default 9:16, and a sound tick box): slow zoom in, turn around it, or still camera
    with gentle movement; 5 s, 10 s, 30 s, 1, 2 or 3 minutes. Both models
    make at most 30 s per request, so longer videos are made in 30-second
    parts: each part's last frame (ffmpeg) is uploaded as the next part's
@@ -56,10 +57,12 @@ GPU. It stays the fallback if hosted output changes products too often.
    limits: 6 videos and 600 seconds of video.
    On 29 Nov 2026 MAGI-2 answered `403 model_unavailable` for this API
    key and was not in the key's `GET /models` catalog (it is marked
-   "Higgsfield Exclusive"/"Contact sales"), so the page says so and the
-   owner can pick Seedance 2.5. MAGI-2's input schema is not published:
-   `image_url`, `prompt` and `duration` are assumed from the other
-   image-to-video models. Chaining parts can let the product drift over
+   "Higgsfield Exclusive"/"Contact sales"). A zero-cost test the same
+   day showed the key and balance work: a Seedance 2.5 request with a
+   missing image was queued (then failed, not charged), while MAGI-2 was
+   refused in 0.01 s with `model_unavailable` (not in Higgsfield's
+   errors doc). So MAGI-2 must be unlocked by Higgsfield sales for the
+   account; the page says so in plain words. Chaining parts can let the product drift over
    a long video; the owner's side-by-side check covers the whole video.
 4. **Check**: AI results start as "needs check". Only the owner's own
    photos and checked results can be used in the Schedule form or as

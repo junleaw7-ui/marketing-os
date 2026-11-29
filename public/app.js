@@ -3433,6 +3433,15 @@ function mediaCardHtml(i, selId) {
     </article>`;
 }
 
+const VIDEO_SHAPES = {
+  '9:16': 'Tall 9:16: Reels, TikTok, Stories',
+  '1:1': 'Square 1:1: feed',
+  '3:4': 'Portrait 3:4',
+  '4:3': 'Landscape 4:3',
+  '16:9': 'Wide 16:9: YouTube, website',
+  '21:9': 'Cinema 21:9',
+};
+
 const STUDIO_PLACEHOLDERS = {
   clean: 'Optional, e.g. "slight reflection on the surface"',
   lifestyle: 'Optional, e.g. "on a wooden kopitiam table with a cup of kopi beside it"',
@@ -3452,6 +3461,7 @@ async function renderStudio(view) {
     const chosen = items.find((i) => i.id === state.studioSel[state.activeClient]);
     return chosen && mediaUsable(chosen) ? chosen : items.find((i) => i.source === 'upload') || null;
   };
+  const vModel = st.higgsfield.models[0] || {};
   const setup = (ok, name, env) => `<span class="studio-chip ${ok ? 'ok' : 'off'}">${escapeHtml(name)}: ${ok ? 'ready' : `not set up <small>(${escapeHtml(env)} in .env)</small>`}</span>`;
   const radio = (name, entries) => entries.map(([id, label], n) => `<label class="studio-pick"><input type="radio" name="${name}" value="${escapeHtml(id)}"${n === 0 ? ' checked' : ''}><span>${escapeHtml(label)}</span></label>`).join('');
 
@@ -3502,10 +3512,12 @@ async function renderStudio(view) {
           <label class="brief-label">Length
             <select id="st-dur">${Object.entries(st.lengths).map(([v, l]) => `<option value="${escapeHtml(v)}">${escapeHtml(l)}</option>`).join('')}</select>
           </label>
-          <label class="brief-label">Video model
-            <select id="st-vmodel">${st.higgsfield.models.map((m) => `<option value="${escapeHtml(m.id)}"${m.id === st.higgsfield.model ? ' selected' : ''}>${escapeHtml(m.label)}</option>`).join('')}</select>
+          <label class="brief-label">Shape
+            <select id="st-vshape">${(vModel.aspects || []).map((a) => `<option value="${escapeHtml(a)}">${escapeHtml(VIDEO_SHAPES[a] || a)}</option>`).join('')}</select>
           </label>
         </div>
+        ${vModel.sound ? '<label class="media-confirm studio-sound"><input type="checkbox" id="st-vsound"> With sound (made by the model, included in the price)</label>' : ''}
+        <p class="studio-hint">Video model: <b>${escapeHtml(vModel.label || '')}</b>${vModel.rateUsd ? ` · ${escapeHtml(usd(vModel.rateUsd))} a second` : ''}</p>
         <p class="studio-hint" id="st-dur-hint"></p>
         <label class="brief-label" for="st-vnote">Anything moving in the scene? (optional)
           <input type="text" class="brief-input" id="st-vnote" maxlength="300" placeholder='e.g. "steam rising from the cup"'>
@@ -3599,16 +3611,16 @@ async function renderStudio(view) {
     finally { loading.hidden = true; paint(); }
   });
 
-  const videoBody = () => ({ clientName: state.activeClient, sourceId: (pick() || {}).id, motion: motion(), duration: Number(view.querySelector('#st-dur').value), model: view.querySelector('#st-vmodel').value, note: view.querySelector('#st-vnote').value });
+  const videoBody = () => ({ clientName: state.activeClient, sourceId: (pick() || {}).id, motion: motion(), duration: Number(view.querySelector('#st-dur').value), model: vModel.id, aspect: (view.querySelector('#st-vshape') || {}).value, sound: Boolean((view.querySelector('#st-vsound') || {}).checked), note: view.querySelector('#st-vnote').value });
   // Longer than the model's longest clip: say it is made in parts.
   const durHint = () => {
     const secs = Number(view.querySelector('#st-dur').value);
-    const m = st.higgsfield.models.find((x) => x.id === view.querySelector('#st-vmodel').value) || {};
+    const m = vModel;
     view.querySelector('#st-dur-hint').textContent = m.maxSecs && secs > m.maxSecs
       ? `${m.label} makes up to ${m.maxSecs} seconds at a time, so this is made as ${Math.ceil(secs / m.maxSecs)} parts of ${m.maxSecs} seconds. Each part starts from the last frame of the one before, then they are joined into one video.`
       : '';
   };
-  view.querySelectorAll('#st-dur, #st-vmodel').forEach((el) => el.addEventListener('change', () => { durHint(); resetVideo(); }));
+  view.querySelectorAll('#st-dur, #st-vshape, #st-vsound').forEach((el) => el.addEventListener('change', () => { durHint(); resetVideo(); }));
   durHint();
   videoBtn.addEventListener('click', async () => {
     videoBtn.disabled = true;
