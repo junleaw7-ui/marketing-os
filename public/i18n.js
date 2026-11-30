@@ -1,0 +1,319 @@
+/* Dashboard language: English (default), Bahasa Melayu or Chinese.
+ *
+ * Only the dashboard's own words change: buttons, labels, headings and help
+ * text. Drafts, brand profiles, business names and anything the owner typed
+ * are never translated (the language of a draft comes from the business's
+ * brand profile). It works on the page as rendered: each text node keeps its
+ * English original, and an exact match in the phrase list below is swapped
+ * in. Text not in the list stays in English.
+ */
+(function () {
+  // [English, Bahasa Melayu, 中文]
+  const PHRASES = [
+    // Nav and Welcome
+    ['Home', 'Utama', '首页'],
+    ['Posts', 'Siaran', '帖子'],
+    ['Outbox', 'Peti Keluar', '待发送'],
+    ['My business', 'Perniagaan saya', '我的生意'],
+    ['Business', 'Perniagaan', '生意'],
+    ['More', 'Lagi', '更多'],
+    ['Search tools...', 'Cari alat...', '搜索工具...'],
+    ['Choose a business', 'Pilih perniagaan', '选择生意'],
+    ['+ Add my business', '+ Tambah perniagaan saya', '+ 添加我的生意'],
+    ['Your marketing assistant', 'Pembantu pemasaran anda', '您的营销助手'],
+    ["It writes your posts, captions and customer messages in your business's own voice. You check every draft. Nothing is posted or sent until you say yes.",
+      'Ia menulis siaran, kapsyen dan mesej pelanggan dalam gaya perniagaan anda sendiri. Anda semak setiap draf. Tiada apa yang disiarkan atau dihantar sehingga anda bersetuju.',
+      '它用您生意自己的语气写帖子、文案和顾客信息。每份草稿都由您检查。在您同意之前，什么都不会发布或发送。'],
+    ['Tell it about your business', 'Ceritakan tentang perniagaan anda', '介绍您的生意'],
+    ['What you sell, who buys, how you like to sound. About 5 minutes.', 'Apa yang anda jual, siapa pembeli, gaya bahasa anda. Kira-kira 5 minit.', '您卖什么、谁来买、您喜欢的说话方式。大约 5 分钟。'],
+    ['Make a post', 'Buat siaran', '制作帖子'],
+    ['Pick what you want to post, answer a few questions, get a draft.', 'Pilih apa yang mahu disiarkan, jawab beberapa soalan, dapatkan draf.', '选择要发的内容，回答几个问题，得到一份草稿。'],
+    ['Check, then post', 'Semak, kemudian siar', '检查，然后发布'],
+    ['Edit it, add a photo, pick a time. It only goes out when you approve it.', 'Sunting, tambah gambar, pilih masa. Ia hanya keluar selepas anda luluskan.', '修改、加图片、选时间。只有您批准后才会发出。'],
+    ['Set up my business', 'Sediakan perniagaan saya', '设置我的生意'],
+    ['Or open your business:', 'Atau buka perniagaan anda:', '或打开您的生意：'],
+    ['Just looking? Try a demo business', 'Sekadar melihat? Cuba perniagaan demo', '随便看看？试试示范生意'],
+    ['Demo businesses use made-up details and practice mode, so nothing real is posted.', 'Perniagaan demo guna butiran rekaan dan mod latihan, jadi tiada siaran sebenar.', '示范生意使用虚构资料和练习模式，不会真的发布任何内容。'],
+    ['A neighbourhood café (food and drinks)', 'Kafe kejiranan (makanan dan minuman)', '社区咖啡馆（餐饮）'],
+    ['A small shop (retail)', 'Kedai kecil (runcit)', '小商店（零售）'],
+    ['A small marketing agency', 'Agensi pemasaran kecil', '小型营销公司'],
+
+    // Home
+    ['What do you want to post?', 'Apa yang anda mahu siarkan?', '您想发什么？'],
+    ['Pick one and answer a few questions. The assistant writes a draft in your voice. Nothing is posted until you say yes.',
+      'Pilih satu dan jawab beberapa soalan. Pembantu akan menulis draf dalam gaya anda. Tiada apa yang disiarkan sehingga anda bersetuju.',
+      '选一项并回答几个问题。助手会用您的语气写草稿。您同意之前不会发布任何内容。'],
+    ['Promote an offer or product', 'Promosi tawaran atau produk', '推广优惠或产品'],
+    ['A new set, a sale, a festive special.', 'Set baharu, jualan murah, tawaran perayaan.', '新套餐、促销、节日特惠。'],
+    ['Share some news', 'Kongsi berita', '分享消息'],
+    ['New hours, a closure, a new item, an event.', 'Waktu baharu, kedai tutup, item baharu, acara.', '新营业时间、休息、新品、活动。'],
+    ['Make a short video', 'Buat video pendek', '制作短视频'],
+    ['A Reel or TikTok you film on your phone.', 'Reel atau TikTok yang anda rakam dengan telefon.', '用手机拍的 Reel 或 TikTok。'],
+    ['Plan my week', 'Rancang minggu saya', '规划我的一周'],
+    ['A short list of posts that fits the time you have.', 'Senarai siaran ringkas ikut masa yang anda ada.', '按您的时间安排的简短帖子清单。'],
+    ['Where will you post it?', 'Di mana anda akan siarkan?', '您要发在哪里？'],
+    ['What are you promoting?', 'Apa yang anda promosikan?', '您要推广什么？'],
+    ['Price or deal (only if you want it in the post)', 'Harga atau tawaran (hanya jika mahu dalam siaran)', '价格或优惠（只在您想写进帖子时填写）'],
+    ['Dates', 'Tarikh', '日期'],
+    ['Anything else customers should know?', 'Apa-apa lagi yang pelanggan perlu tahu?', '还有什么顾客需要知道的？'],
+    ['What is the news?', 'Apa beritanya?', '是什么消息？'],
+    ['When does it start or happen?', 'Bila ia bermula atau berlaku?', '什么时候开始或举行？'],
+    ['What is the video about?', 'Video ini tentang apa?', '视频是关于什么的？'],
+    ['How long?', 'Berapa lama?', '多长？'],
+    ['15 seconds', '15 saat', '15 秒'],
+    ['30 seconds', '30 saat', '30 秒'],
+    ['60 seconds', '60 saat', '60 秒'],
+    ['Anything you want said or shown?', 'Apa yang anda mahu disebut atau ditunjukkan?', '想说或展示什么？'],
+    ['Only what you type here goes into the post. The assistant never makes up prices, dates or results.',
+      'Hanya apa yang anda taip di sini masuk ke dalam siaran. Pembantu tidak akan mereka harga, tarikh atau keputusan.',
+      '只有您在这里输入的内容会写进帖子。助手不会编造价格、日期或成果。'],
+    ['Write my draft', 'Tulis draf saya', '写我的草稿'],
+    ['Cancel', 'Batal', '取消'],
+    ['posts this week still in progress', 'siaran minggu ini masih dalam proses', '本周仍在进行的帖子'],
+    ['post this week still in progress', 'siaran minggu ini masih dalam proses', '本周仍在进行的帖子'],
+    ['drafts not marked ready yet', 'draf belum ditanda sedia', '尚未标记为完成的草稿'],
+    ['draft not marked ready yet', 'draf belum ditanda sedia', '尚未标记为完成的草稿'],
+    ['waiting for your OK in the Outbox', 'menunggu kelulusan anda di Peti Keluar', '在待发送中等您确认'],
+    ['Need something else, like an ad, a newsletter or a partner pitch?', 'Perlukan sesuatu yang lain, seperti iklan, surat berita atau cadangan kepada rakan kongsi?', '需要其他内容，比如广告、电子报或合作提案？'],
+    ['All tools', 'Semua alat', '所有工具'],
+    ['lists every one, and', 'menyenaraikan semuanya, dan', '列出全部工具，'],
+    ['How it works', 'Cara ia berfungsi', '运作方式'],
+    ['explains how they fit together.', 'menerangkan bagaimana semuanya berkait.', '说明它们如何配合。'],
+    ['See full results', 'Lihat keputusan penuh', '查看完整成效'],
+    ['How your ads are doing', 'Prestasi iklan anda', '您的广告表现'],
+
+    // Posts and post cards
+    ['Your posts', 'Siaran anda', '您的帖子'],
+    ['New post', 'Siaran baharu', '新帖子'],
+    ['Each post goes through four steps:', 'Setiap siaran melalui empat langkah:', '每个帖子有四个步骤：'],
+    ['Words', 'Teks', '文字'],
+    ['Picture', 'Gambar', '图片'],
+    ['When', 'Bila', '时间'],
+    ['Check', 'Semak', '检查'],
+    ['and', 'dan', '和'],
+    ['. The small grey name on each post is the tool that does that step.', '. Nama kecil berwarna kelabu pada setiap siaran ialah alat yang menjalankan langkah itu.', '。每个帖子上的灰色小字是负责该步骤的工具。'],
+    ["Looking for an older draft, or one that isn't part of a post? See", 'Mencari draf lama, atau draf yang bukan sebahagian daripada siaran? Lihat', '要找旧草稿，或不属于任何帖子的草稿？查看'],
+    ['all drafts', 'semua draf', '所有草稿'],
+    ['This week', 'Minggu ini', '本周'],
+    ['Next week', 'Minggu depan', '下周'],
+    ['Hours you have for marketing', 'Jam yang anda ada untuk pemasaran', '可用于营销的时间（小时）'],
+    ['Anything happening that week? (optional)', 'Ada apa-apa berlaku minggu itu? (pilihan)', '那一周有什么活动吗？（可选）'],
+    ['Plan again', 'Rancang semula', '重新规划'],
+    ['+ Add a task', '+ Tambah siaran', '+ 添加帖子'],
+    ['+ Campaign', '+ Kempen', '+ 活动'],
+    ['To do', 'Belum dibuat', '待办'],
+    ['Drafted', 'Sudah didraf', '已起草'],
+    ['Draft', 'Draf', '草稿'],
+    ['Ready', 'Sedia', '完成'],
+    ['Ready ✓', 'Sedia ✓', '完成 ✓'],
+    ['Scheduled', 'Dijadualkan', '已排程'],
+    ['Sent', 'Dihantar', '已发送'],
+    ['Failed to post', 'Gagal disiarkan', '发布失败'],
+    ['Waiting for your OK', 'Menunggu kelulusan anda', '等您确认'],
+    ['Done', 'Selesai', '完成'],
+    ['Later', 'Kemudian', '稍后'],
+    ['Draft it', 'Draf sekarang', '开始起草'],
+    ['Open draft', 'Buka draf', '打开草稿'],
+    ['Open plan', 'Buka rancangan', '打开规划'],
+    ['Plan the picture', 'Rancang gambar', '规划图片'],
+    ['Make it in Photos & videos', 'Buat di Foto & video', '在照片与视频中制作'],
+    ['Use my own photo', 'Guna foto saya sendiri', '用我自己的照片'],
+    ['Add one anyway', 'Tambah juga', '仍然添加'],
+    ['Suggest a good time', 'Cadangkan masa yang sesuai', '建议合适时间'],
+    ['See time advice', 'Lihat nasihat masa', '查看时间建议'],
+    ['Deeper check', 'Semakan terperinci', '深入检查'],
+    ['See the deeper check', 'Lihat semakan terperinci', '查看深入检查'],
+    ['Compare and check', 'Banding dan semak', '对比检查'],
+    ['Not written yet.', 'Belum ditulis.', '还没写。'],
+    ['No picture yet.', 'Belum ada gambar.', '还没有图片。'],
+    ['Your own photo.', 'Foto anda sendiri.', '您自己的照片。'],
+    ['The picture plan is written.', 'Rancangan gambar sudah ditulis.', '图片规划已写好。'],
+    ['Written. Read it, change anything, then mark it ready.', 'Sudah ditulis. Baca, ubah apa-apa, kemudian tanda sedia.', '已写好。阅读、修改，然后标记为完成。'],
+    ['Runs once the words are written.', 'Dijalankan selepas teks ditulis.', '文字写好后进行。'],
+    ['Posted.', 'Sudah disiarkan.', '已发布。'],
+    ['Waiting for your OK.', 'Menunggu kelulusan anda.', '等您确认。'],
+    ['Open the Outbox', 'Buka Peti Keluar', '打开待发送'],
+    ['Change in the Outbox', 'Ubah di Peti Keluar', '在待发送中修改'],
+    ['Pick the time and check what goes out.', 'Pilih masa dan semak apa yang akan keluar.', '选择时间并检查要发出的内容。'],
+    ['Copy it and post it yourself, then tick the box.', 'Salin dan siarkan sendiri, kemudian tandakan kotak.', '复制后自己发布，然后打勾。'],
+    ['Download the picture, post it yourself, then tick the box.', 'Muat turun gambar, siarkan sendiri, kemudian tandakan kotak.', '下载图片后自己发布，然后打勾。'],
+    ['Brand check found nothing. It runs again before anything is sent.', 'Semakan jenama tidak menemui masalah. Ia dijalankan semula sebelum apa-apa dihantar.', '品牌检查没有发现问题。发送前会再检查一次。'],
+    ['Compare it with your real product before using it.', 'Bandingkan dengan produk sebenar anda sebelum menggunakannya.', '使用前请与您的真实产品对比。'],
+    ['Not needed for this post.', 'Tidak perlu untuk siaran ini.', '这个帖子不需要。'],
+    ['You ticked it as posted.', 'Anda tandakan sudah disiarkan.', '您已标记为已发布。'],
+    ['It failed to post.', 'Ia gagal disiarkan.', '发布失败了。'],
+    ['See why in the Outbox', 'Lihat sebabnya di Peti Keluar', '在待发送中查看原因'],
+    ['Your video is being made. It shows here when it is ready.', 'Video anda sedang dibuat. Ia akan muncul di sini apabila siap.', '您的视频正在制作，完成后会显示在这里。'],
+
+    // Skill panel
+    ['Run', 'Jalankan', '开始'],
+    ['Writing...', 'Sedang menulis...', '正在写...'],
+    ['What do you need?', 'Apa yang anda perlukan?', '您需要什么？'],
+    ['Example:', 'Contoh:', '示例：'],
+    ['Use this example', 'Guna contoh ini', '使用此示例'],
+    ['+ Reference a prior draft', '+ Rujuk draf terdahulu', '+ 参考之前的草稿'],
+    ['How this tool works', 'Cara alat ini berfungsi', '这个工具如何运作'],
+    ['Copy', 'Salin', '复制'],
+    ['Copied', 'Disalin', '已复制'],
+    ['Ask for changes', 'Minta perubahan', '要求修改'],
+    ['Mark ready', 'Tanda sedia', '标记为完成'],
+    ['Save changes', 'Simpan perubahan', '保存修改'],
+    ['Schedule…', 'Jadualkan…', '排程…'],
+    ['Rewrite', 'Tulis semula', '重写'],
+    ['Try again', 'Cuba lagi', '再试一次'],
+    ['Writing your draft', 'Sedang menulis draf anda', '正在写您的草稿'],
+    ['Reading your brand profile and notes', 'Membaca profil jenama dan nota anda', '正在读取您的品牌资料和笔记'],
+    ['Still writing. Longer drafts can take up to two minutes', 'Masih menulis. Draf yang panjang boleh mengambil masa sehingga dua minit', '仍在写。较长的草稿可能需要两分钟'],
+    ['What should change? A few words is enough.', 'Apa yang perlu diubah? Beberapa perkataan sudah cukup.', '要改什么？几个字就够了。'],
+    ['Draft only — review before publishing.', 'Draf sahaja — semak sebelum disiarkan.', '仅为草稿——发布前请检查。'],
+    ['Human-led', 'Dipimpin manusia', '由人主导'],
+    ['Human-assisted', 'Dibantu manusia', '人工协助'],
+    ['Fully autonomous', 'Autonomi penuh', '完全自动'],
+
+    // More and How it works
+    ['Everything beyond the day-to-day posting.', 'Semua selain siaran harian.', '日常发帖以外的所有功能。'],
+    ['Photos & videos', 'Foto & video', '照片与视频'],
+    ['Ad results', 'Keputusan iklan', '广告成效'],
+    ['All drafts', 'Semua draf', '所有草稿'],
+    ['Every one of the 23 tools, grouped by what you want to do: ads, newsletters, partner pitches and more.',
+      'Kesemua 23 alat, dikumpulkan ikut apa yang anda mahu buat: iklan, surat berita, cadangan rakan kongsi dan banyak lagi.',
+      '全部 23 个工具，按您要做的事分组：广告、电子报、合作提案等。'],
+    ['Put your real product in a new scene, or turn a photo into a short video.', 'Letakkan produk sebenar anda dalam latar baharu, atau jadikan foto sebagai video pendek.', '把您的真实产品放进新场景，或把照片变成短视频。'],
+    ['How your Facebook and Instagram ads are doing, and which ones to keep.', 'Prestasi iklan Facebook dan Instagram anda, dan iklan mana yang patut diteruskan.', '您的 Facebook 和 Instagram 广告表现如何，哪些值得保留。'],
+    ['Everything the assistant has written for this business.', 'Semua yang telah ditulis oleh pembantu untuk perniagaan ini.', '助手为这个生意写过的所有内容。'],
+    ['How the tools fit together: the four stages and how much of each job the AI does.', 'Bagaimana alat-alat berkait: empat peringkat dan berapa banyak kerja yang dibuat oleh AI.', '工具如何配合：四个阶段，以及 AI 完成每项工作的程度。'],
+    ['The four stages', 'Empat peringkat', '四个阶段'],
+    ['How much of the work the AI does', 'Berapa banyak kerja yang dibuat oleh AI', 'AI 完成多少工作'],
+    ['Stages and tiers', 'Peringkat dan tahap', '阶段与等级'],
+    ['Map of all skills', 'Peta semua alat', '所有工具地图'],
+    ['Chart by who does the work', 'Carta ikut siapa yang buat kerja', '按执行者分类的图表'],
+
+    // Setup and profile
+    ['Tell us about your business in your own words. About 5 minutes. The assistant drafts a short profile of how your business sounds, you check it, and every post is then written in that voice.',
+      'Ceritakan tentang perniagaan anda dengan kata-kata sendiri. Kira-kira 5 minit. Pembantu akan mendraf profil ringkas tentang gaya perniagaan anda, anda semak, dan setiap siaran akan ditulis dalam gaya itu.',
+      '用您自己的话介绍您的生意，大约 5 分钟。助手会起草一份简短的生意语气资料，您检查后，之后每个帖子都会用这个语气来写。'],
+    ['Back to the start', 'Kembali ke permulaan', '返回开始'],
+    ['Business name', 'Nama perniagaan', '生意名称'],
+    ['Town / area', 'Bandar / kawasan', '城镇／地区'],
+    ['Industry', 'Industri', '行业'],
+    ['Describe your industry', 'Terangkan industri anda', '描述您的行业'],
+    ['What do you sell?', 'Apa yang anda jual?', '您卖什么？'],
+    ['Who are your customers?', 'Siapa pelanggan anda?', '您的顾客是谁？'],
+    ['Platforms you use', 'Platform yang anda guna', '您使用的平台'],
+    ['Three words for your vibe', 'Tiga perkataan untuk gaya anda', '用三个词形容您的风格'],
+    ['Language', 'Bahasa', '语言'],
+    ['Words or phrases to avoid (optional)', 'Perkataan atau frasa yang perlu dielakkan (pilihan)', '要避免的词语（可选）'],
+    ['Things you never want said (one per line)', 'Perkara yang anda tidak mahu disebut (satu setiap baris)', '绝对不想说的话（每行一条）'],
+    ['Draft my brand profile', 'Draf profil jenama saya', '起草我的品牌资料'],
+    ["What you'd tell a new customer.", 'Apa yang anda akan beritahu pelanggan baharu.', '您会怎么向新顾客介绍。'],
+    ['Does this sound like you?', 'Adakah ini menggambarkan anda?', '这听起来像您吗？'],
+    ['Change the wording', 'Ubah ayat', '修改文字'],
+    ['Sounds like me: create my business', 'Ya, ini saya: cipta perniagaan saya', '就是我：创建我的生意'],
+    ['Back to my answers', 'Kembali ke jawapan saya', '返回我的回答'],
+    ['How your business sounds', 'Gaya perniagaan anda', '您生意的语气'],
+    ['Save profile', 'Simpan profil', '保存资料'],
+    ['Undo unsaved edits', 'Batalkan suntingan yang belum disimpan', '撤销未保存的修改'],
+    ['Brand profile', 'Profil jenama', '品牌资料'],
+    ['Connected apps', 'Aplikasi bersambung', '已连接应用'],
+    ['Settings', 'Tetapan', '设置'],
+    ['+ Add a business', '+ Tambah perniagaan', '+ 添加生意'],
+  ];
+
+  const DICT = { ms: {}, zh: {} };
+  PHRASES.forEach(([en, ms, zh]) => { DICT.ms[en] = ms; DICT.zh[en] = zh; });
+
+  const LANGS = { en: 'English', ms: 'Bahasa Melayu', zh: '中文' };
+  let lang = 'en';
+  try { lang = localStorage.getItem('uiLang') || 'en'; } catch (e) { /* storage blocked */ }
+  if (!LANGS[lang]) lang = 'en';
+
+  // Never translated: drafts, brand profiles, typed text, code.
+  const SKIP = '[data-no-i18n], .brand-card, .output-text, .output-area textarea, pre, textarea, script, style, code';
+  const ATTRS = ['placeholder', 'aria-label', 'title'];
+  const ORIG = new WeakMap(); // text node -> its English text
+  const SET = new WeakMap(); // text node -> what this file last wrote
+  const ATTR_STATE = new WeakMap(); // element -> { attr: { orig, set } }
+
+  function tr(en) {
+    const d = DICT[lang];
+    return d && Object.prototype.hasOwnProperty.call(d, en) ? d[en] : en;
+  }
+
+  function doText(node) {
+    const p = node.parentElement;
+    if (!p || p.closest(SKIP)) return;
+    // An option without a value is submitted by its label: leave it as is.
+    if (p.tagName === 'OPTION' && !p.hasAttribute('value')) return;
+    let orig = ORIG.get(node);
+    if (orig === undefined || node.nodeValue !== SET.get(node)) { orig = node.nodeValue; ORIG.set(node, orig); }
+    const key = orig.trim();
+    if (!key) return;
+    const out = lang === 'en' ? orig : orig.replace(key, tr(key));
+    if (node.nodeValue !== out) node.nodeValue = out;
+    SET.set(node, out);
+  }
+
+  function doAttrs(el) {
+    if (el.closest('[data-no-i18n], .brand-card')) return;
+    let st = ATTR_STATE.get(el);
+    if (!st) { st = {}; ATTR_STATE.set(el, st); }
+    ATTRS.forEach((a) => {
+      if (!el.hasAttribute(a)) return;
+      const cur = el.getAttribute(a);
+      if (!st[a] || cur !== st[a].set) st[a] = { orig: cur, set: cur };
+      const out = lang === 'en' ? st[a].orig : tr(st[a].orig.trim());
+      if (cur !== out) el.setAttribute(a, out);
+      st[a].set = out;
+    });
+  }
+
+  function walk(root) {
+    if (!root) return;
+    if (root.nodeType === Node.TEXT_NODE) { doText(root); return; }
+    if (root.nodeType !== Node.ELEMENT_NODE) return;
+    if (ATTRS.some((a) => root.hasAttribute(a))) doAttrs(root);
+    root.querySelectorAll(ATTRS.map((a) => `[${a}]`).join(',')).forEach(doAttrs);
+    const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    let n;
+    while ((n = tw.nextNode())) doText(n);
+  }
+
+  function setLang(next) {
+    if (!LANGS[next]) return;
+    lang = next;
+    try { localStorage.setItem('uiLang', lang); } catch (e) { /* storage blocked */ }
+    document.documentElement.lang = lang === 'zh' ? 'zh-Hans' : lang;
+    walk(document.body);
+    // Tab widths change with the words, so the nav highlight is re-placed.
+    window.dispatchEvent(new Event('resize'));
+  }
+
+  function addPicker() {
+    const anchor = document.querySelector('.business-switch:not(.lang-switch)');
+    if (!anchor || document.getElementById('lang-select')) return;
+    const label = document.createElement('label');
+    label.className = 'business-switch lang-switch';
+    label.setAttribute('data-no-i18n', '');
+    label.title = 'Language / Bahasa / 语言';
+    label.innerHTML = `<span class="visually-hidden">Language</span><select id="lang-select" aria-label="Language / Bahasa / 语言">${Object.entries(LANGS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select>`;
+    anchor.after(label);
+    const sel = label.querySelector('select');
+    sel.value = lang;
+    sel.addEventListener('change', () => setLang(sel.value));
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    addPicker();
+    document.documentElement.lang = lang === 'zh' ? 'zh-Hans' : lang;
+    walk(document.body);
+    new MutationObserver((muts) => {
+      muts.forEach((m) => {
+        if (m.type === 'characterData') doText(m.target);
+        else if (m.type === 'attributes') doAttrs(m.target);
+        else m.addedNodes.forEach(walk);
+      });
+    }).observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATTRS });
+  });
+
+  window.I18N = { tr: (en) => tr(en), lang: () => lang, setLang };
+}());

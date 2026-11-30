@@ -2392,3 +2392,6 @@ body.no-business .hamburger { display: none; }
 .brand-edit { margin-top: 12px; }
 .brand-edit > summary { cursor: pointer; color: var(--accent); font-weight: 600; width: fit-content; }
 .brand-edit[open] > summary { margin-bottom: 8px; }
+.business-switch.lang-switch { flex: 0 0 auto; }
+.business-switch.lang-switch select { width: auto; }
+@media (max-width: 720px) { .business-switch.lang-switch { flex: 0 0 auto; } .business-switch.lang-switch select { max-width: 92px; } }

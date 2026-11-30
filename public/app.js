@@ -751,7 +751,7 @@ function postStartFormHtml(s) {
   const field = (f) => {
     const id = `ps-${f.id}`;
     const label = `${escapeHtml(f.label)}${f.required ? ' <span class="onboard-required">*</span>' : ''}`;
-    if (f.options) return `<label class="brief-label" for="${id}">${label}<select id="${id}">${f.options.map((o, i) => `<option${i === 1 ? ' selected' : ''}>${escapeHtml(o)}</option>`).join('')}</select></label>`;
+    if (f.options) return `<label class="brief-label" for="${id}">${label}<select id="${id}">${f.options.map((o, i) => `<option value="${escapeHtml(o)}"${i === 1 ? ' selected' : ''}>${escapeHtml(o)}</option>`).join('')}</select></label>`;
     if (f.multiline) return `<label class="brief-label" for="${id}">${label}<textarea id="${id}" rows="2" placeholder="${escapeHtml(f.placeholder || '')}"></textarea></label>`;
     return `<label class="brief-label" for="${id}">${label}<input type="text" id="${id}" autocomplete="off" placeholder="${escapeHtml(f.placeholder || '')}"${f.required ? ' required' : ''}></label>`;
   };
@@ -759,7 +759,7 @@ function postStartFormHtml(s) {
     <form class="post-start-fields" id="post-start-fields" novalidate>
       <h3>${escapeHtml(s.title)}</h3>
       <label class="brief-label" for="ps-platform">Where will you post it? <span class="onboard-required">*</span>
-        <select id="ps-platform">${s.platforms.map((p) => `<option>${escapeHtml(p)}</option>`).join('')}</select>
+        <select id="ps-platform">${s.platforms.map((p) => `<option value="${escapeHtml(p)}">${escapeHtml(p)}</option>`).join('')}</select>
       </label>
       ${s.fields.map(field).join('')}
       <p class="post-start-note">Only what you type here goes into the post. The assistant never makes up prices, dates or results.</p>
