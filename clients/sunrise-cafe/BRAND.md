@@ -2,19 +2,16 @@
 
 ## Voice
 
-Warm, cosy, unhurried. Sunrise Cafe sounds like a friendly neighbour who
-makes good coffee, not a trendy influencer-chasing brand. Simple, kind
+Warm, cosy, unhurried. Sunrise Cafe sounds like a friendly neighbour who makes good coffee, not a trendy influencer-chasing brand. Simple, kind
 language — never salesy.
 
 ## Tone
 
-Relaxed and inviting. Short, easy sentences. Lots of warmth around the
-food and the morning-routine feeling, not aggressive promotion.
+Relaxed and inviting. Short, easy sentences. Lots of warmth around the food and the morning-routine feeling, not aggressive promotion.
 
 ## Audience
 
-Young professionals and families in Petaling Jaya looking for a
-comfortable breakfast/brunch spot near home or work.
+Young professionals and families in Petaling Jaya looking for a comfortable breakfast/brunch spot near home or work.
 
 ## Key messages
 
@@ -26,8 +23,7 @@ comfortable breakfast/brunch spot near home or work.
 
 - Avoid hype words like "amazing" or "must-try"
 - Keep captions short — this is a cafe, not a corporate brand
-- Malay (BM) phrasing is welcome here, unlike Pixel & Co.'s own
-  English-first marketing
+- Malay (BM) phrasing is welcome here, unlike Pixel & Co.'s own English-first marketing
 
 ## No-go list
 
@@ -38,5 +34,4 @@ comfortable breakfast/brunch spot near home or work.
 
 ## Note
 
-Example/demo brand file for the `clients/<name>/` structure — Sunrise
-Cafe is a fictional client, not a real business.
+Example/demo brand file for the `clients/<name>/` structure — Sunrise Cafe is a fictional client, not a real business.

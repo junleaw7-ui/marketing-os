@@ -85,3 +85,6 @@ Output: memory/obsidian-vault/output/bloom-retail__landing-page-copy-17950180279
 ## 2026-11-18 17:57 — performance-mining
 Run via dashboard. Status: success.
 Output: memory/obsidian-vault/output/bloom-retail__performance-mining-1795024622585.md
+
+## 2026-11-25 17:13 — brand-profile (edit)
+Owner updated BRAND.md via Edit my profile. Previous version kept as BRAND.previous.md.

@@ -11,3 +11,31 @@
 2026-11-25T10:50:40.677Z test google-sheets OK 12785ms Google Sheets: list_spreadsheets
 2026-11-25T10:50:50.179Z test meta OK 9375ms Meta (Facebook and Instagram): page_overview
 2026-11-25T10:51:01.366Z test canva OK 11077ms Canva: list-brand-kits
+2026-11-25T10:56:04.332Z link sample-data root
+2026-11-25T10:56:26.097Z test sample-data OK 21740ms Sample data (demo): list_tables
+2026-11-25T10:56:29.799Z test google-sheets OK 19711ms Google Sheets: list_spreadsheets
+2026-11-25T16:58:13.308Z link google-sheets root
+2026-11-25T16:58:15.746Z link canva root
+2026-11-26T13:42:52.170Z content-strategy-and-bets sunrise-cafe Sample data (demo): list_tables; Sample data (demo): read_table; Sample data (demo): read_table
+2026-11-26T13:43:58.984Z performance-mining sunrise-cafe Sample data (demo): list_tables; Sample data (demo): read_table
+2026-11-26T13:44:45.985Z trend-monitoring bloom-retail Web search: WebSearch; Web search: WebSearch; Web search: WebSearch
+2026-11-26T13:47:14.298Z caption-writing sunrise-cafe Sample data (demo): list_tables; Sample data (demo): read_table; Sample data (demo): read_table
+2026-11-26T13:53:58.088Z publishing sunrise-cafe Sample data (demo): list_tables; Sample data (demo): read_table
+2026-11-26T13:56:45.995Z newsletter-and-broadcast sunrise-cafe Sample data (demo): list_tables; Sample data (demo): read_table
+2026-11-26T13:59:27.773Z content-strategy-and-bets sunrise-cafe Sample data (demo): list_tables; Sample data (demo): read_table; Sample data (demo): read_table; Sample data (demo): read_table
+2026-11-26T14:00:49.476Z publishing sunrise-cafe Sample data (demo): list_tables; Sample data (demo): read_table
+2026-11-26T15:04:34.212Z hook-writing root Meta (Facebook and Instagram): page_posts
+2026-11-26T15:43:55.353Z competitor-analysis sunrise-cafe Web page reader: fetch; Web page reader: fetch (failed); Web page reader: fetch (failed)
+2026-11-26T15:46:02.517Z lead-magnet-builds root Canva: list-brand-kits; Canva: search-brand-templates; Canva: create-design; Canva: get-create-design-async-job; Canva: get-create-design-async-job
+2026-11-26T17:30:30.727Z newsletter-and-broadcast sunrise-cafe Sample data (demo): list_tables; Sample data (demo): read_table; Sample data (demo): propose_demo_message
+2026-11-27T04:42:42.911Z publishing sunrise-cafe pendpost (scheduler): plan_list; pendpost (scheduler): campaign_create; pendpost (scheduler): plan_create_post; pendpost (scheduler): platform_validate; pendpost (scheduler): propose_schedule_post
+2026-11-27T09:10:36.976Z link pendpost sunrise-cafe
+2026-11-27T09:17:39.547Z test pendpost OK 13921ms pendpost (scheduler): plan_list
+2026-11-27T09:24:49.002Z publishing sunrise-cafe pendpost (scheduler): plan_list; Sample data (demo): list_tables; Sample data (demo): read_table; pendpost (scheduler): brand_lint; pendpost (scheduler): plan_create_post; pendpost (scheduler): platform_validate; pendpost (scheduler): propose_schedule_post
+2026-11-27T10:33:52.257Z publishing sunrise-cafe pendpost (scheduler): plan_list; Sample data (demo): list_tables; Sample data (demo): read_table; pendpost (scheduler): campaign_create; pendpost (scheduler): plan_create_post; pendpost (scheduler): platform_validate; pendpost (scheduler): propose_schedule_post (failed)
+2026-11-27T10:43:50.532Z publishing sunrise-cafe pendpost (scheduler): plan_list; Sample data (demo): list_tables; Sample data (demo): read_table; pendpost (scheduler): plan_get; pendpost (scheduler): platform_validate; pendpost (scheduler): propose_schedule_post (failed); pendpost (scheduler): plan_update_post; pendpost (scheduler): propose_schedule_post (failed); pendpost (scheduler): plan_update_post; pendpost (scheduler): propose_schedule_post (failed); pendpost (scheduler): plan_update_post; pendpost (scheduler): propose_schedule_post
+2026-11-28T08:48:11.630Z link pendpost root
+2026-11-28T08:48:31.735Z test pendpost OK 16614ms pendpost (scheduler): plan_list
+[2026-11-28T18:48:45.268Z] [ads approve] pixel-and-co approved copying campaign 120200000000000001 (owner duplicates it in Ads Manager)
+2026-11-29T10:14:24.866Z link web-search root
+2026-11-29T10:14:24.936Z link web-page root

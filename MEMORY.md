@@ -313,3 +313,11 @@ Output: memory/obsidian-vault/output/newsletter-and-broadcast-1795004251253.md
 ## 2026-11-18 13:40 — performance-mining
 Run via dashboard. Status: success.
 Output: memory/obsidian-vault/output/performance-mining-1795009222371.md
+
+## 2026-11-25 16:57 — brand-profile (edit)
+Owner updated BRAND.md via Edit my profile. Previous version kept as BRAND.previous.md.
+
+## 2026-11-27 10:22 — publishing
+Run via dashboard. Status: success.
+Brief: Write a post about our December workshop and schedule it for Friday 10am on Telegram.
+Output: memory/obsidian-vault/output/publishing-1795774978728.md

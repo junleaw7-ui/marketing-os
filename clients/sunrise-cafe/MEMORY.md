@@ -88,3 +88,28 @@ Apps used: Sample data (demo): list_tables; Sample data (demo): read_table
 Run via dashboard. Status: success.
 Output: memory/obsidian-vault/output/sunrise-cafe__content-strategy-and-bets-1795024884240.md
 Apps used: Sample data (demo): list_tables; Sample data (demo): read_table; Sample data (demo): read_table; Sample data (demo): add_draft_row; Sample data (demo): add_draft_row; Sample data (demo): add_draft_row; Sample data (demo): add_draft_row
+
+## 2026-11-25 17:12 — brand-profile (edit)
+Owner updated BRAND.md via Edit my profile. Previous version kept as BRAND.previous.md.
+
+## 2026-11-27 09:24 — publishing
+Run via dashboard. Status: failed.
+Brief: Schedule this on Facebook tomorrow at 9am: Buka puasa sets from 6pm tonight, RM15. Murtabak, dates and sirap bandung. Walk in!" The sets start today.
+Apps used: pendpost (scheduler): plan_list; Sample data (demo): list_tables; Sample data (demo): read_table; pendpost (scheduler): brand_lint; pendpost (scheduler): plan_create_post; pendpost (scheduler): platform_validate; pendpost (scheduler): propose_schedule_post
+
+## 2026-11-27 10:21 — publishing
+Run via dashboard. Status: success.
+Brief: Write a post about our December workshop and schedule it for Friday 10am on Telegram.
+Output: memory/obsidian-vault/output/sunrise-cafe__publishing-1795774863601.md
+
+## 2026-11-27 10:33 — publishing
+Run via dashboard. Status: success.
+Brief: Schedule this on Telegram this Friday at 10am: "Kopi-O workshop at Sunrise Cafe, Sat 12 Dec, 10am to 12pm. RM35 per person, includes 2 drinks and kaya toast. WhatsApp us to book a seat."
+Output: memory/obsidian-vault/output/sunrise-cafe__publishing-1795775632265.md
+Apps used: pendpost (scheduler): plan_list; Sample data (demo): list_tables; Sample data (demo): read_table; pendpost (scheduler): campaign_create; pendpost (scheduler): plan_create_post; pendpost (scheduler): platform_validate; pendpost (scheduler): propose_schedule_post (failed)
+
+## 2026-11-27 10:43 — publishing
+Run via dashboard. Status: success.
+Brief: Schedule this on Telegram this Friday at 10am: "Kopi-O workshop at Sunrise Cafe, Sat 12 Dec, 10am to 12pm. RM35 per person, includes 2 drinks and kaya toast. WhatsApp us to book a seat."
+Output: memory/obsidian-vault/output/sunrise-cafe__publishing-1795776230539.md
+Apps used: pendpost (scheduler): plan_list; Sample data (demo): list_tables; Sample data (demo): read_table; pendpost (scheduler): plan_get; pendpost (scheduler): platform_validate; pendpost (scheduler): propose_schedule_post (failed); pendpost (scheduler): plan_update_post; pendpost (scheduler): propose_schedule_post (failed); pendpost (scheduler): plan_update_post; pendpost (scheduler): propose_schedule_post (failed); pendpost (scheduler): plan_update_post; pendpost (scheduler): propose_schedule_post
