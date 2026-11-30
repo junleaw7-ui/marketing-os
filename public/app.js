@@ -34,6 +34,7 @@ const ICON_PATHS = {
   person: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8"/>',
   check: '<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.5 2.5L16 9"/>',
   infinity: '<path d="M6 15a4 4 0 010-8c3 0 5 8 8 8a4 4 0 000-8c-3 0-5 8-8 8z"/>',
+  'chevron-left': '<path d="M15 5l-7 7 7 7"/>',
 };
 
 function icon(name, size) {
@@ -239,6 +240,20 @@ function formatTimestamp(isoOrMs) {
 
 // action: { label, onClick, ms } adds one button (e.g. Undo) and keeps the
 // toast up for `ms` instead of 3 s. Clicking it closes the toast.
+// Where pop-ups go: the fullscreen element while something is fullscreen
+// (the Map), else the page. Anything outside the fullscreen element is not
+// shown, so the skill panel, toasts and dialogs move in and out with it.
+function layerHost() { return document.fullscreenElement || document.body; }
+const LAYER_IDS = ['skill-overlay', 'ref-modal', 'toast-container', 'sched-modal'];
+document.addEventListener('fullscreenchange', () => {
+  const host = layerHost();
+  LAYER_IDS.forEach((id) => {
+    const el = document.getElementById(id);
+    if (el && el.parentElement !== host) host.appendChild(el);
+  });
+  document.querySelectorAll('.media-modal, .sched-modal').forEach((el) => { if (el.parentElement !== host) host.appendChild(el); });
+});
+
 function showToast(message, type, action) {
   const container = document.getElementById('toast-container');
   const toast = document.createElement('div');
@@ -366,7 +381,7 @@ function copyText(text, btn) {
     area.value = text;
     area.style.position = 'fixed';
     area.style.opacity = '0';
-    document.body.appendChild(area);
+    layerHost().appendChild(area);
     area.select();
     let ok = false;
     try { ok = document.execCommand('copy'); } catch (err) { ok = false; }
@@ -401,8 +416,56 @@ const NAV_GROUPS = {
   '/more': ['/more', '/create', '/studio', '/results', '/how', '/map', '/chart'],
 };
 
+// Back button on every page reached by a click. It goes back to the page the
+// owner came from; opened directly (a link, a refresh), it goes to the page
+// this one sits under. The five nav pages show it only when reached through a
+// link on another page (e.g. Home's "3 posts in progress"), not from the nav.
+const PAGE_NAMES = {
+  '/': 'Home', '/posts': 'Posts', '/approvals': 'Outbox', '/profile': 'My business', '/more': 'More',
+  '/create': 'All tools', '/studio': 'Photos & videos', '/results': 'Ad results', '/how': 'How it works',
+  '/map': 'Map', '/chart': 'Chart', '/history': 'All drafts', '/apps': 'Connected apps', '/settings': 'Settings',
+  '/onboard': 'Set up my business', '/welcome': 'Welcome',
+};
+const PAGE_PARENT = {
+  '/history': '/posts', '/create': '/more', '/studio': '/more', '/results': '/more', '/how': '/more',
+  '/map': '/how', '/chart': '/how', '/apps': '/profile', '/settings': '/profile',
+};
+const NAV_ROUTES = new Set(['/', '/posts', '/approvals', '/profile', '/more']);
+
+function addBackButton(view, route, prev, viaNav) {
+  if (route === '/welcome') return;
+  let target = prev && prev !== route && PAGE_NAMES[prev] ? prev : '';
+  if (NAV_ROUTES.has(route)) {
+    if (viaNav || !target || (route === '/' && target === '/welcome')) return;
+  } else if (!target) {
+    target = route === '/onboard' ? (state.businessChosen ? '/profile' : '/welcome') : PAGE_PARENT[route] || '/';
+  }
+  view.insertAdjacentHTML('afterbegin', `
+    <div class="page-back-row">
+      <button type="button" class="page-back" id="page-back">${icon('chevron-left', 16)}<span>Back to ${escapeHtml(PAGE_NAMES[target])}</span></button>
+    </div>`);
+  document.getElementById('page-back').addEventListener('click', () => {
+    if (target === prev && history.length > 1) history.back();
+    else { state.trail = []; location.hash = `#${target}`; } // up to the parent: a new trail
+  });
+}
+
+// The pages walked through since the last top-menu click: going back pops
+// one, a top-menu click starts a new trail.
+function stepTrail(route, viaNav) {
+  const trail = state.trail || [];
+  if (viaNav || !trail.length) state.trail = [route];
+  else if (trail[trail.length - 2] === route) trail.pop();
+  else if (trail[trail.length - 1] !== route) trail.push(route);
+  const t = state.trail;
+  return t.length > 1 ? t[t.length - 2] : '';
+}
+
 async function router() {
   const route = currentRoute();
+  const viaNav = Boolean(state.viaNav);
+  state.viaNav = false;
+  const prev = stepTrail(route, viaNav);
   // No business picked yet in this browser: Welcome first.
   if (!state.businessChosen && route !== '/welcome' && route !== '/onboard') {
     location.hash = '#/welcome';
@@ -455,6 +518,9 @@ async function router() {
   } catch (err) {
     view.innerHTML = `<div class="empty-state">Couldn't load this page: ${escapeHtml(err.message)}</div>`;
   }
+  // A page that sent the owner elsewhere (e.g. Home → Welcome) stops here.
+  if (currentRoute() !== route) return;
+  addBackButton(view, route, prev, viaNav);
 
   document.getElementById('nav-links').classList.remove('open');
   // Replays the page entrance on every route change.
@@ -466,6 +532,13 @@ async function router() {
 
 window.addEventListener('hashchange', router);
 document.addEventListener('DOMContentLoaded', () => {
+  // A page opened from the top menu (or the logo) needs no Back button.
+  document.querySelector('.topnav').addEventListener('click', (e) => {
+    if (!e.target.closest('a[href^="#/"]')) return;
+    state.viaNav = true;
+    // Clicking the page already open changes nothing: forget it again.
+    setTimeout(() => { state.viaNav = false; }, 800);
+  });
   router();
   renderBusinessSelect();
   refreshApprovalsCount();
@@ -486,6 +559,7 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('nav-links').classList.toggle('open');
   });
   document.getElementById('panel-close').addEventListener('click', closeSkillPanel);
+  document.getElementById('panel-back').addEventListener('click', () => { panelGoBack().catch(() => {}); });
   // Puts the example brief in the box as a starting point. The example's
   // facts are made up, so the owner is reminded to change them.
   document.getElementById('panel-example-use').addEventListener('click', () => {
@@ -1630,7 +1704,7 @@ async function renderHistory(view) {
             ${formatTimestamp(h.timestamp)}
           </span>
         </div>
-        <div class="hi-preview">${escapeHtml((h.preview || '').slice(0, 100))}</div>
+        <div class="hi-preview">${escapeHtml(h.preview || '')}</div>
         <div class="hi-full"></div>
         <div class="hi-actions" hidden>
           <button type="button" class="request-changes-btn" data-filename="${escapeHtml(h.filename)}">Request Changes</button>
@@ -2748,6 +2822,24 @@ async function openSkillPanel(skillName, opts = {}) {
   const skills = await loadSkills();
   const skill = skills.find((s) => s.skillName === skillName);
   if (!skill) return;
+  // One tool opened from another (a Next chip): remember where we were, so
+  // Back reopens that tool with its draft. A fresh open starts a new trail.
+  const panelOpen = document.getElementById('skill-overlay').classList.contains('open');
+  if (!panelOpen) state.panelStack = [];
+  else if (activeSkill && !opts.fromBack) {
+    (state.panelStack = state.panelStack || []).push({
+      skillName: activeSkill.skillName,
+      opts: state.panelOpts || {},
+      brief: document.getElementById('panel-brief').value,
+      filename: panelDraft.filename,
+      stage: panelDraft.stage,
+    });
+  }
+  state.panelOpts = opts;
+  const backBtn = document.getElementById('panel-back');
+  const prevPanel = (state.panelStack || [])[(state.panelStack || []).length - 1];
+  backBtn.hidden = !prevPanel;
+  backBtn.innerHTML = prevPanel ? `${icon('chevron-left', 16)}<span>Back to ${escapeHtml(toLabel(prevPanel.skillName))}</span>` : '';
   activeSkill = skill;
   state.panelTaskId = opts.taskId || '';
   state.panelTaskTopic = opts.taskTopic || '';
@@ -2879,7 +2971,27 @@ function renderAppCalls(el, calls) {
   el.hidden = false;
 }
 
+// Back in the panel: reopen the tool this one was opened from, with the
+// request and the draft it had (read again from All drafts).
+async function panelGoBack() {
+  const prev = (state.panelStack || []).pop();
+  if (!prev) return;
+  await openSkillPanel(prev.skillName, { ...prev.opts, fromBack: true });
+  document.getElementById('panel-brief').value = prev.brief || '';
+  if (!prev.filename) return;
+  try {
+    const data = await fetchJson(`/history/${encodeURIComponent(prev.filename)}`);
+    if (!activeSkill || activeSkill.skillName !== prev.skillName) return;
+    document.getElementById('panel-output').hidden = false;
+    document.getElementById('panel-output-text').value = showPanelDraftText(data.content);
+    panelDraft.filename = prev.filename;
+    setPanelStage(prev.stage || 'draft');
+    renderNextSteps(prev.skillName, prev.filename);
+  } catch (err) { showToast('That draft could not be opened again. It is still in All drafts.', 'error'); }
+}
+
 function closeSkillPanel() {
+  state.panelStack = [];
   if (!document.getElementById('ref-modal').hidden) closeReferenceModal();
   const overlay = document.getElementById('skill-overlay');
   overlay.classList.remove('open');
@@ -3742,7 +3854,7 @@ async function openScheduleForm(draftFile, body, opts = {}) {
       ${modeLine}
       ${st.allowed ? form : `<p class="sched-blocked">${escapeHtml(st.reason || 'pendpost is not available for this business.')}</p>`}
     </div>`;
-  document.body.appendChild(wrap);
+  layerHost().appendChild(wrap);
 
   // Leaving after Check: the prepared post is removed from pendpost again.
   const discard = async () => {
@@ -4580,7 +4692,7 @@ function openMediaCompare(item, items, onDone) {
       <label class="media-confirm"><input type="checkbox" id="mc-ok"${item.check === 'ok' ? ' checked' : ''}> The product looks the same as my real one</label>
       <div class="studio-row"><button type="button" class="run-btn" id="mc-save">Save</button></div>
     </div>`;
-  document.body.appendChild(wrap);
+  layerHost().appendChild(wrap);
   let release = () => {};
   const close = () => { wrap.remove(); release(); };
   release = trapDialog(wrap.querySelector('.sched-box'), { onEscape: close, initialFocus: '#mc-close' });

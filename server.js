@@ -1138,7 +1138,8 @@ app.get('/history', async (req, res) => {
         rewrites: parsed.rewrites,
         sends: sends[filename] || null,
         timestamp: parsed.timestamp || Number(filenameTimestamp),
-        preview: parsed.body.slice(0, 150).trim(),
+        // Enough to fill two lines of a wide card; code fences dropped.
+        preview: parsed.body.replace(/```[a-z]*/gi, '').slice(0, 400).trim(),
         title: draftTitle(parsed.body, parsed.brief || memoryBriefs[filename]),
         brief: parsed.brief || memoryBriefs[filename] || '',
         starred: Boolean(parsed.starred),
