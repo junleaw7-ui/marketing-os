@@ -1950,11 +1950,37 @@ function onboardField(id, label, { required, placeholder, multiline } = {}) {
   return `<label class="brief-label">${escapeHtml(label)}${req}${input}</label>`;
 }
 
+// A brand profile (BRAND.md) as a card an owner can read: headings, points
+// and paragraphs, with **bold** kept. The markdown is still what gets saved.
+function brandCardHtml(md) {
+  const inline = (t) => escapeHtml(t).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+  const out = [];
+  let list = false;
+  let para = [];
+  // Lines wrapped in the file belong to one paragraph.
+  const closePara = () => { if (para.length) { out.push(`<p>${inline(para.join(' '))}</p>`); para = []; } };
+  const closeList = () => { closePara(); if (list) { out.push('</ul>'); list = false; } };
+  String(md || '').replace(/\r\n/g, '\n').split('\n').forEach((line) => {
+    const t = line.trim();
+    if (!t) { closeList(); return; }
+    let m;
+    if ((m = t.match(/^#\s+(.*)/))) { closeList(); out.push(`<h3 class="brand-card-title">${inline(m[1])}</h3>`); return; }
+    if ((m = t.match(/^#{2,}\s+(.*)/))) { closeList(); out.push(`<h4>${inline(m[1])}</h4>`); return; }
+    if ((m = t.match(/^[-*]\s+(.*)/))) { if (!list) { out.push('<ul>'); list = true; } out.push(`<li>${inline(m[1])}</li>`); return; }
+    // A wrapped line under a point continues that point.
+    if (list) { out[out.length - 1] = out[out.length - 1].replace(/<\/li>$/, ` ${inline(t)}</li>`); return; }
+    para.push(t);
+  });
+  closeList();
+  return out.join('') || '<p>Empty.</p>';
+}
+
 function renderOnboard(view) {
   view.innerHTML = `
     <div class="hero">
-      <h1>Add my business</h1>
-      <p>Tell us about your business in your own words. We'll draft a brand profile you can edit, and every skill will use it to write in your voice.</p>
+      <h1>Set up my business</h1>
+      <p>Tell us about your business in your own words. About 5 minutes. The assistant drafts a short profile of how your business sounds, you check it, and every post is then written in that voice.</p>
+      ${state.businessChosen ? '' : '<p><a href="#/welcome" class="link-btn">Back to the start</a></p>'}
     </div>
     <div class="onboard-form" id="onboard-step-answers">
       <div class="onboard-section">
@@ -2016,15 +2042,20 @@ function renderOnboard(view) {
 
     <div class="onboard-form onboard-review" id="onboard-step-review" hidden>
       <div class="onboard-section">
-        <h2>Review your brand profile</h2>
-        <p class="onboard-hint">This is a draft. Edit anything that doesn't sound like you. It's saved only when you click Create.</p>
+        <h2>Does this sound like you?</h2>
+        <p class="onboard-hint">This is how the assistant will write for your business. Read it through. If something is wrong, click <strong>Change the wording</strong>. Nothing is saved until you click the button at the bottom.</p>
         <div class="onboard-notes" id="ob-notes"></div>
-        <label class="brief-label">Brand profile (BRAND.md)
-          <textarea class="brief-input" id="ob-brand"></textarea>
-        </label>
+        <div class="brand-card" id="ob-brand-card"></div>
+        <details class="brand-edit" id="ob-brand-edit">
+          <summary>Change the wording</summary>
+          <p class="onboard-hint">Type straight into the text. Lines starting with # are headings and lines starting with - are points.</p>
+          <label class="brief-label">Brand profile text
+            <textarea class="brief-input" id="ob-brand"></textarea>
+          </label>
+        </details>
       </div>
       <div class="onboard-actions">
-        <button type="button" class="run-btn" id="ob-create">Looks good — create my profile</button>
+        <button type="button" class="run-btn" id="ob-create">Sounds like me: create my business</button>
         <button type="button" class="secondary-btn" id="ob-back">Back to my answers</button>
       </div>
     </div>
@@ -2081,6 +2112,7 @@ function renderOnboard(view) {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Could not draft your brand profile.');
       document.getElementById('ob-brand').value = data.brandMd;
+      document.getElementById('ob-brand-card').innerHTML = brandCardHtml(data.brandMd);
       document.getElementById('ob-notes').textContent = data.notes || 'No flags.';
       document.getElementById('onboard-step-answers').hidden = true;
       document.getElementById('onboard-step-review').hidden = false;
@@ -2092,6 +2124,10 @@ function renderOnboard(view) {
       draftBtn.classList.remove('pulsing');
       loading.hidden = true;
     }
+  });
+
+  document.getElementById('ob-brand').addEventListener('input', (e) => {
+    document.getElementById('ob-brand-card').innerHTML = brandCardHtml(e.target.value);
   });
 
   document.getElementById('ob-back').addEventListener('click', () => {
@@ -2437,13 +2473,18 @@ async function renderProfile(view) {
     ${businessTabs('/profile')}
     <div class="hero hero-wide">
       <h1>${escapeHtml(profile.label)} profile</h1>
-      <p>This brand profile is what every skill reads before writing for you. Edit it directly, or let AI suggest changes from posts you liked or disliked. Nothing changes until you click Save.</p>
+      <p>How your business sounds, what to say and what never to say. Change the wording yourself, or show the assistant a post you liked or disliked and it suggests changes. Nothing changes until you click Save profile.</p>
     </div>
     <div class="onboard-form profile-form">
       <div class="onboard-section onboard-review">
-        <h2 id="pf-brand-title">Brand profile (BRAND.md)</h2>
-        <p class="onboard-hint">Your previous version is kept as a backup each time you save.</p>
-        <textarea class="brief-input" id="pf-brand" aria-labelledby="pf-brand-title"></textarea>
+        <h2 id="pf-brand-title">How your business sounds</h2>
+        <p class="onboard-hint">The assistant reads this before writing anything for you. Your previous version is kept as a backup each time you save.</p>
+        <div class="brand-card" id="pf-brand-card"></div>
+        <details class="brand-edit" id="pf-brand-edit">
+          <summary>Change the wording</summary>
+          <p class="onboard-hint">Type straight into the text. Lines starting with # are headings and lines starting with - are points.</p>
+          <textarea class="brief-input" id="pf-brand" aria-labelledby="pf-brand-title"></textarea>
+        </details>
       </div>
       <div class="onboard-actions">
         <button type="button" class="run-btn" id="pf-save" disabled>Save profile</button>
@@ -2490,7 +2531,9 @@ async function renderProfile(view) {
     const dirty = editor.value.trim() !== savedText;
     saveBtn.disabled = !dirty;
     resetBtn.disabled = !dirty;
+    document.getElementById('pf-brand-card').innerHTML = brandCardHtml(editor.value);
   };
+  syncDirty();
   editor.addEventListener('input', syncDirty);
 
   resetBtn.addEventListener('click', () => {
@@ -2560,8 +2603,8 @@ async function renderProfile(view) {
     editor.value = document.getElementById('pf-suggested').value.trim();
     document.getElementById('pf-suggestion').hidden = true;
     syncDirty();
-    editor.scrollIntoView({ behavior: 'smooth' });
-    showToast('Suggestion copied into the editor. Review it, then Save.', 'success');
+    document.getElementById('pf-brand-card').scrollIntoView({ behavior: 'smooth' });
+    showToast('Suggestion put into your profile. Read it, then click Save profile.', 'success');
   });
 
   document.getElementById('pf-discard').addEventListener('click', () => {

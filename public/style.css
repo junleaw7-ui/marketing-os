@@ -2384,3 +2384,11 @@ body.no-business .hamburger { display: none; }
 .ladder-details { margin-top: 8px; }
 .ladder-details > summary { cursor: pointer; color: var(--accent); font-size: 0.85rem; width: fit-content; }
 .ladder-details[open] > summary { margin-bottom: 8px; }
+.brand-card { background: var(--background); border: 1px solid var(--border); border-radius: 12px; padding: 16px 18px; line-height: 1.55; max-height: 520px; overflow: auto; }
+.brand-card .brand-card-title { margin: 0 0 8px; font-size: 1.15rem; }
+.brand-card h4 { margin: 14px 0 4px; font-size: 0.95rem; color: var(--accent); }
+.brand-card p { margin: 0 0 6px; }
+.brand-card ul { margin: 0 0 6px; padding-left: 20px; }
+.brand-edit { margin-top: 12px; }
+.brand-edit > summary { cursor: pointer; color: var(--accent); font-weight: 600; width: fit-content; }
+.brand-edit[open] > summary { margin-bottom: 8px; }
