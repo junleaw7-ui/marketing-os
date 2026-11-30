@@ -434,6 +434,8 @@ const NAV_ROUTES = new Set(['/', '/posts', '/approvals', '/profile', '/more']);
 
 function addBackButton(view, route, prev, viaNav) {
   if (route === '/welcome') return;
+  // The page has its own Back (Results, Set up my business): no second one.
+  if (view.querySelector('.back-btn, .own-back')) return;
   let target = prev && prev !== route && PAGE_NAMES[prev] ? prev : '';
   if (NAV_ROUTES.has(route)) {
     if (viaNav || !target || (route === '/' && target === '/welcome')) return;
@@ -2090,7 +2092,7 @@ function renderOnboard(view) {
     <div class="hero">
       <h1>Set up my business</h1>
       <p>Tell us about your business in your own words. About 5 minutes. The assistant drafts a short profile of how your business sounds, you check it, and every post is then written in that voice.</p>
-      ${state.businessChosen ? '' : '<p><a href="#/welcome" class="link-btn">Back to the start</a></p>'}
+      ${state.businessChosen ? '' : '<p><a href="#/welcome" class="link-btn own-back">Back to the start</a></p>'}
     </div>
     <div class="onboard-form" id="onboard-step-answers">
       <div class="onboard-section">
@@ -4261,10 +4263,15 @@ async function renderResults(view) {
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   });
   function bindControls() {
-    // Back to Home, where Results is opened from (date changes add history
-    // entries, so the browser's back would only step through old ranges).
+    // Back to the page Results was opened from (Home or More), else Home.
+    // Not the browser's back: date changes add history entries, so that
+    // would only step through old ranges.
     const back = view.querySelector('#res-back');
-    if (back) back.addEventListener('click', () => { location.hash = '#/'; });
+    if (back) {
+      const trail = state.trail || [];
+      const from = trail.length > 1 ? trail[trail.length - 2] : '/';
+      back.addEventListener('click', () => { location.hash = `#${from}`; });
+    }
     view.querySelectorAll('#res-period .filter-tab').forEach((btn) => btn.addEventListener('click', () => {
       q.period = btn.dataset.p;
       if (q.period === 'custom') {
