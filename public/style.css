@@ -1807,6 +1807,16 @@ a { color: inherit; text-decoration: none; }
 .app-credit { margin: 0; font-size: 0.75rem; color: var(--text-secondary); }
 
 .output-apps { font-size: 0.8rem; color: var(--accent); margin-top: 10px; }
+/* Notes for the owner under a caption draft: not part of the post. */
+.output-notes {
+  display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 12px;
+  margin: 10px 0 0; padding: 10px 14px; border-radius: 12px;
+  background: var(--fill); font-size: 0.82rem; color: var(--text-secondary);
+}
+.output-notes[hidden] { display: none; }
+.output-notes dt { font-weight: 600; color: var(--text-primary); }
+.output-notes dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 520px) { .output-notes { grid-template-columns: 1fr; } .output-notes dd { margin-bottom: 6px; } }
 
 /* ---------- Approvals ---------- */
 .nav-count { display: inline-block; min-width: 18px; padding: 0 5px; margin-left: 4px; border-radius: 999px; background: var(--warning); color: var(--text-on-accent); font-size: 0.7rem; font-weight: 700; text-align: center; line-height: 18px; }
@@ -2267,6 +2277,9 @@ a { color: inherit; text-decoration: none; }
 .studio-handoff p { margin: 0; flex: 1 1 320px; min-width: 0; }
 .studio-handoff a { color: var(--accent-strong); }
 .next-chip.next-studio { border-color: var(--accent); font-weight: 600; }
+/* The post's own next step: the main way out of a panel opened from a post. */
+.next-chip.next-post { background: var(--accent-fill); color: var(--text-on-accent); font-weight: 650; margin-right: 6px; }
+.post-card.post-focus { box-shadow: 0 0 0 3px var(--accent-soft), 0 0 0 1px var(--accent); transition: box-shadow 300ms; }
 
 /* ---------- Post cards (Home): Words · Picture · When · Check ---------- */
 .post-group { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }

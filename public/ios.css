@@ -542,6 +542,19 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
   background: #ff453a url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 3.8v5' stroke='white' stroke-width='1.9' stroke-linecap='round'/%3E%3Ccircle cx='8' cy='11.8' r='1.2' fill='white'/%3E%3C/svg%3E") center / 14px no-repeat;
 }
 .toast.leaving { animation: islandOut 300ms var(--ease-out) forwards; }
+.toast-action {
+  pointer-events: auto;
+  margin-left: 4px;
+  padding: 5px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.18);
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+.toast-action:hover { background: rgba(255, 255, 255, 0.28); }
+.toast-action:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 @keyframes islandIn {
   0% { opacity: 0; transform: scale(0.42, 0.6); filter: blur(6px); }
   60% { opacity: 1; filter: blur(0); }

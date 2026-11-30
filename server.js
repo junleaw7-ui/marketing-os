@@ -533,7 +533,12 @@ function runSkill({ skillName, brief, clientName, referenceFile, taskId, referen
     // Sends this run prepared point back to this draft, so the Outbox and
     // Drafts can show one another.
     ACTIONS.linkDraft({ business: hasClient ? clientName : '', skill: skillName, since: startedAt, draft: outputFilename });
-    if (taskId) PLANS.linkDraft(hasClient ? clientName : '', taskId, outputFilename, skillName);
+    // A short reply ending in "?" is the skill asking for a missing input
+    // (e.g. "Instagram or Facebook?"), not a draft: it stays in All drafts but
+    // is not put on the post, so the post's step stays "to do".
+    const trimmed = String(output || '').replace(/Draft only[^\n]*$/i, '').trim();
+    const asking = trimmed.length < 600 && trimmed.endsWith('?');
+    if (taskId && !asking) PLANS.linkDraft(hasClient ? clientName : '', taskId, outputFilename, skillName);
 
     done(null, { output, appCalls, filename: outputFilename });
   });

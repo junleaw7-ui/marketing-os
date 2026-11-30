@@ -237,18 +237,32 @@ function formatTimestamp(isoOrMs) {
   });
 }
 
-function showToast(message, type) {
+// action: { label, onClick, ms } adds one button (e.g. Undo) and keeps the
+// toast up for `ms` instead of 3 s. Clicking it closes the toast.
+function showToast(message, type, action) {
   const container = document.getElementById('toast-container');
   const toast = document.createElement('div');
   toast.className = `toast${type ? ' ' + type : ''}`;
   if (type === 'error') toast.setAttribute('role', 'alert');
-  toast.textContent = message;
-  container.appendChild(toast);
+  const text = document.createElement('span');
+  text.textContent = message;
+  toast.appendChild(text);
   // Slides back up before it goes (iOS banner style).
-  setTimeout(() => {
+  const leave = () => {
+    if (toast.classList.contains('leaving')) return;
     toast.classList.add('leaving');
     setTimeout(() => toast.remove(), 320);
-  }, 3000);
+  };
+  if (action) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'toast-action';
+    btn.textContent = action.label;
+    btn.addEventListener('click', () => { leave(); action.onClick(); });
+    toast.appendChild(btn);
+  }
+  container.appendChild(toast);
+  setTimeout(leave, (action && action.ms) || 3000);
 }
 
 // The glass pill behind the active nav item slides to it, like an iOS
@@ -693,6 +707,8 @@ async function renderHome(view) {
 // and turns the answers into the brief. The post is added to this week's
 // posts (Posts page), then its tool opens with the brief and runs.
 const PLATFORMS_POST = ['Instagram', 'Facebook', 'TikTok', 'WhatsApp', 'LinkedIn'];
+// "An Instagram post", "A Facebook post".
+const aOrAn = (word) => (/^[aeiou]/i.test(String(word || '')) ? 'An' : 'A');
 const PLATFORMS_VIDEO = ['Instagram Reels', 'TikTok', 'Facebook Reels', 'YouTube Shorts'];
 const POST_STARTS = [
   {
@@ -706,7 +722,7 @@ const POST_STARTS = [
     ],
     skill: (v) => (v.platform === 'WhatsApp' ? 'newsletter-and-broadcast' : 'caption-writing'),
     brief: (v) => [
-      v.platform === 'WhatsApp' ? `A WhatsApp broadcast to customers promoting: ${v.what}.` : `A ${v.platform} post promoting: ${v.what}.`,
+      v.platform === 'WhatsApp' ? `A WhatsApp broadcast to customers promoting: ${v.what}.` : `${aOrAn(v.platform)} ${v.platform} post promoting: ${v.what}.`,
       v.deal && `Price or deal: ${v.deal}.`,
       v.when && `Dates: ${v.when}.`,
       v.extra && `Also: ${v.extra}`,
@@ -722,7 +738,7 @@ const POST_STARTS = [
     ],
     skill: (v) => (v.platform === 'WhatsApp' ? 'newsletter-and-broadcast' : 'caption-writing'),
     brief: (v) => [
-      v.platform === 'WhatsApp' ? `A WhatsApp broadcast to tell customers some news: ${v.what}.` : `A ${v.platform} post to tell customers some news: ${v.what}.`,
+      v.platform === 'WhatsApp' ? `A WhatsApp broadcast to tell customers some news: ${v.what}.` : `${aOrAn(v.platform)} ${v.platform} post to tell customers some news: ${v.what}.`,
       v.when && `When: ${v.when}.`,
       v.extra && `Also: ${v.extra}`,
     ],
@@ -2741,7 +2757,9 @@ async function openSkillPanel(skillName, opts = {}) {
   document.getElementById('panel-when').textContent = skill.summary || skill.whenToUse || skill.description || '';
   const exampleEl = document.getElementById('panel-example');
   document.getElementById('panel-example-text').textContent = skill.example || '';
-  exampleEl.hidden = !skill.example;
+  // Opened from a post, the request is already filled in for that post, so a
+  // generic example (often about something else) only confuses.
+  exampleEl.hidden = !skill.example || Boolean(opts.taskId);
 
   const ladderEl = document.getElementById('panel-ladder');
   if (skill.tier || skill.ladder) {
@@ -2888,7 +2906,26 @@ async function typewrite(el, text, myToken, isCurrentToken) {
 
 // The draft just written in the panel: its file, the changes the owner
 // asked for (sent with Mark ready so memory knows why), and its stage.
-const panelDraft = { filename: '', notes: [], stage: 'draft', busy: false };
+const panelDraft = { filename: '', notes: [], stage: 'draft', busy: false, split: null };
+
+// Shows a draft in the panel editor: for a caption draft only the post text,
+// with the notes for the owner listed under it (splitPostText).
+function showPanelDraftText(body) {
+  panelDraft.split = splitPostText(body);
+  const notesEl = document.getElementById('panel-output-notes');
+  const notes = panelDraft.split ? panelDraft.split.notes : [];
+  notesEl.innerHTML = notes.map((n) => `<dt>${escapeHtml(n.label)}</dt><dd>${escapeHtml(n.value)}</dd>`).join('');
+  notesEl.hidden = !notes.length;
+  document.getElementById('panel-output-text').setAttribute('aria-label', panelDraft.split ? 'Post text' : 'Draft text');
+  return panelDraft.split ? panelDraft.split.post : String(body || '');
+}
+
+// The whole draft as it now stands: the edited post text put back into the
+// draft's format when the editor shows only the post.
+function panelFullText() {
+  const value = document.getElementById('panel-output-text').value;
+  return panelDraft.split ? panelDraft.split.merge(value) : value;
+}
 
 const STAGE_LABELS = { draft: 'Draft', ready: 'Ready', waiting: 'Waiting for your OK', scheduled: 'Scheduled', sent: 'Sent', failed: 'Failed to post' };
 
@@ -2922,6 +2959,9 @@ function setPanelBusy(busy) {
 function resetPanelDraft() {
   panelDraft.filename = '';
   panelDraft.notes = [];
+  panelDraft.split = null;
+  document.getElementById('panel-output-notes').hidden = true;
+  document.getElementById('panel-output-notes').innerHTML = '';
   document.getElementById('panel-revise').hidden = true;
   document.getElementById('panel-revise-notes').value = '';
   document.getElementById('panel-revise-loading').hidden = true;
@@ -2991,7 +3031,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const outputText = document.getElementById('panel-output-text');
       renderAppCalls(document.getElementById('panel-output-apps'), data.appCalls);
       setPanelBusy(true);
-      await typewrite(outputText, data.output, myToken, isCurrentToken);
+      await typewrite(outputText, showPanelDraftText(data.output), myToken, isCurrentToken);
       if (!isCurrentToken(myToken)) return;
       setPanelBusy(false);
       renderNextSteps(activeSkill.skillName, panelDraft.filename);
@@ -3031,7 +3071,7 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   document.getElementById('panel-schedule').addEventListener('click', () => {
-    openScheduleForm(panelDraft.filename, document.getElementById('panel-output-text').value);
+    openScheduleForm(panelDraft.filename, panelFullText());
   });
 
   document.getElementById('panel-changes').addEventListener('click', () => {
@@ -3054,12 +3094,12 @@ document.addEventListener('DOMContentLoaded', () => {
       const res = await fetch(`/history/${encodeURIComponent(file)}/revise`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ notes, currentText: editor.value }),
+        body: JSON.stringify({ notes, currentText: panelFullText() }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Could not rewrite the draft.');
       if (panelDraft.filename !== file) return; // a new run replaced this draft
-      editor.value = String(data.revised || '').trim();
+      editor.value = showPanelDraftText(String(data.revised || '').trim());
       panelDraft.notes.push(notes);
       notesInput.value = '';
       document.getElementById('panel-revise').hidden = true;
@@ -3078,7 +3118,7 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   document.getElementById('panel-ready').addEventListener('click', async () => {
-    const finalText = document.getElementById('panel-output-text').value.trim();
+    const finalText = panelFullText().trim();
     if (!finalText) { showToast('The draft is empty.', 'error'); return; }
     if (!panelDraft.filename) { showToast('This draft was not saved, so it can\'t be marked ready.', 'error'); return; }
     setPanelBusy(true);
@@ -3118,17 +3158,39 @@ async function renderNextSteps(skillName, filename) {
   const skills = await loadSkills().catch(() => []);
   const next = filename ? nextSkillsFor(skillName, skills) : [];
   const studio = Boolean(filename) && STUDIO_SKILLS.has(skillName);
-  if ((!next.length && !studio) || !activeSkill || activeSkill.skillName !== skillName) { el.hidden = true; return; }
+  // Opened from a post: the first thing offered is that post's next step,
+  // back on its card. Other tools are extras for the same post.
+  // A short reply ending in "?" is the tool asking for something missing,
+  // not a draft: the post can't move on until the owner answers it.
+  const reply = panelFullText().trim();
+  const asking = reply.length < 600 && reply.endsWith('?');
+  const postId = filename && !asking ? panelTaskId() : '';
+  const postStep = !postId ? ''
+    : PICTURE_STEP_SKILLS.has(skillName) ? 'Next: pick the time'
+      : skillName === 'publishing' ? 'Next: schedule it'
+        : skillName === 'final-publish-approval' ? 'Back to this post'
+          : 'Next: add the picture';
+  if ((!next.length && !studio && !postStep) || !activeSkill || activeSkill.skillName !== skillName) { el.hidden = true; return; }
   el.innerHTML = `
-    <span class="next-label">Next, using this draft:</span>
+    ${postStep ? `<button type="button" class="next-chip next-post" id="panel-to-post">${escapeHtml(postStep)} →</button>` : ''}
+    ${studio || next.length ? `<span class="next-label">${postStep ? 'More for this post:' : 'Next, using this draft:'}</span>` : ''}
     ${studio ? '<button type="button" class="next-chip next-studio" id="panel-studio">Make this in Photos &amp; videos</button>' : ''}
     ${next.map((n) => `<button type="button" class="next-chip" data-next="${escapeHtml(n)}">${skillIcon(n, 13)} ${escapeHtml(toLabel(n))}</button>`).join('')}`;
   el.hidden = false;
+  const toPost = el.querySelector('#panel-to-post');
+  if (toPost) {
+    toPost.addEventListener('click', () => {
+      state.focusPostId = postId;
+      closeSkillPanel();
+      if (location.hash === '#/posts') window.dispatchEvent(new HashChangeEvent('hashchange'));
+      else location.hash = '#/posts';
+    });
+  }
   const studioBtn = el.querySelector('#panel-studio');
   if (studioBtn) {
     const taskId = panelTaskId();
     studioBtn.addEventListener('click', () => openStudioFrom({
-      text: document.getElementById('panel-output-text').value, skillName, draft: filename, taskId, postTopic: state.panelTaskTopic || '',
+      text: panelFullText(), skillName, draft: filename, taskId, postTopic: state.panelTaskTopic || '',
     }));
   }
   el.querySelectorAll('.next-chip').forEach((btn) => {
@@ -3140,6 +3202,8 @@ async function renderNextSteps(skillName, filename) {
 }
 
 function panelTaskId() { return state.panelTaskId || ''; }
+// Tools that fill a post's Picture step (same list as plans.js PICTURE_SKILLS).
+const PICTURE_STEP_SKILLS = new Set(['image-generation', 'thumbnail-and-cover-design', 'video-production']);
 
 /* ---------- This week (Home) ---------- */
 
@@ -3306,7 +3370,7 @@ function wirePostCards(el, plan, client, rerender) {
       schedule: async () => {
         const data = await fetchJson(`/history/${encodeURIComponent(wordsDraft)}`);
         const m = t.post.picture.media;
-        openScheduleForm(wordsDraft, data.content, { mediaId: m && m.usable ? m.id : '' });
+        openScheduleForm(wordsDraft, data.content, { mediaId: m && m.usable ? m.id : '', platform: t.platform });
       },
       campaign: () => {
         const box = card.querySelector('.post-campaign-edit');
@@ -3332,11 +3396,23 @@ function wirePostCards(el, plan, client, rerender) {
         rerender();
       } catch (err) { showToast(err.message, 'error'); }
     });
-    card.querySelector('.week-remove').addEventListener('click', async () => {
-      try {
-        await planFetch(`/plan/tasks/${encodeURIComponent(t.id)}?client=${encodeURIComponent(client)}`, 'DELETE');
-        rerender();
-      } catch (err) { showToast(err.message, 'error'); }
+    // Remove waits 8 s with an Undo, so a slip of the mouse loses nothing.
+    // The post is only deleted on the server once the Undo has gone.
+    card.querySelector('.week-remove').addEventListener('click', () => {
+      card.hidden = true;
+      let undone = false;
+      showToast('Post removed. Its drafts stay in All drafts.', '', {
+        label: 'Undo',
+        ms: 8000,
+        onClick: () => { undone = true; card.hidden = false; },
+      });
+      setTimeout(async () => {
+        if (undone) return;
+        try {
+          await planFetch(`/plan/tasks/${encodeURIComponent(t.id)}?client=${encodeURIComponent(client)}`, 'DELETE');
+          if (card.isConnected) rerender();
+        } catch (err) { card.hidden = false; showToast(err.message, 'error'); }
+      }, 8300);
     });
   });
 }
@@ -3484,6 +3560,16 @@ async function renderHomeWeek(el) {
   });
 
   wirePostCards(el, plan, client, rerender);
+  // Came back from a tool panel's "Next" button: bring that post into view.
+  if (state.focusPostId) {
+    const card = el.querySelector(`.post-card[data-task="${CSS.escape(state.focusPostId)}"]`);
+    state.focusPostId = '';
+    if (card) {
+      card.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      card.classList.add('post-focus');
+      setTimeout(() => card.classList.remove('post-focus'), 2400);
+    }
+  }
 }
 // Refresh whatever page is behind the panel that shows drafts.
 function onDraftWritten() {
@@ -3532,6 +3618,60 @@ function postableText(body) {
   return { text: lines.filter((l) => !/draft only/i.test(l) && !/^\s*Note:/i.test(l)).join('\n').trim(), alt: '' };
 }
 
+// Splits a draft that has a "Caption:" section into the post itself (caption,
+// a blank line, hashtags) and the notes for the owner (platform, language,
+// alternative first line, what to check). merge(edited) puts edited post text
+// back into the full draft in the same format, so Mark ready, Rewrite,
+// Schedule and memory still get the whole draft. Unchanged text gives back
+// the original draft exactly, so no false "edit" reaches memory.
+// Returns null for drafts without a Caption section (they show as before).
+const DRAFT_LABEL = /^\s*\**\s*(Platform|Language|Caption|Hashtags|Alternative first line|Check before posting|Note|Facts kept|Original)\s*\**\s*:/i;
+function splitPostText(body) {
+  const full = String(body || '').replace(/\r\n/g, '\n');
+  const lines = full.split('\n');
+  const section = (name) => {
+    const re = new RegExp(`^\\s*\\**\\s*${name}\\s*\\**\\s*:`, 'i');
+    const start = lines.findIndex((l) => re.test(l));
+    if (start < 0) return null;
+    let end = start + 1;
+    while (end < lines.length && !DRAFT_LABEL.test(lines[end])) end += 1;
+    const label = lines[start].match(/^[^:]*:\s*/)[0];
+    const value = [lines[start].slice(label.length), ...lines.slice(start + 1, end)].join('\n').trim();
+    return { start, end, label, value };
+  };
+  const cap = section('Caption');
+  if (!cap || !cap.value) return null;
+  const tags = section('Hashtags');
+  const hasTags = Boolean(tags && tags.value && !/^(none|n\/a|-)$/i.test(tags.value));
+  const post = hasTags ? `${cap.value}\n\n${tags.value}` : cap.value;
+  const notes = [];
+  lines.forEach((l, i) => {
+    const m = l.match(DRAFT_LABEL);
+    if (!m || /^(caption|hashtags|note)$/i.test(m[1])) return;
+    const s = section(m[1]);
+    if (s && s.start === i && s.value) notes.push({ label: m[1], value: s.value });
+  });
+  const merge = (edited) => {
+    const text = String(edited || '').replace(/\r\n/g, '\n').trim();
+    if (text === post) return full;
+    // A last paragraph made only of #tags is the Hashtags section.
+    const paras = text.split(/\n\s*\n/);
+    const last = paras[paras.length - 1] || '';
+    const isTags = Boolean(tags) && paras.length > 1 && /^(\s*#[^\s#]+)+\s*$/.test(last);
+    const newCaption = isTags ? paras.slice(0, -1).join('\n\n').trim() : text;
+    const newTags = isTags ? last.trim() : (tags ? 'none' : '');
+    const out = lines.slice();
+    // Replace the later section first so the earlier one's line numbers hold.
+    const parts = [{ s: cap, v: newCaption }];
+    if (tags) parts.push({ s: tags, v: newTags });
+    parts.sort((a, b) => b.s.start - a.s.start).forEach(({ s, v }) => {
+      out.splice(s.start, s.end - s.start, ...`${s.label}${v}`.split('\n'));
+    });
+    return out.join('\n');
+  };
+  return { post, notes, merge };
+}
+
 function readFileBase64(file) {
   return new Promise((resolve, reject) => {
     const r = new FileReader();
@@ -3554,6 +3694,11 @@ async function openScheduleForm(draftFile, body, opts = {}) {
   const tomorrow9 = new Date();
   tomorrow9.setDate(tomorrow9.getDate() + 1);
   tomorrow9.setHours(9, 0, 0, 0);
+  // Tick the platform(s) the post was written for: the post card's platform,
+  // else the draft's own "Platform:" line. Neither named: Facebook, as before.
+  const platformLine = opts.platform || ((String(body || '').match(/^\s*\**\s*Platform\s*\**\s*:\s*(.+)$/im) || [])[1] || '');
+  let pf = { facebook: /facebook|\bfb\b/i.test(platformLine), instagram: /instagram|\big\b/i.test(platformLine) };
+  if (!pf.facebook && !pf.instagram) pf = { facebook: true, instagram: false };
   const modeLine = st.enabled
     ? `<p class="pp-mode pp-${escapeHtml(st.mode)}">pendpost: ${st.mode === 'mock' ? 'MOCK, simulated: nothing goes live' : 'LIVE: this posts for real'}</p>`
     : '';
@@ -3565,8 +3710,8 @@ async function openScheduleForm(draftFile, body, opts = {}) {
         <div class="sched-row">
           <div class="brief-label">Where
             <div class="sched-checks">
-              <label><input type="checkbox" class="sched-pf" value="facebook" checked> Facebook</label>
-              <label><input type="checkbox" class="sched-pf" value="instagram"> Instagram</label>
+              <label><input type="checkbox" class="sched-pf" value="facebook"${pf.facebook ? ' checked' : ''}> Facebook</label>
+              <label><input type="checkbox" class="sched-pf" value="instagram"${pf.instagram ? ' checked' : ''}> Instagram</label>
             </div>
           </div>
           <label class="brief-label" for="sched-when">When (${escapeHtml(tz)})
