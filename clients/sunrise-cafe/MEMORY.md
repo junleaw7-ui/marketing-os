@@ -113,3 +113,29 @@ Run via dashboard. Status: success.
 Brief: Schedule this on Telegram this Friday at 10am: "Kopi-O workshop at Sunrise Cafe, Sat 12 Dec, 10am to 12pm. RM35 per person, includes 2 drinks and kaya toast. WhatsApp us to book a seat."
 Output: memory/obsidian-vault/output/sunrise-cafe__publishing-1795776230539.md
 Apps used: pendpost (scheduler): plan_list; Sample data (demo): list_tables; Sample data (demo): read_table; pendpost (scheduler): plan_get; pendpost (scheduler): platform_validate; pendpost (scheduler): propose_schedule_post (failed); pendpost (scheduler): plan_update_post; pendpost (scheduler): propose_schedule_post (failed); pendpost (scheduler): plan_update_post; pendpost (scheduler): propose_schedule_post (failed); pendpost (scheduler): plan_update_post; pendpost (scheduler): propose_schedule_post
+
+## 2026-11-30 07:16 — content-strategy-and-bets
+Run via dashboard. Status: success.
+Brief: Plan this week only: Mon 30 Nov – Sun 6 Dec 2026. Time available: about 3 hours this week. Give a single week ("Week 1 (Mon 30 Nov – Sun 6 Dec 2026)") in the week-by-week plan. My latest Performance Mining draft is attached: build on what …
+Output: memory/obsidian-vault/output/sunrise-cafe__content-strategy-and-bets-1796022962094.md
+Apps used: Sample data (demo): list_tables; Sample data (demo): read_table
+
+## 2026-11-30 07:17 — content-strategy-and-bets
+Run via dashboard. Status: success.
+Brief: Plan this week only: Mon 30 Nov – Sun 6 Dec 2026. Time available: about 3 hours this week. Give a single week ("Week 1 (Mon 30 Nov – Sun 6 Dec 2026)") in the week-by-week plan. My latest Performance Mining draft is attached: build on what …
+Output: memory/obsidian-vault/output/sunrise-cafe__content-strategy-and-bets-1796023044905.md
+
+## 2026-11-30 14:07 — caption-writing
+Run via dashboard. Status: success.
+Brief: A Instagram post promoting: Christmas brunch set for 2 (pancakes, eggs, 2 coffees). Price or deal: RM 49. Dates: 13 to 25 December. Also: Book by WhatsApp. Dine-in only.
+Output: memory/obsidian-vault/output/sunrise-cafe__caption-writing-1796047676816.md
+
+## 2026-11-30 14:29 — caption-writing
+Run via dashboard. Status: success.
+Brief: Instagram or Facebook — start-of-December treat-yourself moment tied to the food close-up. Our kaya toast set is RM 9.90 on weekdays.
+Output: memory/obsidian-vault/output/sunrise-cafe__caption-writing-1796048973056.md
+
+## 2026-11-30 14:42 — caption-writing
+Run via dashboard. Status: success.
+Brief: Instagram post — start-of-December treat-yourself moment tied to the food close-up. Our kaya toast set is RM 9.90 on weekdays.
+Output: memory/obsidian-vault/output/sunrise-cafe__caption-writing-1796049724435.md

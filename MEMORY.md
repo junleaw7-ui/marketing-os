@@ -321,3 +321,64 @@ Owner updated BRAND.md via Edit my profile. Previous version kept as BRAND.previ
 Run via dashboard. Status: success.
 Brief: Write a post about our December workshop and schedule it for Friday 10am on Telegram.
 Output: memory/obsidian-vault/output/publishing-1795774978728.md
+
+## 2026-11-30 08:24 — content-strategy-and-bets
+Run via dashboard. Status: success.
+Brief: Plan this week only: Mon 30 Nov – Sun 6 Dec 2026. Time available: about 1 hour this week. Give a single week ("Week 1 (Mon 30 Nov – Sun 6 Dec 2026)") in the week-by-week plan. My latest Performance Mining draft is attached: build on what i…
+Output: memory/obsidian-vault/output/content-strategy-and-bets-1796027053604.md
+
+## 2026-11-30 12:58 — caption-writing
+Run via dashboard. Status: success.
+Brief: A Facebook post promoting: BTS oreo. Price or deal: RM20. Dates: start selling on 1 Dec. Also: order by website, first come first serve
+Output: memory/obsidian-vault/output/caption-writing-1796043505745.md
+Apps used: Meta (Facebook and Instagram): page_posts (failed)
+
+## 2026-11-30 13:01 — carousel-production
+Run via dashboard. Status: success.
+Brief: Build on my Caption Writing draft (attached).
+Output: memory/obsidian-vault/output/carousel-production-1796043714528.md
+
+## 2026-11-30 13:04 — carousel-production
+Run via dashboard. Status: success.
+Brief: Build on my Caption Writing draft (attached).
+Output: memory/obsidian-vault/output/carousel-production-1796043878909.md
+
+## 2026-11-30 13:05 — final-publish-approval
+Run via dashboard. Status: success.
+Brief: Build on my Carousel Production draft (attached).
+Output: memory/obsidian-vault/output/final-publish-approval-1796043947252.md
+Apps used: Meta (Facebook and Instagram): page_posts (failed)
+
+## 2026-11-30 13:31 — post (posted)
+Owner ticked as posted on Facebook: BTS oreo.
+Output: memory/obsidian-vault/output/caption-writing-1796043505745.md
+
+## 2026-11-30 13:31 — post (posted)
+Owner ticked as posted on Facebook: BTS oreo.
+Output: memory/obsidian-vault/output/caption-writing-1796043505745.md
+
+## 2026-11-30 13:50 — post (posted)
+Owner ticked as posted on Facebook: BTS oreo.
+Output: memory/obsidian-vault/output/caption-writing-1796043505745.md
+
+## 2026-11-30 13:50 — post (posted)
+Owner ticked as posted on Facebook: BTS oreo.
+Output: memory/obsidian-vault/output/caption-writing-1796043505745.md
+
+## 2026-11-30 13:52 — image-generation
+Run via dashboard. Status: success.
+Brief: Picture for this post: Facebook — BTS oreo
+Output: memory/obsidian-vault/output/image-generation-1796046727146.md
+Apps used: Canva: list-brand-kits
+
+## 2026-11-30 13:54 — thumbnail-and-cover-design
+Run via dashboard. Status: success.
+Brief: Build on my Image Generation draft (attached).
+Output: memory/obsidian-vault/output/thumbnail-and-cover-design-1796046849237.md
+Apps used: Canva: list-brand-kits
+
+## 2026-11-30 14:01 — publishing
+Run via dashboard. Status: success.
+Brief: When should I post this? Facebook — BTS oreo
+Output: memory/obsidian-vault/output/publishing-1796047292851.md
+Apps used: Meta (Facebook and Instagram): page_posts (failed); Meta (Facebook and Instagram): page_insights (failed)
