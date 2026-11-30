@@ -38,20 +38,26 @@ yes / assisted / no, time, hesitations, errors, and quotes.
 1. **Set up your business.** "Add your own business to the tool. When it
    shows you the brand profile it wrote, change anything that doesn't
    sound like you, then approve it."
+   - Start from a fresh browser so they see the Welcome screen. Note
+     whether they find Change the wording when something is wrong.
 2. **Plan your week.** "You have about 3 hours for marketing next week.
    Get the tool to plan it."
-   - Note whether they find "Plan my week" on Home without help.
+   - Note whether they find "Plan my week" (Home, or the Posts page)
+     without help.
 3. **Get a draft.** "Get the tool to write a post you might really use
    this month for your business."
-   - Whatever skill they choose is fine. Note which one and how they
-     found it: a task in the week plan, a goal on Create, the search bar,
-     the Map, or the Chart.
+   - Whatever they choose is fine. Note how they started it: a start on
+     Home (offer, news, video), a post card on Posts, All tools, or the
+     search bar. Note whether they follow the post card on to Picture,
+     When and Check.
 4. **Ask for a change.** "You want that draft to be shorter (or any change
    you like). Ask the tool to change it, then mark it ready."
-   - Note whether they do it in the open draft or go to Drafts.
+   - Note whether they do it in the open draft, from the post card, or
+     in All drafts.
 5. **Find a skill.** "Find the part of the tool that writes a WhatsApp
    broadcast to your customers."
-   - Any route is fine; note which one (goal, search, Map, Chart).
+   - Any route is fine; note which one (a start on Home, More → All
+     tools, search, How it works).
 6. **Adjust your voice.** "You feel the tool sounds a bit too formal for
    you. Change that for future drafts."
 

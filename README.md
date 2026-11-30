@@ -23,7 +23,7 @@ persistent Obsidian memory layer, and a non-technical web dashboard.
   `clients/<business>/` is created. A business menu in the nav switches
   which profile skills and Drafts use, and businesses never share
   memory or brand voice
-- **My business → Brand profile**: the owner edits their `BRAND.md` directly, or pastes a
+- **My business → Brand profile**: the owner reads their `BRAND.md` as a card and changes the wording directly (Change the wording), or pastes a
   post they liked/disliked (or a note like "less formal") and the
   `brand-voice-and-taste` skill suggests an updated profile to review.
   Nothing is saved until the owner clicks Save; the replaced version is
@@ -88,19 +88,35 @@ persistent Obsidian memory layer, and a non-technical web dashboard.
   synthetic logs of 15, 50, and 150 entries; it calls no model. Keyword
   matching misses facts that a brief only paraphrases (e.g. "masterclass"
   for "workshop")
-- A dashboard with five pages, so a non-technical founder never touches a
-  terminal:
-  - **Home**: this week's plan (or next week's, from Saturday). "Plan my
-    week" runs Content Strategy & Bets for one week with the hours the
-    owner has, attaching the latest Performance Mining draft if there is
-    one; the planned items become tasks, each opening the skill that
-    drafts it and following that draft's stage (`plans.js`). Then what
-    needs the owner (drafts not ready, Outbox items), a "Where to start"
-    guide, and usage analytics from real drafts only.
-  - **Results** (from Home): analysis for any date range (this or last
-    month or quarter, or custom), compared with the previous period or a
-    range the owner picks. Total Ads Spend and Total Sales (Meta tracked on
-    the website plus Shopee or walk-in sales the owner enters); Total Leads,
+- A dashboard built around one post at a time, so a non-technical owner
+  never touches a terminal. Nav: Home · Posts · Outbox · My business ·
+  More. A language switch changes the dashboard's own words between
+  English, Bahasa Melayu and 中文 (`public/i18n.js`, a fixed phrase list;
+  drafts, profiles and briefs are never translated):
+  - **Welcome**: shown until a business is picked in that browser. Set up
+    my business, or open a demo (Sunrise Cafe, Bloom Retail, Pixel & Co.).
+  - **Home**: "What do you want to post?" Four starts (offer, news, short
+    video, plan my week), each asking a few labelled questions that build
+    the brief. The post is added to this week's Posts and its skill opens
+    and runs, with plain-words progress, a timeout message and Try again.
+    Then counts of posts in progress, drafts not ready and Outbox items,
+    and the ads summary.
+  - **Posts**: this week's posts as cards, Words → Picture → When → Check,
+    grouped by campaign (`plans.js`). "Plan my week" runs Content Strategy
+    & Bets for one week with the hours the owner has, the latest
+    Performance Mining draft, this month's ad results and what was posted
+    last week. Ticking a post as posted adds a MEMORY.md line.
+  - **More**: All tools (nine goals from a fixed table, each with the 2-4
+    skills that do it), Photos & videos, Ad results, All drafts, and
+    **How it works** (the four pipeline stages, the three maturity tiers,
+    the **Map** and the **Chart**). Each post card and skill panel shows
+    its skill name and tier; the maturity ladder is under "How this tool
+    works".
+  - **Results** (More → Ad results, or from Home): analysis for any date
+    range (this or last month or quarter, or custom), compared with the
+    previous period or a range the owner picks, ending with "Plan my week
+    from these results". Total Ads Spend and Total Sales (Meta tracked on
+    the website); Total Leads,
     Total Cost, Cost per Lead and CTR; every campaign with its campaign ID
     (CSV download); and recommendations: which campaigns work and which
     need attention, judged against the business's own other campaigns with
@@ -109,16 +125,15 @@ persistent Obsidian memory layer, and a non-technical web dashboard.
     only through `connectors/meta-gateway/ads-fetch.js`. Demo businesses
     use a clearly marked sample ad account. The old usage dashboards
     ("Command Centers") are under My business → Settings.
-  - **Create**: nine goals ("Promote an offer", "Tell customers some
-    news", ...) from a fixed table, each with the 2-4 skills that do it;
-    a "Where to start" guide walking the four pipeline stages in order;
-    and the **Map** (skills by stage) and **Chart** (skills by maturity
-    tier) as other views of all 23 skills.
-  - **Drafts**: every draft with its stage (Draft → Ready → Waiting for
-    your OK → Sent). In the skill panel or here, the owner edits the
+  - **All drafts**: every draft with its stage (Draft → Ready → Waiting
+    for your OK → Sent). In the skill panel or here, the owner edits the
     text, asks for changes, and clicks **Mark ready**; changed drafts go
     into `MEMORY.md` as a correction. Under each new draft, next-step
     chips (from `buildsOn`) open the next skill with the draft attached.
+    **Edits per draft**: Mark ready records the words changed against the
+    first draft (word-level edit distance, `edits.js`, `npm run
+    test:edits`) and Ask for changes counts rewrites; the page shows the
+    average share changed and each ready draft's own.
   - **Outbox**: sends waiting for the owner's OK (above), and scheduled
     posts. **Schedule…** on a Ready draft lets the owner pick the text,
     Facebook/Instagram, time and photo; the server (no model) creates the

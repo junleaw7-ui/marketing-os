@@ -6,36 +6,88 @@ dashboard day-to-day. No technical knowledge needed.
 ## What this is
 
 This dashboard is a marketing assistant. Instead of writing every social
-post, email, or report from scratch, you say what you need in a sentence
-or two and get back a draft in under a minute or two. It never posts,
-sends, or publishes anything on its own. Everything it writes is a
-**draft** for you to check first.
+post, email, or report from scratch, you pick what you want to post,
+answer a few questions, and get back a draft in a minute or two. It
+never posts, sends, or publishes anything on its own. Everything it
+writes is a **draft** for you to check first.
 
 The menu at the top has five pages:
 
-- **Home**: your plan for the week, and anything waiting for you
-- **Create**: start something new, from a goal or from the full list
-- **Drafts**: everything the assistant has written for you
+- **Home**: start a new post, and see what's waiting for you
+- **Posts**: this week's posts, each going Words → Picture → When → Check
 - **Outbox**: anything waiting for your OK before it's sent
 - **My business**: your brand profile, connected apps, and settings
+- **More**: all 23 tools, Photos & videos, ad results, all drafts, and
+  How it works
 
-## Setting up your business (first time only)
+**Language:** the menu next to the business name switches the
+dashboard's buttons and help text between English, Bahasa Melayu and
+中文. Your drafts stay in the language your brand profile asks for.
 
-Pick **+ Add my business** from the business menu at the top of the
-page. Answer the questions about what you sell, who your customers are,
-where you post, and how you want to sound. Only the starred ones are
-required, but pasting a post you liked (and saying why) makes a big
-difference. Click **Draft my brand profile**, read what comes back, edit
-anything that doesn't sound like you, and click **Create**. You land on
-Home, ready to plan your week. You can switch businesses any time from
-the same menu.
+## The first time you open it
 
-## Home
+You see the **Welcome** screen. Click **Set up my business** to add your
+own, or open a demo business (Sunrise Cafe, Bloom Retail or Pixel & Co.)
+to look around first. Demo businesses use made-up details and practice
+mode, so nothing real is posted.
 
-Home shows how many drafts you haven't marked ready yet and how many
-things are waiting in the Outbox, then the start guide and your ad
-results. (The weekly planner and its post cards were taken off Home on
-29 Nov 2026; plans you already made are still in Drafts.)
+## Setting up your business
+
+Answer the questions about what you sell, who your customers are, where
+you post, and how you want to sound. Only the starred ones are required,
+but pasting a post you liked (and saying why) makes a big difference.
+Click **Draft my brand profile**. Your profile comes back as a card you
+can read. If something is wrong, click **Change the wording** and type
+straight into it. When it sounds right, click **Sounds like me: create my
+business**. You land on Home. You can switch businesses any time from
+the menu at the top.
+
+## Home: make a post
+
+Home asks **What do you want to post?** Pick one:
+
+- **Promote an offer or product**
+- **Share some news**
+- **Make a short video**
+- **Plan my week** (opens Posts with the planner)
+
+Answer the few questions (only the starred ones are needed) and click
+**Write my draft**. Only what you type goes into the post: the assistant
+never makes up prices, dates or results. The post is added to this
+week's **Posts**, and its tool opens and starts writing. You see what
+it's doing and how long it has taken. If it fails or takes too long,
+the reason shows with a **Try again** button, and your answers are kept.
+
+Below that, Home shows how many posts are still in progress this week,
+how many drafts you haven't marked ready yet, how many things are
+waiting in the Outbox, and your ad results.
+
+## Posts
+
+Every post this week is a card with four steps:
+
+1. **Words**: the caption or message. Read it, change anything, then
+   **Mark ready**.
+2. **Picture**: plan one, make one in Photos & videos from your real
+   product photo, or use your own photo.
+3. **When**: schedule it (Facebook and Instagram, if pendpost is on), or
+   copy it and post it yourself, then tick the box.
+4. **Check**: the brand check runs by itself. **Deeper check** is
+   optional.
+
+The small grey name on each card is the tool that does that step.
+**Plan my week** makes a short list of posts for the hours you have. It
+reads this month's ad results and what you posted last week. Ticking a
+post as posted is remembered, so later drafts know what already went out.
+
+## How it works (More → How it works)
+
+The 23 tools are grouped into four stages that run in order
+(Foundation, Capture, Generate, Orchestrate), and each says how much of
+the job the AI does (Human-led, Human-assisted, Fully autonomous). This
+page shows both, with the **Map** (by stage) and the **Chart** (by who
+does the work). In a tool's box, **How this tool works** shows its
+maturity ladder.
 
 ## Your ad results
 
@@ -71,35 +123,16 @@ sales) and tells you which campaign type to pick in Meta and the one
 number to judge it by. A yellow **SAMPLE** badge means the numbers are
 from a made-up ad account for trying the page out, not yours.
 
-## Where to start
+## All tools (More → All tools)
 
-Home and Create both show a **Where to start** guide. It walks through
-the four stages the skills are grouped in, in order:
-
-1. **Know how you sound** (Foundation): your brand profile, written
-   when you set up.
-2. **Plan before you post** (Capture): Content Strategy & Bets, and
-   Performance Mining once you have numbers.
-3. **Write the posts** (Generate): start with Caption Writing and
-   Newsletter & Broadcast.
-4. **Check, then send** (Orchestrate): Final Publish Approval gives a
-   finished post one last check.
-
-Each step gets a tick once you've made a draft from that stage, and the
-next step is highlighted.
-
-## Making something new (Create)
-
-Create starts with what you want to do, for example **Promote an offer
-or product**, **Tell customers some news** or **Make a short video**.
-Each goal lists the two to four skills that do it, with the best one to
-start with marked **Start here**. Click a skill to open it.
-
-You can also type in the search bar at the top of any page to find a
-skill by name, or see all 23 skills on the **Map** (grouped by stage) or
-the **Chart** (grouped by how much of the work the AI does: Human-led,
-Human-assisted, or Fully autonomous). Every output is still a draft for
-you to check, whatever the tier.
+For anything beyond the four starts on Home (an ad, a newsletter, a
+carousel, a partner pitch, a competitor check...), **All tools** lists
+every tool grouped by what you want to do, for example **Promote an
+offer or product** or **Get more enquiries**. The best one to start
+with is marked **Start here**. Click a tool to open it and type what you
+need in the box. You can also search for a tool by name at the top of
+any page. Every output is still a draft for you to check, whatever the
+tool.
 
 Before you click Run, it helps to have:
 
@@ -112,7 +145,7 @@ Before you click Run, it helps to have:
 Each skill has an **Example**. **Use this example** puts it in the box,
 but change its details to your own before running.
 
-## Product photos and videos (Create → Photos & videos)
+## Product photos and videos (More → Photos & videos)
 
 1. **Upload a photo** of your real product (JPG, PNG or WebP, up to
    7 MB). Good light, the whole product in view, nothing covering the
@@ -130,7 +163,7 @@ but change its details to your own before running.
    few minutes; you can leave the page.
 
 **From an Image Generation or Video Production draft:** click **Make this
-in Photos & videos** under the draft (in the skill box or in Drafts). The
+in Photos & videos** under the draft (in the skill box or in All drafts). The
 page opens with the draft's setting, size and camera move already filled
 in. Pick your real photo, check the settings and the price, and click
 Make. The skill only writes the plan; nothing is made until you click.
@@ -170,10 +203,10 @@ prior draft** under the brief box and pick one. Tick **Show other
 skills' drafts** to pick one from a different skill. Starred drafts are
 listed first.
 
-## Drafts
+## All drafts (More → All drafts)
 
-Every draft for the business picked in the menu is on the **Drafts**
-page, newest first, with its stage:
+Every draft for the business picked in the menu is on **All drafts**,
+newest first, with its stage:
 
 - **Draft**: written, not finished yet
 - **Ready**: you marked it ready
@@ -187,11 +220,17 @@ Filter by stage or by pipeline stage, click a draft to read it, and use
 **Copy** and **Download .txt** are on every draft. Click ☆ to star a
 draft and pin it to the top. Nothing is ever deleted automatically.
 
+The top of the page shows how much you changed your drafts before
+marking them ready (on average, and how many you used as written), and
+each ready draft shows its own share and how many times you asked for
+changes. The lower the number, the closer the first draft was to what
+you wanted.
+
 ## Scheduling a post (Facebook and Instagram)
 
 If pendpost is switched on for your business (My business → Connected
 apps), a **Schedule…** button appears on drafts you've marked ready, both
-in the skill box and in Drafts.
+in the skill box and in All drafts, and on the post card.
 
 1. Check the **text to post**. It's taken from the draft's caption and
    hashtags; change anything you like, or tick the alternative first
@@ -207,7 +246,7 @@ in the skill box and in Drafts.
 
 Your scheduled posts are listed in the Outbox under **Scheduled**, where
 you can **Change time** or **Cancel post** until they go out. Each time you
-open the Outbox, Drafts or Home, the dashboard asks pendpost what happened,
+open the Outbox, Posts or All drafts, the dashboard asks pendpost what happened,
 and the post moves to **Published** or **Failed** (with the reason, and a
 **Try again at a new time** button).
 
