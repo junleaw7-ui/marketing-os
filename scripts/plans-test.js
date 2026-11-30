@@ -92,4 +92,17 @@ test('postsByDraft finds the post for every draft it holds', () => {
   assert.deepStrictEqual(createPlans({ root: fs.mkdtempSync(path.join(os.tmpdir(), 'plans-test-')), clientsDir: '/nope' }).postsByDraft('other'), {}, 'businesses never see each other\'s posts');
 });
 
+test('previous finds the week before the one being planned', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'plans-test-'));
+  fs.mkdirSync(path.join(root, 'memory'));
+  fs.writeFileSync(path.join(root, 'memory', 'weekly-plans.json'), JSON.stringify({
+    '2026-11-23': { week: '2026-11-23', tasks: [{ id: 'aaaaaaaaaaaa', topic: 'Kaya set', platform: 'Instagram', done: true }] },
+  }));
+  const plans = createPlans({ root, clientsDir: '/nope' });
+  const last = plans.previous('', new Date(2026, 10, 30, 10)); // Monday 30 Nov
+  assert.strictEqual(last.label, 'Mon 23 Nov – Sun 29 Nov 2026');
+  assert.strictEqual(last.plan.tasks[0].topic, 'Kaya set');
+  assert.strictEqual(plans.previous('', new Date(2026, 11, 10, 10)), null, 'no plan the week before');
+});
+
 console.log(`\n${passed} passed`);

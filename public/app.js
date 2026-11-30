@@ -1539,6 +1539,24 @@ function dcAreaChart(values) {
 
 /* ---------- History ---------- */
 
+// Edits per draft, over the drafts marked ready: how close the first draft
+// was to what the owner would post. Words changed include AI rewrites the
+// owner asked for; the number of rewrites is shown too.
+function editSummaryHtml(history) {
+  const done = history.filter((h) => h.editShare != null);
+  if (!done.length) return '';
+  const avg = Math.round(done.reduce((n, h) => n + h.editShare, 0) / done.length);
+  const asIs = done.filter((h) => h.editShare === 0).length;
+  return `<p class="edit-summary"><strong>${done.length}</strong> draft${done.length === 1 ? '' : 's'} marked ready. On average you changed <strong>${avg}%</strong> of the words first, and <strong>${asIs}</strong> ${asIs === 1 ? 'was' : 'were'} used as written.</p>`;
+}
+
+function editNoteHtml(h) {
+  if (h.editShare == null) return '';
+  const what = h.editShare === 0 ? 'Used as written' : `You changed ${h.editShare}%`;
+  const rewrites = h.rewrites ? ` · ${h.rewrites} rewrite${h.rewrites === 1 ? '' : 's'}` : '';
+  return `<span class="hi-edits" title="How much you changed before marking it ready">${what}${rewrites}</span>`;
+}
+
 async function renderHistory(view) {
   view.innerHTML = `<div class="empty-state">Loading history...</div>`;
   const [historyAll, skills, sched] = await Promise.all([
@@ -1553,8 +1571,9 @@ async function renderHistory(view) {
 
   view.innerHTML = `
     <div class="hero">
-      <h1>Drafts</h1>
+      <h1>All drafts</h1>
       <p>Every draft written for ${escapeHtml(clientLabel(state.activeClient))}, most recent first. Mark a draft ready once it's how you'd post it.</p>
+      ${editSummaryHtml(historyAll)}
     </div>
     <div class="history-controls">
       <div class="filter-tabs" id="history-stage-tabs">
@@ -1587,6 +1606,7 @@ async function renderHistory(view) {
             <button type="button" class="star-btn${h.starred ? ' on' : ''}" data-star="${escapeHtml(h.filename)}" aria-pressed="${h.starred ? 'true' : 'false'}" title="${h.starred ? 'Unpin from top' : 'Star to pin to the top'}">${h.starred ? '★' : '☆'}</button>
             <span class="hi-skill">${escapeHtml(toLabel(h.skillName))}</span>
             ${stageChip(h.stage || 'draft')}
+            ${editNoteHtml(h)}
           </span>
           <span class="hi-tools">
             <button type="button" class="download-btn hi-copy-btn" data-copy="${escapeHtml(h.filename)}">Copy</button>
@@ -3938,7 +3958,11 @@ async function renderResults(view) {
         <li><b>No results</b>: RM ${r.rules.noResultSpend} spent with nothing to show. <b>Too early to judge</b>: fewer than ${r.rules.minResults} results.</li>
         <li><b>Tiring</b>: the average person has seen it more than ${r.rules.tiringFrequency} times. <b>Few clicks</b>: CTR below ${Math.round(r.rules.lowCtr * 100)}% of your account's CTR, after ${NUM(r.rules.minImpressions)} views.</li>
       </ul>
-    </details>`;
+    </details>
+    <div class="res-next">
+      <p><strong>Next:</strong> plan this week's posts with these results. Plan my week reads this month's ad results and what you posted last week, then suggests a short list of posts.</p>
+      <a class="run-btn" href="#/posts?plan=1">Plan my week from these results</a>
+    </div>`;
 
   view.innerHTML = `${controls(sourceBadge(r.source))}
     ${rangeLine}

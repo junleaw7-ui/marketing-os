@@ -217,7 +217,16 @@ function createPlans({ root, clientsDir }) {
     return out;
   }
 
-  return { current, savePlan, addTask, updateTask, removeTask, linkDraft, postsByDraft };
+  // The week before the one being planned, so a new plan can build on what
+  // went out (and what didn't). Null when there was no plan that week.
+  function previous(business, now = new Date()) {
+    const start = planningWeekStart(now);
+    start.setDate(start.getDate() - 7);
+    const plan = readAll(business)[isoDate(start)];
+    return plan && plan.tasks && plan.tasks.length ? { label: weekLabel(start), plan } : null;
+  }
+
+  return { current, previous, savePlan, addTask, updateTask, removeTask, linkDraft, postsByDraft };
 }
 
 module.exports = { createPlans, parsePlanTasks, weekStart, planningWeekStart, weekLabel, isoDate, slotFor, PICTURE_SKILLS };

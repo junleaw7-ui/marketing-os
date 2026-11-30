@@ -188,6 +188,8 @@
     ['Map of all skills', 'Peta semua alat', '所有工具地图'],
     ['Chart by who does the work', 'Carta ikut siapa yang buat kerja', '按执行者分类的图表'],
 
+    ['Plan my week from these results', 'Rancang minggu saya dengan keputusan ini', '用这些成效规划我的一周'],
+    ['Used as written', 'Digunakan seperti ditulis', '按原文使用'],
     // Setup and profile
     ['Tell us about your business in your own words. About 5 minutes. The assistant drafts a short profile of how your business sounds, you check it, and every post is then written in that voice.',
       'Ceritakan tentang perniagaan anda dengan kata-kata sendiri. Kira-kira 5 minit. Pembantu akan mendraf profil ringkas tentang gaya perniagaan anda, anda semak, dan setiap siaran akan ditulis dalam gaya itu.',

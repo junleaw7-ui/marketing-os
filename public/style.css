@@ -2395,3 +2395,10 @@ body.no-business .hamburger { display: none; }
 .business-switch.lang-switch { flex: 0 0 auto; }
 .business-switch.lang-switch select { width: auto; }
 @media (max-width: 720px) { .business-switch.lang-switch { flex: 0 0 auto; } .business-switch.lang-switch select { max-width: 92px; } }
+.edit-summary { margin-top: 10px; font-size: 0.9rem; color: var(--text-secondary); }
+.edit-summary strong { color: var(--text-primary); }
+.hi-edits { font-size: 0.75rem; color: var(--text-secondary); white-space: nowrap; }
+.res-next { margin-top: 20px; padding: 16px; border: 1px solid var(--accent); border-radius: var(--r-card, 14px); background: var(--surface); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.res-next p { margin: 0; max-width: 70ch; line-height: 1.5; color: var(--text-secondary); }
+.res-next p strong { color: var(--text-primary); }
+.res-next .run-btn { width: auto; text-decoration: none; }

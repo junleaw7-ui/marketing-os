@@ -15,6 +15,7 @@ const { createAds } = require('./ads');
 const adsFetch = require('./connectors/meta-gateway/ads-fetch');
 const { createTokenExpiry } = require('./token-expiry');
 const { createMedia } = require('./media');
+const { words: countWords, wordEdits, editShare } = require('./edits');
 const TOKEN_EXPIRY = createTokenExpiry();
 
 const ROOT = __dirname;
@@ -201,6 +202,9 @@ function parseOutputFile(content) {
     apps: fields.apps || null,
     brief: fields.brief || null,
     starred: fields.starred === 'true',
+    draftWords: fields.draftWords ? Number(fields.draftWords) : null,
+    editWords: fields.editWords ? Number(fields.editWords) : 0,
+    rewrites: fields.rewrites ? Number(fields.rewrites) : 0,
     body: match[2],
     hasFrontmatter: true,
   };
@@ -1125,6 +1129,8 @@ app.get('/history', async (req, res) => {
         status: parsed.status,
         stage: draftStage(parsed.status, sends[filename]),
         readyAt: parsed.readyAt,
+        editShare: parsed.readyAt && parsed.draftWords ? editShare(parsed.editWords, parsed.draftWords) : null,
+        rewrites: parsed.rewrites,
         sends: sends[filename] || null,
         timestamp: parsed.timestamp || Number(filenameTimestamp),
         preview: parsed.body.slice(0, 150).trim(),
@@ -1235,6 +1241,12 @@ app.post('/history/:filename/revise', (req, res) => {
       logLine('errors.log', `[${new Date().toISOString()}] [revise:${filename}] ${stderr || err.message}`);
       return res.status(500).json({ error: 'Could not generate a revision. Please try again.' });
     }
+    // Counted for the edits-per-draft measure: how many times the owner
+    // asked for changes before the draft was ready.
+    try {
+      const before = parseOutputFile(fs.readFileSync(draftPath(filename), 'utf8'));
+      updateDraftFile(filename, { rewrites: (before.rewrites || 0) + 1 });
+    } catch (e) { /* the count is optional */ }
     res.json({ revised: stdout });
   });
 });
@@ -1265,8 +1277,10 @@ app.post('/history/:filename/finalize', (req, res) => {
   }
 
   let originalContent;
+  let parsedDraft;
   try {
-    originalContent = parseOutputFile(fs.readFileSync(resolvedPath, 'utf8')).body;
+    parsedDraft = parseOutputFile(fs.readFileSync(resolvedPath, 'utf8'));
+    originalContent = parsedDraft.body;
   } catch (err) {
     return res.status(404).json({ error: 'Output file not found.' });
   }
@@ -1295,7 +1309,11 @@ app.post('/history/:filename/finalize', (req, res) => {
       `\n## ${timestamp} — ${skillName} (correction)\nOriginal draft (${filename}):\n${originalContent.trim()}\n${notesBlock}\nFounder's final version:\n${finalText.trim()}\n`
     );
   }
-  updateDraftFile(filename, { status: 'ready', readyAt: Date.now() }, changed ? `${finalText.trim()}\n` : undefined);
+  // Edits per draft: words the owner changed before it was ready, added up
+  // over every save, against the length of the first draft.
+  const draftWords = parsedDraft.draftWords || countWords(originalContent).length;
+  const editWords = (parsedDraft.editWords || 0) + (changed ? wordEdits(originalContent, finalText) : 0);
+  updateDraftFile(filename, { status: 'ready', readyAt: Date.now(), draftWords, editWords }, changed ? `${finalText.trim()}\n` : undefined);
 
   res.json({ ok: true, status: 'ready', learned: changed });
 });
@@ -1374,6 +1392,32 @@ function postView(business, t, sends, actions, items) {
   };
 }
 
+// What happened to last week's posts, for the next plan: which went out
+// (ticked as posted, or sent) and which didn't. '' when there was no plan.
+function lastWeekLine(business) {
+  const last = PLANS.previous(business);
+  if (!last) return '';
+  const sends = sendsByDraft();
+  const posted = [];
+  const notPosted = [];
+  for (const t of last.plan.tasks) {
+    const words = readDraft(t.draft);
+    const stage = t.done ? 'done' : (words ? draftStage(words.status, sends[t.draft]) : 'todo');
+    (['done', 'sent'].includes(stage) ? posted : notPosted).push(`${t.platform ? `${t.platform}: ` : ''}${t.topic}`);
+  }
+  return oneLine(`Last week (${last.label}), posted: ${posted.join('; ') || 'nothing'}. Planned but not posted: ${notPosted.join('; ') || 'none'}.`, 700);
+}
+
+// A short MEMORY.md line when the owner ticks a post as posted, so later
+// drafts know what has already gone out.
+function rememberPosted(business, task) {
+  const ctx = business ? resolveClientContext(business) : null;
+  const memoryPath = ctx ? ctx.memoryPath : path.join(ROOT, 'MEMORY.md');
+  const timestamp = new Date().toISOString().slice(0, 16).replace('T', ' ');
+  const where = task.platform ? ` on ${oneLine(task.platform, 60)}` : '';
+  fs.appendFileSync(memoryPath, `\n## ${timestamp} — post (posted)\nOwner ticked as posted${where}: ${oneLine(task.topic, 200)}.\n${task.draft ? `Output: memory/obsidian-vault/output/${task.draft}\n` : ''}`);
+}
+
 // The plan, with each task as a post card.
 function planView(business) {
   const { week, label, upcoming, plan } = PLANS.current(business);
@@ -1431,6 +1475,7 @@ app.post('/plan', async (req, res) => {
     `Time available: about ${hours} hour${hours === 1 ? '' : 's'} ${which}.`,
     `Give a single week ("Week 1 (${label})") in the week-by-week plan.`,
     note ? `Happening ${which}: ${note}` : '',
+    lastWeekLine(business),
     performance ? 'My latest Performance Mining draft is attached: build on what it found.' : '',
   ].filter(Boolean).join(' ');
   runSkill({
@@ -1465,12 +1510,17 @@ app.patch('/plan/tasks/:id', (req, res) => {
   const { done, media, campaign } = req.body;
   // A photo or video added to a post must be one of this business's own.
   if (media && !MEDIA.list(business).some((i) => i.id === media && i.file)) return res.status(400).json({ error: 'That photo or video is not in this business\'s Photos & videos.' });
+  const before = ((PLANS.current(business).plan || {}).tasks || []).find((t) => t.id === req.params.id);
   const out = PLANS.updateTask(business, req.params.id, {
     done: done === undefined ? undefined : Boolean(done),
     media: media === undefined ? undefined : String(media || ''),
     campaign: typeof campaign === 'string' ? oneLine(campaign, 60) : undefined,
   });
   if (out.error) return res.status(400).json(out);
+  // Ticked as posted just now (not already ticked): note it in memory.
+  if (done === true && before && !before.done) {
+    try { rememberPosted(business, before); } catch (err) { /* memory note is optional */ }
+  }
   res.json(planView(business));
 });
 
