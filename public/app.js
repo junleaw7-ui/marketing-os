@@ -85,6 +85,7 @@ const state = {
   dashboardOpen: null,
   dashboardRange: 30,
   activeClient: readStoredClient(),
+  businessChosen: readBusinessChosen(),
 };
 
 /* ---------- Active business (SME self-serve) ---------- */
@@ -97,8 +98,22 @@ function readStoredClient() {
 
 function setActiveClient(clientName) {
   state.activeClient = clientName || '';
-  try { localStorage.setItem('activeClient', state.activeClient); } catch (e) { /* storage blocked */ }
+  state.businessChosen = true;
+  try {
+    localStorage.setItem('activeClient', state.activeClient);
+    localStorage.setItem('businessChosen', '1');
+  } catch (e) { /* storage blocked */ }
 }
+
+// Whether this browser has picked a business yet. Until it has, every page
+// shows the Welcome screen: a new owner sets up their own business or opens
+// a demo, instead of landing on Pixel & Co.'s profile.
+function readBusinessChosen() {
+  try { return localStorage.getItem('businessChosen') === '1'; } catch (e) { return false; }
+}
+
+// The demo businesses offered on the Welcome screen ('' = Pixel & Co.).
+const DEMO_BUSINESSES = ['sunrise-cafe', 'bloom-retail', ''];
 
 async function loadClients() {
   state.clients = await fetchJson('/clients');
@@ -111,11 +126,12 @@ async function renderBusinessSelect() {
   try { clients = await loadClients(); } catch (e) { clients = []; }
   if (state.activeClient && !clients.some((c) => c.name === state.activeClient)) setActiveClient('');
   select.innerHTML = [
-    `<option value="">Pixel &amp; Co.</option>`,
+    state.businessChosen ? '' : `<option value="__none__" disabled>Choose a business</option>`,
+    `<option value="">Pixel &amp; Co. (demo)</option>`,
     ...clients.map((c) => `<option value="${escapeHtml(c.name)}">${escapeHtml(c.label)}</option>`),
     `<option value="__add__">+ Add my business</option>`,
   ].join('');
-  select.value = state.activeClient;
+  select.value = state.businessChosen ? state.activeClient : '__none__';
 }
 
 /* ---------- Global search (persistent nav bar, filters Map/Chart) ---------- */
@@ -364,15 +380,21 @@ function currentRoute() {
 
 // Five nav items; the pages under each one.
 const NAV_GROUPS = {
-  '/': ['/', '/results'],
-  '/create': ['/create', '/studio', '/map', '/chart'],
-  '/history': ['/history'],
+  '/': ['/'],
+  '/posts': ['/posts', '/history'],
   '/approvals': ['/approvals'],
   '/profile': ['/profile', '/apps', '/settings', '/onboard'],
+  '/more': ['/more', '/create', '/studio', '/results', '/how', '/map', '/chart'],
 };
 
 async function router() {
   const route = currentRoute();
+  // No business picked yet in this browser: Welcome first.
+  if (!state.businessChosen && route !== '/welcome' && route !== '/onboard') {
+    location.hash = '#/welcome';
+    return;
+  }
+  document.body.classList.toggle('no-business', !state.businessChosen);
   document.querySelectorAll('.nav-links a').forEach((a) => {
     a.classList.toggle('active', (NAV_GROUPS[a.getAttribute('data-route')] || []).includes(route));
   });
@@ -383,6 +405,14 @@ async function router() {
   try {
     if (route === '/') {
       await renderHome(view);
+    } else if (route === '/welcome') {
+      await renderWelcome(view);
+    } else if (route === '/posts') {
+      await renderPosts(view);
+    } else if (route === '/more') {
+      renderMore(view);
+    } else if (route === '/how') {
+      await renderHow(view);
     } else if (route === '/results') {
       await renderResults(view);
     } else if (route === '/create') {
@@ -434,7 +464,8 @@ document.addEventListener('DOMContentLoaded', () => {
     setActiveClient(e.target.value);
     state.scheduleStatus = null;
     showToast(`Now drafting for ${clientLabel(state.activeClient)}.`, 'success');
-    if (['/', '/results', '/create', '/studio', '/map', '/chart', '/history', '/profile', '/apps', '/approvals', '/settings'].includes(currentRoute())) router();
+    if (currentRoute() === '/welcome') location.hash = '#/';
+    else if (['/', '/posts', '/more', '/how', '/results', '/create', '/studio', '/map', '/chart', '/history', '/profile', '/apps', '/approvals', '/settings'].includes(currentRoute())) router();
     refreshApprovalsCount();
   });
   document.getElementById('hamburger').addEventListener('click', () => {
@@ -610,8 +641,10 @@ async function renderHome(view) {
     outboxWaiting = out.actions.filter((a) => a.status === 'pending').length;
   } catch (err) { /* keep the count from Drafts */ }
 
-  const guideAllDone = START_STEPS.every((step) => step.stage === 'foundation'
-    || history.some((h) => (skillMap[h.skillName] || {}).stage === step.stage));
+  let week = null;
+  try { week = await fetchJson(`/plan?client=${encodeURIComponent(state.activeClient)}`); } catch (err) { /* no plan */ }
+  const posts = (week && week.plan && week.plan.tasks) || [];
+  const postsOpen = posts.filter((t) => !['ready', 'sent', 'done'].includes(t.stage)).length;
 
   view.innerHTML = `
     <div class="home-head">
@@ -619,9 +652,25 @@ async function renderHome(view) {
         <div class="ds-eyebrow">Home</div>
         <h1 class="home-title">${escapeHtml(business)}</h1>
       </div>
-      <a href="#/create" class="run-btn home-create">Make something new</a>
     </div>
+    <section class="post-start" aria-labelledby="post-start-title">
+      <h2 id="post-start-title" class="post-start-title">What do you want to post?</h2>
+      <p class="post-start-intro">Pick one and answer a few questions. The assistant writes a draft in your voice. Nothing is posted until you say yes.</p>
+      <div class="post-start-grid" role="list">
+        ${POST_STARTS.map((s) => `
+          <button type="button" class="post-start-card" role="listitem" data-start="${escapeHtml(s.id)}" aria-expanded="false" aria-controls="post-start-form">
+            <span class="post-start-icon">${icon(s.icon, 20)}</span>
+            <span class="post-start-name">${escapeHtml(s.title)}</span>
+            <span class="post-start-hint">${escapeHtml(s.hint)}</span>
+          </button>`).join('')}
+      </div>
+      <div class="post-start-form" id="post-start-form" hidden></div>
+    </section>
     <div class="needs-row">
+      <a class="needs-card${postsOpen ? ' needs-alert' : ''}" href="#/posts">
+        <span class="needs-num">${postsOpen}</span>
+        <span class="needs-text">post${postsOpen === 1 ? '' : 's'} this week still in progress</span>
+      </a>
       <a class="needs-card" href="#/history">
         <span class="needs-num">${drafts.length}</span>
         <span class="needs-text">draft${drafts.length === 1 ? '' : 's'} not marked ready yet</span>
@@ -631,10 +680,271 @@ async function renderHome(view) {
         <span class="needs-text">waiting for your OK in the Outbox</span>
       </a>
     </div>
-    ${guideAllDone ? '' : startGuideHtml(history, skills)}
     <div id="home-ads"></div>
+    <p class="create-foot">Need something else, like an ad, a newsletter or a partner pitch? <a href="#/create">All tools</a> lists every one, and <a href="#/how">How it works</a> explains how they fit together.</p>
   `;
+  wirePostStart(view);
   renderHomeAds(document.getElementById('home-ads'));
+}
+
+/* ---------- New post from Home: a goal, a few questions, a draft ---------- */
+
+// The four ways to start a post. Each asks only what that kind of post needs,
+// and turns the answers into the brief. The post is added to this week's
+// posts (Posts page), then its tool opens with the brief and runs.
+const PLATFORMS_POST = ['Instagram', 'Facebook', 'TikTok', 'WhatsApp', 'LinkedIn'];
+const PLATFORMS_VIDEO = ['Instagram Reels', 'TikTok', 'Facebook Reels', 'YouTube Shorts'];
+const POST_STARTS = [
+  {
+    id: 'offer', icon: 'target', title: 'Promote an offer or product', hint: 'A new set, a sale, a festive special.',
+    platforms: PLATFORMS_POST,
+    fields: [
+      { id: 'what', label: 'What are you promoting?', required: true, placeholder: 'e.g. Raya kek lapis set, 1.2 kg' },
+      { id: 'deal', label: 'Price or deal (only if you want it in the post)', placeholder: 'e.g. RM 89, or 10% off pre-orders' },
+      { id: 'when', label: 'Dates', placeholder: 'e.g. pre-order until 20 March' },
+      { id: 'extra', label: 'Anything else customers should know?', multiline: true, placeholder: 'e.g. order by WhatsApp, pick up in Shah Alam' },
+    ],
+    skill: (v) => (v.platform === 'WhatsApp' ? 'newsletter-and-broadcast' : 'caption-writing'),
+    brief: (v) => [
+      v.platform === 'WhatsApp' ? `A WhatsApp broadcast to customers promoting: ${v.what}.` : `A ${v.platform} post promoting: ${v.what}.`,
+      v.deal && `Price or deal: ${v.deal}.`,
+      v.when && `Dates: ${v.when}.`,
+      v.extra && `Also: ${v.extra}`,
+    ],
+  },
+  {
+    id: 'news', icon: 'message', title: 'Share some news', hint: 'New hours, a closure, a new item, an event.',
+    platforms: PLATFORMS_POST,
+    fields: [
+      { id: 'what', label: 'What is the news?', required: true, placeholder: 'e.g. We open at 8 am on weekends from 1 Dec' },
+      { id: 'when', label: 'When does it start or happen?', placeholder: 'e.g. from Saturday 1 December' },
+      { id: 'extra', label: 'Anything else customers should know?', multiline: true, placeholder: 'e.g. kitchen closes at 9 pm' },
+    ],
+    skill: (v) => (v.platform === 'WhatsApp' ? 'newsletter-and-broadcast' : 'caption-writing'),
+    brief: (v) => [
+      v.platform === 'WhatsApp' ? `A WhatsApp broadcast to tell customers some news: ${v.what}.` : `A ${v.platform} post to tell customers some news: ${v.what}.`,
+      v.when && `When: ${v.when}.`,
+      v.extra && `Also: ${v.extra}`,
+    ],
+  },
+  {
+    id: 'video', icon: 'video', title: 'Make a short video', hint: 'A Reel or TikTok you film on your phone.',
+    platforms: PLATFORMS_VIDEO,
+    fields: [
+      { id: 'what', label: 'What is the video about?', required: true, placeholder: 'e.g. how we make our kaya from scratch' },
+      { id: 'length', label: 'How long?', options: ['15 seconds', '30 seconds', '60 seconds'] },
+      { id: 'extra', label: 'Anything you want said or shown?', multiline: true, placeholder: 'e.g. end on the finished jar, mention we open at 8 am' },
+    ],
+    skill: () => 'script-writing',
+    brief: (v) => [
+      `A ${v.length || '30 seconds'} ${v.platform} video script about: ${v.what}.`,
+      v.extra && `Also: ${v.extra}`,
+    ],
+  },
+  {
+    id: 'plan', icon: 'layers', title: 'Plan my week', hint: 'A short list of posts that fits the time you have.',
+    link: '#/posts?plan=1',
+  },
+];
+
+function postStartFormHtml(s) {
+  const field = (f) => {
+    const id = `ps-${f.id}`;
+    const label = `${escapeHtml(f.label)}${f.required ? ' <span class="onboard-required">*</span>' : ''}`;
+    if (f.options) return `<label class="brief-label" for="${id}">${label}<select id="${id}">${f.options.map((o, i) => `<option${i === 1 ? ' selected' : ''}>${escapeHtml(o)}</option>`).join('')}</select></label>`;
+    if (f.multiline) return `<label class="brief-label" for="${id}">${label}<textarea id="${id}" rows="2" placeholder="${escapeHtml(f.placeholder || '')}"></textarea></label>`;
+    return `<label class="brief-label" for="${id}">${label}<input type="text" id="${id}" autocomplete="off" placeholder="${escapeHtml(f.placeholder || '')}"${f.required ? ' required' : ''}></label>`;
+  };
+  return `
+    <form class="post-start-fields" id="post-start-fields" novalidate>
+      <h3>${escapeHtml(s.title)}</h3>
+      <label class="brief-label" for="ps-platform">Where will you post it? <span class="onboard-required">*</span>
+        <select id="ps-platform">${s.platforms.map((p) => `<option>${escapeHtml(p)}</option>`).join('')}</select>
+      </label>
+      ${s.fields.map(field).join('')}
+      <p class="post-start-note">Only what you type here goes into the post. The assistant never makes up prices, dates or results.</p>
+      <div class="post-start-actions">
+        <button type="submit" class="run-btn" id="ps-go">Write my draft</button>
+        <button type="button" class="link-btn" id="ps-cancel">Cancel</button>
+      </div>
+    </form>`;
+}
+
+function wirePostStart(view) {
+  const formBox = view.querySelector('#post-start-form');
+  const cards = view.querySelectorAll('.post-start-card');
+  const close = () => {
+    formBox.hidden = true;
+    formBox.innerHTML = '';
+    cards.forEach((c) => { c.classList.remove('active'); c.setAttribute('aria-expanded', 'false'); });
+  };
+  cards.forEach((card) => card.addEventListener('click', () => {
+    const s = POST_STARTS.find((x) => x.id === card.dataset.start);
+    if (!s) return;
+    if (s.link) { location.hash = s.link; return; }
+    cards.forEach((c) => { c.classList.toggle('active', c === card); c.setAttribute('aria-expanded', String(c === card)); });
+    formBox.innerHTML = postStartFormHtml(s);
+    formBox.hidden = false;
+    formBox.querySelector('#ps-platform').focus();
+    formBox.querySelector('#ps-cancel').addEventListener('click', () => { close(); card.focus(); });
+    formBox.querySelector('#post-start-fields').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const v = { platform: formBox.querySelector('#ps-platform').value };
+      s.fields.forEach((f) => { v[f.id] = formBox.querySelector(`#ps-${f.id}`).value.trim(); });
+      if (!v.what) {
+        showToast(`Fill in "${s.fields[0].label}" first.`, 'error');
+        formBox.querySelector('#ps-what').focus();
+        return;
+      }
+      const client = state.activeClient;
+      const skill = s.skill(v);
+      const brief = s.brief(v).filter(Boolean).join(' ');
+      const go = formBox.querySelector('#ps-go');
+      go.disabled = true;
+      try {
+        // The post goes on this week's Posts page first, so its draft, picture
+        // and schedule are kept together from the start.
+        const out = await planFetch('/plan/tasks', 'POST', { clientName: client, skill, topic: v.what, platform: v.platform, campaign: '' });
+        const tasks = (out.plan && out.plan.tasks) || [];
+        const task = tasks[tasks.length - 1];
+        await openSkillPanel(skill, { brief, taskId: task ? task.id : '', taskTopic: v.what });
+        document.getElementById('panel-run').click();
+        close();
+      } catch (err) {
+        showToast(err.message || 'Could not start this post.', 'error');
+      } finally {
+        go.disabled = false;
+      }
+    });
+  }));
+}
+
+/* ---------- Welcome (no business picked yet in this browser) ---------- */
+
+async function renderWelcome(view) {
+  let clients = [];
+  try { clients = await loadClients(); } catch (e) { clients = []; }
+  const own = clients.filter((c) => !DEMO_BUSINESSES.includes(c.name));
+  const demoInfo = {
+    'sunrise-cafe': 'A neighbourhood café (food and drinks)',
+    'bloom-retail': 'A small shop (retail)',
+    '': 'A small marketing agency',
+  };
+  const demos = DEMO_BUSINESSES
+    .map((name) => (name === '' ? { name: '', label: 'Pixel & Co.' } : clients.find((c) => c.name === name)))
+    .filter(Boolean);
+  view.innerHTML = `
+    <section class="welcome">
+      <div class="welcome-head">
+        <h1>Your marketing assistant</h1>
+        <p>It writes your posts, captions and customer messages in your business's own voice. You check every draft. Nothing is posted or sent until you say yes.</p>
+      </div>
+      <ol class="welcome-steps">
+        <li><strong>Tell it about your business</strong><span>What you sell, who buys, how you like to sound. About 5 minutes.</span></li>
+        <li><strong>Make a post</strong><span>Pick what you want to post, answer a few questions, get a draft.</span></li>
+        <li><strong>Check, then post</strong><span>Edit it, add a photo, pick a time. It only goes out when you approve it.</span></li>
+      </ol>
+      <div class="welcome-actions">
+        <a href="#/onboard" class="run-btn welcome-primary">Set up my business</a>
+        ${own.length ? `<div class="welcome-own"><span>Or open your business:</span>${own.map((c) => `<button type="button" class="secondary-btn" data-open-business="${escapeHtml(c.name)}">${escapeHtml(c.label)}</button>`).join('')}</div>` : ''}
+      </div>
+      <div class="welcome-demos">
+        <h2>Just looking? Try a demo business</h2>
+        <p>Demo businesses use made-up details and practice mode, so nothing real is posted.</p>
+        <div class="welcome-demo-grid">
+          ${demos.map((d) => `
+            <button type="button" class="welcome-demo" data-open-business="${escapeHtml(d.name)}">
+              <span class="welcome-demo-name">${escapeHtml(d.label)}</span>
+              <span class="welcome-demo-info">${escapeHtml(demoInfo[d.name] || 'A demo business')}</span>
+            </button>`).join('')}
+        </div>
+      </div>
+    </section>`;
+  view.querySelectorAll('[data-open-business]').forEach((btn) => btn.addEventListener('click', async () => {
+    setActiveClient(btn.dataset.openBusiness);
+    state.scheduleStatus = null;
+    await renderBusinessSelect();
+    refreshApprovalsCount();
+    location.hash = '#/';
+  }));
+}
+
+/* ---------- Posts: this week's posts, each Words → Picture → When → Check ---------- */
+
+async function renderPosts(view) {
+  const wantsPlan = /[?&]plan=1/.test(location.hash);
+  view.innerHTML = `
+    <div class="home-head">
+      <div>
+        <div class="ds-eyebrow">Posts</div>
+        <h1 class="home-title">Your posts</h1>
+      </div>
+      <a href="#/" class="run-btn home-create">New post</a>
+    </div>
+    <p class="page-intro">Each post goes through four steps: <strong>Words</strong>, <strong>Picture</strong>, <strong>When</strong> and <strong>Check</strong>. The small grey name on each post is the tool that does that step.</p>
+    <div id="posts-week"><div class="empty-state">Loading...</div></div>
+    <p class="create-foot">Looking for an older draft, or one that isn't part of a post? See <a href="#/history">all drafts</a>.</p>`;
+  const el = document.getElementById('posts-week');
+  await renderHomeWeek(el);
+  if (wantsPlan) {
+    const form = el.querySelector('#week-form');
+    if (form) {
+      form.hidden = false;
+      const hours = form.querySelector('#week-hours');
+      if (hours) hours.focus();
+    }
+  }
+}
+
+/* ---------- More: everything that isn't the daily path ---------- */
+
+function renderMore(view) {
+  const items = [
+    ['#/create', 'layers', 'All tools', 'Every one of the 23 tools, grouped by what you want to do: ads, newsletters, partner pitches and more.'],
+    ['#/studio', 'video', 'Photos & videos', 'Put your real product in a new scene, or turn a photo into a short video.'],
+    ['#/results', 'chart', 'Ad results', 'How your Facebook and Instagram ads are doing, and which ones to keep.'],
+    ['#/history', 'file', 'All drafts', 'Everything the assistant has written for this business.'],
+    ['#/how', 'infinity', 'How it works', 'How the tools fit together: the four stages and how much of each job the AI does.'],
+  ];
+  view.innerHTML = `
+    <div class="hero hero-wide">
+      <h1>More</h1>
+      <p>Everything beyond the day-to-day posting.</p>
+    </div>
+    <div class="more-grid">
+      ${items.map(([href, ic, title, text]) => `
+        <a class="more-card" href="${href}">
+          <span class="post-start-icon">${icon(ic, 20)}</span>
+          <span class="more-title">${escapeHtml(title)}</span>
+          <span class="more-text">${escapeHtml(text)}</span>
+        </a>`).join('')}
+    </div>`;
+}
+
+/* ---------- How it works: the pipeline and tiers, for the curious and for assessment ---------- */
+
+async function renderHow(view) {
+  view.innerHTML = `<div class="empty-state">Loading...</div>`;
+  const [skills, history] = await Promise.all([loadSkills(), loadHistory().catch(() => [])]);
+  view.innerHTML = `
+    ${createTabs('/how')}
+    <div class="hero hero-wide">
+      <h1>How it works</h1>
+      <p>The assistant is made of ${skills.length} tools (called skills), grouped into four stages that run in order. Each tool also says how much of the job the AI does. Whatever the tool, every result is a draft for you to check.</p>
+    </div>
+    ${startGuideHtml(history, skills)}
+    <section class="how-tiers">
+      <h2>How much of the work the AI does</h2>
+      <div class="how-tier-grid">
+        ${TIER_ORDER.map((t) => `
+          <div class="how-tier">
+            <span class="tier-badge tier-${escapeHtml(t)}">${escapeHtml(TIER_META[t].label)}</span>
+            <p>${escapeHtml(TIER_META[t].desc)}</p>
+            <p class="how-tier-count">${skills.filter((s) => s.tier === t).length} tools</p>
+          </div>`).join('')}
+      </div>
+    </section>
+    <p class="create-foot">See every tool by stage on the <a href="#/map">Map</a>, or by how much the AI does on the <a href="#/chart">Chart</a>.</p>`;
 }
 
 
@@ -759,8 +1069,8 @@ function startGuideHtml(history, skills) {
   return `
     <section class="start-guide" aria-labelledby="start-guide-title">
       <div class="start-guide-head">
-        <h2 id="start-guide-title">Where to start</h2>
-        <p>Work through the four stages in order the first time. After that, start from a goal below.</p>
+        <h2 id="start-guide-title">The four stages</h2>
+        <p>The stages run in this order. A stage is ticked once this business has a draft from it.</p>
       </div>
       <ol class="start-steps">
         ${START_STEPS.map((step, i) => `
@@ -778,8 +1088,12 @@ function startGuideHtml(history, skills) {
     </section>`;
 }
 
+// Two tab sets: the tools (All tools, Photos & videos) and How it works
+// (stages, Map, Chart). The page's own route picks the set.
 function createTabs(active) {
-  const tabs = [['/create', 'Start from a goal'], ['/studio', 'Photos & videos'], ['/map', 'Map of all skills'], ['/chart', 'Chart by who does the work']];
+  const TOOLS = [['/create', 'All tools'], ['/studio', 'Photos & videos']];
+  const HOW = [['/how', 'Stages and tiers'], ['/map', 'Map of all skills'], ['/chart', 'Chart by who does the work']];
+  const tabs = HOW.some(([r]) => r === active) ? HOW : TOOLS;
   return `<nav class="sub-tabs" aria-label="Create">${tabs.map(([route, label]) => `<a href="#${route}" class="sub-tab${route === active ? ' active' : ''}">${escapeHtml(label)}</a>`).join('')}</nav>`;
 }
 
@@ -801,10 +1115,9 @@ async function renderCreate(view) {
   view.innerHTML = `
     ${createTabs('/create')}
     <div class="hero hero-wide">
-      <h1>What do you want to do?</h1>
-      <p>Pick a goal for ${escapeHtml(clientLabel(state.activeClient))}, then the skill that fits. Everything it writes is a draft for you to check.</p>
+      <h1>All tools</h1>
+      <p>Every tool for ${escapeHtml(clientLabel(state.activeClient))}, grouped by what you want to do. The first one in each group is the best place to start. Everything it writes is a draft for you to check.</p>
     </div>
-    ${startGuideHtml(history, skills)}
     <div class="goal-grid">
       ${GOALS.map((g) => `
         <article class="goal-card">
@@ -813,7 +1126,7 @@ async function renderCreate(view) {
           <div class="goal-skills">${g.skills.map((n, i) => skillRow(n, i === 0)).join('')}</div>
         </article>`).join('')}
     </div>
-    <p class="create-foot">Looking for something else? Search at the top, or see all ${skills.length} skills on the <a href="#/map">Map</a> (by pipeline stage) or the <a href="#/chart">Chart</a> (by how much of the work the AI does).</p>
+    <p class="create-foot">Looking for something else? Search at the top. <a href="#/how">How it works</a> shows all ${skills.length} tools by stage and by how much of the work the AI does.</p>
   `;
 }
 
@@ -1319,7 +1632,7 @@ async function renderHistory(view) {
           </div>
         </div>
       </div>
-    `).join('') || `<div class="empty-state">${history.length ? 'No drafts match these filters.' : 'No drafts yet. Pick something to make on the Create page.'}</div>`;
+    `).join('') || `<div class="empty-state">${history.length ? 'No drafts match these filters.' : 'No drafts yet. Start a post from Home.'}</div>`;
 
     list.querySelectorAll('.history-item').forEach((el) => {
       el.addEventListener('click', async (e) => {
@@ -2528,7 +2841,7 @@ function setPanelStage(stage) {
   schedBtn.hidden = true;
   if (stage === 'ready') loadScheduleStatus().then((st) => { if (panelDraft.stage === 'ready') schedBtn.hidden = !st.linked; });
   document.getElementById('panel-hint').textContent = stage === 'ready'
-    ? 'Marked ready and saved in Drafts. Copy it to post it yourself. If you edit it again, click Save changes.'
+    ? 'Marked ready and saved in All drafts. Copy it to post it yourself. If you edit it again, click Save changes.'
     : 'You can edit the text here. When it\'s how you\'d post it, click Mark ready: your edits are remembered for next time.';
 }
 
@@ -2601,7 +2914,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (!isCurrentToken(myToken)) return;
       setPanelBusy(false);
       renderNextSteps(activeSkill.skillName, panelDraft.filename);
-      showToast('Draft written. It\'s saved in Drafts.', 'success');
+      showToast('Draft written. It\'s saved in All drafts.', 'success');
       state.history = null; // invalidate cache so History/Home reflect the new run
       onDraftWritten();
     } catch (err) {
@@ -2943,9 +3256,9 @@ function wirePostCards(el, plan, client, rerender) {
 // A week's plan made by Content Strategy & Bets, or the form to make one.
 // Each task opens its skill with the task as the brief; the draft made is
 // linked back, so the task's stage follows it.
-// The week plan and its post cards (Words, Picture, When, Check). Not shown
-// on Home since 29 Nov 2026 (owner's choice); kept for a later "This week"
-// page. Saved plans stay in Drafts.
+// The week plan and its post cards (Words, Picture, When, Check), shown on
+// the Posts page (off Home since 29 Nov 2026, Posts page since 30 Nov).
+// Saved plans stay in Drafts.
 async function renderHomeWeek(el) {
   const client = state.activeClient;
   let data;
@@ -2972,7 +3285,7 @@ async function renderHomeWeek(el) {
       </div>
       ${again ? '<p class="week-note">Planning again adds new tasks. Tasks you already drafted or ticked done are kept.</p>' : ''}
       <button type="button" class="run-btn" id="week-plan-btn">${again ? 'Plan again' : 'Plan my week'}</button>
-      <p class="week-note">Uses Content Strategy &amp; Bets for that one week, and your latest Performance Mining draft if you have one from the last 5 weeks. Takes up to two minutes. The plan is saved in Drafts too.</p>
+      <p class="week-note">Uses Content Strategy &amp; Bets for that one week, and your latest Performance Mining draft if you have one from the last 5 weeks. Takes up to two minutes. The plan is saved in All drafts too.</p>
       <div class="loading-state" id="week-loading" hidden>Planning your week<span class="dots"><span>.</span><span>.</span><span>.</span></span></div>
     </div>`;
 
@@ -3086,7 +3399,7 @@ async function renderHomeWeek(el) {
 }
 // Refresh whatever page is behind the panel that shows drafts.
 function onDraftWritten() {
-  if (currentRoute() === '/' || currentRoute() === '/history') router();
+  if (['/', '/posts', '/history'].includes(currentRoute())) router();
 }
 
 /* ---------- Schedule a Ready draft with pendpost (owner only) ---------- */
@@ -3760,7 +4073,7 @@ async function renderStudio(view) {
         ? `Filled in from your <a href="#/history?open=${encodeURIComponent(hand.draft)}">${escapeHtml(toLabel(hand.skillName || 'skill'))} draft</a>${hand.postTopic ? ` for the post “${escapeHtml(hand.postTopic)}”` : ''}. Pick your real product photo in step 1, check the settings, then click Make.`
         : `Making a picture for the post “${escapeHtml(hand.postTopic)}”. Upload or pick a photo, or click <b>Add to this post</b> on one below.`}
         ${hand.taskId ? 'What you make here is added to that post.' : ''}</p>
-      <div class="studio-row">${hand.taskId ? '<a class="secondary-btn" href="#/">Back to this week</a>' : ''}<button type="button" class="link-btn" id="st-hand-clear">Clear</button></div>
+      <div class="studio-row">${hand.taskId ? '<a class="secondary-btn" href="#/posts">Back to this post</a>' : ''}<button type="button" class="link-btn" id="st-hand-clear">Clear</button></div>
     </div>` : '';
   const setup = (ok, name, env) => `<span class="studio-chip ${ok ? 'ok' : 'off'}">${escapeHtml(name)}: ${ok ? 'ready' : `not set up <small>(${escapeHtml(env)} in .env)</small>`}</span>`;
   const radio = (name, entries) => entries.map(([id, label], n) => `<label class="studio-pick"><input type="radio" name="${name}" value="${escapeHtml(id)}"${n === 0 ? ' checked' : ''}><span>${escapeHtml(label)}</span></label>`).join('');
