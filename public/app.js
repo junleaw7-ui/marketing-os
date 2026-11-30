@@ -2686,6 +2686,8 @@ async function openSkillPanel(skillName, opts = {}) {
     const rungs = parseLadder(skill.ladder);
     ladderEl.innerHTML = `
       ${tierInfo ? `<span class="tier-badge tier-${escapeHtml(skill.tier)}">${escapeHtml(tierInfo.label)}</span>` : ''}
+      <details class="ladder-details">
+      <summary>How this tool works</summary>
       ${skill.replaces ? `<div class="ladder-replaces"><strong>Replaces:</strong> ${escapeHtml(skill.replaces)}</div>` : ''}
       ${skill.buildsOn ? `<div class="ladder-buildson"><strong>Builds on:</strong> ${escapeHtml(toLabel(skill.buildsOn))}</div>` : ''}
       ${rungs.length ? `
@@ -2704,6 +2706,7 @@ async function openSkillPanel(skillName, opts = {}) {
           }).join('')}
         </div>
       ` : ''}
+      </details>
     `;
     ladderEl.hidden = false;
   } else {
@@ -2713,6 +2716,7 @@ async function openSkillPanel(skillName, opts = {}) {
   document.getElementById('panel-brief').value = '';
   document.getElementById('panel-brief').placeholder = `Describe what you need for ${clientLabel(state.activeClient)} in a sentence or two...`;
   document.getElementById('panel-loading').hidden = true;
+  document.getElementById('panel-error').hidden = true;
   document.getElementById('panel-output').hidden = true;
   runToken += 1; // a run still going for the previous skill must not write here
   resetPanelDraft();
@@ -2887,11 +2891,25 @@ document.addEventListener('DOMContentLoaded', () => {
     const outputArea = document.getElementById('panel-output');
 
     runBtn.disabled = true;
-    runBtn.textContent = 'Running...';
+    runBtn.textContent = 'Writing...';
     runBtn.classList.add('pulsing');
     loading.hidden = false;
+    document.getElementById('panel-error').hidden = true;
     outputArea.hidden = true;
     resetPanelDraft();
+    // What's happening, in plain words, and how long it has been going.
+    const startedAt = Date.now();
+    const loadingText = document.getElementById('panel-loading-text');
+    const loadingTime = document.getElementById('panel-loading-time');
+    const tick = () => {
+      const secs = Math.round((Date.now() - startedAt) / 1000);
+      loadingText.textContent = secs < 6 ? 'Reading your brand profile and notes'
+        : secs < 60 ? 'Writing your draft'
+          : 'Still writing. Longer drafts can take up to two minutes';
+      loadingTime.textContent = `${secs} s`;
+    };
+    tick();
+    const ticker = setInterval(() => { if (isCurrentToken(myToken)) tick(); else clearInterval(ticker); }, 1000);
 
     try {
       const referenceFile = document.getElementById('panel-reference').value;
@@ -2920,14 +2938,21 @@ document.addEventListener('DOMContentLoaded', () => {
     } catch (err) {
       if (!isCurrentToken(myToken)) return;
       loading.hidden = true;
-      showToast(err.message || 'Something went wrong. Please try again.', 'error');
+      // Shown in the panel, next to Try again; the brief is still in the box.
+      document.getElementById('panel-error-text').textContent = err.message || 'Something went wrong. Nothing was saved. Please try again.';
+      document.getElementById('panel-error').hidden = false;
     } finally {
+      clearInterval(ticker);
       if (isCurrentToken(myToken)) {
         runBtn.disabled = false;
         runBtn.textContent = 'Run';
         runBtn.classList.remove('pulsing');
       }
     }
+  });
+
+  document.getElementById('panel-retry').addEventListener('click', () => {
+    document.getElementById('panel-run').click();
   });
 
   document.getElementById('panel-copy').addEventListener('click', () => {

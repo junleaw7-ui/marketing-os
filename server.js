@@ -500,7 +500,11 @@ function runSkill({ skillName, brief, clientName, referenceFile, taskId, referen
       // stdout too — the actual failure reason is usually in one of those.
       logLine('errors.log', `[${new Date().toISOString()}] [${skillName}] code=${err.code} killed=${err.killed} signal=${err.signal}\n${err.message}\nstdout: ${(stdout || '').slice(0, 500)}\nstderr: ${stderr}`);
       appendMemory(memoryPath, skillName, 'failed', null, appsUsed, brief);
-      return done({ status: 500, error: 'The skill could not be completed. Please try again.' });
+      // A run stopped by the time limit gets its own message, so the owner
+      // knows to try again (often with a shorter brief), not that it broke.
+      const minutes = Math.round((connectorRun ? CONNECTOR_TIMEOUT_MS : TIMEOUT_MS) / 60000);
+      if (err.killed) return done({ status: 504, error: `This took longer than ${minutes} minutes, so it was stopped. Nothing was saved. Try again: a shorter request is usually quicker.` });
+      return done({ status: 500, error: 'The draft could not be written this time. Nothing was saved. Please try again.' });
     }
 
     const timestampSlug = Date.now();

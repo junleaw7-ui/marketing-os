@@ -2378,3 +2378,9 @@ body.no-business .hamburger { display: none; }
 .post-start-fields textarea { resize: vertical; min-height: 64px; }
 .post-start-fields .brief-label { display: block; }
 .post-start-actions .run-btn { width: auto; padding-left: 28px; padding-right: 28px; }
+.loading-time { margin-left: 8px; color: var(--text-tertiary); font-variant-numeric: tabular-nums; font-size: 0.85em; }
+.panel-error { margin-top: 12px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--danger); background: var(--surface); display: grid; gap: 10px; justify-items: start; }
+.panel-error p { margin: 0; line-height: 1.45; }
+.ladder-details { margin-top: 8px; }
+.ladder-details > summary { cursor: pointer; color: var(--accent); font-size: 0.85rem; width: fit-content; }
+.ladder-details[open] > summary { margin-bottom: 8px; }

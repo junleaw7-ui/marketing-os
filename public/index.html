@@ -73,8 +73,13 @@
       <input type="hidden" id="panel-reference" value="">
     </div>
     <button type="button" class="run-btn" id="panel-run">Run</button>
-    <div class="loading-state" id="panel-loading" hidden>
-      Running — this can take up to two minutes<span class="dots"><span>.</span><span>.</span><span>.</span></span>
+    <div class="loading-state" id="panel-loading" hidden aria-live="polite">
+      <span id="panel-loading-text">Writing your draft</span><span class="dots"><span>.</span><span>.</span><span>.</span></span>
+      <span class="loading-time" id="panel-loading-time"></span>
+    </div>
+    <div class="panel-error" id="panel-error" role="alert" hidden>
+      <p id="panel-error-text"></p>
+      <button type="button" class="secondary-btn" id="panel-retry">Try again</button>
     </div>
     <div class="output-area" id="panel-output" hidden>
       <div class="output-toolbar">
