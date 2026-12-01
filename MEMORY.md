@@ -408,3 +408,8 @@ Run via dashboard. Status: success.
 Brief: Look at our WhatsApp enquiries per week in November from the Google Sheet and tell me what to try next.
 Output: memory/obsidian-vault/output/performance-mining-1796134651399.md
 Apps used: Google Sheets: list_spreadsheets; Google Sheets: list_sheets; Google Sheets: get_sheet_data
+
+## 2026-12-01 15:04 — carousel-production
+Run via dashboard. Status: success.
+Brief: A 3-slide Instagram carousel: 3 quick checks before you boost a Facebook post. 1) Is the post already getting comments? 2) Do you know who you want to reach? 3) Have you set a small test budget you are fine losing? End with: DM us CHECK fo…
+Output: memory/obsidian-vault/output/carousel-production-1796137460145.md

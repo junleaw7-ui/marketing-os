@@ -64,3 +64,4 @@
 2026-12-01T14:16:40.593Z performance-mining root mode=retrieval total=82 chosen=1*,10*,12*,66*,71,72,73,74,75,76,77,78,79,80,81
 2026-12-01T14:26:35.006Z performance-mining sunrise-cafe mode=retrieval total=33 chosen=18,19,20,21,22,23,24,25,26,27*,28,29,30,31,32
 2026-12-01T14:28:39.913Z clip-extraction sunrise-cafe mode=retrieval total=34 chosen=19,20,21,22,23,24,25,26,27,28,29,30,31,32,33
+2026-12-01T15:02:46.906Z carousel-production root mode=retrieval total=83 chosen=10*,12*,65*,67*,68*,69*,70*,74*,75*,77*,78,79,80,81,82
