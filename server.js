@@ -354,21 +354,27 @@ function runClaude(prompt, connectorRun, callback) {
     callback = connectorRun;
     connectorRun = null;
   }
-  // A prompt starting with "-" would be read by the CLI as an option.
-  const safePrompt = prompt.startsWith('-') ? `\n${prompt}` : prompt;
-  const args = ['-p', safePrompt, '--model', SETTINGS.model, ...(connectorRun ? connectorRun.args : [])];
+  // The prompt goes in through stdin, not as an argument: Windows caps a
+  // command line at ~32k characters, and a long prompt (brand + memory +
+  // skill + brief) made spawn throw ENAMETOOLONG and crash the server.
+  const args = ['-p', '--model', SETTINGS.model, ...(connectorRun ? connectorRun.args : [])];
   const options = connectorRun
     ? { cwd: ROOT, timeout: CONNECTOR_TIMEOUT_MS, env: connectorRun.env, maxBuffer: 20 * 1024 * 1024 }
-    : { cwd: ROOT, timeout: TIMEOUT_MS };
-  const child = execFile('claude', args, options, (err, stdout, stderr) => {
-    if (!connectorRun) return callback(err, stdout, stderr, []);
-    const parsed = CONNECTORS.parseStream(stdout, connectorRun.names);
-    const runErr = err || (parsed.isError ? new Error(`Run ended with an error: ${parsed.result.slice(0, 300)}`) : null);
-    callback(runErr, parsed.result, stderr, parsed.calls, parsed.liveTools);
-  });
-  // The prompt is passed as an argument, so close stdin immediately; otherwise
-  // the CLI waits 3s for piped input on every run before starting.
-  child.stdin.end();
+    : { cwd: ROOT, timeout: TIMEOUT_MS, maxBuffer: 20 * 1024 * 1024 };
+  let child;
+  try {
+    child = execFile('claude', args, options, (err, stdout, stderr) => {
+      if (!connectorRun) return callback(err, stdout, stderr, []);
+      const parsed = CONNECTORS.parseStream(stdout, connectorRun.names);
+      const runErr = err || (parsed.isError ? new Error(`Run ended with an error: ${parsed.result.slice(0, 300)}`) : null);
+      callback(runErr, parsed.result, stderr, parsed.calls, parsed.liveTools);
+    });
+  } catch (spawnErr) {
+    // A failed spawn fails this one run, never the whole server.
+    return setImmediate(() => callback(spawnErr, '', String(spawnErr.message || spawnErr), []));
+  }
+  child.stdin.on('error', () => {}); // the CLI exiting early must not crash the server
+  child.stdin.end(prompt);
 }
 
 function isValidSkillName(name) {
