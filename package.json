@@ -16,7 +16,8 @@
     "test:makecards": "node scripts/makecards-test.js",
     "test:files": "node scripts/files-test.js",
     "test:insights": "node scripts/insights-test.js",
-    "test:canva": "node scripts/canva-test.js"
+    "test:canva": "node scripts/canva-test.js",
+    "test:needs": "node scripts/needs-test.js"
   },
   "dependencies": {
     "@higgsfield/client": "^0.2.6",

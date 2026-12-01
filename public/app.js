@@ -761,6 +761,7 @@ async function renderHome(view) {
       </div>
       <div class="post-start-form" id="post-start-form" hidden></div>
     </section>
+    <section class="needs-you" id="home-needs" aria-labelledby="needs-you-title" aria-busy="true"></section>
     <div class="needs-row">
       <a class="needs-card${postsOpen ? ' needs-alert' : ''}" href="#/posts">
         <span class="needs-num">${postsOpen}</span>
@@ -779,7 +780,52 @@ async function renderHome(view) {
     <p class="create-foot">Need something else, like an ad, a newsletter or a partner pitch? <a href="#/create">All tools</a> lists every one, and <a href="#/how">How it works</a> explains how they fit together.</p>
   `;
   wirePostStart(view);
+  renderHomeNeeds(document.getElementById('home-needs'));
   renderHomeAds(document.getElementById('home-ads'));
+}
+
+/* ---------- Needs you (needs.js) ---------- */
+
+// The things only the owner can do, most urgent first, each with the one
+// button that does it: approve in the Outbox, check an AI photo right here,
+// finish a Canva design, renew a Meta token.
+const NEEDS_ICON = { outbox: 'send', failed: 'shield', paused: 'bolt', check: 'image', canva: 'layers', token: 'shield' };
+
+async function renderHomeNeeds(el) {
+  const client = state.activeClient;
+  let data;
+  try { data = await fetchJson(`/needs?${mediaQ()}`); } catch (err) { el.hidden = true; return; }
+  if (client !== state.activeClient || !document.body.contains(el)) return;
+  el.removeAttribute('aria-busy');
+  if (!data.total) {
+    el.innerHTML = `<h2 class="needs-you-title" id="needs-you-title">Needs you</h2><p class="ny-clear">${icon('check', 18)} Nothing needs you right now.</p>`;
+    return;
+  }
+  el.innerHTML = `
+    <h2 class="needs-you-title" id="needs-you-title">Needs you <span class="ny-count">${data.total}</span></h2>
+    <ul class="ny-list">
+      ${data.items.map((n, i) => `
+        <li class="ny-item${n.urgent ? ' is-urgent' : ''}">
+          ${n.thumb ? `<img class="ny-thumb" src="${escapeHtml(`${n.thumb}?${mediaQ()}`)}" alt="">` : `<span class="make-icon" aria-hidden="true">${icon(NEEDS_ICON[n.kind] || 'sparkle', 18)}</span>`}
+          <div class="ny-body">
+            <p class="ny-title">${n.urgent ? '<span class="ny-flag">Now</span> ' : ''}${escapeHtml(n.title)}</p>
+            <p class="ny-detail">${escapeHtml(n.detail)}</p>
+          </div>
+          ${n.go.type === 'link' ? `<a class="secondary-btn ny-go" href="${escapeHtml(n.go.href)}">${escapeHtml(n.go.label)}</a>` : ''}
+          ${n.go.type === 'open' ? `<a class="secondary-btn ny-go" href="${escapeHtml(n.go.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(n.go.label)}</a>` : ''}
+          ${n.go.type === 'check' ? `<button type="button" class="run-btn ny-go" data-ny="${i}">${escapeHtml(n.go.label)}</button>` : ''}
+        </li>`).join('')}
+    </ul>
+    ${data.total > data.items.length ? `<p class="ny-more">And ${data.total - data.items.length} more. The most urgent are shown first.</p>` : ''}`;
+  el.querySelectorAll('[data-ny]').forEach((b) => b.addEventListener('click', async () => {
+    const n = data.items[Number(b.dataset.ny)];
+    try {
+      const { items } = await fetchJson(`/media?${mediaQ()}`);
+      const item = items.find((m) => m.id === n.go.id);
+      if (!item) { showToast('That photo is no longer there.', 'error'); renderHomeNeeds(el); return; }
+      openMediaCompare(item, items, () => renderHomeNeeds(el));
+    } catch (err) { showToast('Could not open the photo. Try again.', 'error'); }
+  }));
 }
 
 /* ---------- New post from Home: a goal, a few questions, a draft ---------- */

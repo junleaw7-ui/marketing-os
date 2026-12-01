@@ -1,0 +1,86 @@
+// Needs you: the things only the owner can do, gathered for Home.
+// Built from what the other modules already know (Outbox actions, Photos &
+// videos, Canva designs, Meta token checks); nothing new is stored here.
+// Most urgent first; at most MAX items, with the total count.
+
+const MAX = 8;
+const DAY = 24 * 3600 * 1000;
+const RECENT = 14 * DAY;
+
+const hoursLeft = (iso, now) => Math.max(0, Math.round((Date.parse(iso) - now) / 3600000));
+const time = (v) => (typeof v === 'number' ? v : Date.parse(v) || 0);
+
+function buildNeeds({ actions = [], media = [], designs = [], tokens = [], metaLinked = false, paused = false, now = Date.now() }) {
+  const out = [];
+
+  for (const a of actions) {
+    if (a.status === 'pending') {
+      const h = a.expiresAt ? hoursLeft(a.expiresAt, now) : null;
+      out.push({
+        kind: 'outbox', urgent: h !== null && h < 24, at: time(a.createdAt),
+        title: `Waiting for your OK: ${a.summary || 'a message or post'}`,
+        detail: h === null ? 'In the Outbox.' : h < 1 ? 'Expires within the hour.' : `Expires in ${h} hour${h === 1 ? '' : 's'} if you don't decide.`,
+        go: { type: 'link', href: '#/approvals', label: 'Open Outbox' },
+      });
+    } else if (a.status === 'failed' && now - time(a.updatedAt || a.decidedAt || a.createdAt) < RECENT) {
+      out.push({
+        kind: 'failed', urgent: true, at: time(a.updatedAt || a.decidedAt || a.createdAt),
+        title: `Didn't go out: ${a.summary || 'a post'}`,
+        detail: a.result ? String(a.result).slice(0, 160) : 'The Outbox says why and lets you try again.',
+        go: { type: 'link', href: '#/approvals', label: 'See why' },
+      });
+    }
+  }
+
+  if (paused && actions.some((a) => a.status === 'scheduled')) {
+    out.push({
+      kind: 'paused', urgent: true, at: now,
+      title: 'Sending is paused',
+      detail: 'Scheduled posts are held until you resume.',
+      go: { type: 'link', href: '#/approvals', label: 'Open Outbox' },
+    });
+  }
+
+  for (const m of media) {
+    const ready = m.file && (m.kind !== 'video' || m.status === 'done');
+    if (m.source !== 'upload' && m.check === 'pending' && ready) {
+      out.push({
+        kind: 'check', urgent: false, at: time(m.createdAt),
+        title: `Check this AI ${m.kind === 'video' ? 'video' : 'photo'}: ${m.title || 'untitled'}`,
+        detail: 'Compare it with your real product before it can be posted.',
+        go: { type: 'check', id: m.id, label: 'Compare and check' },
+        thumb: m.kind === 'photo' ? m.url : '',
+      });
+    }
+  }
+
+  for (const d of designs) {
+    if (!d.thumb && now - time(d.createdAt) < RECENT) {
+      out.push({
+        kind: 'canva', urgent: false, at: time(d.createdAt),
+        title: `Finish in Canva: ${d.title}`,
+        detail: 'Add your photos and check the look, then download or share it from Canva.',
+        go: { type: 'open', url: d.editUrl, label: 'Open in Canva' },
+      });
+    }
+  }
+
+  if (metaLinked) {
+    for (const t of tokens) {
+      if (t.level === 'bad' || t.level === 'warn') {
+        out.push({
+          kind: 'token', urgent: t.level === 'bad', at: now,
+          title: t.level === 'bad' ? `${t.label} stopped working` : `${t.label} ends soon`,
+          detail: t.text,
+          go: { type: 'link', href: '#/apps', label: 'Connected apps' },
+        });
+      }
+    }
+  }
+
+  const ORDER = { failed: 0, paused: 1, token: 2, outbox: 3, check: 4, canva: 5 };
+  out.sort((a, b) => (b.urgent - a.urgent) || (ORDER[a.kind] - ORDER[b.kind]) || (b.at - a.at));
+  return { total: out.length, items: out.slice(0, MAX) };
+}
+
+module.exports = { buildNeeds, MAX };

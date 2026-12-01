@@ -60,9 +60,20 @@ week's **Posts**, and its tool opens and starts writing. You see what
 it's doing and how long it has taken. If it fails or takes too long,
 the reason shows with a **Try again** button, and your answers are kept.
 
-Below that, Home shows how many posts are still in progress this week,
-how many drafts you haven't marked ready yet, how many things are
-waiting in the Outbox, and your ad results.
+Below that, **Needs you** lists the things only you can do, most urgent
+first (marked **Now**), each with one button:
+
+- a post that **didn't go out**, and why (**See why** opens the Outbox)
+- anything **waiting for your OK** in the Outbox, and when it expires
+- **sending is paused** while posts are scheduled
+- an AI photo or video that needs your **product check**
+  (**Compare and check** opens it right there)
+- a **Canva design to finish** (**Open in Canva**)
+- a **Meta token** that has stopped working or ends soon
+
+When nothing needs you, it says so. Under it, Home shows how many posts
+are still in progress this week, how many drafts you haven't marked ready
+yet, how many things are waiting in the Outbox, and your ad results.
 
 ## Posts
 

@@ -20,6 +20,7 @@ const { createFiles } = require('./files');
 const { createInsights } = require('./insights');
 const { createSheetsReader } = require('./sheets-read');
 const { createCanvaMaker } = require('./canva');
+const { buildNeeds } = require('./needs');
 const { words: countWords, wordEdits, editShare } = require('./edits');
 const TOKEN_EXPIRY = createTokenExpiry();
 
@@ -1735,6 +1736,19 @@ app.post('/canva/make', mediaRoute(async (b, body) => {
 }));
 app.get('/canva/designs', mediaRoute((b, body, req) => ({ items: CANVA.list(b, req.query.draft) }), { write: false }));
 app.post('/canva/:id/refresh', mediaRoute((b, body, req) => CANVA.refresh(b, req.params.id)));
+
+// Needs you (needs.js): what only the owner can do, gathered for Home.
+app.get('/needs', mediaRoute((b) => {
+  const meta = CONNECTORS.list(b).find((a) => a.id === 'meta');
+  return buildNeeds({
+    actions: ACTIONS.list(b),
+    media: MEDIA.list(b),
+    designs: CANVA.list(b),
+    tokens: TOKEN_EXPIRY.forApp('meta') || [],
+    metaLinked: Boolean(meta && meta.linked),
+    paused: actionsPaused(),
+  });
+}, { write: false }));
 app.get('/canva/thumb/:id', (req, res) => {
   const business = mediaBusiness(req.query.client);
   const file = business === null ? null : CANVA.thumbOf(business, req.params.id);
