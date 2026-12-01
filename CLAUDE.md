@@ -85,9 +85,8 @@ dashboard's business menu, that business's own `CLAUDE.md`, `BRAND.md`,
 and `MEMORY.md` are used instead of the root-level ones — businesses do
 not share memory, brand voice, or TODOs with each other or with Pixel &
 Co.'s own marketing. Pixel & Co.'s root profile remains the default and
-demo profile. This agent still does not handle accounting, HR, or operations
-tasks outside the `business-operations` skill domain, for Pixel & Co. or
-any client.
+demo profile. This agent does not handle accounting, HR, or operations
+tasks, for Pixel & Co. or any client.
 
 Skills can use connected apps through MCP (`connectors.json`,
 `connectors.js`). An app is switched on per business on the dashboard's
