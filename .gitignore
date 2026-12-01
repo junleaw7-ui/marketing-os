@@ -47,6 +47,10 @@ memory/media-usage.json
 memory/uploads/
 clients/*/uploads/
 
+# Make in Canva: the designs made and their preview thumbnails, per machine
+memory/canva/
+clients/*/canva/
+
 # Local secrets (Higgsfield HF_CREDENTIALS and any other key-id:secret pairs)
 .env.local
 .env.*.local

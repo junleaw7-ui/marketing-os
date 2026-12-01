@@ -236,8 +236,18 @@ make from it, each with its own button. Nothing is made until you click.
 **Make photo** makes the photo under the draft (see Product photos and
 videos above); **Make video** opens Photos & videos with the settings
 already filled in. **Show on Insights** opens the chart, table or planned
-posts on the Insights page. Canva designs get their button in the next
-update.
+posts on the Insights page.
+
+**Make in Canva** (on carousel, cover, deck and lead-magnet drafts) makes a
+new design in your own Canva with exactly the draft's text, one page per
+slide. It takes about 1 to 2 minutes and needs Canva switched on for your
+business (My business → Connected apps). It only creates new designs: it
+never changes, shares or deletes anything already in your Canva. Each
+design is listed under the draft with **Open in Canva**. Canva draws the
+preview picture only after you've opened the design once, so until then
+you see the text on each page; click **Refresh preview** after opening
+it. Add your own photos and finish the look in Canva, then download or
+share it from there.
 
 Under a new draft, **Next, using this draft** suggests what usually
 comes next. For example, after a caption it suggests a carousel or a

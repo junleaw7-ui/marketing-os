@@ -3512,7 +3512,6 @@ const MAKE_CANVA = {
 const MAKE_APPS = { 'google-sheets': 'Google Sheets', meta: 'Meta (Facebook and Instagram)', 'sample-data': 'Sample data', file: 'Attached file' };
 
 function makeCardView(c) {
-  const soon = 'Coming in the next update';
   switch (c.type) {
     case 'photo':
       return {
@@ -3528,9 +3527,9 @@ function makeCardView(c) {
       };
     case 'canva_design':
       return {
-        icon: 'layers', title: `Canva ${(MAKE_CANVA[c.format] || c.format).toLowerCase()}: ${c.title}`,
-        detail: `${c.pages.length} ${c.pages.length === 1 ? 'page' : 'pages'}${c.uses_product_photo ? ' · uses your product photo' : ''}`,
-        button: 'Make in Canva', disabled: soon,
+        icon: 'layers', title: `Canva ${MAKE_CANVA[c.format] || c.format}: ${c.title}`,
+        detail: `${c.pages.length} ${c.pages.length === 1 ? 'page' : 'pages'}${c.uses_product_photo ? ' · leaves space for your product photo' : ''}`,
+        button: 'Make in Canva', note: 'A new design in your own Canva, with this draft\'s text. Takes about 1 to 2 minutes.',
       };
     case 'chart':
     case 'table': {
@@ -3572,8 +3571,10 @@ function renderMakeCards(skillName, filename) {
           ${v.disabled ? `<span class="make-soon">${escapeHtml(v.disabled)}</span>` : ''}
         </li>`).join('')}
     </ul>
-    <div class="make-photo" id="make-photo" hidden></div>`;
+    <div class="make-photo" id="make-photo" hidden></div>
+    <div class="make-canva" id="make-canva" hidden></div>`;
   el.hidden = false;
+  if (cards.some((c) => c.type === 'canva_design')) renderCanvaDesigns(filename);
   // Photos already made for this draft open the maker straight away.
   const photoCard = cards.find((c) => c.type === 'photo');
   if (photoCard) openMakePhoto(photoCard, filename, { onlyIfMade: true });
@@ -3589,11 +3590,75 @@ function renderMakeCards(skillName, filename) {
         openMakePhoto(card, filename);
         return;
       }
+      if (card && card.type === 'canva_design') {
+        makeInCanva(btn, filename, Number(btn.dataset.make));
+        return;
+      }
       if (card && card.type === 'video') {
         openStudioFrom({ text: panelFullText(), skillName, draft: filename, taskId: panelTaskId(), postTopic: state.panelTaskTopic || '', card });
       }
     });
   });
+}
+
+/* ---------- Make in Canva, under the draft ---------- */
+
+// One click makes a new design in the owner's Canva (canva.js); the designs
+// made from this draft are listed with their preview and an Open in Canva link.
+async function renderCanvaDesigns(filename) {
+  const box = document.getElementById('make-canva');
+  if (!box) return;
+  let items = [];
+  try { ({ items } = await fetchJson(`/canva/designs?${mediaQ()}&draft=${encodeURIComponent(filename)}`)); } catch (err) { return; }
+  if (panelDraft.filename !== filename || !document.body.contains(box)) return;
+  if (!items.length && !box.dataset.making) { box.hidden = true; box.innerHTML = ''; return; }
+  box.innerHTML = `
+    <p class="mp-step">Canva designs from this draft</p>
+    ${box.dataset.making ? '<p class="mc-making" role="status">Making the design in your Canva… about 1 to 2 minutes. You can keep editing the text.</p>' : ''}
+    <ul class="mp-grid">
+      ${items.map((d, n) => `
+        <li class="mp-item">
+          ${d.thumb
+            ? `<img src="${escapeHtml(`${d.thumb}&${mediaQ()}`)}" alt="Design ${n + 1}: ${escapeHtml(d.title)}">`
+            : `<div class="mc-nothumb">${icon('layers', 26)}<span>Canva draws the preview after you open the design once.</span>
+                ${d.pageText.length ? `<ol class="mc-pages">${d.pageText.map((t) => `<li>${escapeHtml(t)}</li>`).join('')}</ol>` : ''}</div>`}
+          <div class="mp-item-head"><b>Design ${n + 1}</b><span class="mp-cost">${d.pages} ${d.pages === 1 ? 'page' : 'pages'}</span></div>
+          <div class="mp-actions">
+            <a class="run-btn" href="${escapeHtml(d.editUrl)}" target="_blank" rel="noopener noreferrer">Open in Canva</a>
+            ${d.thumb ? '' : `<button type="button" class="secondary-btn" data-refresh="${escapeHtml(d.id)}">Refresh preview</button>`}
+          </div>
+        </li>`).join('')}
+    </ul>
+    ${items.length ? '<p class="mp-note">It\'s a draft in your Canva: change anything there, then download or share it from Canva. Nothing is posted.</p>' : ''}`;
+  box.hidden = false;
+  box.querySelectorAll('[data-refresh]').forEach((b) => b.addEventListener('click', async () => {
+    b.disabled = true;
+    b.textContent = 'Asking Canva…';
+    try {
+      const out = await postDashboard(`/canva/${encodeURIComponent(b.dataset.refresh)}/refresh`, { clientName: state.activeClient });
+      showToast(out.ready ? 'Preview updated.' : 'Canva has no preview yet. Open the design in Canva once, then try again.', out.ready ? 'success' : 'error');
+    } catch (err) { showToast(err.message, 'error'); }
+    if (panelDraft.filename === filename) renderCanvaDesigns(filename);
+  }));
+}
+
+async function makeInCanva(btn, filename, index) {
+  const box = document.getElementById('make-canva');
+  btn.disabled = true;
+  const label = btn.textContent;
+  btn.textContent = 'Making…';
+  box.dataset.making = '1';
+  renderCanvaDesigns(filename);
+  try {
+    const out = await postDashboard('/canva/make', { clientName: state.activeClient, draft: filename, i: index });
+    showToast(out.item.thumb ? 'Your Canva design is ready below.' : 'Your Canva design is ready. Open it in Canva to see it.', 'success');
+  } catch (err) {
+    showToast(err.message, 'error');
+  } finally {
+    delete box.dataset.making;
+    if (document.body.contains(btn)) { btn.disabled = false; btn.textContent = label; }
+    if (panelDraft.filename === filename) renderCanvaDesigns(filename);
+  }
 }
 
 /* ---------- Make photo, under the draft ---------- */

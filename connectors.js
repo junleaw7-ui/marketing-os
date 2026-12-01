@@ -196,11 +196,42 @@ function createConnectors(root) {
     };
   }
 
+  // A run that may use ONE app and only the named tools of it (each must be
+  // one of its read or draft tools). For server-started actions such as
+  // Make in Canva, where the owner clicked and the server knows exactly
+  // which tools the job needs. Every other tool of that app is removed.
+  function forTools(appId, clientName, tools) {
+    const entry = catalog()[appId];
+    if (!entry || !entry.mcp) return { error: 'Unknown app.' };
+    if (status(entry).state !== 'ready') return { error: `${entry.name} is not set up yet.` };
+    if (!isLinked(readState(), appId, clientName)) return { error: `${entry.name} is not switched on for this business. Switch it on in My business → Connected apps.` };
+    const known = new Set([...(entry.readTools || []), ...(entry.draftTools || [])]);
+    const bad = tools.filter((t) => !known.has(t));
+    if (bad.length) return { error: `Not an allowed ${entry.name} tool: ${bad.join(', ')}` };
+    const all = [...known, ...(entry.proposeTools || []), ...(entry.blockedTools || [])];
+    const disallowed = all.filter((t) => !tools.includes(t)).map((t) => `mcp__${appId}__${t}`);
+    return {
+      ids: [appId],
+      names: { [appId]: entry.name },
+      args: [
+        '--mcp-config', JSON.stringify({ mcpServers: { [appId]: entry.mcp } }),
+        '--strict-mcp-config',
+        '--allowedTools', ...tools.map((t) => `mcp__${appId}__${t}`),
+        ...(disallowed.length ? ['--disallowedTools', ...disallowed] : []),
+        '--output-format', 'stream-json', '--verbose',
+      ],
+      env: { ...process.env, PROJECT_ROOT: projectRoot },
+    };
+  }
+
   // Turn stream-json output into the final text plus the app tools called.
+  // `outputs` keeps each app tool's own result text, so the server can check
+  // a model's claim against what the app really returned.
   function parseStream(stdout, names) {
     let result = '';
     let isError = false;
     const calls = [];
+    const outputs = [];
     const pending = {};
     let liveTools = [];
     for (const line of (stdout || '').split('\n')) {
@@ -226,13 +257,18 @@ function createConnectors(root) {
           if (block.type === 'tool_result' && pending[block.tool_use_id] && block.is_error) {
             pending[block.tool_use_id].ok = false;
           }
+          if (block.type === 'tool_result' && pending[block.tool_use_id]) {
+            const c = block.content;
+            const text = typeof c === 'string' ? c : Array.isArray(c) ? c.map((x) => (x && x.type === 'text' ? x.text : '')).join('\n') : '';
+            outputs.push({ tool: pending[block.tool_use_id].tool, text: text.slice(0, 200000) });
+          }
         }
       } else if (msg.type === 'result') {
         result = msg.result || '';
         isError = Boolean(msg.is_error);
       }
     }
-    return { result, isError, calls, liveTools };
+    return { result, isError, calls, outputs, liveTools };
   }
 
   // Tools a server offered in a run that the catalogue doesn't classify.
@@ -247,7 +283,7 @@ function createConnectors(root) {
     return liveTools.filter((t) => prefix.test(t)).map((t) => t.replace(prefix, '')).filter((t) => !known.has(t));
   }
 
-  return { list, setLinked, forRun, parseStream, unclassified };
+  return { list, setLinked, forRun, forTools, parseStream, unclassified };
 }
 
 module.exports = { createConnectors };

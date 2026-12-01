@@ -19,6 +19,7 @@ const MAKECARDS = require('./makecards');
 const { createFiles } = require('./files');
 const { createInsights } = require('./insights');
 const { createSheetsReader } = require('./sheets-read');
+const { createCanvaMaker } = require('./canva');
 const { words: countWords, wordEdits, editShare } = require('./edits');
 const TOKEN_EXPIRY = createTokenExpiry();
 
@@ -379,7 +380,7 @@ function runClaude(prompt, connectorRun, callback) {
       if (!connectorRun) return callback(err, stdout, stderr, []);
       const parsed = CONNECTORS.parseStream(stdout, connectorRun.names);
       const runErr = err || (parsed.isError ? new Error(`Run ended with an error: ${parsed.result.slice(0, 300)}`) : null);
-      callback(runErr, parsed.result, stderr, parsed.calls, parsed.liveTools);
+      callback(runErr, parsed.result, stderr, parsed.calls, parsed.liveTools, parsed.outputs);
     });
   } catch (spawnErr) {
     // A failed spawn fails this one run, never the whole server.
@@ -1710,6 +1711,37 @@ const INSIGHTS = createInsights({
 });
 app.get('/insights', mediaRoute((b) => ({ reports: INSIGHTS.list(b), skills: INSIGHTS.INSIGHT_SKILLS }), { write: false }));
 app.get('/insights/card', mediaRoute((b, body, req) => INSIGHTS.cardData(b, req.query.file, req.query.i), { write: false }));
+
+// Make in Canva (canva.js): one new design per click, in the owner's Canva,
+// through a run that may use only create-design, its job status and read-design.
+const CANVA = createCanvaMaker({
+  root: ROOT, clientsDir: CLIENTS_DIR, connectors: CONNECTORS, runClaude,
+  logFn: (line) => logLine('connectors.log', `${new Date().toISOString()} ${line}`),
+});
+function canvaCard(business, draft, index) {
+  const m = String(draft || '').match(HISTORY_FILENAME_RE);
+  if (!m || (m[1] || '') !== business) return { error: 'That draft is not here.' };
+  const file = draftPath(draft);
+  if (!file || !fs.existsSync(file)) return { error: 'That draft is not here.' };
+  const parsed = parseOutputFile(fs.readFileSync(file, 'utf8'));
+  const card = MAKECARDS.decodeCards(parsed.make, parsed.skill || m[2])[Number(index)];
+  if (!card || card.type !== 'canva_design') return { error: 'That draft has no Canva design to make.' };
+  return { card };
+}
+app.post('/canva/make', mediaRoute(async (b, body) => {
+  const c = canvaCard(b, body.draft, body.i);
+  if (c.error) return c;
+  return CANVA.make(b, { card: c.card, draft: body.draft, index: Number(body.i) });
+}));
+app.get('/canva/designs', mediaRoute((b, body, req) => ({ items: CANVA.list(b, req.query.draft) }), { write: false }));
+app.post('/canva/:id/refresh', mediaRoute((b, body, req) => CANVA.refresh(b, req.params.id)));
+app.get('/canva/thumb/:id', (req, res) => {
+  const business = mediaBusiness(req.query.client);
+  const file = business === null ? null : CANVA.thumbOf(business, req.params.id);
+  if (!file) return res.status(404).end();
+  res.set('X-Content-Type-Options', 'nosniff');
+  res.sendFile(file);
+});
 
 app.get('/settings', (req, res) => {
   const claudeMd = fs.readFileSync(path.join(ROOT, 'CLAUDE.md'), 'utf8');

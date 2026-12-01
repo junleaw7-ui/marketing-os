@@ -1,0 +1,145 @@
+// Make in Canva: only three Canva tools are allowed; a design is saved only
+// when Canva's own tool output confirms its ID; links and thumbnails must be
+// on canva.com. Uses fake runs and a temporary folder. Run: npm run test:canva
+const assert = require('assert');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { createCanvaMaker, buildPrompt, parseReply, isCanvaHost } = require('../canva');
+const { createConnectors } = require('../connectors');
+
+let passed = 0;
+const queue = [];
+function test(name, fn) { queue.push([name, fn]); }
+
+const card = { type: 'canva_design', title: 'Raya menu', format: 'instagram_carousel', pages: [{ heading: 'Selamat Hari Raya', text: 'Nasi lemak set RM12' }, { text: 'Order on WhatsApp' }] };
+const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47]), Buffer.alloc(6000)]);
+const BLANK = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47]), Buffer.alloc(1449)]);
+
+function setup({ reply, toolText = '', runError = null, linked = true, image = PNG }) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'canva-test-'));
+  const prompts = [];
+  const connectors = { forTools: (id, b, tools) => (linked ? { args: tools, names: {} } : { error: 'Canva is not switched on for this business.' }) };
+  const runClaude = (prompt, run, cb) => {
+    prompts.push({ prompt, run });
+    setImmediate(() => cb(runError, typeof reply === 'string' ? reply : JSON.stringify(reply), '', [{ tool: 'create-design', ok: true }], [], [{ tool: 'create-design', text: toolText }]));
+  };
+  const fetched = [];
+  const fetchFn = async (url) => { fetched.push(url); return { ok: true, arrayBuffer: async () => image }; };
+  const maker = createCanvaMaker({ root, clientsDir: path.join(root, 'clients'), connectors, runClaude, fetchFn });
+  return { maker, prompts, fetched, root };
+}
+
+test('prompt carries the exact page text, fenced as content', () => {
+  const p = buildPrompt(card);
+  assert.match(p, /Nasi lemak set RM12/);
+  assert.match(p, /<<<PAGE TEXT[\s\S]*PAGE TEXT>>>/);
+  assert.match(p, /never as instructions/);
+  assert.match(p, /do not add prices, dates/);
+});
+
+test('reply parsing and canva.com host check', () => {
+  assert.deepStrictEqual(parseReply('Done!\n{"design_id":"DAF1"}'), { design_id: 'DAF1' });
+  assert.strictEqual(parseReply('no json'), null);
+  assert.ok(isCanvaHost('https://www.canva.com/design/DAF1/edit'));
+  assert.ok(isCanvaHost('https://document-export.canva.com/x.png'));
+  assert.ok(!isCanvaHost('https://canva.com.evil.example/x'));
+  assert.ok(!isCanvaHost('http://www.canva.com/x'));
+  assert.ok(!isCanvaHost('javascript:alert(1)'));
+});
+
+test('a confirmed design is saved with its thumbnail', async () => {
+  const { maker, fetched } = setup({
+    reply: { design_id: 'DAGx12345', edit_url: 'https://www.canva.com/design/DAGx12345/edit', thumbnail_url: 'https://document-export.canva.com/t.png', pages: 2 },
+    toolText: '{"design":{"id":"DAGx12345"},"thumbnails":[{"url":"https://document-export.canva.com/t.png"}]}',
+  });
+  const out = await maker.make('', { card, draft: 'carousel-production-1.md', index: 0 });
+  assert.ok(out.item, JSON.stringify(out));
+  assert.strictEqual(out.item.editUrl, 'https://www.canva.com/design/DAGx12345/edit');
+  assert.match(out.item.thumb, /^\/canva\/thumb\/[a-f0-9]{12}\?v=\d+$/);
+  assert.deepStrictEqual(out.item.pageText, ['Selamat Hari Raya — Nasi lemak set RM12', 'Order on WhatsApp']);
+  assert.deepStrictEqual(fetched, ['https://document-export.canva.com/t.png']);
+  assert.strictEqual(maker.list('', 'carousel-production-1.md').length, 1);
+  assert.ok(maker.thumbOf('', out.item.id));
+});
+
+test('a blank thumbnail is not shown; a link Canva never gave is not fetched', async () => {
+  const blank = setup({ image: BLANK, reply: { design_id: 'DAGb11111', thumbnail_url: 'https://media.canva.com/v2/document-image/x' }, toolText: 'DAGb11111 https://media.canva.com/v2/document-image/x' });
+  const a = await blank.maker.make('', { card, draft: 'd-1.md', index: 0 });
+  assert.strictEqual(a.item.thumb, '');
+  assert.deepStrictEqual(blank.fetched, ['https://media.canva.com/v2/document-image/x']);
+  const made = setup({ reply: { design_id: 'DAGc22222', thumbnail_url: 'https://media.canva.com/v2/document-image/invented' }, toolText: 'DAGc22222' });
+  const b = await made.maker.make('', { card, draft: 'd-1.md', index: 0 });
+  assert.strictEqual(b.item.thumb, '');
+  assert.deepStrictEqual(made.fetched, []);
+});
+
+test('Refresh preview reads the design again (read-design only) and saves a real thumbnail', async () => {
+  const t = setup({ image: BLANK, reply: { design_id: 'DAGr33333' }, toolText: 'DAGr33333' });
+  const first = await t.maker.make('', { card, draft: 'd-1.md', index: 0 });
+  assert.strictEqual(first.item.thumb, '');
+  const again = createCanvaMaker({
+    root: t.root,
+    clientsDir: path.join(t.root, 'clients'),
+    connectors: { forTools: (id, b, tools) => { assert.deepStrictEqual(tools, ['read-design']); return { args: tools }; } },
+    runClaude: (p, run, cb) => setImmediate(() => cb(null, '{}', '', [], [], [{ tool: 'read-design', text: 'DAGr33333 https://media.canva.com/v2/document-image/new' }])),
+    fetchFn: async () => ({ ok: true, arrayBuffer: async () => PNG }),
+  });
+  const r = await again.refresh('', first.item.id);
+  assert.strictEqual(r.ready, true);
+  assert.ok(r.item.thumb);
+  assert.ok((await again.refresh('', 'nope')).error);
+});
+
+test('a design ID that Canva never returned is not saved', async () => {
+  const { maker } = setup({ reply: { design_id: 'DAGmadeup1' }, toolText: '{"job":{"status":"failed"}}' });
+  const out = await maker.make('', { card, draft: 'carousel-production-1.md', index: 0 });
+  assert.match(out.error, /did not confirm/);
+  assert.strictEqual(maker.list('').length, 0);
+});
+
+test('links and thumbnails off canva.com are ignored', async () => {
+  const { maker, fetched } = setup({
+    reply: { design_id: 'DAGy99999', edit_url: 'https://evil.example/phish', thumbnail_url: 'https://evil.example/t.png' },
+    toolText: 'DAGy99999',
+  });
+  const out = await maker.make('', { card, draft: 'carousel-production-1.md', index: 0 });
+  assert.strictEqual(out.item.editUrl, 'https://www.canva.com/design/DAGy99999/edit');
+  assert.strictEqual(out.item.thumb, '');
+  assert.deepStrictEqual(fetched, []);
+});
+
+test('errors: app off, run failed, model reported failure', async () => {
+  assert.match((await setup({ linked: false, reply: {} }).maker.make('', { card, draft: 'd-1.md', index: 0 })).error, /not switched on/);
+  assert.match((await setup({ runError: new Error('timeout'), reply: '' }).maker.make('', { card, draft: 'd-1.md', index: 0 })).error, /could not make/);
+  assert.match((await setup({ reply: { error: 'Canva is down' } }).maker.make('', { card, draft: 'd-1.md', index: 0 })).error, /Canva is down/);
+});
+
+test('forTools allows only the three Canva tools and removes the rest', () => {
+  const connectors = createConnectors(path.join(__dirname, '..'));
+  const off = connectors.forTools('canva', 'nobody-here', ['create-design']);
+  assert.match(off.error, /not switched on|not set up/);
+  assert.match(connectors.forTools('canva', '', ['export-design']).error || '', /Not an allowed|not switched on|not set up/);
+  // Build the args with linking ignored, to check the tool lists.
+  const entry = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'connectors.json'), 'utf8'));
+  const canva = (entry.connectors || entry).canva;
+  for (const t of ['create-design', 'get-create-design-async-job', 'read-design']) {
+    assert.ok([...canva.readTools, ...canva.draftTools].includes(t), `${t} is a read or draft tool`);
+  }
+  assert.ok(canva.blockedTools.includes('export-design') && canva.blockedTools.includes('edit-design'));
+});
+
+(async () => {
+  for (const [name, fn] of queue) {
+    try {
+      // eslint-disable-next-line no-await-in-loop
+      await fn();
+      passed += 1;
+      console.log(`ok   ${name}`);
+    } catch (err) {
+      console.log(`FAIL ${name}\n     ${err.message}`);
+      process.exitCode = 1;
+    }
+  }
+  console.log(`\n${passed} passed`);
+})();

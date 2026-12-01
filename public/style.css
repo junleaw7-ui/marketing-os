@@ -2583,3 +2583,13 @@ body.no-business .hamburger { display: none; }
 .mp-actions .run-btn, .mp-actions .secondary-btn { font-size: 0.78rem; padding: 6px 10px; }
 .mp-note { margin: 8px 0 0; font-size: 0.76rem; color: var(--text-secondary); }
 @media (max-width: 560px) { .mp-settings { grid-template-columns: 1fr 1fr; } }
+
+/* ---------- Make in Canva, under the draft ---------- */
+.make-canva { margin-top: 10px; padding: 14px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface-2); }
+.make-canva[hidden] { display: none; }
+.make-canva .mp-step { margin-top: 0; }
+.mc-making { margin: 0 0 10px; font-size: 0.82rem; color: var(--text-primary); }
+.mc-nothumb { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; aspect-ratio: 1; border-radius: 8px; background: var(--fill); color: var(--text-secondary); font-size: 0.78rem; }
+.make-canva .mp-actions .run-btn { text-decoration: none; }
+.make-canva .mc-nothumb { aspect-ratio: auto; min-height: 160px; padding: 12px; text-align: center; }
+.mc-pages { margin: 4px 0 0; padding-left: 18px; text-align: left; font-size: 0.74rem; color: var(--text-primary); display: grid; gap: 3px; }
