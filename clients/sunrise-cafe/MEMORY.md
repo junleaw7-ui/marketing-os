@@ -139,3 +139,8 @@ Output: memory/obsidian-vault/output/sunrise-cafe__caption-writing-1796048973056
 Run via dashboard. Status: success.
 Brief: Instagram post — start-of-December treat-yourself moment tied to the food close-up. Our kaya toast set is RM 9.90 on weekdays.
 Output: memory/obsidian-vault/output/sunrise-cafe__caption-writing-1796049724435.md
+
+## 2026-12-01 14:15 — image-generation
+Run via dashboard. Status: success.
+Brief: Instagram feed photo of our kaya toast set on a table by the window, morning light. I have a real photo of the kaya toast set.
+Output: memory/obsidian-vault/output/sunrise-cafe__image-generation-1796134558886.md

@@ -382,3 +382,29 @@ Run via dashboard. Status: success.
 Brief: When should I post this? Facebook — BTS oreo
 Output: memory/obsidian-vault/output/publishing-1796047292851.md
 Apps used: Meta (Facebook and Instagram): page_posts (failed); Meta (Facebook and Instagram): page_insights (failed)
+
+## 2026-11-30 15:04 — post (posted)
+Owner ticked as posted on LinkedIn: advice post: one concrete thing to check before setting a 2027 marketing budget, with a soft DM or reply CTA.
+
+## 2026-11-30 15:25 — newsletter-and-broadcast
+Run via dashboard. Status: success.
+Brief: WhatsApp broadcast: new Christmas brunch set, RM25, walk in from 1 Dec, weekends only.
+Output: memory/obsidian-vault/output/newsletter-and-broadcast-1796052332458.md
+
+## 2026-11-30 15:28 — image-generation
+Run via dashboard. Status: success.
+Brief: Instagram Story telling customers we're closed on 25 Dec and open again on 26 Dec. Christmas feel.
+Output: memory/obsidian-vault/output/image-generation-1796052486039.md
+Apps used: Canva: list-brand-kits
+
+## 2026-12-01 13:18 — audience-analysis
+Run via dashboard. Status: success.
+Brief: check for nov
+Output: memory/obsidian-vault/output/audience-analysis-1796131102760.md
+Apps used: Meta (Facebook and Instagram): page_overview; Meta (Facebook and Instagram): page_posts; Meta (Facebook and Instagram): ig_profile; Meta (Facebook and Instagram): ig_media; Sample data (demo): list_tables; Sample data (demo): read_table; Sample data (demo): read_table; Meta (Facebook and Instagram): page_insights
+
+## 2026-12-01 14:17 — performance-mining
+Run via dashboard. Status: success.
+Brief: Look at our WhatsApp enquiries per week in November from the Google Sheet and tell me what to try next.
+Output: memory/obsidian-vault/output/performance-mining-1796134651399.md
+Apps used: Google Sheets: list_spreadsheets; Google Sheets: list_sheets; Google Sheets: get_sheet_data
