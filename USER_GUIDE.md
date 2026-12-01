@@ -11,10 +11,12 @@ answer a few questions, and get back a draft in a minute or two. It
 never posts, sends, or publishes anything on its own. Everything it
 writes is a **draft** for you to check first.
 
-The menu at the top has five pages:
+The menu at the top has six pages:
 
 - **Home**: start a new post, and see what's waiting for you
 - **Posts**: this week's posts, each going Words → Picture → When → Check
+- **Insights**: what your numbers and customers are telling you, with
+  charts drawn from your own sheets and files
 - **Outbox**: anything waiting for your OK before it's sent
 - **My business**: your brand profile, connected apps, and settings
 - **More**: all 23 tools, Photos & videos, ad results, all drafts, and
@@ -79,6 +81,23 @@ The small grey name on each card is the tool that does that step.
 **Plan my week** makes a short list of posts for the hours you have. It
 reads this month's ad results and what you posted last week. Ticking a
 post as posted is remembered, so later drafts know what already went out.
+
+## Insights
+
+**Insights** (in the top menu) is where the tools that *look* at your
+business put what they find: Check my numbers, Understand my customers,
+Look at a competitor, Plan my month and Is this trend for us? Drafts are
+for things you'll post; findings go here.
+
+When a finding has numbers, you see a chart or table. It is drawn from your
+own Google Sheet, attached Excel or CSV file, or the sample data, read at
+the moment you open the page. The assistant never types the numbers itself.
+Under each chart: **Show the numbers** (the same figures as a table), where
+they came from, and when they were read. Point at a bar or dot to see its
+value. A **Sample data (demo)** badge means made-up demo numbers; **Example
+rows, not real numbers** means your sheet still has the example rows in it.
+If a chart can't be drawn (the file was removed, or the app is switched
+off), the card says why. **Read the findings** opens the full write-up.
 
 ## How it works (More → How it works)
 
@@ -206,8 +225,9 @@ The draft appears in the same box, and you can finish it there:
 Under some drafts, **Make from this draft** lists what the system can
 make from it, each with its own button. Nothing is made until you click.
 **Make photo** and **Make video** open Photos & videos with the settings
-already filled in. Charts, Canva designs and calendar rows are listed
-there too and get their buttons in the next update.
+already filled in. **Show on Insights** opens the chart, table or planned
+posts on the Insights page. Canva designs get their button in the next
+update.
 
 Under a new draft, **Next, using this draft** suggests what usually
 comes next. For example, after a caption it suggests a carousel or a

@@ -14,7 +14,8 @@
     "test:plans": "node scripts/plans-test.js",
     "test:edits": "node scripts/edits-test.js",
     "test:makecards": "node scripts/makecards-test.js",
-    "test:files": "node scripts/files-test.js"
+    "test:files": "node scripts/files-test.js",
+    "test:insights": "node scripts/insights-test.js"
   },
   "dependencies": {
     "@higgsfield/client": "^0.2.6",

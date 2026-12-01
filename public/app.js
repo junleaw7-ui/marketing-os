@@ -413,6 +413,7 @@ function currentRoute() {
 const NAV_GROUPS = {
   '/': ['/'],
   '/posts': ['/posts', '/history'],
+  '/insights': ['/insights'],
   '/approvals': ['/approvals'],
   '/profile': ['/profile', '/apps', '/settings', '/onboard'],
   '/more': ['/more', '/create', '/studio', '/results', '/how', '/map', '/chart'],
@@ -423,7 +424,7 @@ const NAV_GROUPS = {
 // this one sits under. The five nav pages show it only when reached through a
 // link on another page (e.g. Home's "3 posts in progress"), not from the nav.
 const PAGE_NAMES = {
-  '/': 'Home', '/posts': 'Posts', '/approvals': 'Outbox', '/profile': 'My business', '/more': 'More',
+  '/': 'Home', '/posts': 'Posts', '/insights': 'Insights', '/approvals': 'Outbox', '/profile': 'My business', '/more': 'More',
   '/create': 'All tools', '/studio': 'Photos & videos', '/results': 'Ad results', '/how': 'How it works',
   '/map': 'Map', '/chart': 'Chart', '/history': 'All drafts', '/apps': 'Connected apps', '/settings': 'Settings',
   '/onboard': 'Set up my business', '/welcome': 'Welcome',
@@ -432,7 +433,7 @@ const PAGE_PARENT = {
   '/history': '/posts', '/create': '/more', '/studio': '/more', '/results': '/more', '/how': '/more',
   '/map': '/how', '/chart': '/how', '/apps': '/profile', '/settings': '/profile',
 };
-const NAV_ROUTES = new Set(['/', '/posts', '/approvals', '/profile', '/more']);
+const NAV_ROUTES = new Set(['/', '/posts', '/insights', '/approvals', '/profile', '/more']);
 
 function addBackButton(view, route, prev, viaNav) {
   if (route === '/welcome') return;
@@ -496,6 +497,8 @@ async function router() {
       await renderHow(view);
     } else if (route === '/results') {
       await renderResults(view);
+    } else if (route === '/insights') {
+      await renderInsights(view);
     } else if (route === '/create') {
       await renderCreate(view);
     } else if (route === '/studio') {
@@ -556,7 +559,7 @@ document.addEventListener('DOMContentLoaded', () => {
     state.scheduleStatus = null;
     showToast(`Now drafting for ${clientLabel(state.activeClient)}.`, 'success');
     if (currentRoute() === '/welcome') location.hash = '#/';
-    else if (['/', '/posts', '/more', '/how', '/results', '/create', '/studio', '/map', '/chart', '/history', '/profile', '/apps', '/approvals', '/settings'].includes(currentRoute())) router();
+    else if (['/', '/posts', '/insights', '/more', '/how', '/results', '/create', '/studio', '/map', '/chart', '/history', '/profile', '/apps', '/approvals', '/settings'].includes(currentRoute())) router();
     refreshApprovalsCount();
   });
   document.getElementById('hamburger').addEventListener('click', () => {
@@ -3286,6 +3289,214 @@ function nextSkillsFor(skillName, skills) {
   return next;
 }
 
+/* ---------- Insights (insights.js) ---------- */
+
+// The reading skills put their findings here, not in drafts. Their chart
+// and table cards only name a source; the server reads the rows now and the
+// page draws them, so every number shown was really in the sheet or file.
+const INSIGHT_STARTS = [
+  ['performance-mining', 'chart', 'Check my numbers', 'Sales, enquiries, post results: what worked and what to try next.'],
+  ['audience-analysis', 'users', 'Understand my customers', 'What customers ask and say, grouped by theme.'],
+  ['competitor-analysis', 'eye', 'Look at a competitor', 'A fair, factual read of what another business is doing.'],
+  ['content-strategy-and-bets', 'calendar', 'Plan my month', 'A few content bets and a week-by-week plan.'],
+  ['trend-monitoring', 'trending', 'Is this trend for us?', 'Whether a trend you spotted fits your business.'],
+];
+
+const parseNum = (s) => {
+  const t = String(s ?? '').replace(/RM|MYR|\$|%|,|\s/gi, '');
+  if (!t || !/^-?\d*\.?\d+$/.test(t)) return null;
+  return Number(t);
+};
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const shortX = (s) => {
+  const m = String(s).match(/^(\d{4})-(\d{2})-(\d{2})/);
+  return m ? `${Number(m[3])} ${MONTHS[Number(m[2]) - 1]}` : String(s);
+};
+// Column headings as plain words for the chart (tables keep them as they are).
+const prettyCol = (c) => { const t = String(c || '').replace(/_/g, ' ').replace(/\s+/g, ' ').trim(); return t.charAt(0).toUpperCase() + t.slice(1); };
+const fmtNum = (n) => (n === null ? '–' : Math.abs(n) >= 10000 ? `${Math.round(n / 100) / 10}K` : n.toLocaleString('en-MY', { maximumFractionDigits: 2 }));
+
+function niceScale(max) {
+  if (!(max > 0)) return { top: 1, step: 0.25 };
+  const raw = max / 4;
+  const mag = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => s >= raw);
+  return { top: step * Math.ceil(max / step), step };
+}
+
+// One chart: line (change over time) or bar (compare), up to 3 series on one
+// axis. Colours, mark sizes and the hover layer follow the dataviz rules.
+function insightChartSvg(data, width = 640) {
+  const xs = data.rows.map((r) => r[0]);
+  const series = data.columns.slice(1).map((name, i) => ({ name: prettyCol(name), i, values: data.rows.map((r) => parseNum(r[i + 1])) }))
+    .filter((s) => s.values.some((v) => v !== null));
+  if (!xs.length || !series.length) return null;
+  const W = Math.round(Math.max(300, Math.min(1200, width))); const H = W < 480 ? 200 : 240; const L = 40; const R = 16; const T = 14; const B = 34;
+  const pw = W - L - R; const ph = H - T - B;
+  const max = Math.max(...series.flatMap((s) => s.values.filter((v) => v !== null)));
+  const { top, step } = niceScale(max);
+  const y = (v) => T + ph - (v / top) * ph;
+  const band = pw / xs.length;
+  const cx = (i) => L + band * i + band / 2;
+  const every = Math.ceil(xs.length / Math.max(2, Math.floor(pw / 70)));
+  const ticks = [];
+  for (let v = 0; v <= top + 1e-9; v += step) ticks.push(v);
+  const grid = ticks.map((v) => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" class="ic-grid"/><text x="${L - 8}" y="${y(v) + 4}" class="ic-tick" text-anchor="end">${escapeHtml(fmtNum(v))}</text>`).join('');
+  const xLabels = xs.map((x, i) => (i % every === 0 ? `<text x="${cx(i)}" y="${H - 12}" class="ic-tick" text-anchor="middle">${escapeHtml(shortX(x))}</text>` : '')).join('');
+  let marks = '';
+  if (data.kind === 'line') {
+    series.forEach((s) => {
+      const pts = s.values.map((v, i) => (v === null ? null : [cx(i), y(v)]));
+      let d = '';
+      pts.forEach((p, i) => { if (p) d += `${d && pts[i - 1] ? 'L' : 'M'}${p[0].toFixed(1)},${p[1].toFixed(1)}`; });
+      marks += `<path d="${d}" class="ic-line ic-s${s.i + 1}"/>`;
+      marks += pts.map((p) => (p ? `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="4" class="ic-dot ic-s${s.i + 1}"/>` : '')).join('');
+    });
+  } else {
+    const n = series.length;
+    const bw = Math.min(24, (band * 0.7 - (n - 1) * 2) / n);
+    series.forEach((s, k) => {
+      s.values.forEach((v, i) => {
+        if (v === null || v <= 0) return;
+        const x0 = cx(i) - (n * bw + (n - 1) * 2) / 2 + k * (bw + 2);
+        const y0 = y(v); const h = T + ph - y0; const r = Math.min(4, h, bw / 2);
+        marks += `<path class="ic-bar ic-s${s.i + 1}" d="M${x0},${T + ph}V${y0 + r}Q${x0},${y0} ${x0 + r},${y0}H${x0 + bw - r}Q${x0 + bw},${y0} ${x0 + bw},${y0 + r}V${T + ph}Z"/>`;
+      });
+    });
+  }
+  // Last value of a single line series is labelled; the rest is in the tooltip and table.
+  let endLabel = '';
+  if (data.kind === 'line' && series.length === 1) {
+    const s = series[0]; const i = s.values.map((v) => v !== null).lastIndexOf(true);
+    if (i >= 0) endLabel = `<text x="${Math.min(cx(i), W - R - 4)}" y="${y(s.values[i]) - 10}" class="ic-label" text-anchor="middle">${escapeHtml(fmtNum(s.values[i]))}</text>`;
+  }
+  const hits = xs.map((x, i) => `<rect class="ic-hit" x="${L + band * i}" y="${T}" width="${band}" height="${ph}" data-i="${i}"/>`).join('');
+  const svg = `<svg viewBox="0 0 ${W} ${H}" class="ic-svg" role="img" aria-label="${escapeHtml(data.title)}">
+    ${grid}<line x1="${L}" x2="${W - R}" y1="${T + ph}" y2="${T + ph}" class="ic-axis"/>${xLabels}
+    <line class="ic-cross" x1="0" x2="0" y1="${T}" y2="${T + ph}" visibility="hidden"/>${marks}${endLabel}${hits}</svg>`;
+  return { svg, series, xs, cx, W };
+}
+
+function insightTableHtml(data) {
+  return `<div class="ic-table-wrap"><table class="ic-table"><thead><tr>${data.columns.map((c) => `<th scope="col">${escapeHtml(c)}</th>`).join('')}</tr></thead>
+    <tbody>${data.rows.map((r) => `<tr>${r.map((c, i) => `<td${i && parseNum(c) !== null ? ' class="num"' : ''}>${escapeHtml(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+    ${data.truncated ? '<p class="ic-note">Showing the first 200 rows.</p>' : ''}`;
+}
+
+function insightBadges(data) {
+  return `${data.demo ? '<span class="ic-badge">Sample data (demo)</span>' : ''}${data.example ? '<span class="ic-badge warn">Example rows, not real numbers</span>' : ''}`;
+}
+
+async function loadInsightCard(el, file, i) {
+  let data;
+  try {
+    const res = await fetch(`/insights/card?${mediaQ()}&file=${encodeURIComponent(file)}&i=${i}`);
+    data = await res.json();
+  } catch (err) { data = { error: 'Could not load this chart.' }; }
+  if (data.error) {
+    el.innerHTML = `<p class="ic-error">${escapeHtml(data.error)}</p>`;
+    return;
+  }
+  const foot = `<p class="ic-source">From ${escapeHtml(data.source)} · read ${escapeHtml(formatTimestamp(data.readAt))}</p>`;
+  if (data.type === 'table' || !data.rows.length) {
+    el.innerHTML = `<div class="ic-head"><h3 class="ic-title">${escapeHtml(data.title)}</h3>${insightBadges(data)}</div>${data.rows.length ? insightTableHtml(data) : '<p class="ic-note">No rows yet.</p>'}${foot}`;
+    return;
+  }
+  const chart = insightChartSvg(data, el.clientWidth - 24);
+  if (!chart) {
+    el.innerHTML = `<div class="ic-head"><h3 class="ic-title">${escapeHtml(data.title)}</h3>${insightBadges(data)}</div><p class="ic-note">These columns have no numbers to chart, so here they are as a table.</p>${insightTableHtml(data)}${foot}`;
+    return;
+  }
+  const legend = chart.series.length > 1
+    ? `<ul class="ic-legend">${chart.series.map((s) => `<li><span class="ic-key ic-s${s.i + 1}${data.kind === 'line' ? ' line' : ''}"></span>${escapeHtml(s.name)}</li>`).join('')}</ul>` : '';
+  el.innerHTML = `
+    <div class="ic-head"><h3 class="ic-title">${escapeHtml(data.title)}</h3>${insightBadges(data)}</div>
+    ${chart.series.length === 1 ? `<p class="ic-sub">${escapeHtml(chart.series[0].name)} by ${escapeHtml(prettyCol(data.columns[0]).toLowerCase())}</p>` : ''}
+    ${legend}
+    <div class="ic-plot">${chart.svg}<div class="ic-tip" hidden></div></div>
+    <details class="ic-numbers"><summary>Show the numbers</summary>${insightTableHtml(data)}</details>
+    ${foot}`;
+  // Hover: crosshair + one tooltip listing every series at that point.
+  const plot = el.querySelector('.ic-plot');
+  const tip = plot.querySelector('.ic-tip');
+  const cross = plot.querySelector('.ic-cross');
+  const svg = plot.querySelector('svg');
+  plot.querySelectorAll('.ic-hit').forEach((hit) => {
+    const show = () => {
+      const i = Number(hit.dataset.i);
+      tip.innerHTML = `<strong>${escapeHtml(shortX(chart.xs[i]))}</strong>${chart.series.map((s) => `<span><i class="ic-key ic-s${s.i + 1}"></i>${escapeHtml(s.name)}: ${escapeHtml(fmtNum(s.values[i]))}</span>`).join('')}`;
+      tip.hidden = false;
+      const x = chart.cx(i);
+      cross.setAttribute('x1', x); cross.setAttribute('x2', x); cross.setAttribute('visibility', 'visible');
+      const scale = svg.getBoundingClientRect().width / chart.W;
+      const left = x * scale;
+      tip.style.left = `${Math.min(Math.max(left, 70), plot.clientWidth - 70)}px`;
+    };
+    hit.addEventListener('mouseenter', show);
+    hit.addEventListener('mouseleave', () => { tip.hidden = true; cross.setAttribute('visibility', 'hidden'); });
+  });
+}
+
+function insightCalendarHtml(card) {
+  return `<div class="ic-head"><h3 class="ic-title">${card.rows.length} planned ${card.rows.length === 1 ? 'post' : 'posts'}</h3></div>
+    <div class="ic-table-wrap"><table class="ic-table"><thead><tr><th scope="col">Date</th><th scope="col">Platform</th><th scope="col">Format</th><th scope="col">Post idea</th></tr></thead>
+    <tbody>${card.rows.map((r) => `<tr><td>${escapeHtml(shortX(r.date))}</td><td>${escapeHtml(r.platform)}</td><td>${escapeHtml(r.format || '')}</td><td>${escapeHtml(r.post_idea)}${r.notes ? `<br><small>${escapeHtml(r.notes)}</small>` : ''}</td></tr>`).join('')}</tbody></table></div>
+    <p class="ic-note">Add to calendar comes in the next update. For now, copy what you want into your calendar.</p>`;
+}
+
+// A report's text, escaped, with the model's **bold** shown as bold and
+// "---" rules and the draft footer dropped.
+function findingsHtml(body) {
+  return escapeHtml(String(body || '').trim()
+    .split('\n').filter((l) => !/^\s*-{3,}\s*$/.test(l) && !/^\s*(Note:\s*)?Draft only/i.test(l)).join('\n')
+    .replace(/\n{3,}/g, '\n\n'))
+    .replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>')
+    .replace(/^#{1,4}\s+(.+)$/gm, '<b>$1</b>');
+}
+
+async function renderInsights(view) {
+  view.innerHTML = '<div class="empty-state">Loading insights...</div>';
+  const data = await fetchJson(`/insights?${mediaQ()}`);
+  const open = new URLSearchParams(location.hash.split('?')[1] || '').get('open');
+  const business = clientLabel(state.activeClient);
+  const starts = INSIGHT_STARTS.map(([skill, ic, label, hint]) => `
+    <button type="button" class="ins-start" data-skill="${skill}">
+      <span class="make-icon" aria-hidden="true">${icon(ic, 18)}</span>
+      <span><b>${escapeHtml(label)}</b><small>${escapeHtml(hint)}</small></span>
+    </button>`).join('');
+  const reports = data.reports.map((r) => {
+    const visual = r.cards.map((c, i) => (c.type === 'chart' || c.type === 'table'
+      ? `<div class="ic-card" data-file="${escapeHtml(r.filename)}" data-i="${i}"><p class="ic-note">Reading the numbers...</p></div>`
+      : c.type === 'calendar_rows' ? `<div class="ic-card">${insightCalendarHtml(c)}</div>` : '')).join('');
+    const appNames = [...new Set(String(r.apps || '').split(';').map((a) => a.split(':')[0].trim()).filter(Boolean))];
+    const extras = [r.files ? `Files: ${r.files}` : '', appNames.length ? `Data from: ${appNames.join(', ')}` : ''].filter(Boolean).join(' · ');
+    return `
+      <article class="ins-report${r.filename === open ? ' is-open' : ''}" id="ins-${escapeHtml(r.filename.replace(/[^a-z0-9-]/gi, '-'))}">
+        <header class="ins-report-head">
+          <span class="make-icon" aria-hidden="true">${skillIcon(r.skill, 18)}</span>
+          <div>
+            <h2 class="ins-report-title">${escapeHtml(toLabel(r.skill))}</h2>
+            <p class="ins-report-meta">${escapeHtml(formatTimestamp(r.timestamp))}${r.brief ? ` · “${escapeHtml(r.brief.length > 140 ? `${r.brief.slice(0, 140)}…` : r.brief)}”` : ''}</p>
+            ${extras ? `<p class="ins-report-meta">${escapeHtml(extras)}</p>` : ''}
+          </div>
+        </header>
+        ${visual ? `<div class="ins-visuals">${visual}</div>` : ''}
+        <details class="ins-findings"${r.filename === open && !visual ? ' open' : ''}><summary>Read the findings</summary><div class="ins-body">${findingsHtml(r.body)}</div></details>
+      </article>`;
+  }).join('');
+  view.innerHTML = `
+    <div class="hero hero-wide">
+      <h1>Insights</h1>
+      <p>What ${escapeHtml(business)}'s numbers and customers are telling you. Charts are drawn from your own sheets and files, read when you open this page, never typed by the assistant.</p>
+    </div>
+    <section class="ins-starts" aria-label="Start a new insight">${starts}</section>
+    ${reports || '<div class="empty-state">Nothing here yet. Pick one above: attach your sales sheet or connect Google Sheets, and the charts appear here.</div>'}`;
+  view.querySelectorAll('.ins-start').forEach((b) => b.addEventListener('click', () => openSkillPanel(b.dataset.skill)));
+  view.querySelectorAll('.ic-card[data-file]').forEach((el) => loadInsightCard(el, el.dataset.file, el.dataset.i));
+  const target = open && view.querySelector('.ins-report.is-open');
+  if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
 /* ---------- Make cards (makecards.js) ---------- */
 
 // What a skill asked the system to make from its draft, checked by the
@@ -3327,14 +3538,14 @@ function makeCardView(c) {
       return {
         icon: 'chart', title: `${c.type === 'chart' ? 'Chart' : 'Table'}: ${c.title}`,
         detail: `From ${MAKE_APPS[src.app] || src.app}${src.table ? ` › ${src.table}` : ''}`,
-        button: 'Show on Insights', disabled: soon,
+        button: 'Show on Insights', note: 'Drawn from the real rows when you open it.', insights: true,
       };
     }
     case 'calendar_rows':
       return {
         icon: 'calendar', title: `${c.rows.length} planned ${c.rows.length === 1 ? 'post' : 'posts'} for your calendar`,
         detail: c.rows.slice(0, 3).map((r) => `${r.date} ${r.platform}: ${r.post_idea}`).join(' · ') + (c.rows.length > 3 ? ` · and ${c.rows.length - 3} more` : ''),
-        button: 'Add to calendar', disabled: soon,
+        button: 'Show on Insights', insights: true,
       };
     default:
       return null;
@@ -3365,6 +3576,11 @@ function renderMakeCards(skillName, filename) {
   el.querySelectorAll('.make-btn:not([disabled])').forEach((btn) => {
     btn.addEventListener('click', () => {
       const card = cards[Number(btn.dataset.make)];
+      if (card && makeCardView(card).insights) {
+        closeSkillPanel();
+        location.hash = `#/insights?open=${encodeURIComponent(filename)}`;
+        return;
+      }
       if (card && (card.type === 'photo' || card.type === 'video')) {
         openStudioFrom({ text: panelFullText(), skillName, draft: filename, taskId: panelTaskId(), postTopic: state.panelTaskTopic || '', card });
       }

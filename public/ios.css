@@ -171,6 +171,14 @@ h1, h2, h3, h4 { font-family: var(--font-display); letter-spacing: -0.018em; }
 /* Notification badge: iOS red. */
 /* Full tab names on wide screens; short ones in the phone tab bar. */
 .nav-short { display: none; }
+/* Six tabs (Insights added): labels never wrap; on mid-size screens the
+   short "Business" label and tighter spacing keep the bar on one line. */
+.nav-links a { white-space: nowrap; }
+@media (max-width: 1400px) {
+  .nav-links a { padding: 7px 12px; }
+  .nav-long { display: none; }
+  .nav-short { display: inline; }
+}
 .nav-count { background: var(--danger); color: #fff; font-weight: 600; font-variant-numeric: tabular-nums; }
 
 /* ---------- Page entrance ---------- */

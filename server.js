@@ -17,6 +17,8 @@ const { createTokenExpiry } = require('./token-expiry');
 const { createMedia } = require('./media');
 const MAKECARDS = require('./makecards');
 const { createFiles } = require('./files');
+const { createInsights } = require('./insights');
+const { createSheetsReader } = require('./sheets-read');
 const { words: countWords, wordEdits, editShare } = require('./edits');
 const TOKEN_EXPIRY = createTokenExpiry();
 
@@ -1692,6 +1694,15 @@ const FILES = createFiles({ root: ROOT, clientsDir: CLIENTS_DIR });
 app.get('/files', mediaRoute((b) => ({ files: FILES.list(b) }), { write: false }));
 app.post('/files/upload', mediaRoute((b, body) => FILES.add(b, body)));
 app.post('/files/:id/delete', mediaRoute((b, body, req) => FILES.remove(b, req.params.id)));
+
+// Insights (insights.js): the reading skills' findings, with charts and
+// tables drawn from rows the server reads itself.
+const INSIGHTS = createInsights({
+  root: ROOT, outputDir: OUTPUT_DIR, filenameRe: HISTORY_FILENAME_RE, parseOutputFile,
+  decodeCards: MAKECARDS.decodeCards, files: FILES, connectors: CONNECTORS, sheets: createSheetsReader(),
+});
+app.get('/insights', mediaRoute((b) => ({ reports: INSIGHTS.list(b), skills: INSIGHTS.INSIGHT_SKILLS }), { write: false }));
+app.get('/insights/card', mediaRoute((b, body, req) => INSIGHTS.cardData(b, req.query.file, req.query.i), { write: false }));
 
 app.get('/settings', (req, res) => {
   const claudeMd = fs.readFileSync(path.join(ROOT, 'CLAUDE.md'), 'utf8');
