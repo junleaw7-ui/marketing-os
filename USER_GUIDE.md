@@ -145,6 +145,16 @@ Before you click Run, it helps to have:
 Each skill has an **Example**. **Use this example** puts it in the box,
 but change its details to your own before running.
 
+**+ Add file** under the box attaches files to your request: photos,
+screenshots, a PDF menu or price list, a Word document, an Excel or CSV
+sheet of your numbers, or a short video (up to 3 minutes). Up to 8 files,
+each up to 50 MB for a video, 20 MB for a PDF and 10 MB for the rest. The
+assistant reads them and says which file each fact came from. For a video
+it looks at four still frames, because it can't watch or hear it. Old
+.doc and .xls files can't be read: save them as .docx or .xlsx first.
+Files stay on this computer in your business's own folder. Click × on a
+file to remove it.
+
 ## Product photos and videos (More → Photos & videos)
 
 1. **Upload a photo** of your real product (JPG, PNG or WebP, up to
@@ -192,6 +202,12 @@ The draft appears in the same box, and you can finish it there:
   the assistant remembers the change so future drafts get it right the
   first time.
 - **Copy** to paste it where you post it.
+
+Under some drafts, **Make from this draft** lists what the system can
+make from it, each with its own button. Nothing is made until you click.
+**Make photo** and **Make video** open Photos & videos with the settings
+already filled in. Charts, Canva designs and calendar rows are listed
+there too and get their buttons in the next update.
 
 Under a new draft, **Next, using this draft** suggests what usually
 comes next. For example, after a caption it suggests a carousel or a

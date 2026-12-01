@@ -16,6 +16,7 @@ const adsFetch = require('./connectors/meta-gateway/ads-fetch');
 const { createTokenExpiry } = require('./token-expiry');
 const { createMedia } = require('./media');
 const MAKECARDS = require('./makecards');
+const { createFiles } = require('./files');
 const { words: countWords, wordEdits, editShare } = require('./edits');
 const TOKEN_EXPIRY = createTokenExpiry();
 
@@ -37,6 +38,8 @@ const app = express();
 app.use('/schedule/prepare', express.json({ limit: '75mb' }));
 // Photos & videos: a product photo up to 7 MB, sent as base64.
 app.use('/media/upload', express.json({ limit: '12mb' }));
+// Add file: up to a 50 MB short video, sent as base64.
+app.use('/files/upload', express.json({ limit: '70mb' }));
 app.use(express.json());
 app.use(express.static(path.join(ROOT, 'public')));
 
@@ -82,14 +85,16 @@ function oneLine(text, max) {
   return String(text || '').replace(/\s+/g, ' ').trim().slice(0, max);
 }
 
-function buildOutputFrontmatter({ status, skill, client, timestamp, apps, brief, make }) {
+function buildOutputFrontmatter({ status, skill, client, timestamp, apps, brief, make, files }) {
   const appsLine = apps ? `apps: ${apps}\n` : '';
   // The owner's brief, so History and the reference picker can show what
   // each draft was about.
   const briefLine = brief && oneLine(brief, 300) ? `brief: ${oneLine(brief, 300)}\n` : '';
   // Checked make cards (makecards.js), as one line of JSON.
   const makeLine = make ? `make: ${make}\n` : '';
-  return `---\nstatus: ${status}\nskill: ${skill}\nclient: ${client || 'none'}\ntimestamp: ${timestamp}\n${appsLine}${briefLine}${makeLine}---\n`;
+  // Names of the files the owner attached (files.js), for All drafts.
+  const filesLine = files && files.length ? `files: ${oneLine(files.join(', '), 300)}\n` : '';
+  return `---\nstatus: ${status}\nskill: ${skill}\nclient: ${client || 'none'}\ntimestamp: ${timestamp}\n${appsLine}${briefLine}${filesLine}${makeLine}---\n`;
 }
 
 // Drafts saved before briefs went into the file: their brief is still in the
@@ -209,6 +214,7 @@ function parseOutputFile(content) {
     editWords: fields.editWords ? Number(fields.editWords) : 0,
     rewrites: fields.rewrites ? Number(fields.rewrites) : 0,
     make: fields.make || null,
+    files: fields.files || null,
     body: match[2],
     hasFrontmatter: true,
   };
@@ -399,10 +405,10 @@ function getMemoryTail(memoryPath, maxEntries) {
 const AD_SKILLS = new Set(['ad-creative', 'performance-mining', 'content-strategy-and-bets']);
 
 app.post('/run-skill', async (req, res) => {
-  const { skillName, brief, clientName, referenceFile, taskId } = req.body || {};
+  const { skillName, brief, clientName, referenceFile, taskId, files } = req.body || {};
   const business = typeof clientName === 'string' ? clientName : '';
   const adsBlock = AD_SKILLS.has(skillName) && isKnownBusiness(business) ? await ADS.promptBlock(business) : '';
-  runSkill({ skillName, brief, clientName, referenceFile, taskId, adsBlock }, (err, result) => {
+  runSkill({ skillName, brief, clientName, referenceFile, taskId, adsBlock, files }, (err, result) => {
     if (err) return res.status(err.status || 500).json({ error: err.error });
     res.json(result);
   });
@@ -412,7 +418,7 @@ app.post('/run-skill', async (req, res) => {
 // memory, and links the draft to any Outbox actions the run prepared and to
 // the weekly-plan task it was started from. done(err, { output, appCalls,
 // filename }); err is { status, error }.
-function runSkill({ skillName, brief, clientName, referenceFile, taskId, referenceNote, adsBlock }, done) {
+function runSkill({ skillName, brief, clientName, referenceFile, taskId, referenceNote, adsBlock, files }, done) {
   const startedAt = Date.now();
 
   if (!isValidSkillName(skillName)) {
@@ -474,6 +480,8 @@ function runSkill({ skillName, brief, clientName, referenceFile, taskId, referen
     : fs.readFileSync(path.join(ROOT, 'memory', 'active-todos.md'), 'utf8');
   const skillMd = skillForPrompt(SKILL_INDEX[skillName].path);
   const connectorRun = CONNECTORS.forRun(skillName, isClientRun ? clientName : '');
+  // Files the owner attached to this brief (only this business's own).
+  const attached = FILES.forRun(isClientRun ? clientName : '', files);
   const prompt = [
     `Use the "${skillName}" skill as defined below. Follow its process and`,
     `output format exactly. Reply with the output only — no preamble about`,
@@ -498,6 +506,7 @@ function runSkill({ skillName, brief, clientName, referenceFile, taskId, referen
     `--- END SKILL DEFINITION ---`,
     MAKECARDS.promptBlock(skillName),
     referenceBlock,
+    attached.block,
     adsBlock || '',
     ``,
     `Brief: ${brief}`,
@@ -541,6 +550,7 @@ function runSkill({ skillName, brief, clientName, referenceFile, taskId, referen
       apps: appsUsed,
       brief,
       make: MAKECARDS.encodeCards(made.cards),
+      files: attached.names,
     });
     const output = applyCharCounts(dropNarration(made.text));
     fs.writeFileSync(outputPath, frontmatter + output);
@@ -1209,7 +1219,7 @@ app.get('/history/:filename', (req, res) => {
     const content = fs.readFileSync(resolvedPath, 'utf8');
     const parsed = parseOutputFile(content);
     const skill = parsed.skill || (filename.match(HISTORY_FILENAME_RE) || [])[2];
-    res.json({ content: parsed.body, status: parsed.status, skill: parsed.skill, client: parsed.client, apps: parsed.apps, make: MAKECARDS.decodeCards(parsed.make, skill) });
+    res.json({ content: parsed.body, status: parsed.status, skill: parsed.skill, client: parsed.client, apps: parsed.apps, files: parsed.files, make: MAKECARDS.decodeCards(parsed.make, skill) });
   } catch (err) {
     res.status(404).json({ error: 'Output file not found.' });
   }
@@ -1676,6 +1686,12 @@ app.post('/media/video', mediaRoute((b, body) => MEDIA.startVideo(b, body)));
 app.post('/media/:id/check', mediaRoute((b, body, req) => MEDIA.setCheck(b, req.params.id, Boolean(body.ok))));
 app.post('/media/:id/cancel', mediaRoute((b, body, req) => MEDIA.cancelVideo(b, req.params.id)));
 app.post('/media/:id/delete', mediaRoute((b, body, req) => MEDIA.remove(b, req.params.id)));
+
+// Add file (files.js): files attached to a brief, kept per business.
+const FILES = createFiles({ root: ROOT, clientsDir: CLIENTS_DIR });
+app.get('/files', mediaRoute((b) => ({ files: FILES.list(b) }), { write: false }));
+app.post('/files/upload', mediaRoute((b, body) => FILES.add(b, body)));
+app.post('/files/:id/delete', mediaRoute((b, body, req) => FILES.remove(b, req.params.id)));
 
 app.get('/settings', (req, res) => {
   const claudeMd = fs.readFileSync(path.join(ROOT, 'CLAUDE.md'), 'utf8');

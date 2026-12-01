@@ -64,6 +64,13 @@
       <div class="panel-example-text"><span class="panel-example-label">Example:</span> <span id="panel-example-text"></span></div>
       <button type="button" class="panel-example-use" id="panel-example-use">Use this example</button>
     </div>
+    <div class="panel-files">
+      <button type="button" class="reference-toggle" id="panel-files-add" aria-describedby="panel-files-hint">+ Add file</button>
+      <input type="file" id="panel-files-input" multiple hidden
+        accept=".jpg,.jpeg,.png,.webp,.gif,.pdf,.docx,.xlsx,.csv,.txt,.md,.mp4,.mov,.webm,.m4v">
+      <ul class="file-chips" id="panel-files-list" aria-live="polite"></ul>
+      <p class="file-hint" id="panel-files-hint">Photos, screenshots, PDF, Word, Excel or a short video. Files stay on this computer.</p>
+    </div>
     <button type="button" class="reference-toggle" id="reference-toggle">+ Reference a prior draft</button>
     <div class="reference-picker" id="reference-picker" hidden>
       <div class="ref-head">

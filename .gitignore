@@ -43,6 +43,10 @@ memory/media/
 clients/*/media/
 memory/media-usage.json
 
+# Add file: files owners attach to a brief (menus, sales sheets, screenshots), per machine
+memory/uploads/
+clients/*/uploads/
+
 # Local secrets (Higgsfield HF_CREDENTIALS and any other key-id:secret pairs)
 .env.local
 .env.*.local

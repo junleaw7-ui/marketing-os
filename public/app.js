@@ -2904,6 +2904,8 @@ async function openSkillPanel(skillName, opts = {}) {
   runBtn.textContent = 'Run';
   runBtn.classList.remove('pulsing');
 
+  state.panelFiles = [];
+  renderPanelFiles();
   document.getElementById('reference-picker').hidden = true;
   document.getElementById('reference-toggle').textContent = '+ Reference a prior draft';
   document.getElementById('panel-reference').value = '';
@@ -3107,6 +3109,10 @@ document.addEventListener('DOMContentLoaded', () => {
       showToast('Please describe what you need first.', 'error');
       return;
     }
+    if ((state.panelFiles || []).some((f) => f.uploading)) {
+      showToast('Wait a moment: a file is still being added.', 'error');
+      return;
+    }
 
     const myToken = ++runToken;
     const isCurrentToken = (t) => t === runToken;
@@ -3141,7 +3147,10 @@ document.addEventListener('DOMContentLoaded', () => {
       const response = await fetch('/run-skill', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ skillName: activeSkill.skillName, brief, clientName: state.activeClient, referenceFile, taskId: panelTaskId() }),
+        body: JSON.stringify({
+          skillName: activeSkill.skillName, brief, clientName: state.activeClient, referenceFile, taskId: panelTaskId(),
+          files: (state.panelFiles || []).filter((f) => f.id).map((f) => f.id),
+        }),
       });
       const data = await response.json();
       if (!isCurrentToken(myToken)) return;
@@ -3884,6 +3893,71 @@ function splitPostText(body) {
   };
   return { post, notes, merge };
 }
+
+/* ---------- Add file (files.js) ---------- */
+
+// Files attached to the brief in the skill panel. Each is uploaded as soon
+// as it is picked, so Run only sends their ids.
+const PANEL_FILE_LIMIT = 8;
+const PANEL_FILE_MAX_MB = 50;
+
+function panelFileSize(bytes) {
+  return bytes >= 1024 * 1024 ? `${Math.round(bytes / 1024 / 1024 * 10) / 10} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
+}
+
+function renderPanelFiles() {
+  const list = document.getElementById('panel-files-list');
+  const files = state.panelFiles || [];
+  list.innerHTML = files.map((f, i) => `
+    <li class="file-chip${f.uploading ? ' is-uploading' : ''}">
+      <span class="file-chip-name">${escapeHtml(f.name)}</span>
+      <span class="file-chip-meta">${f.uploading ? 'Adding…' : escapeHtml([f.label, f.note || panelFileSize(f.size)].filter(Boolean).join(' · '))}</span>
+      ${f.uploading ? '' : `<button type="button" class="file-chip-remove" data-i="${i}" aria-label="Remove ${escapeHtml(f.name)}">×</button>`}
+    </li>`).join('');
+  list.hidden = !files.length;
+  document.getElementById('panel-files-add').textContent = files.length ? '+ Add another file' : '+ Add file';
+  list.querySelectorAll('.file-chip-remove').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const [f] = state.panelFiles.splice(Number(btn.dataset.i), 1);
+      renderPanelFiles();
+      // Removed from this brief and from this computer.
+      if (f && f.id) postDashboard(`/files/${encodeURIComponent(f.id)}/delete`, { clientName: state.activeClient }).catch(() => {});
+    });
+  });
+}
+
+async function addPanelFiles(fileList) {
+  state.panelFiles = state.panelFiles || [];
+  for (const file of Array.from(fileList)) {
+    if (state.panelFiles.length >= PANEL_FILE_LIMIT) { showToast(`Up to ${PANEL_FILE_LIMIT} files per request.`, 'error'); break; }
+    if (file.size > PANEL_FILE_MAX_MB * 1024 * 1024) { showToast(`${file.name} is over ${PANEL_FILE_MAX_MB} MB.`, 'error'); continue; }
+    const entry = { name: file.name, size: file.size, uploading: true };
+    state.panelFiles.push(entry);
+    renderPanelFiles();
+    const skillAtStart = activeSkill && activeSkill.skillName;
+    try {
+      // eslint-disable-next-line no-await-in-loop
+      const data = await readFileBase64(file);
+      // eslint-disable-next-line no-await-in-loop
+      const out = await postDashboard('/files/upload', { clientName: state.activeClient, name: file.name, data });
+      Object.assign(entry, out.file, { uploading: false });
+    } catch (err) {
+      state.panelFiles = state.panelFiles.filter((f) => f !== entry);
+      showToast(err.message || `${file.name} could not be added.`, 'error');
+    }
+    if (!activeSkill || activeSkill.skillName !== skillAtStart) return;
+    renderPanelFiles();
+  }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  const input = document.getElementById('panel-files-input');
+  document.getElementById('panel-files-add').addEventListener('click', () => input.click());
+  input.addEventListener('change', () => {
+    if (input.files && input.files.length) addPanelFiles(input.files);
+    input.value = '';
+  });
+});
 
 function readFileBase64(file) {
   return new Promise((resolve, reject) => {
