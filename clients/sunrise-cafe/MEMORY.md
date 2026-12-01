@@ -144,3 +144,14 @@ Output: memory/obsidian-vault/output/sunrise-cafe__caption-writing-1796049724435
 Run via dashboard. Status: success.
 Brief: Instagram feed photo of our kaya toast set on a table by the window, morning light. I have a real photo of the kaya toast set.
 Output: memory/obsidian-vault/output/sunrise-cafe__image-generation-1796134558886.md
+
+## 2026-12-01 14:28 — performance-mining
+Run via dashboard. Status: success.
+Brief: Look at my attached November sales sheet. Also tell me what product and price the attached poster shows. What should we try next?
+Output: memory/obsidian-vault/output/sunrise-cafe__performance-mining-1796135306073.md
+Apps used: Sample data (demo): list_tables; Sample data (demo): read_table
+
+## 2026-12-01 14:29 — clip-extraction
+Run via dashboard. Status: success.
+Brief: Here is a short test video I filmed. Describe what you can see in it and pick one moment for a Reel.
+Output: memory/obsidian-vault/output/sunrise-cafe__clip-extraction-1796135349154.md

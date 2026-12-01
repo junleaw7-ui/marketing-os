@@ -48,3 +48,4 @@
 2026-11-30T15:28:06.034Z image-generation root Canva: list-brand-kits
 2026-12-01T13:18:22.753Z audience-analysis root Meta (Facebook and Instagram): page_overview; Meta (Facebook and Instagram): page_posts; Meta (Facebook and Instagram): ig_profile; Meta (Facebook and Instagram): ig_media; Sample data (demo): list_tables; Sample data (demo): read_table; Sample data (demo): read_table; Meta (Facebook and Instagram): page_insights
 2026-12-01T14:17:31.393Z performance-mining root Google Sheets: list_spreadsheets; Google Sheets: list_sheets; Google Sheets: get_sheet_data
+2026-12-01T14:28:26.070Z performance-mining sunrise-cafe Sample data (demo): list_tables; Sample data (demo): read_table
