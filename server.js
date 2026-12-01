@@ -1694,6 +1694,13 @@ const FILES = createFiles({ root: ROOT, clientsDir: CLIENTS_DIR });
 app.get('/files', mediaRoute((b) => ({ files: FILES.list(b) }), { write: false }));
 app.post('/files/upload', mediaRoute((b, body) => FILES.add(b, body)));
 app.post('/files/:id/delete', mediaRoute((b, body, req) => FILES.remove(b, req.params.id)));
+// Make photo: a photo attached to the brief becomes a product photo in
+// Photos & videos (same 7 MB and JPG/PNG/WebP checks as an upload).
+app.post('/media/from-file', mediaRoute((b, body) => {
+  const img = FILES.image(b, body.fileId);
+  if (!img) return { error: 'That attached photo is no longer here.' };
+  return MEDIA.addUpload(b, { name: img.name.replace(/\.[a-z0-9]+$/i, ''), base64: img.buf.toString('base64') });
+}));
 
 // Insights (insights.js): the reading skills' findings, with charts and
 // tables drawn from rows the server reads itself.

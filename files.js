@@ -338,6 +338,14 @@ function createFiles({ root, clientsDir, now = () => Date.now(), frameFn = video
     return { ok: true };
   }
 
+  // An attached photo's bytes, so Make photo can use it as the real
+  // product photo (it is copied into Photos & videos as the owner's own).
+  function image(business, id) {
+    const m = readMeta(business, id);
+    if (!m || m.kind !== 'image') return null;
+    try { return { name: m.name, buf: fs.readFileSync(path.join(dirFor(business), `${m.id}.${m.ext}`)) }; } catch { return null; }
+  }
+
   // Rows of an Excel or CSV file, for Insights charts (makecards source app "file").
   function sheets(business, id) {
     const m = readMeta(business, id);
@@ -388,7 +396,7 @@ function createFiles({ root, clientsDir, now = () => Date.now(), frameFn = video
     return { block, names: files.map((m) => m.name) };
   }
 
-  return { add, list, remove, sheets, forRun, dirFor };
+  return { add, list, remove, sheets, image, forRun, dirFor };
 }
 
 function parseCsv(text) {

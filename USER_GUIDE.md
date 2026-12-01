@@ -191,11 +191,20 @@ file to remove it.
    will charge before you click **Make the video**. It usually takes a
    few minutes; you can leave the page.
 
-**From an Image Generation or Video Production draft:** click **Make this
-in Photos & videos** under the draft (in the skill box or in All drafts). The
-page opens with the draft's setting, size and camera move already filled
-in. Pick your real photo, check the settings and the price, and click
-Make. The skill only writes the plan; nothing is made until you click.
+**From an Image Generation draft:** click **Make photo** under the draft.
+You make the photo right there, without leaving the draft:
+
+1. Pick your real product photo: one you uploaded before, a photo you
+   attached to the request with **+ Add file**, or **Upload a photo**.
+2. Check the kind, size, how many and the setting (filled in from the
+   draft). The price and today's photos left are shown next to the button.
+3. Click **Make**. Each photo appears below as Photo 1, Photo 2 and so on;
+   making again adds new ones and keeps the old ones.
+
+**From a Video Production draft:** click **Make video**. Photos & videos
+opens with the camera move and shape filled in; pick a checked photo, check
+the price, and click Make. The skill only writes the plan; nothing is made
+until you click.
 
 Every AI photo and video starts as **needs your check**. Click **Compare
 and check** to see it next to your real photo. Look at the shape,
@@ -224,7 +233,8 @@ The draft appears in the same box, and you can finish it there:
 
 Under some drafts, **Make from this draft** lists what the system can
 make from it, each with its own button. Nothing is made until you click.
-**Make photo** and **Make video** open Photos & videos with the settings
+**Make photo** makes the photo under the draft (see Product photos and
+videos above); **Make video** opens Photos & videos with the settings
 already filled in. **Show on Insights** opens the chart, table or planned
 posts on the Insights page. Canva designs get their button in the next
 update.

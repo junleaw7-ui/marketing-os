@@ -3518,7 +3518,7 @@ function makeCardView(c) {
       return {
         icon: 'image', title: 'Photo from your real product photo',
         detail: [MAKE_PRESETS[c.preset] || c.preset, c.aspect, c.count > 1 ? `${c.count} photos` : '', c.scene].filter(Boolean).join(' · '),
-        button: 'Make photo', note: 'Pick your product photo next. Nothing is made until you click Make there.',
+        button: 'Make photo', note: 'Pick your real product photo below. Nothing is made until you click Make.',
       };
     case 'video':
       return {
@@ -3571,8 +3571,12 @@ function renderMakeCards(skillName, filename) {
           <button type="button" class="${v.disabled ? 'secondary-btn' : 'run-btn'} make-btn" data-make="${i}"${v.disabled ? ` disabled title="${escapeHtml(v.disabled)}"` : ''}>${escapeHtml(v.button)}</button>
           ${v.disabled ? `<span class="make-soon">${escapeHtml(v.disabled)}</span>` : ''}
         </li>`).join('')}
-    </ul>`;
+    </ul>
+    <div class="make-photo" id="make-photo" hidden></div>`;
   el.hidden = false;
+  // Photos already made for this draft open the maker straight away.
+  const photoCard = cards.find((c) => c.type === 'photo');
+  if (photoCard) openMakePhoto(photoCard, filename, { onlyIfMade: true });
   el.querySelectorAll('.make-btn:not([disabled])').forEach((btn) => {
     btn.addEventListener('click', () => {
       const card = cards[Number(btn.dataset.make)];
@@ -3581,11 +3585,173 @@ function renderMakeCards(skillName, filename) {
         location.hash = `#/insights?open=${encodeURIComponent(filename)}`;
         return;
       }
-      if (card && (card.type === 'photo' || card.type === 'video')) {
+      if (card && card.type === 'photo') {
+        openMakePhoto(card, filename);
+        return;
+      }
+      if (card && card.type === 'video') {
         openStudioFrom({ text: panelFullText(), skillName, draft: filename, taskId: panelTaskId(), postTopic: state.panelTaskTopic || '', card });
       }
     });
   });
+}
+
+/* ---------- Make photo, under the draft ---------- */
+
+// The photo card's settings, the owner's real product photo, one click: the
+// server asks Gemini (media.js, same prompt and daily limits as Photos &
+// videos). Every photo made for this draft stays here as a version
+// (Photo 1, Photo 2...) and needs the owner's product check before use.
+async function openMakePhoto(card, filename, { onlyIfMade = false } = {}) {
+  const box = document.getElementById('make-photo');
+  if (!box || !filename) return;
+  let st;
+  let items;
+  try {
+    [st, { items }] = await Promise.all([fetchJson(`/media/status?${mediaQ()}`), fetchJson(`/media?${mediaQ()}`)]);
+  } catch (err) {
+    if (!onlyIfMade) showToast('Photos & videos could not be loaded. Try again.', 'error');
+    return;
+  }
+  if (panelDraft.filename !== filename || !document.body.contains(box)) return;
+  const madeFor = (list) => list.filter((i) => i.kind === 'photo' && i.source === 'gemini' && i.fromDraft === filename).sort((a, b) => a.createdAt - b.createdAt);
+  if (onlyIfMade && !madeFor(items).length) return;
+
+  if (!state.makePhoto || state.makePhoto.filename !== filename) {
+    state.makePhoto = { filename, sourceId: '', imported: {}, preset: card.preset, scene: card.scene || '', aspect: card.aspect, count: card.count || 1 };
+  }
+  const mp = state.makePhoto;
+  const realPhotos = () => items.filter((i) => i.kind === 'photo' && i.source === 'upload' && i.file);
+  if (!mp.sourceId && realPhotos().length === 1) mp.sourceId = realPhotos()[0].id;
+  let busy = false;
+
+  const reload = async () => {
+    try { ({ items } = await fetchJson(`/media?${mediaQ()}`)); } catch (err) { /* keep what is shown */ }
+    if (panelDraft.filename === filename && document.body.contains(box)) render();
+  };
+
+  function render() {
+    const made = madeFor(items);
+    const attached = (state.panelFiles || []).filter((f) => f.id && f.kind === 'image' && !mp.imported[f.id]);
+    const preset = st.presets[mp.preset] || {};
+    const cost = (st.gemini.priceUsd || 0) * mp.count;
+    const left = Math.max(0, st.limits.images - st.used.images);
+    const option = (value, label, on) => `<option value="${escapeHtml(value)}"${on ? ' selected' : ''}>${escapeHtml(label)}</option>`;
+    box.innerHTML = `
+      <h4 class="mp-head">Make the photo</h4>
+      <p class="mp-step">1. Your real product photo</p>
+      <div class="mp-sources" role="radiogroup" aria-label="Your real product photo">
+        ${realPhotos().map((i) => `
+          <button type="button" class="mp-src${i.id === mp.sourceId ? ' is-on' : ''}" role="radio" aria-checked="${i.id === mp.sourceId}" data-src="${escapeHtml(i.id)}">
+            <img src="${escapeHtml(mediaSrc(i))}" alt=""><span>${escapeHtml(i.title)}</span>
+          </button>`).join('')}
+        ${attached.map((f) => `
+          <button type="button" class="mp-src mp-attached" data-file="${escapeHtml(f.id)}">
+            <span class="mp-ph" aria-hidden="true">${icon('image', 20)}</span><span>Use ${escapeHtml(f.name)} (attached)</span>
+          </button>`).join('')}
+        <button type="button" class="mp-src mp-upload" id="mp-upload"><span class="mp-ph" aria-hidden="true">+</span><span>Upload a photo</span></button>
+        <input type="file" id="mp-upload-input" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" hidden>
+      </div>
+      <p class="mp-step">2. The new photo</p>
+      <div class="mp-settings">
+        <label>Kind <select id="mp-preset">${Object.entries(st.presets).map(([id, p]) => option(id, p.label, id === mp.preset)).join('')}</select></label>
+        <label>Size <select id="mp-aspect">${Object.entries(st.aspects).map(([a, l]) => option(a, `${a} · ${l}`, a === mp.aspect)).join('')}</select></label>
+        <label>How many <select id="mp-count">${[1, 2, 3, 4].map((n) => option(String(n), String(n), n === mp.count)).join('')}</select></label>
+        <label class="mp-scene">Setting${preset.needsScene ? ' (needed for this kind)' : ''}
+          <input type="text" id="mp-scene" maxlength="400" value="${escapeHtml(mp.scene)}" placeholder="${escapeHtml(preset.hint || 'Where the product is, the light, a few props')}">
+        </label>
+      </div>
+      ${st.gemini.ready ? '' : '<p class="ic-error">Photos are not set up: add GEMINI_API_KEY to .env and restart the dashboard.</p>'}
+      <div class="mp-go">
+        <button type="button" class="run-btn" id="mp-make"${!st.gemini.ready || busy ? ' disabled' : ''}>${busy ? 'Making… about 10 to 30 seconds' : `Make ${mp.count} photo${mp.count === 1 ? '' : 's'}`}</button>
+        <span class="mp-cost">About US$${cost.toFixed(2)} with Gemini · ${left} of today's ${st.limits.images} photos left</span>
+      </div>
+      ${made.length ? `
+        <p class="mp-step">Photos for this draft</p>
+        <ul class="mp-grid">
+          ${made.map((i, n) => `
+            <li class="mp-item">
+              <img src="${escapeHtml(mediaSrc(i))}" alt="Photo ${n + 1}: ${escapeHtml(i.title)}">
+              <div class="mp-item-head"><b>Photo ${n + 1}</b><span class="mp-chip ${i.check === 'ok' ? 'ok' : 'todo'}">${i.check === 'ok' ? 'Checked ✓' : 'Needs your check'}</span></div>
+              <div class="mp-actions">
+                <button type="button" class="${i.check === 'ok' ? 'secondary-btn' : 'run-btn'}" data-check="${escapeHtml(i.id)}">${i.check === 'ok' ? 'Compare' : 'Compare and check'}</button>
+                ${panelTaskId() ? `<button type="button" class="secondary-btn" data-post="${escapeHtml(i.id)}">Add to this post</button>` : ''}
+                <button type="button" class="link-btn" data-del="${escapeHtml(i.id)}">Delete</button>
+              </div>
+            </li>`).join('')}
+        </ul>
+        <p class="mp-note">Only photos you've checked can be scheduled or turned into a video. Look at the shape, colours, label and any printed words.</p>` : ''}`;
+    box.hidden = false;
+    wire();
+  }
+
+  function wire() {
+    box.querySelectorAll('[data-src]').forEach((b) => b.addEventListener('click', () => { mp.sourceId = b.dataset.src; render(); }));
+    box.querySelectorAll('[data-file]').forEach((b) => b.addEventListener('click', async () => {
+      b.disabled = true;
+      try {
+        const out = await postDashboard('/media/from-file', { clientName: state.activeClient, fileId: b.dataset.file });
+        mp.imported[b.dataset.file] = out.item.id;
+        items = [out.item, ...items];
+        mp.sourceId = out.item.id;
+        render();
+      } catch (err) { b.disabled = false; showToast(err.message, 'error'); }
+    }));
+    const input = box.querySelector('#mp-upload-input');
+    box.querySelector('#mp-upload').addEventListener('click', () => input.click());
+    input.addEventListener('change', async () => {
+      const file = input.files && input.files[0];
+      if (!file) return;
+      try {
+        const out = await postDashboard('/media/upload', { clientName: state.activeClient, name: file.name.replace(/\.[^.]+$/, ''), base64: await readFileBase64(file) });
+        items = [out.item, ...items];
+        mp.sourceId = out.item.id;
+        render();
+      } catch (err) { showToast(err.message, 'error'); }
+    });
+    box.querySelector('#mp-preset').addEventListener('change', (e) => { mp.preset = e.target.value; render(); });
+    box.querySelector('#mp-aspect').addEventListener('change', (e) => { mp.aspect = e.target.value; });
+    box.querySelector('#mp-count').addEventListener('change', (e) => { mp.count = Number(e.target.value); render(); });
+    box.querySelector('#mp-scene').addEventListener('input', (e) => { mp.scene = e.target.value; });
+    box.querySelector('#mp-make').addEventListener('click', async () => {
+      if (!mp.sourceId) { showToast('Pick your real product photo first (step 1).', 'error'); return; }
+      if ((st.presets[mp.preset] || {}).needsScene && !mp.scene.trim()) { showToast('Describe the setting for this kind of photo.', 'error'); return; }
+      busy = true;
+      render();
+      try {
+        const out = await postDashboard('/media/images', {
+          clientName: state.activeClient, sourceId: mp.sourceId, preset: mp.preset, scene: mp.scene, aspect: mp.aspect, count: mp.count,
+          draft: filename, postId: panelTaskId(),
+        });
+        if (out.items.length) showToast(`${out.items.length} new photo${out.items.length === 1 ? '' : 's'} below. Compare and check before using.`, 'success');
+        if (out.errors && out.errors.length) showToast(out.errors.join(' '), 'error');
+        st = await fetchJson(`/media/status?${mediaQ()}`).catch(() => st);
+      } catch (err) { showToast(err.message, 'error'); }
+      busy = false;
+      await reload();
+    });
+    box.querySelectorAll('[data-check]').forEach((b) => b.addEventListener('click', () => {
+      const item = items.find((i) => i.id === b.dataset.check);
+      if (item) openMediaCompare(item, items, reload);
+    }));
+    box.querySelectorAll('[data-post]').forEach((b) => b.addEventListener('click', async () => {
+      const item = items.find((i) => i.id === b.dataset.post);
+      try {
+        await planFetch(`/plan/tasks/${encodeURIComponent(panelTaskId())}`, 'PATCH', { clientName: state.activeClient, media: b.dataset.post });
+        showToast(item && item.check !== 'ok' ? 'Added to the post. Compare and check it before it can be posted.' : 'Added to the post.', 'success');
+      } catch (err) { showToast(err.message, 'error'); }
+    }));
+    box.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', async () => {
+      if (!confirm('Delete this AI photo?')) return;
+      try {
+        await postDashboard(`/media/${encodeURIComponent(b.dataset.del)}/delete`, { clientName: state.activeClient });
+        await reload();
+      } catch (err) { showToast(err.message, 'error'); }
+    }));
+  }
+
+  render();
+  if (!onlyIfMade) box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 
 async function renderNextSteps(skillName, filename) {
