@@ -15,6 +15,7 @@ const { createAds } = require('./ads');
 const adsFetch = require('./connectors/meta-gateway/ads-fetch');
 const { createTokenExpiry } = require('./token-expiry');
 const { createMedia } = require('./media');
+const MAKECARDS = require('./makecards');
 const { words: countWords, wordEdits, editShare } = require('./edits');
 const TOKEN_EXPIRY = createTokenExpiry();
 
@@ -81,12 +82,14 @@ function oneLine(text, max) {
   return String(text || '').replace(/\s+/g, ' ').trim().slice(0, max);
 }
 
-function buildOutputFrontmatter({ status, skill, client, timestamp, apps, brief }) {
+function buildOutputFrontmatter({ status, skill, client, timestamp, apps, brief, make }) {
   const appsLine = apps ? `apps: ${apps}\n` : '';
   // The owner's brief, so History and the reference picker can show what
   // each draft was about.
   const briefLine = brief && oneLine(brief, 300) ? `brief: ${oneLine(brief, 300)}\n` : '';
-  return `---\nstatus: ${status}\nskill: ${skill}\nclient: ${client || 'none'}\ntimestamp: ${timestamp}\n${appsLine}${briefLine}---\n`;
+  // Checked make cards (makecards.js), as one line of JSON.
+  const makeLine = make ? `make: ${make}\n` : '';
+  return `---\nstatus: ${status}\nskill: ${skill}\nclient: ${client || 'none'}\ntimestamp: ${timestamp}\n${appsLine}${briefLine}${makeLine}---\n`;
 }
 
 // Drafts saved before briefs went into the file: their brief is still in the
@@ -205,6 +208,7 @@ function parseOutputFile(content) {
     draftWords: fields.draftWords ? Number(fields.draftWords) : null,
     editWords: fields.editWords ? Number(fields.editWords) : 0,
     rewrites: fields.rewrites ? Number(fields.rewrites) : 0,
+    make: fields.make || null,
     body: match[2],
     hasFrontmatter: true,
   };
@@ -492,6 +496,7 @@ function runSkill({ skillName, brief, clientName, referenceFile, taskId, referen
     `--- SKILL DEFINITION ---`,
     skillMd,
     `--- END SKILL DEFINITION ---`,
+    MAKECARDS.promptBlock(skillName),
     referenceBlock,
     adsBlock || '',
     ``,
@@ -522,6 +527,12 @@ function runSkill({ skillName, brief, clientName, referenceFile, taskId, referen
     const filenamePrefix = hasClient ? `${clientName}__` : '';
     const outputFilename = `${filenamePrefix}${skillName}-${timestampSlug}.md`;
     const outputPath = path.join(OUTPUT_DIR, outputFilename);
+    // The ```make block is taken out of the text and checked against the
+    // catalog; only cards that pass are kept, the rest are logged.
+    const made = MAKECARDS.extractMakeCards(stdout, skillName);
+    if (made.cards.length || made.dropped.length) {
+      logLine('makecards.log', `${new Date().toISOString()} ${skillName} ${clientName || 'root'} ${outputFilename} kept=${made.cards.map((c) => c.type).join(',') || '-'}${made.dropped.length ? ` dropped=${JSON.stringify(made.dropped)}` : ''}`);
+    }
     const frontmatter = buildOutputFrontmatter({
       status: 'draft',
       skill: skillName,
@@ -529,8 +540,9 @@ function runSkill({ skillName, brief, clientName, referenceFile, taskId, referen
       timestamp: timestampSlug,
       apps: appsUsed,
       brief,
+      make: MAKECARDS.encodeCards(made.cards),
     });
-    const output = applyCharCounts(dropNarration(stdout));
+    const output = applyCharCounts(dropNarration(made.text));
     fs.writeFileSync(outputPath, frontmatter + output);
 
     logLine('invocations.log', `${new Date().toISOString()} ${skillName} SUCCESS`);
@@ -546,7 +558,7 @@ function runSkill({ skillName, brief, clientName, referenceFile, taskId, referen
     const asking = trimmed.length < 600 && trimmed.endsWith('?');
     if (taskId && !asking) PLANS.linkDraft(hasClient ? clientName : '', taskId, outputFilename, skillName);
 
-    done(null, { output, appCalls, filename: outputFilename });
+    done(null, { output, appCalls, filename: outputFilename, make: made.cards });
   });
 }
 
@@ -1070,7 +1082,7 @@ app.get('/skills', (req, res) => {
   const skills = Object.entries(SKILL_INDEX).map(([skillName, { path: skillPath, domain }]) => {
     const content = fs.readFileSync(skillPath, 'utf8');
     const { description, summary, example, whenToUse, tier, buildsOn, replaces, ladder } = parseSkillMd(content);
-    return { skillName, domain, stage: domain, description, summary, example, whenToUse, tier, buildsOn, replaces, ladder };
+    return { skillName, domain, stage: domain, description, summary, example, whenToUse, tier, buildsOn, replaces, ladder, makes: MAKECARDS.typesFor(skillName) };
   });
   res.json(skills);
 });
@@ -1196,7 +1208,8 @@ app.get('/history/:filename', (req, res) => {
   try {
     const content = fs.readFileSync(resolvedPath, 'utf8');
     const parsed = parseOutputFile(content);
-    res.json({ content: parsed.body, status: parsed.status, skill: parsed.skill, client: parsed.client, apps: parsed.apps });
+    const skill = parsed.skill || (filename.match(HISTORY_FILENAME_RE) || [])[2];
+    res.json({ content: parsed.body, status: parsed.status, skill: parsed.skill, client: parsed.client, apps: parsed.apps, make: MAKECARDS.decodeCards(parsed.make, skill) });
   } catch (err) {
     res.status(404).json({ error: 'Output file not found.' });
   }

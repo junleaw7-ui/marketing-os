@@ -35,6 +35,8 @@ const ICON_PATHS = {
   check: '<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.5 2.5L16 9"/>',
   infinity: '<path d="M6 15a4 4 0 010-8c3 0 5 8 8 8a4 4 0 000-8c-3 0-5 8-8 8z"/>',
   'chevron-left': '<path d="M15 5l-7 7 7 7"/>',
+  image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5L5 20"/>',
+  calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
 };
 
 function icon(name, size) {
@@ -1868,7 +1870,8 @@ async function renderHistory(view) {
         const h = history.find((x) => x.filename === btn.dataset.filename) || {};
         try {
           const data = await fetchJson(`/history/${encodeURIComponent(btn.dataset.filename)}`);
-          openStudioFrom({ text: data.content, skillName: h.skillName, draft: btn.dataset.filename, taskId: (h.post && h.post.id) || '', postTopic: (h.post && h.post.topic) || '' });
+          const card = (data.make || []).find((c) => c.type === 'photo' || c.type === 'video');
+          openStudioFrom({ text: data.content, skillName: h.skillName, draft: btn.dataset.filename, taskId: (h.post && h.post.id) || '', postTopic: (h.post && h.post.topic) || '', card });
         } catch (err) { showToast('Could not open this draft.', 'error'); }
       });
     });
@@ -2988,6 +2991,8 @@ async function panelGoBack() {
     document.getElementById('panel-output-text').value = showPanelDraftText(data.content);
     panelDraft.filename = prev.filename;
     setPanelStage(prev.stage || 'draft');
+    panelDraft.make = Array.isArray(data.make) ? data.make : [];
+    renderMakeCards(prev.skillName, prev.filename);
     renderNextSteps(prev.skillName, prev.filename);
   } catch (err) { showToast('That draft could not be opened again. It is still in All drafts.', 'error'); }
 }
@@ -3020,7 +3025,7 @@ async function typewrite(el, text, myToken, isCurrentToken) {
 
 // The draft just written in the panel: its file, the changes the owner
 // asked for (sent with Mark ready so memory knows why), and its stage.
-const panelDraft = { filename: '', notes: [], stage: 'draft', busy: false, split: null };
+const panelDraft = { filename: '', notes: [], stage: 'draft', busy: false, split: null, make: [] };
 
 // Shows a draft in the panel editor: for a caption draft only the post text,
 // with the notes for the owner listed under it (splitPostText).
@@ -3074,6 +3079,9 @@ function resetPanelDraft() {
   panelDraft.filename = '';
   panelDraft.notes = [];
   panelDraft.split = null;
+  panelDraft.make = [];
+  document.getElementById('panel-make').hidden = true;
+  document.getElementById('panel-make').innerHTML = '';
   document.getElementById('panel-output-notes').hidden = true;
   document.getElementById('panel-output-notes').innerHTML = '';
   document.getElementById('panel-revise').hidden = true;
@@ -3148,6 +3156,8 @@ document.addEventListener('DOMContentLoaded', () => {
       await typewrite(outputText, showPanelDraftText(data.output), myToken, isCurrentToken);
       if (!isCurrentToken(myToken)) return;
       setPanelBusy(false);
+      panelDraft.make = Array.isArray(data.make) ? data.make : [];
+      renderMakeCards(activeSkill.skillName, panelDraft.filename);
       renderNextSteps(activeSkill.skillName, panelDraft.filename);
       showToast('Draft written. It\'s saved in All drafts.', 'success');
       state.history = null; // invalidate cache so History/Home reflect the new run
@@ -3267,11 +3277,100 @@ function nextSkillsFor(skillName, skills) {
   return next;
 }
 
+/* ---------- Make cards (makecards.js) ---------- */
+
+// What a skill asked the system to make from its draft, checked by the
+// server against a fixed catalog. Each card is a button: the server makes it
+// only when the owner clicks. Charts, tables and calendar rows belong on the
+// Insights page; photos, videos and Canva designs stay with the draft.
+const MAKE_PRESETS = { clean: 'Clean shop photo', lifestyle: 'In a real setting', festive: 'Festive season', flatlay: 'Flat lay', banner: 'Space for text', custom: 'Your own setting' };
+const MAKE_MOTIONS = { push: 'Slow zoom in', orbit: 'Turn around it', ambient: 'Still camera, gentle movement' };
+const MAKE_CANVA = {
+  instagram_post: 'Instagram post', instagram_carousel: 'Instagram carousel', story: 'Story', presentation: 'Presentation',
+  document: 'Document', youtube_thumbnail: 'YouTube thumbnail', facebook_post: 'Facebook post', shop_product_image: 'Shop product image',
+};
+const MAKE_APPS = { 'google-sheets': 'Google Sheets', meta: 'Meta (Facebook and Instagram)', 'sample-data': 'Sample data', file: 'Attached file' };
+
+function makeCardView(c) {
+  const soon = 'Coming in the next update';
+  switch (c.type) {
+    case 'photo':
+      return {
+        icon: 'image', title: 'Photo from your real product photo',
+        detail: [MAKE_PRESETS[c.preset] || c.preset, c.aspect, c.count > 1 ? `${c.count} photos` : '', c.scene].filter(Boolean).join(' · '),
+        button: 'Make photo', note: 'Pick your product photo next. Nothing is made until you click Make there.',
+      };
+    case 'video':
+      return {
+        icon: 'video', title: 'Short video from a checked photo',
+        detail: [MAKE_MOTIONS[c.motion] || c.motion, c.aspect, c.note].filter(Boolean).join(' · '),
+        button: 'Make video', note: 'You see the price before anything is made.',
+      };
+    case 'canva_design':
+      return {
+        icon: 'layers', title: `Canva ${(MAKE_CANVA[c.format] || c.format).toLowerCase()}: ${c.title}`,
+        detail: `${c.pages.length} ${c.pages.length === 1 ? 'page' : 'pages'}${c.uses_product_photo ? ' · uses your product photo' : ''}`,
+        button: 'Make in Canva', disabled: soon,
+      };
+    case 'chart':
+    case 'table': {
+      const src = c.source || {};
+      return {
+        icon: 'chart', title: `${c.type === 'chart' ? 'Chart' : 'Table'}: ${c.title}`,
+        detail: `From ${MAKE_APPS[src.app] || src.app}${src.table ? ` › ${src.table}` : ''}`,
+        button: 'Show on Insights', disabled: soon,
+      };
+    }
+    case 'calendar_rows':
+      return {
+        icon: 'calendar', title: `${c.rows.length} planned ${c.rows.length === 1 ? 'post' : 'posts'} for your calendar`,
+        detail: c.rows.slice(0, 3).map((r) => `${r.date} ${r.platform}: ${r.post_idea}`).join(' · ') + (c.rows.length > 3 ? ` · and ${c.rows.length - 3} more` : ''),
+        button: 'Add to calendar', disabled: soon,
+      };
+    default:
+      return null;
+  }
+}
+
+function renderMakeCards(skillName, filename) {
+  const el = document.getElementById('panel-make');
+  const cards = filename ? panelDraft.make : [];
+  const views = cards.map((c, i) => ({ c, i, v: makeCardView(c) })).filter((x) => x.v);
+  if (!views.length) { el.hidden = true; el.innerHTML = ''; return; }
+  el.innerHTML = `
+    <h3 class="make-head">Make from this draft</h3>
+    <ul class="make-list">
+      ${views.map(({ i, v }) => `
+        <li class="make-card">
+          <span class="make-icon" aria-hidden="true">${icon(v.icon, 18)}</span>
+          <div class="make-body">
+            <p class="make-title">${escapeHtml(v.title)}</p>
+            ${v.detail ? `<p class="make-detail">${escapeHtml(v.detail)}</p>` : ''}
+            ${v.note && !v.disabled ? `<p class="make-note">${escapeHtml(v.note)}</p>` : ''}
+          </div>
+          <button type="button" class="${v.disabled ? 'secondary-btn' : 'run-btn'} make-btn" data-make="${i}"${v.disabled ? ` disabled title="${escapeHtml(v.disabled)}"` : ''}>${escapeHtml(v.button)}</button>
+          ${v.disabled ? `<span class="make-soon">${escapeHtml(v.disabled)}</span>` : ''}
+        </li>`).join('')}
+    </ul>`;
+  el.hidden = false;
+  el.querySelectorAll('.make-btn:not([disabled])').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const card = cards[Number(btn.dataset.make)];
+      if (card && (card.type === 'photo' || card.type === 'video')) {
+        openStudioFrom({ text: panelFullText(), skillName, draft: filename, taskId: panelTaskId(), postTopic: state.panelTaskTopic || '', card });
+      }
+    });
+  });
+}
+
 async function renderNextSteps(skillName, filename) {
   const el = document.getElementById('panel-next');
   const skills = await loadSkills().catch(() => []);
   const next = filename ? nextSkillsFor(skillName, skills) : [];
-  const studio = Boolean(filename) && STUDIO_SKILLS.has(skillName);
+  // A photo or video make card replaces the older "Make this in Photos &
+  // videos" chip, which guessed the settings from the draft's text.
+  const studio = Boolean(filename) && STUDIO_SKILLS.has(skillName)
+    && !panelDraft.make.some((c) => c.type === 'photo' || c.type === 'video');
   // Opened from a post: the first thing offered is that post's next step,
   // back on its card. Other tools are extras for the same post.
   // A short reply ending in "?" is the tool asking for something missing,
@@ -4403,8 +4502,17 @@ function studioBriefFrom(text) {
 
 // Opens Photos & videos filled in from a draft's text. taskId/postTopic tie
 // what is made there to a post on Home.
-function openStudioFrom({ text, skillName, draft, taskId, postTopic }) {
-  const brief = studioBriefFrom(text);
+// A make card (checked by the server) gives the exact settings; older
+// drafts without one fall back to reading the draft's text.
+function studioBriefFromCard(card) {
+  if (!card) return null;
+  if (card.type === 'photo') return { preset: card.preset, scene: card.scene, aspect: card.aspect, count: card.count };
+  if (card.type === 'video') return { motion: card.motion, note: card.note, aspect: card.aspect };
+  return null;
+}
+
+function openStudioFrom({ text, skillName, draft, taskId, postTopic, card }) {
+  const brief = studioBriefFromCard(card) || studioBriefFrom(text);
   if (!brief) showToast('This draft has no Photos & videos line (older drafts don\'t), so fill in the page yourself.', 'error');
   state.studioHandoff = { ...(brief || {}), client: state.activeClient, skillName, draft, taskId: taskId || '', postTopic: postTopic || '' };
   if (document.getElementById('skill-overlay').classList.contains('open')) closeSkillPanel();
@@ -4522,7 +4630,9 @@ async function renderStudio(view) {
     if (el && value && [...el.options].some((o) => o.value === value)) el.value = value;
   };
   if (hand) {
-    if (hand.scene) { setRadio('st-preset', 'lifestyle'); sceneEl.value = hand.scene; }
+    if (hand.preset) setRadio('st-preset', hand.preset);
+    if (hand.scene) { if (!hand.preset) setRadio('st-preset', 'lifestyle'); sceneEl.value = hand.scene; }
+    if (hand.count) setSelect('#st-count', String(hand.count));
     setSelect('#st-aspect', hand.aspect);
     setSelect('#st-vshape', hand.aspect);
     setRadio('st-motion', hand.motion);

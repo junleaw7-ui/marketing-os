@@ -2006,6 +2006,31 @@ a { color: inherit; text-decoration: none; }
 
 /* ---------- Next steps under a draft ---------- */
 
+/* Make cards: what the system can make from this draft (makecards.js). */
+.make-cards { margin-top: 14px; }
+.make-cards[hidden] { display: none; }
+.make-head { font-size: 0.82rem; font-weight: 600; color: var(--text-secondary); margin: 0 0 6px; }
+.make-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.make-card {
+  display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 4px 12px;
+  padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface);
+}
+.make-icon {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 34px; height: 34px; border-radius: 10px; background: var(--accent-soft); color: var(--accent);
+}
+.make-body { min-width: 0; }
+.make-title { margin: 0; font-weight: 600; font-size: 0.9rem; color: var(--text-primary); overflow-wrap: anywhere; }
+.make-detail, .make-note { margin: 2px 0 0; font-size: 0.8rem; color: var(--text-secondary); overflow-wrap: anywhere; }
+.make-btn { white-space: nowrap; }
+.make-btn[disabled] { opacity: 0.55; cursor: not-allowed; }
+.make-soon { grid-column: 2 / 4; justify-self: end; font-size: 0.74rem; color: var(--text-secondary); }
+@media (max-width: 560px) {
+  .make-card { grid-template-columns: auto 1fr; }
+  .make-btn { grid-column: 1 / 3; justify-self: stretch; }
+  .make-soon { grid-column: 1 / 3; justify-self: start; }
+}
+
 .next-steps { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 12px; }
 .next-label { font-size: 0.78rem; color: var(--text-secondary); margin-right: 2px; }
 .next-chip {

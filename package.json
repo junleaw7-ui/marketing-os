@@ -12,7 +12,8 @@
     "test:media": "node scripts/media-test.js",
     "higgsfield:example": "node scripts/higgsfield-seedance.js",
     "test:plans": "node scripts/plans-test.js",
-    "test:edits": "node scripts/edits-test.js"
+    "test:edits": "node scripts/edits-test.js",
+    "test:makecards": "node scripts/makecards-test.js"
   },
   "dependencies": {
     "@higgsfield/client": "^0.2.6",
