@@ -441,7 +441,9 @@ function addBackButton(view, route, prev, viaNav) {
   if (view.querySelector('.back-btn, .own-back')) return;
   let target = prev && prev !== route && PAGE_NAMES[prev] ? prev : '';
   if (NAV_ROUTES.has(route)) {
-    if (viaNav || !target || (route === '/' && target === '/welcome')) return;
+    // Just created a business (or arrived from Welcome): Home is the start,
+    // going back to the finished setup form makes no sense.
+    if (viaNav || !target || (route === '/' && (target === '/welcome' || target === '/onboard'))) return;
   } else if (!target) {
     target = route === '/onboard' ? (state.businessChosen ? '/profile' : '/welcome') : PAGE_PARENT[route] || '/';
   }
@@ -905,6 +907,12 @@ function postStartFormHtml(s) {
         <select id="ps-platform">${s.platforms.map((p) => `<option value="${escapeHtml(p)}">${escapeHtml(p)}</option>`).join('')}</select>
       </label>
       ${s.fields.map(field).join('')}
+      <div class="panel-files ps-files">
+        <button type="button" class="reference-toggle" id="ps-file-add">+ Add file</button>
+        <input type="file" id="ps-file-input" multiple hidden accept=".jpg,.jpeg,.png,.webp,.gif,.pdf,.docx,.xlsx,.csv,.txt,.md,.mp4,.mov,.webm,.m4v">
+        <ul class="file-chips" id="ps-file-list" aria-live="polite" hidden></ul>
+        <p class="file-hint">Optional: your menu or price list (PDF, Word, Excel), a product photo, a screenshot or a short video.</p>
+      </div>
       <p class="post-start-note">Only what you type here goes into the post. The assistant never makes up prices, dates or results.</p>
       <div class="post-start-actions">
         <button type="submit" class="run-btn" id="ps-go">Write my draft</button>
@@ -930,6 +938,44 @@ function wirePostStart(view) {
     formBox.hidden = false;
     formBox.querySelector('#ps-platform').focus();
     formBox.querySelector('#ps-cancel').addEventListener('click', () => { close(); card.focus(); });
+    // Files picked here upload straight away (files.js) and go with the request.
+    const picked = [];
+    const listEl = formBox.querySelector('#ps-file-list');
+    const paintFiles = () => {
+      listEl.innerHTML = picked.map((f, i) => `
+        <li class="file-chip${f.uploading ? ' is-uploading' : ''}">
+          <span class="file-chip-name">${escapeHtml(f.name)}</span>
+          <span class="file-chip-meta">${f.uploading ? 'Adding…' : escapeHtml([f.label, f.note].filter(Boolean).join(' · '))}</span>
+          ${f.uploading ? '' : `<button type="button" class="file-chip-remove" data-i="${i}" aria-label="Remove ${escapeHtml(f.name)}">×</button>`}
+        </li>`).join('');
+      listEl.hidden = !picked.length;
+      formBox.querySelector('#ps-file-add').textContent = picked.length ? '+ Add another file' : '+ Add file';
+      listEl.querySelectorAll('.file-chip-remove').forEach((b) => b.addEventListener('click', () => {
+        const [f] = picked.splice(Number(b.dataset.i), 1);
+        paintFiles();
+        if (f && f.id) postDashboard(`/files/${encodeURIComponent(f.id)}/delete`, { clientName: state.activeClient }).catch(() => {});
+      }));
+    };
+    const fileInput = formBox.querySelector('#ps-file-input');
+    formBox.querySelector('#ps-file-add').addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', async () => {
+      for (const file of Array.from(fileInput.files || [])) {
+        if (picked.length >= PANEL_FILE_LIMIT) { showToast(`Up to ${PANEL_FILE_LIMIT} files per request.`, 'error'); break; }
+        const entry = { name: file.name, uploading: true };
+        picked.push(entry);
+        paintFiles();
+        try {
+          // eslint-disable-next-line no-await-in-loop
+          const out = await postDashboard('/files/upload', { clientName: state.activeClient, name: file.name, data: await readFileBase64(file) });
+          Object.assign(entry, out.file, { uploading: false });
+        } catch (err) {
+          picked.splice(picked.indexOf(entry), 1);
+          showToast(err.message || `${file.name} could not be added.`, 'error');
+        }
+        paintFiles();
+      }
+      fileInput.value = '';
+    });
     formBox.querySelector('#post-start-fields').addEventListener('submit', async (e) => {
       e.preventDefault();
       const v = { platform: formBox.querySelector('#ps-platform').value };
@@ -937,6 +983,10 @@ function wirePostStart(view) {
       if (!v.what) {
         showToast(`Fill in "${s.fields[0].label}" first.`, 'error');
         formBox.querySelector('#ps-what').focus();
+        return;
+      }
+      if (picked.some((f) => f.uploading)) {
+        showToast('Wait a moment: a file is still being added.', 'error');
         return;
       }
       const client = state.activeClient;
@@ -951,6 +1001,9 @@ function wirePostStart(view) {
         const tasks = (out.plan && out.plan.tasks) || [];
         const task = tasks[tasks.length - 1];
         await openSkillPanel(skill, { brief, taskId: task ? task.id : '', taskTopic: v.what });
+        // The files picked on Home go with this request (shown in the panel too).
+        state.panelFiles = picked.filter((f) => f.id);
+        renderPanelFiles();
         document.getElementById('panel-run').click();
         close();
       } catch (err) {
@@ -2277,7 +2330,16 @@ function renderOnboard(view) {
       if (!res.ok) throw new Error(data.error || 'Could not draft your brand profile.');
       document.getElementById('ob-brand').value = data.brandMd;
       document.getElementById('ob-brand-card').innerHTML = brandCardHtml(data.brandMd);
-      document.getElementById('ob-notes').textContent = data.notes || 'No flags.';
+      // Only notes the owner can act on: drop "Flags: None", "Missing info:
+      // None" and the draft footer, and say "Worth adding:" instead of
+      // "Missing info:".
+      const notes = String(data.notes || '').split('\n')
+        .filter((l) => l.trim() && !/^\s*(flags|missing info)\s*:\s*none\.?\s*$/i.test(l) && !/^\s*(note:\s*)?draft only/i.test(l))
+        .map((l) => l.replace(/^\s*missing info\s*:/i, 'Worth adding:').replace(/^\s*flags\s*:/i, 'Check this:'))
+        .join('\n');
+      const notesEl = document.getElementById('ob-notes');
+      notesEl.textContent = notes;
+      notesEl.hidden = !notes;
       document.getElementById('onboard-step-answers').hidden = true;
       document.getElementById('onboard-step-review').hidden = false;
       window.scrollTo(0, 0);
@@ -3651,16 +3713,36 @@ function renderMakeCards(skillName, filename) {
 
 // One click makes a new design in the owner's Canva (canva.js); the designs
 // made from this draft are listed with their preview and an Open in Canva link.
+// The design is made as a background job on the server; while one is
+// running, this asks again every 5 seconds. A failure stays shown here
+// (not a passing toast) until the owner tries again.
+let canvaPoll = null;
 async function renderCanvaDesigns(filename) {
   const box = document.getElementById('make-canva');
   if (!box) return;
   let items = [];
-  try { ({ items } = await fetchJson(`/canva/designs?${mediaQ()}&draft=${encodeURIComponent(filename)}`)); } catch (err) { return; }
+  let jobs = [];
+  try { ({ items, jobs = [] } = await fetchJson(`/canva/designs?${mediaQ()}&draft=${encodeURIComponent(filename)}`)); } catch (err) { return; }
   if (panelDraft.filename !== filename || !document.body.contains(box)) return;
-  if (!items.length && !box.dataset.making) { box.hidden = true; box.innerHTML = ''; return; }
+  const making = jobs.filter((j) => j.state === 'making');
+  const failed = jobs.filter((j) => j.state === 'failed');
+  document.querySelectorAll('.make-btn').forEach((b) => {
+    const card = panelDraft.make[Number(b.dataset.make)];
+    if (!card || card.type !== 'canva_design') return;
+    const busy = making.some((j) => j.index === Number(b.dataset.make));
+    b.disabled = busy;
+    b.textContent = busy ? 'Making…' : 'Make in Canva';
+  });
+  clearTimeout(canvaPoll);
+  if (making.length) canvaPoll = setTimeout(() => { if (panelDraft.filename === filename) renderCanvaDesigns(filename); }, 5000);
+  if (box.dataset.wasMaking && !making.length && !failed.length && items.length) showToast(items[items.length - 1].thumb ? 'Your Canva design is ready below.' : 'Your Canva design is ready. Open it in Canva to see it.', 'success');
+  box.dataset.wasMaking = making.length ? '1' : '';
+  if (!items.length && !making.length && !failed.length) { box.hidden = true; box.innerHTML = ''; return; }
+  const mins = (j) => Math.max(0, Math.round((Date.now() - j.startedAt) / 60000));
   box.innerHTML = `
     <p class="mp-step">Canva designs from this draft</p>
-    ${box.dataset.making ? '<p class="mc-making" role="status">Making the design in your Canva… about 1 to 2 minutes. You can keep editing the text.</p>' : ''}
+    ${making.map((j) => `<p class="mc-making" role="status">Making the design in your Canva… usually 1 to 3 minutes${mins(j) ? ` (${mins(j)} min so far)` : ''}. You can keep editing the text or close this box.</p>`).join('')}
+    ${failed.map((j) => `<p class="ic-error" role="alert">${escapeHtml(j.error)}</p>`).join('')}
     <ul class="mp-grid">
       ${items.map((d, n) => `
         <li class="mp-item">
@@ -3691,20 +3773,20 @@ async function renderCanvaDesigns(filename) {
 async function makeInCanva(btn, filename, index) {
   const box = document.getElementById('make-canva');
   btn.disabled = true;
-  const label = btn.textContent;
   btn.textContent = 'Making…';
-  box.dataset.making = '1';
-  renderCanvaDesigns(filename);
   try {
-    const out = await postDashboard('/canva/make', { clientName: state.activeClient, draft: filename, i: index });
-    showToast(out.item.thumb ? 'Your Canva design is ready below.' : 'Your Canva design is ready. Open it in Canva to see it.', 'success');
+    await postDashboard('/canva/make', { clientName: state.activeClient, draft: filename, i: index });
   } catch (err) {
-    showToast(err.message, 'error');
-  } finally {
-    delete box.dataset.making;
-    if (document.body.contains(btn)) { btn.disabled = false; btn.textContent = label; }
-    if (panelDraft.filename === filename) renderCanvaDesigns(filename);
+    // e.g. Canva not switched on for this business: keep the reason in view.
+    btn.disabled = false;
+    btn.textContent = 'Make in Canva';
+    if (box) {
+      box.hidden = false;
+      box.innerHTML = `<p class="mp-step">Canva designs from this draft</p><p class="ic-error" role="alert">${escapeHtml(err.message)}${/Connected apps/.test(err.message) ? ' <a href="#/apps">Open Connected apps</a>' : ''}</p>`;
+    }
+    return;
   }
+  renderCanvaDesigns(filename);
 }
 
 /* ---------- Make photo, under the draft ---------- */
@@ -4003,7 +4085,7 @@ function postWhenStep(t, sched) {
   if (stage === 'ready' && t.post.words.needed) {
     return sched.linked
       ? postStepHtml('When', 'now', `<p>Pick the time and check what goes out.</p>${postBtn('schedule', 'Schedule…', true)}${advice}`)
-      : postStepHtml('When', 'now', `<p>Copy it and post it yourself, then tick the box.</p>${advice}`);
+      : postStepHtml('When', 'now', `<p>Copy it and post it yourself, then tick the box.</p>${/facebook|instagram/i.test(t.platform || '') && sched.enabled ? '<p class="post-hint">Want Facebook or Instagram posts scheduled for you? Switch on pendpost in <a href="#/apps">Connected apps</a>.</p>' : ''}${advice}`);
   }
   if (stage === 'ready') return postStepHtml('When', 'now', '<p>Download the picture, post it yourself, then tick the box.</p>');
   return postStepHtml('When', 'wait', `<p>Once the ${t.post.words.needed ? 'words are' : 'picture is'} ready.</p>${advice}`);
@@ -4608,7 +4690,7 @@ async function openScheduleForm(draftFile, body, opts = {}) {
       <ul class="sched-results">${results}</ul>
       <div class="approval-preview-label">Exactly what will go out</div>
       <pre class="approval-preview">${escapeHtml(a.preview || '')}</pre>
-      ${blockers.length ? '<p class="sched-note">Fix these first: go back and change the platforms or the photo, or finish the setup in pendpost.</p>' : ''}
+      ${blockers.length ? `<p class="sched-note">Fix these first: go back and change the platforms or the photo, or finish the setup in pendpost.${blockers.some((b) => /instagram/i.test(b) && /public (image|media)/i.test(b)) ? ' <b>Instagram:</b> Instagram fetches the photo from a public web address, so pendpost needs a public media host, set once in pendpost\'s own Settings. Until then, untick Instagram and schedule to Facebook, or post to Instagram yourself.' : ''}</p>` : ''}
       ${!blockers.length && warnings.length ? "<label class=\"approval-ack\"><input type=\"checkbox\" id=\"sched-ack\"> I've read the brand check and still want to schedule this.</label>" : ''}
       <div class="approval-actions">
         ${blockers.length ? '' : '<button type="button" class="confirm-btn" id="sched-go">Schedule it</button>'}

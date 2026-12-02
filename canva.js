@@ -29,6 +29,7 @@ const MAX_THUMB = 5 * 1024 * 1024;
 // its API until the design is first opened in the editor. Anything this
 // small is treated as "no preview yet", not shown as a white square.
 const MIN_THUMB = 3000;
+const RUN_TIMEOUT_MS = 6 * 60 * 1000;
 
 const isCanvaHost = (u) => {
   try {
@@ -125,6 +126,10 @@ function createCanvaMaker({ root, clientsDir, connectors, runClaude, fetchFn = (
     } catch { return null; }
   }
 
+  // Background jobs, so a click never holds a request open for minutes:
+  // key "business|draft|index" -> { state: 'making' | 'failed', error, startedAt }.
+  const jobs = new Map();
+
   // card: a checked canva_design card. draft/index: where it came from.
   function make(business, { card, draft, index }) {
     return new Promise((resolve) => {
@@ -132,6 +137,8 @@ function createCanvaMaker({ root, clientsDir, connectors, runClaude, fetchFn = (
       if (busy.has(key)) return resolve({ error: 'This design is already being made. Wait a moment.' });
       const run = connectors.forTools('canva', business, TOOLS);
       if (run.error) return resolve({ error: run.error });
+      // Canva's design job can take several minutes on a busy day.
+      run.timeoutMs = RUN_TIMEOUT_MS;
       busy.add(key);
       const started = now();
       runClaude(buildPrompt(card), run, async (err, result, stderr, calls, liveTools, outputs = []) => {
@@ -140,8 +147,17 @@ function createCanvaMaker({ root, clientsDir, connectors, runClaude, fetchFn = (
         const toolText = outputs.map((o) => o.text).join('\n');
         const used = (calls || []).map((c) => `${c.tool}${c.ok ? '' : '(failed)'}`).join(',');
         if (err || !reply || reply.error) {
-          logFn(`[canva] ${business || 'pixel-and-co'} ${draft}#${index} FAIL ${used} ${(reply && reply.error) || (err && err.message) || 'no reply'}`.slice(0, 600));
-          return resolve({ error: `Canva could not make the design: ${(reply && reply.error) || 'try again in a minute'}.` });
+          logFn(`[canva] ${business || 'pixel-and-co'} ${draft}#${index} FAIL ${used} ${(reply && reply.error) || (err && (err.killed ? 'stopped at the time limit' : err.message)) || 'no reply'}`.slice(0, 600));
+          // Once create-design ran, Canva may finish the design on its own.
+          const designBegun = (calls || []).some((c) => c.tool === 'create-design' && c.ok);
+          const why = (reply && reply.error) || (err && err.killed ? 'it took longer than 6 minutes' : 'try again in a minute');
+          // Canva often finishes a design it started even when this run
+          // stopped: look for it by its exact title before reporting a failure.
+          if (designBegun) {
+            const found = await recover(business, { card, draft, index, startedAt: started });
+            if (found) return resolve({ item: found, recovered: true });
+          }
+          return resolve({ error: `Canva could not finish the design here (${why}).${designBegun ? ' Canva may still have made it: look in your Canva\'s recent designs before trying again, so you don\'t get two.' : ''}` });
         }
         const designId = String(reply.design_id || '').trim();
         // The design must really exist in Canva's own answer, not only in the model's reply.
@@ -196,7 +212,72 @@ function createCanvaMaker({ root, clientsDir, connectors, runClaude, fetchFn = (
     });
   }
 
-  return { make, refresh, list, thumbOf, buildPrompt, TOOLS };
+  // After a run that started a design but stopped: search the owner's Canva
+  // (search-designs, read only) for a design with this card's exact title,
+  // created after the click. Canva's own answer must contain its ID.
+  function recover(business, { card, draft, index, startedAt }) {
+    return new Promise((resolve) => {
+      const run = connectors.forTools('canva', business, ['search-designs']);
+      if (run.error) return resolve(null);
+      const prompt = [
+        `Call search-designs once with the query ${JSON.stringify(card.title.slice(0, 60))}.`,
+        'Reply with ONLY this JSON, copied from the tool result:',
+        '{"designs": [{"id": "...", "title": "...", "created_at": 0, "edit_url": "..."}]}',
+      ].join('\n');
+      runClaude(prompt, run, (err, result, stderr, calls, liveTools, outputs = []) => {
+        const toolText = outputs.map((o) => o.text).join('\n');
+        const reply = parseReply(result);
+        const list = reply && Array.isArray(reply.designs) ? reply.designs : [];
+        const since = Math.floor(startedAt / 1000) - 120;
+        const hit = list.find((d) => d && typeof d.id === 'string' && /^[A-Za-z0-9_-]{6,64}$/.test(d.id) && toolText.includes(d.id)
+          && String(d.title || '').trim() === card.title.trim() && Number(d.created_at) >= since);
+        if (err || !hit) {
+          logFn(`[canva] ${business || 'pixel-and-co'} ${draft}#${index} recover: none found`);
+          return resolve(null);
+        }
+        const id = crypto.randomBytes(6).toString('hex');
+        fs.mkdirSync(dirFor(business), { recursive: true });
+        const item = {
+          id, draft, card: index, designId: hit.id, title: card.title, format: card.format, pages: card.pages.length,
+          pageText: card.pages.map((p) => [p.heading, p.text].filter(Boolean).join(' — ')),
+          editUrl: isCanvaHost(hit.edit_url) ? hit.edit_url : `https://www.canva.com/design/${hit.id}/edit`,
+          viewUrl: '', thumbFile: null, thumbAt: 0, createdAt: now(), recovered: true,
+        };
+        const idx = readIndex(business);
+        if (idx.items.some((i) => i.designId === hit.id)) return resolve(view(idx.items.find((i) => i.designId === hit.id)));
+        idx.items.push(item);
+        writeIndex(business, idx);
+        logFn(`[canva] ${business || 'pixel-and-co'} ${draft}#${index} recovered design=${hit.id}`);
+        resolve(view(item));
+      });
+    });
+  }
+
+  // Starts make() in the background and returns at once. The page asks
+  // jobsFor() until the job is gone (done) or failed.
+  function start(business, opts) {
+    const key = `${business}|${opts.draft}|${opts.index}`;
+    if (busy.has(key)) return { error: 'This design is already being made. Wait a moment.' };
+    const pre = connectors.forTools('canva', business, TOOLS);
+    if (pre.error) return { error: pre.error };
+    jobs.set(key, { state: 'making', startedAt: now(), draft: opts.draft, index: opts.index, business });
+    make(business, opts).then((out) => {
+      if (out.error) jobs.set(key, { state: 'failed', error: out.error, startedAt: now(), draft: opts.draft, index: opts.index, business });
+      else jobs.delete(key);
+    });
+    return { started: true };
+  }
+
+  function jobsFor(business, draft) {
+    return [...jobs.values()].filter((j) => j.business === business && (!draft || j.draft === draft))
+      .map(({ state, error, startedAt, index }) => ({ state, error, startedAt, index }));
+  }
+
+  function clearFailed(business, draft) {
+    for (const [k, j] of jobs) if (j.business === business && j.draft === draft && j.state === 'failed') jobs.delete(k);
+  }
+
+  return { make, start, jobsFor, clearFailed, refresh, recover, list, thumbOf, buildPrompt, TOOLS };
 }
 
 module.exports = { createCanvaMaker, buildPrompt, parseReply, isCanvaHost };

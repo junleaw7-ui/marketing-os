@@ -91,6 +91,51 @@ test('Refresh preview reads the design again (read-design only) and saves a real
   assert.ok((await again.refresh('', 'nope')).error);
 });
 
+test('background job: making, then done (listed) or failed (with reason); 6-minute limit', async () => {
+  const ok = setup({ reply: { design_id: 'DAGj44444' }, toolText: 'DAGj44444' });
+  assert.deepStrictEqual(ok.maker.start('', { card, draft: 'd-1.md', index: 0 }), { started: true });
+  assert.strictEqual(ok.maker.jobsFor('', 'd-1.md')[0].state, 'making');
+  assert.match(ok.maker.start('', { card, draft: 'd-1.md', index: 0 }).error, /already being made/);
+  assert.strictEqual(ok.prompts[0].run.timeoutMs, 6 * 60 * 1000);
+  await new Promise((r) => setTimeout(r, 30));
+  assert.deepStrictEqual(ok.maker.jobsFor('', 'd-1.md'), []);
+  assert.strictEqual(ok.maker.list('', 'd-1.md').length, 1);
+
+  const killed = Object.assign(new Error('Command failed'), { killed: true });
+  const slow = setup({ runError: killed, reply: '' });
+  slow.maker.start('', { card, draft: 'd-2.md', index: 0 });
+  await new Promise((r) => setTimeout(r, 30));
+  const [job] = slow.maker.jobsFor('', 'd-2.md');
+  assert.strictEqual(job.state, 'failed');
+  assert.match(job.error, /longer than 6 minutes/);
+  assert.match(job.error, /Canva may still have made it/);
+  slow.maker.clearFailed('', 'd-2.md');
+  assert.deepStrictEqual(slow.maker.jobsFor('', 'd-2.md'), []);
+  assert.ok(setup({ linked: false, reply: {} }).maker.start('', { card, draft: 'd-3.md', index: 0 }).error);
+});
+
+test('a run that stopped after create-design finds the design Canva made anyway', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'canva-test-'));
+  const killed = Object.assign(new Error('Command failed'), { killed: true });
+  const created = Math.floor(Date.now() / 1000) + 5;
+  const replies = [
+    { err: killed, result: '', calls: [{ tool: 'create-design', ok: true }], outputs: [{ tool: 'create-design', text: '{"job":{"id":"j1","status":"in_progress"}}' }] },
+    { err: null, result: JSON.stringify({ designs: [{ id: 'DAHold0001', title: 'Older one', created_at: created }, { id: 'DAHrec0001', title: 'Raya menu', created_at: created, edit_url: 'https://www.canva.com/design/DAHrec0001/edit' }] }), calls: [{ tool: 'search-designs', ok: true }], outputs: [{ tool: 'search-designs', text: 'DAHold0001 DAHrec0001 Raya menu' }] },
+  ];
+  const tools = [];
+  const maker = createCanvaMaker({
+    root, clientsDir: path.join(root, 'clients'),
+    connectors: { forTools: (id, b, t) => { tools.push(t); return { args: t }; } },
+    runClaude: (p, run, cb) => { const r = replies.shift(); setImmediate(() => cb(r.err, r.result, '', r.calls, [], r.outputs)); },
+  });
+  const out = await maker.make('', { card, draft: 'd-9.md', index: 0 });
+  assert.ok(out.item, JSON.stringify(out));
+  assert.strictEqual(out.recovered, true);
+  assert.strictEqual(out.item.editUrl, 'https://www.canva.com/design/DAHrec0001/edit');
+  assert.deepStrictEqual(tools[1], ['search-designs']);
+  assert.strictEqual(maker.list('', 'd-9.md').length, 1);
+});
+
 test('a design ID that Canva never returned is not saved', async () => {
   const { maker } = setup({ reply: { design_id: 'DAGmadeup1' }, toolText: '{"job":{"status":"failed"}}' });
   const out = await maker.make('', { card, draft: 'carousel-production-1.md', index: 0 });
@@ -111,7 +156,7 @@ test('links and thumbnails off canva.com are ignored', async () => {
 
 test('errors: app off, run failed, model reported failure', async () => {
   assert.match((await setup({ linked: false, reply: {} }).maker.make('', { card, draft: 'd-1.md', index: 0 })).error, /not switched on/);
-  assert.match((await setup({ runError: new Error('timeout'), reply: '' }).maker.make('', { card, draft: 'd-1.md', index: 0 })).error, /could not make/);
+  assert.match((await setup({ runError: new Error('timeout'), reply: '' }).maker.make('', { card, draft: 'd-1.md', index: 0 })).error, /could not finish/);
   assert.match((await setup({ reply: { error: 'Canva is down' } }).maker.make('', { card, draft: 'd-1.md', index: 0 })).error, /Canva is down/);
 });
 

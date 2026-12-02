@@ -2614,3 +2614,4 @@ body.no-business .hamburger { display: none; }
   .ny-item { grid-template-columns: auto 1fr; }
   .ny-go { grid-column: 1 / 3; justify-self: start; }
 }
+.post-hint { margin: 6px 0 0; font-size: 0.78rem; color: var(--text-secondary); }

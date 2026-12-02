@@ -348,6 +348,26 @@ function dropNarration(output) {
   return lines.slice(i).join('\n');
 }
 
+// Some skills show their output format inside a ``` block, and the model
+// then wraps the whole draft in one. The owner would see the ``` lines in
+// the editor and in All drafts, so a fence around the WHOLE draft is
+// removed. A code block inside the draft is left alone.
+// Also when the model wrote a short remark around that one block (e.g.
+// "All prices come from menu.pdf."): the draft comes out of the block and
+// the remark is kept at the end as a note.
+function unwrapFence(output) {
+  const text = String(output || '');
+  const lines = text.replace(/\s+$/, '').split('\n');
+  const fences = lines.map((l, i) => (/^```[\w-]*\s*$/.test(l) ? i : -1)).filter((i) => i >= 0);
+  if (fences.length !== 2 || !/^```\s*$/.test(lines[fences[1]])) return output;
+  const [a, b] = fences;
+  const inner = lines.slice(a + 1, b).join('\n').trim();
+  const outside = [...lines.slice(0, a), ...lines.slice(b + 1)]
+    .filter((l) => !/^\s*-{3,}\s*$/.test(l)).join('\n').trim();
+  if (!inner || outside.length > 400 || outside.length * 2 > inner.length) return output;
+  return `${inner}${outside ? `\n\nNote: ${outside.replace(/\s*\n+\s*/g, ' ')}` : ''}\n`;
+}
+
 function applyCharCounts(output) {
   return output.replace(/^(.*?)\(max (\d+)\):[ \t]*(.+)$/gm, (line, label, maxStr, text) => {
     const max = Number(maxStr);
@@ -373,7 +393,7 @@ function runClaude(prompt, connectorRun, callback) {
   // skill + brief) made spawn throw ENAMETOOLONG and crash the server.
   const args = ['-p', '--model', SETTINGS.model, ...(connectorRun ? connectorRun.args : [])];
   const options = connectorRun
-    ? { cwd: ROOT, timeout: CONNECTOR_TIMEOUT_MS, env: connectorRun.env, maxBuffer: 20 * 1024 * 1024 }
+    ? { cwd: ROOT, timeout: connectorRun.timeoutMs || CONNECTOR_TIMEOUT_MS, env: connectorRun.env, maxBuffer: 20 * 1024 * 1024 }
     : { cwd: ROOT, timeout: TIMEOUT_MS, maxBuffer: 20 * 1024 * 1024 };
   let child;
   try {
@@ -556,7 +576,7 @@ function runSkill({ skillName, brief, clientName, referenceFile, taskId, referen
       make: MAKECARDS.encodeCards(made.cards),
       files: attached.names,
     });
-    const output = applyCharCounts(dropNarration(made.text));
+    const output = applyCharCounts(unwrapFence(dropNarration(made.text)));
     fs.writeFileSync(outputPath, frontmatter + output);
 
     logLine('invocations.log', `${new Date().toISOString()} ${skillName} SUCCESS`);
@@ -1729,12 +1749,15 @@ function canvaCard(business, draft, index) {
   if (!card || card.type !== 'canva_design') return { error: 'That draft has no Canva design to make.' };
   return { card };
 }
+// Starts the design in the background; the page asks /canva/designs until
+// the job is done (it then appears in items) or failed (with the reason).
 app.post('/canva/make', mediaRoute(async (b, body) => {
   const c = canvaCard(b, body.draft, body.i);
   if (c.error) return c;
-  return CANVA.make(b, { card: c.card, draft: body.draft, index: Number(body.i) });
+  CANVA.clearFailed(b, body.draft);
+  return CANVA.start(b, { card: c.card, draft: body.draft, index: Number(body.i) });
 }));
-app.get('/canva/designs', mediaRoute((b, body, req) => ({ items: CANVA.list(b, req.query.draft) }), { write: false }));
+app.get('/canva/designs', mediaRoute((b, body, req) => ({ items: CANVA.list(b, req.query.draft), jobs: CANVA.jobsFor(b, req.query.draft) }), { write: false }));
 app.post('/canva/:id/refresh', mediaRoute((b, body, req) => CANVA.refresh(b, req.params.id)));
 
 // Needs you (needs.js): what only the owner can do, gathered for Home.
