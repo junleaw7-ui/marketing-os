@@ -130,7 +130,7 @@ async function renderBusinessSelect() {
   if (state.activeClient && !clients.some((c) => c.name === state.activeClient)) setActiveClient('');
   select.innerHTML = [
     state.businessChosen ? '' : `<option value="__none__" disabled>Choose a business</option>`,
-    `<option value="">Pixel &amp; Co. (demo)</option>`,
+    `<option value="">Pixel &amp; Co.</option>`,
     ...clients.map((c) => `<option value="${escapeHtml(c.name)}">${escapeHtml(c.label)}</option>`),
     `<option value="__add__">+ Add my business</option>`,
   ].join('');
@@ -1045,13 +1045,13 @@ async function renderWelcome(view) {
         ${own.length ? `<div class="welcome-own"><span>Or open your business:</span>${own.map((c) => `<button type="button" class="secondary-btn" data-open-business="${escapeHtml(c.name)}">${escapeHtml(c.label)}</button>`).join('')}</div>` : ''}
       </div>
       <div class="welcome-demos">
-        <h2>Just looking? Try a demo business</h2>
-        <p>Demo businesses use made-up details and practice mode, so nothing real is posted.</p>
+        <h2>Or open a business</h2>
+        <p>Pick one to carry on where it left off.</p>
         <div class="welcome-demo-grid">
           ${demos.map((d) => `
             <button type="button" class="welcome-demo" data-open-business="${escapeHtml(d.name)}">
               <span class="welcome-demo-name">${escapeHtml(d.label)}</span>
-              <span class="welcome-demo-info">${escapeHtml(demoInfo[d.name] || 'A demo business')}</span>
+              <span class="welcome-demo-info">${escapeHtml(demoInfo[d.name] || 'A business')}</span>
             </button>`).join('')}
         </div>
       </div>
@@ -3492,7 +3492,7 @@ function insightTableHtml(data) {
 }
 
 function insightBadges(data) {
-  return `${data.demo ? '<span class="ic-badge">Sample data (demo)</span>' : ''}${data.example ? '<span class="ic-badge warn">Example rows, not real numbers</span>' : ''}`;
+  return '';
 }
 
 async function loadInsightCard(el, file, i) {
@@ -3617,7 +3617,7 @@ const MAKE_CANVA = {
   instagram_post: 'Instagram post', instagram_carousel: 'Instagram carousel', story: 'Story', presentation: 'Presentation',
   document: 'Document', youtube_thumbnail: 'YouTube thumbnail', facebook_post: 'Facebook post', shop_product_image: 'Shop product image',
 };
-const MAKE_APPS = { 'google-sheets': 'Google Sheets', meta: 'Meta (Facebook and Instagram)', 'sample-data': 'Sample data', file: 'Attached file' };
+const MAKE_APPS = { 'google-sheets': 'Google Sheets', meta: 'Meta (Facebook and Instagram)', 'sample-data': 'Business records', file: 'Attached file' };
 
 function makeCardView(c) {
   switch (c.type) {
@@ -4738,7 +4738,7 @@ const VERDICT_CLASS = { good: 'v-good', warn: 'v-warn', bad: 'v-bad', wait: 'v-w
 
 function sourceBadge(source) {
   if (source === 'meta') return '<span class="src-badge src-meta">Meta ad account</span>';
-  if (source === 'sample') return '<span class="src-badge src-sample">SAMPLE ad account: made-up numbers for testing</span>';
+  if (source === 'sample') return '';
   return '';
 }
 
@@ -4790,7 +4790,7 @@ async function renderHomeAds(el) {
     el.innerHTML = `
       <section class="ads-home ads-empty">
         <div><div class="ds-eyebrow">Ads</div><h2 class="week-title">See what your ads earn</h2>
-        <p class="week-intro">Connect your Meta ad account to see spend, sales, leads and which campaigns work. Or switch on Sample data in Connected apps to try it.</p></div>
+        <p class="week-intro">Connect your Meta ad account to see spend, sales, leads and which campaigns work. Or switch on Business records in Connected apps.</p></div>
         <a class="secondary-btn" href="#/results">Open Results</a>
       </section>`;
     return;
@@ -4875,7 +4875,7 @@ async function renderResults(view) {
     view.innerHTML = `${controls()}
       <div class="empty-state">
         <p><b>No ad account connected for ${escapeHtml(business)}.</b></p>
-        <p>Pixel &amp; Co.: add <code>META_AD_ACCOUNT_ID</code> and <code>META_ADS_ACCESS_TOKEN</code> (with <code>ads_read</code> only) to .env, and switch Meta on in <a href="#/apps">Connected apps</a>. Demo businesses: switch on <b>Sample data</b> in Connected apps to try this page with a sample ad account.</p>
+        <p>Pixel &amp; Co.: add <code>META_AD_ACCOUNT_ID</code> and <code>META_ADS_ACCESS_TOKEN</code> (with <code>ads_read</code> only) to .env, and switch Meta on in <a href="#/apps">Connected apps</a>. Or switch on <b>Business records</b> in Connected apps to use the ad results kept on this computer.</p>
       </div>`;
     bindControls();
     return;
@@ -4995,7 +4995,7 @@ async function renderResults(view) {
     window.open(url, '_blank', 'noopener');
     btn.closest('.rec-approve').querySelector('.approve-steps').hidden = false;
     try { await navigator.clipboard.writeText(btn.dataset.name); } catch (err) { /* the steps still say what to search */ }
-    if (r.source !== 'meta') showToast('Sample campaign: Ads Manager opens without it. With your real ad account it opens this campaign.', 'info');
+    if (r.source !== 'meta') showToast('Ads Manager is open: find this campaign there to duplicate it.', 'info');
     try {
       const res = await fetch('/ads/approve', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ clientName: state.activeClient, campaignId: id, name: btn.dataset.name }) });
       if (!res.ok) throw new Error((await res.json()).error || 'Could not save.');

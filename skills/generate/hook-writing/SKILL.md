@@ -61,7 +61,7 @@ If the topic or platform is missing, ask for it instead of guessing.
 
 ## Connected apps
 
-If the prompt lists Meta (Facebook and Instagram) or Sample data as a
+If the prompt lists Meta (Facebook and Instagram) or Business records as a
 connected app, read the owner's recent posts and their likes, comments
 and shares before writing. Use them to rank the hooks (which family of
 opening line has worked for this owner) and to avoid repeating recent
@@ -84,7 +84,6 @@ Language: [English / BM / Mixed]
 
 Top pick: [#] — Reason: [reasoning]
 Next step: [the skill to run with the chosen hook: caption-writing, script-writing, or carousel-production]
-Note: Draft only — review before publishing.
 ```
 
 ## Maturity ladder
@@ -114,7 +113,6 @@ Language: Mixed
 
 Top pick: #1 — Reason: the price is the most specific detail in the brief, and a question about it is easy to say in the first 2 seconds.
 Next step: script-writing, with hook #1
-Note: Draft only — review before publishing.
 ```
 
 ## Credits

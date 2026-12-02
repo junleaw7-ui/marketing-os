@@ -68,7 +68,7 @@ figures are sample numbers, not the business's.
 If the prompt lists connected apps, read the owner's numbers from them
 before asking for numbers: list the tables or sheets, then read the ones
 that match the period and platform in the brief. Cite the table or sheet
-each number came from. If the data is labelled as demo data, say so. If
+each number came from. If
 nothing matches the period, say what was available and ask for the rest.
 This skill only reads; it never saves anything to an app.
 
@@ -90,7 +90,6 @@ What to try next:
 1. [specific step] — Skill: [skill name]
 
 Not available: [comparisons the data can't support, or "None"]
-Note: Draft only — review before publishing.
 ```
 
 ## Maturity ladder
@@ -130,7 +129,6 @@ What to try next:
 2. Test a food close-up as a short video — Skill: script-writing
 
 Not available: which posts the new followers came from; enquiries that became orders.
-Note: Draft only — review before publishing.
 ```
 
 ## Credits

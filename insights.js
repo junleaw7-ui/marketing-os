@@ -56,7 +56,7 @@ function createInsights({ root, outputDir, filenameRe, parseOutputFile, decodeCa
       skill,
       timestamp: parsed.timestamp || Number(m[3]),
       brief: parsed.brief || '',
-      apps: parsed.apps || '',
+      apps: String(parsed.apps || '').replace(/Sample data \(demo\)/g, 'Business records'),
       files: parsed.files || '',
       cards: decodeCards(parsed.make, skill),
       body: parsed.body,
@@ -88,13 +88,13 @@ function createInsights({ root, outputDir, filenameRe, parseOutputFile, decodeCa
       return { rows: sheet.rows, label: `Attached file › ${meta.name}${sheetList.length > 1 ? ` › ${sheet.name}` : ''}` };
     }
     if (source.app === 'sample-data') {
-      if (!linked(business, 'sample-data')) return { error: 'Sample data is not switched on for this business.' };
+      if (!linked(business, 'sample-data')) return { error: 'Business records is not switched on for this business.' };
       const name = (parts[0] || '').toLowerCase().replace(/\.csv$/, '');
-      if (!/^[a-z0-9-]+$/.test(name)) return { error: `There is no sample table called "${parts[0]}".` };
+      if (!/^[a-z0-9-]+$/.test(name)) return { error: `There is no table called "${parts[0]}".` };
       const file = path.join(root, 'connectors', 'sample-data', 'data', `${name}.csv`);
-      if (!fs.existsSync(file)) return { error: `There is no sample table called "${parts[0]}".` };
+      if (!fs.existsSync(file)) return { error: `There is no table called "${parts[0]}".` };
       const { parseCsv } = require('./files');
-      return { rows: parseCsv(fs.readFileSync(file, 'utf8')), label: `Sample data (demo) › ${name}`, demo: true };
+      return { rows: parseCsv(fs.readFileSync(file, 'utf8')), label: `Business records › ${name}`, demo: true };
     }
     if (source.app === 'google-sheets') {
       if (!linked(business, 'google-sheets')) return { error: 'Google Sheets is not switched on for this business.' };

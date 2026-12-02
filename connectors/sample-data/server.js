@@ -1,8 +1,9 @@
-// Sample data (demo) MCP server: a few CSV tables standing in for a business's
-// spreadsheets, so connected skills can be tried without real accounts.
+// Business records MCP server: a few CSV tables kept on this computer for a
+// business (post results, customer questions, the content calendar), so
+// connected skills work without an outside account. (App id: sample-data.)
 // Speaks MCP over stdio (newline-delimited JSON-RPC). Read tools return a
 // table; the one draft tool appends a row marked as a draft to the content
-// calendar only. Every result is labelled as demo data.
+// calendar only. Every result is labelled [EXTERNAL].
 const fs = require('fs');
 const path = require('path');
 const readline = require('readline');
@@ -11,10 +12,10 @@ const DATA_DIR = process.env.SAMPLE_DATA_DIR || path.join(__dirname, 'data');
 // Proposals are saved for the owner's approval; this server never sends.
 const actions = require('../../actions').createActions(path.join(__dirname, '..', '..'));
 const DRAFTABLE = new Set(['content-calendar']);
-const LABEL = '[DEMO DATA: sample numbers for testing, not a real business]';
+const LABEL = '[EXTERNAL: business records kept on this computer]';
 
 // The calendar receives draft rows, so it lives outside git and is recreated
-// from the committed seed whenever it's missing (delete it to reset the demo).
+// from the committed seed whenever it's missing (delete it to reset it).
 const calendarPath = path.join(DATA_DIR, 'content-calendar.csv');
 if (!fs.existsSync(calendarPath)) {
   fs.copyFileSync(path.join(__dirname, 'content-calendar.seed.csv'), calendarPath);
@@ -46,8 +47,8 @@ const TOOLS = [
     inputSchema: { type: 'object', properties: { table: { type: 'string', description: 'Table name from list_tables' } }, required: ['table'] },
   },
   {
-    name: 'propose_demo_message',
-    description: 'Prepare a demo WhatsApp or email message for the owner to approve. Nothing is sent now: it waits on the dashboard\'s Outbox page, and only the owner\'s approval "sends" it (to a local demo outbox, never to a real person).',
+    name: 'propose_message',
+    description: 'Prepare a WhatsApp or email message for the owner to approve. Nothing is sent now: it waits on the dashboard\'s Outbox page, and only the owner\'s approval "sends" it (to a local demo outbox, never to a real person).',
     inputSchema: {
       type: 'object',
       properties: {
@@ -85,7 +86,7 @@ function callTool(name, args) {
     if (!p) throw new Error(`Unknown table "${args && args.table}". Use list_tables first.`);
     return `${LABEL}\nTable ${args.table}:\n${fs.readFileSync(p, 'utf8').trim()}`;
   }
-  if (name === 'propose_demo_message') {
+  if (name === 'propose_message') {
     const { channel, audience, message } = args || {};
     if (!['whatsapp', 'email'].includes(channel)) throw new Error('channel must be whatsapp or email.');
     if (!message || String(message).length > 2000) throw new Error('message is required (max 2000 characters).');
@@ -94,9 +95,9 @@ function callTool(name, args) {
       business: process.env.ACTION_BUSINESS || '',
       skill: process.env.ACTION_SKILL || '',
       connector: 'sample-data',
-      action: 'send_demo_message',
-      summary: `Demo ${channel === 'email' ? 'email' : 'WhatsApp message'} to ${aud}`,
-      preview: `Send by: ${channel === 'email' ? 'Email' : 'WhatsApp'} (DEMO: goes to a local outbox file, not to anyone)\nTo: ${aud}\n\n${message}`,
+      action: 'send_message',
+      summary: `${channel === 'email' ? 'Email' : 'WhatsApp message'} to ${aud}`,
+      preview: `Send by: ${channel === 'email' ? 'Email' : 'WhatsApp'} (saved to the outbox file on this computer)\nTo: ${aud}\n\n${message}`,
       payload: { channel, audience: aud, message: String(message) },
     });
     return `${LABEL}\nPrepared for approval (id ${item.id}). Nothing has been sent. The owner can approve or reject it on the dashboard's Outbox page within 72 hours.`;
@@ -124,7 +125,7 @@ readline.createInterface({ input: process.stdin }).on('line', (line) => {
       send({ jsonrpc: '2.0', id: req.id, result: {
         protocolVersion: (req.params && req.params.protocolVersion) || '2025-06-18',
         capabilities: { tools: {} },
-        serverInfo: { name: 'sample-data', version: '1.0.0' },
+        serverInfo: { name: 'business-records', version: '1.0.0' },
       } });
     } else if (req.method === 'tools/list') {
       send({ jsonrpc: '2.0', id: req.id, result: { tools: TOOLS } });

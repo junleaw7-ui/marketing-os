@@ -401,7 +401,7 @@ Apps used: Canva: list-brand-kits
 Run via dashboard. Status: success.
 Brief: check for nov
 Output: memory/obsidian-vault/output/audience-analysis-1796131102760.md
-Apps used: Meta (Facebook and Instagram): page_overview; Meta (Facebook and Instagram): page_posts; Meta (Facebook and Instagram): ig_profile; Meta (Facebook and Instagram): ig_media; Sample data (demo): list_tables; Sample data (demo): read_table; Sample data (demo): read_table; Meta (Facebook and Instagram): page_insights
+Apps used: Meta (Facebook and Instagram): page_overview; Meta (Facebook and Instagram): page_posts; Meta (Facebook and Instagram): ig_profile; Meta (Facebook and Instagram): ig_media; Business records: list_tables; Business records: read_table; Business records: read_table; Meta (Facebook and Instagram): page_insights
 
 ## 2026-12-01 14:17 — performance-mining
 Run via dashboard. Status: success.

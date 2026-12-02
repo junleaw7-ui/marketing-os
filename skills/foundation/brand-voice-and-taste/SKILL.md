@@ -124,7 +124,6 @@ so keep them exactly as shown):
 
 Flags: [contradictions found, or "None"]
 Missing info: [anything the owner should add later, or "None"]
-Note: Draft only — review before adopting as your brand profile.
 ```
 
 **Refine existing** (return the whole updated guide between the markers,
@@ -139,7 +138,6 @@ step):
 Changes suggested:
 - [what changed, and the owner's example or note that justifies it]
 Flags: [contradictions found, or "None"]
-Note: Draft only — review before adopting into BRAND.md.
 ```
 
 If the owner's examples don't justify any change, return the current
@@ -203,5 +201,4 @@ birthdays.
 
 Flags: None
 Missing info: Prices and order cut-off dates. Add them to each brief when relevant.
-Note: Draft only — review before adopting as your brand profile.
 ```

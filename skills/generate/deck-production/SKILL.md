@@ -88,7 +88,6 @@ Say: [speaker notes]
 Slide 2: [...]
 
 Missing proof to collect: [list of [NEED] items, or "None"]
-Note: Draft only — review before publishing.
 ```
 
 ## Maturity ladder
@@ -149,7 +148,6 @@ Visual: The set with the cafe's WhatsApp number
 Say: "Shall we pick a date for the first one?"
 
 Missing proof to collect: [NEED: how payment works]; [NEED: whether a delivery fee applies]. This would be your first corporate order, so don't present past catering clients.
-Note: Draft only — review before publishing.
 ```
 
 ## Credits

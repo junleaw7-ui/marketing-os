@@ -66,7 +66,7 @@ Clip 2 — [...]
 
 Post first: Clip [n] — [reason]
 Editing notes: [crop to 9:16, add captions, cut any slow lead-in]
-Note: Draft only — review before publishing. This skill picks moments; you or an editing app (e.g. CapCut) cut the clips.
+Note: This skill picks moments; you or an editing app (e.g. CapCut) cut the clips.
 ```
 
 ## Maturity ladder
@@ -111,7 +111,7 @@ Caption: WhatsApp us to order.
 
 Post first: Clip 1 — the strongest visual, and it shows the product before anything is asked of the viewer.
 Editing notes: Crop to 9:16 with the cake centred; add captions; start each clip right on the opening line or visual.
-Note: Draft only — review before publishing. This skill picks moments; you or an editing app (e.g. CapCut) cut the clips.
+Note: This skill picks moments; you or an editing app (e.g. CapCut) cut the clips.
 ```
 
 ## Credits

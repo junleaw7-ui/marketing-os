@@ -84,7 +84,7 @@ After publishing:
 - [ ] [item]
 
 How to schedule: [platform tool, or "Post manually at the chosen time"; for Facebook or Instagram, add "or use Schedule… on the ready draft in Drafts if pendpost is switched on"]
-Note: Draft only — review before publishing. This system does not publish, schedule, or send content; you do.
+Note: This system does not publish, schedule, or send content; you do.
 ```
 
 ## Maturity ladder
@@ -122,7 +122,7 @@ After publishing:
 - [ ] Note any WhatsApp enquiries that mention the Reel, for performance-mining
 
 How to schedule: Meta Business Suite can schedule Instagram posts; check its current options for Reels.
-Note: Draft only — review before publishing. This system does not publish, schedule, or send content; you do.
+Note: This system does not publish, schedule, or send content; you do.
 ```
 
 ## Credits

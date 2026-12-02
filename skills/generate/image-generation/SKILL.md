@@ -88,7 +88,6 @@ Avoid in the AI image: [text, logos, faces, other brands]
 Text overlay (max 30): [text, or "None"]
 Colours: [from BRAND.md, or "use your existing brand colours"]
 Check before using: [check details, cultural accuracy, view at small size]
-Note: Draft only — review before publishing.
 ```
 
 ## Maturity ladder
@@ -118,7 +117,6 @@ Avoid in the AI image: text, logos, people's faces, food items (your real cookie
 Text overlay (max 30): Kuih Raya dah sampai!
 Colours: use your existing brand colours for the text
 Check before using: Make sure the ketupat and decorations look right; cut out the tins cleanly in Canva; view at small size on your phone.
-Note: Draft only — review before publishing.
 ```
 
 ## Credits

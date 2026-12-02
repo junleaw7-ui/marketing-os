@@ -97,7 +97,6 @@ Options for you:
 1. [question or idea for the owner's business]
 
 Not seen in this material: [gaps worth checking later, or "None"]
-Note: Draft only — review before publishing.
 ```
 
 ## Maturity ladder
@@ -136,7 +135,6 @@ Options for you:
 2. Would a weekend item suit your regulars, or is weekday breakfast your focus?
 
 Not seen in this material: prices for the brunch platter; customer reviews.
-Note: Draft only — review before publishing.
 ```
 
 ## Credits

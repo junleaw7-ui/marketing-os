@@ -84,7 +84,6 @@ Segment 2: [...]
 
 Gaps to fill next: [what to collect, e.g. ask 5 customers how they found you]
 Suggested BRAND.md audience update: [2-3 sentences]
-Note: Draft only — review before publishing.
 ```
 
 ## Maturity ladder
@@ -128,7 +127,6 @@ Segment 2: Weekend families
 
 Gaps to fill next: ask a few customers in each group how they found you; note whether weekend families come back.
 Suggested BRAND.md audience update: Weekday office workers from the nearby towers who want a quick breakfast before work, and weekend families who stay longer and often ask about kids' options and group bookings.
-Note: Draft only — review before publishing.
 ```
 
 ## Credits

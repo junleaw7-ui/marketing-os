@@ -80,7 +80,6 @@ Sign-up line: [what to ask for and what they'll receive]
 Delivery message: [WhatsApp or email text, ending with how to stop updates]
 Follow-up (a few days later): [message]
 Missing details: [all [NEED] items, or "None"]
-Note: Draft only — review before publishing.
 ```
 
 ## Maturity ladder
@@ -114,7 +113,6 @@ Sign-up line: Want our flower care card? WhatsApp us "CARE" and we'll send it, p
 Delivery message: Hi! Here's your Bloom Retail flower care card 🌸 [card attached]. We'll message you when new seasonal bouquets are in. Reply STOP anytime to stop updates.
 Follow-up (a few days later): Hope the flowers are still looking lovely! If you need a bouquet for another occasion, just WhatsApp us.
 Missing details: [NEED: any other care tip]
-Note: Draft only — review before publishing.
 ```
 
 ## Credits

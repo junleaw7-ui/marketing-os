@@ -89,7 +89,7 @@ test('Google Sheets needs the app switched on', async () => {
   assert.strictEqual(on.reads(), 1, 'second read comes from the cache');
 });
 
-test('sample data is labelled demo; bad table names refused', async () => {
+test('business records rows are read; bad table names refused', async () => {
   const { ins, write } = setup({ linked: ['sample-data'] });
   const t = { type: 'table', title: 'Posts', source: { app: 'sample-data', table: 'instagram-october', columns: ['post_date', 'reach'] } };
   const bad = { type: 'table', title: 'x', source: { app: 'sample-data', table: '../../.env', columns: ['a'] } };
@@ -97,7 +97,7 @@ test('sample data is labelled demo; bad table names refused', async () => {
   const d = await ins.cardData('', 'performance-mining-200.md', 0);
   assert.strictEqual(d.demo, true);
   assert.deepStrictEqual(d.rows, [['2026-10-02', '1240'], ['2026-10-06', '890']]);
-  assert.match((await ins.cardData('', 'performance-mining-200.md', 1)).error, /no sample table/);
+  assert.match((await ins.cardData('', 'performance-mining-200.md', 1)).error, /no table called/);
 });
 
 test('example rows are flagged; Meta explains itself', async () => {

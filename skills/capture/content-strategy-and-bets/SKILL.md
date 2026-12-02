@@ -103,7 +103,6 @@ Week 2 ([dates]):
 - [...]
 
 How to review: [one or two things to note at the end of the period, e.g. which posts got WhatsApp enquiries, so next month's bets are grounded]
-Note: Draft only — review before publishing.
 ```
 
 ## Maturity ladder
@@ -152,7 +151,6 @@ Week 4 (22–28 Feb):
 - WhatsApp — reminder of buka puasa hours — Skill: newsletter-and-broadcast
 
 How to review: at the end of February, note which posts led to WhatsApp enquiries or walk-in mentions, and whether the broadcasts got replies.
-Note: Draft only — review before publishing.
 ```
 
 ## Credits

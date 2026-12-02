@@ -86,7 +86,6 @@ Length: [seconds]   Language: [English / BM / Mixed]   Who's on camera: [...]
 Caption for the post: [one or two lines; run caption-writing for a full caption]
 Filming tips: [2-3 practical notes, e.g. film near a window, hold the phone vertically]
 Check before posting: [any detail to confirm, or "None"]
-Note: Draft only — review before publishing.
 ```
 
 ## Maturity ladder
@@ -120,7 +119,6 @@ Length: 20 seconds   Language: Mixed   Who's on camera: hands only, voiceover
 Caption for the post: Your weekday breakfast, sorted. RM9.90, 8-11am.
 Filming tips: Film near the window for natural light; hold the phone vertically; record the voiceover separately in a quiet room.
 Check before posting: Confirm the RM9.90 price and 8am-11am hours.
-Note: Draft only — review before publishing.
 ```
 
 ## Credits

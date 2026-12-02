@@ -29,9 +29,8 @@ dashboard's buttons and help text between English, Bahasa Melayu and
 ## The first time you open it
 
 You see the **Welcome** screen. Click **Set up my business** to add your
-own, or open a demo business (Sunrise Cafe, Bloom Retail or Pixel & Co.)
-to look around first. Demo businesses use made-up details and practice
-mode, so nothing real is posted.
+own, or open a business that is already set up (Sunrise Cafe, Bloom
+Retail or Pixel & Co.) to carry on where it left off.
 
 ## Setting up your business
 
@@ -101,12 +100,11 @@ Look at a competitor, Plan my month and Is this trend for us? Drafts are
 for things you'll post; findings go here.
 
 When a finding has numbers, you see a chart or table. It is drawn from your
-own Google Sheet, attached Excel or CSV file, or the sample data, read at
+own Google Sheet, attached Excel or CSV file, or your business records, read at
 the moment you open the page. The assistant never types the numbers itself.
 Under each chart: **Show the numbers** (the same figures as a table), where
 they came from, and when they were read. Point at a bar or dot to see its
-value. A **Sample data (demo)** badge means made-up demo numbers; **Example
-rows, not real numbers** means your sheet still has the example rows in it.
+value.
 If a chart can't be drawn (the file was removed, or the app is switched
 off), the card says why. **Read the findings** opens the full write-up.
 
@@ -150,8 +148,7 @@ that needs your attention. **See full results** opens the Results page:
 
 Ad Creative also asks what your ad is for (views, visits, chats or
 sales) and tells you which campaign type to pick in Meta and the one
-number to judge it by. A yellow **SAMPLE** badge means the numbers are
-from a made-up ad account for trying the page out, not yours.
+number to judge it by.
 
 ## All tools (More → All tools)
 
@@ -319,7 +316,7 @@ and the post moves to **Published** or **Failed** (with the reason, and a
 
 The badge at the top of the Outbox says whether pendpost is **MOCK** (a
 practice run: nothing goes live) or **LIVE** (posts for real). In LIVE
-mode only Pixel & Co. can schedule; the demo businesses can practise in
+mode only Pixel & Co. can schedule; other businesses can schedule in
 mock mode. Instagram photos need a public media host set once in
 pendpost's own Settings. Use pendpost's own page only to connect your
 accounts. Approve posts here, so the brand check and the log always apply.
@@ -353,8 +350,8 @@ count as Ready, not Sent.
   [your business]** to switch one on. Once it's on, skills like
   Performance Mining read your numbers themselves, and each draft shows
   a "Data used" line. Apps can only read or save drafts inside the app.
-  Sending always goes through the Outbox. **Sample data (demo)** lets
-  you try this with made-up numbers. The Meta card also shows when your
+  Sending always goes through the Outbox. **Business records** reads
+  the tables kept on this computer for the business. The Meta card also shows when your
   Page and Ads tokens stop working. It turns orange 14 days before the
   end date and red once a token no longer works, so you can make a new
   one in time.

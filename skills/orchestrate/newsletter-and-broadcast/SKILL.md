@@ -90,7 +90,7 @@ instead of guessing.
 
 ## Connected apps
 
-If the prompt lists Google Sheets or Sample data as a connected app, read
+If the prompt lists Google Sheets or Business records as a connected app, read
 the content calendar for the period in the brief and use the rows marked
 as offers, events or closures as the updates to announce, citing the
 sheet and row date. Never read customer names, phone numbers or emails
@@ -113,7 +113,6 @@ Send to: [who this suits, e.g. all customers / regulars who ordered before Raya]
 Check before sending:
 - Send only to customers who agreed to get updates from you (on the WhatsApp Business app, broadcasts only reach contacts who saved your number)
 - [any detail to confirm: price, date, time, code, or "None"]
-Note: Draft only — review before publishing.
 ```
 
 **Email:**
@@ -127,7 +126,6 @@ Preview text: [one line that extends the subject]
 
 [unsubscribe line]
 Check before sending: [details to confirm, or "None"]
-Note: Draft only — review before publishing.
 ```
 
 ## Maturity ladder
@@ -163,7 +161,6 @@ Send to: all customers
 Check before sending:
 - Send only to customers who agreed to get updates from you (on the WhatsApp Business app, broadcasts only reach contacts who saved your number)
 - Confirm the RM9.90 price and the 23 Nov start date
-Note: Draft only — review before publishing.
 ```
 
 ## Credits

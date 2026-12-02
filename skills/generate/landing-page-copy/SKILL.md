@@ -105,7 +105,6 @@ Final button: [recap line] — [button text]
 Page title (max 60): [text]
 Description (max 155): [text]
 Missing details: [all [NEED] items, or "None"]
-Note: Draft only — review before publishing.
 ```
 
 ## Maturity ladder
@@ -157,7 +156,6 @@ Final button: Four flavours, RM45, order by 20 March — WhatsApp to order your 
 Page title (max 60): Raya Cookie Tin, RM45, Order by 20 March
 Description (max 155): Four Raya cookie flavours in one tin for RM45. WhatsApp to order by 20 March and collect from our shop in Shah Alam.
 Missing details: [NEED: a photo or review]; [NEED: flavour names]
-Note: Draft only — review before publishing.
 ```
 
 ## Credits

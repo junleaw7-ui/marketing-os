@@ -368,6 +368,15 @@ function unwrapFence(output) {
   return `${inner}${outside ? `\n\nNote: ${outside.replace(/\s*\n+\s*/g, ' ')}` : ''}\n`;
 }
 
+// Drafts written before the closing 'Draft only' line was dropped still have
+// it; it is hidden when a draft is shown (the file itself is left as it was).
+function shownBody(body) {
+  return String(body || '').split('\n')
+    .filter((l) => !/^\s*(\*\*)?(Note:\s*)?Draft only — review before (publishing|adopting[^.]*)\.?(\*\*)?\s*$/i.test(l))
+    .join('\n')
+    .replace(/(^|\n)(\s*Note:\s*)Draft only — review before publishing\.\s*/g, '$1$2');
+}
+
 function applyCharCounts(output) {
   return output.replace(/^(.*?)\(max (\d+)\):[ \t]*(.+)$/gm, (line, label, maxStr, text) => {
     const max = Number(maxStr);
@@ -939,7 +948,7 @@ Platforms they use: ${answers.channels}
 ${extraNoGo}
 ## Output rules
 
-- Every output ends with: \`Draft only — review before publishing.\`
+- Never add a closing line such as "Draft only"; the dashboard shows each draft's status
 - If required inputs are missing, ask for them rather than guessing
 `;
 }
@@ -1191,7 +1200,7 @@ app.get('/history', async (req, res) => {
         sends: sends[filename] || null,
         timestamp: parsed.timestamp || Number(filenameTimestamp),
         // Enough to fill two lines of a wide card; code fences dropped.
-        preview: parsed.body.replace(/```[a-z]*/gi, '').slice(0, 400).trim(),
+        preview: shownBody(parsed.body).replace(/```[a-z]*/gi, '').slice(0, 400).trim(),
         title: draftTitle(parsed.body, parsed.brief || memoryBriefs[filename]),
         brief: parsed.brief || memoryBriefs[filename] || '',
         starred: Boolean(parsed.starred),
@@ -1243,7 +1252,7 @@ app.get('/history/:filename', (req, res) => {
     const content = fs.readFileSync(resolvedPath, 'utf8');
     const parsed = parseOutputFile(content);
     const skill = parsed.skill || (filename.match(HISTORY_FILENAME_RE) || [])[2];
-    res.json({ content: parsed.body, status: parsed.status, skill: parsed.skill, client: parsed.client, apps: parsed.apps, files: parsed.files, make: MAKECARDS.decodeCards(parsed.make, skill) });
+    res.json({ content: shownBody(parsed.body), status: parsed.status, skill: parsed.skill, client: parsed.client, apps: parsed.apps, files: parsed.files, make: MAKECARDS.decodeCards(parsed.make, skill) });
   } catch (err) {
     res.status(404).json({ error: 'Output file not found.' });
   }

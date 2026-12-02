@@ -91,7 +91,6 @@ Slide N (max 120): [call to action]
 
 Caption: [post caption, opening with its own hook]
 Check before posting: [any detail to confirm, or "None"]
-Note: Draft only — review before publishing.
 ```
 
 ## Maturity ladder
@@ -129,7 +128,6 @@ Slide 6 (max 120): Order by 20 March. WhatsApp us now!
 
 Caption: Raya prep, one less thing to bake. Swipe to see how to order.
 Check before posting: Confirm the RM45 price and the 20 March cut-off.
-Note: Draft only — review before publishing.
 ```
 
 ## Credits

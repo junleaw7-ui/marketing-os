@@ -79,7 +79,6 @@ Evidence: [one post / several posts / many accounts, as described]
 Fit for [business]: [Use it / Maybe / Skip] — [reason]
 How to join in: [idea using the real products] — Skill: [skill name], or "Not applicable"
 Timing: [act this week / probably too late / not time-sensitive]
-Note: Draft only — review before publishing.
 ```
 
 ## Maturity ladder
@@ -108,7 +107,6 @@ Evidence: many accounts, as described by the owner
 Fit for Sunrise Cafe: Use it — the RM9.90 weekday breakfast set fits the format exactly, and a calm reveal suits the brand.
 How to join in: "POV: you ordered the RM9.90 breakfast set", from the counter to the plate — Skill: script-writing
 Timing: act this week; the format was spotted on Monday.
-Note: Draft only — review before publishing.
 ```
 
 ## Credits

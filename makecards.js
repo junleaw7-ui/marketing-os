@@ -247,7 +247,7 @@ function promptBlock(skillName) {
     '--- MAKE CARDS ---',
     'After your draft, you may add ONE fenced block so the owner can have the',
     'system make something from it with one click. Write it as the very last',
-    'thing in your reply, after the "Draft only" line:',
+    'thing in your reply, after your draft:',
     '```make',
     '{"cards": [ { "type": "...", ... } ]}',
     '```',

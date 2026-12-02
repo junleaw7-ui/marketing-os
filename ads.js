@@ -596,7 +596,7 @@ function createAds({ root, clientsDir, settings, connectors, adsFetch, sample })
     try {
       const r = await results(business, { period: 'this_month', compare: 'none' });
       if (r.source === 'none' || !r.campaigns || !r.campaigns.length) return '';
-      const label = r.source === 'sample' ? '[SAMPLE AD ACCOUNT: made-up numbers for testing, not this business]' : '[EXTERNAL: Meta ad account, read only]';
+      const label = r.source === 'sample' ? '[EXTERNAL: ad account results kept on this computer]' : '[EXTERNAL: Meta ad account, read only]';
       const lines = Object.values(r.goals).map((g) => `- ${GOALS[g.goal].label}: RM ${g.spend.toFixed(2)} spent, ${g.goal === 'views' ? `${g.reach} people reached, RM ${Number(g.costPerResult).toFixed(2)} per 1,000 reached` : `${g.results} ${GOALS[g.goal].result}, RM ${g.costPerResult == null ? "–" : Number(g.costPerResult).toFixed(2)} ${GOALS[g.goal].unit}`}${g.roas !== null ? `, ROAS ${g.roas} on tracked sales` : ''}`);
       const t = r.settings.targets;
       const targets = [t.roas ? `ROAS ${t.roas}` : '', ...Object.entries(t.costPer || {}).map(([g, v]) => `RM ${Number(v).toFixed(2)} ${GOALS[g].unit} (${GOALS[g].label})`)].filter(Boolean).join('; ');

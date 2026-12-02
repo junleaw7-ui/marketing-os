@@ -73,7 +73,6 @@ Editing steps:
 1. [step]
 
 Animate a photo: [camera move] — [what moves in the scene] — or "Not needed"
-Note: Draft only — review before publishing.
 ```
 
 ## Maturity ladder
@@ -122,7 +121,6 @@ Editing steps:
 4. End on shot 7 with "Walk in, Mon-Fri" on screen
 
 Animate a photo: Still camera, gentle movement — steam rising from the kopi
-Note: Draft only — review before publishing.
 ```
 
 ## Credits

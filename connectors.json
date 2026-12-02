@@ -1,8 +1,9 @@
 {
   "_comment": "Apps that skills can use through MCP. Secrets never go here: ${VAR} placeholders are filled from .env when a skill runs. Only readTools and draftTools can ever be called; blockedTools are removed from the model entirely. Nothing here can publish, send, or spend.",
   "sample-data": {
-    "name": "Sample data (demo)",
-    "summary": "Demo spreadsheets stored in this project, for testing and usability sessions without real accounts.",
+    "name": "Business records",
+    "serverName": "business-records",
+    "summary": "Tables kept on this computer for the business: post results, customer questions and the content calendar. Works without any outside account.",
     "status": "available",
     "mcp": {
       "command": "node",
@@ -32,11 +33,11 @@
       "newsletter-and-broadcast": "read+propose"
     },
     "setup": [
-      "Nothing to set up. Turn it on for a business to try connected skills with demo numbers."
+      "Nothing to set up. Switch it on for a business so its tools can read these tables."
     ],
     "credit": "Written for this project.",
     "proposeTools": [
-      "propose_demo_message"
+      "propose_message"
     ],
     "executor": "connectors/sample-data/execute.js"
   },

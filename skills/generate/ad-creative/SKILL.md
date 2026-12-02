@@ -131,7 +131,7 @@ Check before launching:
 - [any detail to confirm: price, date, code, WhatsApp number, link]
 - Every word describing your product (e.g. fresh, handmade) is true
 - You set the audience, budget, and payment in the ad platform yourself
-Note: Draft only — review before publishing. You approve all ad spend and targeting.
+Note: You approve all ad spend and targeting.
 ```
 
 ## Maturity ladder
@@ -185,7 +185,7 @@ Check before launching:
 - Every word describing your product (e.g. fresh, handmade) is true
 - Make sure your WhatsApp Business number is linked to your Facebook Page
 - You set the audience, budget, and payment in the ad platform yourself
-Note: Draft only — review before publishing. You approve all ad spend and targeting.
+Note: You approve all ad spend and targeting.
 ```
 
 ## Credits

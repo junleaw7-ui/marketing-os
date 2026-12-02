@@ -85,7 +85,7 @@ replace the brief:
 - Meta (Facebook and Instagram): read the owner's recent posts first, so
   the caption doesn't repeat an angle or opening line they used lately,
   and note which recent posts got the most comments or shares.
-- Google Sheets or Sample data: if the brief mentions a planned post or a
+- Google Sheets or Business records: if the brief mentions a planned post or a
   date, read the content calendar and use that row's idea and notes.
 Facts in the caption (prices, dates, hours, what's included) still come
 only from the brief, never from app data. Say in one line what you
@@ -100,7 +100,6 @@ Caption: [caption text]
 Hashtags: [if applicable]
 Alternative first line: [one other opening line the owner can swap in]
 Check before posting: [any detail the owner must confirm, e.g. price, date, or hours, or "None"]
-Note: Draft only — review before publishing.
 ```
 
 ## Maturity ladder
@@ -129,7 +128,6 @@ Want one waiting for you? WhatsApp us to pre-order and skip the queue.
 Hashtags: #NasiLemak #PetalingJaya #MakanPJ #MalaysianFood
 Alternative first line: Saturday breakfast plans? Sorted.
 Check before posting: Confirm the RM12.90 price, the launch date, and the WhatsApp number in your bio.
-Note: Draft only — review before publishing.
 ```
 
 ## Credits

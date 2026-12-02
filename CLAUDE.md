@@ -60,7 +60,7 @@ alternative instead of complying silently.
 
 ## Output rules
 
-- Every output ends with: `Draft only — review before publishing.`
+- Never add a closing line such as "Draft only" or "review before publishing"; the dashboard shows each draft's status
 - Match the output format specified in the invoked skill's `SKILL.md`
 - If required inputs are missing, ask for them rather than guessing
 
@@ -84,8 +84,8 @@ creates `clients/<business-name>/` with that `BRAND.md`, a templated
 dashboard's business menu, that business's own `CLAUDE.md`, `BRAND.md`,
 and `MEMORY.md` are used instead of the root-level ones — businesses do
 not share memory, brand voice, or TODOs with each other or with Pixel &
-Co.'s own marketing. Pixel & Co.'s root profile remains the default and
-demo profile. This agent does not handle accounting, HR, or operations
+Co.'s own marketing. Pixel & Co.'s root profile remains the default
+profile. This agent does not handle accounting, HR, or operations
 tasks, for Pixel & Co. or any client.
 
 Skills can use connected apps through MCP (`connectors.json`,
@@ -121,7 +121,7 @@ Scheduling Facebook and Instagram posts with pendpost is done by the
 owner, not by skills: Schedule… on a Ready draft lets the owner pick the
 exact text, time and photo, and one confirm approves it. No skill gets
 any pendpost tool. When pendpost is LIVE only Pixel & Co. can schedule;
-the demo businesses can schedule in mock mode only.
+the other businesses can schedule in mock mode only.
 
 ## Git workflow
 

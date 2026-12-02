@@ -83,7 +83,7 @@ KOL brief (only for a KOL invite):
 - Disclosure: [...]
 
 Check before sending: [anything to fill in or confirm, or "None"]
-Note: Draft only — review before publishing. This is a human-led relationship; use your own judgement on who to approach, timing, and terms.
+Note: This is a human-led relationship; use your own judgement on who to approach, timing, and terms.
 ```
 
 ## Maturity ladder
@@ -117,7 +117,7 @@ KOL brief (only for a KOL invite):
 - Disclosure: the meal is given free, so please label the post as an ad or gifted and use Instagram's paid-partnership label
 
 Check before sending: Confirm you're happy to give two free sets; confirm the RM9.90 price and hours.
-Note: Draft only — review before publishing. This is a human-led relationship; use your own judgement on who to approach, timing, and terms.
+Note: This is a human-led relationship; use your own judgement on who to approach, timing, and terms.
 ```
 
 ## Credits

@@ -81,7 +81,6 @@ Facts kept: [prices, dates, offers carried over]
 
 Skip: [platform and reason, or "None"]
 Suggested order: [e.g. Day 1 Instagram, Day 3 WhatsApp, Day 7 Facebook]
-Note: Draft only — review before publishing.
 ```
 
 ## Maturity ladder
@@ -113,7 +112,6 @@ New for weekday mornings: kaya butter toast, two half-boiled eggs and kopi, RM9.
 
 Skip: LinkedIn — a breakfast promo doesn't suit it; keep LinkedIn for hiring or business news.
 Suggested order: Day 1 Instagram, Day 2 WhatsApp, Day 5 Facebook
-Note: Draft only — review before publishing.
 ```
 
 ## Credits

@@ -89,7 +89,6 @@ Colours and font: [from BRAND.md, or simple high-contrast suggestion]
 Canva steps: [3-5 short steps]
 Why it earns a tap: [reason tied to the actual hook or product]
 Check before using: [view it at small size on a phone; any detail to confirm]
-Note: Draft only — review before publishing.
 ```
 
 ## Maturity ladder
@@ -118,7 +117,6 @@ Colours and font: Your brand's warm tones; white bold text with a soft dark shad
 Canva steps: 1) Create a 1080×1920 design. 2) Upload the photo and fill the frame. 3) Add the text in a bold font, centred. 4) Download and select it as the cover when posting the Reel.
 Why it earns a tap: The price is the most specific detail in the hook, and the photo shows exactly what it buys.
 Check before using: View it at small size on your phone; confirm the RM9.90 price.
-Note: Draft only — review before publishing.
 ```
 
 ## Credits

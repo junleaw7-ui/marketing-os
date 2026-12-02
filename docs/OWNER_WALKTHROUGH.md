@@ -29,8 +29,8 @@ confirm it.**
 ## 1. First time: set up your business (about 5 minutes)
 
 1. The **Welcome** screen opens. Click **Set up my business**.
-   (Just looking? Click a demo business instead: **Sunrise Cafe**, **Bloom
-   Retail** or **Pixel & Co.** Demos use made-up details and mock posting.)
+   (Already set up? Click **Sunrise Cafe**, **Bloom Retail** or **Pixel &
+   Co.** under **Or open a business**.)
 2. Fill in the form. Only starred fields are needed:
    - **1. The basics**: **Business name**, **Town / area**, **Industry**,
      **What do you sell?**
@@ -63,7 +63,7 @@ tick box. An app only works for the business it is ticked for.
 | **Canva** | Lets **Make in Canva** create new designs in your own Canva (never edits existing ones) | You want carousels, covers, decks or guides made for you |
 | **pendpost (scheduler)** | Lets you **Schedule…** Facebook and Instagram posts | You want posts to go out at a set time |
 | **Web search / Web page** | Lets competitor and trend tools check the web | You want the assistant to look things up |
-| **Sample data (demo)** | Made-up numbers to try the tools | You are trying things out |
+| **Business records** | Tables kept on this computer: post results, customer questions, the content calendar | You keep your records in the dashboard instead of a sheet |
 
 Click **Test connection** on a card to check it works. The Meta card shows
 when your tokens end (orange 14 days before, red once ended).
@@ -239,8 +239,6 @@ Business, or, where a sending app is connected, the tool puts it in
    when you open the page (never typed by the assistant), with **Show the
    numbers**, where they came from and when they were read. **Read the
    findings** opens the write-up. Point at a bar or dot to see its value.
-   **Sample data (demo)** and **Example rows, not real numbers** badges tell
-   you when numbers aren't real.
 
 ### Ad results
 
@@ -267,7 +265,7 @@ Reference a prior draft** under the request box.
 How to open any tool: **More → All tools** → the goal group shown → click
 the tool (the first in each group is marked **Start here**), or type its name
 in **Search tools...**. Every tool box has the same buttons: type your
-request (**Use this example** fills in a sample to edit), optional **+ Add
+request (**Use this example** fills in an example to edit), optional **+ Add
 file** and **+ Reference a prior draft**, then **Run**. After the draft:
 **Copy**, **Ask for changes** → **Rewrite**, **Mark ready**, and **Next, using
 this draft** chips that open the natural next tool with this draft attached.
