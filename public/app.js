@@ -726,6 +726,8 @@ async function renderHome(view) {
   const [skills, history] = await Promise.all([
     loadSkills().catch(() => []),
     loadHistory().catch(() => []),
+    // The heading uses the business's own name, not its folder name.
+    state.clients ? null : loadClients().catch(() => []),
   ]);
   const skillMap = Object.fromEntries(skills.map((s) => [s.skillName, s]));
 

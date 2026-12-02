@@ -1252,7 +1252,7 @@ app.get('/history/:filename', (req, res) => {
     const content = fs.readFileSync(resolvedPath, 'utf8');
     const parsed = parseOutputFile(content);
     const skill = parsed.skill || (filename.match(HISTORY_FILENAME_RE) || [])[2];
-    res.json({ content: shownBody(parsed.body), status: parsed.status, skill: parsed.skill, client: parsed.client, apps: parsed.apps, files: parsed.files, make: MAKECARDS.decodeCards(parsed.make, skill) });
+    res.json({ content: unwrapFence(shownBody(parsed.body)), brief: parsed.brief || "", status: parsed.status, skill: parsed.skill, client: parsed.client, apps: parsed.apps, files: parsed.files, make: MAKECARDS.decodeCards(parsed.make, skill) });
   } catch (err) {
     res.status(404).json({ error: 'Output file not found.' });
   }
