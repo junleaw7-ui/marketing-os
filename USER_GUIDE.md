@@ -362,6 +362,9 @@ count as Ready, not Sent.
 
 ---
 
+Want every step and button in order, plus all 23 tools one by one? See
+`docs/OWNER_WALKTHROUGH.md`.
+
 Looking for setup instructions, technical details, or how this system is
 built? See `README.md` instead. This guide is just for using the
 dashboard day-to-day.

@@ -1,0 +1,502 @@
+# Marketing OS: the whole flow, button by button
+
+Every step from opening the dashboard to a post going out, then every one of
+the 23 tools: where to find it, what to type, what to attach, and which
+button to press next. Names in **bold** are exactly what you see on screen.
+
+The one rule behind everything: **the assistant writes and plans, the
+dashboard makes things only when you click, and nothing goes out until you
+confirm it.**
+
+---
+
+## 0. Open the dashboard
+
+1. On the computer that runs it, open a terminal in the project folder and
+   type `npm start`.
+2. Open **<http://127.0.0.1:3000>** in your browser.
+3. Top bar, left to right:
+   - **Search tools...**: type part of a tool's name (for example "carousel")
+     to open it.
+   - **Business menu**: which business you are working on. Everything you
+     see and make belongs to that business only.
+   - **Language**: English, Bahasa Melayu or 中文 for the buttons and help
+     text. Drafts follow your brand profile's language.
+   - **Home · Posts · Insights · Outbox · Business · More**: the six pages.
+
+---
+
+## 1. First time: set up your business (about 5 minutes)
+
+1. The **Welcome** screen opens. Click **Set up my business**.
+   (Just looking? Click a demo business instead: **Sunrise Cafe**, **Bloom
+   Retail** or **Pixel & Co.** Demos use made-up details and mock posting.)
+2. Fill in the form. Only starred fields are needed:
+   - **1. The basics**: **Business name**, **Town / area**, **Industry**,
+     **What do you sell?**
+   - **2. Customers & channels**: **Who are your customers?**, tick the
+     **Platforms you use**.
+   - **3. Voice & language**: **Three words for your vibe**, **Language**,
+     **Words or phrases to avoid**.
+   - **4. Examples & no-go** (optional, but helps most): a post you liked and
+     why, one you disliked and why, things you never want said.
+3. Click **Draft my brand profile**. It takes 20 seconds to 2 minutes.
+4. Read **Does this sound like you?**. If something is wrong, click
+   **Change the wording** and type straight into the text.
+5. Click **Sounds like me: create my business**. You land on **Home**.
+
+Change your brand profile any time: **Business → Brand profile**, type your
+change or paste an example, click **Suggest changes**, then **Use this
+version** and **Save profile**.
+
+---
+
+## 2. Switch on the apps you want (once per business)
+
+**Business → Connected apps**. Each app has a **Use for [your business]**
+tick box. An app only works for the business it is ticked for.
+
+| App | What it gives the tools | Switch it on when |
+|---|---|---|
+| **Google Sheets** | Reads your content calendar, customer questions and weekly numbers; can add calendar rows marked "Draft - owner to review" | You keep a calendar or numbers in a sheet |
+| **Meta (Facebook and Instagram)** | Reads your Page and Instagram posts, insights and ad results | You want real numbers in Insights and Ad results |
+| **Canva** | Lets **Make in Canva** create new designs in your own Canva (never edits existing ones) | You want carousels, covers, decks or guides made for you |
+| **pendpost (scheduler)** | Lets you **Schedule…** Facebook and Instagram posts | You want posts to go out at a set time |
+| **Web search / Web page** | Lets competitor and trend tools check the web | You want the assistant to look things up |
+| **Sample data (demo)** | Made-up numbers to try the tools | You are trying things out |
+
+Click **Test connection** on a card to check it works. The Meta card shows
+when your tokens end (orange 14 days before, red once ended).
+
+---
+
+## 3. One post from start to finish
+
+### Step A. Start the post (Home)
+
+1. On **Home**, under **What do you want to post?**, click
+   **Promote an offer or product**.
+2. **Where will you post it?**: pick Instagram, Facebook, TikTok, WhatsApp or
+   LinkedIn.
+3. Fill in **What are you promoting?** (required), and if you want them in
+   the post: **Price or deal**, **Dates**, **Anything else customers should
+   know?**
+4. Optional: **+ Add file** to attach your menu or price list (PDF, Word,
+   Excel), a product photo or a short video. Wait until each file shows its
+   size, not "Adding…".
+5. Click **Write my draft**. The post is added to **Posts** and the writing
+   tool opens and starts by itself (about 30 to 90 seconds).
+
+> Only what you type or attach goes into the post. The assistant never makes
+> up prices, dates or results.
+
+### Step B. Finish the words (the tool box that opened)
+
+1. Read the draft. Type straight into it to change anything.
+2. Want it rewritten? Click **Ask for changes**, type a few words ("shorter,
+   more BM, drop the price") and click **Rewrite**.
+3. Click **Mark ready** when it is how you would post it. Your edits are
+   remembered, so the next drafts start closer.
+4. **Copy** puts it on your clipboard.
+5. Click **Next: add the picture →** to go back to the post.
+
+### Step C. The picture (Posts → the post's Picture step)
+
+Option 1, the assistant makes it from your real product photo:
+
+1. Click **Plan the picture**. The Image Generation tool opens with the
+   request filled in.
+2. Click **+ Add file** and attach a clear photo of your real product (good
+   light, whole product in view, label not covered). Add to the request what
+   the product is.
+3. Click **Run**. You get a photo plan and, under it, **Make from this
+   draft → Photo from your real product photo**.
+4. Click **Make photo**. Under **1. Your real product photo**, click your
+   photo (an attached photo shows as **Use [name] (attached)**; or click
+   **Upload a photo**).
+5. Under **2. The new photo**, check **Kind**, **Size**, **How many** and
+   **Setting**. The price and today's photos left are shown.
+6. Click **Make 1 photo** (or **Make 2 photos**...). About 10 to 30 seconds.
+7. Each result appears as **Photo 1**, **Photo 2**... with **Needs your
+   check**. Click **Compare and check**: your real photo and the AI photo
+   side by side. Look at the shape, colours, label and printed words. Tick
+   **The product looks the same as my real one** only if it does, then
+   **Save**. If not, click **Delete** and make another.
+8. Click **Add to this post**. The Picture step shows **DONE**.
+
+Option 2: click **Use my own photo** on the Picture step. **Photos &
+videos** opens for this post: **Upload a photo** (or pick one you uploaded
+before), then click **Add to this post** on it.
+
+### Step D. When it goes out (Posts → When step)
+
+Scheduled for you (Facebook and Instagram, pendpost switched on):
+
+1. Click **Schedule…**.
+2. Check **Text to post** (change anything), tick **Facebook** and/or
+   **Instagram**, pick **When**.
+3. **Photo or video**: your checked photo is already picked under **Or one
+   from Photos & videos**, or choose a file.
+4. Click **Check**. You see exactly what will go out, whether pendpost is
+   ready, and the brand check.
+5. Click **Schedule it**. That is the only confirm. The post appears in
+   **Outbox → Scheduled**.
+
+> **Instagram** needs a public media host, set once in pendpost's own
+> Settings, because Instagram fetches the photo from a web address. Until
+> then, untick Instagram and schedule to Facebook, or post to Instagram
+> yourself.
+
+Posting it yourself: **Copy** the text, post it in the app, then tick the
+round box on the post card. **Suggest a good time** gives advice from your
+own posting history.
+
+### Step E. The last check (Posts → Check step)
+
+The brand check runs by itself and runs again before anything is sent.
+**Deeper check** opens Final Publish Approval for a full read-through: risky
+claims, wrong dates, off-brand lines. It suggests fixes; you decide.
+
+### Step F. Follow it (Outbox)
+
+- **Waiting for your OK**: messages a tool prepared. Read **Exactly what
+  will go out**, then **Approve** → **Yes, send it now**, or **Reject**.
+  Unanswered items expire after 72 hours.
+- **Scheduled**: **Change time** or **Cancel post** until it goes out.
+- **Published** / **Failed**: a failed post shows why, with **Try again at
+  a new time**.
+- **Pause all sending** stops everything at once, for every business.
+
+### Step G. What needs you (Home)
+
+**Needs you** lists what only you can do, most urgent first (marked
+**Now**), each with one button: a post that didn't go out (**See why**),
+anything waiting for your OK (**Open Outbox**), an AI photo to check
+(**Compare and check**), a Canva design to finish (**Open in Canva**), a
+Meta token ending (**Connected apps**). When it says **Nothing needs you
+right now**, you are done.
+
+---
+
+## 4. Other common journeys
+
+### Share some news / Make a short video (Home)
+
+Same as Step A with **Share some news** (new hours, a closure, a new item,
+an event) or **Make a short video** (a Reel or TikTok you film yourself).
+The video card writes a **script**. Then:
+
+1. Under the script, click **Video Production** in **Next, using this
+   draft**, then **Run**: a numbered shoot plan for your phone.
+2. Film it yourself, or under the shoot plan click **Make video** to turn a
+   *checked* photo into a 15-second clip: **Photos & videos** opens with the
+   camera move filled in. Pick the photo, click **Check the price**, then
+   **Make the video** (about US$1.58, a few minutes). Check it the same way
+   as photos.
+
+### Plan my week (Home or Posts)
+
+1. Click **Plan my week**.
+2. Fill in **Hours you have for marketing** and **Anything happening that
+   week?** (closures, launches).
+3. Click **Plan my week**. You get a short list of posts on **Posts**, each
+   with a **Draft it** button. **+ Add a task** adds your own; **Plan again**
+   adds more and keeps what you did.
+
+### A WhatsApp broadcast or email newsletter
+
+Home → **Share some news** or **Promote an offer**, pick **WhatsApp**,
+attach your menu if it helps, **Write my draft**. Copy it into WhatsApp
+Business, or, where a sending app is connected, the tool puts it in
+**Outbox → Waiting for your OK** for you to approve.
+
+### Make it in Canva (carousels, covers, decks, free guides)
+
+1. Run **Carousel Production**, **Thumbnail And Cover Design**, **Deck
+   Production** or **Lead Magnet Builds** (see section 5).
+2. Under the draft, **Make from this draft → Canva [type]: [title]**, click
+   **Make in Canva**. It runs in the background, usually 1 to 3 minutes; you
+   can close the box.
+3. The design appears under **Canva designs from this draft** as **Design
+   1** with each page's text. Click **Open in Canva** to add your photos and
+   finish the look, then download or share it from Canva. Canva draws the
+   preview picture only after you open the design once: click **Refresh
+   preview** afterwards.
+4. Needs Canva switched on for your business (section 2). If not, the box
+   says so with a link to **Connected apps**.
+
+### Insights: what your numbers and customers say
+
+1. Click **Insights** in the top bar.
+2. Pick a start: **Check my numbers**, **Understand my customers**, **Look at
+   a competitor**, **Plan my month** or **Is this trend for us?**
+3. In the tool box, describe what you want. **+ Add file**: your sales or
+   enquiries sheet (Excel or CSV), screenshots of reviews or posts, a
+   competitor's menu. Or switch on Google Sheets or Meta so it reads them
+   itself.
+4. Click **Run**. Under the result, click **Show on Insights**.
+5. Each report shows its charts and tables, drawn from your own sheet or file
+   when you open the page (never typed by the assistant), with **Show the
+   numbers**, where they came from and when they were read. **Read the
+   findings** opens the write-up. Point at a bar or dot to see its value.
+   **Sample data (demo)** and **Example rows, not real numbers** badges tell
+   you when numbers aren't real.
+
+### Ad results
+
+**Home → See full results** (or **More → Ad results**). Pick dates, **Compare
+with** a period, read **Total Ads Spend**, **Total Sales** (ROAS), **Leads**
+and each campaign. **Recommendations** say which to keep and which need
+attention. **Approve and copy in Ads Manager** opens Facebook Ads Manager
+with that campaign selected; you duplicate and publish it there. The
+dashboard never changes your ads. **Download CSV** exports the table.
+
+### Find, finish or reuse any draft
+
+**More → All drafts** (or **Posts → all drafts**). Filter by **Draft**,
+**Ready**, **Waiting for your OK**, **Scheduled**, **Sent**, **Failed to
+post**. Click a draft to read it, then **Request Changes**, **Mark ready as
+is** or **Move back to draft**. **Copy** and **Download .txt** on every
+draft; ☆ pins it to the top. To build on an old draft in any tool: **+
+Reference a prior draft** under the request box.
+
+---
+
+## 5. Every tool, one by one
+
+How to open any tool: **More → All tools** → the goal group shown → click
+the tool (the first in each group is marked **Start here**), or type its name
+in **Search tools...**. Every tool box has the same buttons: type your
+request (**Use this example** fills in a sample to edit), optional **+ Add
+file** and **+ Reference a prior draft**, then **Run**. After the draft:
+**Copy**, **Ask for changes** → **Rewrite**, **Mark ready**, and **Next, using
+this draft** chips that open the natural next tool with this draft attached.
+
+### Foundation: how you sound
+
+**1. Brand Voice And Taste** (human-led)
+- *Where*: set up (section 1), or **Business → Brand profile**.
+- *Type*: what to change. Example: "Make our captions sound less formal and
+  more like how I talk to regulars. Mix in some BM, keep emojis to one per
+  post."
+- *Attach*: posts you liked or disliked.
+- *You get*: an updated brand profile → **Use this version** → **Save
+  profile**. Every other tool writes in this voice.
+
+### Capture: understand before you post (results go to Insights)
+
+**2. Performance Mining** (fully autonomous)
+- *Where*: **Insights → Check my numbers**, or All tools → See what is working.
+- *Type*: the period and what you want to know. Example: "October: Raya promo
+  post got 40 WhatsApp messages, the kopi Reel got 2,300 views and 11
+  messages, normal photo posts got about 5 each. What worked?"
+- *Attach*: an Excel/CSV of your weekly numbers, or switch on Google Sheets
+  or Meta.
+- *You get*: the numbers it looked at, every calculation shown, patterns
+  marked trend or anecdotal, and what to try next. **Show on Insights** for
+  the chart and table. Next: **Hook Writing**, **Ad Creative**, **Deck
+  Production**.
+
+**3. Audience Analysis** (fully autonomous)
+- *Where*: **Insights → Understand my customers**.
+- *Type*: what customers ask, say and review. Example: "Most WhatsApp
+  questions are about delivery to Subang and whether we do custom cards.
+  Shopee reviews mention packaging a lot. Who are our main customers?"
+- *Attach*: screenshots of reviews or chats, or the "Customer questions"
+  sheet tab.
+- *You get*: short customer profiles in their own words, what makes them
+  buy, where to reach them, each marked by how strong the evidence is.
+  **Show on Insights**. Next: **Sponsor Relationships**.
+
+**4. Competitor Analysis** (fully autonomous)
+- *Where*: **Insights → Look at a competitor**.
+- *Type*: what the competitor posted or sells. Example: "The cafe across the
+  road posted: 'New! Weekday breakfast set RM15...' Ours is kaya toast, 2
+  half-boiled eggs and kopi for RM12. How do we compare?"
+- *Attach*: screenshots of their posts, their menu; or switch on Web search /
+  Web page.
+- *You get*: a dated, factual profile that separates what was seen from what
+  it might mean (never mocks them). **Show on Insights** for the table.
+
+**5. Content Strategy And Bets** (human-led)
+- *Where*: **Insights → Plan my month**, or **Plan my week** (uses it for one
+  week).
+- *Type*: the month, your hours, events. Example: "Plan December 2026 for us.
+  I have about 2 hours a week. We close 25 Dec and launch a Christmas brunch
+  set on 1 Dec."
+- *You get*: 3 to 5 content bets and a week-by-week plan around Malaysian
+  festive moments; the planned posts show as a table on **Insights**. With
+  Google Sheets on, ask "add this to my calendar" to save draft rows.
+
+**6. Trend Monitoring** (fully autonomous)
+- *Where*: **Insights → Is this trend for us?**
+- *Type*: the trend you spotted. Example: "Lots of florists on Instagram are
+  doing 'guess the price' Reels this week. Should we try it?"
+- *Attach*: a screenshot of the trend; switch on Web search to check it.
+- *You get*: fit / act now / skip, and how to join in if it fits.
+
+### Generate: make the content
+
+**7. Hook Writing** (fully autonomous)
+- *Where*: All tools → Promote an offer or product.
+- *Type*: what the post or video is about. Example: "Hooks for a TikTok
+  about our Mother's Day bouquets, from RM89, order on WhatsApp before 7 May."
+- *You get*: five opening lines, ranked. Next: **Caption Writing**, **Script
+  Writing**, **Landing Page Copy**.
+
+**8. Caption Writing** (fully autonomous)
+- *Where*: **Home → Promote an offer or product** or **Share some news**
+  (any platform except WhatsApp), or All tools.
+- *Type*: the offer and the facts. Example: "Instagram caption for our new
+  kaya toast set, RM9.90, weekdays from 1 Dec."
+- *Attach*: your menu or price list.
+- *You get*: a ready-to-post caption with hashtags, an alternative first
+  line and what to check before posting. **Mark ready** → **Next: add the
+  picture →**. More: **Carousel Production**, **Final Publish Approval**.
+
+**9. Carousel Production** (fully autonomous)
+- *Where*: under a caption (**Carousel Production** chip), or All tools →
+  Plan a photo or design.
+- *Type*: the topic and number of slides. Example: "Instagram carousel: 4
+  drinks to start your morning, using our kopi, teh tarik, matcha latte and
+  iced lemon tea."
+- *You get*: slide-by-slide text, then **Make in Canva** for the design.
+
+**10. Image Generation** (human-assisted)
+- *Where*: **Posts → Picture → Plan the picture**, or All tools → Plan a
+  photo or design (also under Tell customers some news).
+- *Type*: what the picture is for. Example: "Instagram Story telling
+  customers we're closed on 25 Dec and open again on 26 Dec. Christmas feel."
+- *Attach*: a photo of your real product.
+- *You get*: a phone-photo plan and an AI scene, then **Make photo** (Step C).
+  The product is never invented; only the scene around it is new. Add words
+  and prices in Canva.
+
+**11. Thumbnail And Cover Design** (human-assisted)
+- *Where*: under an image or video draft, or All tools → Plan a photo or
+  design.
+- *Type*: which cover. Example: "Shopee main product photo for our Mother's
+  Day carnation bouquet. No text on the image."
+- *You get*: a design brief at the right size, then **Make in Canva**.
+
+**12. Script Writing** (fully autonomous)
+- *Where*: **Home → Make a short video**, or All tools → Make a short video.
+- *Type*: the topic, length and hook. Example: "30-second Reel showing how we
+  make our kaya toast. Hook: 'Our kaya takes 3 hours. Worth it.'"
+- *You get*: timed beats: what to show, what to say, the on-screen text.
+  Next: **Video Production**.
+
+**13. Video Production** (fully autonomous)
+- *Where*: under a script, or All tools → Make a short video.
+- *Type*: the script. Example: "Shoot plan for this 12-second Reel..."
+- *You get*: numbered shots, a shoot-day checklist and editing steps, then
+  **Make video** (Photos & videos, from a checked photo, price shown first).
+
+**14. Clip Extraction** (human-assisted)
+- *Where*: All tools → Make a short video.
+- *Type*: the moments in your long video. Example: "From last week's Facebook
+  Live: 1:20 I explain why we fold murtabak by hand, 4:05 a customer tries
+  it... Make Reels."
+- *Attach*: the video (up to 3 minutes; it looks at still frames) or just
+  the timestamps.
+- *You get*: 2 to 4 clips with start/end, opening line, on-screen text and
+  caption. Cut them in CapCut.
+
+**15. Cross Platform Adaptation** (fully autonomous)
+- *Where*: All tools → Check or reuse a finished post, or the chip under a
+  Video Production draft. Use **+ Reference a prior draft** to attach the
+  finished post.
+- *Type*: the finished post and where else it should go. Example: "Turn this
+  Instagram caption into a WhatsApp broadcast and a TikTok caption: ..."
+- *You get*: one version per platform with every fact the same, spaced over
+  1 to 2 weeks. Next: **Publishing**, **Newsletter And Broadcast**.
+
+**16. Ad Creative** (human-assisted)
+- *Where*: All tools → Promote an offer or product.
+- *Type*: the product, price, platform and your budget. Example: "Facebook
+  and Instagram ad for our Raya cookie tins, RM45 per tin, order by
+  WhatsApp. Budget RM300 over 10 days."
+- *You get*: three ad versions within platform limits, which campaign type
+  to pick and the one number to judge it by, and a split of *your* budget
+  (never a forecast). With Meta on, it uses this month's ad results. You
+  create the ad in Ads Manager.
+
+**17. Landing Page Copy** (fully autonomous)
+- *Where*: All tools → Get more enquiries.
+- *Type*: the one offer. Example: "Link-in-bio page for Mother's Day
+  bouquets: from RM89, delivery to Subang and PJ for RM15, order on WhatsApp
+  before 7 May."
+- *You get*: headline, what you get, how to order, FAQ, a WhatsApp button
+  line, page title and description; [NEED: ...] where proof is missing.
+  Next: **Lead Magnet Builds**.
+
+**18. Deck Production** (fully autonomous)
+- *Where*: All tools → Work with partners.
+- *Type*: who you're pitching and why. Example: "Pitch to the event manager
+  at a Subang mall for a booth at their Mother's Day weekend market. We sell
+  bouquets from RM89."
+- *You get*: slide-by-slide headline, three points and speaker notes, with
+  [NEED: ...] for missing proof, then **Make in Canva** for the deck.
+
+**19. Sponsor Relationships** (human-led)
+- *Where*: All tools → Work with partners.
+- *Type*: who and what. Example: "WhatsApp to Sweet Crumbs bakery next door:
+  swap Mother's Day flyers at each other's counter."
+- *You get*: messages to partners or small influencers (KOLs) and a short KOL
+  brief with disclosure. You decide who and on what terms.
+
+**20. Publishing** (human-assisted)
+- *Where*: **Posts → When → Suggest a good time**, or All tools → Check or
+  reuse a finished post.
+- *Type*: the finished piece. Example: "When should I send this WhatsApp
+  broadcast? ..."
+- *You get*: a per-platform checklist and a posting time based only on your
+  own history; then **Schedule…** or post it yourself.
+
+### Orchestrate: check, then send
+
+**21. Final Publish Approval** (human-led)
+- *Where*: **Posts → Check → Deeper check**, the **Final Publish Approval**
+  chip under any draft, or All tools → Check or reuse a finished post.
+- *Type*: the finished text and the original facts. Example: "Check this
+  WhatsApp broadcast before I send it tomorrow: ... The brief was: RM25, walk
+  in, weekends from 1 Dec."
+- *You get*: brand voice, no-go list, unsupported claims ("most popular in
+  PJ"), details to confirm, AI-sounding lines, and point edits. It never
+  approves; you decide.
+
+**22. Newsletter And Broadcast** (fully autonomous)
+- *Where*: **Home → Promote an offer / Share some news → WhatsApp**, or All
+  tools → Promote / Tell customers some news.
+- *Type*: the real news. Example: "WhatsApp broadcast: new Christmas brunch
+  set, RM25, walk in from 1 Dec, weekends only."
+- *Attach*: your menu or price list.
+- *You get*: a WhatsApp broadcast (or email newsletter for longer round-ups)
+  with who to send it to and what to check. Copy it into WhatsApp Business;
+  where a sending app is connected it waits in **Outbox** for your OK.
+
+**23. Lead Magnet Builds** (fully autonomous)
+- *Where*: All tools → Get more enquiries.
+- *Type*: the freebie. Example: "A short weekend-visit guide for families
+  coming to our cafe: opening hours Sat-Sun 8am-3pm, high chairs available,
+  groups of 8+ WhatsApp ahead."
+- *You get*: the guide or checklist, the message that sends it and one
+  follow-up, then **Make in Canva** for the printable version.
+
+---
+
+## 6. When something goes wrong
+
+| You see | Do this |
+|---|---|
+| "This took longer than ... minutes" | Click **Try again**; a shorter request is usually quicker. Your request is kept. |
+| A file "couldn't be read" / "Old Word files (.doc)" | Save it as .docx / .xlsx / PDF and add it again. |
+| "Canva is not switched on for this business" | **Business → Connected apps → Canva → Use for [business]**. |
+| "Canva may still have made it" | Look in your Canva's recent designs before trying again, so you don't get two. The dashboard also searches for it and lists it if found. |
+| Canva design has no preview | Open it once in Canva, then **Refresh preview**. |
+| "Instagram needs a public image URL" | Set a public media host once in pendpost's Settings, or schedule to Facebook. |
+| "Today's limit of 40 AI photos is reached" | It resets tomorrow (or change `media.dailyImages` in settings.json). |
+| A Meta token "stopped working" | Make a new token (README, Meta setup) and update .env. |
+| A chart says "The attached file ... is no longer here" | Attach the sheet again and run the tool again. |
+
+Everything the assistant writes is a **draft**. Read it before you post it.

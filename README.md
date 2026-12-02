@@ -9,6 +9,9 @@ Pixel & Co., a simulated small digital marketing agency, is the default
 and demo profile. It all runs on a library of Claude Code skills, a
 persistent Obsidian memory layer, and a non-technical web dashboard.
 
+Using it: `USER_GUIDE.md` (day-to-day) and `docs/OWNER_WALKTHROUGH.md`
+(the whole flow button by button, and all 23 tools one by one).
+
 ## What it does
 
 - 23 marketing skills organised into a 4-stage pipeline — **Foundation
