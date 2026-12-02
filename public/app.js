@@ -110,13 +110,11 @@ function setActiveClient(clientName) {
 
 // Whether this browser has picked a business yet. Until it has, every page
 // shows the Welcome screen: a new owner sets up their own business or opens
-// a demo, instead of landing on Pixel & Co.'s profile.
+// one that is already set up, instead of landing on Pixel & Co.'s profile.
 function readBusinessChosen() {
   try { return localStorage.getItem('businessChosen') === '1'; } catch (e) { return false; }
 }
 
-// The demo businesses offered on the Welcome screen ('' = Pixel & Co.).
-const DEMO_BUSINESSES = ['sunrise-cafe', 'bloom-retail', ''];
 
 async function loadClients() {
   state.clients = await fetchJson('/clients');
@@ -1022,15 +1020,14 @@ function wirePostStart(view) {
 async function renderWelcome(view) {
   let clients = [];
   try { clients = await loadClients(); } catch (e) { clients = []; }
-  const own = clients.filter((c) => !DEMO_BUSINESSES.includes(c.name));
+  // Every business already set up on this computer, plus Pixel & Co.
+  const own = [];
   const demoInfo = {
-    'sunrise-cafe': 'A neighbourhood café (food and drinks)',
-    'bloom-retail': 'A small shop (retail)',
+    'tsh-resources-berhad': 'Palm products, timber flooring and bio-energy',
+    'idex-professional': 'Haircare and beauty supplies, Ipoh',
     '': 'A small marketing agency',
   };
-  const demos = DEMO_BUSINESSES
-    .map((name) => (name === '' ? { name: '', label: 'Pixel & Co.' } : clients.find((c) => c.name === name)))
-    .filter(Boolean);
+  const demos = [...clients, { name: '', label: 'Pixel & Co.' }];
   view.innerHTML = `
     <section class="welcome">
       <div class="welcome-head">
