@@ -70,3 +70,5 @@
 2026-12-02T12:53:01.098Z carousel-production test-kuih-mak-jah mode=retrieval total=3 chosen=0,1,2
 2026-12-02T13:54:26.436Z newsletter-and-broadcast test-kuih-mak-jah mode=retrieval total=4 chosen=0,1,2,3
 2026-12-02T13:59:32.022Z performance-mining test-kuih-mak-jah mode=retrieval total=5 chosen=0,1,2,3,4
+2026-12-02T14:18:19.067Z performance-mining sunrise-cafe mode=retrieval total=35 chosen=20,21,22,23*,24*,25*,26*,27,28,29*,30,31,32,33,34
+2026-12-02T14:21:18.403Z audience-analysis sunrise-cafe mode=retrieval total=36 chosen=21,22,23,24,25,26,27,28,29,30,31,32,33,34,35
