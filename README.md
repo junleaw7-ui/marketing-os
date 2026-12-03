@@ -10,11 +10,11 @@ and demo profile. It all runs on a library of Claude Code skills, a
 persistent Obsidian memory layer, and a non-technical web dashboard.
 
 Using it: `USER_GUIDE.md` (day-to-day) and `docs/OWNER_WALKTHROUGH.md`
-(the whole flow button by button, and all 23 tools one by one).
+(the whole flow button by button, and all 24 tools one by one).
 
 ## What it does
 
-- 23 marketing skills organised into a 4-stage pipeline — **Foundation
+- 24 marketing skills organised into a 4-stage pipeline — **Foundation
   → Capture → Generate → Orchestrate** — each skill tagged with a
   maturity tier: **Human-led**, **Human-assisted**, or **Fully
   autonomous** (still always reviewed before publishing, per this
@@ -152,6 +152,12 @@ Using it: `USER_GUIDE.md` (day-to-day) and `docs/OWNER_WALKTHROUGH.md`
     first draft (word-level edit distance, `edits.js`, `npm run
     test:edits`) and Ask for changes counts rewrites; the page shows the
     average share changed and each ready draft's own.
+  - **Inbox** (`inbox.js`, tab next to Outbox): messages pasted in by the
+    owner (later also read from Gmail and WhatsApp). **Draft a reply**
+    runs the `reply-and-route` skill with the message as `[EXTERNAL]`
+    data: type, urgency, who handles it, and a reply from the business
+    library with `[NEED: ...]` gaps. Unanswered messages show in Needs
+    you. Nothing is sent from the Inbox.
   - **Outbox**: sends waiting for the owner's OK (above), and scheduled
     posts. **Schedule…** on a Ready draft lets the owner pick the text,
     Facebook/Instagram, time and photo; the server (no model) creates the
@@ -185,7 +191,7 @@ Using it: `USER_GUIDE.md` (day-to-day) and `docs/OWNER_WALKTHROUGH.md`
 
 ## Skill library
 
-23 skills across 4 pipeline stages — see `skills/foundation/`,
+24 skills across 4 pipeline stages — see `skills/foundation/`,
 `skills/capture/`, `skills/generate/`, and `skills/orchestrate/` for the
 full list (each skill is a `SKILL.md` following the
 [agentskills.io](https://agentskills.io) standard, extended with `tier`,

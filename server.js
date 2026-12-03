@@ -10,6 +10,7 @@ const { createActions } = require('./actions');
 const { selectMemory, briefExcerpt } = require('./memory');
 const { createPlans, parsePlanTasks, PICTURE_SKILLS } = require('./plans');
 const { createLibrary } = require('./library');
+const { createInbox, replyBrief, parseReply } = require('./inbox');
 const { createScheduler } = require('./connectors/pendpost/schedule');
 const { applyPendpostTheme } = require('./connectors/pendpost/theme');
 const { createAds } = require('./ads');
@@ -71,6 +72,7 @@ const HISTORY_FILENAME_RE = /^(?:([a-z0-9-]+)__)?([a-z0-9-]+)-(\d+)\.md$/;
 const CLIENT_NAME_RE = /^[a-z0-9-]+$/;
 const PLANS = createPlans({ root: ROOT, clientsDir: CLIENTS_DIR });
 const LIBRARY = createLibrary({ root: ROOT, clientsDir: CLIENTS_DIR });
+const INBOX = createInbox({ root: ROOT, clientsDir: CLIENTS_DIR });
 
 function resolveClientContext(clientName) {
   if (!CLIENT_NAME_RE.test(clientName)) return null;
@@ -1107,6 +1109,65 @@ app.put('/profile', (req, res) => {
   res.json({ ok: true });
 });
 
+/* ---------- Inbox ---------- */
+// Messages people sent the business (inbox.js), each with a reply drafted by
+// reply-and-route. Replies go out only through the Outbox.
+function inboxBusiness(req, res) {
+  const raw = req.method === 'GET' ? req.query.client : (req.body || {}).clientName;
+  const business = typeof raw === 'string' ? raw : '';
+  if (!isKnownBusiness(business)) { res.status(400).json({ error: 'Unknown business.' }); return null; }
+  return business;
+}
+
+app.get('/inbox', (req, res) => {
+  const business = inboxBusiness(req, res);
+  if (business === null) return;
+  res.json({ messages: INBOX.list(business) });
+});
+
+// The owner pastes a message they got anywhere (a DM, a call, a form).
+app.post('/inbox', (req, res) => {
+  const business = inboxBusiness(req, res);
+  if (business === null) return;
+  const { from, channel, subject, text } = req.body || {};
+  try {
+    const { message } = INBOX.add(business, { source: 'paste', from, channel, subject, text });
+    res.json({ message });
+  } catch (err) { res.status(400).json({ error: err.message }); }
+});
+
+app.post('/inbox/:id/reply', (req, res) => {
+  const business = inboxBusiness(req, res);
+  if (business === null) return;
+  const message = INBOX.get(business, req.params.id);
+  if (!message) return res.status(404).json({ error: 'Message not found.' });
+  runSkill({ skillName: 'reply-and-route', brief: replyBrief(message), clientName: business }, (err, result) => {
+    if (err) return res.status(err.status || 500).json({ error: err.error });
+    const parsed = parseReply(result.output);
+    const updated = INBOX.update(business, message.id, {
+      status: 'drafted', draft: result.filename || '', type: parsed.type, urgency: parsed.urgency, handler: parsed.handler,
+    });
+    res.json({ message: updated, output: result.output, reply: parsed.reply, filename: result.filename });
+  });
+});
+
+app.post('/inbox/:id/status', (req, res) => {
+  const business = inboxBusiness(req, res);
+  if (business === null) return;
+  try {
+    res.json({ message: INBOX.update(business, req.params.id, { status: (req.body || {}).status }) });
+  } catch (err) { res.status(400).json({ error: err.message }); }
+});
+
+app.post('/inbox/:id/delete', (req, res) => {
+  const business = inboxBusiness(req, res);
+  if (business === null) return;
+  try {
+    INBOX.remove(business, req.params.id);
+    res.json({ ok: true });
+  } catch (err) { res.status(404).json({ error: err.message }); }
+});
+
 app.get('/business-type', (req, res) => {
   const business = typeof req.query.client === 'string' ? req.query.client : '';
   if (!isKnownBusiness(business)) return res.status(400).json({ error: 'Unknown business.' });
@@ -1894,6 +1955,7 @@ app.post('/canva/:id/refresh', mediaRoute((b, body, req) => CANVA.refresh(b, req
 app.get('/needs', mediaRoute((b) => {
   const meta = CONNECTORS.list(b).find((a) => a.id === 'meta');
   return buildNeeds({
+    messages: INBOX.list(b),
     actions: ACTIONS.list(b),
     media: MEDIA.list(b),
     designs: CANVA.list(b),

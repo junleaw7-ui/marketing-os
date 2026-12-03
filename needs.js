@@ -10,7 +10,7 @@ const RECENT = 14 * DAY;
 const hoursLeft = (iso, now) => Math.max(0, Math.round((Date.parse(iso) - now) / 3600000));
 const time = (v) => (typeof v === 'number' ? v : Date.parse(v) || 0);
 
-function buildNeeds({ actions = [], media = [], designs = [], tokens = [], metaLinked = false, paused = false, now = Date.now() }) {
+function buildNeeds({ messages = [], actions = [], media = [], designs = [], tokens = [], metaLinked = false, paused = false, now = Date.now() }) {
   const out = [];
 
   for (const a of actions) {
@@ -30,6 +30,20 @@ function buildNeeds({ actions = [], media = [], designs = [], tokens = [], metaL
         go: { type: 'link', href: '#/approvals', label: 'See why' },
       });
     }
+  }
+
+  // Inbox messages not answered yet: one line, urgent if any is.
+  const unanswered = messages.filter((m) => m.status === 'new' || m.status === 'drafted');
+  if (unanswered.length) {
+    const urgent = unanswered.filter((m) => m.urgency === 'high');
+    const newest = Math.max(...unanswered.map((m) => time(m.receivedAt)));
+    const n = unanswered.length;
+    out.push({
+      kind: 'inbox', urgent: urgent.length > 0, at: newest,
+      title: `${n} message${n === 1 ? '' : 's'} to answer${urgent.length ? ` (${urgent.length} urgent)` : ''}`,
+      detail: unanswered.filter((m) => m.status === 'drafted').length ? 'Replies are drafted: check them and send.' : 'Draft a reply in the Inbox.',
+      go: { type: 'link', href: '#/inbox', label: 'Open Inbox' },
+    });
   }
 
   if (paused && actions.some((a) => a.status === 'scheduled')) {

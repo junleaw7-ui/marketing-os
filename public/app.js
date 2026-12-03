@@ -412,7 +412,7 @@ const NAV_GROUPS = {
   '/': ['/'],
   '/posts': ['/posts', '/history'],
   '/insights': ['/insights'],
-  '/approvals': ['/approvals'],
+  '/approvals': ['/approvals', '/inbox'],
   '/profile': ['/profile', '/library', '/apps', '/settings', '/onboard'],
   '/more': ['/more', '/create', '/studio', '/results', '/how', '/map', '/chart'],
 };
@@ -424,12 +424,12 @@ const NAV_GROUPS = {
 const PAGE_NAMES = {
   '/': 'Home', '/posts': 'Posts', '/insights': 'Insights', '/approvals': 'Outbox', '/profile': 'My business', '/more': 'More',
   '/create': 'All tools', '/studio': 'Photos & videos', '/results': 'Ad results', '/how': 'How it works',
-  '/map': 'Map', '/chart': 'Chart', '/history': 'All drafts', '/apps': 'Connected apps', '/settings': 'Settings', '/library': 'Business library',
+  '/map': 'Map', '/chart': 'Chart', '/history': 'All drafts', '/apps': 'Connected apps', '/settings': 'Settings', '/library': 'Business library', '/inbox': 'Inbox',
   '/onboard': 'Set up my business', '/welcome': 'Welcome',
 };
 const PAGE_PARENT = {
   '/history': '/posts', '/create': '/more', '/studio': '/more', '/results': '/more', '/how': '/more',
-  '/map': '/how', '/chart': '/how', '/apps': '/profile', '/settings': '/profile', '/library': '/profile',
+  '/map': '/how', '/chart': '/how', '/apps': '/profile', '/settings': '/profile', '/library': '/profile', '/inbox': '/approvals',
 };
 const NAV_ROUTES = new Set(['/', '/posts', '/insights', '/approvals', '/profile', '/more']);
 
@@ -519,6 +519,8 @@ async function router() {
       await renderApprovals(view);
     } else if (route === '/profile') {
       await renderProfile(view);
+    } else if (route === '/inbox') {
+      await renderInbox(view);
     } else if (route === '/library') {
       await renderLibrary(view);
     } else {
@@ -795,7 +797,7 @@ async function renderHome(view) {
 // The things only the owner can do, most urgent first, each with the one
 // button that does it: approve in the Outbox, check an AI photo right here,
 // finish a Canva design, renew a Meta token.
-const NEEDS_ICON = { outbox: 'send', failed: 'shield', paused: 'bolt', check: 'image', canva: 'layers', token: 'shield' };
+const NEEDS_ICON = { inbox: 'message', outbox: 'send', failed: 'shield', paused: 'bolt', check: 'image', canva: 'layers', token: 'shield' };
 
 async function renderHomeNeeds(el) {
   const client = state.activeClient;
@@ -894,6 +896,14 @@ const POST_STARTS = [
     id: 'plan', icon: 'layers', title: 'Plan my week', hint: 'A short list of posts that fits the time you have.',
     link: '#/posts?plan=1', for: ['shop', 'company'],
   },
+  {
+    id: 'answer', icon: 'send', title: 'Answer a customer', hint: 'Paste a message; get a reply and who should handle it.',
+    link: '#/inbox', for: ['shop'],
+  },
+  {
+    id: 'enquiry', icon: 'send', title: 'Handle an enquiry', hint: 'A buyer, supplier, investor or reporter wrote in.',
+    link: '#/inbox', for: ['company'],
+  },
 ];
 
 // A company selling to other businesses (set at set up) gets its own starts.
@@ -956,7 +966,8 @@ POST_STARTS.forEach((s) => { if (!s.for) s.for = ['shop']; });
 
 // The starts shown on Home for this business type ('shop' or 'company').
 function postStartsFor(type) {
-  return POST_STARTS.filter((s) => s.for.includes(type === 'company' ? 'company' : 'shop'));
+  const list = POST_STARTS.filter((s) => s.for.includes(type === 'company' ? 'company' : 'shop'));
+  return [...list.filter((s) => s.id !== 'plan'), ...list.filter((s) => s.id === 'plan')];
 }
 
 async function loadBusinessType(client = state.activeClient) {
@@ -1166,7 +1177,7 @@ async function renderPosts(view) {
 
 function renderMore(view) {
   const items = [
-    ['#/create', 'layers', 'All tools', 'Every one of the 23 tools, grouped by what you want to do: ads, newsletters, partner pitches and more.'],
+    ['#/create', 'layers', 'All tools', 'Every one of the 24 tools, grouped by what you want to do: ads, newsletters, partner pitches and more.'],
     ['#/studio', 'video', 'Photos & videos', 'Put your real product in a new scene, or turn a photo into a short video.'],
     ['#/results', 'chart', 'Ad results', 'How your Facebook and Instagram ads are doing, and which ones to keep.'],
     ['#/history', 'file', 'All drafts', 'Everything the assistant has written for this business.'],
@@ -1311,6 +1322,7 @@ const GOALS = [
   { title: 'See what is working', hint: 'Your numbers, your customers, a competitor.', skills: ['performance-mining', 'audience-analysis', 'competitor-analysis'] },
   { title: 'Plan a photo or design', hint: 'Post images, carousels, video covers.', skills: ['image-generation', 'carousel-production', 'thumbnail-and-cover-design'] },
   { title: 'Get more enquiries', hint: 'A free guide for sign-ups, or a simple order page.', skills: ['lead-magnet-builds', 'landing-page-copy'] },
+  { title: 'Answer a message', hint: 'A customer, buyer, supplier or reporter wrote in.', skills: ['reply-and-route'] },
   { title: 'Work with partners', hint: 'Other shops, small influencers (KOLs), malls, organisers.', skills: ['sponsor-relationships', 'deck-production'] },
   { title: 'Check or reuse a finished post', hint: 'A last check, other platforms, when to post.', skills: ['final-publish-approval', 'cross-platform-adaptation', 'publishing'] },
 ];
@@ -2674,6 +2686,165 @@ function postDashboard(url, body) {
   });
 }
 
+/* ---------- Inbox ---------- */
+// Messages people sent the business. reply-and-route says what each one is
+// and who handles it, and drafts a reply; nothing is sent from here.
+function messageTabs(active) {
+  const tabs = [['/inbox', 'Inbox'], ['/approvals', 'Outbox']];
+  return `<nav class="sub-tabs" aria-label="Messages">${tabs.map(([route, label]) => `<a href="#${route}" class="sub-tab${route === active ? ' active' : ''}">${escapeHtml(label)}</a>`).join('')}</nav>`;
+}
+
+const INBOX_CHANNELS = ['WhatsApp', 'Email', 'Instagram DM', 'Facebook Messenger', 'LinkedIn message', 'Phone call', 'Website form', 'Other'];
+const INBOX_STATUS = { new: 'New', drafted: 'Reply drafted', waiting: 'Waiting for your OK', replied: 'Replied', done: 'Done' };
+
+// The Reply part of a reply-and-route draft.
+function replyFromDraft(body) {
+  const m = String(body || '').match(/^\s*\**Reply\**\s*:\s*\n?([\s\S]*?)(?=^\s*\**(?:Why|Watch out|Save to library)\**\s*:|$(?![\s\S]))/im);
+  return m ? m[1].trim() : '';
+}
+function noteFromDraft(body, label) {
+  const m = String(body || '').match(new RegExp(`^\\s*\\**${label}\\**\\s*:\\s*(.+)$`, 'im'));
+  return m && !/^none\.?$/i.test(m[1].trim()) ? m[1].trim() : '';
+}
+
+async function renderInbox(view) {
+  view.innerHTML = `<div class="empty-state">Loading your inbox...</div>`;
+  const client = state.activeClient;
+  const [{ messages }] = await Promise.all([
+    fetchJson(`/inbox?client=${encodeURIComponent(client)}`),
+    state.clients ? null : loadClients().catch(() => []),
+  ]);
+  const open = messages.filter((m) => m.status !== 'done');
+  const done = messages.filter((m) => m.status === 'done');
+  const when = (iso) => formatTimestamp(Date.parse(iso));
+
+  const card = (m) => `
+    <article class="inbox-card${m.urgency === 'high' ? ' is-urgent' : ''}" data-id="${escapeHtml(m.id)}">
+      <header class="inbox-head">
+        <div>
+          <strong>${escapeHtml(m.from || 'Someone')}</strong>
+          <span class="inbox-meta">${escapeHtml(m.channel)} · ${escapeHtml(when(m.receivedAt))}${m.subject ? ` · ${escapeHtml(m.subject)}` : ''}</span>
+        </div>
+        <span class="inbox-status s-${escapeHtml(m.status)}">${escapeHtml(INBOX_STATUS[m.status] || m.status)}</span>
+      </header>
+      <p class="inbox-text">${escapeHtml(m.text)}</p>
+      ${m.type ? `<p class="inbox-route"><span class="inbox-chip">${escapeHtml(m.type)}</span>${m.urgency ? `<span class="inbox-chip u-${escapeHtml(m.urgency)}">${escapeHtml(m.urgency === 'high' ? 'Urgent' : m.urgency === 'low' ? 'Low priority' : 'Normal')}</span>` : ''}${m.handler ? `<span class="inbox-handler">Who handles it: ${escapeHtml(m.handler)}</span>` : ''}</p>` : ''}
+      <div class="inbox-reply" hidden>
+        <label class="brief-label" for="reply-${escapeHtml(m.id)}">Reply</label>
+        <textarea class="brief-input inbox-reply-text" id="reply-${escapeHtml(m.id)}" rows="5"></textarea>
+        <p class="inbox-note" hidden></p>
+      </div>
+      <div class="loading-state inbox-loading" hidden>Reading the message and drafting a reply<span class="dots"><span>.</span><span>.</span><span>.</span></span></div>
+      <div class="approval-actions inbox-actions">
+        <button type="button" class="run-btn inbox-draft">${m.draft ? 'Draft again' : 'Draft a reply'}</button>
+        <button type="button" class="secondary-btn inbox-copy" hidden>Copy reply</button>
+        ${m.status === 'done' ? '<button type="button" class="secondary-btn inbox-reopen">Open again</button>' : '<button type="button" class="secondary-btn inbox-done">Mark done</button>'}
+        <button type="button" class="reject-btn inbox-delete">Delete</button>
+      </div>
+    </article>`;
+
+  view.innerHTML = `
+    ${messageTabs('/inbox')}
+    <div class="hero hero-wide">
+      <h1>Inbox</h1>
+      <p>Messages people sent ${escapeHtml(clientLabel(client))}. For each one the assistant says what it is and who should handle it, and drafts a reply from your business library. Nothing is sent from here: you copy the reply, or send it through the Outbox once you approve it.</p>
+    </div>
+    <details class="inbox-add" ${messages.length ? '' : 'open'}>
+      <summary>+ Add a message</summary>
+      <form id="inbox-form" class="onboard-section" novalidate>
+        <p class="onboard-hint">Paste a message you got anywhere: a WhatsApp chat, a DM, an email, notes from a call.</p>
+        <div class="onboard-grid">
+          <label class="brief-label">From <input type="text" id="ib-from" autocomplete="off" placeholder="e.g. Aina, or Kedai Rambut Cantik"></label>
+          <label class="brief-label">Came in through
+            <select id="ib-channel">${INBOX_CHANNELS.map((c) => `<option>${escapeHtml(c)}</option>`).join('')}</select>
+          </label>
+        </div>
+        <label class="brief-label">The message <span class="onboard-required">*</span>
+          <textarea class="brief-input" id="ib-text" rows="4" placeholder="Paste the message here"></textarea>
+        </label>
+        <div class="onboard-actions"><button type="submit" class="run-btn" id="ib-add">Add and draft a reply</button></div>
+      </form>
+    </details>
+    <h2 class="approvals-h2">Open (${open.length})</h2>
+    <div class="inbox-list">${open.map(card).join('') || '<div class="empty-state">No open messages.</div>'}</div>
+    ${done.length ? `<details class="approvals-past"><summary>Done (${done.length})</summary><div class="inbox-list">${done.map(card).join('')}</div></details>` : ''}
+  `;
+
+  const show = (el, draftBody, replyText) => {
+    const reply = replyText || replyFromDraft(draftBody);
+    if (!reply) return;
+    el.querySelector('.inbox-reply').hidden = false;
+    el.querySelector('.inbox-reply-text').value = reply;
+    el.querySelector('.inbox-copy').hidden = /^none\b/i.test(reply);
+    const notes = [['Watch out', noteFromDraft(draftBody, 'Watch out')], ['Save to library', noteFromDraft(draftBody, 'Save to library')]].filter(([, v]) => v);
+    const gaps = needsInText(reply).length;
+    const note = el.querySelector('.inbox-note');
+    note.textContent = [gaps ? `Fill in the ${gaps === 1 ? 'gap' : `${gaps} gaps`} in [brackets] before sending.` : '', ...notes.map(([k, v]) => `${k}: ${v}`)].filter(Boolean).join(' ');
+    note.hidden = !note.textContent;
+  };
+
+  const draftReply = async (el) => {
+    const id = el.dataset.id;
+    const btn = el.querySelector('.inbox-draft');
+    btn.disabled = true;
+    el.querySelector('.inbox-loading').hidden = false;
+    try {
+      const out = await postDashboard(`/inbox/${encodeURIComponent(id)}/reply`, { clientName: client });
+      showToast('Reply drafted. Check it before you send it.', 'success');
+      state.history = null;
+      await renderInbox(view);
+      const fresh = view.querySelector(`.inbox-card[data-id="${CSS.escape(id)}"]`);
+      if (fresh) { show(fresh, out.output, out.reply); fresh.scrollIntoView({ block: 'center' }); }
+    } catch (err) {
+      showToast(err.message || 'Could not draft a reply.', 'error');
+      btn.disabled = false;
+      el.querySelector('.inbox-loading').hidden = true;
+    }
+  };
+
+  // Replies drafted earlier: read back from All drafts.
+  messages.filter((m) => m.draft).forEach(async (m) => {
+    const el = view.querySelector(`.inbox-card[data-id="${CSS.escape(m.id)}"]`);
+    try { const d = await fetchJson(`/history/${encodeURIComponent(m.draft)}`); show(el, d.content); } catch (err) { /* draft deleted */ }
+  });
+
+  view.querySelectorAll('.inbox-card').forEach((el) => {
+    const id = el.dataset.id;
+    el.querySelector('.inbox-draft').addEventListener('click', () => draftReply(el));
+    el.querySelector('.inbox-copy').addEventListener('click', (e) => copyText(el.querySelector('.inbox-reply-text').value, e.currentTarget));
+    const setStatus = async (status, msg) => {
+      try { await postDashboard(`/inbox/${encodeURIComponent(id)}/status`, { clientName: client, status }); showToast(msg, 'success'); renderInbox(view); } catch (err) { showToast(err.message, 'error'); }
+    };
+    const doneBtn = el.querySelector('.inbox-done');
+    if (doneBtn) doneBtn.addEventListener('click', () => setStatus('done', 'Marked done.'));
+    const reopen = el.querySelector('.inbox-reopen');
+    if (reopen) reopen.addEventListener('click', () => setStatus('new', 'Opened again.'));
+    el.querySelector('.inbox-delete').addEventListener('click', async () => {
+      if (!confirm('Delete this message from the Inbox?')) return;
+      try { await postDashboard(`/inbox/${encodeURIComponent(id)}/delete`, { clientName: client }); showToast('Deleted.', 'success'); renderInbox(view); } catch (err) { showToast(err.message, 'error'); }
+    });
+  });
+
+  document.getElementById('inbox-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const text = document.getElementById('ib-text').value.trim();
+    if (!text) { showToast('Paste the message first.', 'error'); document.getElementById('ib-text').focus(); return; }
+    const btn = document.getElementById('ib-add');
+    btn.disabled = true;
+    try {
+      const { message } = await postDashboard('/inbox', {
+        clientName: client, text, from: document.getElementById('ib-from').value, channel: document.getElementById('ib-channel').value,
+      });
+      await renderInbox(view);
+      const el = view.querySelector(`.inbox-card[data-id="${CSS.escape(message.id)}"]`);
+      if (el) { el.scrollIntoView({ block: 'center' }); draftReply(el); }
+    } catch (err) {
+      showToast(err.message, 'error');
+      btn.disabled = false;
+    }
+  });
+}
+
 async function renderApprovals(view) {
   view.innerHTML = `<div class="empty-state">Loading approvals...</div>`;
   const business = clientLabel(state.activeClient);
@@ -2735,6 +2906,7 @@ async function renderApprovals(view) {
     </div>`;
 
   view.innerHTML = `
+    ${messageTabs('/approvals')}
     <div class="hero hero-wide">
       <h1>Outbox</h1>
       <p>Anything that would go out for ${escapeHtml(business)} through a connected app waits here for your OK, and posts you schedule are followed here until pendpost publishes them. Nothing goes out until you approve it; anything you don't approve within 72 hours expires. Posts you copy and post yourself never pass through here.</p>

@@ -19,7 +19,7 @@ The menu at the top has six pages:
   charts drawn from your own sheets and files
 - **Outbox**: anything waiting for your OK before it's sent
 - **My business**: your brand profile, connected apps, and settings
-- **More**: all 23 tools, Photos & videos, ad results, all drafts, and
+- **More**: all 24 tools, Photos & videos, ad results, all drafts, and
   How it works
 
 **Language:** the menu next to the business name switches the
@@ -110,7 +110,7 @@ off), the card says why. **Read the findings** opens the full write-up.
 
 ## How it works (More → How it works)
 
-The 23 tools are grouped into four stages that run in order
+The 24 tools are grouped into four stages that run in order
 (Foundation, Capture, Generate, Orchestrate), and each says how much of
 the job the AI does (Human-led, Human-assisted, Fully autonomous). This
 page shows both, with the **Map** (by stage) and the **Chart** (by who
@@ -359,7 +359,7 @@ count as Ready, not Sent.
 
 ---
 
-Want every step and button in order, plus all 23 tools one by one? See
+Want every step and button in order, plus all 24 tools one by one? See
 `docs/OWNER_WALKTHROUGH.md`.
 
 Looking for setup instructions, technical details, or how this system is

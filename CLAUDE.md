@@ -67,7 +67,7 @@ alternative instead of complying silently.
 ## Scope
 
 This agent handles Pixel & Co.'s own marketing tasks by default (see
-`skills/` for the full list — 23 skills across 4 pipeline stages:
+`skills/` for the full list — 24 skills across 4 pipeline stages:
 Foundation, Capture, Generate, Orchestrate), using the root-level
 `CLAUDE.md`/`BRAND.md`/`MEMORY.md` in this repository. Each skill also
 carries a maturity tier — Human-led, Human-assisted, or Fully

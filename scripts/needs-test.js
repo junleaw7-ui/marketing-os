@@ -82,4 +82,17 @@ test(`capped at ${MAX}, with the full count`, () => {
   assert.strictEqual(r.items[0].kind, 'failed');
 });
 
+test('unanswered Inbox messages show as one line, urgent if any is', () => {
+  const r = buildNeeds({ now, messages: [
+    { status: 'new', receivedAt: iso(-2) },
+    { status: 'drafted', urgency: 'high', receivedAt: iso(-1) },
+    { status: 'done', receivedAt: iso(-1) },
+  ] });
+  assert.strictEqual(r.total, 1);
+  assert.strictEqual(r.items[0].kind, 'inbox');
+  assert.strictEqual(r.items[0].urgent, true);
+  assert.match(r.items[0].title, /2 messages to answer \(1 urgent\)/);
+  assert.strictEqual(r.items[0].go.href, '#/inbox');
+});
+
 console.log(`\n${passed} passed`);

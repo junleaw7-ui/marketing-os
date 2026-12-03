@@ -37,6 +37,7 @@ memory/ads-settings.json
 
 # Business library (facts, prices, contacts the owner entered): per machine
 memory/library.json
+memory/inbox.json
 clients/*/ads-settings.json
 
 # Photos & videos: owners' product photos and what Gemini/Higgsfield made, per machine
