@@ -74,6 +74,7 @@ function createInbox({ root, clientsDir }) {
       text,
       receivedAt: input.receivedAt && !Number.isNaN(Date.parse(input.receivedAt)) ? new Date(input.receivedAt).toISOString() : new Date().toISOString(),
       externalId,
+      references: clean(input.references, 2000),
       status: 'new',
       draft: '',
       type: '',

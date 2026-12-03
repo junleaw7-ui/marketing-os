@@ -2707,10 +2707,10 @@ function noteFromDraft(body, label) {
   return m && !/^none\.?$/i.test(m[1].trim()) ? m[1].trim() : '';
 }
 
-async function renderInbox(view) {
+async function renderInbox(view, opts = {}) {
   view.innerHTML = `<div class="empty-state">Loading your inbox...</div>`;
   const client = state.activeClient;
-  const [{ messages }] = await Promise.all([
+  const [{ messages, gmail, gmailReady }] = await Promise.all([
     fetchJson(`/inbox?client=${encodeURIComponent(client)}`),
     state.clients ? null : loadClients().catch(() => []),
   ]);
@@ -2737,6 +2737,8 @@ async function renderInbox(view) {
       <div class="loading-state inbox-loading" hidden>Reading the message and drafting a reply<span class="dots"><span>.</span><span>.</span><span>.</span></span></div>
       <div class="approval-actions inbox-actions">
         <button type="button" class="run-btn inbox-draft">${m.draft ? 'Draft again' : 'Draft a reply'}</button>
+        ${m.source === 'gmail' && m.status !== 'waiting' && m.status !== 'replied' ? '<button type="button" class="confirm-btn inbox-send" hidden>Send reply…</button>' : ''}
+        ${m.status === 'waiting' ? '<a class="secondary-btn" href="#/approvals">Open Outbox</a>' : ''}
         <button type="button" class="secondary-btn inbox-copy" hidden>Copy reply</button>
         ${m.status === 'done' ? '<button type="button" class="secondary-btn inbox-reopen">Open again</button>' : '<button type="button" class="secondary-btn inbox-done">Mark done</button>'}
         <button type="button" class="reject-btn inbox-delete">Delete</button>
@@ -2748,6 +2750,11 @@ async function renderInbox(view) {
     <div class="hero hero-wide">
       <h1>Inbox</h1>
       <p>Messages people sent ${escapeHtml(clientLabel(client))}. For each one the assistant says what it is and who should handle it, and drafts a reply from your business library. Nothing is sent from here: you copy the reply, or send it through the Outbox once you approve it.</p>
+    </div>
+    <div class="inbox-sources">
+      ${gmail
+        ? '<button type="button" class="secondary-btn" id="ib-gmail">Check Gmail</button><span class="inbox-meta" id="ib-gmail-note">Emails from the last 7 days. Nothing in Gmail is marked read.</span>'
+        : `<span class="inbox-meta">${gmailReady ? 'Gmail is set up: switch it on for this business in <a href="#/apps">Connected apps</a> to see emails here.' : 'Emails can come in here once Gmail is set up in <a href="#/apps">Connected apps</a>.'}</span>`}
     </div>
     <details class="inbox-add" ${messages.length ? '' : 'open'}>
       <summary>+ Add a message</summary>
@@ -2776,6 +2783,8 @@ async function renderInbox(view) {
     el.querySelector('.inbox-reply').hidden = false;
     el.querySelector('.inbox-reply-text').value = reply;
     el.querySelector('.inbox-copy').hidden = /^none\b/i.test(reply);
+    const send = el.querySelector('.inbox-send');
+    if (send) send.hidden = /^none\b/i.test(reply);
     const notes = [['Watch out', noteFromDraft(draftBody, 'Watch out')], ['Save to library', noteFromDraft(draftBody, 'Save to library')]].filter(([, v]) => v);
     const gaps = needsInText(reply).length;
     const note = el.querySelector('.inbox-note');
@@ -2812,6 +2821,18 @@ async function renderInbox(view) {
     const id = el.dataset.id;
     el.querySelector('.inbox-draft').addEventListener('click', () => draftReply(el));
     el.querySelector('.inbox-copy').addEventListener('click', (e) => copyText(el.querySelector('.inbox-reply-text').value, e.currentTarget));
+    const sendBtn = el.querySelector('.inbox-send');
+    if (sendBtn) sendBtn.addEventListener('click', async () => {
+      const text = el.querySelector('.inbox-reply-text').value.trim();
+      if (needsInText(text).length) { showToast('Fill in every gap in [brackets] first.', 'error'); return; }
+      sendBtn.disabled = true;
+      try {
+        await postDashboard(`/inbox/${encodeURIComponent(id)}/send`, { clientName: client, text });
+        showToast('Reply is waiting for your OK in the Outbox. Nothing is sent until you approve it.', 'success');
+        refreshApprovalsCount();
+        renderInbox(view);
+      } catch (err) { showToast(err.message, 'error'); sendBtn.disabled = false; }
+    });
     const setStatus = async (status, msg) => {
       try { await postDashboard(`/inbox/${encodeURIComponent(id)}/status`, { clientName: client, status }); showToast(msg, 'success'); renderInbox(view); } catch (err) { showToast(err.message, 'error'); }
     };
@@ -2824,6 +2845,36 @@ async function renderInbox(view) {
       try { await postDashboard(`/inbox/${encodeURIComponent(id)}/delete`, { clientName: client }); showToast('Deleted.', 'success'); renderInbox(view); } catch (err) { showToast(err.message, 'error'); }
     });
   });
+
+  // Gmail: checked when the page opens (the server asks Gmail at most once a
+  // minute) and with the button.
+  const checkGmail = async (fromButton) => {
+    const btn = document.getElementById('ib-gmail');
+    const note = document.getElementById('ib-gmail-note');
+    if (!btn) return;
+    btn.disabled = true;
+    note.textContent = 'Checking Gmail…';
+    try {
+      const out = await postDashboard('/inbox/check-gmail', { clientName: client });
+      if (out.added) {
+        showToast(`${out.added} new email${out.added === 1 ? '' : 's'} in the Inbox.`, 'success');
+        if (currentRoute() === '/inbox') renderInbox(view, { skipGmail: true });
+        return;
+      }
+      note.textContent = out.skipped ? 'Checked less than a minute ago.' : 'No new emails.';
+      if (fromButton) showToast('No new emails.', 'success');
+    } catch (err) {
+      note.textContent = err.message;
+      if (fromButton) showToast(err.message, 'error');
+    } finally {
+      btn.disabled = false;
+    }
+  };
+  const gmailBtn = document.getElementById('ib-gmail');
+  if (gmailBtn) {
+    gmailBtn.addEventListener('click', () => checkGmail(true));
+    if (!opts.skipGmail) checkGmail(false);
+  }
 
   document.getElementById('inbox-form').addEventListener('submit', async (e) => {
     e.preventDefault();

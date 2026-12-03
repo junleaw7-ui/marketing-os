@@ -11,6 +11,7 @@ const { selectMemory, briefExcerpt } = require('./memory');
 const { createPlans, parsePlanTasks, PICTURE_SKILLS } = require('./plans');
 const { createLibrary } = require('./library');
 const { createInbox, replyBrief, parseReply } = require('./inbox');
+const { readRecent: readGmail } = require('./connectors/gmail/read');
 const { createScheduler } = require('./connectors/pendpost/schedule');
 const { applyPendpostTheme } = require('./connectors/pendpost/theme');
 const { createAds } = require('./ads');
@@ -917,8 +918,17 @@ app.put('/connectors/:id', (req, res) => {
 });
 
 // A quick, read-only check that an app's server starts and answers.
-app.post('/connectors/:id/test', (req, res) => {
+app.post('/connectors/:id/test', async (req, res) => {
   const startedAt = Date.now();
+  // Gmail has no AI app server: sign in and count recent emails, read-only.
+  if (req.params.id === 'gmail') {
+    try {
+      const mails = await readGmail({ user: process.env.GMAIL_USER, pass: process.env.GMAIL_APP_PASSWORD });
+      return res.json({ ok: true, summary: `Signed in to Gmail. ${mails.length} email${mails.length === 1 ? '' : 's'} from people in the last 7 days; nothing was marked read.`, appCalls: [], ms: Date.now() - startedAt, unclassified: [] });
+    } catch (err) {
+      return res.status(502).json({ error: /auth|credentials|login/i.test(err.message || '') ? 'Gmail refused the sign-in. Check GMAIL_USER and the App Password in .env.' : `Could not reach Gmail: ${err.message}` });
+    }
+  }
   const connectorRun = CONNECTORS.forRun(null, null, { onlyId: req.params.id, readOnly: true });
   if (!connectorRun) return res.status(400).json({ error: 'This app is not set up yet.' });
   const prompt = [
@@ -1119,10 +1129,76 @@ function inboxBusiness(req, res) {
   return business;
 }
 
+// A reply waiting in the Outbox moves the message on once it is decided.
+function syncInboxReplies(business) {
+  for (const m of INBOX.list(business)) {
+    if (m.status !== 'waiting' || !m.actionId) continue;
+    const a = ACTIONS.read(m.actionId);
+    if (!a) continue;
+    if (a.status === 'done') INBOX.update(business, m.id, { status: 'replied' });
+    else if (['rejected', 'expired', 'failed'].includes(a.status)) INBOX.update(business, m.id, { status: 'drafted' });
+  }
+}
+
+const gmailOn = (business) => CONNECTORS.list(business).some((a) => a.id === 'gmail' && a.linked);
+
 app.get('/inbox', (req, res) => {
   const business = inboxBusiness(req, res);
   if (business === null) return;
-  res.json({ messages: INBOX.list(business) });
+  syncInboxReplies(business);
+  res.json({ messages: INBOX.list(business), gmail: gmailOn(business), gmailReady: CONNECTORS.list(business).some((a) => a.id === 'gmail' && a.status === 'ready') });
+});
+
+// Reads the last 7 days of Gmail (read-only) into this business's Inbox.
+const gmailChecked = {};
+app.post('/inbox/check-gmail', async (req, res) => {
+  const business = inboxBusiness(req, res);
+  if (business === null) return;
+  if (!gmailOn(business)) return res.status(400).json({ error: 'Switch Gmail on for this business first (My business → Connected apps).' });
+  // At most once a minute per business: Gmail limits how often it can be asked.
+  if (Date.now() - (gmailChecked[business] || 0) < 60 * 1000) return res.json({ added: 0, skipped: true });
+  gmailChecked[business] = Date.now();
+  try {
+    const mails = await readGmail({ user: process.env.GMAIL_USER, pass: process.env.GMAIL_APP_PASSWORD });
+    let added = 0;
+    for (const m of mails) if (INBOX.add(business, { source: 'gmail', channel: 'Email', ...m }).added) added += 1;
+    logLine('connectors.log', `${new Date().toISOString()} gmail-read ${business || 'root'} seen=${mails.length} added=${added}`);
+    res.json({ added, seen: mails.length });
+  } catch (err) {
+    gmailChecked[business] = 0;
+    logLine('errors.log', `[${new Date().toISOString()}] [gmail read] ${err.message}`);
+    const msg = /auth|credentials|login/i.test(err.message || '') ? 'Gmail refused the sign-in. Check GMAIL_USER and the App Password in .env.' : `Could not read Gmail: ${err.message}`;
+    res.status(502).json({ error: msg });
+  }
+});
+
+// Prepares the email reply as an Outbox item. It goes out only when the
+// owner approves it there; the model never sends.
+app.post('/inbox/:id/send', (req, res) => {
+  if (!fromDashboard(req)) return res.status(403).json({ error: 'Only the dashboard can prepare a reply.' });
+  const business = inboxBusiness(req, res);
+  if (business === null) return;
+  const m = INBOX.get(business, req.params.id);
+  if (!m) return res.status(404).json({ error: 'Message not found.' });
+  if (m.source !== 'gmail' || !m.replyTo) return res.status(400).json({ error: 'Only emails read from Gmail can be answered from here. Copy the reply instead.' });
+  if (!gmailOn(business)) return res.status(400).json({ error: 'Switch Gmail on for this business first.' });
+  const text = typeof req.body.text === 'string' ? req.body.text.trim() : '';
+  if (!text) return res.status(400).json({ error: 'The reply is empty.' });
+  if (text.length > 8000) return res.status(400).json({ error: 'The reply is too long.' });
+  if (/\[NEED:/i.test(text)) return res.status(400).json({ error: 'Fill in every [NEED: ...] gap first.' });
+  const action = ACTIONS.propose({
+    business,
+    skill: 'reply-and-route',
+    connector: 'gmail',
+    action: 'send_reply',
+    summary: `Email reply to ${m.replyTo}${m.subject ? `: ${m.subject}` : ''}`.slice(0, 200),
+    preview: `To: ${m.replyTo}\nSubject: ${m.subject ? (/^re:/i.test(m.subject) ? m.subject : `Re: ${m.subject}`) : 'Re: your message'}\n\n${text}`,
+    payload: { to: m.replyTo, subject: m.subject, text, inReplyTo: m.externalId, references: m.references || m.externalId },
+    source: 'owner',
+    draft: m.draft || '',
+  });
+  INBOX.update(business, m.id, { status: 'waiting', actionId: action.id });
+  res.json({ action: actionView(action) });
 });
 
 // The owner pastes a message they got anywhere (a DM, a call, a form).

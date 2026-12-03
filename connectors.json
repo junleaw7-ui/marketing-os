@@ -475,6 +475,28 @@
     "credit": "pendpost 2.13.1 by Nomadik GmbH (MIT, github.com/pendpost/pendpost), pinned and installed with --ignore-scripts in connectors/pendpost/. No skill gets any pendpost tool. Only the dashboard server calls it, and approving happens only after the owner confirms on the dashboard.",
     "serverOnly": "No skill uses pendpost. The dashboard server calls it directly for the owner (connectors/pendpost/schedule.js): create the post as a draft, upload the photo, approve after the owner confirms, cancel, change time, read status. Tools stay classified here so npm run validate checks the full tool list."
   },
+  "gmail": {
+    "name": "Gmail",
+    "summary": "Brings emails people sent you into the Inbox, so a reply can be drafted, and sends a reply only after you approve it in the Outbox. Reads without marking anything as read.",
+    "status": "available",
+    "requiredEnv": [
+      "GMAIL_USER",
+      "GMAIL_APP_PASSWORD"
+    ],
+    "executor": "connectors/gmail/execute.js",
+    "readTools": [],
+    "draftTools": [],
+    "blockedTools": [],
+    "skills": {},
+    "setup": [
+      "Turn on 2-Step Verification for the Gmail account, then create an App Password (Google Account \u2192 Security \u2192 App passwords).",
+      "Add GMAIL_USER (the address) and GMAIL_APP_PASSWORD (the 16 letters) to .env and restart the dashboard.",
+      "Switch Gmail on for the business the address belongs to. Its Inbox then shows emails from the last 7 days (not newsletters or automatic mail). Nothing in Gmail is marked read, moved or deleted.",
+      "Replies go out only after you approve them in the Outbox."
+    ],
+    "credit": "Read with imapflow and mailparser, sent with nodemailer (Andris Reinman; MIT / MIT-0).",
+    "serverOnly": "No skill gets Gmail. The dashboard server reads the inbox read-only (connectors/gmail/read.js: EXAMINE + BODY.PEEK) when the owner opens or refreshes the Inbox, and sends one reply (connectors/gmail/execute.js) only after the owner approves it in the Outbox."
+  },
   "email-brevo": {
     "name": "Email newsletters (Brevo)",
     "summary": "Read past email campaign results and contact list sizes, and save a newsletter as a draft campaign in Brevo for you to send.",

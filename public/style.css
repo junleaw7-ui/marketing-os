@@ -2679,3 +2679,5 @@ body.no-business .hamburger { display: none; }
 .inbox-note { margin: 6px 0 0; font-size: 0.8rem; color: var(--warning); }
 .inbox-loading { margin: 8px 0; }
 .inbox-actions .run-btn { width: auto; padding: 8px 16px; }
+.inbox-sources { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 0 0 16px; }
+.inbox-sources a { color: var(--accent); }

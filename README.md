@@ -153,11 +153,17 @@ Using it: `USER_GUIDE.md` (day-to-day) and `docs/OWNER_WALKTHROUGH.md`
     test:edits`) and Ask for changes counts rewrites; the page shows the
     average share changed and each ready draft's own.
   - **Inbox** (`inbox.js`, tab next to Outbox): messages pasted in by the
-    owner (later also read from Gmail and WhatsApp). **Draft a reply**
+    owner, or read from Gmail (`connectors/gmail/read.js`: IMAP with an
+    App Password, mailbox opened read-only and fetched with BODY.PEEK, so
+    nothing is marked read; newsletters and automatic mail skipped; at
+    most once a minute). **Draft a reply**
     runs the `reply-and-route` skill with the message as `[EXTERNAL]`
     data: type, urgency, who handles it, and a reply from the business
     library with `[NEED: ...]` gaps. Unanswered messages show in Needs
-    you. Nothing is sent from the Inbox.
+    you. Nothing is sent from the Inbox: **Send reply…** on an email only
+    prepares an Outbox item (refused while a `[NEED: ...]` gap is left);
+    after the owner approves it, the server sends it with nodemailer
+    through Gmail SMTP (`connectors/gmail/execute.js`), in the same thread.
   - **Outbox**: sends waiting for the owner's OK (above), and scheduled
     posts. **Schedule…** on a Ready draft lets the owner pick the text,
     Facebook/Instagram, time and photo; the server (no model) creates the

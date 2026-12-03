@@ -102,6 +102,12 @@ function listTools(app, mcp) {
       if (!bad.length) console.log(`${app}: uses Claude's built-in ${entry.builtinTools.join(', ')} (read only)`);
       continue;
     }
+    // An app only the server uses (e.g. Gmail): no MCP server, no skill access.
+    if (!entry.mcp && entry.serverOnly) {
+      if (Object.keys(entry.skills || {}).length || draft.length || (entry.readTools || []).length) fail(app, 'a server-only app gives skills no tools');
+      else console.log(`${app}: server only, no skill gets it`);
+      continue;
+    }
     if (!entry.mcp || !(entry.mcp.command || entry.mcp.url)) { fail(app, 'missing mcp.command or mcp.url'); continue; }
     if (entry.mcp.url && !/^https:\/\//.test(entry.mcp.url) && !/^http:\/\/127\.0\.0\.1:\d+\//.test(entry.mcp.url)) fail(app, 'a server must use https, or run locally on 127.0.0.1');
     entry.mcp.args = entry.mcp.args || [];
