@@ -84,7 +84,12 @@ creates `clients/<business-name>/` with that `BRAND.md`, a templated
 dashboard's business menu, that business's own `CLAUDE.md`, `BRAND.md`,
 and `MEMORY.md` are used instead of the root-level ones — businesses do
 not share memory, brand voice, or TODOs with each other or with Pixel &
-Co.'s own marketing. Pixel & Co.'s root profile remains the default
+Co.'s own marketing. Each business also has a Business library (`library.js`; `library.json`
+in its folder, `memory/library.json` for Pixel & Co.): facts, products,
+contacts and standard answers the owner checked. Drafts may use them as
+written; anything a draft needs that is in neither the brief, `BRAND.md`
+nor the library is written as `[NEED: ...]`, never guessed.
+Pixel & Co.'s root profile remains the default
 profile. This agent does not handle accounting, HR, or operations
 tasks, for Pixel & Co. or any client.
 

@@ -9,6 +9,7 @@ const { createConnectors } = require('./connectors');
 const { createActions } = require('./actions');
 const { selectMemory, briefExcerpt } = require('./memory');
 const { createPlans, parsePlanTasks, PICTURE_SKILLS } = require('./plans');
+const { createLibrary } = require('./library');
 const { createScheduler } = require('./connectors/pendpost/schedule');
 const { applyPendpostTheme } = require('./connectors/pendpost/theme');
 const { createAds } = require('./ads');
@@ -44,6 +45,7 @@ app.use('/schedule/prepare', express.json({ limit: '75mb' }));
 app.use('/media/upload', express.json({ limit: '12mb' }));
 // Add file: up to a 50 MB short video, sent as base64.
 app.use('/files/upload', express.json({ limit: '70mb' }));
+app.use('/library', express.json({ limit: '1mb' }));
 app.use(express.json());
 app.use(express.static(path.join(ROOT, 'public')));
 
@@ -68,6 +70,7 @@ const CLIENTS_DIR = path.join(ROOT, 'clients');
 const HISTORY_FILENAME_RE = /^(?:([a-z0-9-]+)__)?([a-z0-9-]+)-(\d+)\.md$/;
 const CLIENT_NAME_RE = /^[a-z0-9-]+$/;
 const PLANS = createPlans({ root: ROOT, clientsDir: CLIENTS_DIR });
+const LIBRARY = createLibrary({ root: ROOT, clientsDir: CLIENTS_DIR });
 
 function resolveClientContext(clientName) {
   if (!CLIENT_NAME_RE.test(clientName)) return null;
@@ -533,6 +536,7 @@ function runSkill({ skillName, brief, clientName, referenceFile, taskId, referen
     memory.text,
     `--- ACTIVE TODOS ---`,
     activeTodos,
+    LIBRARY.promptBlock(isClientRun ? clientName : ''),
     ...(connectorRun ? [connectorRun.promptBlock] : []),
     `--- SKILL DEFINITION ---`,
     skillMd,
@@ -693,6 +697,11 @@ function brandCheck(action) {
     const terms = sections.flatMap((s) => [...s.matchAll(/["“]([^"”]{2,30})["”]/g)].map((m) => m[1]));
     for (const t of terms) if (text.toLowerCase().includes(t.toLowerCase())) warnings.push(`Uses "${t}", which your brand profile says to avoid.`);
   } catch (err) { /* no brand profile: skip */ }
+  // Prices the business library doesn't hold (only when it lists prices).
+  try {
+    const prices = LIBRARY.unknownPrices(action.business || '', text);
+    if (prices.length) warnings.push(`Price ${prices.join(', ')} is not in your business library. Check it is right.`);
+  } catch (err) { /* unknown business: skip */ }
   return warnings;
 }
 
@@ -1034,6 +1043,39 @@ app.put('/profile', (req, res) => {
   fs.appendFileSync(paths.memoryPath, `\n## ${timestamp} — brand-profile (edit)\nOwner updated BRAND.md via Edit my profile. Previous version kept as BRAND.previous.md.\n`);
   logLine('invocations.log', `${new Date().toISOString()} profile-save ${clientName || 'root'} SUCCESS`);
   res.json({ ok: true });
+});
+
+/* ---------- Business library ---------- */
+// Facts, products, contacts and standard answers the owner checked once
+// (library.js). Every skill run for the business reads them.
+app.get('/library', (req, res) => {
+  const business = typeof req.query.client === 'string' ? req.query.client : '';
+  if (!isKnownBusiness(business)) return res.status(400).json({ error: 'Unknown business.' });
+  res.json(LIBRARY.get(business));
+});
+
+app.put('/library', (req, res) => {
+  const { clientName, library } = req.body || {};
+  const business = typeof clientName === 'string' ? clientName : '';
+  if (!isKnownBusiness(business)) return res.status(400).json({ error: 'Unknown business.' });
+  if (!library || typeof library !== 'object') return res.status(400).json({ error: 'Nothing to save.' });
+  const saved = LIBRARY.save(business, library);
+  logLine('invocations.log', `${new Date().toISOString()} library-save ${business || 'root'} SUCCESS`);
+  res.json(saved);
+});
+
+// One item, e.g. a [NEED: ...] the owner just filled in under a draft.
+app.post('/library/add', (req, res) => {
+  const { clientName, section, item } = req.body || {};
+  const business = typeof clientName === 'string' ? clientName : '';
+  if (!isKnownBusiness(business)) return res.status(400).json({ error: 'Unknown business.' });
+  try {
+    const saved = LIBRARY.add(business, section, item);
+    logLine('invocations.log', `${new Date().toISOString()} library-add ${business || 'root'} ${section} SUCCESS`);
+    res.json(saved);
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
 });
 
 app.post('/profile/refine', (req, res) => {

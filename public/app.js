@@ -413,7 +413,7 @@ const NAV_GROUPS = {
   '/posts': ['/posts', '/history'],
   '/insights': ['/insights'],
   '/approvals': ['/approvals'],
-  '/profile': ['/profile', '/apps', '/settings', '/onboard'],
+  '/profile': ['/profile', '/library', '/apps', '/settings', '/onboard'],
   '/more': ['/more', '/create', '/studio', '/results', '/how', '/map', '/chart'],
 };
 
@@ -424,12 +424,12 @@ const NAV_GROUPS = {
 const PAGE_NAMES = {
   '/': 'Home', '/posts': 'Posts', '/insights': 'Insights', '/approvals': 'Outbox', '/profile': 'My business', '/more': 'More',
   '/create': 'All tools', '/studio': 'Photos & videos', '/results': 'Ad results', '/how': 'How it works',
-  '/map': 'Map', '/chart': 'Chart', '/history': 'All drafts', '/apps': 'Connected apps', '/settings': 'Settings',
+  '/map': 'Map', '/chart': 'Chart', '/history': 'All drafts', '/apps': 'Connected apps', '/settings': 'Settings', '/library': 'Business library',
   '/onboard': 'Set up my business', '/welcome': 'Welcome',
 };
 const PAGE_PARENT = {
   '/history': '/posts', '/create': '/more', '/studio': '/more', '/results': '/more', '/how': '/more',
-  '/map': '/how', '/chart': '/how', '/apps': '/profile', '/settings': '/profile',
+  '/map': '/how', '/chart': '/how', '/apps': '/profile', '/settings': '/profile', '/library': '/profile',
 };
 const NAV_ROUTES = new Set(['/', '/posts', '/insights', '/approvals', '/profile', '/more']);
 
@@ -519,6 +519,8 @@ async function router() {
       await renderApprovals(view);
     } else if (route === '/profile') {
       await renderProfile(view);
+    } else if (route === '/library') {
+      await renderLibrary(view);
     } else {
       location.hash = '#/';
     }
@@ -2107,8 +2109,148 @@ async function renderHistory(view) {
 /* ---------- My business: Profile, Apps, Settings ---------- */
 
 function businessTabs(active) {
-  const tabs = [['/profile', 'Brand profile'], ['/apps', 'Connected apps'], ['/settings', 'Settings']];
+  const tabs = [['/profile', 'Brand profile'], ['/library', 'Business library'], ['/apps', 'Connected apps'], ['/settings', 'Settings']];
   return `<nav class="sub-tabs" aria-label="My business">${tabs.map(([route, label]) => `<a href="#${route}" class="sub-tab${route === active ? ' active' : ''}">${escapeHtml(label)}</a>`).join('')}<a href="#/onboard" class="sub-tab sub-tab-add">+ Add a business</a></nav>`;
+}
+
+/* ---------- Business library ---------- */
+// Facts, products, contacts and standard answers the owner checks once.
+// Every draft for this business reads them (library.js on the server).
+const LIBRARY_SECTIONS = [
+  {
+    key: 'facts', title: 'Facts we can say', add: '+ Add a fact',
+    hint: 'Things that are true and fine to say in public, in your own words. Say where each one comes from, so you can check it later.',
+    fields: [
+      { key: 'text', label: 'What we can say', placeholder: 'e.g. Based in Ipoh, Perak', wide: true },
+      { key: 'source', label: 'Where it comes from', placeholder: 'e.g. company website, annual report 2025' },
+    ],
+  },
+  {
+    key: 'products', title: 'Products and services', add: '+ Add a product',
+    hint: 'Drafts use these prices and links exactly as typed. A price in a post that is not here gets a warning before it goes out.',
+    fields: [
+      { key: 'name', label: 'Name', placeholder: 'e.g. Frizz-care kit' },
+      { key: 'for', label: 'Who or what it is for', placeholder: 'e.g. frizzy or damaged hair' },
+      { key: 'price', label: 'Price', placeholder: 'e.g. RM89' },
+      { key: 'link', label: 'Link', placeholder: 'https://' },
+    ],
+  },
+  {
+    key: 'contacts', title: 'How to reach us', add: '+ Add a contact',
+    hint: 'Where people should go: ordering, salon or trade enquiries, suppliers, investors, media.',
+    fields: [
+      { key: 'label', label: 'For', placeholder: 'e.g. Order on WhatsApp' },
+      { key: 'value', label: 'Number, email or link', placeholder: 'e.g. +60 12-345 6789', wide: true },
+    ],
+  },
+  {
+    key: 'answers', title: 'Standard answers', add: '+ Add an answer',
+    hint: 'How you answer questions people often ask. Replies to customers start from these.',
+    fields: [
+      { key: 'question', label: 'When someone asks', placeholder: 'e.g. Do you sell to salons?', wide: true },
+      { key: 'answer', label: 'We answer', placeholder: 'e.g. Yes. WhatsApp us for salon prices.', wide: true, long: true },
+    ],
+  },
+];
+
+async function renderLibrary(view) {
+  view.innerHTML = `<div class="empty-state">Loading your library...</div>`;
+  const client = state.activeClient;
+  const lib = await fetchJson(`/library?client=${encodeURIComponent(client)}`);
+  let saved = JSON.stringify(lib);
+
+  view.innerHTML = `
+    ${businessTabs('/library')}
+    <div class="hero hero-wide">
+      <h1>Business library</h1>
+      <p>Facts, products and contacts you check once. Every draft for ${escapeHtml(clientLabel(client))} can use them, so you don't type them again and the assistant never has to guess them. When a draft finds something missing, you can fill it in under the draft and save it here.</p>
+    </div>
+    <div class="onboard-form profile-form" id="lib-form"></div>
+    <div class="onboard-actions lib-actions">
+      <button type="button" class="run-btn" id="lib-save" disabled>Save library</button>
+      <button type="button" class="secondary-btn" id="lib-reset" disabled>Undo unsaved edits</button>
+    </div>`;
+
+  const form = document.getElementById('lib-form');
+  const saveBtn = document.getElementById('lib-save');
+  const resetBtn = document.getElementById('lib-reset');
+  const syncDirty = () => {
+    const dirty = JSON.stringify(lib) !== saved;
+    saveBtn.disabled = !dirty;
+    resetBtn.disabled = !dirty;
+  };
+
+  const draw = () => {
+    form.innerHTML = LIBRARY_SECTIONS.map((sec) => `
+      <div class="onboard-section lib-section">
+        <h2>${escapeHtml(sec.title)} <span class="lib-count">${lib[sec.key].length || ''}</span></h2>
+        <p class="onboard-hint">${escapeHtml(sec.hint)}</p>
+        ${lib[sec.key].length ? '' : '<p class="lib-empty">Nothing here yet.</p>'}
+        <ul class="lib-list">
+          ${lib[sec.key].map((item, i) => `
+            <li class="lib-row lib-${sec.key}">
+              ${sec.fields.map((f) => {
+                const id = `lib-${sec.key}-${i}-${f.key}`;
+                const val = escapeHtml(item[f.key] || '');
+                const attrs = `id="${id}" data-sec="${sec.key}" data-i="${i}" data-f="${f.key}" placeholder="${escapeHtml(f.placeholder)}" autocomplete="off"`;
+                return `<label class="brief-label lib-field${f.wide ? ' lib-wide' : ''}" for="${id}">${escapeHtml(f.label)}
+                  ${f.long ? `<textarea class="brief-input" rows="2" ${attrs}>${val}</textarea>` : `<input type="text" ${attrs} value="${val}">`}
+                </label>`;
+              }).join('')}
+              <button type="button" class="secondary-btn lib-remove" data-sec="${sec.key}" data-i="${i}" aria-label="Remove this ${escapeHtml(sec.title.toLowerCase())} item">Remove</button>
+            </li>`).join('')}
+        </ul>
+        <button type="button" class="secondary-btn lib-add" data-add="${sec.key}">${escapeHtml(sec.add)}</button>
+      </div>`).join('');
+    syncDirty();
+  };
+  draw();
+
+  form.addEventListener('input', (e) => {
+    const { sec, i, f } = e.target.dataset;
+    if (!sec || !f) return;
+    lib[sec][Number(i)][f] = e.target.value;
+    syncDirty();
+  });
+  form.addEventListener('click', (e) => {
+    const add = e.target.closest('[data-add]');
+    if (add) {
+      const sec = LIBRARY_SECTIONS.find((s) => s.key === add.dataset.add);
+      lib[sec.key].push(Object.fromEntries(sec.fields.map((f) => [f.key, ''])));
+      draw();
+      document.getElementById(`lib-${sec.key}-${lib[sec.key].length - 1}-${sec.fields[0].key}`).focus();
+      return;
+    }
+    const rm = e.target.closest('.lib-remove');
+    if (rm) {
+      lib[rm.dataset.sec].splice(Number(rm.dataset.i), 1);
+      draw();
+    }
+  });
+  resetBtn.addEventListener('click', () => {
+    Object.assign(lib, JSON.parse(saved));
+    draw();
+  });
+  saveBtn.addEventListener('click', async () => {
+    saveBtn.disabled = true;
+    try {
+      const res = await fetch('/library', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ clientName: client, library: lib }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Could not save your library.');
+      // The server drops empty rows: show what was kept.
+      for (const sec of LIBRARY_SECTIONS) lib[sec.key] = data[sec.key];
+      saved = JSON.stringify(lib);
+      draw();
+      showToast('Library saved. New drafts will use it.', 'success');
+    } catch (err) {
+      showToast(err.message || 'Something went wrong.', 'error');
+      syncDirty();
+    }
+  });
 }
 
 /* ---------- Settings ---------- */
@@ -3105,6 +3247,7 @@ async function panelGoBack() {
     setPanelStage(prev.stage || 'draft');
     panelDraft.make = Array.isArray(data.make) ? data.make : [];
     renderMakeCards(prev.skillName, prev.filename);
+    renderNeedFill();
     renderNextSteps(prev.skillName, prev.filename);
   } catch (err) { showToast('That draft could not be opened again. It is still in All drafts.', 'error'); }
 }
@@ -3194,6 +3337,8 @@ function resetPanelDraft() {
   panelDraft.make = [];
   document.getElementById('panel-make').hidden = true;
   document.getElementById('panel-make').innerHTML = '';
+  document.getElementById('panel-needs').hidden = true;
+  document.getElementById('panel-needs').innerHTML = '';
   document.getElementById('panel-output-notes').hidden = true;
   document.getElementById('panel-output-notes').innerHTML = '';
   document.getElementById('panel-revise').hidden = true;
@@ -3277,6 +3422,7 @@ document.addEventListener('DOMContentLoaded', () => {
       setPanelBusy(false);
       panelDraft.make = Array.isArray(data.make) ? data.make : [];
       renderMakeCards(activeSkill.skillName, panelDraft.filename);
+      renderNeedFill();
       renderNextSteps(activeSkill.skillName, panelDraft.filename);
       showToast('Draft written. It\'s saved in All drafts.', 'success');
       state.history = null; // invalidate cache so History/Home reflect the new run
@@ -3343,6 +3489,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (!res.ok) throw new Error(data.error || 'Could not rewrite the draft.');
       if (panelDraft.filename !== file) return; // a new run replaced this draft
       editor.value = showPanelDraftText(String(data.revised || '').trim());
+      renderNeedFill();
       panelDraft.notes.push(notes);
       notesInput.value = '';
       document.getElementById('panel-revise').hidden = true;
@@ -3656,6 +3803,87 @@ function makeCardView(c) {
     default:
       return null;
   }
+}
+
+/* ---------- Fill in what's missing ([NEED: ...]) ---------- */
+// A draft writes [NEED: ...] where it would otherwise have to guess (a price,
+// the order WhatsApp number). Each one gets a box under the draft: the answer
+// goes into the text, and with Save to library ticked, into the business
+// library so later drafts already know it.
+// Also plain placeholders such as "[WhatsApp number]" or "[your name]",
+// but not markdown links, tick boxes or [EXTERNAL ...] labels.
+const NEED_RE = /\[(NEED:\s*)?([^[\]\n]{2,120})\](?!\()/gi;
+
+// [{ label, raws }]: one entry per missing detail, with every way it was written.
+function needsInText(text) {
+  const byLabel = new Map();
+  for (const m of String(text || '').matchAll(NEED_RE)) {
+    const label = m[2].trim();
+    if (!m[1] && (!/[a-z]/.test(label) || /^external\b/i.test(label) || label.length > 60)) continue;
+    const key = label.toLowerCase();
+    if (!byLabel.has(key)) byLabel.set(key, { label, raws: new Set() });
+    byLabel.get(key).raws.add(m[0]);
+  }
+  return [...byLabel.values()];
+}
+
+// Contact details go under How to reach us; anything else is a fact.
+function librarySectionFor(need) {
+  return /whatsapp|phone|number|e-?mail|link|url|website|contact|address|shop page|store page/i.test(need) ? 'contacts' : 'facts';
+}
+
+function renderNeedFill() {
+  const el = document.getElementById('panel-needs');
+  const editor = document.getElementById('panel-output-text');
+  const needs = panelDraft.filename ? needsInText(editor.value) : [];
+  if (!needs.length) { el.hidden = true; el.innerHTML = ''; return; }
+  el.innerHTML = `
+    <h3 class="make-head">Fill in what's missing</h3>
+    <p class="output-hint">The draft left these blank instead of guessing. Type the answer to put it in the draft. Keep Save to library ticked so new drafts already know it.</p>
+    <ul class="need-list">
+      ${needs.map((n, i) => `
+        <li class="need-row">
+          <label class="brief-label" for="need-${i}">${escapeHtml(n.label.charAt(0).toUpperCase() + n.label.slice(1))}</label>
+          <div class="panel-revise-row">
+            <input type="text" id="need-${i}" autocomplete="off">
+            <button type="button" class="run-btn" data-need="${i}">Fill in</button>
+          </div>
+          <label class="need-save"><input type="checkbox" id="need-save-${i}" checked> Save to library</label>
+        </li>`).join('')}
+    </ul>`;
+  el.hidden = false;
+  const fill = async (i) => {
+    const need = needs[i].label;
+    const value = document.getElementById(`need-${i}`).value.trim();
+    if (!value) { showToast('Type the answer first.', 'error'); return; }
+    for (const raw of needs[i].raws) editor.value = editor.value.split(raw).join(value);
+    editor.dispatchEvent(new Event('input'));
+    let saved = false;
+    if (document.getElementById(`need-save-${i}`).checked) {
+      const section = librarySectionFor(need);
+      const label = need.charAt(0).toUpperCase() + need.slice(1);
+      const item = section === 'contacts' ? { label, value } : { text: `${label}: ${value}`, source: 'Owner, filled in a draft' };
+      try {
+        const res = await fetch('/library/add', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ clientName: state.activeClient, section, item }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Could not save it to your library.');
+        saved = true;
+      } catch (err) {
+        showToast(`Put in the draft, but not saved to your library: ${err.message}`, 'error');
+      }
+    }
+    if (saved) showToast('Put in the draft and saved to your library.', 'success');
+    else if (!document.getElementById(`need-save-${i}`).checked) showToast('Put in the draft.', 'success');
+    renderNeedFill();
+  };
+  el.querySelectorAll('[data-need]').forEach((btn) => btn.addEventListener('click', () => fill(Number(btn.dataset.need))));
+  el.querySelectorAll('input[type="text"]').forEach((input, i) => input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); fill(i); }
+  }));
 }
 
 function renderMakeCards(skillName, filename) {

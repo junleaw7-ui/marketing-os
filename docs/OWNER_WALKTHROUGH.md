@@ -49,6 +49,15 @@ Change your brand profile any time: **Business → Brand profile**, type your
 change or paste an example, click **Suggest changes**, then **Use this
 version** and **Save profile**.
 
+**Business → Business library** holds what you'd otherwise retype in every
+request: facts you can say (and where each comes from), products and
+prices, how to reach you, and your answers to common questions. Click
+**+ Add a fact** (or product, contact, answer), type, then **Save library**.
+When a draft can't find a detail, it leaves a gap such as
+`[NEED: order WhatsApp number]`. Under the draft, **Fill in what's missing**
+shows a box for each gap: type the answer, click **Fill in**, and keep
+**Save to library** ticked so the next draft already knows it.
+
 ---
 
 ## 2. Switch on the apps you want (once per business)

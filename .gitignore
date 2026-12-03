@@ -34,6 +34,9 @@ clients/*/weekly-plans.json
 
 # Ad targets, budget and sales the owner entered: per machine, like drafts
 memory/ads-settings.json
+
+# Business library (facts, prices, contacts the owner entered): per machine
+memory/library.json
 clients/*/ads-settings.json
 
 # Photos & videos: owners' product photos and what Gemini/Higgsfield made, per machine

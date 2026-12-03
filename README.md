@@ -26,6 +26,12 @@ Using it: `USER_GUIDE.md` (day-to-day) and `docs/OWNER_WALKTHROUGH.md`
   `clients/<business>/` is created. A business menu in the nav switches
   which profile skills and Drafts use, and businesses never share
   memory or brand voice
+- **My business → Business library** (`library.js`): facts we can say
+  (with their source), products and prices, how to reach us, and standard
+  answers, checked once by the owner. Every skill run for the business
+  reads them; anything missing is written as `[NEED: ...]`, shown under the
+  draft as a box to fill in, with **Save to library**. The Outbox check
+  warns about a price the library doesn't hold.
 - **My business → Brand profile**: the owner reads their `BRAND.md` as a card and changes the wording directly (Change the wording), or pastes a
   post they liked/disliked (or a note like "less formal") and the
   `brand-voice-and-taste` skill suggests an updated profile to review.
@@ -144,7 +150,7 @@ Using it: `USER_GUIDE.md` (day-to-day) and `docs/OWNER_WALKTHROUGH.md`
     follows it to Published or Failed (synced from pendpost on page load),
     with Cancel and Change time. LIVE posting is for Pixel & Co. only; demo
     businesses use mock mode (`connectors/pendpost/schedule.js`).
-  - **My business**: brand profile, connected apps, settings.
+  - **My business**: brand profile, business library, connected apps, settings.
   A search bar in the nav finds any skill by name.
 
 ## Local setup
