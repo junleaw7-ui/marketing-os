@@ -55,3 +55,8 @@
 2026-12-02T13:48:20.174Z [canva] test-kuih-mak-jah test-kuih-mak-jah__carousel-production-1796216054838.md#0 FAIL create-design,get-create-design-async-job Command failed: claude -p --model claude-sonnet-4-6 --mcp-config {"mcpServers":{"canva":{"type":"http","url":"https://mcp.canva.com/mcp"}}} --strict-mcp-config --allowedTools mcp__canva__create-design mcp__canva__get-create-design-async-job mcp__canva__read-design --disallowedTools mcp__canva__search-designs mcp__canva__get-export-formats mcp__canva__get-assets mcp__canva__search-brand-templates mcp__canva__get-brand-template-dataset mcp__canva__list-brand-kits mcp
 2026-12-02T14:20:07.045Z performance-mining sunrise-cafe Business records: list_tables; Business records: read_table
 2026-12-02T14:21:43.682Z audience-analysis sunrise-cafe Business records: list_tables; Business records: read_table
+2026-12-03T16:41:27.012Z link whatsapp idex-professional
+2026-12-03T16:41:27.731Z whatsapp-webhook idex-professional received=1 added=1
+2026-12-03T16:41:27.876Z whatsapp-webhook refused (bad or missing signature)
+2026-12-03T16:41:28.175Z whatsapp-webhook idex-professional received=1 added=0
+2026-12-03T16:42:06.457Z unlink whatsapp idex-professional
