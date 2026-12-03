@@ -64,7 +64,11 @@ If a required input is missing, ask for it instead of guessing.
    not add demographics the owner didn't give.
 5. Key messages: 2–4 short messages drawn from what they sell and why
    customers come, as stated by the owner. If the answers don't give
-   enough to write any, say so under Missing info.
+   enough to write any, say so under Missing info. Restate their facts;
+   never upgrade them into claims. "Sustainable forestry" stays a line of
+   business, not "sourced from sustainably managed forests"; "associated
+   with AP Hair" stays that, not "a name in the trade". No reputation,
+   quality, standing or "built-in" claims the owner did not make.
 6. No-go list: always include the system defaults (no guaranteed results,
    no mocking competitors, no invented prices/promos/reviews/figures),
    plus every item the owner listed in "things they never want said" and
@@ -72,9 +76,11 @@ If a required input is missing, ask for it instead of guessing.
 7. Examples: if the owner gave a liked or disliked post, use it as the
    on-brand/off-brand example with their reason. If not, write one short
    on-brand example line using only details from their answers, and
-   label it as a sample.
+   label it as an example line.
 8. Flag contradictions explicitly (e.g. vibe "premium" but avoid-words
-   includes "exclusive") rather than silently picking one.
+   includes "exclusive") rather than silently picking one. Under Flags,
+   also list any phrase in the profile that goes beyond the owner's own
+   words, so they can keep or delete it.
 9. In **Refine existing** mode, read the current `BRAND.md` in full first
    and change only what the owner's examples justify.
 
@@ -118,7 +124,7 @@ so keep them exactly as shown):
 - [item]
 
 ## Examples
-**On-brand:** "[text]" ([why, or "sample"])
+**On-brand:** "[text]" ([why, or "example line"])
 **Off-brand:** "[text]" ([why]), only if the owner gave one
 --- END BRAND.md ---
 
@@ -196,7 +202,7 @@ birthdays.
 - Never invent prices, promos, reviews, or order numbers
 
 ## Examples
-**On-brand:** "Kek lapis for your Raya table, baked by us. WhatsApp to order." (sample)
+**On-brand:** "Kek lapis for your Raya table, baked by us. WhatsApp to order." (example line)
 --- END BRAND.md ---
 
 Flags: None
