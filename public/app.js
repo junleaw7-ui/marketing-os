@@ -2737,7 +2737,7 @@ async function renderInbox(view, opts = {}) {
       <div class="loading-state inbox-loading" hidden>Reading the message and drafting a reply<span class="dots"><span>.</span><span>.</span><span>.</span></span></div>
       <div class="approval-actions inbox-actions">
         <button type="button" class="run-btn inbox-draft">${m.draft ? 'Draft again' : 'Draft a reply'}</button>
-        ${m.source === 'gmail' && m.status !== 'waiting' && m.status !== 'replied' ? '<button type="button" class="confirm-btn inbox-send" hidden>Send reply…</button>' : ''}
+        ${['gmail', 'whatsapp'].includes(m.source) && m.status !== 'waiting' && m.status !== 'replied' ? '<button type="button" class="confirm-btn inbox-send" hidden>Send reply…</button>' : ''}
         ${m.status === 'waiting' ? '<a class="secondary-btn" href="#/approvals">Open Outbox</a>' : ''}
         <button type="button" class="secondary-btn inbox-copy" hidden>Copy reply</button>
         ${m.status === 'done' ? '<button type="button" class="secondary-btn inbox-reopen">Open again</button>' : '<button type="button" class="secondary-btn inbox-done">Mark done</button>'}

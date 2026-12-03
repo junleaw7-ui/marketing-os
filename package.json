@@ -20,7 +20,8 @@
     "test:needs": "node scripts/needs-test.js",
     "test:library": "node scripts/library-test.js",
     "test:inbox": "node scripts/inbox-test.js",
-    "test:gmail": "node scripts/gmail-test.js"
+    "test:gmail": "node scripts/gmail-test.js",
+    "test:whatsapp": "node scripts/whatsapp-test.js"
   },
   "dependencies": {
     "@higgsfield/client": "^0.2.6",

@@ -497,6 +497,30 @@
     "credit": "Read with imapflow and mailparser, sent with nodemailer (Andris Reinman; MIT / MIT-0).",
     "serverOnly": "No skill gets Gmail. The dashboard server reads the inbox read-only (connectors/gmail/read.js: EXAMINE + BODY.PEEK) when the owner opens or refreshes the Inbox, and sends one reply (connectors/gmail/execute.js) only after the owner approves it in the Outbox."
   },
+  "whatsapp": {
+    "name": "WhatsApp messages",
+    "summary": "Brings WhatsApp messages sent to your business number into the Inbox, so a reply can be drafted, and sends a reply only after you approve it in the Outbox (within 24 hours of their last message, as WhatsApp requires).",
+    "status": "available",
+    "requiredEnv": [
+      "WHATSAPP_TOKEN",
+      "WHATSAPP_PHONE_NUMBER_ID",
+      "WHATSAPP_APP_SECRET",
+      "WHATSAPP_VERIFY_TOKEN"
+    ],
+    "executor": "connectors/whatsapp/execute.js",
+    "readTools": [],
+    "draftTools": [],
+    "blockedTools": [],
+    "skills": {},
+    "setup": [
+      "In your Meta app, add the WhatsApp product and its test number (WhatsApp \u2192 API setup). Copy the access token and the phone number ID.",
+      "Add WHATSAPP_TOKEN, WHATSAPP_PHONE_NUMBER_ID, WHATSAPP_APP_SECRET (App settings \u2192 Basic) and WHATSAPP_VERIFY_TOKEN (any phrase you make up) to .env, and restart the dashboard.",
+      "Meta must reach this computer: run a secure tunnel such as Cloudflare Tunnel (cloudflared tunnel --url http://localhost:3000) and, in WhatsApp \u2192 Configuration, set the callback URL to the tunnel address + /webhooks/whatsapp with your verify phrase. Subscribe to the messages field.",
+      "Switch WhatsApp messages on for the one business that owns the number. Replies go out only after you approve them in the Outbox."
+    ],
+    "credit": "WhatsApp Cloud API (Meta). Webhook signatures checked with the app secret (X-Hub-Signature-256).",
+    "serverOnly": "No skill gets WhatsApp. Meta calls /webhooks/whatsapp (connectors/whatsapp/webhook.js: verify token, signed bodies only) and messages go into the Inbox; the server sends one reply (connectors/whatsapp/execute.js) only after the owner approves it in the Outbox."
+  },
   "email-brevo": {
     "name": "Email newsletters (Brevo)",
     "summary": "Read past email campaign results and contact list sizes, and save a newsletter as a draft campaign in Brevo for you to send.",

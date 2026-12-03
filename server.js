@@ -12,6 +12,7 @@ const { createPlans, parsePlanTasks, PICTURE_SKILLS } = require('./plans');
 const { createLibrary } = require('./library');
 const { createInbox, replyBrief, parseReply } = require('./inbox');
 const { readRecent: readGmail } = require('./connectors/gmail/read');
+const WHATSAPP_HOOK = require('./connectors/whatsapp/webhook');
 const { createScheduler } = require('./connectors/pendpost/schedule');
 const { applyPendpostTheme } = require('./connectors/pendpost/theme');
 const { createAds } = require('./ads');
@@ -47,6 +48,8 @@ app.use('/schedule/prepare', express.json({ limit: '75mb' }));
 app.use('/media/upload', express.json({ limit: '12mb' }));
 // Add file: up to a 50 MB short video, sent as base64.
 app.use('/files/upload', express.json({ limit: '70mb' }));
+// WhatsApp webhook: the raw body is needed to check Meta's signature.
+app.use('/webhooks/whatsapp', express.raw({ type: '*/*', limit: '1mb' }));
 app.use('/library', express.json({ limit: '1mb' }));
 app.use(express.json());
 app.use(express.static(path.join(ROOT, 'public')));
@@ -1141,6 +1144,36 @@ function syncInboxReplies(business) {
 }
 
 const gmailOn = (business) => CONNECTORS.list(business).some((a) => a.id === 'gmail' && a.linked);
+const whatsappOn = (business) => CONNECTORS.list(business).some((a) => a.id === 'whatsapp' && a.linked);
+
+// WhatsApp Cloud API webhook (connectors/whatsapp/webhook.js). Meta calls it
+// through the owner's tunnel. Only signed bodies are read; messages go into
+// the Inbox of each business WhatsApp messages is switched on for.
+app.get('/webhooks/whatsapp', (req, res) => {
+  const challenge = WHATSAPP_HOOK.verify(req.query, process.env.WHATSAPP_VERIFY_TOKEN);
+  if (challenge === null) return res.sendStatus(403);
+  res.type('text/plain').send(challenge);
+});
+
+app.post('/webhooks/whatsapp', (req, res) => {
+  if (!WHATSAPP_HOOK.checkSignature(req.body, req.get('x-hub-signature-256'), process.env.WHATSAPP_APP_SECRET)) {
+    logLine('connectors.log', `${new Date().toISOString()} whatsapp-webhook refused (bad or missing signature)`);
+    return res.sendStatus(401);
+  }
+  let body;
+  try { body = JSON.parse(req.body.toString('utf8')); } catch (err) { return res.sendStatus(400); }
+  // Meta expects a quick 200; the work below is small and synchronous.
+  res.sendStatus(200);
+  const ownNumber = process.env.WHATSAPP_PHONE_NUMBER_ID || '';
+  const messages = WHATSAPP_HOOK.parse(body).filter((m) => !ownNumber || m.phoneNumberId === ownNumber);
+  if (!messages.length) return;
+  const businesses = [''].concat(listClients()).filter((b) => whatsappOn(b));
+  for (const b of businesses) {
+    let added = 0;
+    for (const m of messages) if (INBOX.add(b, { source: 'whatsapp', channel: 'WhatsApp', ...m }).added) added += 1;
+    logLine('connectors.log', `${new Date().toISOString()} whatsapp-webhook ${b || 'root'} received=${messages.length} added=${added}`);
+  }
+});
 
 app.get('/inbox', (req, res) => {
   const business = inboxBusiness(req, res);
@@ -1180,12 +1213,29 @@ app.post('/inbox/:id/send', (req, res) => {
   if (business === null) return;
   const m = INBOX.get(business, req.params.id);
   if (!m) return res.status(404).json({ error: 'Message not found.' });
-  if (m.source !== 'gmail' || !m.replyTo) return res.status(400).json({ error: 'Only emails read from Gmail can be answered from here. Copy the reply instead.' });
-  if (!gmailOn(business)) return res.status(400).json({ error: 'Switch Gmail on for this business first.' });
+  if (!['gmail', 'whatsapp'].includes(m.source) || !m.replyTo) return res.status(400).json({ error: 'Only messages read from Gmail or WhatsApp can be answered from here. Copy the reply instead.' });
+  const appOn = m.source === 'gmail' ? gmailOn(business) : whatsappOn(business);
+  if (!appOn) return res.status(400).json({ error: `Switch ${m.source === 'gmail' ? 'Gmail' : 'WhatsApp messages'} on for this business first.` });
   const text = typeof req.body.text === 'string' ? req.body.text.trim() : '';
   if (!text) return res.status(400).json({ error: 'The reply is empty.' });
-  if (text.length > 8000) return res.status(400).json({ error: 'The reply is too long.' });
+  if (text.length > (m.source === 'whatsapp' ? 4096 : 8000)) return res.status(400).json({ error: 'The reply is too long.' });
   if (/\[NEED:/i.test(text)) return res.status(400).json({ error: 'Fill in every [NEED: ...] gap first.' });
+  if (m.source === 'whatsapp') {
+    if (Date.now() - Date.parse(m.receivedAt) > 24 * 3600 * 1000) return res.status(400).json({ error: 'More than 24 hours since their message: WhatsApp only allows a reply from WhatsApp itself now. Copy the reply instead.' });
+    const action = ACTIONS.propose({
+      business,
+      skill: 'reply-and-route',
+      connector: 'whatsapp',
+      action: 'send_reply',
+      summary: `WhatsApp reply to ${m.from}`.slice(0, 200),
+      preview: `To: ${m.from}\n\n${text}`,
+      payload: { to: m.replyTo, text, receivedAt: m.receivedAt },
+      source: 'owner',
+      draft: m.draft || '',
+    });
+    INBOX.update(business, m.id, { status: 'waiting', actionId: action.id });
+    return res.json({ action: actionView(action) });
+  }
   const action = ACTIONS.propose({
     business,
     skill: 'reply-and-route',

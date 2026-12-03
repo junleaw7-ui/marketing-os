@@ -156,7 +156,11 @@ Using it: `USER_GUIDE.md` (day-to-day) and `docs/OWNER_WALKTHROUGH.md`
     owner, or read from Gmail (`connectors/gmail/read.js`: IMAP with an
     App Password, mailbox opened read-only and fetched with BODY.PEEK, so
     nothing is marked read; newsletters and automatic mail skipped; at
-    most once a minute). **Draft a reply**
+    most once a minute), or received from WhatsApp: Meta calls
+    `/webhooks/whatsapp` through the owner's tunnel (verify phrase on GET;
+    every POST must carry Meta's `X-Hub-Signature-256`, checked with the
+    app secret, or it is refused; status updates skipped; the same message
+    id never added twice). **Draft a reply**
     runs the `reply-and-route` skill with the message as `[EXTERNAL]`
     data: type, urgency, who handles it, and a reply from the business
     library with `[NEED: ...]` gaps. Unanswered messages show in Needs
@@ -164,6 +168,10 @@ Using it: `USER_GUIDE.md` (day-to-day) and `docs/OWNER_WALKTHROUGH.md`
     prepares an Outbox item (refused while a `[NEED: ...]` gap is left);
     after the owner approves it, the server sends it with nodemailer
     through Gmail SMTP (`connectors/gmail/execute.js`), in the same thread.
+    A WhatsApp reply goes through the Cloud API
+    (`connectors/whatsapp/execute.js`) only within 24 hours of the
+    customer's last message, as WhatsApp requires; after that the owner
+    copies it into WhatsApp.
   - **Outbox**: sends waiting for the owner's OK (above), and scheduled
     posts. **Schedule…** on a Ready draft lets the owner pick the text,
     Facebook/Instagram, time and photo; the server (no model) creates the
