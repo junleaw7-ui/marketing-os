@@ -16,8 +16,10 @@ const LABEL = '[EXTERNAL: business records kept on this computer]';
 
 // The calendar receives draft rows, so it lives outside git and is recreated
 // from the committed seed whenever it's missing (delete it to reset it).
+// A business's own records folder (clients/<name>/records) brings its own
+// calendar and is never given the shared seed.
 const calendarPath = path.join(DATA_DIR, 'content-calendar.csv');
-if (!fs.existsSync(calendarPath)) {
+if (!fs.existsSync(calendarPath) && path.resolve(DATA_DIR) === path.resolve(__dirname, 'data')) {
   fs.copyFileSync(path.join(__dirname, 'content-calendar.seed.csv'), calendarPath);
 }
 
@@ -106,6 +108,7 @@ function callTool(name, args) {
     const table = args && args.table;
     if (!DRAFTABLE.has(table)) throw new Error('Draft rows can only be added to content-calendar.');
     const p = tablePath(table);
+    if (!p) throw new Error('This business has no content-calendar table.');
     const header = fs.readFileSync(p, 'utf8').split(/\r?\n/)[0].split(',');
     const row = { ...(args.row || {}), status: 'Draft - owner to review' };
     const line = header.map((h) => csvCell(row[h])).join(',');

@@ -20,6 +20,24 @@ function createConnectors(root) {
   const projectRoot = root.replace(/\\/g, '/');
   const commandCache = {};
 
+  // Business records (app id sample-data): a business may keep its own tables
+  // in clients/<name>/records/ (CSV tables, plus ads.json for the Ad results
+  // page). Without that folder it uses the shared tables in
+  // connectors/sample-data/data/. One business never reads another's folder.
+  function recordsDir(clientName) {
+    if (clientName && /^[a-z0-9-]+$/.test(clientName)) {
+      const own = path.join(root, 'clients', clientName, 'records');
+      if (fs.existsSync(own)) return own;
+    }
+    return path.join(root, 'connectors', 'sample-data', 'data');
+  }
+  // The MCP server entry for one app and business: Business records is
+  // pointed at that business's own tables.
+  function mcpFor(id, entry, clientName) {
+    if (id !== 'sample-data' || !entry.mcp) return entry.mcp;
+    return { ...entry.mcp, env: { ...(entry.mcp.env || {}), SAMPLE_DATA_DIR: recordsDir(clientName).replace(/\\/g, '/') } };
+  }
+
   function catalog() {
     const raw = JSON.parse(fs.readFileSync(catalogPath, 'utf8'));
     delete raw._comment;
@@ -138,9 +156,10 @@ function createConnectors(root) {
       // (mcp__<name>__tool); serverName lets an app show a plainer one.
       const sid = entry.serverName || id;
       const proposeServer = entry.proposeMcp ? `${sid}-approvals` : sid;
+      const mcp = mcpFor(id, entry, clientName);
       mcpServers[sid] = propose.length && !entry.proposeMcp
-        ? { ...entry.mcp, env: { ...(entry.mcp.env || {}), ...actionEnv } }
-        : entry.mcp;
+        ? { ...mcp, env: { ...(mcp.env || {}), ...actionEnv } }
+        : mcp;
       if (entry.proposeMcp && canPropose) {
         mcpServers[proposeServer] = { ...entry.proposeMcp, env: { ...(entry.proposeMcp.env || {}), ...actionEnv } };
       }
@@ -216,7 +235,7 @@ function createConnectors(root) {
       ids: [appId],
       names: { [appId]: entry.name },
       args: [
-        '--mcp-config', JSON.stringify({ mcpServers: { [appId]: entry.mcp } }),
+        '--mcp-config', JSON.stringify({ mcpServers: { [appId]: mcpFor(appId, entry, clientName) } }),
         '--strict-mcp-config',
         '--allowedTools', ...tools.map((t) => `mcp__${appId}__${t}`),
         ...(disallowed.length ? ['--disallowedTools', ...disallowed] : []),
@@ -285,7 +304,7 @@ function createConnectors(root) {
     return liveTools.filter((t) => prefix.test(t)).map((t) => t.replace(prefix, '')).filter((t) => !known.has(t));
   }
 
-  return { list, setLinked, forRun, forTools, parseStream, unclassified };
+  return { list, setLinked, forRun, forTools, parseStream, unclassified, recordsDir };
 }
 
 module.exports = { createConnectors };

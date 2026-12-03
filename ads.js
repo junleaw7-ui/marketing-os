@@ -458,6 +458,16 @@ function assess(c, { goals = {}, prevGoals = null, ctr = null, days = 0, best = 
 }
 
 function createAds({ root, clientsDir, settings, connectors, adsFetch, sample }) {
+  // A business with its own records folder may keep its own ad results
+  // there (records/ads.json); otherwise the shared sample ad account is used.
+  function sampleFor(business) {
+    const dir = connectors.recordsDir ? connectors.recordsDir(business) : '';
+    const own = dir && path.join(dir, 'ads.json');
+    if (own && business && fs.existsSync(own)) {
+      try { return JSON.parse(fs.readFileSync(own, 'utf8')); } catch (err) { /* fall back to the shared sample */ }
+    }
+    return sample;
+  }
   const fileFor = (business) => (business ? path.join(clientsDir, business, 'ads-settings.json') : path.join(root, 'memory', 'ads-settings.json'));
   const liveBusiness = () => ((settings.ads && typeof settings.ads.liveBusiness === 'string') ? settings.ads.liveBusiness : '');
 
@@ -528,8 +538,8 @@ function createAds({ root, clientsDir, settings, connectors, adsFetch, sample })
   // Rows per campaign for a range. Real ad account: one Meta request with the
   // exact range, cached for 10 minutes. Sample: spread over the range.
   const cache = new Map();
-  async function rows(source, range) {
-    if (source === 'sample') return sampleRows(sample, range.since, range.until);
+  async function rows(source, range, business) {
+    if (source === 'sample') return sampleRows(sampleFor(business), range.since, range.until);
     const key = `${range.since}|${range.until}`;
     const hit = cache.get(key);
     if (hit && Date.now() - hit.at < 10 * 60 * 1000) return hit.data;
@@ -553,10 +563,10 @@ function createAds({ root, clientsDir, settings, connectors, adsFetch, sample })
     const adAccountId = source === 'meta' ? String(process.env.META_AD_ACCOUNT_ID || '').replace(/^act_/, '') : '';
     const base = { source, periods: PERIODS, range, compare: cmp, month: range.label, settings: s, rules: RULES, goalDefs: GOALS, adAccountId };
     if (source === 'none') return base;
-    const list = (await rows(source, range)).map(normaliseCampaign);
+    const list = (await rows(source, range, business)).map(normaliseCampaign);
     let prev = null;
     if (cmp) {
-      try { prev = (await rows(source, cmp)).map(normaliseCampaign); } catch (err) { prev = null; }
+      try { prev = (await rows(source, cmp, business)).map(normaliseCampaign); } catch (err) { prev = null; }
     }
     const goals = byGoal(list);
     const totals = summarise(list, s.sales, range);
@@ -585,7 +595,7 @@ function createAds({ root, clientsDir, settings, connectors, adsFetch, sample })
   async function suggest(business, goal, wanted) {
     const source = sourceFor(business);
     if (source === 'none') return { error: 'Connect an ad account (or the sample data) first.' };
-    const all = [...(await rows(source, resolveRange({ period: 'this_month' }))), ...(await rows(source, resolveRange({ period: 'last_month' })))].map(normaliseCampaign);
+    const all = [...(await rows(source, resolveRange({ period: 'this_month' }), business)), ...(await rows(source, resolveRange({ period: 'last_month' }), business))].map(normaliseCampaign);
     return suggestBudget(byGoal(all), goal, wanted);
   }
 

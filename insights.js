@@ -91,7 +91,7 @@ function createInsights({ root, outputDir, filenameRe, parseOutputFile, decodeCa
       if (!linked(business, 'sample-data')) return { error: 'Business records is not switched on for this business.' };
       const name = (parts[0] || '').toLowerCase().replace(/\.csv$/, '');
       if (!/^[a-z0-9-]+$/.test(name)) return { error: `There is no table called "${parts[0]}".` };
-      const file = path.join(root, 'connectors', 'sample-data', 'data', `${name}.csv`);
+      const file = path.join(connectors.recordsDir(business), `${name}.csv`);
       if (!fs.existsSync(file)) return { error: `There is no table called "${parts[0]}".` };
       const { parseCsv } = require('./files');
       return { rows: parseCsv(fs.readFileSync(file, 'utf8')), label: `Business records › ${name}`, demo: true };
