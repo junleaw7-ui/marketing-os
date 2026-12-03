@@ -88,6 +88,48 @@ function resolveClientContext(clientName) {
   return { claudeMdPath, brandMdPath, memoryPath };
 }
 
+/* ---------- Business type ---------- */
+// Set at set up: a shop or service selling to the public, or a company
+// selling to other businesses (optionally listed on Bursa Malaysia). It picks
+// the Home starts and platforms, tells skills who the readers are, and for
+// a company asks for a sign-off tick before anything goes out.
+// clients/<name>/business.json; memory/business.json for Pixel & Co.
+const BUSINESS_TYPES = ['shop', 'company'];
+function businessTypePath(business) {
+  return business ? path.join(CLIENTS_DIR, business, 'business.json') : path.join(ROOT, 'memory', 'business.json');
+}
+function readBusinessType(business) {
+  try {
+    const j = JSON.parse(fs.readFileSync(businessTypePath(business), 'utf8'));
+    const type = BUSINESS_TYPES.includes(j.type) ? j.type : 'shop';
+    return { type, listed: type === 'company' && j.listed === true };
+  } catch (err) {
+    return { type: 'shop', listed: false };
+  }
+}
+function writeBusinessType(business, input) {
+  const type = BUSINESS_TYPES.includes(input && input.type) ? input.type : 'shop';
+  const value = { type, listed: type === 'company' && Boolean(input && input.listed === true) };
+  fs.writeFileSync(businessTypePath(business), `${JSON.stringify(value, null, 2)}\n`);
+  return value;
+}
+function businessTypeLine(t) {
+  if (t.type !== 'company') return 'A shop or service selling to the public.';
+  return [
+    `A company selling to other businesses${t.listed ? ', listed on Bursa Malaysia' : ''}.`,
+    `Readers are buyers, suppliers, partners${t.listed ? ', investors' : ''} and media: write plainly and factually, with no consumer-style hype.`,
+    t.listed ? 'Never draft anything price-sensitive (results, deals, forecasts) unless the brief says it has already been announced to Bursa Malaysia.' : '',
+  ].filter(Boolean).join(' ');
+}
+// The tick a company needs before anything goes out ('' for a shop).
+function signOffText(business) {
+  const t = readBusinessType(business);
+  if (t.type !== 'company') return '';
+  return t.listed
+    ? 'Signed off by the person who approves public statements, and nothing price-sensitive goes out before it is announced to Bursa Malaysia.'
+    : 'Signed off by the person who approves public statements.';
+}
+
 function oneLine(text, max) {
   return String(text || '').replace(/\s+/g, ' ').trim().slice(0, max);
 }
@@ -537,6 +579,8 @@ function runSkill({ skillName, brief, clientName, referenceFile, taskId, referen
     `--- ACTIVE TODOS ---`,
     activeTodos,
     LIBRARY.promptBlock(isClientRun ? clientName : ''),
+    `--- BUSINESS TYPE ---`,
+    businessTypeLine(readBusinessType(isClientRun ? clientName : '')),
     ...(connectorRun ? [connectorRun.promptBlock] : []),
     `--- SKILL DEFINITION ---`,
     skillMd,
@@ -707,7 +751,22 @@ function brandCheck(action) {
 
 function actionView(a) {
   const { payload, payloadHash, ...rest } = a;
-  return { ...rest, warnings: a.status === 'pending' ? brandCheck(a) : [] };
+  return {
+    ...rest,
+    connectorName: connectorName(a.connector),
+    warnings: a.status === 'pending' ? brandCheck(a) : [],
+    signOff: a.status === 'pending' ? signOffText(a.business || '') : '',
+  };
+}
+
+// The app's name as the owner knows it ("Business records"), not its id.
+function connectorName(id) {
+  try {
+    const entry = JSON.parse(fs.readFileSync(path.join(ROOT, 'connectors.json'), 'utf8'))[id];
+    return (entry && entry.name) || id;
+  } catch (err) {
+    return id;
+  }
 }
 
 // Asks pendpost what happened to scheduled posts. Never fails a page.
@@ -818,20 +877,22 @@ app.post('/actions/:id/reschedule', async (req, res) => {
 
 app.post('/actions/:id/decide', async (req, res) => {
   if (!fromDashboard(req)) return res.status(403).json({ error: 'Only the dashboard can approve or reject.' });
-  const { decision, confirm, acknowledgeWarnings } = req.body || {};
+  const { decision, confirm, acknowledgeWarnings, signedOff } = req.body || {};
   if (confirm !== true) return res.status(400).json({ error: 'Confirm the decision first.' });
   const item = ACTIONS.read(req.params.id);
   if (!item) return res.status(404).json({ error: 'Action not found.' });
   if (decision === 'approve') {
     if (actionsPaused()) return res.status(423).json({ error: 'Sending is paused. Resume it on the Outbox page first.' });
     if (brandCheck(item).length && acknowledgeWarnings !== true) return res.status(409).json({ error: 'Read the brand check warnings and confirm again.' });
+    if (signOffText(item.business || '') && signedOff !== true) return res.status(409).json({ error: 'Tick the sign-off box first.' });
   }
   let executor = null;
   if (decision === 'approve') {
     executor = executorFor(item.connector);
     if (!executor || !executor.actions.includes(item.action)) return res.status(400).json({ error: `No executor for ${item.connector} / ${item.action}.` });
   }
-  const out = await ACTIONS.decide(req.params.id, decision, (a) => executor.run(a), APPROVER);
+  const by = decision === 'approve' && signedOff === true && signOffText(item.business || '') ? `${APPROVER}, signed off` : APPROVER;
+  const out = await ACTIONS.decide(req.params.id, decision, (a) => executor.run(a), by);
   if (out.error) return res.status(out.status || 400).json({ error: out.error });
   // A rejected pendpost post is deleted from pendpost too, so no draft is left behind.
   if (decision === 'reject' && item.connector === 'pendpost') await SCHEDULER.discard(item).catch(() => {});
@@ -898,6 +959,7 @@ const ONBOARD_FIELDS = {
   likedExample: { label: 'A post they liked (and why)', required: false, max: 1200 },
   dislikedExample: { label: 'A post they disliked (and why)', required: false, max: 1200 },
   noGo: { label: 'Things they never want said', required: false, max: 600 },
+  kind: { label: 'Kind of business', required: false, max: 120 },
 };
 
 function cleanOnboardAnswers(raw) {
@@ -1045,6 +1107,22 @@ app.put('/profile', (req, res) => {
   res.json({ ok: true });
 });
 
+app.get('/business-type', (req, res) => {
+  const business = typeof req.query.client === 'string' ? req.query.client : '';
+  if (!isKnownBusiness(business)) return res.status(400).json({ error: 'Unknown business.' });
+  res.json(readBusinessType(business));
+});
+
+app.put('/business-type', (req, res) => {
+  const { clientName, type, listed } = req.body || {};
+  const business = typeof clientName === 'string' ? clientName : '';
+  if (!isKnownBusiness(business)) return res.status(400).json({ error: 'Unknown business.' });
+  if (!BUSINESS_TYPES.includes(type)) return res.status(400).json({ error: 'Pick shop or company.' });
+  const saved = writeBusinessType(business, { type, listed });
+  logLine('invocations.log', `${new Date().toISOString()} business-type ${business || 'root'} ${saved.type}${saved.listed ? ' listed' : ''}`);
+  res.json(saved);
+});
+
 /* ---------- Business library ---------- */
 // Facts, products, contacts and standard answers the owner checked once
 // (library.js). Every skill run for the business reads them.
@@ -1154,6 +1232,7 @@ app.post('/clients', (req, res) => {
   fs.mkdirSync(clientDir, { recursive: true });
   fs.writeFileSync(path.join(clientDir, 'CLAUDE.md'), buildClientClaudeMd(answers));
   fs.writeFileSync(path.join(clientDir, 'BRAND.md'), brandMd + '\n');
+  writeBusinessType(clientName, req.body.businessType);
   const timestamp = new Date().toISOString().slice(0, 16).replace('T', ' ');
   fs.writeFileSync(
     path.join(clientDir, 'MEMORY.md'),

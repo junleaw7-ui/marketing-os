@@ -84,7 +84,12 @@ creates `clients/<business-name>/` with that `BRAND.md`, a templated
 dashboard's business menu, that business's own `CLAUDE.md`, `BRAND.md`,
 and `MEMORY.md` are used instead of the root-level ones — businesses do
 not share memory, brand voice, or TODOs with each other or with Pixel &
-Co.'s own marketing. Each business also has a Business library (`library.js`; `library.json`
+Co.'s own marketing. Each business has a kind (`business.json`): a shop or service selling to
+the public, or a company selling to other businesses, optionally listed on
+Bursa Malaysia. For a company, approving anything in the Outbox needs a
+sign-off tick, and drafts never carry price-sensitive news the brief does
+not say was announced to Bursa Malaysia.
+Each business also has a Business library (`library.js`; `library.json`
 in its folder, `memory/library.json` for Pixel & Co.): facts, products,
 contacts and standard answers the owner checked. Drafts may use them as
 written; anything a draft needs that is in neither the brief, `BRAND.md`

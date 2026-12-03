@@ -29,13 +29,15 @@ confirm it.**
 ## 1. First time: set up your business (about 5 minutes)
 
 1. The **Welcome** screen opens. Click **Set up my business**.
-   (Already set up? Click **Sunrise Cafe**, **Bloom Retail** or **Pixel &
-   Co.** under **Or open a business**.)
+   (Already set up? Click your business under **Or open a business**.)
 2. Fill in the form. Only starred fields are needed:
-   - **1. The basics**: **Business name**, **Town / area**, **Industry**,
-     **What do you sell?**
+   - **1. The basics**: **What kind of business is it?** (**A shop or
+     service** selling to the public, or **A company selling to other
+     businesses**, with **Listed on Bursa Malaysia** if it is),
+     **Business name**, **Town / area**, **Industry**, **What do you sell?**
    - **2. Customers & channels**: **Who are your customers?**, tick the
-     **Platforms you use**.
+     **Platforms you use** (a company sees LinkedIn, email newsletter and
+     company website first).
    - **3. Voice & language**: **Three words for your vibe**, **Language**,
      **Words or phrases to avoid**.
    - **4. Examples & no-go** (optional, but helps most): a post you liked and
@@ -44,6 +46,16 @@ confirm it.**
 4. Read **Does this sound like you?**. If something is wrong, click
    **Change the wording** and type straight into the text.
 5. Click **Sounds like me: create my business**. You land on **Home**.
+
+The kind of business sets what Home offers. A shop sees **Promote an offer
+or product**, **Share some news**, **Make a short video** and **Plan my
+week**. A company sees **Share company news**, **Publish a report**,
+**Supplier or partner information** and **Plan my week**, and before
+anything goes out someone ticks the sign-off box in the Outbox or in
+**Schedule…** ("Signed off by the person who approves public statements";
+a listed company also confirms nothing price-sensitive goes out before it
+is announced to Bursa Malaysia). Change it on **Business → Brand profile →
+Kind of business**.
 
 Change your brand profile any time: **Business → Brand profile**, type your
 change or paste an example, click **Suggest changes**, then **Use this

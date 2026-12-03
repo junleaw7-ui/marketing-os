@@ -26,6 +26,12 @@ Using it: `USER_GUIDE.md` (day-to-day) and `docs/OWNER_WALKTHROUGH.md`
   `clients/<business>/` is created. A business menu in the nav switches
   which profile skills and Drafts use, and businesses never share
   memory or brand voice
+- **Kind of business** (`business.json` per business): shop or company,
+  and listed on Bursa Malaysia or not. Skills get one line on who the
+  readers are; a listed company's drafts never carry price-sensitive news
+  the brief doesn't say was announced. For a company, the Outbox and
+  Schedule… ask for a sign-off tick, and the server refuses approval
+  without it.
 - **My business → Business library** (`library.js`): facts we can say
   (with their source), products and prices, how to reach us, and standard
   answers, checked once by the owner. Every skill run for the business
@@ -103,9 +109,12 @@ Using it: `USER_GUIDE.md` (day-to-day) and `docs/OWNER_WALKTHROUGH.md`
   English, Bahasa Melayu and 中文 (`public/i18n.js`, a fixed phrase list;
   drafts, profiles and briefs are never translated):
   - **Welcome**: shown until a business is picked in that browser. Set up
-    my business, or open a demo (Sunrise Cafe, Bloom Retail, Pixel & Co.).
-  - **Home**: "What do you want to post?" Four starts (offer, news, short
-    video, plan my week), each asking a few labelled questions that build
+    my business, or open an existing one.
+  - **Home**: "What do you want to post?" Four starts that follow the kind
+    of business set at set up: a shop gets offer, news, short video, plan
+    my week; a company selling to other businesses gets company news,
+    report, supplier/partner information, plan my week (LinkedIn, email
+    newsletter, Facebook, company website). Each asks a few labelled questions that build
     the brief. The post is added to this week's Posts and its skill opens
     and runs, with plain-words progress, a timeout message and Try again.
     Then counts of posts in progress, drafts not ready and Outbox items,

@@ -2642,3 +2642,17 @@ body.no-business .hamburger { display: none; }
 .need-row { padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
 .need-row .brief-label { margin-bottom: 0; color: var(--text-primary); font-weight: 600; }
 .need-save { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 0.8rem; color: var(--text-secondary); }
+
+/* Kind of business (set up and Brand profile) */
+.onboard-kind { border: 0; padding: 0; margin: 0 0 16px; display: grid; gap: 8px; }
+.onboard-kind legend { padding: 0; margin-bottom: 8px; }
+.kind-option {
+  display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; cursor: pointer;
+  border: 1px solid var(--border); border-radius: 12px; background: var(--surface);
+}
+.kind-option:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+.kind-option input { margin-top: 3px; }
+.kind-option span { display: grid; gap: 2px; }
+.kind-option small { color: var(--text-secondary); font-size: 0.8rem; }
+#pf-kind-save { margin-top: 4px; }
+.signoff-ack { padding: 8px 10px; border-radius: 10px; background: var(--accent-soft); }

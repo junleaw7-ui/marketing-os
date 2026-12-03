@@ -723,12 +723,14 @@ const DASHBOARD_DEFS = [
 
 async function renderHome(view) {
   view.innerHTML = `<div class="empty-state">Loading dashboard...</div>`;
-  const [skills, history] = await Promise.all([
+  const [skills, history, , bizType] = await Promise.all([
     loadSkills().catch(() => []),
     loadHistory().catch(() => []),
     // The heading uses the business's own name, not its folder name.
     state.clients ? null : loadClients().catch(() => []),
+    loadBusinessType(),
   ]);
+  const company = bizType.type === 'company';
   const skillMap = Object.fromEntries(skills.map((s) => [s.skillName, s]));
 
   const business = clientLabel(state.activeClient);
@@ -753,10 +755,10 @@ async function renderHome(view) {
       </div>
     </div>
     <section class="post-start" aria-labelledby="post-start-title">
-      <h2 id="post-start-title" class="post-start-title">What do you want to post?</h2>
-      <p class="post-start-intro">Pick one and answer a few questions. The assistant writes a draft in your voice. Nothing is posted until you say yes.</p>
+      <h2 id="post-start-title" class="post-start-title">${company ? 'What do you want to publish?' : 'What do you want to post?'}</h2>
+      <p class="post-start-intro">Pick one and answer a few questions. The assistant writes a draft in your voice. ${company ? 'Nothing goes out until it is signed off.' : 'Nothing is posted until you say yes.'}</p>
       <div class="post-start-grid" role="list">
-        ${POST_STARTS.map((s) => `
+        ${postStartsFor(bizType.type).map((s) => `
           <button type="button" class="post-start-card" role="listitem" data-start="${escapeHtml(s.id)}" aria-expanded="false" aria-controls="post-start-form">
             <span class="post-start-icon">${icon(s.icon, 20)}</span>
             <span class="post-start-name">${escapeHtml(s.title)}</span>
@@ -890,22 +892,89 @@ const POST_STARTS = [
   },
   {
     id: 'plan', icon: 'layers', title: 'Plan my week', hint: 'A short list of posts that fits the time you have.',
-    link: '#/posts?plan=1',
+    link: '#/posts?plan=1', for: ['shop', 'company'],
   },
 ];
+
+// A company selling to other businesses (set at set up) gets its own starts.
+const PLATFORMS_COMPANY = ['LinkedIn', 'Email newsletter', 'Facebook', 'Company website'];
+const AUDIENCES_COMPANY = ['Customers and buyers', 'Suppliers and partners', 'Investors and shareholders', 'Everyone'];
+const companySkill = (v) => ({ 'Email newsletter': 'newsletter-and-broadcast', 'Company website': 'landing-page-copy' }[v.platform] || 'caption-writing');
+const companyPiece = (v) => ({
+  'Email newsletter': 'An email newsletter', 'Company website': 'A page for the company website',
+}[v.platform] || `${aOrAn(v.platform)} ${v.platform} post`);
+POST_STARTS.splice(0, 0,
+  {
+    id: 'company-news', icon: 'message', title: 'Share company news', hint: 'A new contract, a new site, an appointment, an event.', for: ['company'],
+    platforms: PLATFORMS_COMPANY,
+    fields: [
+      { id: 'what', label: 'What is the news?', required: true, placeholder: 'e.g. Our new biomass plant in Sabah starts running in January' },
+      { id: 'audience', label: 'Who is it mainly for?', options: AUDIENCES_COMPANY, selected: 3 },
+      { id: 'when', label: 'When does it start or happen?', placeholder: 'e.g. from 5 January 2027' },
+      { id: 'extra', label: 'Anything else readers should know?', multiline: true, placeholder: 'e.g. who to contact for supply enquiries' },
+    ],
+    skill: companySkill,
+    brief: (v) => [
+      `${companyPiece(v)} sharing company news, mainly for ${String(v.audience || 'everyone').toLowerCase()}: ${v.what}.`,
+      v.when && `When: ${v.when}.`,
+      v.extra && `Also: ${v.extra}`,
+    ],
+  },
+  {
+    id: 'report', icon: 'chart', title: 'Publish a report', hint: 'An annual, sustainability or quarterly report is out.', for: ['company'],
+    platforms: PLATFORMS_COMPANY,
+    fields: [
+      { id: 'what', label: 'Which report?', required: true, placeholder: 'e.g. Sustainability Report 2025' },
+      { id: 'link', label: 'Where can people read it?', placeholder: 'https://' },
+      { id: 'points', label: 'Two or three points to mention, copied from the report', multiline: true, placeholder: 'Only what the report itself says' },
+      { id: 'audience', label: 'Who is it mainly for?', options: AUDIENCES_COMPANY, selected: 2 },
+    ],
+    skill: companySkill,
+    brief: (v) => [
+      `${companyPiece(v)} announcing that our ${v.what} is out, mainly for ${String(v.audience || 'everyone').toLowerCase()}.`,
+      v.link && `Where to read it: ${v.link}.`,
+      v.points ? `Mention only these points from the report, word for word where they are figures: ${v.points}` : 'Do not quote any figures from the report.',
+    ],
+  },
+  {
+    id: 'partners', icon: 'users', title: 'Supplier or partner information', hint: 'How to become a supplier, what you ask of partners.', for: ['company'],
+    platforms: PLATFORMS_COMPANY,
+    fields: [
+      { id: 'what', label: 'What should suppliers or partners know?', required: true, placeholder: 'e.g. how to register as a fresh fruit bunch supplier' },
+      { id: 'needs', label: 'What do you ask from them?', multiline: true, placeholder: 'e.g. MSPO certificate, plot location for traceability' },
+      { id: 'contact', label: 'Who should they contact?', placeholder: 'Leave blank to use your business library' },
+    ],
+    skill: companySkill,
+    brief: (v) => [
+      `${companyPiece(v)} for suppliers and partners: ${v.what}.`,
+      v.needs && `What we ask from them: ${v.needs}.`,
+      v.contact && `Contact: ${v.contact}.`,
+    ],
+  },
+);
+POST_STARTS.forEach((s) => { if (!s.for) s.for = ['shop']; });
+
+// The starts shown on Home for this business type ('shop' or 'company').
+function postStartsFor(type) {
+  return POST_STARTS.filter((s) => s.for.includes(type === 'company' ? 'company' : 'shop'));
+}
+
+async function loadBusinessType(client = state.activeClient) {
+  try { return await fetchJson(`/business-type?client=${encodeURIComponent(client)}`); } catch (err) { return { type: 'shop', listed: false }; }
+}
 
 function postStartFormHtml(s) {
   const field = (f) => {
     const id = `ps-${f.id}`;
     const label = `${escapeHtml(f.label)}${f.required ? ' <span class="onboard-required">*</span>' : ''}`;
-    if (f.options) return `<label class="brief-label" for="${id}">${label}<select id="${id}">${f.options.map((o, i) => `<option value="${escapeHtml(o)}"${i === 1 ? ' selected' : ''}>${escapeHtml(o)}</option>`).join('')}</select></label>`;
+    if (f.options) return `<label class="brief-label" for="${id}">${label}<select id="${id}">${f.options.map((o, i) => `<option value="${escapeHtml(o)}"${i === (f.selected ?? 1) ? ' selected' : ''}>${escapeHtml(o)}</option>`).join('')}</select></label>`;
     if (f.multiline) return `<label class="brief-label" for="${id}">${label}<textarea id="${id}" rows="2" placeholder="${escapeHtml(f.placeholder || '')}"></textarea></label>`;
     return `<label class="brief-label" for="${id}">${label}<input type="text" id="${id}" autocomplete="off" placeholder="${escapeHtml(f.placeholder || '')}"${f.required ? ' required' : ''}></label>`;
   };
   return `
     <form class="post-start-fields" id="post-start-fields" novalidate>
       <h3>${escapeHtml(s.title)}</h3>
-      <label class="brief-label" for="ps-platform">Where will you post it? <span class="onboard-required">*</span>
+      <label class="brief-label" for="ps-platform">${s.for && s.for[0] === 'company' ? 'Where will it go?' : 'Where will you post it?'} <span class="onboard-required">*</span>
         <select id="ps-platform">${s.platforms.map((p) => `<option value="${escapeHtml(p)}">${escapeHtml(p)}</option>`).join('')}</select>
       </label>
       ${s.fields.map(field).join('')}
@@ -913,7 +982,7 @@ function postStartFormHtml(s) {
         <button type="button" class="reference-toggle" id="ps-file-add">+ Add file</button>
         <input type="file" id="ps-file-input" multiple hidden accept=".jpg,.jpeg,.png,.webp,.gif,.pdf,.docx,.xlsx,.csv,.txt,.md,.mp4,.mov,.webm,.m4v">
         <ul class="file-chips" id="ps-file-list" aria-live="polite" hidden></ul>
-        <p class="file-hint">Optional: your menu or price list (PDF, Word, Excel), a product photo, a screenshot or a short video.</p>
+        <p class="file-hint">${s.for && s.for[0] === 'company' ? 'Optional: the report or press release (PDF, Word), a spreadsheet, a photo or a short video.' : 'Optional: your menu or price list (PDF, Word, Excel), a product photo, a screenshot or a short video.'}</p>
       </div>
       <p class="post-start-note">Only what you type here goes into the post. The assistant never makes up prices, dates or results.</p>
       <div class="post-start-actions">
@@ -2296,8 +2365,16 @@ async function renderSettingsPage(view) {
 
 /* ---------- Onboarding (SME owner adds their business) ---------- */
 
-const ONBOARD_CHANNELS = ['Instagram', 'Facebook', 'TikTok', 'WhatsApp', 'Shopee', 'Lazada', 'Xiaohongshu', 'LinkedIn', 'Google Business'];
-const ONBOARD_INDUSTRIES = ['Retail', 'F&B', 'Education', 'Wellness', 'Beauty', 'Services', 'Other'];
+// Platforms offered at set up, by kind of business (most used first).
+const ONBOARD_CHANNELS = {
+  shop: ['Instagram', 'Facebook', 'TikTok', 'WhatsApp', 'Online store', 'Shopee', 'Lazada', 'Xiaohongshu', 'Google Business', 'Email newsletter', 'LinkedIn'],
+  company: ['LinkedIn', 'Email newsletter', 'Company website', 'Facebook', 'Instagram', 'YouTube', 'WhatsApp'],
+};
+const ONBOARD_KINDS = [
+  { value: 'shop', label: 'A shop or service', hint: 'You sell to the public: customers walk in, order online or message you.' },
+  { value: 'company', label: 'A company selling to other businesses', hint: 'Your readers are buyers, suppliers, partners or investors.' },
+];
+const ONBOARD_INDUSTRIES = ['Retail', 'F&B', 'Education', 'Wellness', 'Beauty', 'Services', 'Manufacturing', 'Agriculture & plantations', 'Other'];
 const ONBOARD_LANGUAGES = ['English', 'BM', 'Mixed (English + BM)', 'Chinese', 'Mixed (English + Chinese)'];
 
 function onboardField(id, label, { required, placeholder, multiline } = {}) {
@@ -2344,6 +2421,14 @@ function renderOnboard(view) {
       <div class="onboard-section">
         <h2>1. The basics</h2>
         <p class="onboard-hint">What you'd tell a new customer.</p>
+        <fieldset class="onboard-kind" id="ob-kind">
+          <legend class="brief-label">What kind of business is it? <span class="onboard-required">*</span></legend>
+          ${ONBOARD_KINDS.map((k, i) => `
+            <label class="kind-option"><input type="radio" name="ob-kind" value="${k.value}"${i === 0 ? ' checked' : ''}>
+              <span><strong>${escapeHtml(k.label)}</strong><small>${escapeHtml(k.hint)}</small></span>
+            </label>`).join('')}
+          <label class="need-save" id="ob-listed-wrap" hidden><input type="checkbox" id="ob-listed"> Listed on Bursa Malaysia</label>
+        </fieldset>
         <div class="onboard-grid">
           ${onboardField('businessName', 'Business name', { required: true, placeholder: 'e.g. Kedai Kek Mak Ngah' })}
           ${onboardField('location', 'Town / area', { required: true, placeholder: 'e.g. Shah Alam' })}
@@ -2364,9 +2449,7 @@ function renderOnboard(view) {
         <p class="onboard-hint">Who buys from you, and where they find you.</p>
         ${onboardField('customers', 'Who are your customers?', { required: true, multiline: true, placeholder: 'e.g. Working mums and families ordering for Raya and birthdays' })}
         <div class="brief-label">Platforms you use <span class="onboard-required">*</span>
-          <div class="onboard-checks" id="ob-channels">
-            ${ONBOARD_CHANNELS.map((c) => `<label><input type="checkbox" value="${escapeHtml(c)}"> ${escapeHtml(c)}</label>`).join('')}
-          </div>
+          <div class="onboard-checks" id="ob-channels"></div>
         </div>
       </div>
 
@@ -2424,6 +2507,18 @@ function renderOnboard(view) {
     document.getElementById('ob-industry-other-wrap').hidden = industrySelect.value !== 'Other';
   });
 
+  // The platform list follows the kind of business; ticks already made stay.
+  const kindValue = () => (document.querySelector('input[name="ob-kind"]:checked') || {}).value || 'shop';
+  const paintChannels = () => {
+    const box = document.getElementById('ob-channels');
+    const ticked = new Set(Array.from(box.querySelectorAll('input:checked')).map((c) => c.value));
+    box.innerHTML = ONBOARD_CHANNELS[kindValue()].map((c) => `<label><input type="checkbox" value="${escapeHtml(c)}"${ticked.has(c) ? ' checked' : ''}> ${escapeHtml(c)}</label>`).join('');
+    document.getElementById('ob-listed-wrap').hidden = kindValue() !== 'company';
+  };
+  paintChannels();
+  document.querySelectorAll('input[name="ob-kind"]').forEach((r) => r.addEventListener('change', paintChannels));
+  const businessTypeAnswer = () => ({ type: kindValue(), listed: kindValue() === 'company' && document.getElementById('ob-listed').checked });
+
   function collectAnswers() {
     const val = (id) => document.getElementById(`ob-${id}`).value.trim();
     const industry = industrySelect.value === 'Other' ? (val('industry-other') || 'Other') : industrySelect.value;
@@ -2441,6 +2536,9 @@ function renderOnboard(view) {
       likedExample: val('likedExample'),
       dislikedExample: val('dislikedExample'),
       noGo: val('noGo'),
+      kind: kindValue() === 'company'
+        ? `A company selling to other businesses${businessTypeAnswer().listed ? ', listed on Bursa Malaysia' : ''}`
+        : 'A shop or service selling to the public',
     };
   }
 
@@ -2514,7 +2612,7 @@ function renderOnboard(view) {
       const res = await fetch('/clients', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ answers: collectAnswers(), brandMd }),
+        body: JSON.stringify({ answers: collectAnswers(), brandMd, businessType: businessTypeAnswer() }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Could not create your profile.');
@@ -2595,7 +2693,7 @@ async function renderApprovals(view) {
       <div class="approval-head">
         <div>
           <h3>${escapeHtml(a.summary || a.action)}</h3>
-          <div class="approval-meta">${a.source === 'owner' ? 'Prepared by you' : escapeHtml(toLabel(a.skill || 'skill'))} · ${escapeHtml(a.connector)} · prepared ${escapeHtml(when(a.createdAt))}${a.status === 'pending' ? ` · expires ${escapeHtml(when(a.expiresAt))}` : ''}</div>
+          <div class="approval-meta">${a.source === 'owner' ? 'Prepared by you' : escapeHtml(toLabel(a.skill || 'skill'))} · ${escapeHtml(a.connectorName || a.connector)} · prepared ${escapeHtml(when(a.createdAt))}${a.status === 'pending' ? ` · expires ${escapeHtml(when(a.expiresAt))}` : ''}</div>
         </div>
         <span class="approval-status s-${escapeHtml(a.status)}">${escapeHtml(ACTION_STATUS[a.status] || a.status)}</span>
       </div>
@@ -2616,7 +2714,8 @@ async function renderApprovals(view) {
         </div>
         <div class="approval-confirm" hidden>
           ${a.warnings && a.warnings.length ? `<label class="approval-ack"><input type="checkbox" class="ack-box"> I've read the brand check and still want to send this.</label>` : ''}
-          <p>${a.connector === 'pendpost' ? `pendpost will post this at its time${pp.mode === 'mock' ? ' (mock mode: simulated)' : ', for real'}. You can cancel it until then.` : `This will be sent for real through ${escapeHtml(a.connector)}. It can't be undone.`}</p>
+          ${a.signOff ? `<label class="approval-ack signoff-ack"><input type="checkbox" class="signoff-box"> ${escapeHtml(a.signOff)}</label>` : ''}
+          <p>${a.connector === 'pendpost' ? `pendpost will post this at its time${pp.mode === 'mock' ? ' (mock mode: simulated)' : ', for real'}. You can cancel it until then.` : `This will be sent for real through ${escapeHtml(a.connectorName || a.connector)}. It can't be undone.`}</p>
           <div class="approval-actions">
             <button type="button" class="confirm-btn">${a.connector === 'pendpost' ? 'Yes, schedule it' : 'Yes, send it now'}</button>
             <button type="button" class="cancel-btn">Cancel</button>
@@ -2676,9 +2775,10 @@ async function renderApprovals(view) {
     const confirmBox = el.querySelector('.approval-confirm');
     const decide = async (decision) => {
       const ack = el.querySelector('.ack-box');
+      const signOff = el.querySelector('.signoff-box');
       try {
         const out = await postDashboard(`/actions/${encodeURIComponent(id)}/decide`, {
-          decision, confirm: true, acknowledgeWarnings: Boolean(ack && ack.checked),
+          decision, confirm: true, acknowledgeWarnings: Boolean(ack && ack.checked), signedOff: Boolean(signOff && signOff.checked),
         });
         const a = out.action;
         showToast(a.status === 'done' ? 'Sent.' : a.status === 'scheduled' ? 'Scheduled. pendpost posts it at its time.' : a.status === 'rejected' ? 'Rejected. Nothing was sent.' : `Not sent: ${a.result || a.status}`, a.status === 'failed' ? 'error' : 'success');
@@ -2694,6 +2794,8 @@ async function renderApprovals(view) {
     if (confirmBtn) confirmBtn.addEventListener('click', () => {
       const ack = el.querySelector('.ack-box');
       if (ack && !ack.checked) { showToast('Tick the box to confirm you read the brand check.', 'error'); return; }
+      const signOff = el.querySelector('.signoff-box');
+      if (signOff && !signOff.checked) { showToast('Tick the sign-off box first.', 'error'); return; }
       confirmBtn.disabled = true;
       decide('approve');
     });
@@ -2833,7 +2935,7 @@ async function renderApps(view) {
 async function renderProfile(view) {
   view.innerHTML = `<div class="empty-state">Loading profile...</div>`;
   const client = state.activeClient;
-  const profile = await fetchJson(`/profile?client=${encodeURIComponent(client)}`);
+  const [profile, kind] = await Promise.all([fetchJson(`/profile?client=${encodeURIComponent(client)}`), loadBusinessType(client)]);
   let savedText = profile.brandMd.trim();
 
   view.innerHTML = `
@@ -2843,6 +2945,19 @@ async function renderProfile(view) {
       <p>How your business sounds, what to say and what never to say. Change the wording yourself, or show the assistant a post you liked or disliked and it suggests changes. Nothing changes until you click Save profile.</p>
     </div>
     <div class="onboard-form profile-form">
+      <div class="onboard-section">
+        <h2>Kind of business</h2>
+        <p class="onboard-hint">Sets the choices on Home and who drafts are written for. For a company, someone ticks a sign-off box before anything goes out.</p>
+        <fieldset class="onboard-kind" id="pf-kind">
+          <legend class="visually-hidden">Kind of business</legend>
+          ${ONBOARD_KINDS.map((k) => `
+            <label class="kind-option"><input type="radio" name="pf-kind" value="${k.value}"${kind.type === k.value ? ' checked' : ''}>
+              <span><strong>${escapeHtml(k.label)}</strong><small>${escapeHtml(k.hint)}</small></span>
+            </label>`).join('')}
+          <label class="need-save" id="pf-listed-wrap"${kind.type === 'company' ? '' : ' hidden'}><input type="checkbox" id="pf-listed"${kind.listed ? ' checked' : ''}> Listed on Bursa Malaysia</label>
+        </fieldset>
+        <button type="button" class="secondary-btn" id="pf-kind-save" disabled>Save kind of business</button>
+      </div>
       <div class="onboard-section onboard-review">
         <h2 id="pf-brand-title">How your business sounds</h2>
         <p class="onboard-hint">The assistant reads this before writing anything for you. Your previous version is kept as a backup each time you save.</p>
@@ -2889,6 +3004,34 @@ async function renderProfile(view) {
       </div>
     </div>
   `;
+
+  let savedKind = JSON.stringify(kind);
+  const kindNow = () => {
+    const type = view.querySelector('input[name="pf-kind"]:checked').value;
+    return { type, listed: type === 'company' && document.getElementById('pf-listed').checked };
+  };
+  const kindSave = document.getElementById('pf-kind-save');
+  document.getElementById('pf-kind').addEventListener('change', () => {
+    document.getElementById('pf-listed-wrap').hidden = kindNow().type !== 'company';
+    kindSave.disabled = JSON.stringify(kindNow()) === savedKind;
+  });
+  kindSave.addEventListener('click', async () => {
+    kindSave.disabled = true;
+    try {
+      const res = await fetch('/business-type', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ clientName: client, ...kindNow() }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Could not save.');
+      savedKind = JSON.stringify(data);
+      showToast('Saved. Home shows the choices for this kind of business.', 'success');
+    } catch (err) {
+      showToast(err.message || 'Something went wrong.', 'error');
+      kindSave.disabled = false;
+    }
+  });
 
   const editor = document.getElementById('pf-brand');
   const saveBtn = document.getElementById('pf-save');
@@ -4919,6 +5062,7 @@ async function openScheduleForm(draftFile, body, opts = {}) {
       <pre class="approval-preview">${escapeHtml(a.preview || '')}</pre>
       ${blockers.length ? `<p class="sched-note">Fix these first: go back and change the platforms or the photo, or finish the setup in pendpost.${blockers.some((b) => /instagram/i.test(b) && /public (image|media)/i.test(b)) ? ' <b>Instagram:</b> Instagram fetches the photo from a public web address, so pendpost needs a public media host, set once in pendpost\'s own Settings. Until then, untick Instagram and schedule to Facebook, or post to Instagram yourself.' : ''}</p>` : ''}
       ${!blockers.length && warnings.length ? "<label class=\"approval-ack\"><input type=\"checkbox\" id=\"sched-ack\"> I've read the brand check and still want to schedule this.</label>" : ''}
+      ${!blockers.length && a.signOff ? `<label class="approval-ack signoff-ack"><input type="checkbox" id="sched-signoff"> ${escapeHtml(a.signOff)}</label>` : ''}
       <div class="approval-actions">
         ${blockers.length ? '' : '<button type="button" class="confirm-btn" id="sched-go">Schedule it</button>'}
         <button type="button" class="secondary-btn" id="sched-back">Back to edit</button>
@@ -4933,10 +5077,12 @@ async function openScheduleForm(draftFile, body, opts = {}) {
     go.addEventListener('click', async () => {
       const ack = checkEl.querySelector('#sched-ack');
       if (ack && !ack.checked) { showToast('Tick the box to confirm you read the brand check.', 'error'); return; }
+      const signOff = checkEl.querySelector('#sched-signoff');
+      if (signOff && !signOff.checked) { showToast('Tick the sign-off box first.', 'error'); return; }
       go.disabled = true;
       try {
         const res = await postDashboard(`/actions/${encodeURIComponent(actionId)}/decide`, {
-          decision: 'approve', confirm: true, acknowledgeWarnings: Boolean(ack && ack.checked),
+          decision: 'approve', confirm: true, acknowledgeWarnings: Boolean(ack && ack.checked), signedOff: Boolean(signOff && signOff.checked),
         });
         actionId = '';
         if (res.action.status !== 'scheduled') throw new Error(res.action.result || 'pendpost did not schedule it.');
