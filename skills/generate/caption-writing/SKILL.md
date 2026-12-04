@@ -1,8 +1,8 @@
 ---
 name: caption-writing
-summary: Writes a ready-to-post caption for Instagram, Facebook, TikTok or LinkedIn, in English, BM or a mix.
-example: Instagram caption for our new kaya toast set, RM9.90, weekdays from 1 Dec. Friendly, a bit of BM is fine. Ask people to walk in.
-description: Writes a platform-native social caption for a Malaysian SME, in English, BM, or a natural mix, from a chosen hook or topic. Use for a standalone post caption, distinct from a full video script.
+summary: Writes a ready-to-post caption for any platform, in any language.
+example: Instagram caption for our new coconut jam toast set, RM9.90, weekdays from 1 Dec. Friendly tone. Ask people to walk in.
+description: Writes a platform-native social caption for a Malaysian SME, in any language or mix of languages, from a chosen hook or topic. Use for a standalone post caption, distinct from a full video script.
 tier: fully-autonomous
 stage: generate
 buildsOn: hook-writing
@@ -20,9 +20,9 @@ the dashboard, using that business's `BRAND.md`.
 
 ## Required inputs
 
-- Platform (Instagram / Facebook / TikTok / LinkedIn)
+- Platform (any; most often Instagram, Facebook, TikTok or LinkedIn)
 - Topic or chosen hook (what the post is about, in the owner's own words)
-- Optional: language (English / BM / mixed). If not given, follow the
+- Optional: language (any language or mix). If not given, follow the
   active `BRAND.md` style notes; if it says nothing, default to English.
 - Optional: call to action (e.g. WhatsApp us, walk in, link in bio, DM)
 - Optional: offer details, prices, dates, or opening hours. Use only what
@@ -49,12 +49,15 @@ If the platform or topic is missing, ask for it instead of guessing.
    | TikTok    | Under 40 words    | Short; the video carries the message              |
    | LinkedIn  | 80–200 words      | Professional but warm; one clear takeaway         |
 
-4. Language:
+4. Language (any language or mix the owner asks for; these are the common ones):
    - **English**: plain, short sentences.
    - **BM**: natural, everyday Malay, not textbook formal.
    - **Mixed**: switch the way Malaysians actually talk (e.g. "Jom
      singgah", "sedap gila", "lepak"), keeping the main point readable
      in English. Don't force slang that doesn't fit the brand voice.
+   - **Any other language or mix** (e.g. Chinese, Tamil, English +
+     Chinese): write as a native speaker from Malaysia would, plain and
+     natural, not a word-for-word translation.
 5. Festive or seasonal posts: greet sincerely and respectfully. Don't
    turn a religious or cultural greeting into a hard sell; if there is
    an offer, keep it separate from the greeting.
@@ -95,7 +98,7 @@ checked. This skill only reads; it never saves anything to an app.
 
 ```
 Platform: [platform]
-Language: [English / BM / Mixed]
+Language: [the language used, e.g. English / BM / Chinese / Mixed]
 Caption: [caption text]
 Hashtags: [if applicable]
 Alternative first line: [one other opening line the owner can swap in]

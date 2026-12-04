@@ -1,7 +1,7 @@
 ---
 name: script-writing
 summary: Writes a short video script you can film on your phone: what to show, what to say, and the on-screen text.
-example: 30-second Reel showing how we make our kaya toast. Hook: 'Our kaya takes 3 hours. Worth it.' Hands only with a voiceover.
+example: 30-second Reel showing how we make our coconut jam toast. Hook: 'Our coconut jam takes 3 hours. Worth it.' Hands only with a voiceover.
 description: Writes a short video script (TikTok, Reels, Shorts) for a Malaysian SME from a chosen hook, as timed beats an owner can film on a phone — what to show, what to say, and the on-screen text. Use after hook-writing, when a full script is needed.
 tier: fully-autonomous
 stage: generate

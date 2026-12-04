@@ -1,7 +1,7 @@
 ---
 name: brand-voice-and-taste
 summary: Writes down how your business should sound, so every other skill writes like you.
-example: Make our captions sound less formal and more like how I talk to regulars. Mix in some BM, keep emojis to one per post.
+example: Make our captions sound less formal and more like how I talk to regulars. Use everyday words, keep emojis to one per post.
 description: Drafts or refines a Malaysian SME's brand voice, tone, and creative taste as a BRAND.md, the foundation every other skill reads from. Use when setting up a new business or updating its voice, not for producing any single piece of content.
 tier: human-led
 stage: foundation

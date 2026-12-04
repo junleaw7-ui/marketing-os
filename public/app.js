@@ -850,7 +850,7 @@ const POST_STARTS = [
     id: 'offer', icon: 'target', title: 'Promote an offer or product', hint: 'A new set, a sale, a festive special.',
     platforms: PLATFORMS_POST,
     fields: [
-      { id: 'what', label: 'What are you promoting?', required: true, placeholder: 'e.g. Raya kek lapis set, 1.2 kg' },
+      { id: 'what', label: 'What are you promoting?', required: true, placeholder: 'e.g. Festive layer cake set, 1.2 kg' },
       { id: 'deal', label: 'Price or deal (only if you want it in the post)', placeholder: 'e.g. RM 89, or 10% off pre-orders' },
       { id: 'when', label: 'Dates', placeholder: 'e.g. pre-order until 20 March' },
       { id: 'extra', label: 'Anything else customers should know?', multiline: true, placeholder: 'e.g. order by WhatsApp, pick up in Shah Alam' },
@@ -879,10 +879,10 @@ const POST_STARTS = [
     ],
   },
   {
-    id: 'video', icon: 'video', title: 'Make a short video', hint: 'A Reel or TikTok you film on your phone.',
+    id: 'video', icon: 'video', title: 'Make a short video', hint: 'A short video you film on your phone.',
     platforms: PLATFORMS_VIDEO,
     fields: [
-      { id: 'what', label: 'What is the video about?', required: true, placeholder: 'e.g. how we make our kaya from scratch' },
+      { id: 'what', label: 'What is the video about?', required: true, placeholder: 'e.g. how we make our coconut jam from scratch' },
       { id: 'length', label: 'How long?', options: ['15 seconds', '30 seconds', '60 seconds'] },
       { id: 'extra', label: 'Anything you want said or shown?', multiline: true, placeholder: 'e.g. end on the finished jar, mention we open at 8 am' },
     ],
@@ -985,16 +985,16 @@ function postStartFormHtml(s) {
   return `
     <form class="post-start-fields" id="post-start-fields" novalidate>
       <h3>${escapeHtml(s.title)}</h3>
+      <div class="panel-files ps-files panel-files-top">
+        <button type="button" class="reference-toggle" id="ps-file-add">+ Add file</button>
+        <input type="file" id="ps-file-input" multiple hidden accept=".jpg,.jpeg,.png,.webp,.gif,.pdf,.docx,.xlsx,.csv,.txt,.md,.mp4,.mov,.webm,.m4v">
+        <ul class="file-chips" id="ps-file-list" aria-live="polite" hidden></ul>
+        <p class="file-hint">${s.for && s.for[0] === 'company' ? 'Optional: show it with the report or press release (PDF, Word), a spreadsheet, a photo or a short video.' : 'Optional: show it with a product photo, a short video, a screenshot, or your menu or price list (PDF, Word, Excel).'}</p>
+      </div>
       <label class="brief-label" for="ps-platform">${s.for && s.for[0] === 'company' ? 'Where will it go?' : 'Where will you post it?'} <span class="onboard-required">*</span>
         <select id="ps-platform">${s.platforms.map((p) => `<option value="${escapeHtml(p)}">${escapeHtml(p)}</option>`).join('')}</select>
       </label>
       ${s.fields.map(field).join('')}
-      <div class="panel-files ps-files">
-        <button type="button" class="reference-toggle" id="ps-file-add">+ Add file</button>
-        <input type="file" id="ps-file-input" multiple hidden accept=".jpg,.jpeg,.png,.webp,.gif,.pdf,.docx,.xlsx,.csv,.txt,.md,.mp4,.mov,.webm,.m4v">
-        <ul class="file-chips" id="ps-file-list" aria-live="polite" hidden></ul>
-        <p class="file-hint">${s.for && s.for[0] === 'company' ? 'Optional: the report or press release (PDF, Word), a spreadsheet, a photo or a short video.' : 'Optional: your menu or price list (PDF, Word, Excel), a product photo, a screenshot or a short video.'}</p>
-      </div>
       <p class="post-start-note">Only what you type here goes into the post. The assistant never makes up prices, dates or results.</p>
       <div class="post-start-actions">
         <button type="submit" class="run-btn" id="ps-go">Write my draft</button>
@@ -1317,7 +1317,7 @@ function renderCommandCenters(analytics, history, skillMap) {
 const GOALS = [
   { title: 'Promote an offer or product', hint: 'A new set, a sale, a festive special.', skills: ['caption-writing', 'hook-writing', 'newsletter-and-broadcast', 'ad-creative'] },
   { title: 'Tell customers some news', hint: 'New opening hours, a closure, a new item, an event.', skills: ['newsletter-and-broadcast', 'caption-writing', 'image-generation'] },
-  { title: 'Make a short video', hint: 'A Reel or TikTok you film on your phone.', skills: ['script-writing', 'video-production', 'clip-extraction'] },
+  { title: 'Make a short video', hint: 'A short video you film on your phone.', skills: ['script-writing', 'video-production', 'clip-extraction'] },
   { title: 'Plan what to post', hint: 'A month of posts that fits the time you have.', skills: ['content-strategy-and-bets', 'trend-monitoring'] },
   { title: 'See what is working', hint: 'Your numbers, your customers, a competitor.', skills: ['performance-mining', 'audience-analysis', 'competitor-analysis'] },
   { title: 'Plan a photo or design', hint: 'Post images, carousels, video covers.', skills: ['image-generation', 'carousel-production', 'thumbnail-and-cover-design'] },
@@ -2442,7 +2442,7 @@ function renderOnboard(view) {
           <label class="need-save" id="ob-listed-wrap" hidden><input type="checkbox" id="ob-listed"> Listed on Bursa Malaysia</label>
         </fieldset>
         <div class="onboard-grid">
-          ${onboardField('businessName', 'Business name', { required: true, placeholder: 'e.g. Kedai Kek Mak Ngah' })}
+          ${onboardField('businessName', 'Business name', { required: true, placeholder: 'e.g. Sweet Home Bakery' })}
           ${onboardField('location', 'Town / area', { required: true, placeholder: 'e.g. Shah Alam' })}
         </div>
         <label class="brief-label">Industry <span class="onboard-required">*</span>
@@ -2453,13 +2453,13 @@ function renderOnboard(view) {
         <label class="brief-label" id="ob-industry-other-wrap" hidden>Describe your industry
           <input type="text" id="ob-industry-other" autocomplete="off" placeholder="e.g. Tuition centre, car workshop">
         </label>
-        ${onboardField('offerings', 'What do you sell?', { required: true, multiline: true, placeholder: 'e.g. Homemade kek lapis and Raya cookies, order via WhatsApp' })}
+        ${onboardField('offerings', 'What do you sell?', { required: true, multiline: true, placeholder: 'e.g. Homemade layer cakes and festive cookies, order via WhatsApp' })}
       </div>
 
       <div class="onboard-section">
         <h2>2. Customers & channels</h2>
         <p class="onboard-hint">Who buys from you, and where they find you.</p>
-        ${onboardField('customers', 'Who are your customers?', { required: true, multiline: true, placeholder: 'e.g. Working mums and families ordering for Raya and birthdays' })}
+        ${onboardField('customers', 'Who are your customers?', { required: true, multiline: true, placeholder: 'e.g. Working parents and families ordering for festivals and birthdays' })}
         <div class="brief-label">Platforms you use <span class="onboard-required">*</span>
           <div class="onboard-checks" id="ob-channels"></div>
         </div>
@@ -2474,12 +2474,18 @@ function renderOnboard(view) {
             ${ONBOARD_LANGUAGES.map((l) => `<option value="${escapeHtml(l)}">${escapeHtml(l)}</option>`).join('')}
           </select>
         </label>
-        ${onboardField('avoidWords', 'Words or phrases to avoid (optional)', { placeholder: 'e.g. "cheapest", "viral", "atas"' })}
+        ${onboardField('avoidWords', 'Words or phrases to avoid (optional)', { placeholder: 'e.g. "cheapest", "viral", "guaranteed"' })}
       </div>
 
       <div class="onboard-section">
         <h2>4. Examples & no-go (optional)</h2>
-        <p class="onboard-hint">Real examples help most. Paste a post and say why you liked or disliked it.</p>
+        <p class="onboard-hint">Real examples help most. Paste a post or add a screenshot, and say why you liked or disliked it.</p>
+        <div class="panel-files panel-files-top">
+          <button type="button" class="reference-toggle" id="ob-file-add">+ Add file</button>
+          <input type="file" id="ob-file-input" multiple hidden accept=".jpg,.jpeg,.png,.webp,.gif,.pdf,.docx,.txt,.md,.mp4,.mov,.webm,.m4v">
+          <ul class="file-chips" id="ob-file-list" aria-live="polite" hidden></ul>
+          <p class="file-hint">Screenshots or photos of posts you liked or disliked. The assistant looks at them when it drafts your profile.</p>
+        </div>
         ${onboardField('likedExample', 'A post you liked, and why', { multiline: true })}
         ${onboardField('dislikedExample', 'A post you disliked, and why', { multiline: true })}
         ${onboardField('noGo', 'Things you never want said (one per line)', { multiline: true, placeholder: 'e.g. Never say we are the cheapest in town' })}
@@ -2531,6 +2537,45 @@ function renderOnboard(view) {
   document.querySelectorAll('input[name="ob-kind"]').forEach((r) => r.addEventListener('change', paintChannels));
   const businessTypeAnswer = () => ({ type: kindValue(), listed: kindValue() === 'company' && document.getElementById('ob-listed').checked });
 
+  // Step 4 files: screenshots of liked or disliked posts, sent with the draft.
+  const obFiles = [];
+  const obFileList = document.getElementById('ob-file-list');
+  const paintObFiles = () => {
+    obFileList.innerHTML = obFiles.map((f, i) => `
+      <li class="file-chip${f.uploading ? ' is-uploading' : ''}">
+        <span class="file-chip-name">${escapeHtml(f.name)}</span>
+        <span class="file-chip-meta">${f.uploading ? 'Adding…' : escapeHtml([f.label, f.note].filter(Boolean).join(' · '))}</span>
+        ${f.uploading ? '' : `<button type="button" class="file-chip-remove" data-i="${i}" aria-label="Remove ${escapeHtml(f.name)}">×</button>`}
+      </li>`).join('');
+    obFileList.hidden = !obFiles.length;
+    document.getElementById('ob-file-add').textContent = obFiles.length ? '+ Add another file' : '+ Add file';
+    obFileList.querySelectorAll('.file-chip-remove').forEach((b) => b.addEventListener('click', () => {
+      const [f] = obFiles.splice(Number(b.dataset.i), 1);
+      paintObFiles();
+      if (f && f.id) postDashboard(`/onboard/files/${encodeURIComponent(f.id)}/delete`, {}).catch(() => {});
+    }));
+  };
+  const obFileInput = document.getElementById('ob-file-input');
+  document.getElementById('ob-file-add').addEventListener('click', () => obFileInput.click());
+  obFileInput.addEventListener('change', async () => {
+    for (const file of Array.from(obFileInput.files || [])) {
+      if (obFiles.length >= PANEL_FILE_LIMIT) { showToast(`Up to ${PANEL_FILE_LIMIT} files.`, 'error'); break; }
+      const entry = { name: file.name, uploading: true };
+      obFiles.push(entry);
+      paintObFiles();
+      try {
+        // eslint-disable-next-line no-await-in-loop
+        const out = await postDashboard('/onboard/files/upload', { name: file.name, data: await readFileBase64(file) });
+        Object.assign(entry, out.file, { uploading: false });
+      } catch (err) {
+        obFiles.splice(obFiles.indexOf(entry), 1);
+        showToast(err.message || `${file.name} could not be added.`, 'error');
+      }
+      paintObFiles();
+    }
+    obFileInput.value = '';
+  });
+
   function collectAnswers() {
     const val = (id) => document.getElementById(`ob-${id}`).value.trim();
     const industry = industrySelect.value === 'Other' ? (val('industry-other') || 'Other') : industrySelect.value;
@@ -2566,6 +2611,10 @@ function renderOnboard(view) {
       showToast(`Please fill in: ${missing.map((k) => missingLabels[k]).join(', ')}.`, 'error');
       return;
     }
+    if (obFiles.some((f) => f.uploading)) {
+      showToast('Wait a moment: a file is still being added.', 'error');
+      return;
+    }
     const draftBtn = document.getElementById('ob-draft');
     const loading = document.getElementById('ob-loading');
     draftBtn.disabled = true;
@@ -2575,7 +2624,7 @@ function renderOnboard(view) {
       const res = await fetch('/onboard/draft', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ answers }),
+        body: JSON.stringify({ answers, files: obFiles.map((f) => f.id).filter(Boolean) }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Could not draft your brand profile.');
@@ -2761,7 +2810,7 @@ async function renderInbox(view, opts = {}) {
       <form id="inbox-form" class="onboard-section" novalidate>
         <p class="onboard-hint">Paste a message you got anywhere: a WhatsApp chat, a DM, an email, notes from a call.</p>
         <div class="onboard-grid">
-          <label class="brief-label">From <input type="text" id="ib-from" autocomplete="off" placeholder="e.g. Aina, or Kedai Rambut Cantik"></label>
+          <label class="brief-label">From <input type="text" id="ib-from" autocomplete="off" placeholder="e.g. Sarah, or Bright Hair Salon"></label>
           <label class="brief-label">Came in through
             <select id="ib-channel">${INBOX_CHANNELS.map((c) => `<option>${escapeHtml(c)}</option>`).join('')}</select>
           </label>
@@ -3206,7 +3255,7 @@ async function renderProfile(view) {
           <textarea class="brief-input" id="pf-disliked" rows="3"></textarea>
         </label>
         <label class="brief-label">What do you want to change?
-          <input type="text" id="pf-notes" autocomplete="off" placeholder="e.g. less formal, more BM, stop using emoji">
+          <input type="text" id="pf-notes" autocomplete="off" placeholder="e.g. less formal, shorter sentences, stop using emoji">
         </label>
         <div class="onboard-actions">
           <button type="button" class="run-btn" id="pf-refine">Suggest changes</button>
@@ -5709,9 +5758,9 @@ const VIDEO_SHAPES = {
 
 const STUDIO_PLACEHOLDERS = {
   clean: 'Optional, e.g. "slight reflection on the surface"',
-  lifestyle: 'Optional, e.g. "on a wooden kopitiam table with a cup of kopi beside it"',
-  festive: 'e.g. "Hari Raya open house table with ketupat, green and gold decorations"',
-  flatlay: 'Optional, e.g. "on light marble with pandan leaves and a few cookies"',
+  lifestyle: 'Optional, e.g. "on a wooden coffee shop table with a cup of coffee beside it"',
+  festive: 'e.g. "festive open house table with green and gold decorations"',
+  flatlay: 'Optional, e.g. "on light marble with a few green leaves and cookies"',
   banner: 'Optional, e.g. "soft pastel pink background"',
   custom: 'Describe the setting, e.g. "on a shelf in a bright, modern pharmacy"',
 };
@@ -5813,9 +5862,15 @@ async function renderStudio(view) {
         <h2><span class="studio-step">2</span> New photo</h2>
         <div class="studio-chips" role="radiogroup" aria-label="Kind of photo">${radio('st-preset', Object.entries(st.presets).map(([id, p]) => [id, p.label]))}</div>
         <p class="studio-hint" id="st-preset-hint"></p>
-        <label class="brief-label" for="st-scene">Setting <span id="st-scene-need"></span>
-          <textarea class="brief-input" id="st-scene" rows="2" maxlength="400"></textarea>
+        <label class="brief-label" for="st-idea">Your idea, in a few words
+          <textarea class="brief-input" id="st-idea" rows="2" maxlength="500" placeholder='e.g. "on a cafe table by a sunny window, cosy morning feel"'></textarea>
         </label>
+        <div class="studio-row"><button type="button" class="secondary-btn" id="st-idea-go">Write the prompt</button></div>
+        <div class="loading-state" id="st-idea-loading" hidden>Writing the prompt${DOTS}</div>
+        <label class="brief-label" for="st-scene">Prompt <span id="st-scene-need"></span>
+          <textarea class="brief-input" id="st-scene" rows="3" maxlength="400"></textarea>
+        </label>
+        <p class="studio-hint">Written from your idea. Change anything you like before you make the photo. Your real product is kept as it is.</p>
         <div class="studio-row">
           <label class="brief-label">Size
             <select id="st-aspect">${Object.entries(st.aspects).map(([v, l]) => `<option value="${escapeHtml(v)}">${escapeHtml(l)}</option>`).join('')}</select>
@@ -5842,9 +5897,15 @@ async function renderStudio(view) {
         ${vModel.alwaysSound ? '<p class="studio-hint"><b>Sound: on.</b> Every video comes with soft background sound made by the model (no talking or music with words), included in the price.</p>' : vModel.sound ? '<label class="media-confirm studio-sound"><input type="checkbox" id="st-vsound"> With sound (made by the model, included in the price)</label>' : ''}
         <p class="studio-hint">Video model: <b>${escapeHtml(vModel.label || '')}</b>${vModel.rateUsd ? ` · ${escapeHtml(usd(vModel.rateUsd))} a second` : ''}</p>
         <p class="studio-hint" id="st-dur-hint"></p>
-        <label class="brief-label" for="st-vnote">Anything moving in the scene? (optional)
-          <input type="text" class="brief-input" id="st-vnote" maxlength="300" placeholder='e.g. "steam rising from the cup"'>
+        <label class="brief-label" for="st-videa">Your idea, in a few words (optional)
+          <textarea class="brief-input" id="st-videa" rows="2" maxlength="500" placeholder='e.g. "steam rising from the cup, morning light moving across the table"'></textarea>
         </label>
+        <div class="studio-row"><button type="button" class="secondary-btn" id="st-videa-go">Write the prompt</button></div>
+        <div class="loading-state" id="st-videa-loading" hidden>Writing the prompt${DOTS}</div>
+        <label class="brief-label" for="st-vnote">Prompt (optional)
+          <textarea class="brief-input" id="st-vnote" rows="3" maxlength="300"></textarea>
+        </label>
+        <p class="studio-hint">Written from your idea. Change anything you like before you check the price. Your real product stays still and unchanged.</p>
         <button type="button" class="run-btn" id="st-video">Check the price</button>
         <div id="st-video-confirm" hidden></div>
         <p class="studio-note">Starts from the photo in step 1 (your own, or an AI photo you've checked). It usually takes a few minutes; you can leave this page. Failed or blocked videos are not charged.</p>
@@ -5922,6 +5983,29 @@ async function renderStudio(view) {
   view.querySelectorAll('input[name="st-preset"]').forEach((r) => r.addEventListener('change', paintPreset));
   view.querySelector('#st-count').addEventListener('change', paintPreset);
   view.querySelectorAll('input[name="st-motion"], #st-dur, #st-vnote').forEach((el) => el.addEventListener('change', resetVideo));
+
+  // Your idea → Write the prompt: Claude writes the scene (photo) or the
+  // movement (video) into the Prompt box, which the owner can still edit.
+  const wirePromptWriter = (kind, ideaSel, goSel, loadingSel, targetEl) => {
+    const go = view.querySelector(goSel);
+    go.addEventListener('click', async () => {
+      const idea = view.querySelector(ideaSel).value.trim();
+      if (!idea) { showToast('Describe your idea first, in a few words.', 'error'); view.querySelector(ideaSel).focus(); return; }
+      const loading = view.querySelector(loadingSel);
+      go.disabled = true;
+      loading.hidden = false;
+      try {
+        const out = await postDashboard('/media/prompt', { clientName: state.activeClient, kind, idea, preset: preset(), motion: motion(), sourceId: (pick() || {}).id });
+        targetEl.value = out.prompt;
+        targetEl.dispatchEvent(new Event('change'));
+        targetEl.focus();
+        showToast('Prompt written. Check it, change anything you like, then make it.', 'success');
+      } catch (err) { showToast(err.message, 'error'); }
+      finally { go.disabled = false; loading.hidden = true; }
+    });
+  };
+  wirePromptWriter('photo', '#st-idea', '#st-idea-go', '#st-idea-loading', sceneEl);
+  wirePromptWriter('video', '#st-videa', '#st-videa-go', '#st-videa-loading', view.querySelector('#st-vnote'));
 
   view.querySelector('#st-file').addEventListener('change', async (e) => {
     const file = e.target.files[0];

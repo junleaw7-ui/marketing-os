@@ -125,7 +125,10 @@ and Higgsfield turns a photo into a short clip. No skill gets these
 tools. Every AI photo or video stays "needs check" until the owner
 confirms the product looks the same as the real one; only then can it be
 scheduled or animated. Image Generation's rule still holds: the product
-itself is never invented, only the scene around it.
+itself is never invented, only the scene around it. The owner can type a
+simple idea and click Write the prompt: the server asks Claude for the
+scene (photo) or movement (video) text only, which the owner edits before
+clicking Make; the product-keeping rules are still added by `media.js`.
 
 Scheduling Facebook and Instagram posts with pendpost is done by the
 owner, not by skills: Schedule… on a Ready draft lets the owner pick the

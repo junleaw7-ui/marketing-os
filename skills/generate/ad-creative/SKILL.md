@@ -1,7 +1,7 @@
 ---
 name: ad-creative
-summary: Writes three versions of a paid ad for Facebook/Instagram, TikTok, Google or Shopee, plus a simple budget split.
-example: Facebook and Instagram ad for our Raya cookie tins, RM45 per tin, order by WhatsApp. Budget RM300 over 10 days.
+summary: Writes three versions of a paid ad for any ad platform, plus a simple budget split.
+example: Facebook and Instagram ad for our festive cookie tins, RM45 per tin, order by WhatsApp. Budget RM300 over 10 days.
 description: Drafts three paid-ad variations for a Malaysian SME on Facebook/Instagram, TikTok, Google Search, or Shopee/Lazada, within platform limits, plus a plain split of the owner's own RM budget. Never forecasts results. Use for paid ads, not organic captions.
 tier: human-assisted
 stage: generate

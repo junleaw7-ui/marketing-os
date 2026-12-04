@@ -1,7 +1,7 @@
 ---
 name: carousel-production
 summary: Plans a swipeable carousel post slide by slide, with short text for each slide.
-example: Instagram carousel: 4 drinks to start your morning, using our kopi, teh tarik, matcha latte and iced lemon tea.
+example: Instagram carousel: 4 drinks to start your morning, using our coffee, pulled milk tea, matcha latte and iced lemon tea.
 description: Drafts a multi-slide carousel (Instagram, Facebook, LinkedIn, TikTok photo mode) for a Malaysian SME using one of four slide frameworks, with slide text kept short enough to read at a glance. Use for carousel posts, not a single-image caption.
 tier: fully-autonomous
 stage: generate

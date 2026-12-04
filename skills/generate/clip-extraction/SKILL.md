@@ -1,7 +1,7 @@
 ---
 name: clip-extraction
-summary: Picks the best 2-4 moments from a long video you already filmed, to cut into short Reels or TikToks.
-example: From last week's Facebook Live: 1:20 I explain why we fold murtabak by hand, 4:05 a customer tries it, 7:30 I talk about our buka puasa set. Make Reels.
+summary: Picks the best 2-4 moments from a long video you already filmed, to cut into short videos for any platform.
+example: From last week's Facebook Live: 1:20 I explain why we fold our stuffed pancakes by hand, 4:05 a customer tries one, 7:30 I talk about our Ramadan evening set. Make short videos.
 description: Picks 2-4 moments from a Malaysian SME owner's own longer video (a Facebook Live, cooking demo, workshop, or talk) to cut into short vertical clips, with start and end points, an opening line, on-screen text, and a caption for each. Use when a longer video already exists.
 tier: human-assisted
 stage: generate

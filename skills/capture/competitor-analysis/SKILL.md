@@ -1,7 +1,7 @@
 ---
 name: competitor-analysis
 summary: Gives you a fair, factual read on a competitor from their posts, menu or listing, and what it could mean for you.
-example: The cafe across the road posted on Instagram yesterday: "New! Weekday breakfast set RM15 - nasi lemak, telur mata and kopi O. 7am-11am, Mon-Fri." Ours is kaya toast, 2 half-boiled eggs and kopi for RM12, all day. How do we compare?
+example: The cafe across the road posted on Instagram yesterday: "New! Weekday breakfast set RM15 - coconut rice, fried egg and black coffee. 7am-11am, Mon-Fri." Ours is coconut jam toast, 2 soft-boiled eggs and coffee for RM12, all day. How do we compare?
 description: Turns competitor material a Malaysian SME owner pastes in (posts, menus, Shopee/Lazada listings, website text) into a dated, factual profile that separates what was seen from what it might mean. Searches the web only when the Web search app is switched on. Use for a structured competitor read, not for drafting the owner's own content.
 tier: fully-autonomous
 stage: capture
