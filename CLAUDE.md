@@ -129,6 +129,19 @@ itself is never invented, only the scene around it. The owner can type a
 simple idea and click Write the prompt: the server asks Claude for the
 scene (photo) or movement (video) text only, which the owner edits before
 clicking Make; the product-keeping rules are still added by `media.js`.
+The `image-generation` skill writes that same prompt (no long photo plan),
+and a post's Picture step has one **Make the picture** button that opens
+Photos & videos with the post's idea filled in.
+
+A post can instead get a **Poster with text (Canva)**: on the owner's click
+the server makes a new Canva design with only the words the owner typed,
+then exports page 1 as a PNG (`export-design`, listed in `connectors.json`
+as a `serverTools` tool: still blocked for every skill run). The poster is
+"needs check" until the owner confirms its words, prices and pictures.
+
+Each post has a **Post on** date the owner picks. With pendpost, Schedule…
+starts at that time; otherwise Needs you reminds the owner on the day. The
+`publishing` skill stays in All tools for advice but is not on the post.
 
 Scheduling Facebook and Instagram posts with pendpost is done by the
 owner, not by skills: Schedule… on a Ready draft lets the owner pick the

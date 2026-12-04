@@ -95,4 +95,24 @@ test('unanswered Inbox messages show as one line, urgent if any is', () => {
   assert.strictEqual(r.items[0].go.href, '#/inbox');
 });
 
+test('a post planned for today reminds the owner, unless scheduled or done', () => {
+  const at = (h) => new Date(now + h * 3600000).toISOString();
+  const r = buildNeeds({ now, posts: [
+    { topic: 'Weekend hours', platform: 'WhatsApp', postAt: at(-1) },
+    { topic: 'Scheduled one', postAt: at(-1), scheduled: true },
+    { topic: 'Done one', postAt: at(-1), done: true },
+    { topic: 'Next week', postAt: at(24 * 7) },
+    { topic: 'Long ago', postAt: at(-24 * 5) },
+  ] });
+  assert.deepStrictEqual(r.items.map((i) => i.kind), ['post']);
+  assert.match(r.items[0].title, /WhatsApp — Weekend hours/);
+  assert.strictEqual(r.items[0].go.href, '#/posts');
+});
+
+test('a Canva poster asks for a words check, not a product compare', () => {
+  const r = buildNeeds({ now, media: [{ id: 'p1', kind: 'photo', source: 'canva', check: 'pending', file: 'p.png', title: 'Poster: closed 25 Dec', createdAt: now }] });
+  assert.match(r.items[0].title, /Canva poster/);
+  assert.match(r.items[0].detail, /word, price/);
+});
+
 console.log(`\n${passed} passed`);

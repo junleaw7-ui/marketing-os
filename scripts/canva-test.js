@@ -164,7 +164,8 @@ test('forTools allows only the three Canva tools and removes the rest', () => {
   const connectors = createConnectors(path.join(__dirname, '..'));
   const off = connectors.forTools('canva', 'nobody-here', ['create-design']);
   assert.match(off.error, /not switched on|not set up/);
-  assert.match(connectors.forTools('canva', '', ['export-design']).error || '', /Not an allowed|not switched on|not set up/);
+  assert.match(connectors.forTools('canva', '', ['edit-design']).error || '', /Not an allowed|not switched on|not set up/);
+  assert.match(connectors.forTools('canva', '', ['upload-asset-from-url']).error || '', /Not an allowed|not switched on|not set up/);
   // Build the args with linking ignored, to check the tool lists.
   const entry = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'connectors.json'), 'utf8'));
   const canva = (entry.connectors || entry).canva;
@@ -172,6 +173,34 @@ test('forTools allows only the three Canva tools and removes the rest', () => {
     assert.ok([...canva.readTools, ...canva.draftTools].includes(t), `${t} is a read or draft tool`);
   }
   assert.ok(canva.blockedTools.includes('export-design') && canva.blockedTools.includes('edit-design'));
+  // export-design is for the server's own Poster step only: it stays blocked,
+  // so every skill run still has it removed.
+  assert.deepStrictEqual(canva.serverTools, ['export-design']);
+  assert.ok(!(canva.skills || {})['image-generation'], 'Image Generation writes prompts only, no Canva tools');
+});
+
+test('a poster is exported as PNG only from a canva.com link Canva itself gave', async () => {
+  const toolText = '{"design":{"id":"DAGx12345"},"export":{"url":"https://export-download.canva.com/p.png?sig=1"}}';
+  const { maker, prompts } = setup({
+    reply: { design_id: 'DAGx12345', edit_url: 'https://www.canva.com/design/DAGx12345/edit', url: 'https://export-download.canva.com/p.png?sig=1' },
+    toolText,
+  });
+  const made = await maker.make('', { card, draft: 'post-abc', index: 0 });
+  const out = await maker.exportPng('', made.item.id);
+  assert.ok(Buffer.isBuffer(out.buf) && out.buf[0] === 0x89, JSON.stringify(out.error));
+  assert.deepStrictEqual(prompts[prompts.length - 1].run.args, ['export-design', 'get-export-formats']);
+  const bad = setup({ reply: { design_id: 'DAGx12345', url: 'https://evil.example/p.png' }, toolText: '{"design":{"id":"DAGx12345"}}' });
+  const made2 = await bad.maker.make('', { card, draft: 'post-abc', index: 0 });
+  assert.match((await bad.maker.exportPng('', made2.item.id)).error, /could not export/);
+  assert.match((await bad.maker.exportPng('', 'zzzz')).error, /Not found/);
+});
+
+test('start runs the after step and fails the job when it fails', async () => {
+  const { maker } = setup({ reply: { design_id: 'DAGx12345' }, toolText: '{"design":{"id":"DAGx12345"}}' });
+  maker.start('', { card, draft: 'post-abc', index: 0, after: async () => ({ error: 'export broke' }) });
+  assert.strictEqual(maker.jobsFor('', 'post-abc')[0].state, 'making');
+  await new Promise((r) => setTimeout(r, 30));
+  assert.deepStrictEqual(maker.jobsFor('', 'post-abc').map((j) => [j.state, j.error]), [['failed', 'export broke']]);
 });
 
 (async () => {

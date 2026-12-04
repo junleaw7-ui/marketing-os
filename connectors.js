@@ -218,16 +218,18 @@ function createConnectors(root) {
   }
 
   // A run that may use ONE app and only the named tools of it (each must be
-  // one of its read or draft tools). For server-started actions such as
-  // Make in Canva, where the owner clicked and the server knows exactly
-  // which tools the job needs. Every other tool of that app is removed.
+  // one of its read or draft tools, or a serverTools tool: blocked for every
+  // skill, usable only here). For server-started actions such as Make in
+  // Canva, where the owner clicked and the server knows exactly which tools
+  // the job needs. Every other tool of that app is removed.
   function forTools(appId, clientName, tools) {
     const entry = catalog()[appId];
     if (!entry || !entry.mcp) return { error: 'Unknown app.' };
     if (status(entry).state !== 'ready') return { error: `${entry.name} is not set up yet.` };
     if (!isLinked(readState(), appId, clientName)) return { error: `${entry.name} is not switched on for this business. Switch it on in My business → Connected apps.` };
     const known = new Set([...(entry.readTools || []), ...(entry.draftTools || [])]);
-    const bad = tools.filter((t) => !known.has(t));
+    const serverOnly = (entry.serverTools || []).filter((t) => (entry.blockedTools || []).includes(t));
+    const bad = tools.filter((t) => !known.has(t) && !serverOnly.includes(t));
     if (bad.length) return { error: `Not an allowed ${entry.name} tool: ${bad.join(', ')}` };
     const all = [...known, ...(entry.proposeTools || []), ...(entry.blockedTools || [])];
     const disallowed = all.filter((t) => !tools.includes(t)).map((t) => `mcp__${appId}__${t}`);

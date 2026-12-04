@@ -25,6 +25,11 @@ const FORMAT_HINTS = {
 const TOOLS = ['create-design', 'get-create-design-async-job', 'read-design'];
 const ID_RE = /^[a-f0-9]{12}$/;
 const MAX_THUMB = 5 * 1024 * 1024;
+// Poster with text (Canva) on a post: page 1 exported as a PNG so it can be
+// checked and scheduled with the post. export-design is a serverTools tool:
+// blocked for every skill run, used only here after the owner's click.
+const EXPORT_TOOLS = ['export-design', 'get-export-formats'];
+const MAX_EXPORT = 20 * 1024 * 1024;
 // Canva serves a plain white image (about 1.5 KB) for a design made through
 // its API until the design is first opened in the editor. Anything this
 // small is treated as "no preview yet", not shown as a white square.
@@ -253,15 +258,66 @@ function createCanvaMaker({ root, clientsDir, connectors, runClaude, fetchFn = (
     });
   }
 
+  // Page 1 of a design made here, as PNG bytes (export-design only, after
+  // the owner's click). The download link must be in Canva's own answer and
+  // on canva.com, and the file must really be a PNG.
+  function exportPng(business, id) {
+    return new Promise((resolve) => {
+      if (!ID_RE.test(String(id))) return resolve({ error: 'Not found.' });
+      const item = readIndex(business).items.find((i) => i.id === id);
+      if (!item) return resolve({ error: 'Not found.' });
+      const run = connectors.forTools('canva', business, EXPORT_TOOLS);
+      if (run.error) return resolve({ error: run.error });
+      run.timeoutMs = RUN_TIMEOUT_MS;
+      const prompt = [
+        `Export page 1 of the Canva design with id "${item.designId}" as a PNG.`,
+        '1. Call get-export-formats once for that design.',
+        '2. Call export-design once with format {"type": "png", "pages": [1]}. If it returns a job, follow its instructions until the file is ready.',
+        '3. Reply with ONLY this JSON, copied from the tool result: {"url": "<download url>"}',
+        '   If a step failed, reply {"error": "<one short sentence>"}.',
+      ].join('\n');
+      runClaude(prompt, run, async (err, result, stderr, calls, liveTools, outputs = []) => {
+        const toolText = outputs.map((o) => o.text).join('\n');
+        const reply = parseReply(result) || {};
+        let url = typeof reply.url === 'string' ? reply.url.trim() : '';
+        if (!url || !toolText.includes(url.split('?')[0])) {
+          const found = toolText.match(/https:\/\/[a-z0-9.-]*canva\.com\/[^"\s\\]+/g) || [];
+          url = found.find((u) => /export|download/i.test(u)) || '';
+        }
+        if (err || !url || !isCanvaHost(url)) {
+          logFn(`[canva] ${business || 'pixel-and-co'} export ${item.designId} FAIL ${(reply && reply.error) || (err && err.message) || 'no link'}`.slice(0, 400));
+          return resolve({ error: `Canva could not export the poster${reply.error ? ` (${reply.error})` : ''}. Open it in Canva, then try Get the latest from Canva.` });
+        }
+        try {
+          const res = await fetchFn(url, { redirect: 'follow' });
+          if (!res.ok) throw new Error(`download ${res.status}`);
+          const buf = Buffer.from(await res.arrayBuffer());
+          if (buf.length > MAX_EXPORT || !(buf[0] === 0x89 && buf[1] === 0x50)) throw new Error('not a PNG');
+          logFn(`[canva] ${business || 'pixel-and-co'} export ${item.designId} OK ${buf.length} bytes`);
+          resolve({ buf, title: item.title, editUrl: item.editUrl });
+        } catch (e) {
+          logFn(`[canva] ${business || 'pixel-and-co'} export ${item.designId} download FAIL ${e.message}`);
+          resolve({ error: 'The poster could not be downloaded from Canva. Try again in a minute.' });
+        }
+      });
+    });
+  }
+
   // Starts make() in the background and returns at once. The page asks
-  // jobsFor() until the job is gone (done) or failed.
+  // jobsFor() until the job is gone (done) or failed. opts.after(item), if
+  // given, runs once the design exists (e.g. export it for a post); the job
+  // stays "making" until it ends.
   function start(business, opts) {
     const key = `${business}|${opts.draft}|${opts.index}`;
-    if (busy.has(key)) return { error: 'This design is already being made. Wait a moment.' };
+    if (busy.has(key) || (jobs.get(key) || {}).state === 'making') return { error: 'This design is already being made. Wait a moment.' };
     const pre = connectors.forTools('canva', business, TOOLS);
     if (pre.error) return { error: pre.error };
     jobs.set(key, { state: 'making', startedAt: now(), draft: opts.draft, index: opts.index, business });
-    make(business, opts).then((out) => {
+    make(business, opts).then(async (made) => {
+      let out = made;
+      if (!made.error && opts.after) {
+        try { const r = await opts.after(made.item); if (r && r.error) out = { error: r.error }; } catch (e) { out = { error: e.message }; }
+      }
       if (out.error) jobs.set(key, { state: 'failed', error: out.error, startedAt: now(), draft: opts.draft, index: opts.index, business });
       else jobs.delete(key);
     });
@@ -277,7 +333,7 @@ function createCanvaMaker({ root, clientsDir, connectors, runClaude, fetchFn = (
     for (const [k, j] of jobs) if (j.business === business && j.draft === draft && j.state === 'failed') jobs.delete(k);
   }
 
-  return { make, start, jobsFor, clearFailed, refresh, recover, list, thumbOf, buildPrompt, TOOLS };
+  return { make, start, exportPng, jobsFor, clearFailed, refresh, recover, list, thumbOf, buildPrompt, TOOLS, EXPORT_TOOLS };
 }
 
 module.exports = { createCanvaMaker, buildPrompt, parseReply, isCanvaHost };

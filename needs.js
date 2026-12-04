@@ -10,7 +10,7 @@ const RECENT = 14 * DAY;
 const hoursLeft = (iso, now) => Math.max(0, Math.round((Date.parse(iso) - now) / 3600000));
 const time = (v) => (typeof v === 'number' ? v : Date.parse(v) || 0);
 
-function buildNeeds({ messages = [], actions = [], media = [], designs = [], tokens = [], metaLinked = false, paused = false, now = Date.now() }) {
+function buildNeeds({ messages = [], actions = [], media = [], designs = [], posts = [], tokens = [], metaLinked = false, paused = false, now = Date.now() }) {
   const out = [];
 
   for (const a of actions) {
@@ -60,9 +60,9 @@ function buildNeeds({ messages = [], actions = [], media = [], designs = [], tok
     if (m.source !== 'upload' && m.check === 'pending' && ready) {
       out.push({
         kind: 'check', urgent: false, at: time(m.createdAt),
-        title: `Check this AI ${m.kind === 'video' ? 'video' : 'photo'}: ${m.title || 'untitled'}`,
-        detail: 'Compare it with your real product before it can be posted.',
-        go: { type: 'check', id: m.id, label: 'Compare and check' },
+        title: m.source === 'canva' ? `Check this Canva poster: ${m.title || 'untitled'}` : `Check this AI ${m.kind === 'video' ? 'video' : 'photo'}: ${m.title || 'untitled'}`,
+        detail: m.source === 'canva' ? 'Check every word, price and picture on it before it can be posted.' : 'Compare it with your real product before it can be posted.',
+        go: { type: 'check', id: m.id, label: m.source === 'canva' ? 'Check it' : 'Compare and check' },
         thumb: m.kind === 'photo' ? m.url : '',
       });
     }
@@ -79,6 +79,24 @@ function buildNeeds({ messages = [], actions = [], media = [], designs = [], tok
     }
   }
 
+  // Posts planned for today (or missed in the last 3 days) that are not
+  // scheduled or ticked as posted: a reminder to post them.
+  const today = new Date(now).toDateString();
+  for (const p of posts) {
+    const at = time(p.postAt);
+    if (!at || p.done || p.scheduled) continue;
+    const due = new Date(at).toDateString() === today || at <= now;
+    if (!due || now - at > 3 * DAY) continue;
+    const when = new Date(at).toLocaleTimeString('en-MY', { hour: 'numeric', minute: '2-digit' });
+    const late = at <= now && new Date(at).toDateString() !== today;
+    out.push({
+      kind: 'post', urgent: at <= now, at,
+      title: `${late ? 'Not posted yet' : 'Post today'}: ${p.platform ? `${p.platform} — ` : ''}${p.topic}`,
+      detail: late ? `It was planned for ${new Date(at).toLocaleDateString('en-MY', { weekday: 'short', day: 'numeric', month: 'short' })}. Post it, then tick it on Posts.` : `Planned for ${when}. Post it, then tick it on Posts.`,
+      go: { type: 'link', href: '#/posts', label: 'Open Posts' },
+    });
+  }
+
   if (metaLinked) {
     for (const t of tokens) {
       if (t.level === 'bad' || t.level === 'warn') {
@@ -92,7 +110,7 @@ function buildNeeds({ messages = [], actions = [], media = [], designs = [], tok
     }
   }
 
-  const ORDER = { failed: 0, paused: 1, token: 2, outbox: 3, check: 4, canva: 5 };
+  const ORDER = { failed: 0, paused: 1, token: 2, outbox: 3, post: 4, check: 5, canva: 6 };
   out.sort((a, b) => (b.urgent - a.urgent) || (ORDER[a.kind] - ORDER[b.kind]) || (b.at - a.at));
   return { total: out.length, items: out.slice(0, MAX) };
 }

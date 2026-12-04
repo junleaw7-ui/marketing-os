@@ -73,6 +73,16 @@ test('owner sets a campaign and a photo; bad photo ids are refused', () => {
   assert.strictEqual(tasks()[0].media, '');
 });
 
+test('owner picks when to post; a bad date is refused and it can be cleared', () => {
+  const { plans, tasks } = setup();
+  const id = tasks()[0].id;
+  assert.ok(!plans.updateTask('sunrise-cafe', id, { postAt: '2026-12-05T07:00:00.000Z' }).error);
+  assert.strictEqual(tasks()[0].postAt, '2026-12-05T07:00:00.000Z');
+  assert.match(plans.updateTask('sunrise-cafe', id, { postAt: 'soon' }).error, /date/);
+  assert.ok(!plans.updateTask('sunrise-cafe', id, { postAt: '' }).error);
+  assert.strictEqual(tasks()[0].postAt, '');
+});
+
 test('planning again keeps posts that already have a picture', () => {
   const { plans, tasks } = setup();
   const id = tasks()[2].id;

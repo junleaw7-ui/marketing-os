@@ -1754,7 +1754,7 @@ function postMedia(t, items) {
   if (!item) return null;
   const making = item.kind === 'video' && ['queued', 'in_progress'].includes(item.status);
   return {
-    id: item.id, kind: item.kind, title: item.title, url: item.url, source: item.source, check: item.check, making,
+    id: item.id, kind: item.kind, title: item.title, url: item.url, source: item.source, check: item.check, making, editUrl: item.editUrl || '',
     usable: Boolean(item.file) && (item.check === 'real' || item.check === 'ok'),
   };
 }
@@ -1777,8 +1777,8 @@ function postView(business, t, sends, actions, items) {
     stage: t.done ? 'done' : stage,
     post: {
       words: { needed: !pictureOnly, draft: pictureOnly ? '' : t.draft, stage },
-      picture: { needed: needsPicture(t) || Boolean(media) || Boolean(t.pictureDraft), draft: pictureOnly ? t.draft : t.pictureDraft, media },
-      when: { draft: t.whenDraft || '', scheduledAt: scheduled && scheduled.payload ? scheduled.payload.scheduledAt || '' : '' },
+      picture: { needed: needsPicture(t) || Boolean(media) || Boolean(t.pictureDraft), draft: pictureOnly ? t.draft : t.pictureDraft, media, poster: CANVA.jobsFor(business, posterDraft(t.id))[0] || null },
+      when: { draft: t.whenDraft || '', postAt: t.postAt || '', scheduledAt: scheduled && scheduled.payload ? scheduled.payload.scheduledAt || '' : '' },
       check: { ran: Boolean(words) && !pictureOnly, warnings, deeper: t.checkDraft && readDraft(t.checkDraft) ? t.checkDraft : '' },
     },
   };
@@ -1899,7 +1899,7 @@ app.post('/plan/tasks', (req, res) => {
 app.patch('/plan/tasks/:id', (req, res) => {
   const business = planBusiness(req.body && req.body.clientName);
   if (business === null) return res.status(400).json({ error: 'Unknown business.' });
-  const { done, media, campaign } = req.body;
+  const { done, media, campaign, postAt } = req.body;
   // A photo or video added to a post must be one of this business's own.
   if (media && !MEDIA.list(business).some((i) => i.id === media && i.file)) return res.status(400).json({ error: 'That photo or video is not in this business\'s Photos & videos.' });
   const before = ((PLANS.current(business).plan || {}).tasks || []).find((t) => t.id === req.params.id);
@@ -1907,6 +1907,7 @@ app.patch('/plan/tasks/:id', (req, res) => {
     done: done === undefined ? undefined : Boolean(done),
     media: media === undefined ? undefined : String(media || ''),
     campaign: typeof campaign === 'string' ? oneLine(campaign, 60) : undefined,
+    postAt: typeof postAt === 'string' ? postAt : undefined,
   });
   if (out.error) return res.status(400).json(out);
   // Ticked as posted just now (not already ticked): note it in memory.
@@ -1915,6 +1916,51 @@ app.patch('/plan/tasks/:id', (req, res) => {
   }
   res.json(planView(business));
 });
+
+// Poster with text (Canva) on a post: one click makes a new Canva design
+// with only the words the owner typed, then page 1 is exported as a PNG and
+// added to the post as a "needs check" picture. Runs in the background; the
+// post card asks /plan again until the job is gone or failed.
+const POSTER_FORMATS = { square: 'instagram_post', story: 'story', facebook: 'facebook_post' };
+const posterDraft = (taskId) => `post-${taskId}`;
+app.post('/plan/tasks/:id/poster', mediaRoute((b, body, req) => {
+  const task = ((PLANS.current(b).plan || {}).tasks || []).find((t) => t.id === req.params.id);
+  if (!task) return { error: 'That post is not in this week\'s plan.' };
+  const headline = oneLine(body.headline, 120);
+  const line = oneLine(body.line, 300);
+  if (!headline) return { error: 'Write the poster\'s headline first.' };
+  const card = {
+    title: oneLine(`Poster: ${task.topic}`, 80),
+    format: POSTER_FORMATS[body.shape] || 'instagram_post',
+    pages: [{ heading: headline, text: line }],
+    uses_product_photo: false,
+  };
+  const draft = posterDraft(task.id);
+  CANVA.clearFailed(b, draft);
+  return CANVA.start(b, {
+    card, draft, index: 0,
+    after: async (design) => {
+      const ex = await CANVA.exportPng(b, design.id);
+      if (ex.error) return { error: `The poster was made in Canva but could not be brought back here: ${ex.error}` };
+      const added = MEDIA.addCanva(b, { buf: ex.buf, title: card.title, canvaId: design.id, editUrl: design.editUrl, postId: task.id });
+      if (added.error) return added;
+      PLANS.updateTask(b, task.id, { media: added.item.id });
+      return null;
+    },
+  });
+}));
+// After the owner changed the poster in Canva: export it again as a new
+// picture (needs a check again) and put it on the same post.
+app.post('/media/:id/canva-refresh', mediaRoute(async (b, body, req) => {
+  const item = MEDIA.list(b).find((i) => i.id === req.params.id);
+  if (!item || item.source !== 'canva' || !item.canvaId) return { error: 'That is not a Canva poster.' };
+  const ex = await CANVA.exportPng(b, item.canvaId);
+  if (ex.error) return ex;
+  const added = MEDIA.addCanva(b, { buf: ex.buf, title: item.title, canvaId: item.canvaId, editUrl: item.editUrl, postId: item.postId });
+  if (added.error) return added;
+  if (item.postId) PLANS.updateTask(b, item.postId, { media: added.item.id });
+  return added;
+}));
 
 app.delete('/plan/tasks/:id', (req, res) => {
   const business = planBusiness(req.query.client);
@@ -2028,7 +2074,11 @@ function writeMediaPrompt(business, { kind, idea, preset, motion, sourceId } = {
   let brand = '';
   try { brand = profile ? fs.readFileSync(profile.brandMdPath, 'utf8').slice(0, 6000) : ''; } catch { /* no brand profile: write without it */ }
   const max = MEDIA_PROMPT_MAX[kind];
+  // Photo prompts follow the Image Generation skill, so this button and the
+  // skill always write the same kind of prompt.
+  const skillRules = kind === 'photo' && SKILL_INDEX['image-generation'] ? skillForPrompt(SKILL_INDEX['image-generation'].path) : '';
   const prompt = [
+    ...(skillRules ? [`--- SKILL DEFINITION (image-generation) ---`, skillRules, `--- END SKILL DEFINITION ---`, `Use only its Prompt rules here: reply with the Prompt text alone, no other lines and no make card.`, ``] : []),
     kind === 'photo'
       ? `Write the setting for an AI product photo. An image model will place the owner's real product, unchanged, into this setting.`
       : `Write what moves in a short AI video made from one product photo. The camera movement is already chosen: "${motionLabel}".`,
@@ -2178,6 +2228,13 @@ app.get('/needs', mediaRoute((b) => {
     actions: ACTIONS.list(b),
     media: MEDIA.list(b),
     designs: CANVA.list(b),
+    posts: (() => {
+      const actions = ACTIONS.list(b);
+      return ((PLANS.current(b).plan || {}).tasks || []).filter((t) => t.postAt).map((t) => ({
+        topic: t.topic, platform: t.platform, postAt: t.postAt, done: t.done,
+        scheduled: Boolean(t.draft) && actions.some((a) => a.draft === t.draft && ['pending', 'scheduled', 'done', 'published', 'sent'].includes(a.status)),
+      }));
+    })(),
     tokens: TOKEN_EXPIRY.forApp('meta') || [],
     metaLinked: Boolean(meta && meta.linked),
     paused: actionsPaused(),

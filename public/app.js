@@ -797,7 +797,7 @@ async function renderHome(view) {
 // The things only the owner can do, most urgent first, each with the one
 // button that does it: approve in the Outbox, check an AI photo right here,
 // finish a Canva design, renew a Meta token.
-const NEEDS_ICON = { inbox: 'message', outbox: 'send', failed: 'shield', paused: 'bolt', check: 'image', canva: 'layers', token: 'shield' };
+const NEEDS_ICON = { inbox: 'message', outbox: 'send', failed: 'shield', paused: 'bolt', check: 'image', canva: 'layers', token: 'shield', post: 'send' };
 
 async function renderHomeNeeds(el) {
   const client = state.activeClient;
@@ -4700,22 +4700,60 @@ function postWordsStep(t) {
 function postPictureStep(t) {
   const pic = t.post.picture;
   const m = pic.media;
+  const poster = pic.poster;
   const thumb = m && m.url ? (m.kind === 'video'
     ? `<video class="post-thumb" src="${escapeHtml(mediaSrc(m))}" muted playsinline preload="metadata"></video>`
     : `<img class="post-thumb" src="${escapeHtml(mediaSrc(m))}" alt="${escapeHtml(m.title)}" loading="lazy">`) : '';
+  const canvaLinks = m && m.source === 'canva'
+    ? `${m.editUrl ? `<a class="post-link" href="${escapeHtml(m.editUrl)}" target="_blank" rel="noopener">Open in Canva</a>` : ''}<button type="button" class="link-btn" data-act="canva-refresh" data-media="${escapeHtml(m.id)}">Get the latest from Canva</button>`
+    : '';
+  if (poster && poster.state === 'making') return postStepHtml('Picture', 'wait', `<p>Canva is making your poster and bringing it back here. This takes a few minutes; you can leave this page.</p>`);
   if (m && m.making) return postStepHtml('Picture', 'wait', '<p>Your video is being made. It shows here when it is ready.</p>');
-  if (m && m.usable) return postStepHtml('Picture', 'done', `${thumb}<p>${m.source === 'upload' ? 'Your own photo.' : `AI ${m.kind}, checked by you.`}</p>${postBtn('studio', 'Change')}`);
-  if (m) return postStepHtml('Picture', 'now', `${thumb}<p>Compare it with your real product before using it.</p>${postBtn('studio', 'Compare and check', true)}`);
-  if (pic.draft) {
-    return postStepHtml('Picture', 'now', `<p>The picture plan is written.</p>${postBtn('studio-brief', 'Make it in Photos & videos', true)}${draftLink(pic.draft, 'Open plan')}`);
+  if (m && m.usable) {
+    const what = m.source === 'upload' ? 'Your own photo.' : m.source === 'canva' ? 'Canva poster, checked by you.' : `AI ${m.kind}, checked by you.`;
+    return postStepHtml('Picture', 'done', `${thumb}<p>${what}</p>${postBtn('make-picture', 'Change')}${canvaLinks}`);
   }
-  if (!pic.needed) return postStepHtml('Picture', 'off', `<p>Not needed for this post.</p><button type="button" class="link-btn" data-act="studio">Add one anyway</button>`);
-  return postStepHtml('Picture', t.post.words.draft ? 'now' : 'wait', `<p>No picture yet.</p>${postBtn('plan-picture', 'Plan the picture', Boolean(t.post.words.draft))}<button type="button" class="link-btn" data-act="studio">Use my own photo</button>`);
+  if (m) {
+    return m.source === 'canva'
+      ? postStepHtml('Picture', 'now', `${thumb}<p>Check every word, price and picture on the poster before using it.</p>${postBtn('check-media', 'Check it', true)}${canvaLinks}`)
+      : postStepHtml('Picture', 'now', `${thumb}<p>Compare it with your real product before using it.</p>${postBtn('studio', 'Compare and check', true)}`);
+  }
+  const failed = poster && poster.state === 'failed' ? `<p class="post-hint">${escapeHtml(poster.error || 'Canva could not make the poster.')}</p>` : '';
+  const choices = `${postBtn('make-picture', 'Make the picture', true)}<button type="button" class="link-btn" data-act="poster">Poster with text (Canva)</button>${postPosterForm(t)}`;
+  if (pic.draft) {
+    return postStepHtml('Picture', 'now', `<p>The picture prompt is written.</p>${postBtn('studio-brief', 'Make it in Photos & videos', true)}${draftLink(pic.draft, 'Open prompt')}<button type="button" class="link-btn" data-act="poster">Poster with text (Canva)</button>${postPosterForm(t)}${failed}`);
+  }
+  if (!pic.needed) return postStepHtml('Picture', 'off', `<p>Not needed for this post.</p><button type="button" class="link-btn" data-act="make-picture">Add one anyway</button>`);
+  return postStepHtml('Picture', 'now', `<p>No picture yet. A photo of your product, or a poster with words.</p>${failed}${choices}`);
 }
 
+// The small form behind "Poster with text (Canva)": only these words go on
+// the poster.
+function postPosterForm(t) {
+  const story = /stor(y|ies)|reel|tiktok/i.test(t.platform || '');
+  return `
+    <div class="post-poster-form" hidden>
+      <label class="brief-label">Headline (a few words)<input type="text" class="post-poster-headline" maxlength="120" value="${escapeHtml(String(t.topic || '').slice(0, 60))}"></label>
+      <label class="brief-label">One short line (optional)<input type="text" class="post-poster-line" maxlength="300" placeholder="e.g. Open again from 26 Dec, 8 am"></label>
+      <label class="brief-label">Shape
+        <select class="post-poster-shape">
+          <option value="square"${story ? '' : ' selected'}>Square post</option>
+          <option value="story"${story ? ' selected' : ''}>Story (tall)</option>
+          <option value="facebook">Facebook post</option>
+        </select>
+      </label>
+      <p class="post-hint">Only these words go on the poster. It is made in your Canva account, then brought back here for you to check.</p>
+      ${postBtn('poster-go', 'Make the poster', true)}
+    </div>`;
+}
+
+// When: the owner picks the date and time. With pendpost (Facebook,
+// Instagram) Schedule… starts at that time; otherwise it is a reminder in
+// Needs you on the day.
 function postWhenStep(t, sched) {
   const stage = t.post.words.needed ? t.post.words.stage : (t.post.picture.media && t.post.picture.media.usable ? 'ready' : 'todo');
-  const advice = t.post.when.draft ? draftLink(t.post.when.draft, 'See time advice') : (t.post.words.draft ? '<button type="button" class="link-btn" data-act="when-advice">Suggest a good time</button>' : '');
+  const advice = t.post.when.draft ? draftLink(t.post.when.draft, 'See time advice') : '';
+  const picker = `<label class="post-when"><span>Post on</span><input type="datetime-local" class="post-when-input" value="${t.post.when.postAt ? escapeHtml(toLocalInput(Date.parse(t.post.when.postAt))) : ''}" aria-label="Post on: ${escapeHtml(t.topic)}"></label>`;
   if (t.done) return postStepHtml('When', 'done', '<p>You ticked it as posted.</p>');
   if (stage === 'sent') return postStepHtml('When', 'done', '<p>Posted.</p>');
   if (stage === 'scheduled') {
@@ -4726,21 +4764,11 @@ function postWhenStep(t, sched) {
   if (stage === 'failed') return postStepHtml('When', 'now', '<p>It failed to post.</p><a class="post-link" href="#/approvals">See why in the Outbox</a>');
   if (stage === 'ready' && t.post.words.needed) {
     return sched.linked
-      ? postStepHtml('When', 'now', `<p>Pick the time and check what goes out.</p>${postBtn('schedule', 'Schedule…', true)}${advice}`)
-      : postStepHtml('When', 'now', `<p>Copy it and post it yourself, then tick the box.</p>${/facebook|instagram/i.test(t.platform || '') && sched.enabled ? '<p class="post-hint">Want Facebook or Instagram posts scheduled for you? Switch on pendpost in <a href="#/apps">Connected apps</a>.</p>' : ''}${advice}`);
+      ? postStepHtml('When', 'now', `${picker}<p>Pick the time, then check what goes out.</p>${postBtn('schedule', 'Schedule…', true)}${advice}`)
+      : postStepHtml('When', 'now', `${picker}<p>On the day, Needs you reminds you. Copy it, post it yourself, then tick the box.</p>${/facebook|instagram/i.test(t.platform || '') && sched.enabled ? '<p class="post-hint">Want Facebook or Instagram posts scheduled for you? Switch on pendpost in <a href="#/apps">Connected apps</a>.</p>' : ''}${advice}`);
   }
-  if (stage === 'ready') return postStepHtml('When', 'now', '<p>Download the picture, post it yourself, then tick the box.</p>');
-  return postStepHtml('When', 'wait', `<p>Once the ${t.post.words.needed ? 'words are' : 'picture is'} ready.</p>${advice}`);
-}
-
-function postCheckStep(t) {
-  const c = t.post.check;
-  const deeper = c.deeper ? draftLink(c.deeper, 'See the deeper check') : (t.post.words.draft ? '<button type="button" class="link-btn" data-act="deeper">Deeper check</button>' : '');
-  if (!c.ran && !c.warnings.length) return postStepHtml('Check', 'wait', '<p>Runs once the words are written.</p>');
-  if (c.warnings.length) {
-    return postStepHtml('Check', 'now', `<p>${c.warnings.length} thing${c.warnings.length === 1 ? '' : 's'} to look at:</p><ul class="post-warnings">${c.warnings.map((w) => `<li>${escapeHtml(w)}</li>`).join('')}</ul>${deeper}`);
-  }
-  return postStepHtml('Check', 'done', `<p>Brand check found nothing. It runs again before anything is sent.</p>${deeper}`);
+  if (stage === 'ready') return postStepHtml('When', 'now', `${picker}<p>Download the picture, post it yourself, then tick the box.</p>`);
+  return postStepHtml('When', 'wait', `${picker}<p>Pick a day now if you like. You can post once the ${t.post.words.needed ? 'words are' : 'picture is'} ready.</p>${advice}`);
 }
 
 function postCardHtml(t, sched) {
@@ -4794,8 +4822,48 @@ function wirePostCards(el, plan, client, rerender) {
     const wordsDraft = t.post.words.draft;
     const actions = {
       draft: () => openSkillPanel(t.skill, { brief, ...fromPost }),
-      'plan-picture': () => openSkillPanel('image-generation', { brief: `Picture for this post: ${brief}`, reference: wordsDraft, ...fromPost }),
-      'when-advice': () => openSkillPanel('publishing', { brief: `When should I post this? ${brief}`, reference: wordsDraft, ...fromPost }),
+      // Photos & videos with "Your idea" filled in from this post: the owner
+      // picks the product photo, clicks Write the prompt, then Make.
+      'make-picture': () => {
+        const tall = /stor(y|ies)|reel|tiktok/i.test(t.platform || '');
+        state.studioHandoff = { client, taskId: t.id, postTopic: t.topic, skillName: '', draft: '', idea: t.topic, ...(tall ? { aspect: '9:16' } : {}) };
+        location.hash = '#/studio';
+      },
+      poster: () => {
+        const box = card.querySelector('.post-poster-form');
+        box.hidden = !box.hidden;
+        if (!box.hidden) box.querySelector('.post-poster-headline').focus();
+      },
+      'poster-go': async () => {
+        const box = card.querySelector('.post-poster-form');
+        const btn = box.querySelector('[data-act="poster-go"]');
+        btn.disabled = true;
+        try {
+          await postDashboard(`/plan/tasks/${encodeURIComponent(t.id)}/poster`, {
+            clientName: client,
+            headline: box.querySelector('.post-poster-headline').value,
+            line: box.querySelector('.post-poster-line').value,
+            shape: box.querySelector('.post-poster-shape').value,
+          });
+          showToast('Canva is making the poster. It shows on this post in a few minutes.', 'success');
+          rerender();
+        } finally { btn.disabled = false; }
+      },
+      'check-media': async () => {
+        const { items } = await fetchJson(`/media?${mediaQ()}`);
+        const item = items.find((i) => i.id === t.post.picture.media.id);
+        if (item) openMediaCompare(item, items, rerender);
+      },
+      'canva-refresh': async () => {
+        const btn = card.querySelector('[data-act="canva-refresh"]');
+        btn.disabled = true;
+        btn.textContent = 'Getting it from Canva…';
+        try {
+          await postDashboard(`/media/${encodeURIComponent(btn.dataset.media)}/canva-refresh`, { clientName: client });
+          showToast('The latest poster is on this post. Check it again before using it.', 'success');
+          rerender();
+        } catch (err) { btn.disabled = false; btn.textContent = 'Get the latest from Canva'; throw err; }
+      },
       deeper: () => openSkillPanel('final-publish-approval', { brief: `Give this post a last check before it goes out: ${brief}`, reference: wordsDraft, ...fromPost }),
       studio: () => {
         state.studioHandoff = { client, taskId: t.id, postTopic: t.topic, skillName: '', draft: '' };
@@ -4809,7 +4877,7 @@ function wirePostCards(el, plan, client, rerender) {
       schedule: async () => {
         const data = await fetchJson(`/history/${encodeURIComponent(wordsDraft)}`);
         const m = t.post.picture.media;
-        openScheduleForm(wordsDraft, data.content, { mediaId: m && m.usable ? m.id : '', platform: t.platform });
+        openScheduleForm(wordsDraft, data.content, { mediaId: m && m.usable ? m.id : '', platform: t.platform, postAt: t.post.when.postAt });
       },
       campaign: () => {
         const box = card.querySelector('.post-campaign-edit');
@@ -4826,6 +4894,16 @@ function wirePostCards(el, plan, client, rerender) {
       if (!btn || !actions[btn.dataset.act]) return;
       try { await actions[btn.dataset.act](); } catch (err) { showToast(err.message || 'Something went wrong.', 'error'); }
     });
+    // Post on: saved as soon as the owner picks a date and time.
+    const whenInput = card.querySelector('.post-when-input');
+    if (whenInput) {
+      whenInput.addEventListener('change', async () => {
+        try {
+          await patch(t.id, { postAt: whenInput.value ? new Date(whenInput.value).toISOString() : '' });
+          showToast(whenInput.value ? 'Saved. Needs you reminds you on the day.' : 'Date taken off.', 'success');
+        } catch (err) { showToast(err.message, 'error'); }
+      });
+    }
     card.querySelector('.post-campaign-input').addEventListener('keydown', (e) => {
       if (e.key === 'Enter') { e.preventDefault(); actions['campaign-save']().catch((err) => showToast(err.message, 'error')); }
     });
@@ -4999,6 +5077,14 @@ async function renderHomeWeek(el) {
   });
 
   wirePostCards(el, plan, client, rerender);
+  // While Canva makes a poster for a post, look again every 10 seconds.
+  clearTimeout(state.postsTimer);
+  if (plan.tasks.some((t) => t.post && t.post.picture.poster && t.post.picture.poster.state === 'making')) {
+    const route = currentRoute();
+    state.postsTimer = setTimeout(() => {
+      if (currentRoute() === route && state.activeClient === client && document.body.contains(el)) rerender();
+    }, 10000);
+  }
   // Came back from a tool panel's "Next" button: bring that post into view.
   if (state.focusPostId) {
     const card = el.querySelector(`.post-card[data-task="${CSS.escape(state.focusPostId)}"]`);
@@ -5198,6 +5284,9 @@ async function openScheduleForm(draftFile, body, opts = {}) {
   const tomorrow9 = new Date();
   tomorrow9.setDate(tomorrow9.getDate() + 1);
   tomorrow9.setHours(9, 0, 0, 0);
+  // The time the owner picked on the post card, if it is still ahead.
+  const picked = Date.parse(opts.postAt || '');
+  const startAt = picked > Date.now() + 10 * 60 * 1000 ? picked : tomorrow9.getTime();
   // Tick the platform(s) the post was written for: the post card's platform,
   // else the draft's own "Platform:" line. Neither named: Facebook, as before.
   const platformLine = opts.platform || ((String(body || '').match(/^\s*\**\s*Platform\s*\**\s*:\s*(.+)$/im) || [])[1] || '');
@@ -5219,7 +5308,7 @@ async function openScheduleForm(draftFile, body, opts = {}) {
             </div>
           </div>
           <label class="brief-label" for="sched-when">When (${escapeHtml(tz)})
-            <input type="datetime-local" id="sched-when" value="${escapeHtml(toLocalInput(tomorrow9.getTime()))}">
+            <input type="datetime-local" id="sched-when" value="${escapeHtml(toLocalInput(startAt))}">
           </label>
         </div>
         <label class="brief-label" for="sched-media">Photo or video
@@ -5778,8 +5867,12 @@ function studioBriefFrom(text) {
   const field = (re) => ((body.match(re) || [])[1] || '').trim();
   const none = (v) => !v || /^(not needed|none|n\/a|-)\.?$/i.test(v);
   const out = {};
-  const scene = field(/^\s*Photos\s*(?:&|and)\s*videos scene:\s*(.+)$/im);
-  if (!none(scene)) out.scene = scene.slice(0, 400);
+  // Image Generation writes "Prompt:" (older drafts: "Photos & videos scene:").
+  const scene = field(/^\s*Prompt:\s*(.+)$/im) || field(/^\s*Photos\s*(?:&|and)\s*videos scene:\s*(.+)$/im);
+  if (!none(scene) && !/^not needed/i.test(scene)) out.scene = scene.slice(0, 400);
+  const kind = field(/^\s*Kind of photo:\s*(.+)$/im).toLowerCase();
+  const KINDS = { 'clean shop photo': 'clean', 'in a real setting': 'lifestyle', 'festive season': 'festive', 'flat lay': 'flatlay', 'space for text': 'banner', 'describe it yourself': 'custom' };
+  if (KINDS[kind]) out.preset = KINDS[kind];
   const ratio = field(/^\s*Size:[^\n]*?\b(\d{1,2}:\d{1,2})\b/im) || field(/Format:[^\n]*?\b(\d{1,2}:\d{1,2})\b/i);
   if (ratio) out.aspect = ratio;
   const animate = field(/^\s*Animate a photo:\s*(.+)$/im);
@@ -5829,7 +5922,7 @@ async function renderStudio(view) {
     <div class="studio-handoff" role="status">
       <p>${hand.draft
         ? `Filled in from your <a href="#/history?open=${encodeURIComponent(hand.draft)}">${escapeHtml(toLabel(hand.skillName || 'skill'))} draft</a>${hand.postTopic ? ` for the post “${escapeHtml(hand.postTopic)}”` : ''}. Pick your real product photo in step 1, check the settings, then click Make.`
-        : `Making a picture for the post “${escapeHtml(hand.postTopic)}”. Upload or pick a photo, or click <b>Add to this post</b> on one below.`}
+        : `Making a picture for the post “${escapeHtml(hand.postTopic)}”. Pick your product photo in step 1, check the idea in step 2 and click <b>Write the prompt</b>, then Make. Already have the picture? Click <b>Add to this post</b> on it below.`}
         ${hand.taskId ? 'What you make here is added to that post.' : ''}</p>
       <div class="studio-row">${hand.taskId ? '<a class="secondary-btn" href="#/posts">Back to this post</a>' : ''}<button type="button" class="link-btn" id="st-hand-clear">Clear</button></div>
     </div>` : '';
@@ -5943,6 +6036,7 @@ async function renderStudio(view) {
     setSelect('#st-vshape', hand.aspect);
     setRadio('st-motion', hand.motion);
     if (hand.note) view.querySelector('#st-vnote').value = hand.note;
+    if (hand.idea) { view.querySelector('#st-idea').value = hand.idea; view.querySelector('#st-videa').value = hand.idea; }
     view.querySelector('#st-hand-clear').addEventListener('click', () => { state.studioHandoff = null; router(); });
   }
 
@@ -6123,7 +6217,21 @@ function openMediaCompare(item, items, onDone) {
   const show = (i) => (i.kind === 'video'
     ? `<video src="${escapeHtml(mediaSrc(i))}" controls autoplay muted loop playsinline></video>`
     : `<img src="${escapeHtml(mediaSrc(i))}" alt="${escapeHtml(i.title)}">`);
-  wrap.innerHTML = `
+  // A Canva poster has no product photo to compare with: check its words.
+  wrap.innerHTML = item.source === 'canva' ? `
+    <div class="sched-backdrop"></div>
+    <div class="sched-box media-compare-box" role="dialog" aria-modal="true" aria-labelledby="mc-title">
+      <div class="sched-head">
+        <h3 id="mc-title">Is everything on the poster right?</h3>
+        <button type="button" class="ref-modal-close" id="mc-close" aria-label="Close">&times;</button>
+      </div>
+      <div class="media-compare media-compare-one">
+        <figure>${show(item)}<figcaption>Canva poster: ${escapeHtml(item.title)}</figcaption></figure>
+      </div>
+      <p class="studio-note">Read every word, price and date. Canva's AI may have added a picture: make sure it doesn't show a product you don't sell or look like your product when it isn't. To change anything, open it in Canva, then click Get the latest from Canva on the post.</p>
+      <label class="media-confirm"><input type="checkbox" id="mc-ok"${item.check === 'ok' ? ' checked' : ''}> The words, prices and pictures are right</label>
+      <div class="studio-row"><button type="button" class="run-btn" id="mc-save">Save</button></div>
+    </div>` : `
     <div class="sched-backdrop"></div>
     <div class="sched-box media-compare-box" role="dialog" aria-modal="true" aria-labelledby="mc-title">
       <div class="sched-head">

@@ -393,11 +393,29 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
     return { item: view(item) };
   }
 
+  // A Canva poster (page 1, PNG) made for a post. It stays "pending" until
+  // the owner checks its words, prices and pictures, like any AI photo.
+  function addCanva(business, { buf, title, canvaId, editUrl, postId } = {}) {
+    const type = Buffer.isBuffer(buf) ? sniffImage(buf) : null;
+    if (!type) return { error: 'The poster from Canva is not a picture.' };
+    const { id, file } = saveFile(business, type.ext, buf);
+    const item = {
+      id, kind: 'photo', source: 'canva', file, title: clean(title, 80) || 'Canva poster', check: 'pending',
+      canvaId: String(canvaId || ''), editUrl: String(editUrl || ''), postId: String(postId || ''), createdAt: now(),
+    };
+    const idx = readIndex(business);
+    idx.items.push(item);
+    writeIndex(business, idx);
+    log(`[canva-poster] ${business || 'pixel-and-co'} ${id} ${buf.length} bytes post=${item.postId || '-'}`);
+    return { item: view(item) };
+  }
+
   // A photo that can be the start of a new photo or video: the owner's own,
   // or a generated one the owner has checked.
   function usableSource(business, id) {
     const src = getItem(business, id);
     if (!src || src.kind !== 'photo' || !src.file) return { error: 'Pick one of your photos first.' };
+    if (src.source === 'canva') return { error: 'A Canva poster can\'t be the start of a new photo or video. Pick a product photo.' };
     if (src.check !== 'real' && src.check !== 'ok') return { error: 'Check that AI photo first: tick "The product looks the same as my real one".' };
     const full = path.join(dirFor(business), src.file);
     if (!fs.existsSync(full)) return { error: 'That photo file is missing. Upload it again.' };
@@ -749,7 +767,7 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
     }
   }
 
-  return { status, list, fileOf, addUpload, generateImages, setCheck, remove, estimateVideo, startVideo, cancelVideo, pollOnce, resume, isId: (id) => ID_RE.test(String(id)) };
+  return { status, list, fileOf, addUpload, addCanva, generateImages, setCheck, remove, estimateVideo, startVideo, cancelVideo, pollOnce, resume, isId: (id) => ID_RE.test(String(id)) };
 }
 
 module.exports = { createMedia, ffmpegTools, priceFrom, planParts, LENGTHS, buildImagePrompt, buildVideoPrompt, readGeminiImage, sniffImage, PRESETS, MOTIONS, VIDEO_MODELS };

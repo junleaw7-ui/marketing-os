@@ -166,15 +166,18 @@ function createPlans({ root, clientsDir }) {
 
   // done: ticked as posted. media: the photo or video for this post ('' to
   // take it off). campaign: the campaign it belongs to ('' for none).
-  function updateTask(business, id, { done, media, campaign } = {}) {
+  // postAt: when the owner plans to post it (ISO time, '' for no date).
+  function updateTask(business, id, { done, media, campaign, postAt } = {}) {
     if (!TASK_ID_RE.test(id || '')) return { error: 'Unknown task.' };
     if (media !== undefined && media !== '' && !MEDIA_ID_RE.test(String(media))) return { error: 'Unknown photo or video.' };
+    if (postAt !== undefined && postAt !== '' && Number.isNaN(Date.parse(postAt))) return { error: 'Pick a date and time.' };
     return withPlan(business, (plan) => {
       const task = plan.tasks.find((t) => t.id === id);
       if (!task) return { error: 'Unknown task.' };
       if (done !== undefined) task.done = Boolean(done);
       if (media !== undefined) task.media = String(media);
       if (campaign !== undefined) task.campaign = cleanCampaign(campaign);
+      if (postAt !== undefined) task.postAt = postAt ? new Date(postAt).toISOString() : '';
       return null;
     });
   }

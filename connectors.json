@@ -244,7 +244,6 @@
       "request-outline-review"
     ],
     "skills": {
-      "image-generation": "read+draft",
       "thumbnail-and-cover-design": "read+draft",
       "carousel-production": "read+draft",
       "deck-production": "read+draft",
@@ -257,7 +256,11 @@
       "Brand templates and brand kits need Canva Pro or above; the other tools work on all plans."
     ],
     "credit": "Uses Canva's official MCP server (https://www.canva.dev/docs/apps/mcp/). Drafts are new private designs in your Canva account; tools that edit, overwrite, publish, comment, move, or upload are blocked.",
-    "_note": "Classified against the live server on 25 Nov 2026 (45 tools; it differs from the docs). Test connection reports any new, unclassified tool."
+    "_note": "Classified against the live server on 25 Nov 2026 (45 tools; it differs from the docs). Test connection reports any new, unclassified tool.",
+    "serverTools": [
+      "export-design"
+    ],
+    "serverToolsNote": "Used only by the dashboard itself, never by a skill: after the owner clicks Poster with text (Canva) on a post, the server exports page 1 as a PNG so the poster can be checked and scheduled with that post. Exporting makes a file; it does not publish, share or change the design. It stays in blockedTools, so every skill run is still refused it."
   },
   "web-search": {
     "name": "Web search",
@@ -489,7 +492,7 @@
     "blockedTools": [],
     "skills": {},
     "setup": [
-      "Turn on 2-Step Verification for the Gmail account, then create an App Password (Google Account \u2192 Security \u2192 App passwords).",
+      "Turn on 2-Step Verification for the Gmail account, then create an App Password (Google Account → Security → App passwords).",
       "Add GMAIL_USER (the address) and GMAIL_APP_PASSWORD (the 16 letters) to .env and restart the dashboard.",
       "Switch Gmail on for the business the address belongs to. Its Inbox then shows emails from the last 7 days (not newsletters or automatic mail). Nothing in Gmail is marked read, moved or deleted.",
       "Replies go out only after you approve them in the Outbox."
@@ -513,9 +516,9 @@
     "blockedTools": [],
     "skills": {},
     "setup": [
-      "In your Meta app, add the WhatsApp product and its test number (WhatsApp \u2192 API setup). Copy the access token and the phone number ID.",
-      "Add WHATSAPP_TOKEN, WHATSAPP_PHONE_NUMBER_ID, WHATSAPP_APP_SECRET (App settings \u2192 Basic) and WHATSAPP_VERIFY_TOKEN (any phrase you make up) to .env, and restart the dashboard.",
-      "Meta must reach this computer: run a secure tunnel such as Cloudflare Tunnel (cloudflared tunnel --url http://localhost:3000) and, in WhatsApp \u2192 Configuration, set the callback URL to the tunnel address + /webhooks/whatsapp with your verify phrase. Subscribe to the messages field.",
+      "In your Meta app, add the WhatsApp product and its test number (WhatsApp → API setup). Copy the access token and the phone number ID.",
+      "Add WHATSAPP_TOKEN, WHATSAPP_PHONE_NUMBER_ID, WHATSAPP_APP_SECRET (App settings → Basic) and WHATSAPP_VERIFY_TOKEN (any phrase you make up) to .env, and restart the dashboard.",
+      "Meta must reach this computer: run a secure tunnel such as Cloudflare Tunnel (cloudflared tunnel --url http://localhost:3000) and, in WhatsApp → Configuration, set the callback URL to the tunnel address + /webhooks/whatsapp with your verify phrase. Subscribe to the messages field.",
       "Switch WhatsApp messages on for the one business that owns the number. Replies go out only after you approve them in the Outbox."
     ],
     "credit": "WhatsApp Cloud API (Meta). Webhook signatures checked with the app secret (X-Hub-Signature-256).",

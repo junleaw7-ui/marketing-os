@@ -81,6 +81,10 @@ function listTools(app, mcp) {
     if (propose.length && !entry.executor) fail(app, 'has approval tools but no executor');
     if (propose.length && !Object.values(entry.skills || {}).some((a) => a.includes('propose'))) fail(app, 'has approval tools but no skill may propose');
     const dupes = all.filter((t, i) => all.indexOf(t) !== i);
+    // serverTools: tools only the server's own owner-clicked jobs may use;
+    // each must stay in blockedTools so no skill run ever gets it.
+    for (const t of entry.serverTools || []) if (!blocked.includes(t)) fail(app, `server tool "${t}" must also be in blockedTools`);
+    if ((entry.serverTools || []).length && !entry.serverToolsNote) fail(app, 'serverTools needs a serverToolsNote saying why');
     if (dupes.length) fail(app, `tools listed more than once: ${[...new Set(dupes)].join(', ')}`);
     // reviewedReadTools: read tools whose name sounds like a write, checked by
     // hand (e.g. pendpost's publish_preview only returns a preview). Each
