@@ -9,3 +9,7 @@
 [2026-12-02T12:49:51.309Z] [image] test-kuih-mak-jah 0df190ae1daa from 443a131f1664 preset=festive aspect=4:5 model=gemini-nano-banana-2.1
 [2026-12-02T12:50:23.620Z] [check] test-kuih-mak-jah 0df190ae1daa product matches
 [2026-12-04T10:39:43.089Z] [upload] ap-hair a0e1722e70da 630012 bytes
+[2026-12-04T14:22:53.844Z] [upload] tsh-resources-berhad 523a9951caa8 630012 bytes
+[2026-12-04T14:23:17.149Z] [delete] tsh-resources-berhad 523a9951caa8
+[2026-12-04T14:51:59.794Z] [canva-poster] pixel-and-co 7dda878d12d5 722862 bytes post=9c6410053e50
+[2026-12-04T14:52:18.134Z] [delete] pixel-and-co 7dda878d12d5
