@@ -24,6 +24,9 @@ const { createMedia } = require('./media');
 const MAKECARDS = require('./makecards');
 const { createFiles } = require('./files');
 const { createInsights } = require('./insights');
+const { createDashboards, NOTE_SKILLS } = require('./dashboards');
+const { festiveLine } = require('./festive');
+const RANGES = require('./ranges');
 const { unwrapLines } = require('./unwrap');
 const { createSheetsReader } = require('./sheets-read');
 const { createCanvaMaker } = require('./canva');
@@ -1285,9 +1288,13 @@ app.post('/inbox/:id/reply', (req, res) => {
   if (business === null) return;
   const message = INBOX.get(business, req.params.id);
   if (!message) return res.status(404).json({ error: 'Message not found.' });
-  runSkill({ skillName: 'reply-and-route', brief: replyBrief(message), clientName: business }, (err, result) => {
+  const topics = DASH.topicsOf(business);
+  runSkill({ skillName: 'reply-and-route', brief: replyBrief(message, topics.topics), clientName: business }, (err, result) => {
     if (err) return res.status(err.status || 500).json({ error: err.error });
     const parsed = parseReply(result.output);
+    // The same run picks the message's topic for Insights → Customers; a
+    // topic the owner already set is kept.
+    if (parsed.topic && topics.topics.length && !topics.tags[`m:${message.id}`]) DASH.setTag(business, `m:${message.id}`, parsed.topic);
     const updated = INBOX.update(business, message.id, {
       status: 'drafted', draft: result.filename || '', type: parsed.type, urgency: parsed.urgency, handler: parsed.handler,
     });
@@ -1895,6 +1902,7 @@ app.post('/plan', async (req, res) => {
     `Give a single week ("Week 1 (${label})") in the week-by-week plan.`,
     note ? `Happening ${which}: ${note}` : '',
     lastWeekLine(business),
+    festiveLine(new Date()),
     performance ? 'My latest Performance Mining draft is attached: build on what it found.' : '',
   ].filter(Boolean).join(' ');
   runSkill({
@@ -1956,17 +1964,31 @@ app.post('/plan/tasks/:id/results', (req, res) => {
 
 // Post campaigns (Insights page): views, likes and comments per campaign,
 // from Meta (posts pendpost published) or typed by the owner.
-app.get('/results/campaigns', mediaRoute(async (b) => {
+// With a date range (Insights tabs), only posts whose Post on date (or
+// week) falls in it.
+function campaignsView(b, q, items, live) {
+  let tasks = PLANS.allTasks(b);
+  let range = null;
+  if (q.period) {
+    const r = DASH.ranges(rangeQuery(q));
+    if (r.error) return r;
+    range = r.range;
+    tasks = tasks.filter((t) => RANGES.inRange(RANGES.dayOf(t.postAt) || RANGES.dayOf(t.week), range));
+  }
+  const out = RESULTS.campaignResults({ tasks, actions: ACTIONS.list(b), insights: items });
+  const hit = META_INSIGHTS.get(b || '');
+  return { ...out, range, meta: { live, lastFetch: (hit && hit.lastFetch) || '' } };
+}
+
+app.get('/results/campaigns', mediaRoute(async (b, body, req) => {
   const meta = await readMetaInsights(b);
   const st = SCHEDULER.status(b);
-  const out = RESULTS.campaignResults({ tasks: PLANS.allTasks(b), actions: ACTIONS.list(b), insights: meta.items });
-  const hit = META_INSIGHTS.get(b || '');
-  return { ...out, note: meta.note, meta: { live: Boolean(st.enabled && st.mode === 'live' && st.allowed), lastFetch: (hit && hit.lastFetch) || '' } };
+  return { ...campaignsView(b, req.query, meta.items, Boolean(st.enabled && st.mode === 'live' && st.allowed)), note: meta.note };
 }, { write: false }));
 
 // "Get the latest numbers from Meta": asks pendpost to read them (read-only,
 // on the owner's click), then shows the new totals.
-app.post('/results/refresh', mediaRoute(async (b) => {
+app.post('/results/refresh', mediaRoute(async (b, body) => {
   const st = SCHEDULER.status(b);
   if (!st.enabled || st.mode !== 'live' || !st.allowed) return { error: 'Numbers from Meta need pendpost switched on and live for this business. You can still type the numbers on each post.' };
   try {
@@ -1976,9 +1998,7 @@ app.post('/results/refresh', mediaRoute(async (b) => {
     return { error: /in_flight|already running/.test(err.message) ? 'Already reading the numbers. Try again in a minute.' : 'Meta did not give the numbers just now. Try again later.' };
   }
   const meta = await readMetaInsights(b);
-  const out = RESULTS.campaignResults({ tasks: PLANS.allTasks(b), actions: ACTIONS.list(b), insights: meta.items });
-  const hit = META_INSIGHTS.get(b || '');
-  return { ...out, note: meta.note, meta: { live: true, lastFetch: (hit && hit.lastFetch) || '' } };
+  return { ...campaignsView(b, body, meta.items, true), note: meta.note };
 }));
 
 // Make in Canva (Photos & videos, step 2), on the owner's click. Four kinds:
@@ -2318,6 +2338,105 @@ const INSIGHTS = createInsights({
 });
 app.get('/insights', mediaRoute((b) => ({ reports: INSIGHTS.list(b), skills: INSIGHTS.INSIGHT_SKILLS }), { write: false }));
 app.get('/insights/card', mediaRoute((b, body, req) => INSIGHTS.cardData(b, req.query.file, req.query.i), { write: false }));
+
+/* ---------- Insights dashboards (dashboards.js) ---------- */
+// Numbers, Customers and Competitors over any date range, compared with
+// another. The server counts every number; the model only drafts a topic
+// list, tags messages with one of those topics, and writes the note under a
+// tab when the owner clicks Write the note.
+const DASH = createDashboards({
+  root: ROOT, clientsDir: CLIENTS_DIR, inbox: INBOX, insights: INSIGHTS, connectors: CONNECTORS,
+  postResults: async (b) => {
+    const hit = META_INSIGHTS.get(b || '');
+    const items = hit && Date.now() - hit.at < 10 * 60 * 1000 ? hit.items : (await readMetaInsights(b)).items;
+    return RESULTS.postResults({ tasks: PLANS.allTasks(b), actions: ACTIONS.list(b), insights: items });
+  },
+});
+const RANGE_KEYS = ['period', 'since', 'until', 'compare', 'cSince', 'cUntil'];
+const rangeQuery = (src) => Object.fromEntries(RANGE_KEYS.map((k) => [k, typeof src[k] === 'string' ? src[k] : '']));
+
+// A short model call with no tools (topic list, tagging): the reply text.
+function askClaude(prompt, tag, business) {
+  const startedAt = Date.now();
+  return new Promise((resolve, reject) => {
+    runClaude(prompt, (err, stdout) => {
+      logLine('timing.log', `${new Date().toISOString()} ${tag} ${Date.now() - startedAt}ms`);
+      logLine('invocations.log', `${new Date().toISOString()} ${tag} ${business || 'pixel-and-co'}${err ? ' FAIL' : ''}`);
+      if (err) {
+        logLine('errors.log', `[${new Date().toISOString()}] [${tag}] ${err.message}`);
+        return reject(new Error('The assistant could not answer just now. Please try again.'));
+      }
+      resolve(String(stdout || ''));
+    });
+  });
+}
+
+// Messages are tagged once, in the background, after the topic list is
+// saved; one run per business at a time.
+const TAGGING = new Set();
+function tagInBackground(business) {
+  if (TAGGING.has(business)) return;
+  TAGGING.add(business);
+  DASH.tagMessages(business, (p) => askClaude(p, 'topic-tags', business), { limit: 200 })
+    .then((r) => logLine('invocations.log', `${new Date().toISOString()} topic-tags ${business || 'pixel-and-co'} tagged=${r.tagged || 0} left=${r.left || 0}`))
+    .catch((err) => logLine('errors.log', `[${new Date().toISOString()}] [topic-tags] ${err.message}`))
+    .finally(() => TAGGING.delete(business));
+}
+
+app.get('/dash/customers', mediaRoute((b, body, req) => ({ ...DASH.customers(b, rangeQuery(req.query)), tagging: TAGGING.has(b) }), { write: false }));
+app.get('/dash/numbers', mediaRoute((b, body, req) => DASH.numbers(b, rangeQuery(req.query)), { write: false }));
+app.get('/dash/competitors', mediaRoute((b, body, req) => DASH.competitors(b, rangeQuery(req.query)), { write: false }));
+
+app.get('/dash/topics', mediaRoute((b) => ({ ...DASH.topicsOf(b), tags: undefined, untagged: DASH.untagged(b).length, tagging: TAGGING.has(b) }), { write: false }));
+app.post('/dash/topics/draft', mediaRoute((b) => {
+  const profile = resolveProfilePaths(b);
+  let brand = '';
+  try { brand = profile ? fs.readFileSync(profile.brandMdPath, 'utf8') : ''; } catch { /* draft without it */ }
+  return DASH.draftTopics(b, (p) => askClaude(p, 'topic-list', b), { brand, library: LIBRARY.promptBlock(b) });
+}));
+app.put('/dash/topics', mediaRoute((b, body) => {
+  const out = DASH.saveTopics(b, body.topics);
+  if (out.error) return out;
+  logLine('invocations.log', `${new Date().toISOString()} topic-list-saved ${b || 'pixel-and-co'} ${out.topics.length}`);
+  if (DASH.untagged(b).length) tagInBackground(b);
+  return { ...out, tags: undefined, tagging: TAGGING.has(b) };
+}));
+app.post('/dash/topics/tag', mediaRoute((b) => {
+  if (!DASH.topicsOf(b).topics.length) return { error: 'Save your topic list first.' };
+  tagInBackground(b);
+  return { tagging: true };
+}));
+app.post('/dash/tag', mediaRoute((b, body) => DASH.setTag(b, body.key, body.topic)));
+
+app.get('/dash/numbers/choices', mediaRoute((b) => DASH.sheetChoices(b, FILES), { write: false }));
+app.get('/dash/numbers/columns', mediaRoute((b, body, req) => DASH.sourceColumns(b, { app: req.query.app, table: req.query.table }), { write: false }));
+app.post('/dash/numbers/sources', mediaRoute((b, body) => DASH.addSource(b, body)));
+app.post('/dash/numbers/sources/:id/delete', mediaRoute((b, body, req) => DASH.removeSource(b, req.params.id)));
+
+app.post('/dash/competitors', mediaRoute((b, body) => DASH.addCompetitor(b, body)));
+app.post('/dash/competitors/:id/delete', mediaRoute((b, body, req) => DASH.removeCompetitor(b, req.params.id)));
+app.post('/dash/competitor-notes', mediaRoute((b, body) => DASH.addNote(b, body)));
+app.post('/dash/competitor-notes/:id/delete', mediaRoute((b, body, req) => DASH.removeNote(b, req.params.id)));
+
+// Write the note: the tab's skill explains the numbers on screen (only
+// those). Saved like any draft, so it also shows under Past reports.
+app.post('/dash/note', mediaRoute(async (b, body) => {
+  const skillName = NOTE_SKILLS[body.tab];
+  if (!skillName) return { error: 'Unknown tab.' };
+  const q = rangeQuery(body);
+  const v = body.tab === 'numbers' ? await DASH.numbers(b, q) : body.tab === 'customers' ? DASH.customers(b, q) : DASH.competitors(b, q);
+  if (v.error) return v;
+  const empty = body.tab === 'numbers' ? !v.posts.out.now && !v.messages.now && !v.enquiries.now && !v.sheets.some((s) => s.now)
+    : body.tab === 'customers' ? !v.kpis.messages.now : !v.timeline.length;
+  if (empty) return { error: 'There is nothing in this range to explain yet.' };
+  const brief = `${DASH.noteBrief(body.tab, v)}`;
+  return new Promise((resolve) => {
+    runSkill({ skillName, brief, clientName: b }, (err, result) => {
+      if (err) return resolve({ error: err.error });
+      resolve({ output: result.output, filename: result.filename, skill: skillName, range: v.range.label });
+    });
+  });
+}));
 
 // Make in Canva (canva.js): one new design per click, in the owner's Canva,
 // through a run that may use only create-design, its job status and read-design.

@@ -49,7 +49,7 @@ function postResults({ tasks = [], actions = [], insights = [] }) {
     const r = meta
       ? { source: 'meta', views: meta.views, likes: meta.likes, comments: meta.comments, at: meta.at, link: '' }
       : owner ? { source: 'owner', views: owner.views, likes: owner.likes, comments: owner.comments, at: owner.at, link: owner.link || '' } : null;
-    return { id: t.id, topic: t.topic, platform: t.platform, campaign: t.campaign || '', week: t.week || '', posted, scheduledByPendpost: sent.length > 0, results: r };
+    return { id: t.id, topic: t.topic, platform: t.platform, campaign: t.campaign || '', week: t.week || '', postAt: t.postAt || '', posted, scheduledByPendpost: sent.length > 0, results: r };
   });
 }
 

@@ -93,6 +93,7 @@ Type: [Product question / Order / Complaint / Supplier or partner / Investor / M
 Urgency: [high / normal / low]
 Who handles it: [role, with the library contact if there is one]
 Language: [English / BM / Chinese / mixed]
+Topic: [one topic from the business's topic list in the brief; leave this line out if the brief gives no list]
 
 Reply:
 [the reply text, ready to send once any [NEED: ...] is filled in]
@@ -116,6 +117,7 @@ Save to library: [a fact worth adding, or "None"]
 
 **Input:** Message from WhatsApp, from +60 12-xxx 4410: "Hi, my hair very
 frizzy after rebonding. Which treatment should I buy? Can COD?"
+Topic list: Product question, Price, Delivery and payment, Booking, Other.
 Business library: products include "Frizz-care kit: for frizzy or
 damaged hair; price RM89"; contacts include "Order on WhatsApp: this
 number". No standard answer about COD.
@@ -126,6 +128,7 @@ Type: Product question
 Urgency: normal
 Who handles it: Customer orders: WhatsApp (this number)
 Language: English
+Topic: Product question
 
 Reply:
 Hi! For frizzy hair after rebonding, our Frizz-care kit (RM89) is made for frizzy or damaged hair. [NEED: whether COD is available, and where]. Just reply here to order.

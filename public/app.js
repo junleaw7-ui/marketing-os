@@ -3958,18 +3958,53 @@ function nextSkillsFor(skillName, skills) {
   return next;
 }
 
-/* ---------- Insights (insights.js) ---------- */
+/* ---------- Insights (insights.js, dashboards.js) ---------- */
 
-// The reading skills put their findings here, not in drafts. Their chart
-// and table cards only name a source; the server reads the rows now and the
-// page draws them, so every number shown was really in the sheet or file.
-const INSIGHT_STARTS = [
-  ['performance-mining', 'chart', 'Check my numbers', 'Sales, enquiries, post results: what worked and what to try next.'],
-  ['audience-analysis', 'users', 'Understand my customers', 'What customers ask and say, grouped by theme.'],
-  ['competitor-analysis', 'eye', 'Look at a competitor', 'A fair, factual read of what another business is doing.'],
-  ['content-strategy-and-bets', 'calendar', 'Plan my month', 'A few content bets and a week-by-week plan.'],
-  ['trend-monitoring', 'trending', 'Is this trend for us?', 'Whether a trend you spotted fits your business.'],
+// Insights is a set of dashboards over one date range, compared with
+// another (the same picker as Ad results). The server counts every number
+// from the business's own records; the assistant only writes the note under
+// a tab, when the owner clicks Write the note. The reading skills' older
+// text reports stay under Past reports.
+const INS_TABS = [
+  ['numbers', 'chart', 'Numbers'],
+  ['customers', 'users', 'Customers'],
+  ['competitors', 'eye', 'Competitors'],
+  ['campaigns', 'layers', 'Post campaigns'],
+  ['trends', 'trending', 'Trends'],
 ];
+const INS_PERIODS = [['last_7', 'Last 7 days'], ['last_30', 'Last 30 days'], ['this_month', 'This month'], ['last_month', 'Last month'], ['this_quarter', 'This quarter'], ['custom', 'Custom range']];
+const INS_RANGE_KEYS = ['period', 'since', 'until', 'compare', 'cSince', 'cUntil'];
+
+function insightsQuery() {
+  if (!state.insQuery) state.insQuery = { period: 'this_month', since: '', until: '', compare: 'previous', cSince: '', cUntil: '' };
+  return state.insQuery;
+}
+function insParams() {
+  const q = insightsQuery();
+  const p = new URLSearchParams({ client: state.activeClient || '' });
+  for (const k of INS_RANGE_KEYS) if (q[k]) p.set(k, q[k]);
+  return p;
+}
+const insRangeBody = () => Object.fromEntries(INS_RANGE_KEYS.map((k) => [k, insightsQuery()[k] || '']));
+const insNeedsDates = (q) => (q.period === 'custom' && !(q.since && q.until)) || (q.compare === 'custom' && !(q.cSince && q.cUntil));
+
+async function getDash(url) {
+  const res = await fetch(url);
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(body.error || `Request failed: ${res.status}`);
+  return body;
+}
+function putDashboard(url, body) {
+  return fetch(url, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'dashboard' },
+    body: JSON.stringify(body),
+  }).then(async (res) => {
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Something went wrong.');
+    return data;
+  });
+}
 
 const parseNum = (s) => {
   const t = String(s ?? '').replace(/RM|MYR|\$|%|,|\s/gi, '');
@@ -4018,8 +4053,8 @@ function insightChartSvg(data, width = 640) {
       const pts = s.values.map((v, i) => (v === null ? null : [cx(i), y(v)]));
       let d = '';
       pts.forEach((p, i) => { if (p) d += `${d && pts[i - 1] ? 'L' : 'M'}${p[0].toFixed(1)},${p[1].toFixed(1)}`; });
-      marks += `<path d="${d}" class="ic-line ic-s${s.i + 1}"/>`;
-      marks += pts.map((p) => (p ? `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="4" class="ic-dot ic-s${s.i + 1}"/>` : '')).join('');
+      marks += `<path d="${d}" class="ic-line ic-s${s.i + 1}${s.i ? ' ic-dash' : ''}"/>`;
+      if (xs.length <= 45) marks += pts.map((p) => (p ? `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${xs.length > 20 ? 2.5 : 4}" class="ic-dot ic-s${s.i + 1}"/>` : '')).join('');
     });
   } else {
     const n = series.length;
@@ -4052,35 +4087,19 @@ function insightTableHtml(data) {
     ${data.truncated ? '<p class="ic-note">Showing the first 200 rows.</p>' : ''}`;
 }
 
-function insightBadges(data) {
-  return '';
-}
-
-async function loadInsightCard(el, file, i) {
-  let data;
-  try {
-    const res = await fetch(`/insights/card?${mediaQ()}&file=${encodeURIComponent(file)}&i=${i}`);
-    data = await res.json();
-  } catch (err) { data = { error: 'Could not load this chart.' }; }
-  if (data.error) {
-    el.innerHTML = `<p class="ic-error">${escapeHtml(data.error)}</p>`;
-    return;
-  }
-  const foot = `<p class="ic-source">From ${escapeHtml(data.source)} · read ${escapeHtml(formatTimestamp(data.readAt))}</p>`;
-  if (data.type === 'table' || !data.rows.length) {
-    el.innerHTML = `<div class="ic-head"><h3 class="ic-title">${escapeHtml(data.title)}</h3>${insightBadges(data)}</div>${data.rows.length ? insightTableHtml(data) : '<p class="ic-note">No rows yet.</p>'}${foot}`;
-    return;
-  }
+// Draws one chart card (title, legend, chart with hover, the numbers as a
+// table) into el. xLabel: how the hover names a point (e.g. the compare
+// range's day for the second line).
+function drawInsightChart(el, data, { sub = '', foot = '', tipLabel } = {}) {
+  const head = `<div class="ic-head"><h3 class="ic-title">${escapeHtml(data.title)}</h3></div>`;
+  if (!data.rows.length) { el.innerHTML = `${head}<p class="ic-note">No rows yet.</p>${foot}`; return; }
   const chart = insightChartSvg(data, el.clientWidth - 24);
-  if (!chart) {
-    el.innerHTML = `<div class="ic-head"><h3 class="ic-title">${escapeHtml(data.title)}</h3>${insightBadges(data)}</div><p class="ic-note">These columns have no numbers to chart, so here they are as a table.</p>${insightTableHtml(data)}${foot}`;
-    return;
-  }
+  if (!chart) { el.innerHTML = `${head}<p class="ic-note">These columns have no numbers to chart, so here they are as a table.</p>${insightTableHtml(data)}${foot}`; return; }
   const legend = chart.series.length > 1
-    ? `<ul class="ic-legend">${chart.series.map((s) => `<li><span class="ic-key ic-s${s.i + 1}${data.kind === 'line' ? ' line' : ''}"></span>${escapeHtml(s.name)}</li>`).join('')}</ul>` : '';
-  el.innerHTML = `
-    <div class="ic-head"><h3 class="ic-title">${escapeHtml(data.title)}</h3>${insightBadges(data)}</div>
-    ${chart.series.length === 1 ? `<p class="ic-sub">${escapeHtml(chart.series[0].name)} by ${escapeHtml(prettyCol(data.columns[0]).toLowerCase())}</p>` : ''}
+    ? `<ul class="ic-legend">${chart.series.map((s) => `<li><span class="ic-key ic-s${s.i + 1}${data.kind === 'line' ? ' line' : ''}${s.i && data.kind === 'line' ? ' dash' : ''}"></span>${escapeHtml(s.name)}</li>`).join('')}</ul>` : '';
+  const subLine = sub || (chart.series.length === 1 ? `${chart.series[0].name} by ${prettyCol(data.columns[0]).toLowerCase()}` : '');
+  el.innerHTML = `${head}
+    ${subLine ? `<p class="ic-sub">${escapeHtml(subLine)}</p>` : ''}
     ${legend}
     <div class="ic-plot">${chart.svg}<div class="ic-tip" hidden></div></div>
     <details class="ic-numbers"><summary>Show the numbers</summary>${insightTableHtml(data)}</details>
@@ -4093,24 +4112,42 @@ async function loadInsightCard(el, file, i) {
   plot.querySelectorAll('.ic-hit').forEach((hit) => {
     const show = () => {
       const i = Number(hit.dataset.i);
-      tip.innerHTML = `<strong>${escapeHtml(shortX(chart.xs[i]))}</strong>${chart.series.map((s) => `<span><i class="ic-key ic-s${s.i + 1}"></i>${escapeHtml(s.name)}: ${escapeHtml(fmtNum(s.values[i]))}</span>`).join('')}`;
+      tip.innerHTML = `<strong>${escapeHtml(tipLabel ? tipLabel(i) : shortX(chart.xs[i]))}</strong>${chart.series.map((s) => `<span><i class="ic-key ic-s${s.i + 1}"></i>${escapeHtml(s.name)}: ${escapeHtml(fmtNum(s.values[i]))}</span>`).join('')}`;
       tip.hidden = false;
       const x = chart.cx(i);
       cross.setAttribute('x1', x); cross.setAttribute('x2', x); cross.setAttribute('visibility', 'visible');
       const scale = svg.getBoundingClientRect().width / chart.W;
-      const left = x * scale;
-      tip.style.left = `${Math.min(Math.max(left, 70), plot.clientWidth - 70)}px`;
+      tip.style.left = `${Math.min(Math.max(x * scale, 70), plot.clientWidth - 70)}px`;
     };
     hit.addEventListener('mouseenter', show);
+    hit.addEventListener('focus', show);
     hit.addEventListener('mouseleave', () => { tip.hidden = true; cross.setAttribute('visibility', 'hidden'); });
   });
+}
+
+// A past report's chart or table card: the rows are read now by the server.
+async function loadInsightCard(el, file, i) {
+  let data;
+  try {
+    const res = await fetch(`/insights/card?${mediaQ()}&file=${encodeURIComponent(file)}&i=${i}`);
+    data = await res.json();
+  } catch (err) { data = { error: 'Could not load this chart.' }; }
+  if (data.error) {
+    el.innerHTML = `<p class="ic-error">${escapeHtml(data.error)}</p>`;
+    return;
+  }
+  const foot = `<p class="ic-source">From ${escapeHtml(data.source)} · read ${escapeHtml(formatTimestamp(data.readAt))}</p>`;
+  if (data.type === 'table') {
+    el.innerHTML = `<div class="ic-head"><h3 class="ic-title">${escapeHtml(data.title)}</h3></div>${data.rows.length ? insightTableHtml(data) : '<p class="ic-note">No rows yet.</p>'}${foot}`;
+    return;
+  }
+  drawInsightChart(el, data, { foot });
 }
 
 function insightCalendarHtml(card) {
   return `<div class="ic-head"><h3 class="ic-title">${card.rows.length} planned ${card.rows.length === 1 ? 'post' : 'posts'}</h3></div>
     <div class="ic-table-wrap"><table class="ic-table"><thead><tr><th scope="col">Date</th><th scope="col">Platform</th><th scope="col">Format</th><th scope="col">Post idea</th></tr></thead>
-    <tbody>${card.rows.map((r) => `<tr><td>${escapeHtml(shortX(r.date))}</td><td>${escapeHtml(r.platform)}</td><td>${escapeHtml(r.format || '')}</td><td>${escapeHtml(r.post_idea)}${r.notes ? `<br><small>${escapeHtml(r.notes)}</small>` : ''}</td></tr>`).join('')}</tbody></table></div>
-    <p class="ic-note">Add to calendar comes in the next update. For now, copy what you want into your calendar.</p>`;
+    <tbody>${card.rows.map((r) => `<tr><td>${escapeHtml(shortX(r.date))}</td><td>${escapeHtml(r.platform)}</td><td>${escapeHtml(r.format || '')}</td><td>${escapeHtml(r.post_idea)}${r.notes ? `<br><small>${escapeHtml(r.notes)}</small>` : ''}</td></tr>`).join('')}</tbody></table></div>`;
 }
 
 // A report's text, escaped, with the model's **bold** shown as bold and
@@ -4123,17 +4160,501 @@ function findingsHtml(body) {
     .replace(/^#{1,4}\s+(.+)$/gm, '<b>$1</b>');
 }
 
+/* Range bar: the same choices and wording as Ad results. */
+function insRangeBarHtml(q, { compare = true } = {}) {
+  const today = toLocalInput(Date.now()).slice(0, 10);
+  const dates = (prefix, since, until, hidden) => `
+    <div class="range-dates" id="${prefix}-dates"${hidden ? ' hidden' : ''}>
+      <label>From <input type="date" id="${prefix}-since" max="${today}" value="${escapeHtml(since || '')}"></label>
+      <label>To <input type="date" id="${prefix}-until" max="${today}" value="${escapeHtml(until || '')}"></label>
+      <button type="button" class="secondary-btn" id="${prefix}-apply">Apply</button>
+    </div>`;
+  return `
+    <div class="results-bar ins-range">
+      <div class="range-pick">
+        <div class="filter-tabs" id="ins-period" role="group" aria-label="Date range">
+          ${INS_PERIODS.map(([p, label]) => `<button type="button" class="filter-tab${q.period === p ? ' active' : ''}" data-p="${p}" aria-pressed="${q.period === p}">${label}</button>`).join('')}
+        </div>
+        ${dates('ins-rg', q.since, q.until, q.period !== 'custom')}
+      </div>
+      ${compare ? `<div class="range-pick">
+        <label class="range-compare">Compare with
+          <select id="ins-compare">
+            <option value="previous"${q.compare === 'previous' ? ' selected' : ''}>Previous period</option>
+            <option value="custom"${q.compare === 'custom' ? ' selected' : ''}>Custom range</option>
+            <option value="none"${q.compare === 'none' ? ' selected' : ''}>No comparison</option>
+          </select>
+        </label>
+        ${dates('ins-cp', q.cSince, q.cUntil, q.compare !== 'custom')}
+      </div>` : ''}
+    </div>`;
+}
+
+function bindInsRangeBar(view, rerender) {
+  const q = insightsQuery();
+  view.querySelectorAll('#ins-period .filter-tab').forEach((b) => b.addEventListener('click', () => {
+    q.period = b.dataset.p;
+    rerender();
+  }));
+  const apply = (prefix, a, b) => {
+    const btn = view.querySelector(`#${prefix}-apply`);
+    if (!btn) return;
+    btn.addEventListener('click', () => {
+      const since = view.querySelector(`#${prefix}-since`).value;
+      const until = view.querySelector(`#${prefix}-until`).value;
+      if (!since || !until) { showToast('Pick both dates.', 'error'); return; }
+      if (since > until) { showToast('The start date is after the end date.', 'error'); return; }
+      q[a] = since; q[b] = until;
+      rerender();
+    });
+  };
+  apply('ins-rg', 'since', 'until');
+  apply('ins-cp', 'cSince', 'cUntil');
+  const cmp = view.querySelector('#ins-compare');
+  if (cmp) cmp.addEventListener('change', () => { q.compare = cmp.value; rerender(); });
+}
+
+const insRangeLine = (v) => `<p class="range-line">Showing <b>${escapeHtml(v.range.label)}</b> (${v.range.days} day${v.range.days === 1 ? '' : 's'})${v.compare ? ` · compared with <b>${escapeHtml(v.compare.label)}</b>` : ''}</p>`;
+
+// A number card; "no numbers yet" instead of 0 when there were none.
+function insKpi({ label, pair, fmt = NUM, better = 'up', sub = '' }) {
+  const none = pair.now === null || pair.now === undefined;
+  return kpiCard({
+    label, value: pair.now, fmt, better,
+    // No comparison when either side has no numbers (never shown as 0).
+    before: none || pair.before === null || pair.before === undefined ? undefined : pair.before,
+    sub: none ? 'No numbers yet' : sub,
+  });
+}
+
+// The day the compare line stands for at point i (day 1 with day 1).
+function compareTip(v) {
+  return (i) => {
+    const d = v.perDay ? v.perDay.rows[i] : null;
+    if (!d) return '';
+    if (!v.compare) return shortX(d[0]);
+    const c = new Date(`${v.compare.since}T00:00:00`);
+    c.setDate(c.getDate() + i);
+    const iso = `${c.getFullYear()}-${String(c.getMonth() + 1).padStart(2, '0')}-${String(c.getDate()).padStart(2, '0')}`;
+    return `${shortX(d[0])} (vs ${shortX(iso)})`;
+  };
+}
+
+/* The note under a tab ("What this means"): written only on click. */
+const INS_NOTE_SKILL = { numbers: 'performance-mining', customers: 'audience-analysis', competitors: 'competitor-analysis' };
+function insNoteHtml(tab) {
+  const key = `${state.activeClient}|${tab}|${JSON.stringify(insRangeBody())}`;
+  const saved = (state.insNotes || {})[key];
+  return `
+    <section class="ins-note" data-tab="${tab}">
+      <div class="ins-note-head">
+        <div><h3 class="ic-title">What this means</h3>
+        <p class="ins-report-meta">A short note about the numbers above, for this range only. It uses no other numbers.</p></div>
+        <button type="button" class="secondary-btn" data-note-run>${saved ? 'Write it again' : 'Write the note'}</button>
+      </div>
+      <div class="ins-note-body">${saved ? `<div class="ins-body">${findingsHtml(saved.output)}</div><p class="ins-report-meta">Written ${escapeHtml(formatTimestamp(saved.at))} · kept under Past reports.</p>` : ''}</div>
+    </section>`;
+}
+function bindInsNote(root, tab) {
+  const box = root.querySelector('.ins-note');
+  if (!box) return;
+  const btn = box.querySelector('[data-note-run]');
+  btn.addEventListener('click', async () => {
+    btn.disabled = true;
+    btn.textContent = 'Writing…';
+    box.querySelector('.ins-note-body').innerHTML = '<p class="ic-note">Reading the numbers on this page. This takes about a minute.</p>';
+    try {
+      const out = await postDashboard('/dash/note', { clientName: state.activeClient, tab, ...insRangeBody() });
+      state.insNotes = state.insNotes || {};
+      state.insNotes[`${state.activeClient}|${tab}|${JSON.stringify(insRangeBody())}`] = { output: out.output, at: Date.now() };
+      box.querySelector('.ins-note-body').innerHTML = `<div class="ins-body">${findingsHtml(out.output)}</div><p class="ins-report-meta">Written just now · kept under Past reports.</p>`;
+      btn.textContent = 'Write it again';
+    } catch (err) {
+      box.querySelector('.ins-note-body').innerHTML = `<p class="ic-error">${escapeHtml(err.message)}</p>`;
+      btn.textContent = 'Write the note';
+    }
+    btn.disabled = false;
+  });
+}
+
+/* ---------- Insights page ---------- */
+
 async function renderInsights(view) {
-  view.innerHTML = '<div class="empty-state">Loading insights...</div>';
-  const data = await fetchJson(`/insights?${mediaQ()}`);
-  const open = new URLSearchParams(location.hash.split('?')[1] || '').get('open');
+  const params = new URLSearchParams(location.hash.split('?')[1] || '');
+  const open = params.get('open');
+  const asked = params.get('tab');
+  if (INS_TABS.some(([t]) => t === asked)) state.insTab = asked;
+  if (!state.insTab) state.insTab = 'numbers';
   const business = clientLabel(state.activeClient);
-  const starts = INSIGHT_STARTS.map(([skill, ic, label, hint]) => `
-    <button type="button" class="ins-start" data-skill="${skill}">
-      <span class="make-icon" aria-hidden="true">${icon(ic, 18)}</span>
-      <span><b>${escapeHtml(label)}</b><small>${escapeHtml(hint)}</small></span>
-    </button>`).join('');
-  const reports = data.reports.map((r) => {
+  view.innerHTML = '<div class="empty-state">Loading insights...</div>';
+  let reports = [];
+  try { reports = (await fetchJson(`/insights?${mediaQ()}`)).reports; } catch (err) { reports = []; }
+  if (open) {
+    const r = reports.find((x) => x.filename === open);
+    if (r && r.skill === 'trend-monitoring') state.insTab = 'trends';
+  }
+  const tab = state.insTab;
+  const q = insightsQuery();
+  const ranged = !['trends'].includes(tab);
+  view.innerHTML = `
+    <div class="hero hero-wide">
+      <h1>Insights</h1>
+      <p>What ${escapeHtml(business)}'s numbers, customers and competitors are showing. Every number is counted from your own records when you open this page, never typed by the assistant.</p>
+    </div>
+    <div class="ins-tabs filter-tabs" role="tablist" aria-label="Insights">
+      ${INS_TABS.map(([t, ic, label]) => `<button type="button" role="tab" class="filter-tab ins-tab${t === tab ? ' active' : ''}" aria-selected="${t === tab}" data-tab="${t}">${icon(ic, 15)}<span>${label}</span></button>`).join('')}
+    </div>
+    ${ranged ? insRangeBarHtml(q, { compare: tab !== 'campaigns' }) : ''}
+    <div id="ins-body" role="tabpanel"><div class="empty-state">Loading...</div></div>
+    ${insPastReportsHtml(reports, open)}`;
+  view.querySelectorAll('.ins-tab').forEach((b) => b.addEventListener('click', () => {
+    state.insTab = b.dataset.tab;
+    if (params.get('tab') || open) history.replaceState(null, '', '#/insights');
+    renderInsights(view);
+  }));
+  if (ranged) bindInsRangeBar(view, () => renderInsights(view));
+  bindPastReports(view);
+  const body = view.querySelector('#ins-body');
+  if (ranged && insNeedsDates(tab === 'campaigns' ? { ...q, compare: 'none' } : q)) {
+    body.innerHTML = '<div class="empty-state">Pick the dates, then Apply.</div>';
+  } else if (tab === 'numbers') await renderInsNumbers(body);
+  else if (tab === 'customers') await renderInsCustomers(body);
+  else if (tab === 'competitors') await renderInsCompetitors(body);
+  else if (tab === 'campaigns') await loadPostCampaigns(body);
+  else renderInsTrends(body, reports, open);
+  const target = open && view.querySelector('.ins-report.is-open');
+  if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+/* Numbers: posts, messages, enquiries and the owner's own sheets. */
+async function renderInsNumbers(el) {
+  let v;
+  try { v = await getDash(`/dash/numbers?${insParams()}`); } catch (err) { el.innerHTML = `<div class="empty-state">${escapeHtml(err.message)}</div>`; return; }
+  const p = v.posts;
+  const kpis = [
+    insKpi({ label: 'Posts out', pair: p.out, sub: p.out.now ? `${p.measured} with numbers` : '' }),
+    insKpi({ label: 'Views', pair: p.views }),
+    insKpi({ label: 'Likes', pair: p.likes }),
+    insKpi({ label: 'Comments', pair: p.comments }),
+    insKpi({ label: 'Customer messages', pair: v.messages, sub: '<a href="#/insights?tab=customers">See them by topic</a>' }),
+    ...(v.hasEnquiries ? [insKpi({ label: 'Enquiries recorded', pair: v.enquiries })] : []),
+    ...v.sheets.map((s) => (s.error
+      ? `<div class="kpi"><div class="l">${escapeHtml(s.label)}</div><div class="n">–</div><div class="t bad">${escapeHtml(s.error)}</div></div>`
+      : insKpi({ label: s.label, pair: { now: s.now, before: s.before }, fmt: s.money ? RM : NUM, sub: escapeHtml(s.from) }))),
+  ].join('');
+  const charts = [
+    (v.messages.now || v.messages.before || v.enquiries.now || v.enquiries.before) ? { id: 'msgs', title: 'Customer messages per day', data: v.perDay } : null,
+    ...v.sheets.filter((s) => !s.error && (s.now !== null || s.before !== null)).map((s) => ({ id: `s-${s.id}`, title: `${s.label} per day`, data: s.perDay })),
+  ].filter(Boolean);
+  const top = p.top.length ? `
+    <section class="ins-report">
+      <h3 class="ic-title">Most-seen posts</h3>
+      <div class="table-scroll res-table" tabindex="0" role="region" aria-label="Most-seen posts">
+        <table><thead><tr><th>Post on</th><th>Post</th><th class="num">Views</th><th class="num">Likes</th><th class="num">Comments</th></tr></thead>
+        <tbody>${p.top.map((x) => `<tr><td>${escapeHtml(shortX(x.day))}</td><td>${x.platform ? `${escapeHtml(x.platform)} · ` : ''}${escapeHtml(x.topic)}${x.campaign ? `<br><small>${escapeHtml(x.campaign)}</small>` : ''}</td><td class="num">${NUM(x.views)}</td><td class="num">${NUM(x.likes)}</td><td class="num">${NUM(x.comments)}</td></tr>`).join('')}</tbody></table>
+      </div>
+    </section>` : '';
+  el.innerHTML = `
+    ${insRangeLine(v)}
+    <div class="kpis ins-kpis">${kpis}</div>
+    ${charts.length ? `<div class="ins-charts">${charts.map((c) => `<div class="ic-card" data-chart="${escapeHtml(c.id)}"></div>`).join('')}</div>` : '<p class="ic-note">No messages or sheet rows in this range yet, so there is nothing to chart.</p>'}
+    ${top}
+    ${insSheetsHtml(v.sources)}
+    <p class="ins-report-meta ins-ads-link">Ad spend and ad results are on the <a href="#/results">Ad results</a> page.</p>
+    ${insNoteHtml('numbers')}`;
+  charts.forEach((c) => drawInsightChart(el.querySelector(`[data-chart="${CSS.escape(c.id)}"]`), { kind: 'line', title: c.title, columns: c.data.columns, rows: c.data.rows }, { tipLabel: compareTip({ ...v, perDay: c.data }) }));
+  bindInsSheets(el, () => renderInsNumbers(el));
+  bindInsNote(el, 'numbers');
+}
+
+// The owner's own sheets: picked once (which column is the date, which is
+// the number), then read every time the page opens.
+function insSheetsHtml(sources) {
+  return `
+    <details class="ins-findings ins-sheets"${sources.length ? '' : ' open'}>
+      <summary>Your own sheets (${sources.length}) · sales, orders, walk-ins</summary>
+      ${sources.length ? `<ul class="ins-source-list">${sources.map((s) => `
+        <li><span><b>${escapeHtml(s.label)}</b> <span class="ins-report-meta">${escapeHtml(s.app)} › ${escapeHtml(s.table)} · date: ${escapeHtml(s.dateCol)} · ${s.how === 'sum' ? `adds up: ${escapeHtml(s.valueCol)}` : 'counts the rows'}</span></span>
+        <button type="button" class="link-btn" data-src-del="${escapeHtml(s.id)}">Remove</button></li>`).join('')}</ul>` : '<p class="ins-report-meta">Add a sheet once: pick it, then say which column has the date and which has the number. It is read again each time you open Insights.</p>'}
+      <div class="ins-src-form">
+        <div class="ins-form-row">
+          <label>Where is it?<select class="src-app"><option value="">Pick…</option></select></label>
+          <label class="src-table-wrap">Sheet<select class="src-table"></select><input type="text" class="src-table-text" placeholder="Spreadsheet name › tab" hidden></label>
+          <button type="button" class="secondary-btn src-load">Show its columns</button>
+        </div>
+        <div class="src-cols" hidden></div>
+      </div>
+    </details>`;
+}
+
+function bindInsSheets(el, reload) {
+  const box = el.querySelector('.ins-sheets');
+  if (!box) return;
+  box.querySelectorAll('[data-src-del]').forEach((b) => b.addEventListener('click', async () => {
+    try { await postDashboard(`/dash/numbers/sources/${encodeURIComponent(b.dataset.srcDel)}/delete`, { clientName: state.activeClient }); showToast('Removed.', 'success'); reload(); } catch (err) { showToast(err.message, 'error'); }
+  }));
+  const appSel = box.querySelector('.src-app');
+  const tableSel = box.querySelector('.src-table');
+  const tableText = box.querySelector('.src-table-text');
+  const cols = box.querySelector('.src-cols');
+  let choices = null;
+  getDash(`/dash/numbers/choices?${mediaQ()}`).then((c) => {
+    choices = c;
+    const opts = [
+      c.files.length ? '<option value="file">Attached file</option>' : '',
+      c.records.length ? '<option value="sample-data">Business records</option>' : '',
+      c.googleSheets ? '<option value="google-sheets">Google Sheets</option>' : '',
+    ].join('');
+    appSel.innerHTML = opts ? `<option value="">Pick…</option>${opts}` : '<option value="">Nothing to pick yet</option>';
+    if (!opts) cols.hidden = false, cols.innerHTML = '<p class="ic-note">Attach a sales sheet (Excel or CSV) with Add file on any brief, or switch on Google Sheets or Business records in Connected apps.</p>';
+  }).catch(() => {});
+  appSel.addEventListener('change', () => {
+    const a = appSel.value;
+    tableText.hidden = a !== 'google-sheets';
+    tableSel.hidden = a === 'google-sheets';
+    const list = !choices ? [] : a === 'file' ? choices.files : a === 'sample-data' ? choices.records : [];
+    tableSel.innerHTML = list.map((n) => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join('');
+  });
+  box.querySelector('.src-load').addEventListener('click', async () => {
+    const app = appSel.value;
+    const table = app === 'google-sheets' ? tableText.value.trim() : tableSel.value;
+    if (!app || !table) { showToast('Pick the sheet first.', 'error'); return; }
+    cols.hidden = false;
+    cols.innerHTML = '<p class="ic-note">Reading the sheet…</p>';
+    let c;
+    try { c = await getDash(`/dash/numbers/columns?${mediaQ()}&app=${encodeURIComponent(app)}&table=${encodeURIComponent(table)}`); } catch (err) { cols.innerHTML = `<p class="ic-error">${escapeHtml(err.message)}</p>`; return; }
+    const opt = (pick) => c.columns.map((n) => `<option${pick(n) ? ' selected' : ''}>${escapeHtml(n)}</option>`).join('');
+    const guessDate = (n) => /date|day|week|tarikh|日期/i.test(n);
+    cols.innerHTML = `
+      <p class="ins-report-meta">${escapeHtml(c.label)}. First rows: ${c.sample.map((r) => escapeHtml(r.slice(0, 4).join(' · '))).join(' | ')}</p>
+      <div class="ins-form-row">
+        <label>Name it<input type="text" class="src-label" maxlength="40" placeholder="e.g. Sales (RM)"></label>
+        <label>Date column<select class="src-date">${opt(guessDate)}</select></label>
+        <label>What to count<select class="src-how"><option value="sum">Add up a number column</option><option value="count">Count the rows (one row = one order)</option></select></label>
+        <label class="src-val-wrap">Number column<select class="src-val">${opt((n) => !guessDate(n) && /sales|rm|amount|total|revenue|orders|qty|jualan/i.test(n))}</select></label>
+        <label class="ins-check"><input type="checkbox" class="src-money"> It's money (RM)</label>
+      </div>
+      <button type="button" class="run-btn src-save">Add this sheet</button>`;
+    const how = cols.querySelector('.src-how');
+    how.addEventListener('change', () => { cols.querySelector('.src-val-wrap').hidden = how.value === 'count'; });
+    cols.querySelector('.src-save').addEventListener('click', async () => {
+      try {
+        await postDashboard('/dash/numbers/sources', {
+          clientName: state.activeClient, app, table, label: cols.querySelector('.src-label').value.trim(),
+          dateCol: cols.querySelector('.src-date').value, valueCol: cols.querySelector('.src-val').value, how: how.value, money: cols.querySelector('.src-money').checked,
+        });
+        showToast('Added. Its numbers now show at the top.', 'success');
+        reload();
+      } catch (err) { showToast(err.message, 'error'); }
+    });
+  });
+}
+
+/* Customers: what people ask, by topic, channel and day. */
+async function renderInsCustomers(el) {
+  let v;
+  try { v = await getDash(`/dash/customers?${insParams()}`); } catch (err) { el.innerHTML = `<div class="empty-state">${escapeHtml(err.message)}</div>`; return; }
+  const k = v.kpis;
+  const topicsBox = !v.topics.length ? `
+    <section class="ins-report ins-topics-setup">
+      <h3 class="ic-title">Sort messages by topic</h3>
+      <p class="ins-report-meta">Pick 5 to 7 topics your customers ask about (Price, Booking, Delivery…). The assistant suggests a list from your brand profile and library; you edit it and save. After that each message gets one topic, and you can change it.</p>
+      <div class="studio-row"><button type="button" class="run-btn" data-topics-draft>Suggest topics</button><button type="button" class="secondary-btn" data-topics-own>Type my own</button></div>
+      <div class="ins-topics-edit" hidden></div>
+    </section>` : '';
+  const tagLine = v.topics.length && v.untagged
+    ? `<div class="ins-banner">${v.tagging ? `Sorting ${v.untagged} message${v.untagged === 1 ? '' : 's'} into your topics… This page updates by itself.` : `${v.untagged} message${v.untagged === 1 ? ' has' : 's have'} no topic yet. <button type="button" class="link-btn" data-tag-run>Sort them now</button>`}</div>` : '';
+  const kpis = [
+    insKpi({ label: 'Customer messages', pair: k.messages, better: '' }),
+    `<div class="kpi"><div class="l">Not replied yet</div><div class="n">${NUM(k.waiting)}</div><div class="t">${k.waiting ? '<a href="#/inbox">Open the Inbox</a>' : 'In this range, from the Inbox'}</div></div>`,
+    `<div class="kpi"><div class="l">Asked about most</div><div class="n ins-kpi-word">${k.topTopic ? escapeHtml(k.topTopic.name) : '–'}</div><div class="t">${k.topTopic ? `${k.topTopic.now} message${k.topTopic.now === 1 ? '' : 's'}${k.topTopic.before !== null ? ` · ${k.topTopic.before} before` : ''}` : (v.topics.length ? 'No topics in this range yet' : 'Set your topics below')}</div></div>`,
+    `<div class="kpi"><div class="l">Busiest channel</div><div class="n ins-kpi-word">${k.topChannel ? escapeHtml(k.topChannel.name) : '–'}</div><div class="t">${k.topChannel ? `${k.topChannel.now} message${k.topChannel.now === 1 ? '' : 's'}` : 'No messages in this range'}</div></div>`,
+  ].join('');
+  const hasAny = k.messages.now || k.messages.before;
+  const topicRows = v.byTopic.map((t) => [t.name, String(t.now), ...(v.compare ? [String(t.before ?? 0)] : [])]);
+  const opt = (sel) => v.topics.map((t) => `<option${t === sel ? ' selected' : ''}>${escapeHtml(t)}</option>`).join('');
+  el.innerHTML = `
+    ${insRangeLine(v)}
+    ${topicsBox}${tagLine}
+    <div class="kpis ins-kpis">${kpis}</div>
+    ${hasAny ? `<div class="ins-charts">
+      <div class="ic-card" data-chart="day"></div>
+      ${topicRows.length ? '<div class="ic-card" data-chart="topic"></div>' : ''}
+    </div>` : '<div class="empty-state">No customer messages in this range. Messages come from the <a href="#/inbox">Inbox</a> (pasted, Gmail or WhatsApp) and the enquiries table in Business records.</div>'}
+    ${v.byChannel.length ? `<section class="ins-report">
+      <h3 class="ic-title">By channel</h3>
+      <div class="table-scroll res-table"><table><thead><tr><th>Channel</th><th class="num">This range</th>${v.compare ? '<th class="num">Compare range</th>' : ''}</tr></thead>
+      <tbody>${v.byChannel.map((c) => `<tr><td>${escapeHtml(c.name)}</td><td class="num">${c.now}</td>${v.compare ? `<td class="num">${c.before ?? 0}</td>` : ''}</tr>`).join('')}</tbody></table></div>
+    </section>` : ''}
+    ${v.latest.length ? `<details class="ins-findings"${v.latest.length <= 8 ? ' open' : ''}><summary>Messages in this range (${v.latest.length}${k.messages.now > v.latest.length ? ` of ${k.messages.now}` : ''})</summary>
+      <ul class="ins-msg-list">${v.latest.map((m) => `
+        <li>
+          <div class="ins-msg-meta">${escapeHtml(shortX(m.day))} · ${escapeHtml(m.channel)}${m.from ? ` · ${escapeHtml(m.from)}` : ''}${m.source === 'records' ? ' · recorded enquiry' : ''}</div>
+          <div class="ins-msg-text">${escapeHtml(m.text)}</div>
+          ${v.topics.length ? `<label class="ins-msg-topic">Topic <select data-tag="${escapeHtml(m.key)}">${m.topic ? '' : '<option value="" selected>Not sorted yet</option>'}${opt(m.topic)}</select></label>` : ''}
+        </li>`).join('')}</ul>
+    </details>` : ''}
+    ${v.topics.length ? `<details class="ins-findings"><summary>Your topics: ${escapeHtml(v.topics.join(', '))}</summary><div class="ins-topics-edit"></div></details>` : ''}
+    ${v.sources.length ? `<p class="ins-report-meta">From: ${escapeHtml(v.sources.join(', '))}.</p>` : ''}
+    ${insNoteHtml('customers')}`;
+  if (hasAny) {
+    drawInsightChart(el.querySelector('[data-chart="day"]'), { kind: 'line', title: 'Messages per day', columns: v.perDay.columns, rows: v.perDay.rows }, { tipLabel: compareTip(v) });
+    if (topicRows.length) drawInsightChart(el.querySelector('[data-chart="topic"]'), { kind: 'bar', title: 'What they asked about', columns: ['Topic', 'This range', ...(v.compare ? ['Compare range'] : [])], rows: topicRows }, { sub: 'Messages by topic' });
+  }
+  el.querySelectorAll('[data-tag]').forEach((s) => s.addEventListener('change', async () => {
+    if (!s.value) return;
+    try { await postDashboard('/dash/tag', { clientName: state.activeClient, key: s.dataset.tag, topic: s.value }); showToast('Topic saved.', 'success'); renderInsCustomers(el); } catch (err) { showToast(err.message, 'error'); }
+  }));
+  const run = el.querySelector('[data-tag-run]');
+  if (run) run.addEventListener('click', async () => {
+    try { await postDashboard('/dash/topics/tag', { clientName: state.activeClient }); renderInsCustomers(el); } catch (err) { showToast(err.message, 'error'); }
+  });
+  // While messages are being sorted, look again every 8 seconds.
+  if (v.tagging) setTimeout(() => { if (document.body.contains(el) && state.insTab === 'customers') renderInsCustomers(el); }, 8000);
+  bindTopicEditor(el, v.topics, () => renderInsCustomers(el));
+  bindInsNote(el, 'customers');
+}
+
+function bindTopicEditor(el, topics, reload) {
+  const box = el.querySelector('.ins-topics-edit');
+  if (!box) return;
+  const show = (list) => {
+    box.hidden = false;
+    box.innerHTML = `
+      <label class="ins-topics-label">One topic per line (at most 7; "Other" is always added)
+        <textarea rows="7" class="ins-topics-text">${escapeHtml(list.filter((t) => t !== 'Other').join('\n'))}</textarea></label>
+      <div class="studio-row"><button type="button" class="run-btn" data-topics-save>Save topics</button></div>
+      ${topics.length ? '<p class="ins-report-meta">Messages under a topic you take off move to Other.</p>' : '<p class="ins-report-meta">When you save, the messages you already have are sorted into these topics.</p>'}`;
+    box.querySelector('[data-topics-save]').addEventListener('click', async () => {
+      const list2 = box.querySelector('.ins-topics-text').value.split('\n').map((t) => t.trim()).filter(Boolean);
+      try { await putDashboard('/dash/topics', { clientName: state.activeClient, topics: list2 }); showToast('Topics saved.', 'success'); reload(); } catch (err) { showToast(err.message, 'error'); }
+    });
+  };
+  if (topics.length) { show(topics); return; }
+  const draft = el.querySelector('[data-topics-draft]');
+  const own = el.querySelector('[data-topics-own]');
+  own.addEventListener('click', () => show([]));
+  draft.addEventListener('click', async () => {
+    draft.disabled = true;
+    draft.textContent = 'Suggesting…';
+    try { const out = await postDashboard('/dash/topics/draft', { clientName: state.activeClient }); show(out.topics); } catch (err) { showToast(err.message, 'error'); }
+    draft.disabled = false;
+    draft.textContent = 'Suggest topics';
+  });
+}
+
+/* Competitors: dated notes of what the owner saw. */
+async function renderInsCompetitors(el) {
+  let v;
+  try { v = await getDash(`/dash/competitors?${insParams()}`); } catch (err) { el.innerHTML = `<div class="empty-state">${escapeHtml(err.message)}</div>`; return; }
+  const today = toLocalInput(Date.now()).slice(0, 10);
+  const counted = v.competitors.filter((c) => c.posts.now !== null || c.posts.before !== null);
+  el.innerHTML = `
+    ${insRangeLine(v)}
+    <p class="ins-report-meta">Write down what you see a competitor do: how many posts, a price or promo, a link. Only what you wrote is shown; nothing is read from their pages.</p>
+    ${v.competitors.length ? `<div class="kpis ins-kpis">${v.competitors.map((c) => `
+      <div class="kpi">
+        <div class="l">${c.link ? `<a href="${escapeHtml(c.link)}" target="_blank" rel="noopener noreferrer">${escapeHtml(c.name)}</a>` : escapeHtml(c.name)}</div>
+        <div class="n">${c.posts.now === null ? '–' : NUM(c.posts.now)}</div>
+        <div class="t">${c.posts.now === null ? 'Posts not counted' : 'posts seen'}${c.posts.now !== null && c.posts.before !== null ? ` · ${NUM(c.posts.before)} before` : ''}</div>
+        <div class="t">${c.lastPrice ? `Last price or promo (${escapeHtml(shortX(c.lastPrice.day))}): ${escapeHtml(c.lastPrice.text)}` : 'No price or promo written down'}</div>
+        <div class="t">${c.notes} note${c.notes === 1 ? '' : 's'} in this range${c.lastSeen ? ` · last ${escapeHtml(shortX(c.lastSeen))}` : ''}</div>
+      </div>`).join('')}</div>` : ''}
+    ${counted.length ? '<div class="ins-charts"><div class="ic-card" data-chart="posts"></div></div>' : ''}
+    <section class="ins-report ins-comp-forms">
+      ${v.competitors.length ? `
+      <h3 class="ic-title">Write down what you saw</h3>
+      <div class="ins-form-row">
+        <label>Competitor<select class="cn-who">${v.competitors.map((c) => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)}</option>`).join('')}</select></label>
+        <label>Date seen<input type="date" class="cn-date" max="${today}" value="${today}"></label>
+        <label>Posts seen since last time<input type="number" min="0" step="1" class="cn-posts" placeholder="leave empty if you didn't count"></label>
+      </div>
+      <div class="ins-form-row">
+        <label class="grow">Price or promo seen<input type="text" class="cn-price" maxlength="200" placeholder="e.g. Breakfast set RM15, weekdays"></label>
+        <label class="grow">Link<input type="url" class="cn-link" placeholder="https://"></label>
+      </div>
+      <label class="grow">Note<input type="text" class="cn-note" maxlength="300" placeholder="One line about what you noticed"></label>
+      <div class="studio-row"><button type="button" class="run-btn" data-cn-save>Save the note</button></div>` : '<h3 class="ic-title">Add a competitor to follow</h3>'}
+      <details${v.competitors.length ? '' : ' open'}><summary>${v.competitors.length ? 'Add or remove a competitor' : 'Add one'}</summary>
+        <div class="ins-form-row">
+          <label class="grow">Name<input type="text" class="cc-name" maxlength="60"></label>
+          <label class="grow">Their page (optional)<input type="url" class="cc-link" placeholder="https://"></label>
+          <button type="button" class="secondary-btn" data-cc-add>Add</button>
+        </div>
+        ${v.competitors.length ? `<ul class="ins-source-list">${v.competitors.map((c) => `<li><span>${escapeHtml(c.name)}</span><button type="button" class="link-btn" data-cc-del="${escapeHtml(c.id)}">Remove with its notes</button></li>`).join('')}</ul>` : ''}
+      </details>
+    </section>
+    ${v.timeline.length ? `<section class="ins-report"><h3 class="ic-title">What you saw in this range</h3>
+      <ul class="ins-timeline">${v.timeline.map((x) => `
+        <li><span class="ins-tl-day">${escapeHtml(shortX(x.day))}</span>
+          <div><b>${escapeHtml(x.name)}</b>${x.posts !== null ? ` · ${x.posts} post${x.posts === 1 ? '' : 's'} seen` : ''}
+            ${x.price ? `<div>Price or promo: ${escapeHtml(x.price)}</div>` : ''}
+            ${x.note ? `<div>${escapeHtml(x.note)}</div>` : ''}
+            ${x.link ? `<div><a href="${escapeHtml(x.link)}" target="_blank" rel="noopener noreferrer">${escapeHtml(x.link)}</a></div>` : ''}
+          </div>
+          <button type="button" class="link-btn" data-cn-del="${escapeHtml(x.id)}">Delete</button></li>`).join('')}</ul>
+    </section>` : (v.competitors.length ? '<p class="ic-note">No notes in this range yet.</p>' : '')}
+    ${v.competitors.length ? insNoteHtml('competitors') : ''}`;
+  if (counted.length) {
+    drawInsightChart(el.querySelector('[data-chart="posts"]'), {
+      kind: 'bar', title: 'Posts you saw', columns: ['Competitor', 'This range', ...(v.compare ? ['Compare range'] : [])],
+      rows: counted.map((c) => [c.name, c.posts.now === null ? '' : String(c.posts.now), ...(v.compare ? [c.posts.before === null ? '' : String(c.posts.before)] : [])]),
+    }, { sub: 'Only the posts you counted' });
+  }
+  const reload = () => renderInsCompetitors(el);
+  const val = (s) => { const x = el.querySelector(s); return x ? x.value.trim() : ''; };
+  const add = el.querySelector('[data-cc-add]');
+  add.addEventListener('click', async () => {
+    try { await postDashboard('/dash/competitors', { clientName: state.activeClient, name: val('.cc-name'), link: val('.cc-link') }); showToast('Added.', 'success'); reload(); } catch (err) { showToast(err.message, 'error'); }
+  });
+  const save = el.querySelector('[data-cn-save]');
+  if (save) save.addEventListener('click', async () => {
+    try {
+      await postDashboard('/dash/competitor-notes', { clientName: state.activeClient, competitor: val('.cn-who'), date: val('.cn-date'), posts: val('.cn-posts'), price: val('.cn-price'), link: val('.cn-link'), note: val('.cn-note') });
+      showToast('Saved.', 'success'); reload();
+    } catch (err) { showToast(err.message, 'error'); }
+  });
+  el.querySelectorAll('[data-cn-del]').forEach((b) => b.addEventListener('click', async () => {
+    try { await postDashboard(`/dash/competitor-notes/${encodeURIComponent(b.dataset.cnDel)}/delete`, { clientName: state.activeClient }); reload(); } catch (err) { showToast(err.message, 'error'); }
+  }));
+  el.querySelectorAll('[data-cc-del]').forEach((b) => b.addEventListener('click', async () => {
+    if (!window.confirm('Remove this competitor and every note about it?')) return;
+    try { await postDashboard(`/dash/competitors/${encodeURIComponent(b.dataset.ccDel)}/delete`, { clientName: state.activeClient }); reload(); } catch (err) { showToast(err.message, 'error'); }
+  }));
+  bindInsNote(el, 'competitors');
+}
+
+/* Trends: each trend check as a scorecard. */
+const SCORE_CLASS = { Yes: 'yes', Partly: 'partly', No: 'no', 'Use it': 'yes', Maybe: 'partly', Skip: 'no' };
+function renderInsTrends(el, reports, open) {
+  const checks = reports.filter((r) => r.skill === 'trend-monitoring');
+  el.innerHTML = `
+    <div class="ins-trends-head">
+      <p class="ins-report-meta">Paste a trend you spotted (a TikTok format, a sound, a viral post). You get a scorecard: does it fit your brand and customers, is it easy to make, is the timing right.</p>
+      <button type="button" class="run-btn" data-trend-run>${icon('trending', 16)} Is this trend for us?</button>
+    </div>
+    ${checks.length ? checks.map((r) => {
+      const s = r.scorecard;
+      return `<article class="ins-report ins-score${r.filename === open ? ' is-open' : ''}">
+        <header class="ins-score-head">
+          <div><h3 class="ic-title">${escapeHtml((s && s.trend) || r.brief || 'Trend check')}</h3>
+          <p class="ins-report-meta">${escapeHtml(formatTimestamp(r.timestamp))}</p></div>
+          ${s && s.verdict ? `<span class="score-pill big ${SCORE_CLASS[s.verdict] || ''}">${escapeHtml(s.verdict)}</span>` : ''}
+        </header>
+        ${s && s.rows.length ? `<ul class="score-rows">${s.rows.map((x) => `<li><span class="score-label">${escapeHtml(x.label)}</span><span class="score-pill ${SCORE_CLASS[x.score] || ''}">${escapeHtml(x.score)}</span><span class="score-why">${escapeHtml(x.why)}</span></li>`).join('')}</ul>` : '<p class="ic-note">This check was written before scorecards. Its text is below.</p>'}
+        ${s && s.why ? `<p><b>Why:</b> ${escapeHtml(s.why)}</p>` : ''}
+        ${s && s.how ? `<p><b>How to join in:</b> ${escapeHtml(s.how)}</p>` : ''}
+        <details class="ins-findings"${s && s.rows.length ? '' : ' open'}><summary>Read the full check</summary><div class="ins-body">${findingsHtml(r.body)}</div></details>
+      </article>`;
+    }).join('') : '<div class="empty-state">No trend checks yet.</div>'}`;
+  el.querySelector('[data-trend-run]').addEventListener('click', () => openSkillPanel('trend-monitoring'));
+}
+
+/* Past reports: the reading skills' text reports and notes, newest first. */
+function insPastReportsHtml(reports, open) {
+  const list = reports.filter((r) => r.skill !== 'trend-monitoring');
+  if (!list.length) return '';
+  const items = list.map((r) => {
     const visual = r.cards.map((c, i) => (c.type === 'chart' || c.type === 'table'
       ? `<div class="ic-card" data-file="${escapeHtml(r.filename)}" data-i="${i}"><p class="ic-note">Reading the numbers...</p></div>`
       : c.type === 'calendar_rows' ? `<div class="ic-card">${insightCalendarHtml(c)}</div>` : '')).join('');
@@ -4145,27 +4666,25 @@ async function renderInsights(view) {
           <span class="make-icon" aria-hidden="true">${skillIcon(r.skill, 18)}</span>
           <div>
             <h2 class="ins-report-title">${escapeHtml(toLabel(r.skill))}</h2>
-            <p class="ins-report-meta">${escapeHtml(formatTimestamp(r.timestamp))}${r.brief ? ` · “${escapeHtml(r.brief)}”` : ''}</p>
+            <p class="ins-report-meta">${escapeHtml(formatTimestamp(r.timestamp))}${r.brief ? ` · “${escapeHtml(r.brief.length > 160 ? `${r.brief.slice(0, 160)}…` : r.brief)}”` : ''}</p>
             ${extras ? `<p class="ins-report-meta">${escapeHtml(extras)}</p>` : ''}
           </div>
         </header>
-        ${visual ? `<div class="ins-visuals">${visual}</div>` : ''}
+        ${visual ? `<div class="ins-visuals" data-lazy>${visual}</div>` : ''}
         <details class="ins-findings"${r.filename === open && !visual ? ' open' : ''}><summary>Read the findings</summary><div class="ins-body">${findingsHtml(r.body)}</div></details>
       </article>`;
   }).join('');
-  view.innerHTML = `
-    <div class="hero hero-wide">
-      <h1>Insights</h1>
-      <p>What ${escapeHtml(business)}'s numbers and customers are telling you. Charts are drawn from your own sheets and files, read when you open this page, never typed by the assistant.</p>
-    </div>
-    <section class="ins-starts" aria-label="Start a new insight">${starts}</section>
-    <section class="ins-report ins-campaigns" id="ins-campaigns" aria-label="Post campaigns"><p class="ic-note">Adding up your post campaigns...</p></section>
-    ${reports || '<div class="empty-state">Nothing here yet. Pick one above: attach your sales sheet or connect Google Sheets, and the charts appear here.</div>'}`;
-  view.querySelectorAll('.ins-start').forEach((b) => b.addEventListener('click', () => openSkillPanel(b.dataset.skill)));
-  view.querySelectorAll('.ic-card[data-file]').forEach((el) => loadInsightCard(el, el.dataset.file, el.dataset.i));
-  loadPostCampaigns(view.querySelector('#ins-campaigns'));
-  const target = open && view.querySelector('.ins-report.is-open');
-  if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const isOpen = open && list.some((r) => r.filename === open);
+  return `<details class="ins-past"${isOpen ? ' open' : ''}><summary><h2 class="ins-past-title">Past reports (${list.length})</h2></summary>${items}</details>`;
+}
+
+// Past reports' charts are read only once the list is opened.
+function bindPastReports(view) {
+  const past = view.querySelector('.ins-past');
+  if (!past) return;
+  const load = () => past.querySelectorAll('.ic-card[data-file]:not([data-done])').forEach((el) => { el.dataset.done = '1'; loadInsightCard(el, el.dataset.file, el.dataset.i); });
+  if (past.open) load();
+  past.addEventListener('toggle', () => { if (past.open) load(); });
 }
 
 // Post campaigns: views, likes and comments added up per campaign (the name
@@ -4174,7 +4693,7 @@ async function renderInsights(view) {
 async function loadPostCampaigns(el, fresh) {
   let data = fresh;
   if (!data) {
-    try { data = await fetchJson(`/results/campaigns?${mediaQ()}`); } catch (err) { el.innerHTML = `<p class="ic-note">${escapeHtml(err.message)}</p>`; return; }
+    try { data = await getDash(`/results/campaigns?${insParams()}`); } catch (err) { el.innerHTML = `<div class="empty-state">${escapeHtml(err.message)}</div>`; return; }
   }
   const n = (v) => (v === null || v === undefined ? '–' : Number(v).toLocaleString('en-MY'));
   const named = data.campaigns.filter((c) => c.name);
@@ -4198,11 +4717,13 @@ async function loadPostCampaigns(el, fresh) {
     ? `<div class="studio-row"><button type="button" class="secondary-btn" id="ins-campaigns-refresh">Get the latest numbers from Meta</button><span class="ins-report-meta">${when ? `Last read ${escapeHtml(when)}.` : 'Not read yet.'}</span></div>`
     : '';
   el.innerHTML = `
+    ${data.range ? insRangeLine({ range: data.range, compare: null }) : ''}
+    <section class="ins-report ins-campaigns">
     <header class="ins-report-head">
-      <span class="make-icon" aria-hidden="true">${icon('chart', 18)}</span>
+      <span class="make-icon" aria-hidden="true">${icon('layers', 18)}</span>
       <div>
         <h2 class="ins-report-title">Post campaigns</h2>
-        <p class="ins-report-meta">Which campaign's posts are seen most. Numbers come from Meta for posts scheduled here, or from what you typed on each post. Posts with no numbers yet are not counted as 0.</p>
+        <p class="ins-report-meta">Posts whose Post on date is in this range. Which campaign's posts are seen most. Numbers come from Meta for posts scheduled here, or from what you typed on each post. Posts with no numbers yet are not counted as 0.</p>
       </div>
     </header>
     ${data.posts.length ? `${lead}
@@ -4211,7 +4732,7 @@ async function loadPostCampaigns(el, fresh) {
         <thead><tr><th>Campaign</th><th class="num">Posts out</th><th class="num">With numbers</th><th class="num">Views</th><th class="num">Views per post</th><th class="num">Likes</th><th class="num">Comments</th></tr></thead>
         <tbody>${rows}</tbody>
       </table>
-    </div>` : '<p class="ic-note">No posts are out yet. Once you tick a post as posted, or pendpost publishes it, it shows here.</p>'}
+    </div>` : `<p class="ic-note">${data.range ? 'No posts went out in this range. Pick a longer range, or tick a post as posted on the Posts page.' : 'No posts are out yet. Once you tick a post as posted, or pendpost publishes it, it shows here.'}</p>`}
     ${data.posts.length && !data.measured ? '<p class="ic-note">No numbers yet. Open a posted post on the <a href="#/posts">Posts</a> page and click <b>Add the numbers</b>.</p>' : ''}
     ${data.note ? `<p class="ic-note">${escapeHtml(data.note)}</p>` : ''}
     ${metaLine}
@@ -4241,7 +4762,8 @@ async function loadPostCampaigns(el, fresh) {
           </div>
         </li>`;
       }).join('')}</ul>
-    </details>` : ''}`;
+    </details>` : ''}
+    </section>`;
   el.querySelectorAll('.ins-post-list li').forEach((li) => {
     const form = li.querySelector('.post-results-form');
     const save = async (results) => {
@@ -4266,7 +4788,7 @@ async function loadPostCampaigns(el, fresh) {
       btn.disabled = true;
       btn.textContent = 'Reading the numbers from Meta…';
       try {
-        const out = await postDashboard('/results/refresh', { clientName: state.activeClient });
+        const out = await postDashboard('/results/refresh', { clientName: state.activeClient, ...insRangeBody() });
         loadPostCampaigns(el, out);
         showToast('Got the latest numbers from Meta.', 'success');
       } catch (err) {

@@ -37,6 +37,23 @@ function pickColumns(allRows, wanted) {
   return { columns: idx.map((i) => header[i]), rows: body.slice(0, MAX_ROWS), truncated: body.length > MAX_ROWS };
 }
 
+// A trend check's scorecard: four Yes / Partly / No lines and the verdict,
+// read from the text trend-monitoring writes (its fixed output format).
+const SCORE_LINES = [['brand', 'Fits our brand'], ['customers', 'Fits our customers'], ['effort', 'Easy to make'], ['timing', 'Good timing']];
+function trendScorecard(body) {
+  const text = String(body || '');
+  const line = (label) => {
+    const m = text.match(new RegExp(`^\\s*\\**${label}:?\\**\\s*:?\\s*\\**(Yes|Partly|No)\\b\\**\\s*[—–-]?\\s*(.*)$`, 'im'));
+    return m ? { score: m[1].charAt(0).toUpperCase() + m[1].slice(1).toLowerCase(), why: m[2].trim() } : null;
+  };
+  const rows = SCORE_LINES.map(([key, label]) => ({ key, label, ...(line(label) || {}) })).filter((r) => r.score);
+  const v = text.match(/^\s*\**Fit for [^:\n]*:?\**\s*:?\s*\**(Use it|Maybe|Skip)\b\**\s*[—–-]?\s*(.*)$/im);
+  const trend = text.match(/^\s*Trend Check\s*[—–-]\s*(.+?)(?:,\s*\d{4}-\d{2}-\d{2})?\s*$/im);
+  const how = text.match(/^\s*How to join in\s*:\s*(.+)$/im);
+  if (!rows.length && !v) return null;
+  return { trend: trend ? trend[1].trim() : '', rows, verdict: v ? v[1] : '', why: v ? v[2].trim() : '', how: how ? how[1].trim() : '' };
+}
+
 function createInsights({ root, outputDir, filenameRe, parseOutputFile, decodeCards, files, connectors, sheets, now = () => Date.now() }) {
   const cache = new Map();
 
@@ -61,10 +78,11 @@ function createInsights({ root, outputDir, filenameRe, parseOutputFile, decodeCa
       files: parsed.files || '',
       cards: decodeCards(parsed.make, skill),
       body: unwrapLines(parsed.body),
+      scorecard: skill === 'trend-monitoring' ? trendScorecard(parsed.body) : null,
     };
   }
 
-  // The reading skills' results for one business, newest first.
+// The reading skills' results for one business, newest first.
   function list(business) {
     if (!fs.existsSync(outputDir)) return [];
     const out = [];
@@ -145,7 +163,7 @@ function createInsights({ root, outputDir, filenameRe, parseOutputFile, decodeCa
     return value;
   }
 
-  return { list, cardData, INSIGHT_SKILLS };
+  return { list, cardData, readSource, INSIGHT_SKILLS };
 }
 
-module.exports = { createInsights, pickColumns, splitTable, INSIGHT_SKILLS };
+module.exports = { createInsights, pickColumns, splitTable, trendScorecard, INSIGHT_SKILLS };
