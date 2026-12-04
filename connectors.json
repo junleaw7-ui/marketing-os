@@ -258,9 +258,12 @@
     "credit": "Uses Canva's official MCP server (https://www.canva.dev/docs/apps/mcp/). Drafts are new private designs in your Canva account; tools that edit, overwrite, publish, comment, move, or upload are blocked.",
     "_note": "Classified against the live server on 25 Nov 2026 (45 tools; it differs from the docs). Test connection reports any new, unclassified tool.",
     "serverTools": [
-      "export-design"
+      "export-design",
+      "create-upload-url",
+      "generate-image",
+      "get-generate-image-job"
     ],
-    "serverToolsNote": "Used only by the dashboard itself, never by a skill: after the owner clicks Poster with text (Canva) on a post, the server exports page 1 as a PNG so the poster can be checked and scheduled with that post. Exporting makes a file; it does not publish, share or change the design. It stays in blockedTools, so every skill run is still refused it."
+    "serverToolsNote": "Used only by the dashboard itself, never by a skill, and only after the owner clicks Make in Canva in Photos & videos: create-upload-url sends the owner's own photo to their own Canva (the server sends the bytes), generate-image and get-generate-image-job make a Canva AI picture, and export-design brings page 1 of a new design back as a PNG. None of them publish, share or change an existing design, and every result stays \"needs check\". They stay in blockedTools, so every skill run is still refused them."
   },
   "web-search": {
     "name": "Web search",

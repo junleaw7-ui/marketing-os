@@ -111,7 +111,7 @@ test('a post planned for today reminds the owner, unless scheduled or done', () 
 
 test('a Canva poster asks for a words check, not a product compare', () => {
   const r = buildNeeds({ now, media: [{ id: 'p1', kind: 'photo', source: 'canva', check: 'pending', file: 'p.png', title: 'Poster: closed 25 Dec', createdAt: now }] });
-  assert.match(r.items[0].title, /Canva poster/);
+  assert.match(r.items[0].title, /Canva picture/);
   assert.match(r.items[0].detail, /word, price/);
 });
 

@@ -2693,3 +2693,15 @@ body.no-business .hamburger { display: none; }
 .post-poster-form[hidden] { display: none; }
 .post-when { display: flex; flex-direction: column; gap: 4px; margin: 0 0 6px; font-size: 0.8rem; color: var(--text-secondary); }
 .post-when input { font: inherit; color: var(--text-primary); background: var(--background); border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; max-width: 220px; }
+
+/* Photos & videos: Gemini or Canva, side by side. */
+.studio-which { padding: 10px 12px; border-radius: 12px; background: var(--accent-soft); font-size: 0.82rem; line-height: 1.45; }
+.studio-which p { margin: 0; }
+.studio-canva-modes { border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; }
+.studio-canva-modes[disabled] { opacity: 0.55; }
+.studio-canva-modes legend { padding: 0 4px; }
+.studio-mode { display: flex; gap: 8px; align-items: flex-start; font-size: 0.84rem; cursor: pointer; }
+.studio-mode span { display: flex; flex-direction: column; gap: 2px; }
+.studio-mode small { color: var(--text-secondary); font-size: 0.76rem; line-height: 1.35; }
+.studio-make-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+@media (max-width: 640px) { .studio-make-row { grid-template-columns: 1fr; } }

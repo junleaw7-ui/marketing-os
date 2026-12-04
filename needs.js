@@ -60,9 +60,9 @@ function buildNeeds({ messages = [], actions = [], media = [], designs = [], pos
     if (m.source !== 'upload' && m.check === 'pending' && ready) {
       out.push({
         kind: 'check', urgent: false, at: time(m.createdAt),
-        title: m.source === 'canva' ? `Check this Canva poster: ${m.title || 'untitled'}` : `Check this AI ${m.kind === 'video' ? 'video' : 'photo'}: ${m.title || 'untitled'}`,
-        detail: m.source === 'canva' ? 'Check every word, price and picture on it before it can be posted.' : 'Compare it with your real product before it can be posted.',
-        go: { type: 'check', id: m.id, label: m.source === 'canva' ? 'Check it' : 'Compare and check' },
+        title: m.source === 'canva' ? `Check this Canva picture: ${m.title || 'untitled'}` : `Check this AI ${m.kind === 'video' ? 'video' : 'photo'}: ${m.title || 'untitled'}`,
+        detail: m.source === 'canva' && m.canvaKind !== 'ai-product' ? 'Check every word, price and picture on it before it can be posted.' : 'Compare it with your real product before it can be posted.',
+        go: { type: 'check', id: m.id, label: m.source === 'canva' && m.canvaKind !== 'ai-product' ? 'Check it' : 'Compare and check' },
         thumb: m.kind === 'photo' ? m.url : '',
       });
     }

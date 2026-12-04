@@ -393,21 +393,36 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
     return { item: view(item) };
   }
 
-  // A Canva poster (page 1, PNG) made for a post. It stays "pending" until
-  // the owner checks its words, prices and pictures, like any AI photo.
-  function addCanva(business, { buf, title, canvaId, editUrl, postId } = {}) {
+  // A picture from Canva: a design (page 1, PNG) or a Canva AI picture.
+  // canvaKind: 'design' (words, maybe the owner's real photo placed as it
+  // is), 'ai' (no product) or 'ai-product' (redrawn from the real photo,
+  // rootId). It stays "pending" until the owner checks it, like any AI photo.
+  function addCanva(business, { buf, title, canvaId, editUrl, postId, canvaKind = 'design', rootId = '', draft = '' } = {}) {
     const type = Buffer.isBuffer(buf) ? sniffImage(buf) : null;
-    if (!type) return { error: 'The poster from Canva is not a picture.' };
+    if (!type) return { error: 'What came back from Canva is not a picture.' };
     const { id, file } = saveFile(business, type.ext, buf);
     const item = {
-      id, kind: 'photo', source: 'canva', file, title: clean(title, 80) || 'Canva poster', check: 'pending',
+      id, kind: 'photo', source: 'canva', canvaKind, file, title: clean(title, 80) || 'Canva design', check: 'pending',
       canvaId: String(canvaId || ''), editUrl: String(editUrl || ''), postId: String(postId || ''), createdAt: now(),
+      ...(rootId ? { rootId: String(rootId) } : {}), ...(draft ? { draft: String(draft) } : {}),
     };
     const idx = readIndex(business);
     idx.items.push(item);
     writeIndex(business, idx);
     log(`[canva-poster] ${business || 'pixel-and-co'} ${id} ${buf.length} bytes post=${item.postId || '-'}`);
     return { item: view(item) };
+  }
+
+  // A photo that can go to Canva: the owner's own or a checked AI photo (not
+  // another Canva picture). Gives its bytes and its Canva copy, if sent before.
+  function canvaSource(business, id) {
+    const s = usableSource(business, id);
+    if (s.error) return s;
+    return { src: s.src, buf: s.buf, canvaMediaId: s.src.canvaMediaId || '' };
+  }
+  // Remembers the Canva copy of a photo, so it is sent to Canva only once.
+  function setCanvaMedia(business, id, canvaMediaId) {
+    if (getItem(business, id)) update(business, id, { canvaMediaId: String(canvaMediaId) });
   }
 
   // A photo that can be the start of a new photo or video: the owner's own,
@@ -767,7 +782,7 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
     }
   }
 
-  return { status, list, fileOf, addUpload, addCanva, generateImages, setCheck, remove, estimateVideo, startVideo, cancelVideo, pollOnce, resume, isId: (id) => ID_RE.test(String(id)) };
+  return { status, list, fileOf, addUpload, addCanva, canvaSource, setCanvaMedia, generateImages, setCheck, remove, estimateVideo, startVideo, cancelVideo, pollOnce, resume, isId: (id) => ID_RE.test(String(id)) };
 }
 
 module.exports = { createMedia, ffmpegTools, priceFrom, planParts, LENGTHS, buildImagePrompt, buildVideoPrompt, readGeminiImage, sniffImage, PRESETS, MOTIONS, VIDEO_MODELS };

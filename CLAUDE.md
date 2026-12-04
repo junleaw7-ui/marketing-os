@@ -133,11 +133,19 @@ The `image-generation` skill writes that same prompt (no long photo plan),
 and a post's Picture step has one **Make the picture** button that opens
 Photos & videos with the post's idea filled in.
 
-A post can instead get a **Poster with text (Canva)**: on the owner's click
-the server makes a new Canva design with only the words the owner typed,
-then exports page 1 as a PNG (`export-design`, listed in `connectors.json`
-as a `serverTools` tool: still blocked for every skill run). The poster is
-"needs check" until the owner confirms its words, prices and pictures.
+The same New picture form has a second button, **Make in Canva**, for a
+business with Canva switched on. A small "What should Canva make?" choice
+picks one of four: a design with the owner's real photo placed as is, a
+design with words only, a Canva AI picture with no product, or a Canva AI
+picture that redraws the product (compared with the real photo, like
+Gemini). Write the prompt also fills the Headline and Short line, and the
+brand kit is used if the account has one. The server uploads the photo,
+makes the design and exports page 1 as a PNG (`create-upload-url`,
+`generate-image`, `get-generate-image-job`, `export-design` are
+`serverTools` in `connectors.json`: still blocked for every skill run).
+Each Canva result is "needs check" until the owner confirms its words,
+prices and pictures; its card has **Edit in Canva** and **Get the latest
+from Canva** to bring edits back.
 
 Each post has a **Post on** date the owner picks. With pendpost, Schedule…
 starts at that time; otherwise Needs you reminds the owner on the day. The

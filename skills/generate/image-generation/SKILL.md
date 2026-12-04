@@ -2,7 +2,7 @@
 name: image-generation
 summary: Turns your idea for a post picture into a ready prompt for Photos & videos, at the right size for the platform.
 example: Instagram post for our coconut jam toast set. Cosy morning cafe feel, by a sunny window.
-description: Writes the ready-to-use prompt for a Malaysian SME's post photo — the setting around the owner's real product, at the right platform size — which the owner edits and makes in Photos & videos (Gemini). The product itself is never described or invented; pictures that need words go to a Canva poster instead. Use when a static image is needed, not for video scripts or carousel slides.
+description: Writes the ready-to-use prompt for a Malaysian SME's post picture — the setting around the owner's real product, at the right platform size — plus a headline and short line for a Canva design, which the owner edits and makes in Photos & videos (Gemini photo or Canva). The product itself is never described or invented. Use when a static image is needed, not for video scripts or carousel slides.
 tier: human-assisted
 stage: generate
 buildsOn: brand-voice-and-taste
@@ -48,25 +48,30 @@ guessing.
    - No words, letters, prices, logos or watermarks in the picture, and no
      clear faces. AI tools draw text badly.
    - Festive and cultural details must be accurate and respectful.
-5. If the picture is mainly words (a closure notice, a price promo, a
-   hiring post) or has no product in it, don't write a photo prompt: say
-   to use **Poster with text (Canva)** on the post, and give the poster's
-   headline (max 6 words) and one short line, using only facts from the
-   brief.
+5. Always write the prompt, even when the picture is mainly words (a
+   closure notice, a price promo): then describe the background and look.
+   Also give a **Headline** (max 6 words) and a **Short line** (max 90
+   characters) for a Canva design, using only facts from the brief or the
+   Business library; write "None" when there is nothing to say. Never
+   invent prices, dates, offers or claims.
+6. Suggest the tool: **Gemini photo** when only the product needs to look
+   good; **Canva design** when the picture needs words, prices or a logo
+   (with the owner's real photo placed as it is, or words only).
 
 ## Output format
 
 ```
 Kind of photo: [one of the six kinds]
 Size: [ratio, e.g. 1:1]
-Prompt: [the prompt, at most 380 characters — or "Not needed: use Poster with text (Canva)"]
-Poster headline: [only when the picture is mainly words, else "None"]
-Poster line: [only when the picture is mainly words, else "None"]
+Prompt: [the prompt, at most 380 characters]
+Headline: [max 6 words, or "None"]
+Short line: [max 90 characters, or "None"]
+Best made with: [Gemini photo / Canva design with my photo / Canva design with words only]
 ```
 
 Then add the `photo` make card with the same kind (`preset`), `scene`
 (the prompt), `aspect` and `count` (2), so the dashboard fills in Photos &
-videos for the owner. Leave the card out when no photo is needed.
+videos for the owner.
 
 ## Maturity ladder
 
@@ -87,8 +92,9 @@ house table feel.
 Kind of photo: Festive season
 Size: 4:5
 Prompt: A festive open house table with green and gold decorations and soft warm lights behind, a patterned table runner, a few small bowls of cookies to one side, natural afternoon light, product in the centre, camera at a slight downward angle, shallow depth of field.
-Poster headline: None
-Poster line: None
+Headline: Festive cookie tins are here
+Short line: None
+Best made with: Gemini photo
 ```
 
 ## Credits

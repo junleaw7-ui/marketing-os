@@ -175,7 +175,8 @@ test('forTools allows only the three Canva tools and removes the rest', () => {
   assert.ok(canva.blockedTools.includes('export-design') && canva.blockedTools.includes('edit-design'));
   // export-design is for the server's own Poster step only: it stays blocked,
   // so every skill run still has it removed.
-  assert.deepStrictEqual(canva.serverTools, ['export-design']);
+  assert.deepStrictEqual(canva.serverTools, ['export-design', 'create-upload-url', 'generate-image', 'get-generate-image-job']);
+  for (const t of canva.serverTools) assert.ok(canva.blockedTools.includes(t), `${t} stays blocked for skills`);
   assert.ok(!(canva.skills || {})['image-generation'], 'Image Generation writes prompts only, no Canva tools');
 });
 
@@ -193,6 +194,43 @@ test('a poster is exported as PNG only from a canva.com link Canva itself gave',
   const made2 = await bad.maker.make('', { card, draft: 'post-abc', index: 0 });
   assert.match((await bad.maker.exportPng('', made2.item.id)).error, /could not export/);
   assert.match((await bad.maker.exportPng('', 'zzzz')).error, /Not found/);
+});
+
+test('the owner\'s photo is sent by the server to the link Canva gave, and its media ID kept', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'canva-test-'));
+  const sent = [];
+  const runs = [];
+  const maker = createCanvaMaker({
+    root, clientsDir: path.join(root, 'clients'),
+    connectors: { forTools: (id, b, tools) => { runs.push(tools); return { args: tools }; } },
+    runClaude: (p, run, cb) => setImmediate(() => cb(null, '{"upload_url":"https://upload.canva.com/u/abc?sig=1"}', '', [], [], [{ text: 'upload_url: https://upload.canva.com/u/abc?sig=1' }])),
+    fetchFn: async (url, opts) => { sent.push([url, opts.method, opts.body.length]); return { ok: true, text: async () => '{"asset":{"media_id":"MAGabc12345"}}' }; },
+  });
+  const out = await maker.uploadPhoto('', PNG);
+  assert.strictEqual(out.mediaId, 'MAGabc12345');
+  assert.deepStrictEqual(runs[0], ['create-upload-url']);
+  assert.deepStrictEqual(sent, [['https://upload.canva.com/u/abc?sig=1', 'POST', PNG.length]]);
+});
+
+test('a Canva AI picture: no product unless the real photo is the reference; link must be Canva\'s', async () => {
+  const toolText = '{"status":"SUCCESS","image":{"url":"https://media.canva.com/gen/p.png"},"open":"https://www.canva.com/u/open1"}';
+  const prompts = [];
+  const make = (reply) => createCanvaMaker({
+    root: fs.mkdtempSync(path.join(os.tmpdir(), 'canva-test-')), clientsDir: '/x',
+    connectors: { forTools: (id, b, tools) => { assert.deepStrictEqual(tools, ['generate-image', 'get-generate-image-job']); return { args: tools }; } },
+    runClaude: (p, run, cb) => { prompts.push(p); setImmediate(() => cb(null, JSON.stringify(reply), '', [], [], [{ text: toolText }])); },
+    fetchFn: async () => ({ ok: true, arrayBuffer: async () => PNG }),
+  });
+  const plain = await make({ image_url: 'https://media.canva.com/gen/p.png', open_url: 'https://www.canva.com/u/open1' }).aiPicture('', { prompt: 'festive table', aspect: '9:16' });
+  assert.ok(Buffer.isBuffer(plain.buf));
+  assert.strictEqual(plain.openUrl, 'https://www.canva.com/u/open1');
+  assert.match(prompts[0], /Show no product for sale/);
+  assert.match(prompts[0], /PORTRAIT_9_16/);
+  await make({ image_url: 'https://media.canva.com/gen/p.png' }).aiPicture('', { prompt: 'on a cafe table', mediaId: 'MAGabc12345' });
+  assert.match(prompts[1], /Keep the product exactly as it is/);
+  assert.match(prompts[1], /"id": "MAGabc12345"/);
+  const bad = await make({ image_url: 'https://evil.example/p.png' }).aiPicture('', { prompt: 'x', mediaId: '../etc' });
+  assert.match(bad.error, /Unknown Canva photo/);
 });
 
 test('start runs the after step and fails the job when it fails', async () => {

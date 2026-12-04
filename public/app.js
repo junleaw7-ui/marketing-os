@@ -4707,7 +4707,7 @@ function postPictureStep(t) {
   const canvaLinks = m && m.source === 'canva'
     ? `${m.editUrl ? `<a class="post-link" href="${escapeHtml(m.editUrl)}" target="_blank" rel="noopener">Open in Canva</a>` : ''}<button type="button" class="link-btn" data-act="canva-refresh" data-media="${escapeHtml(m.id)}">Get the latest from Canva</button>`
     : '';
-  if (poster && poster.state === 'making') return postStepHtml('Picture', 'wait', `<p>Canva is making your poster and bringing it back here. This takes a few minutes; you can leave this page.</p>`);
+  if (poster && poster.state === 'making') return postStepHtml('Picture', 'wait', `<p>Canva is making the picture for this post and bringing it back here. This takes a few minutes; you can leave this page.</p>`);
   if (m && m.making) return postStepHtml('Picture', 'wait', '<p>Your video is being made. It shows here when it is ready.</p>');
   if (m && m.usable) {
     const what = m.source === 'upload' ? 'Your own photo.' : m.source === 'canva' ? 'Canva poster, checked by you.' : `AI ${m.kind}, checked by you.`;
@@ -4715,36 +4715,16 @@ function postPictureStep(t) {
   }
   if (m) {
     return m.source === 'canva'
-      ? postStepHtml('Picture', 'now', `${thumb}<p>Check every word, price and picture on the poster before using it.</p>${postBtn('check-media', 'Check it', true)}${canvaLinks}`)
+      ? postStepHtml('Picture', 'now', `${thumb}<p>Check every word, price and picture on it before using it.</p>${postBtn('check-media', 'Check it', true)}${canvaLinks}`)
       : postStepHtml('Picture', 'now', `${thumb}<p>Compare it with your real product before using it.</p>${postBtn('studio', 'Compare and check', true)}`);
   }
   const failed = poster && poster.state === 'failed' ? `<p class="post-hint">${escapeHtml(poster.error || 'Canva could not make the poster.')}</p>` : '';
-  const choices = `${postBtn('make-picture', 'Make the picture', true)}<button type="button" class="link-btn" data-act="poster">Poster with text (Canva)</button>${postPosterForm(t)}`;
+  const choices = postBtn('make-picture', 'Make the picture', true);
   if (pic.draft) {
-    return postStepHtml('Picture', 'now', `<p>The picture prompt is written.</p>${postBtn('studio-brief', 'Make it in Photos & videos', true)}${draftLink(pic.draft, 'Open prompt')}<button type="button" class="link-btn" data-act="poster">Poster with text (Canva)</button>${postPosterForm(t)}${failed}`);
+    return postStepHtml('Picture', 'now', `<p>The picture prompt is written.</p>${postBtn('studio-brief', 'Make it in Photos & videos', true)}${draftLink(pic.draft, 'Open prompt')}${failed}`);
   }
   if (!pic.needed) return postStepHtml('Picture', 'off', `<p>Not needed for this post.</p><button type="button" class="link-btn" data-act="make-picture">Add one anyway</button>`);
-  return postStepHtml('Picture', 'now', `<p>No picture yet. A photo of your product, or a poster with words.</p>${failed}${choices}`);
-}
-
-// The small form behind "Poster with text (Canva)": only these words go on
-// the poster.
-function postPosterForm(t) {
-  const story = /stor(y|ies)|reel|tiktok/i.test(t.platform || '');
-  return `
-    <div class="post-poster-form" hidden>
-      <label class="brief-label">Headline (a few words)<input type="text" class="post-poster-headline" maxlength="120" value="${escapeHtml(String(t.topic || '').slice(0, 60))}"></label>
-      <label class="brief-label">One short line (optional)<input type="text" class="post-poster-line" maxlength="300" placeholder="e.g. Open again from 26 Dec, 8 am"></label>
-      <label class="brief-label">Shape
-        <select class="post-poster-shape">
-          <option value="square"${story ? '' : ' selected'}>Square post</option>
-          <option value="story"${story ? ' selected' : ''}>Story (tall)</option>
-          <option value="facebook">Facebook post</option>
-        </select>
-      </label>
-      <p class="post-hint">Only these words go on the poster. It is made in your Canva account, then brought back here for you to check.</p>
-      ${postBtn('poster-go', 'Make the poster', true)}
-    </div>`;
+  return postStepHtml('Picture', 'now', `<p>No picture yet. Make a photo with Gemini or a design with Canva.</p>${failed}${choices}`);
 }
 
 // When: the owner picks the date and time. With pendpost (Facebook,
@@ -4838,26 +4818,6 @@ function wirePostCards(el, plan, client, rerender) {
         const tall = /stor(y|ies)|reel|tiktok/i.test(t.platform || '');
         state.studioHandoff = { client, taskId: t.id, postTopic: t.topic, skillName: '', draft: '', idea: t.topic, ...(tall ? { aspect: '9:16' } : {}) };
         location.hash = '#/studio';
-      },
-      poster: () => {
-        const box = card.querySelector('.post-poster-form');
-        box.hidden = !box.hidden;
-        if (!box.hidden) box.querySelector('.post-poster-headline').focus();
-      },
-      'poster-go': async () => {
-        const box = card.querySelector('.post-poster-form');
-        const btn = box.querySelector('[data-act="poster-go"]');
-        btn.disabled = true;
-        try {
-          await postDashboard(`/plan/tasks/${encodeURIComponent(t.id)}/poster`, {
-            clientName: client,
-            headline: box.querySelector('.post-poster-headline').value,
-            line: box.querySelector('.post-poster-line').value,
-            shape: box.querySelector('.post-poster-shape').value,
-          });
-          showToast('Canva is making the poster. It shows on this post in a few minutes.', 'success');
-          rerender();
-        } finally { btn.disabled = false; }
       },
       'check-media': async () => {
         const { items } = await fetchJson(`/media?${mediaQ()}`);
@@ -5815,7 +5775,7 @@ function mediaBadge(i) {
     return `<span class="media-badge making">${i.status === 'queued' && !i.partsDone ? 'Waiting to start' : 'Making video'}${escapeHtml(part)}${DOTS}</span>`;
   }
   if (i.status === 'failed' || i.status === 'canceled') return `<span class="media-badge failed">${i.status === 'canceled' ? 'Canceled' : 'Not made'}</span>`;
-  const what = i.kind === 'video' ? 'AI video' : 'AI photo';
+  const what = i.source === 'canva' ? (i.canvaKind && i.canvaKind.startsWith('ai') ? 'Canva AI picture' : 'Canva design') : i.kind === 'video' ? 'AI video' : 'AI photo';
   return i.check === 'ok' ? `<span class="media-badge ok">${what} · checked</span>` : `<span class="media-badge pending">${what} · needs your check</span>`;
 }
 
@@ -5825,8 +5785,12 @@ function mediaCardHtml(i, selId, forPost) {
   else if (i.kind === 'video') media = `<video class="media-thumb" src="${escapeHtml(mediaSrc(i))}" controls muted playsinline preload="metadata"></video>`;
   else media = `<img class="media-thumb" src="${escapeHtml(mediaSrc(i))}" alt="${escapeHtml(i.title)}" loading="lazy">`;
   const btns = [];
-  if (mediaUsable(i)) btns.push(`<button type="button" class="secondary-btn" data-m-use="${i.id}"${i.id === selId ? ' disabled' : ''}>${i.id === selId ? 'In use above' : 'Use this'}</button>`);
-  if (i.source !== 'upload' && i.file) btns.push(`<button type="button" class="${i.check === 'ok' ? 'secondary-btn' : 'run-btn'}" data-m-check="${i.id}">${i.check === 'ok' ? 'Compare' : 'Compare and check'}</button>`);
+  const canva = i.source === 'canva';
+  if (mediaUsable(i) && !canva) btns.push(`<button type="button" class="secondary-btn" data-m-use="${i.id}"${i.id === selId ? ' disabled' : ''}>${i.id === selId ? 'In use above' : 'Use this'}</button>`);
+  if (i.source !== 'upload' && i.file) btns.push(`<button type="button" class="${i.check === 'ok' ? 'secondary-btn' : 'run-btn'}" data-m-check="${i.id}">${canva && i.canvaKind !== 'ai-product' ? (i.check === 'ok' ? 'Look again' : 'Check it') : (i.check === 'ok' ? 'Compare' : 'Compare and check')}</button>`);
+  // Canva: change it in Canva, then bring the new version back here.
+  if (canva && i.editUrl) btns.push(`<a class="secondary-btn" href="${escapeHtml(i.editUrl)}" target="_blank" rel="noopener">Edit in Canva</a>`);
+  if (canva && i.canvaId) btns.push(`<button type="button" class="secondary-btn" data-m-refresh="${i.id}">Get the latest from Canva</button>`);
   if (forPost && i.file) btns.push(`<button type="button" class="secondary-btn" data-m-post="${i.id}">Add to this post</button>`);
   if (i.kind === 'video' && i.status === 'queued') btns.push(`<button type="button" class="secondary-btn" data-m-cancel="${i.id}">Cancel</button>`);
   if (i.file) btns.push(`<a class="secondary-btn" href="${escapeHtml(mediaSrc(i, true))}" download>Download</a>`);
@@ -5883,6 +5847,11 @@ function studioBriefFrom(text) {
   const kind = field(/^\s*Kind of photo:\s*(.+)$/im).toLowerCase();
   const KINDS = { 'clean shop photo': 'clean', 'in a real setting': 'lifestyle', 'festive season': 'festive', 'flat lay': 'flatlay', 'space for text': 'banner', 'describe it yourself': 'custom' };
   if (KINDS[kind]) out.preset = KINDS[kind];
+  // The words for a Canva design (Image Generation's Headline and Short line).
+  const headline = field(/^\s*Headline:\s*(.+)$/im);
+  if (!none(headline)) out.headline = headline.slice(0, 120);
+  const line = field(/^\s*Short line:\s*(.+)$/im);
+  if (!none(line)) out.line = line.slice(0, 300);
   const ratio = field(/^\s*Size:[^\n]*?\b(\d{1,2}:\d{1,2})\b/im) || field(/Format:[^\n]*?\b(\d{1,2}:\d{1,2})\b/i);
   if (ratio) out.aspect = ratio;
   const animate = field(/^\s*Animate a photo:\s*(.+)$/im);
@@ -5909,7 +5878,10 @@ function studioBriefFromCard(card) {
 }
 
 function openStudioFrom({ text, skillName, draft, taskId, postTopic, card }) {
-  const brief = studioBriefFromCard(card) || studioBriefFrom(text);
+  // The make card gives the exact photo settings; the text adds the Canva words.
+  const fromText = studioBriefFrom(text);
+  const fromCard = studioBriefFromCard(card);
+  const brief = fromCard || fromText ? { ...(fromText || {}), ...(fromCard || {}) } : null;
   if (!brief) showToast('This draft has no Photos & videos line (older drafts don\'t), so fill in the page yourself.', 'error');
   state.studioHandoff = { ...(brief || {}), client: state.activeClient, skillName, draft, taskId: taskId || '', postTopic: postTopic || '' };
   if (document.getElementById('skill-overlay').classList.contains('open')) closeSkillPanel();
@@ -5924,7 +5896,7 @@ async function renderStudio(view) {
   let items = data.items;
   const pick = () => {
     const chosen = items.find((i) => i.id === state.studioSel[state.activeClient]);
-    return chosen && mediaUsable(chosen) ? chosen : items.find((i) => i.source === 'upload') || null;
+    return chosen && mediaUsable(chosen) && chosen.source !== 'canva' ? chosen : items.find((i) => i.source === 'upload') || null;
   };
   const vModel = st.higgsfield.models[0] || {};
   const hand = state.studioHandoff && state.studioHandoff.client === state.activeClient ? state.studioHandoff : null;
@@ -5962,7 +5934,10 @@ async function renderStudio(view) {
         <p class="studio-note">A clear photo of the real product works best: good light, the whole product in view, nothing covering the label. Every new photo is made from this one.</p>
       </section>
       <section class="studio-card">
-        <h2><span class="studio-step">2</span> New photo</h2>
+        <h2><span class="studio-step">2</span> New picture</h2>
+        <div class="studio-which">
+          <p><b>Which one?</b> Only the product needs to look good: <b>Gemini photo</b> (it redraws the scene around your product, no words). Needs words, a price or your logo: <b>Canva</b> (real text you can edit in Canva, with your own photo placed as it is). Best of both: make a Gemini photo, check it, pick it in step 1, then make a Canva design with it.</p>
+        </div>
         <div class="studio-chips" role="radiogroup" aria-label="Kind of photo">${radio('st-preset', Object.entries(st.presets).map(([id, p]) => [id, p.label]))}</div>
         <p class="studio-hint" id="st-preset-hint"></p>
         <label class="brief-label" for="st-idea">Your idea, in a few words
@@ -5973,7 +5948,15 @@ async function renderStudio(view) {
         <label class="brief-label" for="st-scene">Prompt <span id="st-scene-need"></span>
           <textarea class="brief-input" id="st-scene" rows="3" maxlength="400"></textarea>
         </label>
-        <p class="studio-hint">Written from your idea. Change anything you like before you make the photo. Your real product is kept as it is.</p>
+        <p class="studio-hint">Written from your idea. Change anything you like before you make it. Your real product is kept as it is.</p>
+        <div class="studio-row">
+          <label class="brief-label">Headline (Canva)
+            <input type="text" class="brief-input" id="st-headline" maxlength="120" placeholder="A few words on the design">
+          </label>
+          <label class="brief-label">Short line (Canva, optional)
+            <input type="text" class="brief-input" id="st-line" maxlength="300" placeholder="A date, price or what to do">
+          </label>
+        </div>
         <div class="studio-row">
           <label class="brief-label">Size
             <select id="st-aspect">${Object.entries(st.aspects).map(([v, l]) => `<option value="${escapeHtml(v)}">${escapeHtml(l)}</option>`).join('')}</select>
@@ -5982,9 +5965,23 @@ async function renderStudio(view) {
             <select id="st-count">${[1, 2, 3, 4].map((n) => `<option value="${n}"${n === 2 ? ' selected' : ''}>${n}</option>`).join('')}</select>
           </label>
         </div>
-        <button type="button" class="run-btn" id="st-make"></button>
+        <fieldset class="studio-canva-modes"${st.canva && st.canva.ready ? '' : ' disabled'}>
+          <legend class="brief-label">What should Canva make?</legend>
+          ${[
+            ['photo-design', 'Design with my photo', 'Your photo from step 1, placed as it is, with the headline and line.'],
+            ['words-design', 'Design with words only', 'No product photo: for opening hours, closures, notices.'],
+            ['ai', 'AI picture, no product', 'A Canva AI picture from the prompt: backgrounds, festive scenes. Uses Canva AI credits.'],
+            ['ai-product', 'AI picture of my product', 'Canva AI redraws your photo from step 1, like Gemini. Check the product closely.'],
+          ].map(([v, l, h], n) => `<label class="studio-mode"><input type="radio" name="st-canva-mode" value="${v}"${n === 0 ? ' checked' : ''}><span><b>${escapeHtml(l)}</b><small>${escapeHtml(h)}</small></span></label>`).join('')}
+        </fieldset>
+        <div class="studio-make-row">
+          <button type="button" class="run-btn" id="st-make"></button>
+          <button type="button" class="run-btn studio-canva-btn" id="st-canva"${st.canva && st.canva.ready ? '' : ' disabled'}>Make in Canva</button>
+        </div>
+        ${st.canva && st.canva.ready ? '' : `<p class="studio-hint">Canva is ${st.canva && st.canva.setUp ? 'not switched on for this business' : 'not set up'}: switch it on in <a href="#/apps">Connected apps</a> to make Canva designs here.</p>`}
         <div class="loading-state" id="st-make-loading" hidden>Gemini is making your photos (about 10–30 seconds)${DOTS}</div>
-        <p class="studio-note">Gemini redraws the whole picture, so a label, logo or text can come out slightly wrong. Words and prices are left off: add them in Canva afterwards. AI photos carry Google's invisible SynthID watermark.</p>
+        <div class="loading-state" id="st-canva-loading" hidden>Canva is making it and bringing it back here (usually 1–3 minutes; you can leave this page)${DOTS}</div>
+        <p class="studio-note">Gemini redraws the whole picture, so a label, logo or text can come out slightly wrong, and it adds no words. Canva designs keep your photo as it is and are made in your own Canva account: click <b>Edit in Canva</b> on one below to change anything. Everything made here needs your check before it can be posted.</p>
       </section>
       <section class="studio-card">
         <h2><span class="studio-step">3</span> Video</h2>
@@ -6047,6 +6044,8 @@ async function renderStudio(view) {
     setRadio('st-motion', hand.motion);
     if (hand.note) view.querySelector('#st-vnote').value = hand.note;
     if (hand.idea) { view.querySelector('#st-idea').value = hand.idea; view.querySelector('#st-videa').value = hand.idea; }
+    if (hand.headline) view.querySelector('#st-headline').value = hand.headline;
+    if (hand.line) view.querySelector('#st-line').value = hand.line;
     view.querySelector('#st-hand-clear').addEventListener('click', () => { state.studioHandoff = null; router(); });
   }
 
@@ -6066,7 +6065,7 @@ async function renderStudio(view) {
     view.querySelector('#st-scene-need').textContent = p.needsScene ? '(needed)' : '(optional)';
     sceneEl.placeholder = STUDIO_PLACEHOLDERS[preset()] || '';
     const n = Number(view.querySelector('#st-count').value);
-    makeBtn.textContent = `Make ${n} photo${n === 1 ? '' : 's'} (about ${usd(n * st.gemini.priceUsd)})`;
+    makeBtn.textContent = `Make ${n} photo${n === 1 ? '' : 's'} with Gemini (about ${usd(n * st.gemini.priceUsd)})`;
   }
   async function reload() {
     items = (await fetchJson(`/media?${mediaQ()}`)).items;
@@ -6101,6 +6100,10 @@ async function renderStudio(view) {
       try {
         const out = await postDashboard('/media/prompt', { clientName: state.activeClient, kind, idea, preset: preset(), motion: motion(), sourceId: (pick() || {}).id });
         targetEl.value = out.prompt;
+        if (kind === 'photo') {
+          if (out.headline !== undefined) view.querySelector('#st-headline').value = out.headline;
+          if (out.line !== undefined) view.querySelector('#st-line').value = out.line;
+        }
         targetEl.dispatchEvent(new Event('change'));
         targetEl.focus();
         showToast('Prompt written. Check it, change anything you like, then make it.', 'success');
@@ -6110,6 +6113,49 @@ async function renderStudio(view) {
   };
   wirePromptWriter('photo', '#st-idea', '#st-idea-go', '#st-idea-loading', sceneEl);
   wirePromptWriter('video', '#st-videa', '#st-videa-go', '#st-videa-loading', view.querySelector('#st-vnote'));
+
+  // Make in Canva: runs on the server in the background (1–3 minutes). The
+  // page asks every 6 seconds until the job is gone (done) or failed.
+  const canvaBtn = view.querySelector('#st-canva');
+  const canvaLoading = view.querySelector('#st-canva-loading');
+  const canvaJobsUrl = () => `/media/canva/jobs?${mediaQ()}${hand && hand.taskId ? `&post=${encodeURIComponent(hand.taskId)}` : ''}`;
+  const watchCanva = () => {
+    clearTimeout(state.studioCanvaTimer);
+    const client = state.activeClient;
+    state.studioCanvaTimer = setTimeout(async () => {
+      if (currentRoute() !== '/studio' || state.activeClient !== client || !document.body.contains(canvaBtn)) return;
+      try {
+        const { jobs } = await fetchJson(canvaJobsUrl());
+        const job = jobs[0];
+        if (job && job.state === 'making') { watchCanva(); return; }
+        canvaLoading.hidden = true;
+        canvaBtn.disabled = false;
+        if (job && job.state === 'failed') { showToast(job.error || 'Canva could not make it.', 'error'); return; }
+        await reload();
+        showToast('Made in Canva: it is below. Check it, or click Edit in Canva to change it.', 'success');
+      } catch (err) { watchCanva(); }
+    }, 6000);
+  };
+  canvaBtn.addEventListener('click', async () => {
+    const mode = (view.querySelector('input[name="st-canva-mode"]:checked') || {}).value;
+    if ((mode === 'photo-design' || mode === 'ai-product') && !pick()) { showToast('Pick or upload your product photo in step 1 first.', 'error'); return; }
+    canvaBtn.disabled = true;
+    try {
+      await postDashboard('/media/canva', {
+        clientName: state.activeClient, mode, prompt: sceneEl.value,
+        headline: view.querySelector('#st-headline').value, line: view.querySelector('#st-line').value,
+        aspect: view.querySelector('#st-aspect').value, sourceId: (pick() || {}).id, ...madeFor(),
+      });
+      canvaLoading.hidden = false;
+      watchCanva();
+    } catch (err) { canvaBtn.disabled = false; showToast(err.message, 'error'); }
+  });
+  // Came back while Canva is still making one: keep watching.
+  if (st.canva && st.canva.ready) {
+    fetchJson(canvaJobsUrl()).then(({ jobs }) => {
+      if (jobs[0] && jobs[0].state === 'making') { canvaBtn.disabled = true; canvaLoading.hidden = false; watchCanva(); }
+    }).catch(() => {});
+  }
 
   view.querySelector('#st-file').addEventListener('change', async (e) => {
     const file = e.target.files[0];
@@ -6183,11 +6229,21 @@ async function renderStudio(view) {
   });
 
   libEl.addEventListener('click', async (e) => {
-    const t = e.target.closest('[data-m-use], [data-m-check], [data-m-cancel], [data-m-del], [data-m-post]');
+    const t = e.target.closest('[data-m-use], [data-m-check], [data-m-cancel], [data-m-del], [data-m-post], [data-m-refresh]');
     if (!t) return;
-    const item = items.find((i) => i.id === (t.dataset.mUse || t.dataset.mCheck || t.dataset.mCancel || t.dataset.mDel || t.dataset.mPost));
+    const item = items.find((i) => i.id === (t.dataset.mUse || t.dataset.mCheck || t.dataset.mCancel || t.dataset.mDel || t.dataset.mPost || t.dataset.mRefresh));
     if (!item) return;
     try {
+      if (t.dataset.mRefresh) {
+        t.disabled = true;
+        t.textContent = 'Getting it from Canva…';
+        try {
+          await postDashboard(`/media/${item.id}/canva-refresh`, { clientName: state.activeClient });
+          await reload();
+          showToast('The latest version is below. Check it again before using it.', 'success');
+        } finally { t.disabled = false; t.textContent = 'Get the latest from Canva'; }
+        return;
+      }
       if (t.dataset.mPost) {
         await planFetch(`/plan/tasks/${encodeURIComponent(hand.taskId)}`, 'PATCH', { clientName: state.activeClient, media: item.id });
         showToast(item.check === 'pending' ? 'Added to the post. Compare and check it before it can be posted.' : 'Added to the post.', 'success');
@@ -6228,17 +6284,17 @@ function openMediaCompare(item, items, onDone) {
     ? `<video src="${escapeHtml(mediaSrc(i))}" controls autoplay muted loop playsinline></video>`
     : `<img src="${escapeHtml(mediaSrc(i))}" alt="${escapeHtml(i.title)}">`);
   // A Canva poster has no product photo to compare with: check its words.
-  wrap.innerHTML = item.source === 'canva' ? `
+  wrap.innerHTML = item.source === 'canva' && item.canvaKind !== 'ai-product' ? `
     <div class="sched-backdrop"></div>
     <div class="sched-box media-compare-box" role="dialog" aria-modal="true" aria-labelledby="mc-title">
       <div class="sched-head">
-        <h3 id="mc-title">Is everything on the poster right?</h3>
+        <h3 id="mc-title">Is everything on it right?</h3>
         <button type="button" class="ref-modal-close" id="mc-close" aria-label="Close">&times;</button>
       </div>
       <div class="media-compare media-compare-one">
-        <figure>${show(item)}<figcaption>Canva poster: ${escapeHtml(item.title)}</figcaption></figure>
+        <figure>${show(item)}<figcaption>Canva: ${escapeHtml(item.title)}</figcaption></figure>
       </div>
-      <p class="studio-note">Read every word, price and date. Canva's AI may have added a picture: make sure it doesn't show a product you don't sell or look like your product when it isn't. To change anything, open it in Canva, then click Get the latest from Canva on the post.</p>
+      <p class="studio-note">Read every word, price and date. Canva's AI may have added a picture: make sure it doesn't show a product you don't sell or look like your product when it isn't. To change anything, click Edit in Canva, then Get the latest from Canva.</p>
       <label class="media-confirm"><input type="checkbox" id="mc-ok"${item.check === 'ok' ? ' checked' : ''}> The words, prices and pictures are right</label>
       <div class="studio-row"><button type="button" class="run-btn" id="mc-save">Save</button></div>
     </div>` : `
