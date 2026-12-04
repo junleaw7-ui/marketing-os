@@ -196,78 +196,13 @@ function suggestBudget(history, goal, wanted) {
 
 /* ---------- Date ranges ---------- */
 
-const PERIODS = { this_month: 'This month', last_month: 'Last month', this_quarter: 'This quarter', last_quarter: 'Last quarter', custom: 'Custom range' };
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-const dayNum = (d) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000;
-const dayCount = (a, b) => dayNum(b) - dayNum(a) + 1;
-const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
-const minDate = (a, b) => (a < b ? a : b);
-const maxDate = (a, b) => (a > b ? a : b);
-const today0 = (now) => new Date(now.getFullYear(), now.getMonth(), now.getDate());
+const RANGES = require('./ranges');
+const { PERIODS, iso, dayNum, dayCount, addDays, minDate, maxDate, today0, parseDate } = RANGES;
 
-function parseDate(v) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(v || '')) return null;
-  const [y, m, d] = v.split('-').map(Number);
-  const dt = new Date(y, m - 1, d);
-  return dt.getMonth() === m - 1 && dt.getDate() === d ? dt : null;
-}
-
-function rangeLabel(a, b) {
-  const dm = (d) => `${d.getDate()} ${MONTHS[d.getMonth()]}`;
-  if (iso(a) === iso(b)) return `${dm(a)} ${a.getFullYear()}`;
-  if (a.getFullYear() !== b.getFullYear()) return `${dm(a)} ${a.getFullYear()} – ${dm(b)} ${b.getFullYear()}`;
-  if (a.getMonth() === b.getMonth()) return `${a.getDate()}–${dm(b)} ${b.getFullYear()}`;
-  return `${dm(a)} – ${dm(b)} ${b.getFullYear()}`;
-}
-
-function checkRange(period, since, until, now) {
-  const today = today0(now);
-  if (!since || !until) return { error: 'Pick a start and an end date.' };
-  if (since > until) return { error: 'The start date is after the end date.' };
-  if (since > today) return { error: 'That range is in the future.' };
-  const end = minDate(until, today);
-  // Meta keeps ad insights for 37 months.
-  if (since < new Date(today.getFullYear(), today.getMonth() - 37, today.getDate() + 1)) return { error: 'Meta keeps ad results for 37 months. Pick a later start date.' };
-  return { period, since: iso(since), until: iso(end), days: dayCount(since, end), label: rangeLabel(since, end) };
-}
-
-// The range the owner picked: a preset, or custom since/until.
-function resolveRange(q = {}, now = new Date()) {
-  const today = today0(now);
-  const period = PERIODS[q.period] ? q.period : 'this_month';
-  const qStart = (d) => new Date(d.getFullYear(), d.getMonth() - (d.getMonth() % 3), 1);
-  if (period === 'this_month') return checkRange(period, new Date(today.getFullYear(), today.getMonth(), 1), today, now);
-  if (period === 'last_month') return checkRange(period, new Date(today.getFullYear(), today.getMonth() - 1, 1), new Date(today.getFullYear(), today.getMonth(), 0), now);
-  if (period === 'this_quarter') return checkRange(period, qStart(today), today, now);
-  if (period === 'last_quarter') {
-    const s = qStart(today);
-    return checkRange(period, new Date(s.getFullYear(), s.getMonth() - 3, 1), new Date(s.getFullYear(), s.getMonth(), 0), now);
-  }
-  return checkRange('custom', parseDate(q.since), parseDate(q.until), now);
-}
-
-// What to compare with. "previous": for a month or quarter, the same days of
-// the month or quarter before (1–29 Nov against 1–29 Oct, so part of a month
-// is never set against a whole one); for a custom range, the same number of
-// days just before it. "custom": a range the owner picks. "none": off.
-function resolveCompare(range, q = {}, now = new Date()) {
-  const mode = ['none', 'custom'].includes(q.compare) ? q.compare : 'previous';
-  if (mode === 'none') return null;
-  if (mode === 'custom') {
-    const r = checkRange('custom', parseDate(q.cSince), parseDate(q.cUntil), now);
-    return r.error ? { error: `Compare range: ${r.error.charAt(0).toLowerCase()}${r.error.slice(1)}` } : { ...r, mode };
-  }
-  const since = parseDate(range.since);
-  const months = { this_month: 1, last_month: 1, this_quarter: 3, last_quarter: 3 }[range.period];
-  if (months) {
-    const s = new Date(since.getFullYear(), since.getMonth() - months, 1);
-    const end = new Date(s.getFullYear(), s.getMonth() + months, 0);
-    return { ...checkRange('previous', s, minDate(addDays(s, range.days - 1), end), now), mode };
-  }
-  const u = addDays(since, -1);
-  return { ...checkRange('previous', addDays(u, -(range.days - 1)), u, now), mode };
-}
+// Meta keeps ad insights for 37 months.
+const META_LIMIT = { months: 37, error: 'Meta keeps ad results for 37 months. Pick a later start date.' };
+const resolveRange = (q = {}, now = new Date()) => RANGES.resolveRange(q, now, { limit: META_LIMIT });
+const resolveCompare = (range, q = {}, now = new Date()) => RANGES.resolveCompare(range, q, now, { limit: META_LIMIT });
 
 /* ---------- Sample ad account over any range ---------- */
 // The sample holds one month's totals per campaign for this month (up to
