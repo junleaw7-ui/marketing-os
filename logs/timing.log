@@ -241,3 +241,7 @@
 2026-12-04T03:16:57.402Z reply-and-route 38221ms
 2026-12-04T03:17:27.684Z reply-and-route 29427ms
 2026-12-04T03:19:20.250Z performance-mining 111734ms
+2026-12-04T10:24:10.934Z onboard-draft 48503ms
+2026-12-04T10:35:15.080Z caption-writing 42093ms
+2026-12-04T13:48:07.845Z media-prompt photo 9766ms
+2026-12-04T13:49:28.008Z media-prompt video 79831ms
