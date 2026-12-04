@@ -5786,7 +5786,6 @@ function mediaCardHtml(i, selId, forPost) {
   else media = `<img class="media-thumb" src="${escapeHtml(mediaSrc(i))}" alt="${escapeHtml(i.title)}" loading="lazy">`;
   const btns = [];
   const canva = i.source === 'canva';
-  if (mediaUsable(i) && !canva) btns.push(`<button type="button" class="secondary-btn" data-m-use="${i.id}"${i.id === selId ? ' disabled' : ''}>${i.id === selId ? 'In use above' : 'Use this'}</button>`);
   if (i.source !== 'upload' && i.file) btns.push(`<button type="button" class="${i.check === 'ok' ? 'secondary-btn' : 'run-btn'}" data-m-check="${i.id}">${canva && i.canvaKind !== 'ai-product' ? (i.check === 'ok' ? 'Look again' : 'Check it') : (i.check === 'ok' ? 'Compare' : 'Compare and check')}</button>`);
   // Canva: change it in Canva, then bring the new version back here.
   if (canva && i.editUrl) btns.push(`<a class="secondary-btn" href="${escapeHtml(i.editUrl)}" target="_blank" rel="noopener">Edit in Canva</a>`);
@@ -6051,11 +6050,14 @@ async function renderStudio(view) {
 
   function paint() {
     const sel = pick();
+    const choices = items.filter((i) => mediaUsable(i) && i.source !== 'canva' && i.kind !== 'video');
     selEl.innerHTML = sel
-      ? `<div class="studio-selected"><img src="${escapeHtml(mediaSrc(sel))}" alt="${escapeHtml(sel.title)}"><div><div class="media-title">${escapeHtml(sel.title)}</div>${mediaBadge(sel)}<p class="studio-hint">Steps 2 and 3 start from this photo. Pick another with "Use this" below.</p></div></div>`
+      ? `<div class="studio-selected"><img src="${escapeHtml(mediaSrc(sel))}" alt="${escapeHtml(sel.title)}"><div><div class="media-title">${escapeHtml(sel.title)}</div>${mediaBadge(sel)}<p class="studio-hint">Steps 2 and 3 start from this photo.</p>${choices.length > 1 ? `<label class="studio-change"><span>Change photo</span><select id="st-sel-change">${choices.map((c) => `<option value="${escapeHtml(c.id)}"${c.id === sel.id ? ' selected' : ''}>${escapeHtml(c.title)}</option>`).join('')}</select></label>` : ''}</div></div>`
       : '';
     libEl.innerHTML = items.length ? items.map((i) => mediaCardHtml(i, sel && sel.id, Boolean(hand && hand.taskId))).join('') : '<div class="empty-state">Nothing here yet. Upload a product photo to start.</div>';
     view.querySelector('#st-lib-count').textContent = items.length ? `${items.length} item${items.length === 1 ? '' : 's'} · kept on this computer, only for ${business}` : '';
+    const changeEl = selEl.querySelector('#st-sel-change');
+    if (changeEl) changeEl.addEventListener('change', () => { state.studioSel[state.activeClient] = changeEl.value; resetVideo(); paint(); });
     makeBtn.disabled = !sel || !st.gemini.ready;
     videoBtn.disabled = !sel || !st.higgsfield.ready;
   }
@@ -6229,9 +6231,9 @@ async function renderStudio(view) {
   });
 
   libEl.addEventListener('click', async (e) => {
-    const t = e.target.closest('[data-m-use], [data-m-check], [data-m-cancel], [data-m-del], [data-m-post], [data-m-refresh]');
+    const t = e.target.closest('[data-m-check], [data-m-cancel], [data-m-del], [data-m-post], [data-m-refresh]');
     if (!t) return;
-    const item = items.find((i) => i.id === (t.dataset.mUse || t.dataset.mCheck || t.dataset.mCancel || t.dataset.mDel || t.dataset.mPost || t.dataset.mRefresh));
+    const item = items.find((i) => i.id === (t.dataset.mCheck || t.dataset.mCancel || t.dataset.mDel || t.dataset.mPost || t.dataset.mRefresh));
     if (!item) return;
     try {
       if (t.dataset.mRefresh) {
@@ -6247,11 +6249,6 @@ async function renderStudio(view) {
       if (t.dataset.mPost) {
         await planFetch(`/plan/tasks/${encodeURIComponent(hand.taskId)}`, 'PATCH', { clientName: state.activeClient, media: item.id });
         showToast(item.check === 'pending' ? 'Added to the post. Compare and check it before it can be posted.' : 'Added to the post.', 'success');
-      } else if (t.dataset.mUse) {
-        state.studioSel[state.activeClient] = item.id;
-        resetVideo();
-        paint();
-        selEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
       } else if (t.dataset.mCheck) {
         openMediaCompare(item, items, reload);
       } else if (t.dataset.mCancel) {

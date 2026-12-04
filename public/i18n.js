@@ -33,6 +33,7 @@
     ['Make photo', 'Buat foto', '制作照片'],
     ['Make video', 'Buat video', '制作视频'],
     ['Make in Canva', 'Buat dalam Canva', '在 Canva 制作'],
+    ['Change photo', 'Tukar foto', '换照片'],
     ['+ Add file', '+ Tambah fail', '+ 添加文件'],
     ['+ Add another file', '+ Tambah fail lain', '+ 再添加文件'],
     ['Make the picture', 'Buat gambar', '制作图片'],
