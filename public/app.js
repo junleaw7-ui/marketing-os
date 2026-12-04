@@ -4771,6 +4771,16 @@ function postWhenStep(t, sched) {
   return postStepHtml('When', 'wait', `${picker}<p>Pick a day now if you like. You can post once the ${t.post.words.needed ? 'words are' : 'picture is'} ready.</p>${advice}`);
 }
 
+function postCheckStep(t) {
+  const c = t.post.check;
+  const deeper = c.deeper ? draftLink(c.deeper, 'See the deeper check') : (t.post.words.draft ? '<button type="button" class="link-btn" data-act="deeper">Deeper check</button>' : '');
+  if (!c.ran && !c.warnings.length) return postStepHtml('Check', 'wait', '<p>Runs once the words are written.</p>');
+  if (c.warnings.length) {
+    return postStepHtml('Check', 'now', `<p>${c.warnings.length} thing${c.warnings.length === 1 ? '' : 's'} to look at:</p><ul class="post-warnings">${c.warnings.map((w) => `<li>${escapeHtml(w)}</li>`).join('')}</ul>${deeper}`);
+  }
+  return postStepHtml('Check', 'done', `<p>Brand check found nothing. It runs again before anything is sent.</p>${deeper}`);
+}
+
 function postCardHtml(t, sched) {
   return `
     <li class="post-card stage-row-${escapeHtml(t.stage)}" data-task="${escapeHtml(t.id)}">
