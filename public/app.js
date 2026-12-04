@@ -4159,11 +4159,123 @@ async function renderInsights(view) {
       <p>What ${escapeHtml(business)}'s numbers and customers are telling you. Charts are drawn from your own sheets and files, read when you open this page, never typed by the assistant.</p>
     </div>
     <section class="ins-starts" aria-label="Start a new insight">${starts}</section>
+    <section class="ins-report ins-campaigns" id="ins-campaigns" aria-label="Post campaigns"><p class="ic-note">Adding up your post campaigns...</p></section>
     ${reports || '<div class="empty-state">Nothing here yet. Pick one above: attach your sales sheet or connect Google Sheets, and the charts appear here.</div>'}`;
   view.querySelectorAll('.ins-start').forEach((b) => b.addEventListener('click', () => openSkillPanel(b.dataset.skill)));
   view.querySelectorAll('.ic-card[data-file]').forEach((el) => loadInsightCard(el, el.dataset.file, el.dataset.i));
+  loadPostCampaigns(view.querySelector('#ins-campaigns'));
   const target = open && view.querySelector('.ins-report.is-open');
   if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+// Post campaigns: views, likes and comments added up per campaign (the name
+// given to posts on the Posts page; not Meta ad campaigns). Numbers come from
+// Meta for posts pendpost published, or from the owner on each post card.
+async function loadPostCampaigns(el, fresh) {
+  let data = fresh;
+  if (!data) {
+    try { data = await fetchJson(`/results/campaigns?${mediaQ()}`); } catch (err) { el.innerHTML = `<p class="ic-note">${escapeHtml(err.message)}</p>`; return; }
+  }
+  const n = (v) => (v === null || v === undefined ? '–' : Number(v).toLocaleString('en-MY'));
+  const named = data.campaigns.filter((c) => c.name);
+  const ranked = named.filter((c) => c.avgViews !== null && c.measured >= 2);
+  const best = ranked.length >= 2 ? ranked[0] : null;
+  const lead = best
+    ? `<p class="ins-campaigns-best">Most views per post so far: <b>${escapeHtml(best.name)}</b>, about ${n(best.avgViews)} views a post (${best.measured} posts with numbers).</p>`
+    : '<p class="ins-report-meta">Compare once two campaigns each have at least 2 posts with numbers.</p>';
+  const rows = data.campaigns.map((c) => `
+    <tr>
+      <td>${c.name ? escapeHtml(c.name) : '<i>No campaign</i>'}</td>
+      <td class="num">${c.posts}</td>
+      <td class="num">${c.measured}</td>
+      <td class="num">${n(c.views)}</td>
+      <td class="num"><b>${n(c.avgViews)}</b></td>
+      <td class="num">${n(c.likes)}</td>
+      <td class="num">${n(c.comments)}</td>
+    </tr>`).join('');
+  const when = data.meta && data.meta.lastFetch ? new Date(data.meta.lastFetch).toLocaleString('en-MY', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '';
+  const metaLine = data.meta && data.meta.live
+    ? `<div class="studio-row"><button type="button" class="secondary-btn" id="ins-campaigns-refresh">Get the latest numbers from Meta</button><span class="ins-report-meta">${when ? `Last read ${escapeHtml(when)}.` : 'Not read yet.'}</span></div>`
+    : '';
+  el.innerHTML = `
+    <header class="ins-report-head">
+      <span class="make-icon" aria-hidden="true">${icon('chart', 18)}</span>
+      <div>
+        <h2 class="ins-report-title">Post campaigns</h2>
+        <p class="ins-report-meta">Which campaign's posts are seen most. Numbers come from Meta for posts scheduled here, or from what you typed on each post. Posts with no numbers yet are not counted as 0.</p>
+      </div>
+    </header>
+    ${data.posts.length ? `${lead}
+    <div class="table-scroll res-table" tabindex="0" role="region" aria-label="Post campaigns">
+      <table>
+        <thead><tr><th>Campaign</th><th class="num">Posts out</th><th class="num">With numbers</th><th class="num">Views</th><th class="num">Views per post</th><th class="num">Likes</th><th class="num">Comments</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>` : '<p class="ic-note">No posts are out yet. Once you tick a post as posted, or pendpost publishes it, it shows here.</p>'}
+    ${data.posts.length && !data.measured ? '<p class="ic-note">No numbers yet. Open a posted post on the <a href="#/posts">Posts</a> page and click <b>Add the numbers</b>.</p>' : ''}
+    ${data.note ? `<p class="ic-note">${escapeHtml(data.note)}</p>` : ''}
+    ${metaLine}
+    ${data.posts.length ? `<details class="ins-findings ins-posts"${data.posts.some((x) => !x.results) ? ' open' : ''}>
+      <summary>Posts that are out (${data.posts.length}) · add or change their numbers</summary>
+      <ul class="ins-post-list">${data.posts.map((x) => {
+        const r = x.results;
+        const own = r && r.source === 'owner' ? r : {};
+        const v = (k) => (own[k] === null || own[k] === undefined ? '' : escapeHtml(String(own[k])));
+        const wk = x.week ? new Date(`${x.week}T00:00:00`).toLocaleDateString('en-MY', { day: 'numeric', month: 'short' }) : '';
+        return `<li data-id="${escapeHtml(x.id)}">
+          <div class="ins-post-row">
+            <div><b>${x.platform ? `${escapeHtml(x.platform)} · ` : ''}${escapeHtml(x.topic)}</b>
+              <div class="ins-report-meta">${x.campaign ? `Campaign: ${escapeHtml(x.campaign)}` : 'No campaign'}${wk ? ` · week of ${escapeHtml(wk)}` : ''}</div>
+              <div>${r ? `${escapeHtml(resultsLine(r))} <span class="ins-report-meta">(${r.source === 'meta' ? 'from Meta' : 'you typed'})</span>` : '<span class="ins-report-meta">No numbers yet</span>'}</div>
+            </div>
+            ${r && r.source === 'meta' ? '' : `<button type="button" class="secondary-btn" data-pr-open>${r ? 'Change' : 'Add the numbers'}</button>`}
+          </div>
+          <div class="post-results-form" hidden>
+            <div class="post-results-fields">
+              <label>Views<input type="number" min="0" step="1" class="pr-views" value="${v('views')}"></label>
+              <label>Likes<input type="number" min="0" step="1" class="pr-likes" value="${v('likes')}"></label>
+              <label>Comments<input type="number" min="0" step="1" class="pr-comments" value="${v('comments')}"></label>
+            </div>
+            <label class="pr-link-label">Link to the post (optional)<input type="url" class="pr-link" placeholder="https://" value="${escapeHtml(own.link || '')}"></label>
+            <div class="studio-row"><button type="button" class="run-btn" data-pr-save>Save</button>${r ? '<button type="button" class="link-btn" data-pr-clear>Take the numbers off</button>' : ''}</div>
+          </div>
+        </li>`;
+      }).join('')}</ul>
+    </details>` : ''}`;
+  el.querySelectorAll('.ins-post-list li').forEach((li) => {
+    const form = li.querySelector('.post-results-form');
+    const save = async (results) => {
+      try {
+        await postDashboard(`/plan/tasks/${encodeURIComponent(li.dataset.id)}/results`, { clientName: state.activeClient, results });
+        showToast(results ? 'Saved. The campaign totals are updated.' : 'Numbers taken off.', 'success');
+        loadPostCampaigns(el);
+      } catch (err) { showToast(err.message, 'error'); }
+    };
+    const open = li.querySelector('[data-pr-open]');
+    if (open) open.addEventListener('click', () => { form.hidden = !form.hidden; if (!form.hidden) form.querySelector('input').focus(); });
+    li.querySelector('[data-pr-save]').addEventListener('click', () => save({
+      views: li.querySelector('.pr-views').value.trim(), likes: li.querySelector('.pr-likes').value.trim(),
+      comments: li.querySelector('.pr-comments').value.trim(), link: li.querySelector('.pr-link').value.trim(),
+    }));
+    const clear = li.querySelector('[data-pr-clear]');
+    if (clear) clear.addEventListener('click', () => save(null));
+  });
+  const btn = el.querySelector('#ins-campaigns-refresh');
+  if (btn) {
+    btn.addEventListener('click', async () => {
+      btn.disabled = true;
+      btn.textContent = 'Reading the numbers from Meta…';
+      try {
+        const out = await postDashboard('/results/refresh', { clientName: state.activeClient });
+        loadPostCampaigns(el, out);
+        showToast('Got the latest numbers from Meta.', 'success');
+      } catch (err) {
+        showToast(err.message, 'error');
+        btn.disabled = false;
+        btn.textContent = 'Get the latest numbers from Meta';
+      }
+    });
+  }
 }
 
 /* ---------- Make cards (makecards.js) ---------- */
@@ -4761,6 +4873,46 @@ function postCheckStep(t) {
   return postStepHtml('Check', 'done', `<p>Brand check found nothing. It runs again before anything is sent.</p>${deeper}`);
 }
 
+// Results: once a post is out, how many people saw it. From Meta for posts
+// pendpost published, or typed in by the owner. Adds up by campaign on the
+// Insights page.
+const fmtCount = (n) => Number(n).toLocaleString('en-MY');
+function resultsLine(r) {
+  const parts = [];
+  if (r.views !== null && r.views !== undefined) parts.push(`${fmtCount(r.views)} views`);
+  if (r.likes !== null && r.likes !== undefined) parts.push(`${fmtCount(r.likes)} likes`);
+  if (r.comments !== null && r.comments !== undefined) parts.push(`${fmtCount(r.comments)} comments`);
+  return parts.join(' · ');
+}
+function postResultsStep(t) {
+  const res = t.post.results;
+  if (!res || !res.posted) return '';
+  const r = res.results;
+  const own = r && r.source === 'owner' ? r : {};
+  const v = (k) => (own[k] === null || own[k] === undefined ? '' : escapeHtml(String(own[k])));
+  const form = `
+    <div class="post-results-form" hidden>
+      <div class="post-results-fields">
+        <label>Views<input type="number" min="0" step="1" class="pr-views" value="${v('views')}"></label>
+        <label>Likes<input type="number" min="0" step="1" class="pr-likes" value="${v('likes')}"></label>
+        <label>Comments<input type="number" min="0" step="1" class="pr-comments" value="${v('comments')}"></label>
+      </div>
+      <label class="pr-link-label">Link to the post (optional)<input type="url" class="pr-link" placeholder="https://" value="${escapeHtml(own.link || '')}"></label>
+      <div class="studio-row">${postBtn('results-save', 'Save', true)}${r && r.source === 'owner' ? '<button type="button" class="link-btn" data-act="results-clear">Take the numbers off</button>' : ''}</div>
+    </div>`;
+  const when = r && r.at ? new Date(r.at).toLocaleDateString('en-MY', { day: 'numeric', month: 'short' }) : '';
+  if (r && r.source === 'meta') {
+    return postStepHtml('Results', 'done', `<p><b>${escapeHtml(resultsLine(r))}</b></p><p class="post-hint">From Meta${when ? `, read ${escapeHtml(when)}` : ''}. Get newer numbers on the <a href="#/insights">Insights</a> page.</p>`);
+  }
+  if (r) {
+    return postStepHtml('Results', 'done', `<p><b>${escapeHtml(resultsLine(r))}</b></p><p class="post-hint">You typed these${when ? ` on ${escapeHtml(when)}` : ''}.${own.link ? ` <a href="${escapeHtml(own.link)}" target="_blank" rel="noopener">Open the post</a>` : ''}</p><button type="button" class="link-btn" data-act="results">Change the numbers</button>${form}`);
+  }
+  const intro = res.scheduledByPendpost
+    ? '<p>Meta’s numbers show here once they are read. Get them on the <a href="#/insights">Insights</a> page, a day or two after it went out.</p>'
+    : '<p>After a few days, type the views, likes and comments from the app you posted on, so this post’s campaign can be compared.</p>';
+  return postStepHtml('Results', 'now', `${intro}<button type="button" class="${res.scheduledByPendpost ? 'link-btn' : 'secondary-btn post-btn'}" data-act="results">${res.scheduledByPendpost ? 'Type them myself' : 'Add the numbers'}</button>${form}`);
+}
+
 function postCardHtml(t, sched) {
   return `
     <li class="post-card stage-row-${escapeHtml(t.stage)}" data-task="${escapeHtml(t.id)}">
@@ -4781,7 +4933,7 @@ function postCardHtml(t, sched) {
         <button type="button" class="week-remove" aria-label="Remove this post" title="Remove">&times;</button>
       </div>
       <div class="post-steps">
-        ${postWordsStep(t)}${postPictureStep(t)}${postWhenStep(t, sched)}${postCheckStep(t)}
+        ${postWordsStep(t)}${postPictureStep(t)}${postWhenStep(t, sched)}${postCheckStep(t)}${postResultsStep(t)}
       </div>
     </li>`;
 }
@@ -4856,6 +5008,21 @@ function wirePostCards(el, plan, client, rerender) {
       },
       'campaign-save': async () => {
         await patch(t.id, { campaign: card.querySelector('.post-campaign-input').value });
+        rerender();
+      },
+      results: () => {
+        const box = card.querySelector('.post-results-form');
+        box.hidden = !box.hidden;
+        if (!box.hidden) box.querySelector('input').focus();
+      },
+      'results-save': async () => {
+        const val = (c) => card.querySelector(c).value.trim();
+        await postDashboard(`/plan/tasks/${encodeURIComponent(t.id)}/results`, { clientName: client, results: { views: val('.pr-views'), likes: val('.pr-likes'), comments: val('.pr-comments'), link: val('.pr-link') } });
+        showToast('Saved. It counts towards this post’s campaign on the Insights page.', 'success');
+        rerender();
+      },
+      'results-clear': async () => {
+        await postDashboard(`/plan/tasks/${encodeURIComponent(t.id)}/results`, { clientName: client, results: null });
         rerender();
       },
     };

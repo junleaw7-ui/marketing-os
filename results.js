@@ -1,0 +1,86 @@
+// Post results by campaign: how many people saw each post, added up per
+// campaign (the name the owner gives posts on the Posts page; not a Meta ad
+// campaign). Numbers come from only two places:
+// - Meta, read by pendpost for posts it published (read_insights). Never
+//   from pendpost's mock mode, whose numbers are simulated.
+// - The owner, typed on the post card for posts they posted themselves.
+// Nothing here is estimated: a post with no numbers counts as "no results
+// yet", never as 0.
+
+// Meta's metric names differ by platform and change across Graph versions:
+// take the first one present.
+const VIEW_KEYS = {
+  instagram: ['views', 'plays', 'reach'],
+  facebook: ['post_media_view', 'blue_reels_play_count', 'total_video_views', 'post_total_media_view_unique', 'post_impressions_unique'],
+};
+const LIKE_KEYS = { instagram: ['likes'], facebook: ['post_reactions_by_type_total'] };
+const COMMENT_KEYS = { instagram: ['comments'], facebook: [] };
+
+const first = (metrics, keys) => {
+  for (const k of keys || []) if (typeof metrics[k] === 'number' && metrics[k] >= 0) return metrics[k];
+  return null;
+};
+const add = (a, b) => (b === null ? a : (a || 0) + b);
+
+// One post's Meta numbers, summed over Facebook and Instagram.
+function metaNumbers(rows) {
+  const out = { views: null, likes: null, comments: null, at: '' };
+  for (const r of rows) {
+    const m = r.metrics || {};
+    out.views = add(out.views, first(m, VIEW_KEYS[r.platform]));
+    out.likes = add(out.likes, first(m, LIKE_KEYS[r.platform]));
+    out.comments = add(out.comments, first(m, COMMENT_KEYS[r.platform]));
+    if (r.fetchedAt && r.fetchedAt > out.at) out.at = r.fetchedAt;
+  }
+  return out.views === null && out.likes === null && out.comments === null ? null : out;
+}
+
+// The numbers for each post: Meta first, then what the owner typed.
+// actions: Outbox items (pendpost ones link a post's draft to the
+// published pendpost post). insights: read_insights items.
+function postResults({ tasks = [], actions = [], insights = [] }) {
+  const live = insights.filter((i) => i && i.mode !== 'mock' && !i.gone);
+  return tasks.map((t) => {
+    const sent = t.draft ? actions.filter((a) => a.connector === 'pendpost' && a.draft === t.draft && a.status === 'published' && a.payload) : [];
+    const rows = sent.flatMap((a) => live.filter((i) => i.campaign === a.payload.campaign && i.postId === a.payload.postId));
+    const meta = metaNumbers(rows);
+    const posted = Boolean(t.done || sent.length);
+    const owner = t.results || null;
+    const r = meta
+      ? { source: 'meta', views: meta.views, likes: meta.likes, comments: meta.comments, at: meta.at, link: '' }
+      : owner ? { source: 'owner', views: owner.views, likes: owner.likes, comments: owner.comments, at: owner.at, link: owner.link || '' } : null;
+    return { id: t.id, topic: t.topic, platform: t.platform, campaign: t.campaign || '', week: t.week || '', posted, scheduledByPendpost: sent.length > 0, results: r };
+  });
+}
+
+// Per campaign: posts posted, posts with numbers, totals and the average
+// views per post that has a views number. Best average first; "No campaign"
+// last.
+function campaignResults(input) {
+  const posts = postResults(input).filter((p) => p.posted);
+  const groups = new Map();
+  for (const p of posts) {
+    if (!groups.has(p.campaign)) groups.set(p.campaign, []);
+    groups.get(p.campaign).push(p);
+  }
+  const campaigns = [...groups.entries()].map(([name, list]) => {
+    const measured = list.filter((p) => p.results);
+    const withViews = measured.filter((p) => p.results.views !== null);
+    const sum = (k) => measured.reduce((s, p) => (p.results[k] === null ? s : s + p.results[k]), 0);
+    const views = withViews.length ? sum('views') : null;
+    return {
+      name,
+      posts: list.length,
+      measured: measured.length,
+      views,
+      likes: measured.some((p) => p.results.likes !== null) ? sum('likes') : null,
+      comments: measured.some((p) => p.results.comments !== null) ? sum('comments') : null,
+      avgViews: withViews.length ? Math.round(views / withViews.length) : null,
+      fromMeta: measured.filter((p) => p.results.source === 'meta').length,
+    };
+  });
+  campaigns.sort((a, b) => (a.name === '') - (b.name === '') || (b.avgViews === null) - (a.avgViews === null) || (b.avgViews || 0) - (a.avgViews || 0) || a.name.localeCompare(b.name));
+  return { campaigns, posts, measured: posts.filter((p) => p.results).length };
+}
+
+module.exports = { postResults, campaignResults, metaNumbers };

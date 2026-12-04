@@ -15,6 +15,8 @@ const { readRecent: readGmail } = require('./connectors/gmail/read');
 const WHATSAPP_HOOK = require('./connectors/whatsapp/webhook');
 const { createScheduler } = require('./connectors/pendpost/schedule');
 const { applyPendpostTheme } = require('./connectors/pendpost/theme');
+const { pendpostCall, clientIdFor: pendpostClientId } = require('./connectors/pendpost/client');
+const RESULTS = require('./results');
 const { createAds } = require('./ads');
 const adsFetch = require('./connectors/meta-gateway/ads-fetch');
 const { createTokenExpiry } = require('./token-expiry');
@@ -1780,8 +1782,33 @@ function postView(business, t, sends, actions, items) {
       picture: { needed: needsPicture(t) || Boolean(media) || Boolean(t.pictureDraft), draft: pictureOnly ? t.draft : t.pictureDraft, media, poster: CANVA.jobsFor(business, posterDraft(t.id))[0] || null },
       when: { draft: t.whenDraft || '', postAt: t.postAt || '', scheduledAt: scheduled && scheduled.payload ? scheduled.payload.scheduledAt || '' : '' },
       check: { ran: Boolean(words) && !pictureOnly, warnings, deeper: t.checkDraft && readDraft(t.checkDraft) ? t.checkDraft : '' },
+      results: RESULTS.postResults({ tasks: [t], actions, insights: metaInsightsCached(business) })[0],
     },
   };
+}
+
+// Meta numbers for posts pendpost published, read from pendpost
+// (read_insights: its own store, no call to Meta). Only when pendpost is on
+// and LIVE: mock mode's numbers are simulated and never shown. Kept for 10
+// minutes so post cards can show them without waiting.
+const META_INSIGHTS = new Map();
+function metaInsightsCached(business) {
+  const hit = META_INSIGHTS.get(business || '');
+  if (!hit || Date.now() - hit.at > 10 * 60 * 1000) readMetaInsights(business).catch(() => {});
+  return hit ? hit.items : [];
+}
+async function readMetaInsights(business) {
+  const st = SCHEDULER.status(business);
+  if (!st.enabled || st.mode !== 'live') { META_INSIGHTS.set(business || '', { at: Date.now(), items: [] }); return { items: [], note: '' }; }
+  try {
+    const out = await pendpostCall('read_insights', { clientId: pendpostClientId(business) });
+    const items = Array.isArray(out.items) ? out.items : [];
+    META_INSIGHTS.set(business || '', { at: Date.now(), items, lastFetch: out.lastFetch || '' });
+    return { items, note: '' };
+  } catch (err) {
+    const hit = META_INSIGHTS.get(business || '');
+    return { items: hit ? hit.items : [], note: 'Could not read numbers from pendpost just now.' };
+  }
 }
 
 // What happened to last week's posts, for the next plan: which went out
@@ -1916,6 +1943,43 @@ app.patch('/plan/tasks/:id', (req, res) => {
   }
   res.json(planView(business));
 });
+
+// Results the owner typed for a post they posted themselves, or null to clear.
+app.post('/plan/tasks/:id/results', (req, res) => {
+  if (!fromDashboard(req)) return res.status(403).json({ error: 'Only the dashboard can do this.' });
+  const business = planBusiness(req.body && req.body.clientName);
+  if (business === null) return res.status(400).json({ error: 'Unknown business.' });
+  const out = PLANS.setResults(business, req.params.id, req.body.results || null);
+  if (out.error) return res.status(400).json(out);
+  res.json(planView(business));
+});
+
+// Post campaigns (Insights page): views, likes and comments per campaign,
+// from Meta (posts pendpost published) or typed by the owner.
+app.get('/results/campaigns', mediaRoute(async (b) => {
+  const meta = await readMetaInsights(b);
+  const st = SCHEDULER.status(b);
+  const out = RESULTS.campaignResults({ tasks: PLANS.allTasks(b), actions: ACTIONS.list(b), insights: meta.items });
+  const hit = META_INSIGHTS.get(b || '');
+  return { ...out, note: meta.note, meta: { live: Boolean(st.enabled && st.mode === 'live' && st.allowed), lastFetch: (hit && hit.lastFetch) || '' } };
+}, { write: false }));
+
+// "Get the latest numbers from Meta": asks pendpost to read them (read-only,
+// on the owner's click), then shows the new totals.
+app.post('/results/refresh', mediaRoute(async (b) => {
+  const st = SCHEDULER.status(b);
+  if (!st.enabled || st.mode !== 'live' || !st.allowed) return { error: 'Numbers from Meta need pendpost switched on and live for this business. You can still type the numbers on each post.' };
+  try {
+    await pendpostCall('fetch_insights', { clientId: pendpostClientId(b) });
+  } catch (err) {
+    logLine('errors.log', `[${new Date().toISOString()}] [results refresh] ${err.message}`);
+    return { error: /in_flight|already running/.test(err.message) ? 'Already reading the numbers. Try again in a minute.' : 'Meta did not give the numbers just now. Try again later.' };
+  }
+  const meta = await readMetaInsights(b);
+  const out = RESULTS.campaignResults({ tasks: PLANS.allTasks(b), actions: ACTIONS.list(b), insights: meta.items });
+  const hit = META_INSIGHTS.get(b || '');
+  return { ...out, note: meta.note, meta: { live: true, lastFetch: (hit && hit.lastFetch) || '' } };
+}));
 
 // Make in Canva (Photos & videos, step 2), on the owner's click. Four kinds:
 // - photo-design: the owner's real photo (own, or a checked AI photo) sent

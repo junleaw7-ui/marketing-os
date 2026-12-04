@@ -2707,3 +2707,14 @@ body.no-business .hamburger { display: none; }
 .studio-mode small { color: var(--text-secondary); font-size: 0.76rem; line-height: 1.35; }
 .studio-make-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 @media (max-width: 640px) { .studio-make-row { grid-template-columns: 1fr; } }
+
+/* Post results (post card) and Post campaigns (Insights) */
+.post-results-form { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.post-results-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.post-results-fields label, .pr-link-label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.post-results-fields input, .pr-link-label input { width: 100%; }
+.ins-campaigns { margin-bottom: 16px; }
+.ins-campaigns-best { margin: 8px 0 12px; }
+.ins-post-list { list-style: none; padding: 0; margin: 8px 0 0; display: flex; flex-direction: column; gap: 10px; }
+.ins-post-list li { border-top: 1px solid var(--border); padding-top: 10px; }
+.ins-post-row { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }

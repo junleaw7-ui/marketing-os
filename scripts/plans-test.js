@@ -115,4 +115,18 @@ test('previous finds the week before the one being planned', () => {
   assert.strictEqual(plans.previous('', new Date(2026, 11, 10, 10)), null, 'no plan the week before');
 });
 
+test('setResults: whole numbers only, a link must be https, null clears', () => {
+  const { plans, tasks } = setup();
+  const id = tasks()[0].id;
+  assert.match(plans.setResults('sunrise-cafe', id, { views: '1.5' }).error, /whole number/);
+  assert.match(plans.setResults('sunrise-cafe', id, { views: '' }).error, /at least one/);
+  assert.match(plans.setResults('sunrise-cafe', id, { views: 10, link: 'javascript:alert(1)' }).error, /https/);
+  assert.ok(!plans.setResults('sunrise-cafe', id, { views: '1200', likes: 40, link: 'https://www.instagram.com/p/x' }).error);
+  const t = plans.allTasks('sunrise-cafe').find((x) => x.id === id);
+  assert.deepStrictEqual([t.results.views, t.results.likes, t.results.comments], [1200, 40, null]);
+  assert.ok(t.week);
+  plans.setResults('sunrise-cafe', id, null);
+  assert.strictEqual(plans.allTasks('sunrise-cafe').find((x) => x.id === id).results, undefined);
+});
+
 console.log(`\n${passed} passed`);

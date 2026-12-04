@@ -229,7 +229,49 @@ function createPlans({ root, clientsDir }) {
     return plan && plan.tasks && plan.tasks.length ? { label: weekLabel(start), plan } : null;
   }
 
-  return { current, previous, savePlan, addTask, updateTask, removeTask, linkDraft, postsByDraft };
+  // Results the owner typed in for a post they posted themselves (Meta
+  // numbers for scheduled posts come from pendpost instead). Any week, so a
+  // post from last week can still get its numbers. null clears them.
+  function setResults(business, id, results) {
+    if (!TASK_ID_RE.test(id || '')) return { error: 'Unknown task.' };
+    let clean = null;
+    if (results) {
+      const num = (v, label) => {
+        if (v === undefined || v === null || v === '') return { value: null };
+        const n = Number(v);
+        if (!Number.isInteger(n) || n < 0 || n > 1e9) return { error: `${label} must be a whole number.` };
+        return { value: n };
+      };
+      const views = num(results.views, 'Views');
+      const likes = num(results.likes, 'Likes');
+      const comments = num(results.comments, 'Comments');
+      const bad = [views, likes, comments].find((x) => x.error);
+      if (bad) return { error: bad.error };
+      if (views.value === null && likes.value === null && comments.value === null) return { error: 'Type at least one number.' };
+      const link = String(results.link || '').trim().slice(0, 300);
+      if (link && !/^https:\/\/[^\s]+$/i.test(link)) return { error: 'The link must start with https://' };
+      clean = { views: views.value, likes: likes.value, comments: comments.value, link, at: new Date().toISOString() };
+    }
+    const all = readAll(business);
+    for (const plan of Object.values(all)) {
+      const task = (plan.tasks || []).find((t) => t.id === id);
+      if (task) {
+        if (clean) task.results = clean; else delete task.results;
+        writeAll(business, all);
+        return { task };
+      }
+    }
+    return { error: 'Unknown task.' };
+  }
+
+  // Every post in every week, newest week first, each with its week.
+  function allTasks(business) {
+    const all = readAll(business);
+    return Object.keys(all).sort().reverse()
+      .flatMap((week) => ((all[week] && all[week].tasks) || []).map((t) => ({ ...t, week })));
+  }
+
+  return { current, previous, savePlan, addTask, updateTask, removeTask, linkDraft, postsByDraft, setResults, allTasks };
 }
 
 module.exports = { createPlans, parsePlanTasks, weekStart, planningWeekStart, weekLabel, isoDate, slotFor, PICTURE_SKILLS };

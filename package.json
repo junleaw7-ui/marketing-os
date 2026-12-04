@@ -18,6 +18,7 @@
     "test:insights": "node scripts/insights-test.js",
     "test:canva": "node scripts/canva-test.js",
     "test:needs": "node scripts/needs-test.js",
+    "test:results": "node scripts/results-test.js",
     "test:library": "node scripts/library-test.js",
     "test:inbox": "node scripts/inbox-test.js",
     "test:gmail": "node scripts/gmail-test.js",

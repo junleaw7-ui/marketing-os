@@ -151,6 +151,15 @@ Each post has a **Post on** date the owner picks. With pendpost, Schedule…
 starts at that time; otherwise Needs you reminds the owner on the day. The
 `publishing` skill stays in All tools for advice but is not on the post.
 
+A post's **Campaign** is the owner's own name for a group of posts (not a
+Meta ad campaign). Once a post is out, its **Results** (views, likes,
+comments) come from Meta for posts pendpost published in LIVE mode (the
+server reads pendpost's `read_insights`, and `fetch_insights` on the
+owner's click: read-only, never for a skill, never mock numbers), or the
+owner types them on the post card or the Insights page (`results.js`).
+Insights → **Post campaigns** adds them up per campaign; a post with no
+numbers is "no numbers yet", never 0.
+
 Scheduling Facebook and Instagram posts with pendpost is done by the
 owner, not by skills: Schedule… on a Ready draft lets the owner pick the
 exact text, time and photo, and one confirm approves it. No skill gets
