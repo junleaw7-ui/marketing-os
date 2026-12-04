@@ -282,18 +282,31 @@ Business, or, where a sending app is connected, the tool puts it in
 
 ### Insights: what your numbers and customers say
 
-1. Click **Insights** in the top bar.
-2. Pick a start: **Check my numbers**, **Understand my customers**, **Look at
-   a competitor**, **Plan my month** or **Is this trend for us?**
-3. In the tool box, describe what you want. **+ Add file**: your sales or
-   enquiries sheet (Excel or CSV), screenshots of reviews or posts, a
-   competitor's menu. Or switch on Google Sheets or Meta so it reads them
-   itself.
-4. Click **Run**. Under the result, click **Show on Insights**.
-5. Each report shows its charts and tables, drawn from your own sheet or file
-   when you open the page (never typed by the assistant), with **Show the
-   numbers**, where they came from and when they were read. **Read the
-   findings** opens the write-up. Point at a bar or dot to see its value.
+1. Click **Insights** in the top bar. Pick a tab: **Numbers**,
+   **Customers**, **Competitors**, **Post campaigns** or **Trends**.
+2. Pick the range (**Last 7 days**, **Last 30 days**, **This month**, **Last
+   month**, **This quarter** or **Custom range**) and **Compare with**
+   (**Previous period**, **Custom range** or **No comparison**). Each number
+   card shows the change, e.g. "+12%". A number with nothing behind it shows
+   "No numbers yet", never 0.
+3. **Numbers**: posts out, views, likes, comments, customer messages and
+   recorded enquiries, with a chart per day. To add your sales: open **Your
+   own sheets**, pick where the sheet is (an attached Excel/CSV, Business
+   records or Google Sheets), click **Show its columns**, name it, pick the
+   date column and the number column (or "count the rows"), tick **It's
+   money (RM)** if it is, and click **Add this sheet**.
+4. **Customers**: the first time, click **Suggest topics** (or **Type my
+   own**), edit the list and click **Save topics**. Your messages are sorted
+   into those topics in a minute; new ones get their topic when the Inbox
+   drafts a reply. Change any message's topic from its drop-down.
+5. **Competitors**: add a competitor, then **Write down what you saw**: the
+   date, posts seen since last time, a price or promo, a link, a note.
+6. **Trends**: click **Is this trend for us?**, paste the trend. The result
+   is a scorecard: Fits our brand, Fits our customers, Easy to make, Good
+   timing (Yes, Partly or No, with why), and Use it / Maybe / Skip.
+7. Under Numbers, Customers or Competitors, click **Write the note** for a
+   short note on what the numbers on screen mean. It is also kept under
+   **Past reports** at the bottom, with older write-ups and their charts.
 
 ### Ad results
 
@@ -339,7 +352,7 @@ this draft** chips that open the natural next tool with this draft attached.
 ### Capture: understand before you post (results go to Insights)
 
 **2. Performance Mining** (fully autonomous)
-- *Where*: **Insights → Check my numbers**, or All tools → See what is working.
+- *Where*: **Insights → Numbers → Write the note**, or All tools → See what is working.
 - *Type*: the period and what you want to know. Example: "October: Raya promo
   post got 40 WhatsApp messages, the kopi Reel got 2,300 views and 11
   messages, normal photo posts got about 5 each. What worked?"
@@ -351,7 +364,7 @@ this draft** chips that open the natural next tool with this draft attached.
   Production**.
 
 **3. Audience Analysis** (fully autonomous)
-- *Where*: **Insights → Understand my customers**.
+- *Where*: **Insights → Customers → Write the note**, or All tools.
 - *Type*: what customers ask, say and review. Example: "Most WhatsApp
   questions are about delivery to Subang and whether we do custom cards.
   Shopee reviews mention packaging a lot. Who are our main customers?"
@@ -362,7 +375,7 @@ this draft** chips that open the natural next tool with this draft attached.
   **Show on Insights**. Next: **Sponsor Relationships**.
 
 **4. Competitor Analysis** (fully autonomous)
-- *Where*: **Insights → Look at a competitor**.
+- *Where*: **Insights → Competitors → Write the note**, or All tools.
 - *Type*: what the competitor posted or sells. Example: "The cafe across the
   road posted: 'New! Weekday breakfast set RM15...' Ours is kaya toast, 2
   half-boiled eggs and kopi for RM12. How do we compare?"
@@ -372,8 +385,8 @@ this draft** chips that open the natural next tool with this draft attached.
   it might mean (never mocks them). **Show on Insights** for the table.
 
 **5. Content Strategy And Bets** (human-led)
-- *Where*: **Insights → Plan my month**, or **Plan my week** (uses it for one
-  week).
+- *Where*: **Plan my week** on the Posts page (one week, with the festive
+  dates coming up), or All tools for a whole month.
 - *Type*: the month, your hours, events. Example: "Plan December 2026 for us.
   I have about 2 hours a week. We close 25 Dec and launch a Christmas brunch
   set on 1 Dec."
@@ -382,11 +395,12 @@ this draft** chips that open the natural next tool with this draft attached.
   Google Sheets on, ask "add this to my calendar" to save draft rows.
 
 **6. Trend Monitoring** (fully autonomous)
-- *Where*: **Insights → Is this trend for us?**
+- *Where*: **Insights → Trends → Is this trend for us?**
 - *Type*: the trend you spotted. Example: "Lots of florists on Instagram are
   doing 'guess the price' Reels this week. Should we try it?"
 - *Attach*: a screenshot of the trend; switch on Web search to check it.
-- *You get*: fit / act now / skip, and how to join in if it fits.
+- *You get*: a scorecard (fits our brand, fits our customers, easy to make,
+  good timing: Yes / Partly / No), Use it / Maybe / Skip, and how to join in.
 
 ### Generate: make the content
 

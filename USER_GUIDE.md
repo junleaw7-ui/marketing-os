@@ -94,12 +94,30 @@ post as posted is remembered, so later drafts know what already went out.
 
 ## Insights
 
-**Insights** (in the top menu) is where the tools that *look* at your
-business put what they find: Check my numbers, Understand my customers,
-Look at a competitor, Plan my month and Is this trend for us? Drafts are
-for things you'll post; findings go here.
+**Insights** (in the top menu) shows what is happening, as dashboards.
+Pick a range at the top (Last 7 days, This month, This quarter, or your own
+dates) and what to compare it with (Previous period, your own dates, or
+none), the same way as Ad results. The tabs:
 
-When a finding has numbers, you see a chart or table. It is drawn from your
+- **Numbers**: posts out, views, likes and comments, customer messages,
+  recorded enquiries, and your own sheets (sales, orders). Add a sheet once
+  under **Your own sheets**: pick it, then the date column and the number
+  column. Ad numbers stay on the **Ad results** page.
+- **Customers**: messages per day, what they asked about (by topic), by
+  channel, and every message with its topic. The first time, click
+  **Suggest topics**, edit the list and save; messages are then sorted for
+  you, and you can change any topic.
+- **Competitors**: write down what you saw (posts, a price or promo, a
+  link). Only what you wrote is shown.
+- **Post campaigns**: views per campaign for posts in the range.
+- **Trends**: **Is this trend for us?** gives a scorecard: fits our brand,
+  fits our customers, easy to make, good timing, each Yes, Partly or No.
+
+Under a tab, **Write the note** asks the assistant what the numbers on
+screen mean (it uses no other numbers). Older write-ups are under **Past
+reports**.
+
+In a past report, when a finding has numbers, you see a chart or table. It is drawn from your
 own Google Sheet, attached Excel or CSV file, or your business records, read at
 the moment you open the page. The assistant never types the numbers itself.
 Under each chart: **Show the numbers** (the same figures as a table), where

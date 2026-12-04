@@ -160,6 +160,23 @@ owner types them on the post card or the Insights page (`results.js`).
 Insights → **Post campaigns** adds them up per campaign; a post with no
 numbers is "no numbers yet", never 0.
 
+Insights is a set of dashboards (`dashboards.js`, `ranges.js`): tabs
+**Numbers · Customers · Competitors · Post campaigns · Trends**, with one
+date range and compare picker shared with Ad results. The server counts
+every number from the business's own records: Inbox messages, the
+enquiries table, posts and their results, the owner's own sheets (the date
+and number columns are picked once), and competitor notes the owner wrote
+down (nothing is read from a competitor's pages). The model never supplies
+a number. It only drafts a topic list the owner edits, sorts each customer
+message into one topic from that fixed list (`reply-and-route` adds a
+`Topic:` line; older messages are sorted once in the background; the owner
+can change any topic), and on the owner's click **Write the note** runs
+`performance-mining`, `audience-analysis` or `competitor-analysis` with
+only the numbers on screen. A trend check (`trend-monitoring`) shows as a
+scorecard: brand, customers, ease and timing, each Yes / Partly / No.
+**Plan my week** also gets the Malaysian festive and sales dates of the
+next 4 weeks (`festive.js`; moon-dated ones marked "date to confirm").
+
 Scheduling Facebook and Instagram posts with pendpost is done by the
 owner, not by skills: Schedule… on a Ready draft lets the owner pick the
 exact text, time and photo, and one confirm approves it. No skill gets
