@@ -7,6 +7,7 @@
 // attached file, so every number on a chart was really there. Nothing the
 // model typed is ever plotted.
 
+const { unwrapLines } = require('./unwrap');
 const fs = require('fs');
 const path = require('path');
 
@@ -59,7 +60,7 @@ function createInsights({ root, outputDir, filenameRe, parseOutputFile, decodeCa
       apps: String(parsed.apps || '').replace(/Sample data \(demo\)/g, 'Business records'),
       files: parsed.files || '',
       cards: decodeCards(parsed.make, skill),
-      body: parsed.body,
+      body: unwrapLines(parsed.body),
     };
   }
 

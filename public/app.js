@@ -4145,7 +4145,7 @@ async function renderInsights(view) {
           <span class="make-icon" aria-hidden="true">${skillIcon(r.skill, 18)}</span>
           <div>
             <h2 class="ins-report-title">${escapeHtml(toLabel(r.skill))}</h2>
-            <p class="ins-report-meta">${escapeHtml(formatTimestamp(r.timestamp))}${r.brief ? ` · “${escapeHtml(r.brief.length > 140 ? `${r.brief.slice(0, 140)}…` : r.brief)}”` : ''}</p>
+            <p class="ins-report-meta">${escapeHtml(formatTimestamp(r.timestamp))}${r.brief ? ` · “${escapeHtml(r.brief)}”` : ''}</p>
             ${extras ? `<p class="ins-report-meta">${escapeHtml(extras)}</p>` : ''}
           </div>
         </header>

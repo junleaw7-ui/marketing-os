@@ -22,6 +22,7 @@ const { createMedia } = require('./media');
 const MAKECARDS = require('./makecards');
 const { createFiles } = require('./files');
 const { createInsights } = require('./insights');
+const { unwrapLines } = require('./unwrap');
 const { createSheetsReader } = require('./sheets-read');
 const { createCanvaMaker } = require('./canva');
 const { buildNeeds } = require('./needs');
@@ -424,7 +425,7 @@ function unwrapFence(output) {
 // Drafts written before the closing 'Draft only' line was dropped still have
 // it; it is hidden when a draft is shown (the file itself is left as it was).
 function shownBody(body) {
-  return String(body || '').split('\n')
+  return unwrapLines(body).split('\n')
     .filter((l) => !/^\s*(\*\*)?(Note:\s*)?Draft only — review before (publishing|adopting[^.]*)\.?(\*\*)?\s*$/i.test(l))
     .join('\n')
     .replace(/(^|\n)(\s*Note:\s*)Draft only — review before publishing\.\s*/g, '$1$2');
@@ -573,6 +574,9 @@ function runSkill({ skillName, brief, clientName, referenceFile, taskId, referen
     `output format exactly. Reply with the output only — no preamble about`,
     `what you're reading or doing, and no follow-up offers after it. If`,
     `required inputs are missing, reply only with what you need.`,
+    `Never break a line in the middle of a sentence: write each paragraph`,
+    `and each list point on one line, and start a new line only where the`,
+    `reader should see one.`,
     `Never describe the business or product with qualities that neither the`,
     `brief nor BRAND.md states (e.g. "fresh", "homemade", "premium", "best"),`,
     `and never say what a product, set, or service includes (items,`,
@@ -641,7 +645,7 @@ function runSkill({ skillName, brief, clientName, referenceFile, taskId, referen
       make: MAKECARDS.encodeCards(made.cards),
       files: attached.names,
     });
-    const output = applyCharCounts(unwrapFence(dropNarration(made.text)));
+    const output = applyCharCounts(unwrapFence(unwrapLines(dropNarration(made.text))));
     fs.writeFileSync(outputPath, frontmatter + output);
 
     logLine('invocations.log', `${new Date().toISOString()} ${skillName} SUCCESS`);
