@@ -1856,15 +1856,15 @@ app.post('/plan', async (req, res) => {
   const { clientName, notes } = req.body || {};
   const business = planBusiness(clientName);
   if (business === null) return res.status(400).json({ error: 'Unknown business.' });
-  const hours = Number(req.body && req.body.hours);
-  if (!Number.isFinite(hours) || hours <= 0 || hours > 40) return res.status(400).json({ error: 'Say how many hours you have this week (1 to 40).' });
+  const posts = Number(req.body && req.body.posts);
+  if (!Number.isInteger(posts) || posts < 1 || posts > 14) return res.status(400).json({ error: 'Say how many posts you want this week (1 to 14).' });
   const note = typeof notes === 'string' ? oneLine(notes, 500) : '';
   const { label, upcoming } = PLANS.current(business);
   const which = upcoming ? 'next week' : 'this week';
   const performance = latestPerformanceDraft(business);
   const brief = [
     `Plan ${which} only: ${label}.`,
-    `Time available: about ${hours} hour${hours === 1 ? '' : 's'} ${which}.`,
+    `Posts ${which}: exactly ${posts} post${posts === 1 ? '' : 's'}, so plan exactly ${posts} item${posts === 1 ? '' : 's'}.`,
     `Give a single week ("Week 1 (${label})") in the week-by-week plan.`,
     note ? `Happening ${which}: ${note}` : '',
     lastWeekLine(business),
@@ -1880,7 +1880,7 @@ app.post('/plan', async (req, res) => {
   }, (err, result) => {
     if (err) return res.status(err.status || 500).json({ error: err.error });
     const { tasks, review } = parsePlanTasks(result.output, isValidSkillName);
-    if (tasks.length) PLANS.savePlan(business, { tasks, review, planDraft: result.filename, hours, notes: note });
+    if (tasks.length) PLANS.savePlan(business, { tasks, review, planDraft: result.filename, posts, notes: note });
     res.json({ ...planView(business), found: tasks.length, output: result.output, filename: result.filename, usedPerformance: performance || null });
   });
 });

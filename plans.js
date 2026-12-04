@@ -129,14 +129,14 @@ function createPlans({ root, clientsDir }) {
 
   // A new plan for this week. Tasks already drafted or ticked done are kept,
   // so planning again never loses work.
-  function savePlan(business, { tasks, review, planDraft, hours, notes }) {
+  function savePlan(business, { tasks, review, planDraft, posts, notes }) {
     const all = readAll(business);
     const week = isoDate(planningWeekStart());
     const kept = ((all[week] && all[week].tasks) || []).filter((t) => t.draft || t.done || t.pictureDraft || t.media);
     all[week] = {
       week,
       createdAt: new Date().toISOString(),
-      hours,
+      posts,
       notes: String(notes || '').slice(0, 500),
       planDraft,
       review,
@@ -149,7 +149,7 @@ function createPlans({ root, clientsDir }) {
   function withPlan(business, fn) {
     const all = readAll(business);
     const week = isoDate(planningWeekStart());
-    if (!all[week]) all[week] = { week, createdAt: new Date().toISOString(), hours: null, notes: '', planDraft: '', review: '', tasks: [] };
+    if (!all[week]) all[week] = { week, createdAt: new Date().toISOString(), posts: null, notes: '', planDraft: '', review: '', tasks: [] };
     const result = fn(all[week]);
     if (result && result.error) return result;
     writeAll(business, all);

@@ -4927,8 +4927,8 @@ async function renderHomeWeek(el) {
   const planForm = (again) => `
     <div class="week-form" id="week-form"${again ? ' hidden' : ''}>
       <div class="week-form-row">
-        <label class="brief-label week-hours">Hours you have for marketing
-          <input type="number" id="week-hours" min="1" max="40" step="0.5" value="${escapeHtml(String((plan && plan.hours) || 3))}">
+        <label class="brief-label week-hours">Posts for marketing this week
+          <input type="number" id="week-hours" min="1" max="14" step="1" value="${escapeHtml(String((plan && plan.posts) || 3))}">
         </label>
         <label class="brief-label week-notes">Anything happening that week? (optional)
           <input type="text" id="week-notes" autocomplete="off" placeholder="e.g. new Christmas brunch set from 1 Dec, closed 25 Dec" value="${escapeHtml((plan && plan.notes) || '')}">
@@ -4994,14 +4994,14 @@ async function renderHomeWeek(el) {
 
   const planBtn = el.querySelector('#week-plan-btn');
   planBtn.addEventListener('click', async () => {
-    const hours = Number(el.querySelector('#week-hours').value);
+    const posts = Number(el.querySelector('#week-hours').value);
     const notes = el.querySelector('#week-notes').value.trim();
     const loading = el.querySelector('#week-loading');
     planBtn.disabled = true;
     planBtn.classList.add('pulsing');
     loading.hidden = false;
     try {
-      const out = await planFetch('/plan', 'POST', { clientName: client, hours, notes });
+      const out = await planFetch('/plan', 'POST', { clientName: client, posts, notes });
       state.history = null;
       if (client !== state.activeClient) return;
       if (!out.found) {

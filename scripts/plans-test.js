@@ -30,7 +30,7 @@ function setup() {
       { platform: 'WhatsApp', topic: 'Closed on 25 Dec', skill: 'newsletter-and-broadcast' },
       { platform: 'Instagram Story', topic: 'Opening hours', skill: 'image-generation' },
     ],
-    review: '', planDraft: '', hours: 3, notes: '',
+    review: '', planDraft: '', posts: 3, notes: '',
   });
   const tasks = () => plans.current('sunrise-cafe').plan.tasks;
   return { plans, tasks };
@@ -87,7 +87,7 @@ test('planning again keeps posts that already have a picture', () => {
   const { plans, tasks } = setup();
   const id = tasks()[2].id;
   plans.updateTask('sunrise-cafe', id, { media: 'a1b2c3d4e5f6' });
-  plans.savePlan('sunrise-cafe', { tasks: [{ platform: 'Facebook', topic: 'New menu', skill: 'caption-writing' }], review: '', planDraft: '', hours: 2, notes: '' });
+  plans.savePlan('sunrise-cafe', { tasks: [{ platform: 'Facebook', topic: 'New menu', skill: 'caption-writing' }], review: '', planDraft: '', posts: 2, notes: '' });
   assert.deepStrictEqual(tasks().map((t) => t.topic), ['Opening hours', 'New menu']);
 });
 

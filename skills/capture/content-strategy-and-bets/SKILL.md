@@ -22,14 +22,15 @@ not write the posts themselves.
 ## Required inputs
 
 - The period being planned (e.g. "March 2027" or "next 4 weeks")
-- How much time the owner has for marketing each week (e.g. "2 hours")
+- How many posts the owner wants each week (e.g. "3 posts"), or how much
+  time they have for marketing each week (e.g. "2 hours")
 - Optional: what has worked or not worked recently, in the owner's words
 - Optional: anything happening in the period (a new product, a sale, an
   event, a closure) with dates, and any ad budget in RM
 - Platforms come from the active `CLAUDE.md`/`BRAND.md`; if neither says,
   ask.
 
-If the period or the weekly time is missing, ask for it instead of
+If the period, or both the weekly posts and the weekly time, are missing, ask for it instead of
 guessing.
 
 ## Process
@@ -59,7 +60,8 @@ guessing.
    on the business's own history) or **speculative** (a reasonable idea
    with no supporting data yet). Never invent a trend, a past win, or a
    figure.
-5. Build a week-by-week plan that fits the owner's stated weekly time.
+5. Build a week-by-week plan. If the owner gave a number of posts a week,
+   plan exactly that many items each week. Otherwise fit their weekly time.
    As a rough guide, a caption-based post takes about 20–30 minutes to
    review and post, and a short video about an hour; with 2 hours a week,
    plan 2–3 items, not 7. For each item, give the platform, what it's
@@ -87,7 +89,7 @@ drafts for the owner to review; nothing is posted.
 
 ```
 Content Plan — [business], [period]
-Time available: [hours per week]
+Time available: [posts per week, or hours per week]
 
 Moments in this period:
 - [moment] — [date, or "date to confirm"] — [why it fits this business]

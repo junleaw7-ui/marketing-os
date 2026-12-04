@@ -133,7 +133,7 @@
     ['all drafts', 'semua draf', '所有草稿'],
     ['This week', 'Minggu ini', '本周'],
     ['Next week', 'Minggu depan', '下周'],
-    ['Hours you have for marketing', 'Jam yang anda ada untuk pemasaran', '可用于营销的时间（小时）'],
+    ['Posts for marketing this week', 'Siaran pemasaran minggu ini', '本周营销帖子数量'],
     ['Anything happening that week? (optional)', 'Ada apa-apa berlaku minggu itu? (pilihan)', '那一周有什么活动吗？（可选）'],
     ['Plan again', 'Rancang semula', '重新规划'],
     ['+ Add a task', '+ Tambah siaran', '+ 添加帖子'],
