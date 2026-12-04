@@ -60,3 +60,13 @@
 2026-12-03T16:41:27.876Z whatsapp-webhook refused (bad or missing signature)
 2026-12-03T16:41:28.175Z whatsapp-webhook idex-professional received=1 added=0
 2026-12-03T16:42:06.457Z unlink whatsapp idex-professional
+2026-12-03T18:30:52.229Z link sample-data tsh-resources-berhad
+2026-12-03T18:36:18.645Z audience-analysis tsh-resources-berhad Business records: read_table; Business records: read_table
+2026-12-03T18:41:28.842Z performance-mining tsh-resources-berhad Business records: list_tables; Business records: read_table; Business records: read_table; Business records: read_table
+2026-12-03T18:43:57.854Z content-strategy-and-bets tsh-resources-berhad Business records: list_tables; Business records: read_table; Business records: read_table
+2026-12-03T18:55:04.634Z hook-writing tsh-resources-berhad Business records: read_table
+2026-12-03T20:04:36.187Z newsletter-and-broadcast tsh-resources-berhad Business records: propose_message
+2026-12-03T20:05:04.482Z newsletter-and-broadcast tsh-resources-berhad Business records: propose_message
+2026-12-03T20:07:58.709Z newsletter-and-broadcast tsh-resources-berhad Business records: propose_message
+2026-12-03T20:08:33.998Z newsletter-and-broadcast tsh-resources-berhad Business records: propose_message
+2026-12-04T03:19:20.245Z performance-mining tsh-resources-berhad Business records: read_table

@@ -8,3 +8,11 @@
 2026-12-02T14:20:07.054Z performance-mining sunrise-cafe sunrise-cafe__performance-mining-1796221207052.md kept=chart,chart
 2026-12-02T14:21:43.692Z audience-analysis sunrise-cafe sunrise-cafe__audience-analysis-1796221303689.md kept=table
 2026-12-02T15:26:40.415Z lead-magnet-builds idex-professional idex-professional__lead-magnet-builds-1796225200412.md kept=canva_design
+2026-12-03T18:36:18.650Z audience-analysis tsh-resources-berhad tsh-resources-berhad__audience-analysis-1796322978647.md kept=table dropped=[{"type":"bar","reason":"\"bar\" is not in the catalog"}]
+2026-12-03T18:43:57.864Z content-strategy-and-bets tsh-resources-berhad tsh-resources-berhad__content-strategy-and-bets-1796323437860.md kept=calendar_rows
+2026-12-03T18:45:27.168Z carousel-production tsh-resources-berhad tsh-resources-berhad__carousel-production-1796323527164.md kept=canva_design
+2026-12-03T20:02:41.805Z lead-magnet-builds tsh-resources-berhad tsh-resources-berhad__lead-magnet-builds-1796328161792.md kept=- dropped=[{"type":"canva_design","reason":"canva_design card: pages text is longer than 400 characters"}]
+2026-12-03T20:03:41.583Z carousel-production tsh-resources-berhad tsh-resources-berhad__carousel-production-1796328221581.md kept=canva_design
+2026-12-03T20:05:16.268Z deck-production tsh-resources-berhad tsh-resources-berhad__deck-production-1796328316268.md kept=canva_design
+2026-12-03T20:06:32.125Z lead-magnet-builds tsh-resources-berhad tsh-resources-berhad__lead-magnet-builds-1796328392123.md kept=- dropped=[{"type":"canva_design","reason":"canva_design card: pages text is longer than 400 characters"}]
+2026-12-04T03:19:20.254Z performance-mining tsh-resources-berhad tsh-resources-berhad__performance-mining-1796354360252.md kept=- dropped=[{"type":"bar","reason":"\"bar\" is not in the catalog"},{"type":"bar","reason":"\"bar\" is not in the catalog"}]
