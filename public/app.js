@@ -706,14 +706,14 @@ const DASHBOARD_RANGES = [7, 14, 30, 90];
 
 const DASHBOARD_DEFS = [
   {
-    key: 'pipeline', icon: 'shield', title: 'Publishing Pipeline', subtitle: 'Drafts you marked ready, and what was sent from the Outbox',
+    key: 'pipeline', icon: 'shield', title: 'Publishing Pipeline', subtitle: 'Drafts you chose to use, and what was sent from the Outbox',
     compute(h, skillMap, days) {
       const count = (stage) => h.filter((x) => x.stage === stage).length;
       // "Marked ready" counts every draft the owner finished, including ones
       // later sent; "Sent" counts only sends the owner approved in the Outbox.
       const markedReady = h.filter((x) => x.status === 'ready').length;
       return {
-        stats: [['Marked ready', markedReady], ['Sent from Outbox', count('sent')], ['Still drafts', count('draft')], ['Waiting for your OK', count('waiting')]],
+        stats: [['Used', markedReady], ['Sent from Outbox', count('sent')], ['Still drafts', count('draft')], ['Waiting for your OK', count('waiting')]],
         body: `<div class="ac-title">Runs, last ${days} days</div><div class="ac-chart">${dcAreaChart(dayBuckets(h, days))}</div>
           <p class="ac-note">Total drafted: ${h.length}. Posts you copy and post yourself count as ready, not sent: only the Outbox knows what was sent.</p>`,
       };
@@ -1838,14 +1838,14 @@ function editSummaryHtml(history) {
   if (!done.length) return '';
   const avg = Math.round(done.reduce((n, h) => n + h.editShare, 0) / done.length);
   const asIs = done.filter((h) => h.editShare === 0).length;
-  return `<p class="edit-summary"><strong>${done.length}</strong> draft${done.length === 1 ? '' : 's'} marked ready. On average you changed <strong>${avg}%</strong> of the words first, and <strong>${asIs}</strong> ${asIs === 1 ? 'was' : 'were'} used as written.</p>`;
+  return `<p class="edit-summary"><strong>${done.length}</strong> draft${done.length === 1 ? '' : 's'} used. On average you changed <strong>${avg}%</strong> of the words first, and <strong>${asIs}</strong> ${asIs === 1 ? 'was' : 'were'} used as written.</p>`;
 }
 
 function editNoteHtml(h) {
   if (h.editShare == null) return '';
   const what = h.editShare === 0 ? 'Used as written' : `You changed ${h.editShare}%`;
   const rewrites = h.rewrites ? ` · ${h.rewrites} rewrite${h.rewrites === 1 ? '' : 's'}` : '';
-  return `<span class="hi-edits" title="How much you changed before marking it ready">${what}${rewrites}</span>`;
+  return `<span class="hi-edits" title="How much you changed before using it">${what}${rewrites}</span>`;
 }
 
 async function renderHistory(view) {
@@ -1911,7 +1911,7 @@ async function renderHistory(view) {
           <button type="button" class="request-changes-btn" data-filename="${escapeHtml(h.filename)}">Request Changes</button>
           ${h.status === 'ready'
             ? `<button type="button" class="secondary-btn hi-unready-btn" data-filename="${escapeHtml(h.filename)}">Move back to draft</button>`
-            : `<button type="button" class="secondary-btn hi-ready-btn" data-filename="${escapeHtml(h.filename)}">Mark ready as is</button>`}
+            : `<button type="button" class="secondary-btn hi-ready-btn" data-filename="${escapeHtml(h.filename)}">Use this as is</button>`}
           ${sched.linked && h.status === 'ready' && !['waiting', 'scheduled', 'sent'].includes(h.stage) ? `<button type="button" class="secondary-btn hi-schedule-btn" data-filename="${escapeHtml(h.filename)}">Schedule…</button>` : ''}
           ${STUDIO_SKILLS.has(h.skillName) ? `<button type="button" class="secondary-btn hi-studio-btn" data-filename="${escapeHtml(h.filename)}">Make this in Photos &amp; videos</button>` : ''}
           ${h.stage === 'waiting' ? '<a class="hi-outbox-link" href="#/approvals">Waiting in the Outbox →</a>' : ''}
@@ -1933,11 +1933,11 @@ async function renderHistory(view) {
           <div class="revise-loading" hidden>Generating revision<span class="dots"><span>.</span><span>.</span><span>.</span></span></div>
           <div class="revise-step-review" hidden>
             <label class="brief-label">
-              Tweak if needed, then mark it ready:
+              Change anything, then use it:
               <textarea class="revise-final-textarea" rows="6"></textarea>
             </label>
             <div class="panel-actions">
-              <button type="button" class="save-final-btn" data-filename="${escapeHtml(h.filename)}">Mark ready</button>
+              <button type="button" class="save-final-btn" data-filename="${escapeHtml(h.filename)}">Use this</button>
               <button type="button" class="back-to-notes-btn">Back</button>
             </div>
           </div>
@@ -2053,7 +2053,7 @@ async function renderHistory(view) {
           });
           if (!res.ok) throw new Error('Could not save the final version.');
           form.hidden = true;
-          showToast('Marked ready. Future drafts will apply this.', 'success');
+          showToast('Saved. Future drafts will apply this.', 'success');
           reloadAndReopen(filename);
         } catch (err) {
           showToast(err.message || 'Something went wrong.', 'error');
@@ -2099,7 +2099,7 @@ async function renderHistory(view) {
           });
           const data = await res.json().catch(() => ({}));
           if (!res.ok) throw new Error(data.error || 'Could not change this draft.');
-          showToast(toReady ? 'Marked ready.' : 'Moved back to draft.', 'success');
+          showToast(toReady ? 'Saved as ready to use.' : 'Moved back to draft.', 'success');
           reloadAndReopen(filename);
         } catch (err) {
           btn.disabled = false;
@@ -3747,14 +3747,14 @@ function setPanelStage(stage) {
   chip.className = `stage-chip stage-${stage}`;
   chip.textContent = STAGE_LABELS[stage] || stage;
   const readyBtn = document.getElementById('panel-ready');
-  readyBtn.textContent = stage === 'ready' ? 'Ready ✓' : 'Mark ready';
+  readyBtn.textContent = stage === 'ready' ? 'Ready ✓' : 'Use this';
   readyBtn.disabled = stage === 'ready' || panelDraft.busy;
   const schedBtn = document.getElementById('panel-schedule');
   schedBtn.hidden = true;
   if (stage === 'ready') loadScheduleStatus().then((st) => { if (panelDraft.stage === 'ready') schedBtn.hidden = !st.linked; });
   document.getElementById('panel-hint').textContent = stage === 'ready'
-    ? 'Marked ready and saved in All drafts. Copy it to post it yourself. If you edit it again, click Save changes.'
-    : 'You can edit the text here. When it\'s how you\'d post it, click Mark ready: your edits are remembered for next time.';
+    ? 'Saved as ready in All drafts. Copy it to post it yourself. If you edit it again, click Save changes.'
+    : 'You can edit the text here. When it\'s how you\'d post it, click Use this: your edits are remembered for next time.';
 }
 
 function setPanelBusy(busy) {
@@ -3928,7 +3928,7 @@ document.addEventListener('DOMContentLoaded', () => {
       notesInput.value = '';
       document.getElementById('panel-revise').hidden = true;
       if (panelDraft.stage === 'ready') setPanelStage('draft');
-      showToast('Rewritten. Check it, then Mark ready.', 'success');
+      showToast('Rewritten. Check it, then click Use this.', 'success');
     } catch (err) {
       showToast(err.message || 'Something went wrong.', 'error');
     } finally {
@@ -3944,7 +3944,7 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('panel-ready').addEventListener('click', async () => {
     const finalText = panelFullText().trim();
     if (!finalText) { showToast('The draft is empty.', 'error'); return; }
-    if (!panelDraft.filename) { showToast('This draft was not saved, so it can\'t be marked ready.', 'error'); return; }
+    if (!panelDraft.filename) { showToast('This draft was not saved, so it can\'t be used from here.', 'error'); return; }
     setPanelBusy(true);
     try {
       const res = await fetch(`/history/${encodeURIComponent(panelDraft.filename)}/finalize`, {
@@ -3953,12 +3953,12 @@ document.addEventListener('DOMContentLoaded', () => {
         body: JSON.stringify({ finalText, notes: panelDraft.notes.join('; ') }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Could not mark it ready.');
+      if (!res.ok) throw new Error(data.error || 'Could not save it.');
       panelDraft.notes = [];
       state.history = null;
       setPanelBusy(false);
       setPanelStage('ready');
-      showToast(data.learned ? 'Marked ready. Your changes will shape future drafts.' : 'Marked ready.', 'success');
+      showToast(data.learned ? 'Saved. Your changes will shape future drafts.' : 'Saved as ready to use.', 'success');
       onDraftWritten();
     } catch (err) {
       setPanelBusy(false);
