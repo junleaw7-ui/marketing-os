@@ -10,8 +10,25 @@ const RECENT = 14 * DAY;
 const hoursLeft = (iso, now) => Math.max(0, Math.round((Date.parse(iso) - now) / 3600000));
 const time = (v) => (typeof v === 'number' ? v : Date.parse(v) || 0);
 
-function buildNeeds({ messages = [], actions = [], media = [], designs = [], posts = [], tokens = [], metaLinked = false, paused = false, now = Date.now() }) {
+function buildNeeds({ messages = [], actions = [], media = [], designs = [], posts = [], unfinished = null, tokens = [], metaLinked = false, paused = false, now = Date.now() }) {
   const out = [];
+
+  // This week's posts still being made: one line, by what each one needs
+  // next (replaces the separate counters that used to sit on Home).
+  if (unfinished && unfinished.total) {
+    const parts = [
+      unfinished.words ? `${unfinished.words} need${unfinished.words === 1 ? 's' : ''} words` : '',
+      unfinished.picture ? `${unfinished.picture} need${unfinished.picture === 1 ? 's' : ''} a picture` : '',
+      unfinished.when ? `${unfinished.when} need${unfinished.when === 1 ? 's' : ''} a time or your OK` : '',
+    ].filter(Boolean);
+    const n = unfinished.total;
+    out.push({
+      kind: 'week', urgent: false, at: now - 1,
+      title: `${n} post${n === 1 ? '' : 's'} this week to finish`,
+      detail: parts.length ? `${parts.join(', ')}.` : 'Open Posts to carry on.',
+      go: { type: 'link', href: '#/posts', label: 'Open Posts' },
+    });
+  }
 
   for (const a of actions) {
     if (a.status === 'pending') {
@@ -110,7 +127,7 @@ function buildNeeds({ messages = [], actions = [], media = [], designs = [], pos
     }
   }
 
-  const ORDER = { failed: 0, paused: 1, token: 2, outbox: 3, post: 4, check: 5, canva: 6 };
+  const ORDER = { failed: 0, paused: 1, token: 2, outbox: 3, post: 4, week: 5, inbox: 6, check: 7, canva: 8 };
   out.sort((a, b) => (b.urgent - a.urgent) || (ORDER[a.kind] - ORDER[b.kind]) || (b.at - a.at));
   return { total: out.length, items: out.slice(0, MAX) };
 }

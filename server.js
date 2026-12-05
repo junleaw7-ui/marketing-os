@@ -8,7 +8,8 @@ const path = require('path');
 const { createConnectors } = require('./connectors');
 const { createActions } = require('./actions');
 const { selectMemory, briefExcerpt } = require('./memory');
-const { createPlans, parsePlanTasks, PICTURE_SKILLS } = require('./plans');
+const { createPlans, parsePlanTasks, PICTURE_SKILLS, planningWeekStart, isoDate } = require('./plans');
+const { learnFacts } = require('./learn');
 const { createLibrary } = require('./library');
 const { createInbox, replyBrief, parseReply } = require('./inbox');
 const { readRecent: readGmail } = require('./connectors/gmail/read');
@@ -1844,17 +1845,31 @@ function rememberPosted(business, task) {
   fs.appendFileSync(memoryPath, `\n## ${timestamp} — post (posted)\nOwner ticked as posted${where}: ${oneLine(task.topic, 200)}.\n${task.draft ? `Output: memory/obsidian-vault/output/${task.draft}\n` : ''}`);
 }
 
+// What the last 4 weeks tell the next plan (learn.js): counted from this
+// business's posts, their results and its customers' messages. Shown on the
+// Posts page and given to Plan my week as facts to use as given.
+function learnView(business) {
+  const tasks = PLANS.allTasks(business);
+  const results = RESULTS.postResults({ tasks, actions: ACTIONS.list(business), insights: metaInsightsCached(business) })
+    .map((r, i) => ({ ...r, id: tasks[i].id }));
+  let topics = [];
+  try { topics = DASH.customers(business, { period: 'last_30', compare: 'none' }).byTopic || []; } catch (err) { /* no messages */ }
+  return learnFacts({ tasks, results, topics, planningWeek: isoDate(planningWeekStart()) });
+}
+
 // The plan, with each task as a post card.
 function planView(business) {
   const { week, label, upcoming, plan } = PLANS.current(business);
-  if (!plan) return { week, label, upcoming, plan: null };
+  let learn = null;
+  try { learn = learnView(business); } catch (err) { /* facts are optional */ }
+  if (!plan) return { week, label, upcoming, plan: null, learn };
   const sends = sendsByDraft();
   const actions = ACTIONS.list(business);
   let items = [];
   try { items = MEDIA.list(business); } catch (err) { /* no media yet */ }
   const tasks = plan.tasks.map((t) => postView(business, t, sends, actions, items));
   const campaigns = [...new Set(tasks.map((t) => t.campaign).filter(Boolean))];
-  return { week, label, upcoming, plan: { ...plan, tasks, campaigns } };
+  return { week, label, upcoming, plan: { ...plan, tasks, campaigns }, learn };
 }
 
 function planBusiness(value) {
@@ -1896,6 +1911,8 @@ app.post('/plan', async (req, res) => {
   const { label, upcoming } = PLANS.current(business);
   const which = upcoming ? 'next week' : 'this week';
   const performance = latestPerformanceDraft(business);
+  let learn = null;
+  try { learn = learnView(business); } catch (err) { /* plan without facts */ }
   const brief = [
     `Plan ${which} only: ${label}.`,
     `Posts ${which}: exactly ${posts} post${posts === 1 ? '' : 's'}, so plan exactly ${posts} item${posts === 1 ? '' : 's'}.`,
@@ -1904,7 +1921,9 @@ app.post('/plan', async (req, res) => {
     lastWeekLine(business),
     festiveLine(new Date()),
     performance ? 'My latest Performance Mining draft is attached: build on what it found.' : '',
-  ].filter(Boolean).join(' ');
+  ].filter(Boolean).join(' ') + (learn && learn.block ? `
+
+${learn.block}` : '');
   runSkill({
     skillName: 'content-strategy-and-bets',
     brief,
@@ -1921,12 +1940,12 @@ app.post('/plan', async (req, res) => {
 });
 
 app.post('/plan/tasks', (req, res) => {
-  const { clientName, skill, topic, platform, campaign } = req.body || {};
+  const { clientName, skill, topic, platform, campaign, brief } = req.body || {};
   const business = planBusiness(clientName);
   if (business === null) return res.status(400).json({ error: 'Unknown business.' });
   if (!isValidSkillName(skill)) return res.status(400).json({ error: 'Pick a skill for this task.' });
   if (typeof topic !== 'string' || !topic.trim()) return res.status(400).json({ error: 'Say what the task is about.' });
-  const out = PLANS.addTask(business, { skill, topic: oneLine(topic, 200), platform: oneLine(platform, 60), campaign: oneLine(campaign, 60) });
+  const out = PLANS.addTask(business, { skill, topic: oneLine(topic, 200), platform: oneLine(platform, 60), campaign: oneLine(campaign, 60), brief: typeof brief === 'string' ? brief.slice(0, 1500) : '' });
   if (out.error) return res.status(400).json(out);
   res.json(planView(business));
 });
@@ -2479,6 +2498,16 @@ app.get('/needs', mediaRoute((b) => {
         topic: t.topic, platform: t.platform, postAt: t.postAt, done: t.done,
         scheduled: Boolean(t.draft) && actions.some((a) => a.draft === t.draft && ['pending', 'scheduled', 'done', 'published', 'sent'].includes(a.status)),
       }));
+    })(),
+    unfinished: (() => {
+      // What each of this week's posts needs next, from the post cards.
+      const tasks = (planView(b).plan || {}).tasks || [];
+      const open = tasks.filter((t) => !t.done && !['sent', 'scheduled', 'waiting'].includes(t.stage));
+      const needsWords = (t) => t.post.words.needed && !['ready'].includes(t.post.words.stage);
+      const needsPicture = (t) => t.post.picture.needed && !(t.post.picture.media && t.post.picture.media.usable);
+      const words = open.filter(needsWords).length;
+      const picture = open.filter((t) => !needsWords(t) && needsPicture(t)).length;
+      return { total: open.length, words, picture, when: open.length - words - picture };
     })(),
     tokens: TOKEN_EXPIRY.forApp('meta') || [],
     metaLinked: Boolean(meta && meta.linked),

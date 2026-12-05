@@ -82,7 +82,12 @@ function parsePlanTasks(output, isSkill) {
     const platform = parts.length > 1 ? parts[0] : '';
     const topic = (parts.length > 1 ? parts.slice(1).join(' — ') : parts[0] || '').slice(0, 200);
     if (!topic) continue;
-    tasks.push({ platform: platform.slice(0, 60), topic, skill });
+    // "— Why: ..." after the skill: the fact from the business's own records
+    // the item builds on. Kept only without digits, so the card never shows
+    // a number the model wrote (the numbers are on the Posts page, counted
+    // by the server).
+    const why = ((line.match(/Why:\s*(.+)$/i) || [])[1] || '').trim();
+    tasks.push({ platform: platform.slice(0, 60), topic, skill, why: /\d/.test(why) ? '' : why.slice(0, 200) });
     if (tasks.length >= MAX_TASKS) break;
   }
   // Bold markers ("**How to review:**") are dropped before matching.
@@ -109,6 +114,10 @@ function createPlans({ root, clientsDir }) {
     id: crypto.randomBytes(6).toString('hex'),
     platform: String(t.platform || '').slice(0, 60),
     topic: String(t.topic || '').slice(0, 200),
+    // What the owner asked for on Home (the brief the Words step is written
+    // from), and why the plan picked this post.
+    brief: String(t.brief || '').slice(0, 1500),
+    why: String(t.why || '').slice(0, 200),
     skill: t.skill,
     draft: '',
     pictureDraft: '',
