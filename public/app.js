@@ -513,6 +513,9 @@ async function router() {
   moveNavPill();
   const view = document.getElementById('view');
   view.classList.remove('fade');
+  // Pages show the business's own name (clientLabel), so the list is
+  // loaded before any page draws.
+  if (!state.clients) await loadClients().catch(() => []);
 
   try {
     if (route === '/') {
@@ -2983,7 +2986,7 @@ async function renderApprovals(view) {
       <div class="approval-head">
         <div>
           <h3>${escapeHtml(a.summary || a.action)}</h3>
-          <div class="approval-meta">${a.source === 'owner' ? 'Prepared by you' : escapeHtml(toLabel(a.skill || 'skill'))} · ${escapeHtml(a.connectorName || a.connector)} · prepared ${escapeHtml(when(a.createdAt))}${a.status === 'pending' ? ` · expires ${escapeHtml(when(a.expiresAt))}` : ''}</div>
+          <div class="approval-meta">For ${escapeHtml(business)} · ${a.source === 'owner' ? 'Prepared by you' : 'Prepared by the assistant'} · ${escapeHtml(a.connectorName || a.connector)} · prepared ${escapeHtml(when(a.createdAt))}${a.status === 'pending' ? ` · expires ${escapeHtml(when(a.expiresAt))}` : ''}</div>
         </div>
         <span class="approval-status s-${escapeHtml(a.status)}">${escapeHtml(ACTION_STATUS[a.status] || a.status)}</span>
       </div>

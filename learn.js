@@ -93,13 +93,16 @@ function learnFacts({ tasks = [], results = [], topics = [], planningWeek, other
     ? 'No posts or customer messages from the last 4 weeks yet. After posts go out, add their views and likes, and the next plan learns from them.'
     : !measured.length ? 'No post has views yet. Add the numbers on posts that went out, and the next plan learns from them.' : '';
 
+  // The "Why" is asked for every plan: with no facts yet, the reason can be
+  // the owner's note or a festive date.
+  const why = 'After each item\'s skill name add " — Why: " and the reason for it (a fact below, the owner\'s note or a date ahead), in plain words, with no numbers (for example "Why: customers keep asking about delivery").';
   const block = facts.length ? [
     `Facts from this business's own records for the last ${WEEKS} weeks, counted by the server. Use them as given: do not change, round, add to or invent any number.`,
     ...facts.map((f) => `- ${f.text}`),
     hint ? `- Only ${measured.length} post${measured.length === 1 ? ' has' : 's have'} numbers, so treat these as hints, not rules.` : '',
     'Plan with them: repeat the kind of post that was seen most, answer what customers wrote about most, and keep one new try so the plan can learn something.',
-    'After each item\'s skill name add " — Why: " and the fact it builds on, in plain words, with no numbers (for example "Why: customers keep asking about delivery").',
-  ].filter(Boolean).join('\n') : '';
+    why,
+  ].filter(Boolean).join('\n') : why;
 
   return { weeks: WEEKS, facts, hint, enough, empty, block };
 }

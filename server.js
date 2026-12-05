@@ -141,8 +141,8 @@ function signOffText(business) {
   const t = readBusinessType(business);
   if (t.type !== 'company') return '';
   return t.listed
-    ? 'Signed off by the person who approves public statements, and nothing price-sensitive goes out before it is announced to Bursa Malaysia.'
-    : 'Signed off by the person who approves public statements.';
+    ? 'I confirm the person who approves our public statements has signed this off, and it has nothing price-sensitive that is not yet announced to Bursa Malaysia.'
+    : 'I confirm the person who approves our public statements has signed this off.';
 }
 
 function oneLine(text, max) {

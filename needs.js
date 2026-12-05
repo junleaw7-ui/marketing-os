@@ -30,8 +30,19 @@ function buildNeeds({ messages = [], actions = [], media = [], designs = [], pos
     });
   }
 
+  // More than two waiting for an OK: one line, so Home stays short.
+  const pending = actions.filter((a) => a.status === 'pending');
+  if (pending.length > 2) {
+    const soonest = Math.min(...pending.map((a) => (a.expiresAt ? hoursLeft(a.expiresAt, now) : Infinity)));
+    out.push({
+      kind: 'outbox', urgent: soonest < 24, at: Math.max(...pending.map((a) => time(a.createdAt))),
+      title: `${pending.length} things waiting for your OK`,
+      detail: Number.isFinite(soonest) ? `The first expires in ${soonest < 1 ? 'under an hour' : `${soonest} hour${soonest === 1 ? '' : 's'}`} if you don't decide.` : 'In the Outbox.',
+      go: { type: 'link', href: '#/approvals', label: 'Open Outbox' },
+    });
+  }
   for (const a of actions) {
-    if (a.status === 'pending') {
+    if (a.status === 'pending' && pending.length <= 2) {
       const h = a.expiresAt ? hoursLeft(a.expiresAt, now) : null;
       out.push({
         kind: 'outbox', urgent: h !== null && h < 24, at: time(a.createdAt),

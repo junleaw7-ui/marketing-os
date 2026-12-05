@@ -22,10 +22,10 @@ function test(name, fn) {
 const task = (id, week, skill, platform, topic) => ({ id, week, skill, platform, topic });
 const res = (id, posted, views, likes = null, comments = null) => ({ id, posted, results: views === undefined ? null : { views, likes, comments } });
 
-test('no posts and no messages: no facts, an empty-state line, no prompt block', () => {
+test('no posts and no messages: no facts, an empty-state line, only the Why request', () => {
   const out = learnFacts({ tasks: [], results: [], topics: [], planningWeek: '2026-12-07' });
   assert.strictEqual(out.facts.length, 0);
-  assert.strictEqual(out.block, '');
+  assert.ok(/^After each item/.test(out.block) && !/Facts from/.test(out.block));
   assert.ok(/No posts or customer messages/.test(out.empty));
 });
 
@@ -94,6 +94,16 @@ test('Needs you: one line for this week\'s unfinished posts, by what they need',
   assert.strictEqual(out.items[0].title, '3 posts this week to finish');
   assert.strictEqual(out.items[0].detail, '1 needs words, 2 need a picture.');
   assert.strictEqual(buildNeeds({ unfinished: { total: 0 } }).total, 0);
+});
+
+test('Needs you: more than two waiting for an OK is one line', () => {
+  const now = Date.parse('2026-12-05T10:00:00Z');
+  const a = (h) => ({ status: 'pending', summary: 'x', createdAt: '2026-12-05T09:00:00Z', expiresAt: new Date(now + h * 3600000).toISOString() });
+  const out = buildNeeds({ actions: [a(40), a(30), a(50)], now });
+  assert.strictEqual(out.total, 1);
+  assert.strictEqual(out.items[0].title, '3 things waiting for your OK');
+  assert.ok(/30 hours/.test(out.items[0].detail));
+  assert.strictEqual(buildNeeds({ actions: [a(40), a(30)], now }).total, 2);
 });
 
 console.log(`\n${passed} passed`);
