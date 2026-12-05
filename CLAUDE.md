@@ -175,7 +175,21 @@ can change any topic), and on the owner's click **Write the note** runs
 only the numbers on screen. A trend check (`trend-monitoring`) shows as a
 scorecard: brand, customers, ease and timing, each Yes / Partly / No.
 **Plan my week** also gets the Malaysian festive and sales dates of the
-next 4 weeks (`festive.js`; moon-dated ones marked "date to confirm").
+next 4 weeks (`festive.js`; moon-dated ones marked "date to confirm"),
+and **What your last 4 weeks show** (`learn.js`): facts the server counts
+from the business's own posts, their results and its customers' message
+topics, given as facts to use as given. Each planned post carries a
+**Why** in plain words; a Why with a number in it is dropped.
+
+The dashboard has five tabs: Home (Needs you, then the post starts) ·
+Posts · Messages (Inbox and the Outbox page) · Insights (incl. Ad
+results) · Business (incl. More: All tools, Photos & videos, All drafts,
+How it works). A post is made on its own card: Home's **Write my draft**
+saves the brief on the post and opens Posts, where the words are written,
+edited and accepted with **Use this**; **Make the picture** opens Photos &
+videos over the card. Owners see two words for yes: **Use this** for a
+step, **Approve** for anything that goes out. Tool names are not shown on
+posts.
 
 Scheduling Facebook and Instagram posts with pendpost is done by the
 owner, not by skills: Schedule… on a Ready draft lets the owner pick the

@@ -104,33 +104,46 @@ Using it: `USER_GUIDE.md` (day-to-day) and `docs/OWNER_WALKTHROUGH.md`
   matching misses facts that a brief only paraphrases (e.g. "masterclass"
   for "workshop")
 - A dashboard built around one post at a time, so a non-technical owner
-  never touches a terminal. Nav: Home · Posts · Outbox · My business ·
-  More. A language switch changes the dashboard's own words between
+  never touches a terminal. Nav: Home · Posts · Messages · Insights ·
+  Business (a bottom tab bar on a phone), with a visible "Working on"
+  business chip and a search over this week's posts, pages and tools. Two
+  words mean yes: **Use this** (a step inside a post) and **Approve**
+  (anything that goes out). A language switch changes the dashboard's own words between
   English, Bahasa Melayu and 中文 (`public/i18n.js`, a fixed phrase list;
   drafts, profiles and briefs are never translated):
   - **Welcome**: shown until a business is picked in that browser. Set up
     my business, or open an existing one.
-  - **Home**: "What do you want to post?" Four starts that follow the kind
-    of business set at set up: a shop gets offer, news, short video, plan
-    my week; a company selling to other businesses gets company news,
-    report, supplier/partner information, plan my week (LinkedIn, email
-    newsletter, Facebook, company website). Each asks a few labelled questions that build
-    the brief. The post is added to this week's Posts and its skill opens
-    and runs, with plain-words progress, a timeout message and Try again.
-    Then counts of posts in progress, drafts not ready and Outbox items,
-    and the ads summary.
-  - **Posts**: this week's posts as cards, Words → Picture → When → Check,
-    grouped by campaign (`plans.js`). "Plan my week" runs Content Strategy
-    & Bets for one week with the hours the owner has, the latest
-    Performance Mining draft, this month's ad results and what was posted
-    last week. Ticking a post as posted adds a MEMORY.md line.
-  - **More**: All tools (nine goals from a fixed table, each with the 2-4
-    skills that do it), Photos & videos, Ad results, All drafts, and
+  - **Home**: **Needs you** first (the only to-do list, incl. this week's
+    posts still to finish and messages to answer), then "What do you want
+    to post?" Starts that follow the kind of business set at set up: a
+    shop gets offer, news, short video, answer a customer; a company
+    selling to other businesses gets company news, report,
+    supplier/partner information, handle an enquiry (LinkedIn, email
+    newsletter, Facebook, company website). Each asks a few labelled
+    questions that build the brief, which is saved on the post; the owner
+    lands on Posts, where the card writes the words.
+  - **Posts**: this week's posts as cards grouped by campaign
+    (`plans.js`). Each card shows one status ladder (Words → Picture →
+    When → Approve → Scheduled → Out → Results) and has its steps inline:
+    the words are written, edited, gap-filled (`[NEED: ...]` → library),
+    rewritten and accepted with **Use this** on the card; **Make the
+    picture** opens Photos & videos as a sheet over the card. Tool names
+    are not shown on posts. "Plan my week" (top of Posts) runs Content
+    Strategy & Bets for one week with the owner's note, the festive dates,
+    the latest Performance Mining draft, this month's ad results and what
+    was posted last week, plus **What your last 4 weeks show**
+    (`learn.js`, step D): posts that went out, most and least seen, kinds
+    of post and platforms compared only with 2+ posts each, and the top
+    customer topics, all counted by the server and given to the plan as
+    facts to use as given. Each planned post carries a **Why this post**
+    (kept only without digits). Plans, reports and checks are folded under
+    **Advice and plans**. Ticking a post as posted adds a MEMORY.md line.
+  - **Business → More**: All tools (nine goals from a fixed table, each
+    with the 2-4 skills that do it), Photos & videos, All drafts, and
     **How it works** (the four pipeline stages, the three maturity tiers,
-    the **Map** and the **Chart**). Each post card and skill panel shows
-    its skill name and tier; the maturity ladder is under "How this tool
-    works".
-  - **Results** (More → Ad results, or from Home): analysis for any date
+    the **Map** and the **Chart**). The skill panel shows its skill name
+    and tier; the maturity ladder is under "How this tool works".
+  - **Results** (Insights → Ad results): analysis for any date
     range (this or last month or quarter, or custom), compared with the
     previous period or a range the owner picks, ending with "Plan my week
     from these results". Total Ads Spend and Total Sales (Meta tracked on
@@ -145,14 +158,14 @@ Using it: `USER_GUIDE.md` (day-to-day) and `docs/OWNER_WALKTHROUGH.md`
     ("Command Centers") are under My business → Settings.
   - **All drafts**: every draft with its stage (Draft → Ready → Waiting
     for your OK → Sent). In the skill panel or here, the owner edits the
-    text, asks for changes, and clicks **Mark ready**; changed drafts go
+    text, asks for changes, and clicks **Use this**; changed drafts go
     into `MEMORY.md` as a correction. Under each new draft, next-step
     chips (from `buildsOn`) open the next skill with the draft attached.
-    **Edits per draft**: Mark ready records the words changed against the
+    **Edits per draft**: Use this records the words changed against the
     first draft (word-level edit distance, `edits.js`, `npm run
     test:edits`) and Ask for changes counts rewrites; the page shows the
     average share changed and each ready draft's own.
-  - **Inbox** (`inbox.js`, tab next to Outbox): messages pasted in by the
+  - **Inbox** (`inbox.js`, Messages tab, next to Outbox): messages pasted in by the
     owner, or read from Gmail (`connectors/gmail/read.js`: IMAP with an
     App Password, mailbox opened read-only and fetched with BODY.PEEK, so
     nothing is marked read; newsletters and automatic mail skipped; at

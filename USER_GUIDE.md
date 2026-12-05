@@ -11,20 +11,30 @@ answer a few questions, and get back a draft in a minute or two. It
 never posts, sends, or publishes anything on its own. Everything it
 writes is a **draft** for you to check first.
 
-The menu at the top has six pages:
+The menu has five tabs, in the order of your week (on a phone they sit at
+the bottom of the screen):
 
-- **Home**: start a new post, and see what's waiting for you
-- **Posts**: this week's posts, each going Words → Picture → When → Check
-- **Insights**: what your numbers and customers are telling you, with
-  charts drawn from your own sheets and files
-- **Outbox**: anything waiting for your OK before it's sent
-- **My business**: your brand profile, connected apps, and settings
-- **More**: all 24 tools, Photos & videos, ad results, all drafts, and
-  How it works
+- **Home**: what needs you, and start a new post
+- **Posts**: this week's posts, each going Words → Picture → When → Approve
+- **Messages**: the **Inbox** (what customers wrote, with replies drafted)
+  and the **Outbox** (anything waiting for your OK before it's sent). The
+  red number counts both.
+- **Insights**: what your numbers, customers and ads are telling you
+- **Business**: your brand profile, business library, connected apps,
+  settings, and **More** (all 24 tools, Photos & videos, all drafts, How
+  it works)
 
-**Language:** the menu next to the business name switches the
-dashboard's buttons and help text between English, Bahasa Melayu and
-中文. Your drafts stay in the language your brand profile asks for.
+**Working on** at the top shows which business you are working for. Pick
+another one there to switch. **Search** finds this week's posts, pages and
+tools by name.
+
+**Language:** the menu next to the business switches the dashboard's
+buttons and help text between English, Bahasa Melayu and 中文. Your drafts
+stay in the language your brand profile asks for.
+
+Two words mean yes. **Use this** accepts a step inside a post (your edits
+are remembered for next time). **Approve** is the only thing that lets
+anything leave the business.
 
 ## The first time you open it
 
@@ -45,21 +55,7 @@ the menu at the top.
 
 ## Home: make a post
 
-Home asks **What do you want to post?** Pick one:
-
-- **Promote an offer or product**
-- **Share some news**
-- **Make a short video**
-- **Plan my week** (opens Posts with the planner)
-
-Answer the few questions (only the starred ones are needed) and click
-**Write my draft**. Only what you type goes into the post: the assistant
-never makes up prices, dates or results. The post is added to this
-week's **Posts**, and its tool opens and starts writing. You see what
-it's doing and how long it has taken. If it fails or takes too long,
-the reason shows with a **Try again** button, and your answers are kept.
-
-Below that, **Needs you** lists the things only you can do, most urgent
+Home starts with **Needs you**: the things only you can do, most urgent
 first (marked **Now**), each with one button:
 
 - a post that **didn't go out**, and why (**See why** opens the Outbox)
@@ -69,28 +65,58 @@ first (marked **Now**), each with one button:
   (**Compare and check** opens it right there)
 - a **Canva design to finish** (**Open in Canva**)
 - a **Meta token** that has stopped working or ends soon
+- **posts this week to finish**, and what they need next (words, a
+  picture, a time or your OK)
+- **messages to answer** in the Inbox
 
-When nothing needs you, it says so. Under it, Home shows how many posts
-are still in progress this week, how many drafts you haven't marked ready
-yet, how many things are waiting in the Outbox, and your ad results.
+When nothing needs you, it says so.
+
+Under it, Home asks **What do you want to post?** Pick one: **Promote an
+offer or product**, **Share some news**, **Make a short video**, or
+**Answer a customer** (opens the Inbox). Answer the few questions (only
+the starred ones are needed) and click **Write my draft**. Only what you
+type goes into the post: the assistant never makes up prices, dates or
+results. You land on **Posts**, where the new post's words are being
+written on its card.
 
 ## Posts
 
-Every post this week is a card with four steps:
+Every post is one card. A row at the top of the card shows where it is:
+**Words → Picture → When → Approve → Scheduled → Out → Results**. The
+Approve step is the only place anything can go out.
 
-1. **Words**: the caption or message. Read it, change anything, then
-   **Mark ready**.
-2. **Picture**: plan one, make one in Photos & videos from your real
-   product photo, or use your own photo.
-3. **When**: schedule it (Facebook and Instagram, if pendpost is on), or
-   copy it and post it yourself, then tick the box.
-4. **Check**: the brand check runs by itself. **Deeper check** is
+1. **Words**: written right on the card in your voice. Change anything in
+   the box. If something was left blank instead of guessed (a price, your
+   WhatsApp number), type it in and click **Fill in**; **Save to library**
+   keeps it for next time. **Ask for changes** rewrites it from a few
+   words ("shorter, drop the price"). When it's right, click **Use this**.
+2. **Picture**: **Make the picture** opens Photos & videos over the card,
+   with the post's idea filled in. Use your real product photo; anything
+   made by AI must be compared with your real product first. Close it to
+   go back to the card.
+3. **Check**: the brand check runs by itself. **Deeper check** is
    optional.
+4. **When**: pick the **Post on** date. With pendpost on (Facebook and
+   Instagram), **Schedule…** shows exactly what goes out, and **Approve and
+   schedule** sends it at that time. Otherwise Needs you reminds you on
+   the day: copy it, post it yourself, then tick the box.
+5. **Results**: once it's out, the views, likes and comments (from Meta,
+   or typed by you). A post with no numbers shows "no numbers yet".
 
-The small grey name on each card is the tool that does that step.
-**Plan my week** makes a short list of posts for the hours you have. It
-reads this month's ad results and what you posted last week. Ticking a
-post as posted is remembered, so later drafts know what already went out.
+**Plan my week** (at the top of Posts) makes a short list of posts for
+the time you have. First it shows **What your last 4 weeks show**:
+how many planned posts went out, which were seen most and least, how
+kinds of post and platforms compare (only when there are at least two
+posts of each), and what customers wrote about most. These are counted
+from your own posts and messages, never made up. With only a few posts,
+they say they are hints. The plan builds on them, and each planned post
+says **Why this post**. **+ Add a post** adds your own (a photo post, a
+short video, a carousel, a WhatsApp broadcast, a picture-only post or an
+ad). Ticking a post as posted is remembered, so later drafts know what
+already went out.
+
+**Advice and plans** (folded under the posts) lists plans, reports and
+checks: they are for reading, not posting.
 
 ## Insights
 
@@ -126,7 +152,7 @@ value.
 If a chart can't be drawn (the file was removed, or the app is switched
 off), the card says why. **Read the findings** opens the full write-up.
 
-## How it works (More → How it works)
+## How it works (Business → More → How it works)
 
 The 24 tools are grouped into four stages that run in order
 (Foundation, Capture, Generate, Orchestrate), and each says how much of
@@ -137,9 +163,8 @@ maturity ladder.
 
 ## Your ad results
 
-On Home, **How your ads are doing** shows this month's ad
-spend, sales and leads against the same days last month, and any campaign
-that needs your attention. **See full results** opens the Results page:
+**Insights → Ad results** opens the Results page for your Facebook and
+Instagram ads:
 
 - **Pick the dates.** This month, last month, this quarter, last quarter,
   or a custom range (pick From and To, then Apply).
@@ -168,7 +193,7 @@ Ad Creative also asks what your ad is for (views, visits, chats or
 sales) and tells you which campaign type to pick in Meta and the one
 number to judge it by.
 
-## All tools (More → All tools)
+## All tools (Business → More → All tools)
 
 For anything beyond the four starts on Home (an ad, a newsletter, a
 carousel, a partner pitch, a competitor check...), **All tools** lists
@@ -200,7 +225,7 @@ it looks at four still frames, because it can't watch or hear it. Old
 Files stay on this computer in your business's own folder. Click × on a
 file to remove it.
 
-## Product photos and videos (More → Photos & videos)
+## Product photos and videos (Business → More → Photos & videos)
 
 1. **Upload a photo** of your real product (JPG, PNG or WebP, up to
    7 MB). Good light, the whole product in view, nothing covering the
@@ -244,15 +269,16 @@ Words and prices are never put on the picture: add them in Canva. Your
 photos stay on this computer, in your business's own folder, and are
 only sent to Google or Higgsfield when you click Make.
 
-## Finishing a draft
+## Finishing a draft from All tools
 
-The draft appears in the same box, and you can finish it there:
+A post's words are finished on its card (see Posts). A draft from **All
+tools** appears in the tool's own box, and you can finish it there:
 
 - **Edit the text directly** in the box.
 - **Ask for changes**: say what to change in a few words ("shorter, drop
   the price, more casual") and click **Rewrite**. It rewrites what's on
   screen, including your own edits.
-- **Mark ready** when it's how you'd post it. If you changed anything,
+- **Use this** when it's how you'd post it. If you changed anything,
   the assistant remembers the change so future drafts get it right the
   first time.
 - **Copy** to paste it where you post it.
@@ -267,7 +293,7 @@ posts on the Insights page.
 **Make in Canva** (on carousel, cover, deck and lead-magnet drafts) makes a
 new design in your own Canva with exactly the draft's text, one page per
 slide. It takes about 1 to 2 minutes and needs Canva switched on for your
-business (My business → Connected apps). It only creates new designs: it
+business (Business → Connected apps). It only creates new designs: it
 never changes, shares or deletes anything already in your Canva. Each
 design is listed under the draft with **Open in Canva**. Canva draws the
 preview picture only after you've opened the design once, so until then
@@ -285,20 +311,20 @@ prior draft** under the brief box and pick one. Tick **Show other
 skills' drafts** to pick one from a different skill. Starred drafts are
 listed first.
 
-## All drafts (More → All drafts)
+## All drafts (Business → More → All drafts)
 
 Every draft for the business picked in the menu is on **All drafts**,
 newest first, with its stage:
 
 - **Draft**: written, not finished yet
-- **Ready**: you marked it ready
+- **Ready**: you clicked Use this
 - **Waiting for your OK**: it's in the Outbox
 - **Scheduled**: approved, and pendpost will post it at its time
 - **Sent**: it went out (pendpost published it, or a message was sent)
 - **Failed to post**: pendpost couldn't post it; the Outbox says why
 
 Filter by stage or by pipeline stage, click a draft to read it, and use
-**Request Changes**, **Mark ready as is**, or **Move back to draft**.
+**Request Changes**, **Use this as is**, or **Move back to draft**.
 **Copy** and **Download .txt** are on every draft. Click ☆ to star a
 draft and pin it to the top. Nothing is ever deleted automatically.
 
@@ -310,8 +336,8 @@ you wanted.
 
 ## Scheduling a post (Facebook and Instagram)
 
-If pendpost is switched on for your business (My business → Connected
-apps), a **Schedule…** button appears on drafts you've marked ready, both
+If pendpost is switched on for your business (Business → Connected
+apps), a **Schedule…** button appears on drafts that are ready, both
 in the skill box and in All drafts, and on the post card.
 
 1. Check the **text to post**. It's taken from the draft's caption and

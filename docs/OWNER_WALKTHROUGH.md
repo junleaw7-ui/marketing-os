@@ -16,13 +16,20 @@ confirm it.**
    type `npm start`.
 2. Open **<http://127.0.0.1:3000>** in your browser.
 3. Top bar, left to right:
-   - **Search tools...**: type part of a tool's name (for example "carousel")
-     to open it.
-   - **Business menu**: which business you are working on. Everything you
-     see and make belongs to that business only.
+   - **Search posts, pages and tools...**: type part of a post, a page or a
+     tool's name (for example "carousel") to open it.
+   - **Working on**: which business you are working on. Everything you
+     see and make belongs to that business only. On a phone it has its own
+     row under the logo.
    - **Language**: English, Bahasa Melayu or 中文 for the buttons and help
      text. Drafts follow your brand profile's language.
-   - **Home · Posts · Insights · Outbox · Business · More**: the six pages.
+   - **Home · Posts · Messages · Insights · Business**: the five tabs (at
+     the bottom of the screen on a phone). Messages holds the Inbox and the
+     Outbox; All tools, Photos & videos, All drafts and How it works are
+     under **Business → More**; Ad results are under **Insights**.
+
+Two words mean yes: **Use this** accepts a step inside a post, and
+**Approve** is the only thing that lets anything go out.
 
 ---
 
@@ -48,13 +55,14 @@ confirm it.**
 5. Click **Sounds like me: create my business**. You land on **Home**.
 
 The kind of business sets what Home offers. A shop sees **Promote an offer
-or product**, **Share some news**, **Make a short video** and **Plan my
-week**. A company sees **Share company news**, **Publish a report**,
-**Supplier or partner information** and **Plan my week**, and before
+or product**, **Share some news**, **Make a short video** and **Answer a
+customer**. A company sees **Share company news**, **Publish a report**,
+**Supplier or partner information** and **Handle an enquiry**, and before
 anything goes out someone ticks the sign-off box in the Outbox or in
-**Schedule…** ("Signed off by the person who approves public statements";
-a listed company also confirms nothing price-sensitive goes out before it
-is announced to Bursa Malaysia). Change it on **Business → Brand profile →
+**Schedule…** ("I confirm the person who approves our public statements
+has signed this off"; a listed company also confirms it has nothing
+price-sensitive that is not yet announced to Bursa Malaysia). **Plan my
+week** is at the top of **Posts** for both. Change it on **Business → Brand profile →
 Kind of business**.
 
 Change your brand profile any time: **Business → Brand profile**, type your
@@ -105,49 +113,47 @@ when your tokens end (orange 14 days before, red once ended).
 4. Optional: **+ Add file** to attach your menu or price list (PDF, Word,
    Excel), a product photo or a short video. Wait until each file shows its
    size, not "Adding…".
-5. Click **Write my draft**. The post is added to **Posts** and the writing
-   tool opens and starts by itself (about 30 to 90 seconds).
+5. Click **Write my draft**. You land on **Posts**: the new post's card
+   shows **Writing it in your voice** with a seconds counter (about 30 to
+   90 seconds). You can leave the page; the words are saved to the post.
 
 > Only what you type or attach goes into the post. The assistant never makes
 > up prices, dates or results.
 
-### Step B. Finish the words (the tool box that opened)
+Each post card shows where it is in one row: **Words → Picture → When →
+Approve → Scheduled → Out → Results**. The blue step is the one to do now.
 
-1. Read the draft. Type straight into it to change anything.
-2. Want it rewritten? Click **Ask for changes**, type a few words ("shorter,
-   more BM, drop the price") and click **Rewrite**.
-3. Click **Mark ready** when it is how you would post it. Your edits are
-   remembered, so the next drafts start closer.
-4. **Copy** puts it on your clipboard.
-5. Click **Next: add the picture →** to go back to the post.
+### Step B. Finish the words (on the post card)
 
-### Step C. The picture (Posts → the post's Picture step)
+1. Read the words in the box under **Words**. Type straight into it to
+   change anything. The notes under it (platform, alternative first line,
+   what to check) are for you, not the post.
+2. Anything left blank instead of guessed (for example
+   `[NEED: WhatsApp number]`) shows under **Fill in what's missing**: type
+   it, click **Fill in**, and keep **Save to library** ticked.
+3. Want it rewritten? Click **Ask for changes**, type a few words
+   ("shorter, more BM, drop the price") and click **Rewrite**.
+4. Click **Use this** when it is how you would post it. Your edits are
+   remembered, so the next drafts start closer. The row moves to
+   **Picture**. **Change the words** reopens the box until it goes out.
 
-Option 1, the assistant makes it from your real product photo:
+### Step C. The picture (the post's Picture step)
 
-1. Click **Plan the picture**. The Image Generation tool opens with the
-   request filled in.
-2. Click **+ Add file** and attach a clear photo of your real product (good
-   light, whole product in view, label not covered). Add to the request what
-   the product is.
-3. Click **Run**. You get a photo plan and, under it, **Make from this
-   draft → Photo from your real product photo**.
-4. Click **Make photo**. Under **1. Your real product photo**, click your
-   photo (an attached photo shows as **Use [name] (attached)**; or click
-   **Upload a photo**).
-5. Under **2. The new photo**, check **Kind**, **Size**, **How many** and
-   **Setting**. The price and today's photos left are shown.
-6. Click **Make 1 photo** (or **Make 2 photos**...). About 10 to 30 seconds.
-7. Each result appears as **Photo 1**, **Photo 2**... with **Needs your
-   check**. Click **Compare and check**: your real photo and the AI photo
-   side by side. Look at the shape, colours, label and printed words. Tick
-   **The product looks the same as my real one** only if it does, then
-   **Save**. If not, click **Delete** and make another.
-8. Click **Add to this post**. The Picture step shows **DONE**.
-
-Option 2: click **Use my own photo** on the Picture step. **Photos &
-videos** opens for this post: **Upload a photo** (or pick one you uploaded
-before), then click **Add to this post** on it.
+1. Click **Make the picture**. **Picture for this post** opens over the
+   card, with the post's idea filled in.
+2. Under **1. Your product photo**, upload a clear photo of your real
+   product (good light, whole product in view, label not covered), or pick
+   one you uploaded before.
+3. Under **2. New picture**, check the idea, click **Write the prompt**,
+   change anything, then click **Make** (about 10 to 30 seconds). Or use
+   **Make in Canva** for a design with words or a price.
+4. Each AI result shows **Needs your check**. Click **Compare and check**:
+   your real photo and the AI photo side by side. Tick **The product looks
+   the same as my real one** only if it does, then **Save**. If not,
+   **Delete** it and make another.
+5. What you make here is added to the post. Already have the picture?
+   Click **Add to this post** on it. Close the sheet (**×** or **Back to
+   this post**) to see the card again.
 
 ### Step D. When it goes out (Posts → When step)
 
@@ -160,8 +166,9 @@ Scheduled for you (Facebook and Instagram, pendpost switched on):
    from Photos & videos**, or choose a file.
 4. Click **Check**. You see exactly what will go out, whether pendpost is
    ready, and the brand check.
-5. Click **Schedule it**. That is the only confirm. The post appears in
-   **Outbox → Scheduled**.
+5. Click **Approve and schedule**. That is the only confirm. The post
+   appears in **Messages → Outbox → Scheduled**, and its card shows
+   **Scheduled**.
 
 > **Instagram** needs a public media host, set once in pendpost's own
 > Settings, because Instagram fetches the photo from a web address. Until
@@ -178,7 +185,7 @@ The brand check runs by itself and runs again before anything is sent.
 **Deeper check** opens Final Publish Approval for a full read-through: risky
 claims, wrong dates, off-brand lines. It suggests fixes; you decide.
 
-### Step F. Follow it (Outbox)
+### Step F. Follow it (Messages → Outbox)
 
 - **Waiting for your OK**: messages a tool prepared. Read **Exactly what
   will go out**, then **Approve** → **Yes, send it now**, or **Reject**.
@@ -192,10 +199,11 @@ claims, wrong dates, off-brand lines. It suggests fixes; you decide.
 
 **Needs you** lists what only you can do, most urgent first (marked
 **Now**), each with one button: a post that didn't go out (**See why**),
-anything waiting for your OK (**Open Outbox**), an AI photo to check
-(**Compare and check**), a Canva design to finish (**Open in Canva**), a
-Meta token ending (**Connected apps**). When it says **Nothing needs you
-right now**, you are done.
+anything waiting for your OK (**Open Outbox**), this week's posts still to
+finish and what they need (**Open Posts**), messages to answer (**Open
+Inbox**), an AI photo to check (**Compare and check**), a Canva design to
+finish (**Open in Canva**), a Meta token ending (**Connected apps**). When
+it says **Nothing needs you right now**, you are done.
 
 ---
 
@@ -207,7 +215,7 @@ Someone wrote in: a customer on WhatsApp, a salon asking for trade
 prices, a supplier, an investor or a reporter.
 
 1. **Home → Answer a customer** (a company sees **Handle an enquiry**), or
-   **Outbox → Inbox**.
+   the **Messages** tab.
 2. Click **+ Add a message**. Fill in **From**, pick **Came in through**,
    and paste **The message**. Click **Add and draft a reply**.
 3. In about a minute the card shows what kind of message it is (product
@@ -249,14 +257,20 @@ The video card writes a **script**. Then:
    **Make the video** (about US$1.58, a few minutes). Check it the same way
    as photos.
 
-### Plan my week (Home or Posts)
+### Plan my week (Posts)
 
-1. Click **Plan my week**.
-2. Fill in **Hours you have for marketing** and **Anything happening that
+1. On **Posts**, read **What your last 4 weeks show**: how many planned
+   posts went out, the most and least seen, how kinds of post and platforms
+   compare (only with two or more posts each), and what customers wrote
+   about most. All counted from your own posts and messages; with few posts
+   it says these are hints, not rules.
+2. Fill in **How many posts this week?** and **Anything happening that
    week?** (closures, launches).
-3. Click **Plan my week**. You get a short list of posts on **Posts**, each
-   with a **Draft it** button. **+ Add a task** adds your own; **Plan again**
-   adds more and keeps what you did.
+3. Click **Plan my week** (up to two minutes). Each planned post is a card
+   with **Why this post** and a **Write it** button. **+ Add a post** adds
+   your own (photo post, short video, carousel, WhatsApp broadcast,
+   picture only, ad); **Plan again** adds more and keeps what you did.
+4. Plans, reports and checks are under **Advice and plans** at the bottom.
 
 ### A WhatsApp broadcast or email newsletter
 
@@ -310,7 +324,7 @@ Business, or, where a sending app is connected, the tool puts it in
 
 ### Ad results
 
-**Home → See full results** (or **More → Ad results**). Pick dates, **Compare
+**Insights → Ad results**. Pick dates, **Compare
 with** a period, read **Total Ads Spend**, **Total Sales** (ROAS), **Leads**
 and each campaign. **Recommendations** say which to keep and which need
 attention. **Approve and copy in Ads Manager** opens Facebook Ads Manager
@@ -319,9 +333,9 @@ dashboard never changes your ads. **Download CSV** exports the table.
 
 ### Find, finish or reuse any draft
 
-**More → All drafts** (or **Posts → all drafts**). Filter by **Draft**,
+**Business → More → All drafts**. Filter by **Draft**,
 **Ready**, **Waiting for your OK**, **Scheduled**, **Sent**, **Failed to
-post**. Click a draft to read it, then **Request Changes**, **Mark ready as
+post**. Click a draft to read it, then **Request Changes**, **Use this as
 is** or **Move back to draft**. **Copy** and **Download .txt** on every
 draft; ☆ pins it to the top. To build on an old draft in any tool: **+
 Reference a prior draft** under the request box.
@@ -330,12 +344,12 @@ Reference a prior draft** under the request box.
 
 ## 5. Every tool, one by one
 
-How to open any tool: **More → All tools** → the goal group shown → click
-the tool (the first in each group is marked **Start here**), or type its name
-in **Search tools...**. Every tool box has the same buttons: type your
+How to open any tool: **Business → More → All tools** → the goal group
+shown → click the tool (the first in each group is marked **Start here**),
+or type its name in **Search posts, pages and tools...**. Every tool box has the same buttons: type your
 request (**Use this example** fills in an example to edit), optional **+ Add
 file** and **+ Reference a prior draft**, then **Run**. After the draft:
-**Copy**, **Ask for changes** → **Rewrite**, **Mark ready**, and **Next, using
+**Copy**, **Ask for changes** → **Rewrite**, **Use this**, and **Next, using
 this draft** chips that open the natural next tool with this draft attached.
 
 ### Foundation: how you sound
@@ -418,8 +432,8 @@ this draft** chips that open the natural next tool with this draft attached.
   kaya toast set, RM9.90, weekdays from 1 Dec."
 - *Attach*: your menu or price list.
 - *You get*: a ready-to-post caption with hashtags, an alternative first
-  line and what to check before posting. **Mark ready** → **Next: add the
-  picture →**. More: **Carousel Production**, **Final Publish Approval**.
+  line and what to check before posting. On a post: **Use this**, then
+  the Picture step. More: **Carousel Production**, **Final Publish Approval**.
 
 **9. Carousel Production** (fully autonomous)
 - *Where*: under a caption (**Carousel Production** chip), or All tools →
@@ -551,7 +565,7 @@ this draft** chips that open the natural next tool with this draft attached.
   follow-up, then **Make in Canva** for the printable version.
 
 **24. Reply and Route** (human-assisted)
-- *Where*: **Outbox → Inbox** (or **Home → Answer a customer / Handle an
+- *Where*: **Messages → Inbox** (or **Home → Answer a customer / Handle an
   enquiry**), **+ Add a message**, or All tools → Answer a message.
 - *Type*: paste the message and say where it came from. Example: "Hi, my
   hair very frizzy after rebonding. Which treatment should I buy? Can COD?"
