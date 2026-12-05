@@ -755,29 +755,13 @@ const DASHBOARD_DEFS = [
 
 async function renderHome(view) {
   view.innerHTML = `<div class="empty-state">Loading dashboard...</div>`;
-  const [skills, history, , bizType] = await Promise.all([
-    loadSkills().catch(() => []),
-    loadHistory().catch(() => []),
+  const [, bizType] = await Promise.all([
     // The heading uses the business's own name, not its folder name.
     state.clients ? null : loadClients().catch(() => []),
     loadBusinessType(),
   ]);
   const company = bizType.type === 'company';
-  const skillMap = Object.fromEntries(skills.map((s) => [s.skillName, s]));
-
   const business = clientLabel(state.activeClient);
-  const drafts = history.filter((h) => (h.stage || 'draft') === 'draft');
-  const waiting = history.filter((h) => h.stage === 'waiting').length;
-  let outboxWaiting = waiting;
-  try {
-    const out = await fetchJson(`/actions?client=${encodeURIComponent(state.activeClient)}`);
-    outboxWaiting = out.actions.filter((a) => a.status === 'pending').length;
-  } catch (err) { /* keep the count from Drafts */ }
-
-  let week = null;
-  try { week = await fetchJson(`/plan?client=${encodeURIComponent(state.activeClient)}`); } catch (err) { /* no plan */ }
-  const posts = (week && week.plan && week.plan.tasks) || [];
-  const postsOpen = posts.filter((t) => !['ready', 'sent', 'done'].includes(t.stage)).length;
 
   view.innerHTML = `
     <div class="home-head">
@@ -786,9 +770,10 @@ async function renderHome(view) {
         <h1 class="home-title">${escapeHtml(business)}</h1>
       </div>
     </div>
+    <section class="needs-you" id="home-needs" aria-labelledby="needs-you-title" aria-busy="true"></section>
     <section class="post-start" aria-labelledby="post-start-title">
       <h2 id="post-start-title" class="post-start-title">${company ? 'What do you want to publish?' : 'What do you want to post?'}</h2>
-      <p class="post-start-intro">Pick one and answer a few questions. The assistant writes a draft in your voice. ${company ? 'Nothing goes out until it is signed off.' : 'Nothing is posted until you say yes.'}</p>
+      <p class="post-start-intro">Pick one and answer a few questions. The post opens on Posts with its words written in your voice. ${company ? 'Nothing goes out until it is signed off.' : 'Nothing is posted until you approve it.'}</p>
       <div class="post-start-grid" role="list">
         ${postStartsFor(bizType.type).map((s) => `
           <button type="button" class="post-start-card" role="listitem" data-start="${escapeHtml(s.id)}" aria-expanded="false" aria-controls="post-start-form">
@@ -799,27 +784,10 @@ async function renderHome(view) {
       </div>
       <div class="post-start-form" id="post-start-form" hidden></div>
     </section>
-    <section class="needs-you" id="home-needs" aria-labelledby="needs-you-title" aria-busy="true"></section>
-    <div class="needs-row">
-      <a class="needs-card${postsOpen ? ' needs-alert' : ''}" href="#/posts">
-        <span class="needs-num">${postsOpen}</span>
-        <span class="needs-text">post${postsOpen === 1 ? '' : 's'} this week still in progress</span>
-      </a>
-      <a class="needs-card" href="#/history">
-        <span class="needs-num">${drafts.length}</span>
-        <span class="needs-text">draft${drafts.length === 1 ? '' : 's'} not marked ready yet</span>
-      </a>
-      <a class="needs-card${outboxWaiting ? ' needs-alert' : ''}" href="#/approvals">
-        <span class="needs-num">${outboxWaiting}</span>
-        <span class="needs-text">waiting for your OK in the Outbox</span>
-      </a>
-    </div>
-    <div id="home-ads"></div>
-    <p class="create-foot">Need something else, like an ad, a newsletter or a partner pitch? <a href="#/create">All tools</a> lists every one, and <a href="#/how">How it works</a> explains how they fit together.</p>
+    <p class="create-foot">Planning the whole week? Go to <a href="#/posts">Posts</a>. Need something else, like an ad or a partner pitch? <a href="#/create">All tools</a> lists every one.</p>
   `;
   wirePostStart(view);
   renderHomeNeeds(document.getElementById('home-needs'));
-  renderHomeAds(document.getElementById('home-ads'));
 }
 
 /* ---------- Needs you (needs.js) ---------- */
@@ -827,7 +795,7 @@ async function renderHome(view) {
 // The things only the owner can do, most urgent first, each with the one
 // button that does it: approve in the Outbox, check an AI photo right here,
 // finish a Canva design, renew a Meta token.
-const NEEDS_ICON = { inbox: 'message', outbox: 'send', failed: 'shield', paused: 'bolt', check: 'image', canva: 'layers', token: 'shield', post: 'send' };
+const NEEDS_ICON = { inbox: 'message', outbox: 'send', failed: 'shield', paused: 'bolt', check: 'image', canva: 'layers', token: 'shield', post: 'send', week: 'layers' };
 
 async function renderHomeNeeds(el) {
   const client = state.activeClient;
@@ -997,7 +965,8 @@ POST_STARTS.forEach((s) => { if (!s.for) s.for = ['shop']; });
 // The starts shown on Home for this business type ('shop' or 'company').
 function postStartsFor(type) {
   const list = POST_STARTS.filter((s) => s.for.includes(type === 'company' ? 'company' : 'shop'));
-  return [...list.filter((s) => s.id !== 'plan'), ...list.filter((s) => s.id === 'plan')];
+  // Planning the week lives on the Posts page, not on Home.
+  return list.filter((s) => s.id !== 'plan');
 }
 
 async function loadBusinessType(client = state.activeClient) {
@@ -1109,15 +1078,14 @@ function wirePostStart(view) {
       try {
         // The post goes on this week's Posts page first, so its draft, picture
         // and schedule are kept together from the start.
-        const out = await planFetch('/plan/tasks', 'POST', { clientName: client, skill, topic: v.what, platform: v.platform, campaign: '' });
+        const out = await planFetch('/plan/tasks', 'POST', { clientName: client, skill, topic: v.what, platform: v.platform, campaign: '', brief });
         const tasks = (out.plan && out.plan.tasks) || [];
         const task = tasks[tasks.length - 1];
-        await openSkillPanel(skill, { brief, taskId: task ? task.id : '', taskTopic: v.what });
-        // The files picked on Home go with this request (shown in the panel too).
-        state.panelFiles = picked.filter((f) => f.id);
-        renderPanelFiles();
-        document.getElementById('panel-run').click();
+        if (!task) throw new Error('Could not start this post.');
+        // The post card writes the words (with the files picked here).
+        state.pendingWrite = { client, taskId: task.id, files: picked.filter((f) => f.id).map((f) => f.id) };
         close();
+        location.hash = `#/posts?write=${encodeURIComponent(task.id)}`;
       } catch (err) {
         showToast(err.message || 'Could not start this post.', 'error');
       } finally {
@@ -1179,20 +1147,35 @@ async function renderWelcome(view) {
 /* ---------- Posts: this week's posts, each Words → Picture → When → Check ---------- */
 
 async function renderPosts(view) {
-  const wantsPlan = /[?&]plan=1/.test(location.hash);
+  const params = new URLSearchParams(location.hash.split('?')[1] || '');
+  const wantsPlan = params.get('plan') === '1';
+  // ?open=<post>: bring that post into view (search, Needs you).
+  // ?write=<post>: just started on Home, so write its words now.
+  if (params.get('open')) state.focusPostId = params.get('open');
+  const writeId = params.get('write') || '';
+  if (writeId) state.focusPostId = writeId;
   view.innerHTML = `
     <div class="home-head">
       <div>
         <div class="ds-eyebrow">Posts</div>
-        <h1 class="home-title">Your posts</h1>
+        <h1 class="home-title">${escapeHtml(clientLabel(state.activeClient))}'s posts</h1>
       </div>
       <a href="#/" class="run-btn home-create">New post</a>
     </div>
-    <p class="page-intro">Each post goes through four steps: <strong>Words</strong>, <strong>Picture</strong>, <strong>When</strong> and <strong>Check</strong>. The small grey name on each post is the tool that does that step.</p>
+    <p class="page-intro">Each post goes <strong>Words → Picture → When → Approve</strong>. Nothing goes out until you approve it.</p>
     <div id="posts-week"><div class="empty-state">Loading...</div></div>
-    <p class="create-foot">Looking for an older draft, or one that isn't part of a post? See <a href="#/history">all drafts</a>.</p>`;
+    <div id="posts-advice"></div>`;
   const el = document.getElementById('posts-week');
   await renderHomeWeek(el);
+  renderPostsAdvice(document.getElementById('posts-advice'));
+  if (writeId) {
+    history.replaceState(null, '', '#/posts');
+    const pending = state.pendingWrite && state.pendingWrite.taskId === writeId && state.pendingWrite.client === state.activeClient ? state.pendingWrite : null;
+    state.pendingWrite = null;
+    const data = await fetchJson(`/plan?client=${encodeURIComponent(state.activeClient)}`).catch(() => null);
+    const t = data && data.plan && data.plan.tasks.find((x) => x.id === writeId);
+    if (t && !t.post.words.draft) writePostWords(t, state.activeClient, () => renderHomeWeek(el), pending ? pending.files : []);
+  }
   if (wantsPlan) {
     const form = el.querySelector('#week-form');
     if (form) {
@@ -5360,12 +5343,34 @@ function postStepHtml(name, tone, body) {
 const draftLink = (file, label) => `<a class="post-link" href="#/history?open=${encodeURIComponent(file)}">${escapeHtml(label)}</a>`;
 const postBtn = (act, label, primary) => `<button type="button" class="${primary ? 'run-btn' : 'secondary-btn'} post-btn" data-act="${act}">${escapeHtml(label)}</button>`;
 
+// Words: written, read, changed and used right here on the card. Use this
+// saves the owner's edits (they shape later drafts) and opens the next step.
 function postWordsStep(t) {
   const w = t.post.words;
+  const writing = (state.postWriting || {})[t.id];
   if (!w.needed) return postStepHtml('Words', 'off', '<p>This post is a picture. Its plan is under Picture.</p>');
-  if (!w.draft) return postStepHtml('Words', 'now', `<p>Not written yet.</p>${postBtn('draft', 'Draft it', true)}`);
-  if (w.stage === 'draft') return postStepHtml('Words', 'now', `<p>Written. Read it, change anything, then mark it ready.</p>${draftLink(w.draft, 'Open draft')}`);
-  return postStepHtml('Words', 'done', `<p>${escapeHtml(STAGE_LABELS[w.stage] || 'Ready')}.</p>${draftLink(w.draft, 'Open draft')}`);
+  if (writing) {
+    return postStepHtml('Words', 'now', `<p class="pw-loading" aria-live="polite">Writing it in your voice<span class="dots"><span>.</span><span>.</span><span>.</span></span> <span class="pw-time" data-started="${writing}"></span></p><p class="post-hint">Up to two minutes. You can leave this page; it is saved to this post.</p>`);
+  }
+  if (!w.draft) return postStepHtml('Words', 'now', `<p>Not written yet.</p>${postBtn('write', 'Write it', true)}`);
+  const editing = w.stage === 'draft' || (state.postEditing || {})[t.id];
+  if (editing) {
+    return postStepHtml('Words', 'now', `
+      <label class="pw-label" for="pw-${escapeHtml(t.id)}">The words that go out. Change anything.</label>
+      <textarea class="pw-editor output-editor" id="pw-${escapeHtml(t.id)}" data-file="${escapeHtml(w.draft)}" rows="7" spellcheck="true" readonly>Loading…</textarea>
+      <dl class="output-notes pw-notes" hidden></dl>
+      <div class="pw-needs" hidden></div>
+      <div class="pw-revise" hidden>
+        <label class="pw-label" for="pwr-${escapeHtml(t.id)}">What should change? A few words is enough.</label>
+        <div class="panel-revise-row"><input type="text" class="pw-revise-notes" id="pwr-${escapeHtml(t.id)}" autocomplete="off" placeholder="e.g. shorter, drop the price, more casual">${postBtn('rewrite', 'Rewrite', true)}</div>
+      </div>
+      <div class="studio-row">${postBtn('use-words', w.stage === 'draft' ? 'Use this' : 'Use the changes', true)}${postBtn('ask-changes', 'Ask for changes')}<button type="button" class="link-btn" data-act="write">Write again</button></div>`)
+      // The editor gets the card's full width.
+      .replace('class="post-step ', 'class="post-step post-step-wide ');
+  }
+  // Once it is waiting for an OK, scheduled or out, the words are fixed here.
+  const canChange = w.stage === 'ready' && !t.done;
+  return postStepHtml('Words', 'done', `<p class="pw-preview" data-file="${escapeHtml(w.draft)}">…</p>${canChange ? '<button type="button" class="link-btn" data-act="edit-words">Change the words</button>' : ''}`);
 }
 
 function postPictureStep(t) {
@@ -5472,6 +5477,26 @@ function postResultsStep(t) {
   return postStepHtml('Results', 'now', `${intro}<button type="button" class="${res.scheduledByPendpost ? 'link-btn' : 'secondary-btn post-btn'}" data-act="results">${res.scheduledByPendpost ? 'Type them myself' : 'Add the numbers'}</button>${form}`);
 }
 
+// One status ladder for every post. The Approve rung is the only place
+// anything can leave the business (Schedule… or the Outbox).
+const LADDER = [['words', 'Words'], ['picture', 'Picture'], ['when', 'When'], ['approve', 'Approve'], ['scheduled', 'Scheduled'], ['out', 'Out'], ['results', 'Results']];
+function postRung(t) {
+  const p = t.post;
+  if (t.done || t.stage === 'sent' || t.stage === 'done') return p.results && p.results.results ? 'results' : 'out';
+  if (t.stage === 'scheduled') return 'scheduled';
+  if (t.stage === 'waiting' || t.stage === 'failed') return 'approve';
+  const wordsOk = !p.words.needed || p.words.stage === 'ready';
+  if (!wordsOk) return 'words';
+  const picOk = !p.picture.needed || (p.picture.media && p.picture.media.usable);
+  if (!picOk) return 'picture';
+  return p.when.postAt ? 'approve' : 'when';
+}
+function postLadderHtml(t) {
+  const now = postRung(t);
+  const at = LADDER.findIndex(([k]) => k === now);
+  return `<ol class="post-ladder" aria-label="Where this post is">${LADDER.map(([k, label], i) => `<li class="${i < at ? 'is-done' : i === at ? 'is-now' : ''}${k === 'approve' ? ' is-gate' : ''}"${i === at ? ' aria-current="step"' : ''}>${escapeHtml(t.stage === 'failed' && k === 'approve' ? 'Failed: see Outbox' : t.stage === 'waiting' && k === 'approve' ? 'Waiting for your OK' : label)}</li>`).join('')}</ol>`;
+}
+
 function postCardHtml(t, sched) {
   return `
     <li class="post-card stage-row-${escapeHtml(t.stage)}" data-task="${escapeHtml(t.id)}">
@@ -5481,7 +5506,7 @@ function postCardHtml(t, sched) {
         </label>
         <div class="week-task-body">
           <div class="week-task-topic">${t.platform ? `<span class="week-platform">${escapeHtml(t.platform)}</span> ` : ''}${escapeHtml(t.topic)}</div>
-          <div class="week-task-meta">${escapeHtml(toLabel(t.skill))} ${taskStageChip(t.stage)}
+          <div class="week-task-meta">
             <button type="button" class="link-btn post-campaign-btn" data-act="campaign">${t.campaign ? `Campaign: ${escapeHtml(t.campaign)}` : '+ Campaign'}</button>
           </div>
           <div class="post-campaign-edit" hidden>
@@ -5491,8 +5516,10 @@ function postCardHtml(t, sched) {
         </div>
         <button type="button" class="week-remove" aria-label="Remove this post" title="Remove">&times;</button>
       </div>
+      ${postLadderHtml(t)}
+      ${t.why ? `<p class="post-why"><b>Why this post:</b> ${escapeHtml(t.why)}</p>` : ''}
       <div class="post-steps">
-        ${postWordsStep(t)}${postPictureStep(t)}${postWhenStep(t, sched)}${postCheckStep(t)}${postResultsStep(t)}
+        ${postWordsStep(t)}${postPictureStep(t)}${postCheckStep(t)}${postWhenStep(t, sched)}${postResultsStep(t)}
       </div>
     </li>`;
 }
@@ -5513,6 +5540,181 @@ function postGroupsHtml(plan, sched) {
   ].join('');
 }
 
+/* ---------- Words step on the card ---------- */
+
+// Writes a post's words with its tool, from the brief the owner gave on Home
+// (or the plan's line). Runs in the background: the card shows it is
+// writing, and the draft is linked to the post by the server either way.
+async function writePostWords(t, client, rerender, files = []) {
+  state.postWriting = state.postWriting || {};
+  if (state.postWriting[t.id]) return;
+  state.postWriting[t.id] = Date.now();
+  if (state.postEditing) delete state.postEditing[t.id];
+  rerender();
+  tickPostWriting();
+  try {
+    const res = await fetch('/run-skill', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        skillName: t.skill, clientName: client, taskId: t.id, referenceFile: '', files,
+        brief: t.brief || (t.platform ? `${t.platform} — ${t.topic}` : t.topic),
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'The words could not be written. Try again.');
+    state.history = null;
+    if (state.activeClient === client) showToast('Written. Read it, change anything, then click Use this.', 'success');
+  } catch (err) {
+    showToast(err.message || 'Something went wrong.', 'error');
+  } finally {
+    delete state.postWriting[t.id];
+    // The Posts page may have been opened again meanwhile: redraw the one on screen.
+    const live = document.getElementById('posts-week');
+    if (state.activeClient === client && currentRoute() === '/posts' && live) {
+      state.focusPostId = t.id;
+      renderHomeWeek(live);
+    }
+  }
+}
+
+// The seconds counter on cards that are writing.
+function tickPostWriting() {
+  clearInterval(state.postWritingTimer);
+  state.postWritingTimer = setInterval(() => {
+    const els = document.querySelectorAll('.pw-time[data-started]');
+    if (!els.length && !Object.keys(state.postWriting || {}).length) { clearInterval(state.postWritingTimer); return; }
+    els.forEach((el) => { el.textContent = `${Math.round((Date.now() - Number(el.dataset.started)) / 1000)} s`; });
+  }, 1000);
+}
+
+// Fills a card's words editor or preview from its draft.
+async function loadPostWords(card) {
+  const target = card.querySelector('.pw-editor[data-file], .pw-preview[data-file]');
+  if (!target) return;
+  let data;
+  try { data = await fetchJson(`/history/${encodeURIComponent(target.dataset.file)}`); } catch (err) { target.textContent = 'Could not load the words.'; return; }
+  const split = splitPostText(data.content);
+  const post = split ? split.post : String(data.content || '');
+  if (target.classList.contains('pw-preview')) {
+    const text = post.trim();
+    target.textContent = text.length > 220 ? `${text.slice(0, 217)}…` : text;
+    return;
+  }
+  card.pwSplit = split;
+  card.pwNotes = [];
+  target.value = post;
+  target.readOnly = false;
+  const notesEl = card.querySelector('.pw-notes');
+  const notes = split ? split.notes : [];
+  notesEl.innerHTML = notes.map((n) => `<dt>${escapeHtml(n.label)}</dt><dd>${escapeHtml(n.value)}</dd>`).join('');
+  notesEl.hidden = !notes.length;
+  renderPostNeeds(card);
+}
+
+// The whole draft as edited on the card (post text put back into its format).
+const postWordsFull = (card) => {
+  const value = card.querySelector('.pw-editor').value;
+  return card.pwSplit ? card.pwSplit.merge(value) : value;
+};
+
+// [NEED: ...] gaps on the card: fill them in, and keep them in the library.
+function renderPostNeeds(card) {
+  const el = card.querySelector('.pw-needs');
+  const editor = card.querySelector('.pw-editor');
+  if (!el || !editor) return;
+  const needs = needsInText(editor.value);
+  if (!needs.length) { el.hidden = true; el.innerHTML = ''; return; }
+  const key = card.dataset.task;
+  el.innerHTML = `
+    <p class="pw-label">Fill in what's missing. It was left blank instead of guessed.</p>
+    <ul class="need-list">${needs.map((n, i) => `
+      <li class="need-row">
+        <label class="brief-label" for="pn-${escapeHtml(key)}-${i}">${escapeHtml(n.label.charAt(0).toUpperCase() + n.label.slice(1))}</label>
+        <div class="panel-revise-row"><input type="text" id="pn-${escapeHtml(key)}-${i}" autocomplete="off"><button type="button" class="run-btn" data-pn="${i}">Fill in</button></div>
+        <label class="need-save"><input type="checkbox" class="pn-save" checked> Save to library</label>
+      </li>`).join('')}</ul>`;
+  el.hidden = false;
+  const fill = async (i) => {
+    const row = el.querySelectorAll('.need-row')[i];
+    const value = row.querySelector('input[type="text"]').value.trim();
+    if (!value) { showToast('Type the answer first.', 'error'); return; }
+    for (const raw of needs[i].raws) editor.value = editor.value.split(raw).join(value);
+    if (row.querySelector('.pn-save').checked) {
+      const need = needs[i].label;
+      const section = librarySectionFor(need);
+      const label = need.charAt(0).toUpperCase() + need.slice(1);
+      const item = section === 'contacts' ? { label, value } : { text: `${label}: ${value}`, source: 'Owner, filled in a draft' };
+      try {
+        await postDashboard('/library/add', { clientName: state.activeClient, section, item });
+        showToast('Put in the words and saved to your library.', 'success');
+      } catch (err) { showToast(`Put in the words, but not saved to your library: ${err.message}`, 'error'); }
+    }
+    renderPostNeeds(card);
+  };
+  el.querySelectorAll('[data-pn]').forEach((b) => b.addEventListener('click', () => fill(Number(b.dataset.pn))));
+  el.querySelectorAll('input[type="text"]').forEach((input, i) => input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); fill(i); }
+  }));
+}
+
+async function revisePostWords(card) {
+  const input = card.querySelector('.pw-revise-notes');
+  const editor = card.querySelector('.pw-editor');
+  const notes = input.value.trim();
+  if (!notes) { showToast('Say what you want changed first.', 'error'); return; }
+  const btn = card.querySelector('[data-act="rewrite"]');
+  btn.disabled = true;
+  btn.textContent = 'Rewriting…';
+  editor.readOnly = true;
+  try {
+    const res = await fetch(`/history/${encodeURIComponent(editor.dataset.file)}/revise`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ notes, currentText: postWordsFull(card) }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Could not rewrite it.');
+    const revised = String(data.revised || '').trim();
+    card.pwSplit = splitPostText(revised);
+    editor.value = card.pwSplit ? card.pwSplit.post : revised;
+    (card.pwNotes = card.pwNotes || []).push(notes);
+    input.value = '';
+    card.querySelector('.pw-revise').hidden = true;
+    renderPostNeeds(card);
+    showToast('Rewritten. Check it, then click Use this.', 'success');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Rewrite';
+    editor.readOnly = false;
+  }
+}
+
+// Use this: the words as they stand become the post's words. Edits are
+// learned for later drafts (finalize), and the next step opens.
+async function usePostWords(card, t, rerender) {
+  const editor = card.querySelector('.pw-editor');
+  const finalText = postWordsFull(card).trim();
+  if (!finalText || editor.readOnly) { showToast('Wait for the words to load.', 'error'); return; }
+  if (needsInText(editor.value).some((n) => /^NEED/i.test([...n.raws][0].slice(1)))) {
+    showToast('Fill in what is missing first.', 'error');
+    card.querySelector('.pw-needs input').focus();
+    return;
+  }
+  const res = await fetch(`/history/${encodeURIComponent(editor.dataset.file)}/finalize`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ finalText, notes: (card.pwNotes || []).join('; ') }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Could not save the words.');
+  if (state.postEditing) delete state.postEditing[t.id];
+  state.history = null;
+  state.focusPostId = t.id;
+  showToast(data.learned ? 'Saved. Your changes will shape later drafts. Next: the picture.' : 'Saved. Next: the picture.', 'success');
+  rerender();
+}
+
 function wirePostCards(el, plan, client, rerender) {
   const patch = (id, body) => planFetch(`/plan/tasks/${encodeURIComponent(id)}`, 'PATCH', { clientName: client, ...body });
   el.querySelectorAll('.post-card').forEach((card) => {
@@ -5528,8 +5730,20 @@ function wirePostCards(el, plan, client, rerender) {
       'make-picture': () => {
         const tall = /stor(y|ies)|reel|tiktok/i.test(t.platform || '');
         state.studioHandoff = { client, taskId: t.id, postTopic: t.topic, skillName: '', draft: '', idea: t.topic, ...(tall ? { aspect: '9:16' } : {}) };
-        location.hash = '#/studio';
+        openStudioSheet(rerender);
       },
+      write: () => writePostWords(t, client, rerender),
+      'edit-words': () => {
+        (state.postEditing = state.postEditing || {})[t.id] = true;
+        rerender();
+      },
+      'ask-changes': () => {
+        const box = card.querySelector('.pw-revise');
+        box.hidden = !box.hidden;
+        if (!box.hidden) box.querySelector('input').focus();
+      },
+      rewrite: () => revisePostWords(card, client),
+      'use-words': () => usePostWords(card, t, rerender),
       'check-media': async () => {
         const { items } = await fetchJson(`/media?${mediaQ()}`);
         const item = items.find((i) => i.id === t.post.picture.media.id);
@@ -5548,12 +5762,12 @@ function wirePostCards(el, plan, client, rerender) {
       deeper: () => openSkillPanel('final-publish-approval', { brief: `Give this post a last check before it goes out: ${brief}`, reference: wordsDraft, ...fromPost }),
       studio: () => {
         state.studioHandoff = { client, taskId: t.id, postTopic: t.topic, skillName: '', draft: '' };
-        location.hash = '#/studio';
+        openStudioSheet(rerender);
       },
       'studio-brief': async () => {
         const file = t.post.picture.draft;
         const data = await fetchJson(`/history/${encodeURIComponent(file)}`);
-        openStudioFrom({ text: data.content, skillName: skillOfDraft(file), draft: file, taskId: t.id, postTopic: t.topic });
+        openStudioFrom({ text: data.content, skillName: skillOfDraft(file), draft: file, taskId: t.id, postTopic: t.topic, sheet: rerender });
       },
       schedule: async () => {
         const data = await fetchJson(`/history/${encodeURIComponent(wordsDraft)}`);
@@ -5590,6 +5804,13 @@ function wirePostCards(el, plan, client, rerender) {
       if (!btn || !actions[btn.dataset.act]) return;
       try { await actions[btn.dataset.act](); } catch (err) { showToast(err.message || 'Something went wrong.', 'error'); }
     });
+    loadPostWords(card);
+    const reviseInput = card.querySelector('.pw-revise-notes');
+    if (reviseInput) {
+      reviseInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); revisePostWords(card, client).catch((err) => showToast(err.message, 'error')); }
+      });
+    }
     // Post on: saved as soon as the owner picks a date and time.
     const whenInput = card.querySelector('.post-when-input');
     if (whenInput) {
@@ -5636,6 +5857,52 @@ function wirePostCards(el, plan, client, rerender) {
 // The week plan and its post cards (Words, Picture, When, Check), shown on
 // the Posts page (off Home since 29 Nov 2026, Posts page since 30 Nov).
 // Saved plans stay in Drafts.
+// Add a post on the Posts page: the kind of post, in an owner's words (the
+// tool behind each stays hidden).
+const POST_KINDS = [
+  ['caption-writing', 'Photo post'],
+  ['script-writing', 'Short video'],
+  ['carousel-production', 'Carousel'],
+  ['newsletter-and-broadcast', 'WhatsApp broadcast or newsletter'],
+  ['image-generation', 'Picture only, no words'],
+  ['ad-creative', 'Ad'],
+];
+
+// What the last 4 weeks show (learn.js): counted by the server from this
+// business's posts, results and customer messages. Open before planning,
+// folded once the week has a plan.
+function learnHtml(learn, open) {
+  if (!learn) return '';
+  const body = `
+    ${learn.facts.length ? `<ul class="learn-facts">${learn.facts.map((f) => `<li>${escapeHtml(f.text)}</li>`).join('')}</ul>` : ''}
+    ${learn.hint ? '<p class="learn-note">Only a few posts have numbers, so treat these as hints, not rules.</p>' : ''}
+    ${learn.empty ? `<p class="learn-note">${escapeHtml(learn.empty)}</p>` : ''}
+    <p class="learn-src">Counted from your own posts and customer messages. Plan my week builds on these, and each planned post says why.</p>`;
+  return open
+    ? `<section class="learn-box"><h3>What your last ${learn.weeks} weeks show</h3>${body}</section>`
+    : `<details class="learn-box"><summary>What your last ${learn.weeks} weeks show</summary>${body}</details>`;
+}
+
+// Plans, reports and checks: advice to read, not posts. Read-only, newest
+// first, folded under the posts.
+const ADVICE_SKILLS = new Set(['content-strategy-and-bets', 'performance-mining', 'audience-analysis', 'competitor-analysis', 'trend-monitoring', 'final-publish-approval', 'publishing']);
+const ADVICE_NAMES = {
+  'content-strategy-and-bets': 'Plan', 'performance-mining': 'What is working', 'audience-analysis': 'About your customers',
+  'competitor-analysis': 'About a competitor', 'trend-monitoring': 'Trend check', 'final-publish-approval': 'Last check', publishing: 'When to post',
+};
+async function renderPostsAdvice(el) {
+  if (!el) return;
+  const history = await loadHistory().catch(() => []);
+  const items = history.filter((h) => ADVICE_SKILLS.has(h.skillName || h.skill)).slice(0, 8);
+  el.innerHTML = `
+    <details class="learn-box advice-box">
+      <summary>Advice and plans${items.length ? ` <span class="ny-count">${items.length}</span>` : ''}</summary>
+      ${items.length ? `<ul class="advice-list">${items.map((h) => `<li><a href="#/history?open=${encodeURIComponent(h.filename)}">${escapeHtml(ADVICE_NAMES[h.skillName || h.skill] || 'Advice')}</a> <span>${escapeHtml(h.brief ? oneLineText(h.brief, 90) : '')}</span></li>`).join('')}</ul>` : '<p class="learn-note">Plans, reports and checks show here. They are for reading, not posting.</p>'}
+      <p class="learn-src">Every draft, in or out of a post, is in <a href="#/history">All drafts</a>.</p>
+    </details>`;
+}
+const oneLineText = (v, max) => { const t = String(v || '').replace(/\s+/g, ' ').trim(); return t.length > max ? `${t.slice(0, max - 1)}…` : t; };
+
 async function renderHomeWeek(el) {
   const client = state.activeClient;
   let data;
@@ -5653,16 +5920,16 @@ async function renderHomeWeek(el) {
   const planForm = (again) => `
     <div class="week-form" id="week-form"${again ? ' hidden' : ''}>
       <div class="week-form-row">
-        <label class="brief-label week-hours">Posts for marketing this week
+        <label class="brief-label week-hours">How many posts this week?
           <input type="number" id="week-hours" min="1" max="14" step="1" value="${escapeHtml(String((plan && plan.posts) || 3))}">
         </label>
         <label class="brief-label week-notes">Anything happening that week? (optional)
           <input type="text" id="week-notes" autocomplete="off" placeholder="e.g. new Christmas brunch set from 1 Dec, closed 25 Dec" value="${escapeHtml((plan && plan.notes) || '')}">
         </label>
       </div>
-      ${again ? '<p class="week-note">Planning again adds new tasks. Tasks you already drafted or ticked done are kept.</p>' : ''}
+      ${again ? '<p class="week-note">Planning again adds new posts. Posts you already started or ticked as posted are kept.</p>' : ''}
       <button type="button" class="run-btn" id="week-plan-btn">${again ? 'Plan again' : 'Plan my week'}</button>
-      <p class="week-note">Uses Content Strategy &amp; Bets for that one week, and your latest Performance Mining draft if you have one from the last 5 weeks. Takes up to two minutes. The plan is saved in All drafts too.</p>
+      <p class="week-note">Uses what your last 4 weeks show, your note and the festive and sales dates ahead. Takes up to two minutes.</p>
       <div class="loading-state" id="week-loading" hidden>Planning your week<span class="dots"><span>.</span><span>.</span><span>.</span></span></div>
     </div>`;
 
@@ -5675,7 +5942,8 @@ async function renderHomeWeek(el) {
             <h2 class="week-title">${escapeHtml(data.label)}</h2>
           </div>
         </div>
-        <p class="week-intro">Plan ${data.upcoming ? 'next' : 'this'} week's posts around the time you actually have. You get a short list, and each item opens the skill that drafts it.</p>
+        <p class="week-intro">Plan ${data.upcoming ? 'next' : 'this'} week's posts around the time you actually have. You get a short list of posts, and each one is written, given a picture and approved right here.</p>
+        ${learnHtml(data.learn, true)}
         ${planForm(false)}
         <div id="week-result"></div>
       </section>`;
@@ -5694,21 +5962,22 @@ async function renderHomeWeek(el) {
             <span class="week-bar"><span style="width:${pct}%"></span></span>
           </div>
         </div>
+        ${learnHtml(data.learn, false)}
         ${postGroupsHtml(plan, sched)}
         ${plan.review ? `<p class="week-review"><strong>At the end of the week:</strong> ${escapeHtml(plan.review)}</p>` : ''}
         <div class="week-foot">
           ${plan.planDraft ? `<a href="#/history?open=${encodeURIComponent(plan.planDraft)}">See the full plan</a>` : ''}
-          <button type="button" class="link-btn" id="week-add-toggle">+ Add a task</button>
+          <button type="button" class="link-btn" id="week-add-toggle">+ Add a post</button>
           <button type="button" class="link-btn" id="week-again-toggle">Plan again</button>
         </div>
         <div class="week-add" id="week-add" hidden>
-          <label class="brief-label">Skill
-            <select id="week-add-skill">${skills.slice().sort((a, b) => (DOMAIN_META[b.stage] && DOMAIN_META[b.stage].order === 3) - (DOMAIN_META[a.stage] && DOMAIN_META[a.stage].order === 3) || a.skillName.localeCompare(b.skillName)).map((s) => `<option value="${escapeHtml(s.skillName)}">${escapeHtml(toLabel(s.skillName))}</option>`).join('')}</select>
+          <label class="brief-label">What kind of post?
+            <select id="week-add-skill">${POST_KINDS.filter(([k]) => skills.some((s) => s.skillName === k)).map(([k, label]) => `<option value="${escapeHtml(k)}">${escapeHtml(label)}</option>`).join('')}</select>
           </label>
           <label class="brief-label">Platform (optional)<input type="text" id="week-add-platform" autocomplete="off" placeholder="e.g. Instagram"></label>
           <label class="brief-label">What it's about<input type="text" id="week-add-topic" autocomplete="off" placeholder="e.g. weekend opening hours"></label>
           <label class="brief-label">Campaign (optional)<input type="text" id="week-add-campaign" autocomplete="off" list="week-campaigns" maxlength="60" placeholder="e.g. Christmas brunch"></label>
-          <button type="button" class="run-btn" id="week-add-btn">Add task</button>
+          <button type="button" class="run-btn" id="week-add-btn">Add post</button>
         </div>
         ${planForm(true)}
         <div id="week-result"></div>
@@ -6121,7 +6390,7 @@ async function openScheduleForm(draftFile, body, opts = {}) {
       ${!blockers.length && warnings.length ? "<label class=\"approval-ack\"><input type=\"checkbox\" id=\"sched-ack\"> I've read the brand check and still want to schedule this.</label>" : ''}
       ${!blockers.length && a.signOff ? `<label class="approval-ack signoff-ack"><input type="checkbox" id="sched-signoff"> ${escapeHtml(a.signOff)}</label>` : ''}
       <div class="approval-actions">
-        ${blockers.length ? '' : '<button type="button" class="confirm-btn" id="sched-go">Schedule it</button>'}
+        ${blockers.length ? '' : '<button type="button" class="confirm-btn" id="sched-go">Approve and schedule</button>'}
         <button type="button" class="secondary-btn" id="sched-back">Back to edit</button>
       </div>`;
     checkEl.querySelector('#sched-back').addEventListener('click', async () => {
@@ -6602,7 +6871,7 @@ function studioBriefFromCard(card) {
   return null;
 }
 
-function openStudioFrom({ text, skillName, draft, taskId, postTopic, card }) {
+function openStudioFrom({ text, skillName, draft, taskId, postTopic, card, sheet }) {
   // The make card gives the exact photo settings; the text adds the Canva words.
   const fromText = studioBriefFrom(text);
   const fromCard = studioBriefFromCard(card);
@@ -6610,11 +6879,51 @@ function openStudioFrom({ text, skillName, draft, taskId, postTopic, card }) {
   if (!brief) showToast('This draft has no Photos & videos line (older drafts don\'t), so fill in the page yourself.', 'error');
   state.studioHandoff = { ...(brief || {}), client: state.activeClient, skillName, draft, taskId: taskId || '', postTopic: postTopic || '' };
   if (document.getElementById('skill-overlay').classList.contains('open')) closeSkillPanel();
+  // From a post card: over the card, then back to it.
+  if (typeof sheet === 'function') { openStudioSheet(sheet); return; }
   if (currentRoute() === '/studio') router(); else location.hash = '#/studio';
 }
 
-async function renderStudio(view) {
-  view.innerHTML = `${createTabs('/studio')}<div class="empty-state">Loading...</div>`;
+// Photos & videos over a post card (its Picture step), so the owner never
+// leaves the post. Closing it shows the card again with what was made.
+async function openStudioSheet(onClosed) {
+  const old = document.getElementById('studio-sheet');
+  if (old) old.remove();
+  const wrap = document.createElement('div');
+  wrap.className = 'studio-sheet';
+  wrap.id = 'studio-sheet';
+  wrap.innerHTML = `
+    <div class="studio-sheet-backdrop"></div>
+    <div class="studio-sheet-box" role="dialog" aria-modal="true" aria-label="Picture for this post">
+      <button type="button" class="ref-modal-close studio-sheet-close" aria-label="Back to the post">&times;</button>
+      <div class="studio-sheet-body"><div class="empty-state">Loading...</div></div>
+    </div>`;
+  document.body.appendChild(wrap);
+  document.body.classList.add('sheet-open');
+  let release = () => {};
+  const close = () => {
+    if (!wrap.isConnected) return;
+    wrap.remove();
+    document.body.classList.remove('sheet-open');
+    release();
+    state.studioHandoff = null;
+    if (typeof onClosed === 'function') onClosed();
+  };
+  release = trapDialog(wrap.querySelector('.studio-sheet-box'), { onEscape: close });
+  wrap.querySelector('.studio-sheet-close').addEventListener('click', close);
+  wrap.querySelector('.studio-sheet-backdrop').addEventListener('click', close);
+  try {
+    await renderStudio(wrap.querySelector('.studio-sheet-body'), { sheet: true, onClose: close });
+  } catch (err) {
+    wrap.querySelector('.studio-sheet-body').innerHTML = `<div class="empty-state">Couldn't open Photos &amp; videos: ${escapeHtml(err.message)}</div>`;
+  }
+}
+
+// opts.sheet: shown over a post card (Picture step) instead of as a page;
+// opts.onClose takes the owner back to the card.
+async function renderStudio(view, opts = {}) {
+  const tabsHtml = opts.sheet ? '' : createTabs('/studio');
+  view.innerHTML = `${tabsHtml}<div class="empty-state">Loading...</div>`;
   const [st, data] = await Promise.all([fetchJson(`/media/status?${mediaQ()}`), fetchJson(`/media?${mediaQ()}`)]);
   const business = clientLabel(state.activeClient);
   state.studioSel = state.studioSel || {};
@@ -6631,15 +6940,15 @@ async function renderStudio(view) {
         ? `Filled in from your <a href="#/history?open=${encodeURIComponent(hand.draft)}">${escapeHtml(toLabel(hand.skillName || 'skill'))} draft</a>${hand.postTopic ? ` for the post “${escapeHtml(hand.postTopic)}”` : ''}. Pick your real product photo in step 1, check the settings, then click Make.`
         : `Making a picture for the post “${escapeHtml(hand.postTopic)}”. Pick your product photo in step 1, check the idea in step 2 and click <b>Write the prompt</b>, then Make. Already have the picture? Click <b>Add to this post</b> on it below.`}
         ${hand.taskId ? 'What you make here is added to that post.' : ''}</p>
-      <div class="studio-row">${hand.taskId ? '<a class="secondary-btn" href="#/posts">Back to this post</a>' : ''}<button type="button" class="link-btn" id="st-hand-clear">Clear</button></div>
+      <div class="studio-row">${hand.taskId ? (opts.sheet ? '<button type="button" class="secondary-btn" id="st-hand-back">Back to this post</button>' : '<a class="secondary-btn" href="#/posts">Back to this post</a>') : ''}${opts.sheet ? '' : '<button type="button" class="link-btn" id="st-hand-clear">Clear</button>'}</div>
     </div>` : '';
   const setup = (ok, name, env) => `<span class="studio-chip ${ok ? 'ok' : 'off'}">${escapeHtml(name)}: ${ok ? 'ready' : `not set up <small>(${escapeHtml(env)} in .env)</small>`}</span>`;
   const radio = (name, entries) => entries.map(([id, label], n) => `<label class="studio-pick"><input type="radio" name="${name}" value="${escapeHtml(id)}"${n === 0 ? ' checked' : ''}><span>${escapeHtml(label)}</span></label>`).join('');
 
   view.innerHTML = `
-    ${createTabs('/studio')}
+    ${tabsHtml}
     <div class="hero hero-wide">
-      <h1>Photos &amp; videos</h1>
+      <h1>${opts.sheet ? 'Picture for this post' : 'Photos &amp; videos'}</h1>
       <p>Upload a real photo of ${escapeHtml(business)}'s product. Gemini puts that same product in a new scene, and Higgsfield turns a photo into a short clip. Everything made here is a draft: compare it with your real product before you post it.</p>
     </div>
     ${handBanner}
@@ -6771,7 +7080,10 @@ async function renderStudio(view) {
     if (hand.idea) { view.querySelector('#st-idea').value = hand.idea; view.querySelector('#st-videa').value = hand.idea; }
     if (hand.headline) view.querySelector('#st-headline').value = hand.headline;
     if (hand.line) view.querySelector('#st-line').value = hand.line;
-    view.querySelector('#st-hand-clear').addEventListener('click', () => { state.studioHandoff = null; router(); });
+    const clearBtn = view.querySelector('#st-hand-clear');
+    if (clearBtn) clearBtn.addEventListener('click', () => { state.studioHandoff = null; router(); });
+    const backBtn = view.querySelector('#st-hand-back');
+    if (backBtn && opts.onClose) backBtn.addEventListener('click', () => opts.onClose());
   }
 
   function paint() {
@@ -6975,6 +7287,7 @@ async function renderStudio(view) {
       if (t.dataset.mPost) {
         await planFetch(`/plan/tasks/${encodeURIComponent(hand.taskId)}`, 'PATCH', { clientName: state.activeClient, media: item.id });
         showToast(item.check === 'pending' ? 'Added to the post. Compare and check it before it can be posted.' : 'Added to the post.', 'success');
+        if (opts.onClose) { opts.onClose(); return; }
       } else if (t.dataset.mCheck) {
         openMediaCompare(item, items, reload);
       } else if (t.dataset.mCancel) {
