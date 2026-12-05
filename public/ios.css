@@ -647,3 +647,14 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
     transition-duration: 1ms !important;
   }
 }
+
+/* ---------- Business chip: "Working on" is always visible ---------- */
+
+.biz-switch { display: flex; align-items: center; gap: 6px; }
+.biz-prefix { font-size: 0.74rem; font-weight: 600; color: var(--text-secondary); white-space: nowrap; }
+@media (max-width: 720px) {
+  .biz-prefix { font-size: 0.7rem; }
+  /* The Messages count sits on the tab's corner so five tabs fit a phone. */
+  .nav-links a { position: relative; }
+  .nav-links .nav-count { position: absolute; top: 2px; right: 4px; min-width: 16px; line-height: 16px; padding: 0 4px; margin: 0; font-size: 0.62rem; }
+}

@@ -160,9 +160,19 @@ async function renderSearchResults() {
   const input = document.getElementById('global-search');
   const term = (input.value || '').trim().toLowerCase();
   if (!term) { hideSearchResults(); return; }
-  const skills = await loadSkills().catch(() => []);
+  const [skills, week] = await Promise.all([
+    loadSkills().catch(() => []),
+    fetchJson(`/plan?client=${encodeURIComponent(state.activeClient)}`).catch(() => null),
+  ]);
   if ((input.value || '').trim().toLowerCase() !== term) return; // typed on
   const words = term.split(/\s+/);
+  const hit = (text) => words.every((w) => String(text || '').toLowerCase().includes(w));
+  // This week's posts and the pages an owner looks for, before the tools.
+  const posts = (((week && week.plan) || {}).tasks || []).filter((t) => hit(`${t.topic} ${t.platform} ${t.campaign || ''}`)).slice(0, 4)
+    .map((t) => ({ href: `#/posts?open=${encodeURIComponent(t.id)}`, name: t.topic, kind: 'Post', desc: [t.platform, TASK_STAGE_LABELS[t.stage] || ''].filter(Boolean).join(' · ') }));
+  const pages = SEARCH_PAGES.filter((p) => hit(`${p[1]} ${p[2]}`)).slice(0, 3)
+    .map(([href, name, desc]) => ({ href, name, kind: 'Page', desc }));
+  const extra = [...posts, ...pages];
   let scored = skills.map((s) => {
     const name = s.skillName.replace(/-/g, ' ');
     const desc = (s.description || '').toLowerCase();
@@ -174,18 +184,23 @@ async function renderSearchResults() {
   }).filter((x) => x.score).sort((a, b) => b.score - a.score || a.s.skillName.localeCompare(b.s.skillName));
   // Name matches when there are any; description matches only otherwise.
   const byName = scored.filter((x) => x.score >= 2);
-  scored = (byName.length ? byName : scored).slice(0, 8);
-  state.searchIndex = scored.length ? 0 : -1;
-  resultsEl.innerHTML = scored.length
-    ? scored.map(({ s }, i) => {
+  scored = (byName.length ? byName : scored).slice(0, Math.max(2, 8 - extra.length));
+  state.searchIndex = scored.length + extra.length ? 0 : -1;
+  resultsEl.innerHTML = scored.length + extra.length
+    ? [...extra.map((x, i) => `
+        <div class="search-result" role="option" data-href="${escapeHtml(x.href)}" aria-selected="${i === 0}">
+          <div class="sr-name">${escapeHtml(x.name)} <span class="sr-stage">${escapeHtml(x.kind)}</span></div>
+          <div class="sr-desc">${escapeHtml(x.desc)}</div>
+        </div>`),
+    ...scored.map(({ s }, i) => {
       const firstSentence = s.summary || (s.description || '').split(/(?<=\.)\s/)[0];
       return `
-        <div class="search-result" role="option" data-skill="${escapeHtml(s.skillName)}" aria-selected="${i === 0}">
-          <div class="sr-name">${escapeHtml(toLabel(s.skillName))} <span class="sr-stage">${escapeHtml(s.stage || '')}</span></div>
+        <div class="search-result" role="option" data-skill="${escapeHtml(s.skillName)}" aria-selected="${i + extra.length === 0}">
+          <div class="sr-name">${escapeHtml(toLabel(s.skillName))} <span class="sr-stage">Tool</span></div>
           <div class="sr-desc">${escapeHtml(firstSentence.length > 110 ? firstSentence.slice(0, 107) + '…' : firstSentence)}</div>
         </div>`;
-    }).join('')
-    : `<div class="sr-empty">No skill matches "${escapeHtml(term)}".</div>`;
+    })].join('')
+    : `<div class="sr-empty">Nothing matches "${escapeHtml(term)}".</div>`;
   resultsEl.hidden = false;
   input.setAttribute('aria-expanded', 'true');
 }
@@ -196,14 +211,28 @@ function hideSearchResults() {
   document.getElementById('global-search').setAttribute('aria-expanded', 'false');
 }
 
-function pickSearchResult(skillName) {
+// Pages an owner may search for by name.
+const SEARCH_PAGES = [
+  ['#/inbox', 'Inbox', 'Messages customers sent, with drafted replies'],
+  ['#/approvals', 'Outbox', 'What is waiting for your OK, scheduled or sent'],
+  ['#/posts', 'Plan this week', 'Plan the posts for the week'],
+  ['#/studio', 'Photos & videos', 'Product photos, AI photos and videos, Canva'],
+  ['#/results', 'Ad results', 'Facebook and Instagram ads'],
+  ['#/profile', 'Brand profile', 'How your business sounds'],
+  ['#/library', 'Business library', 'Facts, products, contacts, standard answers'],
+  ['#/apps', 'Connected apps', 'Switch apps on or off'],
+  ['#/history', 'All drafts', 'Everything written so far'],
+];
+
+function pickSearchResult(item) {
   const input = document.getElementById('global-search');
   input.value = '';
   state.globalSearch = '';
   applyGlobalSearch();
   hideSearchResults();
   input.blur();
-  openSkillPanel(skillName);
+  if (item.dataset.href) location.hash = item.dataset.href;
+  else openSkillPanel(item.dataset.skill);
 }
 
 function clientLabel(clientName) {
@@ -407,14 +436,15 @@ function currentRoute() {
   return hash.split('?')[0];
 }
 
-// Five nav items; the pages under each one.
+// Five nav items, in the order of an owner's week (Home, Posts, Messages,
+// Insights, Business); the pages under each one. The tools, Photos & videos
+// and How it works sit under Business › More.
 const NAV_GROUPS = {
   '/': ['/'],
   '/posts': ['/posts', '/history'],
-  '/insights': ['/insights'],
-  '/approvals': ['/approvals', '/inbox'],
-  '/profile': ['/profile', '/library', '/apps', '/settings', '/onboard'],
-  '/more': ['/more', '/create', '/studio', '/results', '/how', '/map', '/chart'],
+  '/inbox': ['/inbox', '/approvals'],
+  '/insights': ['/insights', '/results'],
+  '/profile': ['/profile', '/library', '/apps', '/settings', '/onboard', '/more', '/create', '/studio', '/how', '/map', '/chart'],
 };
 
 // Back button on every page reached by a click. It goes back to the page the
@@ -428,10 +458,10 @@ const PAGE_NAMES = {
   '/onboard': 'Set up my business', '/welcome': 'Welcome',
 };
 const PAGE_PARENT = {
-  '/history': '/posts', '/create': '/more', '/studio': '/more', '/results': '/more', '/how': '/more',
-  '/map': '/how', '/chart': '/how', '/apps': '/profile', '/settings': '/profile', '/library': '/profile', '/inbox': '/approvals',
+  '/history': '/posts', '/create': '/more', '/studio': '/more', '/results': '/insights', '/how': '/more', '/more': '/profile',
+  '/map': '/how', '/chart': '/how', '/apps': '/profile', '/settings': '/profile', '/library': '/profile', '/approvals': '/inbox',
 };
-const NAV_ROUTES = new Set(['/', '/posts', '/insights', '/approvals', '/profile', '/more']);
+const NAV_ROUTES = new Set(['/', '/posts', '/inbox', '/insights', '/profile']);
 
 function addBackButton(view, route, prev, viaNav) {
   if (route === '/welcome') return;
@@ -625,7 +655,7 @@ document.addEventListener('DOMContentLoaded', () => {
     } else if (e.key === 'Enter') {
       if (items.length) {
         e.preventDefault();
-        pickSearchResult(items[Math.max(0, state.searchIndex)].dataset.skill);
+        pickSearchResult(items[Math.max(0, state.searchIndex)]);
       }
     } else if (e.key === 'Escape') {
       hideSearchResults();
@@ -636,7 +666,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const item = e.target.closest('.search-result');
     if (!item) return;
     e.preventDefault();
-    pickSearchResult(item.dataset.skill);
+    pickSearchResult(item);
   });
 });
 
@@ -1178,15 +1208,15 @@ async function renderPosts(view) {
 function renderMore(view) {
   const items = [
     ['#/create', 'layers', 'All tools', 'Every one of the 24 tools, grouped by what you want to do: ads, newsletters, partner pitches and more.'],
-    ['#/studio', 'video', 'Photos & videos', 'Put your real product in a new scene, or turn a photo into a short video.'],
-    ['#/results', 'chart', 'Ad results', 'How your Facebook and Instagram ads are doing, and which ones to keep.'],
-    ['#/history', 'file', 'All drafts', 'Everything the assistant has written for this business.'],
+    ['#/studio', 'video', 'Photos & videos', 'Your product photos and everything made from them. To make a picture for a post, use its Picture step on Posts.'],
+    ['#/history', 'file', 'All drafts', 'Everything the assistant has written for this business, in or out of a post.'],
     ['#/how', 'infinity', 'How it works', 'How the tools fit together: the four stages and how much of each job the AI does.'],
   ];
   view.innerHTML = `
+    ${businessTabs('/more')}
     <div class="hero hero-wide">
       <h1>More</h1>
-      <p>Everything beyond the day-to-day posting.</p>
+      <p>Everything beyond the day-to-day posting. Ad results are on the Insights page.</p>
     </div>
     <div class="more-grid">
       ${items.map(([href, ic, title, text]) => `
@@ -2190,7 +2220,7 @@ async function renderHistory(view) {
 /* ---------- My business: Profile, Apps, Settings ---------- */
 
 function businessTabs(active) {
-  const tabs = [['/profile', 'Brand profile'], ['/library', 'Business library'], ['/apps', 'Connected apps'], ['/settings', 'Settings']];
+  const tabs = [['/profile', 'Brand profile'], ['/library', 'Business library'], ['/apps', 'Connected apps'], ['/settings', 'Settings'], ['/more', 'More']];
   return `<nav class="sub-tabs" aria-label="My business">${tabs.map(([route, label]) => `<a href="#${route}" class="sub-tab${route === active ? ' active' : ''}">${escapeHtml(label)}</a>`).join('')}<a href="#/onboard" class="sub-tab sub-tab-add">+ Add a business</a></nav>`;
 }
 
@@ -2715,9 +2745,15 @@ const ACTION_STATUS = {
 async function refreshApprovalsCount() {
   const el = document.getElementById('approvals-count');
   if (!el) return;
+  // Messages tab: messages still to answer plus Outbox items waiting for an OK.
   try {
-    const data = await fetchJson(`/actions?client=${encodeURIComponent(state.activeClient)}`);
-    const n = data.actions.filter((a) => a.status === 'pending').length;
+    const client = encodeURIComponent(state.activeClient);
+    const [data, inbox] = await Promise.all([
+      fetchJson(`/actions?client=${client}`),
+      fetchJson(`/inbox?client=${client}`).catch(() => ({ messages: [] })),
+    ]);
+    const n = data.actions.filter((a) => a.status === 'pending').length
+      + (inbox.messages || []).filter((m) => m.status === 'new' || m.status === 'drafted').length;
     el.textContent = n;
     el.hidden = !n;
   } catch (err) { el.hidden = true; }
@@ -4303,6 +4339,7 @@ async function renderInsights(view) {
     </div>
     <div class="ins-tabs filter-tabs" role="tablist" aria-label="Insights">
       ${INS_TABS.map(([t, ic, label]) => `<button type="button" role="tab" class="filter-tab ins-tab${t === tab ? ' active' : ''}" aria-selected="${t === tab}" data-tab="${t}">${icon(ic, 15)}<span>${label}</span></button>`).join('')}
+      <a class="filter-tab ins-tab" href="#/results">${icon('target', 15)}<span>Ad results</span></a>
     </div>
     ${ranged ? insRangeBarHtml(q, { compare: tab !== 'campaigns' }) : ''}
     <div id="ins-body" role="tabpanel"><div class="empty-state">Loading...</div></div>
