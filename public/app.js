@@ -2364,6 +2364,11 @@ async function renderSettingsPage(view) {
     </div>
     <div class="settings-grid">
       <div class="settings-card">
+        <h2>Language</h2>
+        <p>The words on the dashboard. Drafts stay in the language you write them in.</p>
+        <select id="lang-select" aria-label="Language / Bahasa / 语言" data-no-i18n>${Object.entries(window.I18N ? window.I18N.langs : { en: 'English' }).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select>
+      </div>
+      <div class="settings-card">
         <h2>Business Name</h2>
         <p>${escapeHtml(settings.businessName || 'Not available')}</p>
       </div>
@@ -2388,7 +2393,12 @@ async function renderSettingsPage(view) {
     </div>
     <div id="settings-usage" style="margin-top:28px"></div>
   `;
-  renderCommandCenters(document.getElementById('settings-usage'), history, Object.fromEntries(skills.map((s) => [s.skillName, s])));
+  const langSel = document.getElementById('lang-select');
+  if (langSel && window.I18N) {
+    langSel.value = window.I18N.lang();
+    langSel.addEventListener('change', () => window.I18N.setLang(langSel.value));
+  }
+  renderCommandCenters(document.getElementById('settings-usage'), history,Object.fromEntries(skills.map((s) => [s.skillName, s])));
 }
 
 /* ---------- Onboarding (SME owner adds their business) ---------- */

@@ -529,22 +529,8 @@
     window.dispatchEvent(new Event('resize'));
   }
 
-  function addPicker() {
-    const anchor = document.querySelector('.business-switch:not(.lang-switch)');
-    if (!anchor || document.getElementById('lang-select')) return;
-    const label = document.createElement('label');
-    label.className = 'business-switch lang-switch';
-    label.setAttribute('data-no-i18n', '');
-    label.title = 'Language / Bahasa / 语言';
-    label.innerHTML = `<span class="visually-hidden">Language</span><select id="lang-select" aria-label="Language / Bahasa / 语言">${Object.entries(LANGS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select>`;
-    anchor.after(label);
-    const sel = label.querySelector('select');
-    sel.value = lang;
-    sel.addEventListener('change', () => setLang(sel.value));
-  }
-
+  // The language picker lives on Business → Settings (app.js).
   document.addEventListener('DOMContentLoaded', () => {
-    addPicker();
     document.documentElement.lang = lang === 'zh' ? 'zh-Hans' : lang;
     walk(document.body);
     new MutationObserver((muts) => {
@@ -556,5 +542,5 @@
     }).observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATTRS });
   });
 
-  window.I18N = { tr: (en) => tr(en), lang: () => lang, setLang };
+  window.I18N = { tr: (en) => tr(en), lang: () => lang, setLang, langs: LANGS };
 }());
