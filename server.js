@@ -29,6 +29,7 @@ const MAKECARDS = require('./makecards');
 const { createFiles } = require('./files');
 const { createInsights } = require('./insights');
 const { createDashboards, NOTE_SKILLS } = require('./dashboards');
+const { nextSteps } = require('./nextsteps');
 const { festiveLine } = require('./festive');
 const RANGES = require('./ranges');
 const { unwrapLines } = require('./unwrap');
@@ -2234,7 +2235,8 @@ function campaignsView(b, q, items, live) {
 app.get('/results/campaigns', mediaRoute(async (b, body, req) => {
   const meta = await readMetaInsights(b);
   const st = SCHEDULER.status(b);
-  return { ...campaignsView(b, req.query, meta.items, Boolean(st.enabled && st.mode === 'live' && st.allowed)), note: meta.note };
+  const v = campaignsView(b, req.query, meta.items, Boolean(st.enabled && st.mode === 'live' && st.allowed));
+  return { ...v, ...(v.error ? {} : nextSteps('campaigns', v)), note: meta.note };
 }, { write: false }));
 
 // "Get the latest numbers from Meta": asks pendpost to read them (read-only,
@@ -2249,7 +2251,8 @@ app.post('/results/refresh', mediaRoute(async (b, body) => {
     return { error: /in_flight|already running/.test(err.message) ? 'Already reading the numbers. Try again in a minute.' : 'Meta did not give the numbers just now. Try again later.' };
   }
   const meta = await readMetaInsights(b);
-  return { ...campaignsView(b, body, meta.items, true), note: meta.note };
+  const v = campaignsView(b, body, meta.items, true);
+  return { ...v, ...(v.error ? {} : nextSteps('campaigns', v)), note: meta.note };
 }));
 
 // Make in Canva (Photos & videos, step 2), on the owner's click. Four kinds:
@@ -2634,9 +2637,18 @@ function tagInBackground(business) {
     .finally(() => TAGGING.delete(business));
 }
 
-app.get('/dash/customers', mediaRoute((b, body, req) => ({ ...DASH.customers(b, rangeQuery(req.query)), tagging: TAGGING.has(b) }), { write: false }));
-app.get('/dash/numbers', mediaRoute((b, body, req) => DASH.numbers(b, rangeQuery(req.query)), { write: false }));
-app.get('/dash/competitors', mediaRoute((b, body, req) => DASH.competitors(b, rangeQuery(req.query)), { write: false }));
+// Each tab also gets its headline and "What to do next" cards (nextsteps.js):
+// fixed rules over the numbers counted here, no model.
+const withNext = (tab, v) => (v && !v.error ? { ...v, ...nextSteps(tab, v) } : v);
+const qs = (v, max = 60) => (typeof v === 'string' ? v.slice(0, max) : '');
+app.get('/dash/customers', mediaRoute((b, body, req) => withNext('customers', { ...DASH.customers(b, rangeQuery(req.query), { topic: qs(req.query.topic), channel: qs(req.query.channel) }), tagging: TAGGING.has(b) }), { write: false }));
+app.get('/dash/numbers', mediaRoute(async (b, body, req) => withNext('numbers', await DASH.numbers(b, rangeQuery(req.query), { platform: qs(req.query.platform) })), { write: false }));
+app.get('/dash/competitors', mediaRoute(async (b, body, req) => {
+  const v = DASH.competitors(b, rangeQuery(req.query));
+  if (v.error) return v;
+  const own = await DASH.postsOut(b, rangeQuery(req.query));
+  return withNext('competitors', { ...v, ownPosts: own.error ? null : own });
+}, { write: false }));
 
 app.get('/dash/topics', mediaRoute((b) => ({ ...DASH.topicsOf(b), tags: undefined, untagged: DASH.untagged(b).length, tagging: TAGGING.has(b) }), { write: false }));
 app.post('/dash/topics/draft', mediaRoute((b) => {

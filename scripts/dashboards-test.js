@@ -131,6 +131,38 @@ test('numbers: posts by Post on date, "no numbers" stays null, sheets summed by 
   assert.strictEqual(none.sheets[0].now, null); // no rows: not 0
 });
 
+test('numbers: by platform, day-by-day spark (gaps stay null), platform filter, posts out for Competitors', async () => {
+  const post = (id, day, platform, views) => ({ id, posted: true, postAt: `${day}T02:00:00Z`, week: '2026-11-30', topic: `T${id}`, platform, results: views === null ? null : { views, likes: 1, comments: 0, source: 'owner' } });
+  const posts = [post('1', '2026-12-01', 'Instagram', 300), post('2', '2026-12-02', 'Instagram', 100), post('3', '2026-12-02', 'Facebook', 50), post('4', '2026-12-04', 'Facebook', null)];
+  const { dash } = setup({ posts });
+  const v = await dash.numbers('shop', { period: 'this_month', compare: 'none' });
+  assert.deepStrictEqual(v.byPlatform.map((p) => [p.name, p.posts, p.measured, p.views, p.avgViews]), [['Instagram', 2, 2, 400, 200], ['Facebook', 2, 1, 50, 50]]);
+  assert.deepStrictEqual(v.spark.out, [1, 2, 0, 1, 0]); // 1–5 Dec
+  assert.deepStrictEqual(v.spark.views, [300, 150, null, null, null]); // the 4 Dec post has no numbers: null, not 0
+  assert.deepStrictEqual(v.viewsPerDay.rows[1], ['2026-12-02', '150']);
+  const ig = await dash.numbers('shop', { period: 'this_month', compare: 'none' }, { platform: 'Instagram' });
+  assert.strictEqual(ig.posts.out.now, 2);
+  assert.strictEqual(ig.posts.views.now, 400);
+  assert.strictEqual(ig.byPlatform.length, 2); // the list still shows every platform
+  assert.deepStrictEqual(await dash.postsOut('shop', { period: 'this_month' }), { now: 4, before: 0 });
+});
+
+test('customers: a topic or channel filter narrows every count', async () => {
+  const { dash } = setup({
+    messages: [msg('aaaaaaaaaaaa', '2026-12-02T03:00:00Z', 'Price?'), msg('bbbbbbbbbbbb', '2026-12-03T03:00:00Z', 'Book?', { channel: 'Email' }), msg('cccccccccccc', '2026-12-04T03:00:00Z', 'Price again')],
+  });
+  dash.saveTopics('shop', ['Price', 'Booking']);
+  await dash.tagMessages('shop', async () => '{"1": "Price", "2": "Booking", "3": "Price"}');
+  const all = dash.customers('shop', { period: 'this_month' });
+  assert.strictEqual(all.kpis.messages.now, 3);
+  const price = dash.customers('shop', { period: 'this_month' }, { topic: 'Price' });
+  assert.strictEqual(price.kpis.messages.now, 2);
+  assert.deepStrictEqual(price.filter, { topic: 'Price', channel: '' });
+  assert.ok(price.latest.every((m) => m.topic === 'Price'));
+  const email = dash.customers('shop', { period: 'this_month' }, { channel: 'Email' });
+  assert.deepStrictEqual(email.byTopic.map((t) => t.name), ['Booking']);
+});
+
 test('competitors: dated notes the owner wrote; posts seen summed; nothing invented', () => {
   const { dash } = setup();
   const c = dash.addCompetitor('shop', { name: 'Cafe Across', link: 'https://instagram.com/x' }).competitor;

@@ -154,6 +154,22 @@ none), the same way as Ad results. The tabs:
 - **Trends**: **Is this trend for us?** gives a scorecard: fits our brand,
   fits our customers, easy to make, good timing, each Yes, Partly or No.
 
+Every tab reads the same way, top to bottom: one sentence that sums up
+the range, the number cards (each with its change and a small day-by-day
+trend), the main chart, ranked lists, **What to do next**, then the
+details. Click a row in a list (a topic, a channel, a platform, a
+competitor or a campaign) to see only that; click it again, or the × on
+the chip at the top, to see everything.
+
+**What to do next** shows up to three cards, picked by fixed rules from the
+numbers on the page, never by the assistant: **Fix this** (for example
+posts with no numbers yet, or messages not replied to), **Keep doing**
+(one platform or campaign is clearly ahead), **Try this** (answer what
+customers ask most in a post) and **Check later** (too little to go on
+yet, or no clear winner). Each card's button opens the page where you do
+it, such as a new post with its first answer filled in, Plan my week, the
+Inbox or the Library. Nothing is made or sent until you do it there.
+
 Under a tab, **Write the note** asks the assistant what the numbers on
 screen mean (it uses no other numbers). Older write-ups are under **Past
 reports**.

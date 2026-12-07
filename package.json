@@ -20,6 +20,7 @@
     "test:files": "node scripts/files-test.js",
     "test:insights": "node scripts/insights-test.js",
     "test:dashboards": "node scripts/dashboards-test.js",
+    "test:nextsteps": "node scripts/nextsteps-test.js",
     "test:canva": "node scripts/canva-test.js",
     "test:needs": "node scripts/needs-test.js",
     "test:results": "node scripts/results-test.js",

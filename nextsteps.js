@@ -1,0 +1,286 @@
+// What to do next, under each Insights tab, and the one-line headline at
+// its top.
+//
+// Like GrowthBook's experiment decision framework (github.com/growthbook/
+// growthbook, MIT): fixed rules turn counted numbers into a short status
+// with one button, and when there is too little to go on the status says
+// so ("Need more data") instead of guessing. Here the rules read only the
+// numbers the dashboards counted from the business's own records
+// (dashboards.js, results.js). No model is asked: every number in a card or
+// a headline is one already on the page, and each button opens a flow that
+// already exists (a post started on Home, Plan my week, the Inbox, the
+// Library), where the owner still decides.
+//
+// A card: { key, kind, title, why, action?: { label, href } | { label, run },
+// action2? }. kind: fix (something to put right), keep (it works, do more),
+// try (worth a go), wait (need more data / no clear answer yet).
+
+const MAX_CARDS = 3;
+const MIN_MEASURED = 3; // posts with numbers before comparing them
+const MIN_GROUP = 2; // posts with numbers per group (platform, campaign)
+const CLEAR_WIN = 1.5; // best group is at least this many times the next
+const ORDER = { fix: 0, keep: 1, try: 2, wait: 3 };
+
+const fmt = (n) => Number(n).toLocaleString('en-MY');
+const plural = (n, one, many = `${one}s`) => `${fmt(n)} ${n === 1 ? one : many}`;
+const has = (v) => v !== null && v !== undefined;
+const pct = (now, before) => (has(now) && has(before) && before > 0 ? Math.round(((now - before) / before) * 100) : null);
+const short = (t, n = 60) => { const s = String(t || '').trim(); return s.length > n ? `${s.slice(0, n - 1)}…` : s; };
+
+// A post started on Home with its first answer filled in; the owner edits it.
+const startPost = (start, what) => `#/?start=${encodeURIComponent(start)}&what=${encodeURIComponent(what)}`;
+const PLAN = { label: 'Plan my week', href: '#/posts?plan=1' };
+
+// "up 18% on 1–30 Nov 2026" / "the same as …" / '' without a comparison.
+function change(now, before, compare) {
+  const p = pct(now, before);
+  if (p === null || !compare) return '';
+  if (p === 0) return `, the same as ${compare.label}`;
+  return `, ${p > 0 ? 'up' : 'down'} ${Math.abs(p)}% on ${compare.label}`;
+}
+
+function pick(cards) {
+  return cards.filter(Boolean).sort((a, b) => ORDER[a.kind] - ORDER[b.kind]).slice(0, MAX_CARDS);
+}
+
+// Best and runner-up of groups with enough posts with numbers.
+function bestTwo(rows) {
+  const ok = rows.filter((r) => r.measured >= MIN_GROUP && has(r.avgViews)).sort((a, b) => b.avgViews - a.avgViews);
+  return ok.length >= 2 ? [ok[0], ok[1]] : null;
+}
+
+/* ---------- Numbers ---------- */
+
+function numbersCards(v) {
+  const p = v.posts;
+  const cards = [];
+  const missing = p.out.now - p.measured;
+  if (missing > 0) {
+    cards.push({
+      key: 'missing', kind: 'fix', title: `Add the numbers for ${plural(missing, 'post')}`,
+      why: `${fmt(missing)} of the ${plural(p.out.now, 'post')} that went out in this range ${missing === 1 ? 'has' : 'have'} no views yet, so ${missing === 1 ? 'it is' : 'they are'} not counted below.`,
+      action: { label: 'Add the numbers', href: '#/insights?tab=campaigns' },
+    });
+  }
+  if (!p.out.now) {
+    cards.push({ key: 'none', kind: 'try', title: 'No posts went out in this range', why: 'Plan a few posts for the coming week, then come back to see how they did.', action: PLAN });
+    return pick(cards);
+  }
+  if (has(p.out.before) && p.out.before >= 2 && p.out.now < p.out.before * 0.7) {
+    cards.push({
+      key: 'fewer', kind: 'fix', title: 'Fewer posts went out',
+      why: `${plural(p.out.now, 'post')} went out, compared with ${fmt(p.out.before)} in ${v.compare.label}.`,
+      action: PLAN,
+    });
+  }
+  if (p.measured < MIN_MEASURED) {
+    cards.push({
+      key: 'few', kind: 'wait', title: 'Need more data',
+      why: `Only ${plural(p.measured, 'post has', 'posts have')} numbers in this range. Comparisons start once ${MIN_MEASURED} posts do.`,
+    });
+    return pick(cards);
+  }
+  const two = bestTwo(v.byPlatform || []);
+  if (two && two[0].avgViews >= two[1].avgViews * CLEAR_WIN) {
+    cards.push({
+      key: 'platform', kind: 'keep', title: `Do more on ${two[0].name}`,
+      why: `Posts on ${two[0].name} averaged ${fmt(two[0].avgViews)} views (${plural(two[0].measured, 'post')}); on ${two[1].name}, ${fmt(two[1].avgViews)} (${plural(two[1].measured, 'post')}).`,
+      action: PLAN,
+    });
+  }
+  const top = p.top[0];
+  const avg = has(p.views.now) && p.measured ? Math.round(p.views.now / p.measured) : null;
+  if (top && has(avg) && avg > 0 && top.views >= avg * 2) {
+    cards.push({
+      key: 'top', kind: 'keep', title: 'Make another post like your most-seen one',
+      why: `“${short(top.topic)}”${top.platform ? ` on ${top.platform}` : ''} had ${fmt(top.views)} views; posts in this range averaged ${fmt(avg)}.`,
+      action: { label: 'Start a post like it', href: startPost('offer', top.topic) },
+    });
+  }
+  const drop = pct(p.views.now, p.views.before);
+  if (drop !== null && drop <= -20) {
+    cards.push({
+      key: 'views-down', kind: 'try', title: `Views are down ${Math.abs(drop)}%`,
+      why: `${fmt(p.views.now)} views in this range, compared with ${fmt(p.views.before)} in ${v.compare.label}. Try a different kind of post this week.`,
+      action: PLAN,
+    });
+  }
+  if (!cards.length) {
+    cards.push({ key: 'steady', kind: 'wait', title: 'No clear change yet', why: 'Nothing stands out in this range. Keep posting and check again next week.' });
+  }
+  return pick(cards);
+}
+
+function numbersHeadline(v) {
+  const p = v.posts;
+  const bits = [];
+  if (!p.out.now) bits.push(`No posts went out in ${v.range.label}`);
+  else {
+    bits.push(`${plural(p.out.now, 'post')} went out in ${v.range.label}`);
+    if (has(p.views.now)) bits[0] += ` and ${p.out.now === 1 ? 'was' : 'were'} seen ${plural(p.views.now, 'time')}${change(p.views.now, p.views.before, v.compare)}`;
+  }
+  const m = v.messages.now + (v.hasEnquiries ? v.enquiries.now : 0);
+  const mb = has(v.messages.before) ? v.messages.before + (v.hasEnquiries ? v.enquiries.before || 0 : 0) : null;
+  bits.push(m ? `${plural(m, 'customer message')}${change(m, mb, v.compare)}` : 'No customer messages');
+  return `${bits.join('. ')}.`;
+}
+
+/* ---------- Customers ---------- */
+
+function customersCards(v) {
+  const k = v.kpis;
+  const cards = [];
+  if (k.waiting > 0) {
+    cards.push({
+      key: 'waiting', kind: 'fix', title: `Reply to ${plural(k.waiting, 'message')}`,
+      why: `${plural(k.waiting, 'customer message')} in this range ${k.waiting === 1 ? 'has' : 'have'} no reply sent yet.`,
+      action: { label: 'Open the Inbox', href: '#/inbox' },
+    });
+  }
+  if (v.topics.length && v.untaggedNow > 0) {
+    cards.push({
+      key: 'untagged', kind: 'fix', title: `Sort ${plural(v.untaggedNow, 'message')} into topics`,
+      why: 'Messages with no topic are left out of the topic counts.',
+      action: { label: 'Sort them now', run: 'tag' },
+    });
+  }
+  if (k.messages.now < 3) {
+    cards.push({ key: 'few', kind: 'wait', title: 'Need more data', why: k.messages.now ? `Only ${plural(k.messages.now, 'message')} in this range: too few to see what customers ask about most.` : 'No customer messages in this range yet.' });
+    return pick(cards);
+  }
+  const t = k.topTopic;
+  if (t && t.now >= 3) {
+    const before = has(t.before) && v.compare ? ` (${fmt(t.before)} in ${v.compare.label})` : '';
+    cards.push({
+      key: 'topic', kind: 'try', title: `Answer “${t.name}” in a post`,
+      why: `${fmt(t.now)} of ${plural(k.messages.now, 'message')} in this range were about ${t.name}${before}. A post that answers it may save you replies.`,
+      action: { label: 'Start the post', href: startPost('news', `Answers to what customers ask about ${t.name}`) },
+      action2: { label: 'Add a standard answer to the library', href: '#/library' },
+    });
+  }
+  const rising = (v.byTopic || []).find((x) => x.name !== 'Other' && (!t || x.name !== t.name) && x.now >= 3 && has(x.before) && x.before >= 1 && x.now >= x.before * 2);
+  if (rising) {
+    cards.push({
+      key: 'rising', kind: 'try', title: `More messages about “${rising.name}”`,
+      why: `${fmt(rising.now)} in this range, up from ${fmt(rising.before)} in ${v.compare.label}.`,
+      action: { label: 'Start the post', href: startPost('news', `Answers to what customers ask about ${rising.name}`) },
+    });
+  }
+  if (!cards.length) cards.push({ key: 'steady', kind: 'wait', title: 'No clear pattern yet', why: 'No topic stands out in this range.' });
+  return pick(cards);
+}
+
+function customersHeadline(v) {
+  const k = v.kpis;
+  const filt = v.filter && (v.filter.topic || v.filter.channel) ? ` (${[v.filter.topic, v.filter.channel].filter(Boolean).join(', ')} only)` : '';
+  const bits = [k.messages.now ? `${plural(k.messages.now, 'customer message')} in ${v.range.label}${filt}${change(k.messages.now, k.messages.before, v.compare)}` : `No customer messages in ${v.range.label}${filt}`];
+  if (k.topTopic) bits.push(`Asked about most: ${k.topTopic.name} (${fmt(k.topTopic.now)})`);
+  if (k.waiting) bits.push(`${fmt(k.waiting)} not replied yet`);
+  return `${bits.join('. ')}.`;
+}
+
+/* ---------- Competitors ---------- */
+
+const DAY = 864e5;
+const daysBetween = (a, b) => Math.round((new Date(`${b}T00:00:00`) - new Date(`${a}T00:00:00`)) / DAY);
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const dayWords = (d) => { const m = String(d).match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? `${Number(m[3])} ${MON[Number(m[2]) - 1]} ${m[1]}` : String(d); };
+
+function competitorsCards(v) {
+  if (!v.competitors.length) {
+    return [{ key: 'none', kind: 'wait', title: 'Add a competitor to follow', why: 'Write down what you see a competitor post or offer; the counts start from your notes.', action: { label: 'Add one', href: '#ins-comp-forms' } }];
+  }
+  const cards = [];
+  const stale = v.competitors.filter((c) => !c.lastSeen || daysBetween(c.lastSeen, v.range.until) > 30);
+  if (stale.length) {
+    cards.push({
+      key: 'stale', kind: 'wait', title: `Look at ${stale.slice(0, 3).map((c) => c.name).join(', ')} again`,
+      why: stale.length === 1 && stale[0].lastSeen ? `Your last note about ${stale[0].name} is from ${dayWords(stale[0].lastSeen)}.` : 'There is no note from the last 30 days, so the counts here may be out of date.',
+      action: { label: 'Write a note', href: '#ins-comp-forms' },
+    });
+  }
+  const promo = v.timeline.find((x) => x.price);
+  if (promo) {
+    cards.push({
+      key: 'promo', kind: 'try', title: `${promo.name} shows a price or promo`,
+      why: `On ${dayWords(promo.day)} you noted: “${short(promo.price, 80)}”. Customers may compare: think about whether to remind them of your own offer.`,
+      action: { label: 'Post about your own offer', href: startPost('offer', '') },
+    });
+  }
+  const own = v.ownPosts;
+  const busy = own && has(own.now) ? v.competitors.filter((c) => has(c.posts.now) && c.posts.now >= own.now + 3).sort((a, b) => b.posts.now - a.posts.now)[0] : null;
+  if (busy) {
+    cards.push({
+      key: 'pace', kind: 'try', title: 'Post a little more often',
+      why: `You noted ${plural(busy.posts.now, 'post')} from ${busy.name} in this range; ${plural(own.now, 'post')} of yours went out.`,
+      action: PLAN,
+    });
+  }
+  if (!cards.length) cards.push({ key: 'steady', kind: 'wait', title: 'Nothing new to act on', why: 'Keep writing down what you see; changes show up here.' });
+  return pick(cards);
+}
+
+function competitorsHeadline(v) {
+  if (!v.competitors.length) return 'You are not following any competitor yet.';
+  const n = v.timeline.length;
+  const who = new Set(v.timeline.map((x) => x.competitor)).size;
+  return n ? `You wrote ${plural(n, 'note')} about ${plural(who, 'competitor')} in ${v.range.label}.` : `No competitor notes in ${v.range.label} yet.`;
+}
+
+/* ---------- Post campaigns ---------- */
+
+function campaignsCards(d) {
+  const cards = [];
+  const missing = d.posts.filter((p) => !p.results).length;
+  if (missing) {
+    cards.push({
+      key: 'missing', kind: 'fix', title: `Add the numbers for ${plural(missing, 'post')}`,
+      why: `${plural(missing, 'post')} that went out ${missing === 1 ? 'has' : 'have'} no numbers yet, so ${missing === 1 ? 'it is' : 'they are'} not in the campaign totals.`,
+      action: { label: 'Add the numbers', href: '#ins-posts' },
+    });
+  }
+  if (!d.posts.length) {
+    cards.push({ key: 'none', kind: 'try', title: 'No posts went out in this range', why: 'Give the posts you plan a campaign name, so you can compare them here later.', action: PLAN });
+    return pick(cards);
+  }
+  const named = d.campaigns.filter((c) => c.name);
+  const two = bestTwo(named);
+  if (!two) {
+    cards.push({ key: 'few', kind: 'wait', title: 'Need more data', why: `Compare once two campaigns each have at least ${MIN_GROUP} posts with numbers.` });
+  } else if (two[0].avgViews >= two[1].avgViews * CLEAR_WIN) {
+    cards.push({
+      key: 'best', kind: 'keep', title: `Keep doing “${short(two[0].name, 40)}”`,
+      why: `${two[0].name}: ${fmt(two[0].avgViews)} views a post (${plural(two[0].measured, 'post')}). Next best, ${two[1].name}: ${fmt(two[1].avgViews)} (${plural(two[1].measured, 'post')}).`,
+      action: { label: 'Start another post for it', href: startPost('offer', two[0].name) },
+    });
+  } else {
+    cards.push({
+      key: 'close', kind: 'wait', title: 'No clear winner yet',
+      why: `${two[0].name} and ${two[1].name} are close: ${fmt(two[0].avgViews)} and ${fmt(two[1].avgViews)} views a post. A few more posts will tell them apart.`,
+    });
+  }
+  return pick(cards);
+}
+
+function campaignsHeadline(d) {
+  const named = new Set(d.posts.map((p) => p.campaign).filter(Boolean)).size;
+  const when = d.range ? ` in ${d.range.label}` : '';
+  if (!d.posts.length) return `No posts went out${when}.`;
+  return `${plural(d.posts.length, 'post')} went out${when}, in ${plural(named, 'campaign')}. ${fmt(d.measured)} ${d.measured === 1 ? 'has' : 'have'} numbers.`;
+}
+
+const RULES = {
+  numbers: [numbersCards, numbersHeadline],
+  customers: [customersCards, customersHeadline],
+  competitors: [competitorsCards, competitorsHeadline],
+  campaigns: [campaignsCards, campaignsHeadline],
+};
+
+// The headline and cards for one tab's view (as the dashboards return it).
+function nextSteps(tab, v) {
+  const r = RULES[tab];
+  if (!r || !v || v.error) return { headline: '', next: [] };
+  return { headline: r[1](v), next: r[0](v) };
+}
+
+module.exports = { nextSteps, MIN_MEASURED, MIN_GROUP, CLEAR_WIN };

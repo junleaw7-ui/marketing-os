@@ -259,18 +259,21 @@ function createDashboards({ root, clientsDir, inbox, plans, postResults, insight
 
   /* ---------- Customers ---------- */
 
-  function customers(business, q) {
+  // filter: { topic, channel } — like Plausible's filters, a clicked row
+  // narrows every count on the tab.
+  function customers(business, q, filter = {}) {
     const r = ranges(q);
     if (r.error) return r;
     const { range, compare } = r;
     const t = topicsOf(business);
-    const items = customerItems(business);
+    const f = { topic: clean(filter.topic, MAX_TOPIC_LEN), channel: clean(filter.channel, 40) };
+    const items = customerItems(business).filter((i) => (!f.topic || i.topic === f.topic) && (!f.channel || i.channel === f.channel));
     const inNow = items.filter((i) => R.inRange(i.day, range));
     const messages = pair(items, range, compare);
     const byTopic = t.topics.length ? countBy(items.filter((i) => i.topic), (i) => i.topic, range, compare) : [];
     const byChannel = countBy(items, (i) => i.channel, range, compare);
     return {
-      range, compare,
+      range, compare, filter: f,
       topics: t.topics, untagged: items.filter((i) => !i.topic).length, untaggedNow: inNow.filter((i) => !i.topic).length,
       sources: [...new Set(items.map((i) => (i.source === 'inbox' ? 'Inbox' : 'Business records › enquiries')))],
       kpis: {
@@ -374,11 +377,23 @@ function createDashboards({ root, clientsDir, inbox, plans, postResults, insight
     return (await postResults(business)).filter((p) => p.posted).map((p) => ({ ...p, day: R.dayOf(p.postAt) || R.dayOf(p.week) })).filter((p) => p.day);
   }
 
-  async function numbers(business, q) {
+  // Posts that went out in a range and the compare range (for the
+  // Competitors tab's "how often you posted").
+  async function postsOut(business, q) {
+    const r = ranges(q);
+    if (r.error) return r;
+    const posts = await postItems(business);
+    return pair(posts, r.range, r.compare);
+  }
+
+  // filter: { platform } narrows the post numbers to one platform.
+  async function numbers(business, q, filter = {}) {
     const r = ranges(q);
     if (r.error) return r;
     const { range, compare } = r;
-    const posts = await postItems(business);
+    const all = await postItems(business);
+    const platform = clean(filter.platform, 40);
+    const posts = platform ? all.filter((p) => (p.platform || '') === platform) : all;
     const nowPosts = posts.filter((p) => R.inRange(p.day, range));
     const beforePosts = compare ? posts.filter((p) => R.inRange(p.day, compare)) : null;
     const metric = (list, k) => (list ? sumOrNull(list.map((p) => (p.results ? p.results[k] : null))) : null);
@@ -399,8 +414,28 @@ function createDashboards({ root, clientsDir, inbox, plans, postResults, insight
         perDay: sideBySide(range, hasBefore ? compare : null, got.items, val),
       });
     }
+    // Per platform: posts out, posts with views, and average views of those.
+    const byPlatform = [...new Set(all.filter((p) => R.inRange(p.day, range)).map((p) => p.platform || 'Other'))].map((name) => {
+      const list = all.filter((p) => R.inRange(p.day, range) && (p.platform || 'Other') === name);
+      const withViews = list.filter((p) => p.results && p.results.views !== null && p.results.views !== undefined);
+      const views = withViews.length ? sum(withViews.map((p) => p.results.views)) : null;
+      return { name, posts: list.length, measured: withViews.length, views, avgViews: withViews.length ? Math.round(views / withViews.length) : null };
+    }).sort((a, b) => (b.views ?? -1) - (a.views ?? -1) || b.posts - a.posts);
+    // Day-by-day series for the small trend line in each number card. A day
+    // with no post numbers is null (a gap), not 0.
+    const days = R.daysOf(range);
+    const dayMetric = (k) => days.map((d) => sumOrNull(nowPosts.filter((p) => p.day === d).map((p) => (p.results ? p.results[k] : null))));
+    const inboxNow = items.filter((i) => i.source === 'inbox');
     return {
-      range, compare,
+      range, compare, filter: { platform },
+      byPlatform,
+      spark: {
+        out: days.map((d) => nowPosts.filter((p) => p.day === d).length),
+        views: dayMetric('views'), likes: dayMetric('likes'), comments: dayMetric('comments'),
+        messages: perDay(range, inboxNow).map((x) => x.n),
+        enquiries: perDay(range, items.filter((i) => i.source === 'records')).map((x) => x.n),
+      },
+      viewsPerDay: sideBySide(range, null, nowPosts.filter((p) => p.results && p.results.views !== null && p.results.views !== undefined), (p) => p.results.views),
       posts: {
         out: { now: nowPosts.length, before: beforePosts ? beforePosts.length : null },
         measured: nowPosts.filter((p) => p.results).length,
@@ -546,7 +581,7 @@ function createDashboards({ root, clientsDir, inbox, plans, postResults, insight
 
   return {
     ranges, topicsOf, saveTopics, setTag, draftTopics, tagMessages, untagged, customerItems,
-    customers, numbers, sourcesOf, sourceColumns, sheetChoices, addSource, removeSource,
+    customers, numbers, postsOut, sourcesOf, sourceColumns, sheetChoices, addSource, removeSource,
     competitorsData, addCompetitor, removeCompetitor, addNote, removeNote, competitors, noteBrief,
   };
 }

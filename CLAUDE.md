@@ -184,6 +184,15 @@ can change any topic), and on the owner's click **Write the note** runs
 `performance-mining`, `audience-analysis` or `competitor-analysis` with
 only the numbers on screen. A trend check (`trend-monitoring`) shows as a
 scorecard: brand, customers, ease and timing, each Yes / Partly / No.
+Every tab has the same order: a headline sentence, number cards with a
+change badge and a day-by-day spark, the main chart, ranked bar lists
+where a click filters the tab, **What to do next**, details, the note.
+**What to do next** (`nextsteps.js`) is up to 3 cards the server picks by
+fixed rules from the counted numbers (Fix this / Keep doing / Try this /
+Check later, with "Need more data" when too few posts or messages have
+numbers). No model is asked and no new number appears; each card's button
+only opens an existing page (a post started on Home with its first answer
+filled in, Plan my week, Inbox, Library).
 **Plan my week** also gets the Malaysian festive and sales dates of the
 next 4 weeks (`festive.js`; moon-dated ones marked "date to confirm"),
 and **What your last 4 weeks show** (`learn.js`): facts the server counts
