@@ -94,6 +94,16 @@ in its folder, `memory/library.json` for Pixel & Co.): facts, products,
 contacts and standard answers the owner checked. Drafts may use them as
 written; anything a draft needs that is in neither the brief, `BRAND.md`
 nor the library is written as `[NEED: ...]`, never guessed.
+The library can also be filled from a price list (Excel/CSV, cells
+copied as typed) or the business's website (`library-import.js`: each
+suggestion must quote the page, and the owner ticks what to keep), and the
+Library page lists the answers drafts keep leaving as `[NEED: ...]`
+(`library-gaps.js`). Messages → Customers (`customers.js`) is the
+business's customer list: who agreed to updates, groups, and a
+do-not-send list that a STOP reply joins by itself. It is personal data,
+kept on this computer. Nothing is sent to it: a WhatsApp post splits the
+people who agreed into broadcast lists of 256, downloaded as phone
+contacts for the WhatsApp Business app.
 Pixel & Co.'s root profile remains the default
 profile. This agent does not handle accounting, HR, or operations
 tasks, for Pixel & Co. or any client.

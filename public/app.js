@@ -442,7 +442,7 @@ function currentRoute() {
 const NAV_GROUPS = {
   '/': ['/'],
   '/posts': ['/posts', '/history'],
-  '/inbox': ['/inbox', '/approvals'],
+  '/inbox': ['/inbox', '/approvals', '/customers'],
   '/insights': ['/insights', '/results'],
   '/profile': ['/profile', '/library', '/apps', '/settings', '/onboard', '/more', '/create', '/studio', '/how', '/map', '/chart'],
 };
@@ -454,12 +454,12 @@ const NAV_GROUPS = {
 const PAGE_NAMES = {
   '/': 'Home', '/posts': 'Posts', '/insights': 'Insights', '/approvals': 'Outbox', '/profile': 'My business', '/more': 'More',
   '/create': 'All tools', '/studio': 'Photos & videos', '/results': 'Ad results', '/how': 'How it works',
-  '/map': 'Map', '/chart': 'Chart', '/history': 'All drafts', '/apps': 'Connected apps', '/settings': 'Settings', '/library': 'Business library', '/inbox': 'Inbox',
+  '/map': 'Map', '/chart': 'Chart', '/history': 'All drafts', '/apps': 'Connected apps', '/settings': 'Settings', '/library': 'Business library', '/inbox': 'Inbox', '/customers': 'Customers',
   '/onboard': 'Set up my business', '/welcome': 'Welcome',
 };
 const PAGE_PARENT = {
   '/history': '/posts', '/create': '/more', '/studio': '/more', '/results': '/insights', '/how': '/more', '/more': '/profile',
-  '/map': '/how', '/chart': '/how', '/apps': '/profile', '/settings': '/profile', '/library': '/profile', '/approvals': '/inbox',
+  '/map': '/how', '/chart': '/how', '/apps': '/profile', '/settings': '/profile', '/library': '/profile', '/approvals': '/inbox', '/customers': '/inbox',
 };
 const NAV_ROUTES = new Set(['/', '/posts', '/inbox', '/insights', '/profile']);
 
@@ -556,6 +556,8 @@ async function router() {
       await renderInbox(view);
     } else if (route === '/library') {
       await renderLibrary(view);
+    } else if (route === '/customers') {
+      await renderCustomers(view);
     } else {
       location.hash = '#/';
     }
@@ -2995,8 +2997,195 @@ function postDashboard(url, body) {
 // Messages people sent the business. reply-and-route says what each one is
 // and who handles it, and drafts a reply; nothing is sent from here.
 function messageTabs(active) {
-  const tabs = [['/inbox', 'Inbox'], ['/approvals', 'Outbox']];
+  const tabs = [['/inbox', 'Inbox'], ['/approvals', 'Outbox'], ['/customers', 'Customers']];
   return `<nav class="sub-tabs" aria-label="Messages">${tabs.map(([route, label]) => `<a href="#${route}" class="sub-tab${route === active ? ' active' : ''}">${escapeHtml(label)}</a>`).join('')}</nav>`;
+}
+
+// WhatsApp post: who may get it, split into broadcast lists of 256 to save
+// on the phone as contacts files. Loaded when the owner opens it.
+document.addEventListener('toggle', (e) => {
+  const d = e.target;
+  if (!(d instanceof HTMLElement) || !d.classList.contains('post-bcast') || !d.open) return;
+  loadBroadcastLists(d, '');
+}, true);
+async function loadBroadcastLists(d, tag) {
+  const box = d.querySelector('.post-bcast-body');
+  const client = state.activeClient;
+  const taskId = (d.closest('[data-task]') || {}).dataset ? d.closest('[data-task]').dataset.task : '';
+  let r;
+  let sm;
+  try {
+    [r, { summary: sm }] = await Promise.all([fetchJson(`/customers/lists?client=${encodeURIComponent(client)}&tag=${encodeURIComponent(tag)}`), fetchJson(`/customers?client=${encodeURIComponent(client)}`)]);
+  } catch (err) { box.textContent = err.message; return; }
+  if (!sm.total) {
+    box.innerHTML = '<p>No customer list yet. <a href="#/customers">Import your customers</a> (Excel or CSV) and mark who agreed to updates. Then this splits them into broadcast lists for you.</p>';
+    return;
+  }
+  box.innerHTML = `
+    ${sm.tags.length ? `<label class="brief-label">Send to <select class="bc-tag"><option value="">Everyone who agreed</option>${sm.tags.map((t) => `<option value="${escapeHtml(t.tag)}"${t.tag === tag ? ' selected' : ''}>Group: ${escapeHtml(t.tag)}</option>`).join('')}</select></label>` : ''}
+    <p><b>${r.count}</b> ${r.count === 1 ? 'customer' : 'customers'} can get it${r.left.notAgreed || r.left.stopped ? ` (left out: ${r.left.notAgreed} not agreed yet, ${r.left.stopped} said STOP)` : ''}.</p>
+    ${r.lists.length ? `
+      <ol class="bc-lists">${r.lists.map((l) => `<li><b>List ${l.n}</b>: ${l.size} ${l.size === 1 ? 'person' : 'people'} (${escapeHtml(l.names.join(', '))}${l.size > l.names.length ? ', …' : ''})
+        <a class="link-btn" href="/customers/lists/${l.n}.vcf?client=${encodeURIComponent(client)}&tag=${encodeURIComponent(tag)}" download>Download as phone contacts</a></li>`).join('')}</ol>
+      <p class="post-hint">On your phone: open each file to save the contacts, then in WhatsApp Business tap ⋮ → New broadcast and pick that list's people. Broadcasts only reach people who saved your number too.</p>
+      ${taskId ? `<button type="button" class="secondary-btn bc-sent">I sent it to all ${r.count}</button>` : ''}` : '<p class="post-hint"><a href="#/customers">Mark who agreed to updates</a> first.</p>'}`;
+  const sel = box.querySelector('.bc-tag');
+  if (sel) sel.addEventListener('change', () => loadBroadcastLists(d, sel.value));
+  const sent = box.querySelector('.bc-sent');
+  if (sent) sent.addEventListener('click', async () => {
+    try {
+      await postDashboard(`/plan/tasks/${encodeURIComponent(taskId)}/results`, { clientName: client, results: { views: r.count } });
+      showToast(`Noted: sent to ${r.count}. Tick the post when it is out, and add replies and orders later.`, 'success');
+      sent.disabled = true;
+    } catch (err) { showToast(err.message, 'error'); }
+  });
+}
+
+/* ---------- Customers: who may get a broadcast (customers.js) ---------- */
+// listmonk-style list: each contact says whether they agreed to updates;
+// STOP puts them on a do-not-send list. Nothing is sent from here: the
+// list is split into WhatsApp broadcast lists of 256 to save on the phone.
+const AGREED_LABEL = { yes: 'Agreed', no: 'Said no', unknown: 'Not asked yet' };
+async function renderCustomers(view) {
+  view.innerHTML = '<div class="empty-state">Loading customers...</div>';
+  const client = state.activeClient;
+  const data = await fetchJson(`/customers?client=${encodeURIComponent(client)}`);
+  const sm = data.summary;
+  let filter = '';
+  view.innerHTML = `
+    ${messageTabs('/customers')}
+    <div class="hero hero-wide">
+      <h1>Customers</h1>
+      <p>Who may get your WhatsApp broadcasts and emails. Only people who agreed get them, and anyone who replies STOP goes on the do-not-send list by themselves. Nothing is sent from here: on a WhatsApp post, the list is split into broadcast lists of 256 to save on your phone.</p>
+    </div>
+    <section class="onboard-section">
+      <p class="lib-health-line"><b>${sm.total}</b> customers · <b>${sm.agreed}</b> agreed to updates (${sm.whatsapp} on WhatsApp, ${sm.email} by email) · ${sm.unknown} not asked yet · ${sm.stopped} on the do-not-send list</p>
+      ${sm.tags.length ? `<p class="onboard-hint">Groups: ${sm.tags.map((t) => `${escapeHtml(t.tag)} (${t.count})`).join(' · ')}</p>` : ''}
+      <div class="lib-import-btns">
+        <button type="button" class="secondary-btn" id="cu-imp">Import a customer list (Excel or CSV)</button>
+        <button type="button" class="secondary-btn" id="cu-add-open">+ Add one customer</button>
+      </div>
+      <form id="cu-add" class="lib-imp" hidden>
+        <div class="lib-match">
+          <label class="brief-label">Name<input type="text" class="brief-input" id="cu-name" maxlength="100"></label>
+          <label class="brief-label">Phone<input type="tel" class="brief-input" id="cu-phone" placeholder="e.g. 012-345 6789"></label>
+          <label class="brief-label">Email<input type="email" class="brief-input" id="cu-email"></label>
+          <label class="brief-label">Groups<input type="text" class="brief-input" id="cu-tags" placeholder="e.g. salon, ipoh"></label>
+        </div>
+        <label class="app-toggle"><input type="checkbox" id="cu-agreed"> <span>They agreed to get updates from us</span></label>
+        <button type="submit" class="run-btn">Add</button>
+      </form>
+      <div id="cu-imp-panel" hidden></div>
+    </section>
+    <section class="onboard-section">
+      <input type="search" class="brief-input" id="cu-search" placeholder="Find a name, number, email or group">
+      <div class="lib-rows-wrap cu-table"><table class="lib-rows">
+        <thead><tr><th>Name</th><th>Phone</th><th>Email</th><th>Groups</th><th>Updates</th><th></th></tr></thead>
+        <tbody id="cu-body"></tbody>
+      </table></div>
+    </section>`;
+  const body = document.getElementById('cu-body');
+  const keyOf = (c) => c.phone || c.email;
+  const draw = () => {
+    const f = filter.toLowerCase();
+    const rows = data.contacts.filter((c) => !f || [c.name, c.phone, c.email, c.tags.join(' ')].join(' ').toLowerCase().includes(f)).slice(0, 300);
+    body.innerHTML = rows.map((c) => `
+      <tr data-key="${escapeHtml(keyOf(c))}" class="${c.stopped ? 'is-skip' : ''}">
+        <td>${escapeHtml(c.name)}</td><td>${c.phone ? `+${escapeHtml(c.phone)}` : ''}</td><td>${escapeHtml(c.email)}</td><td>${escapeHtml(c.tags.join(', '))}</td>
+        <td>${c.stopped ? 'Do not send (said STOP)' : `<select class="cu-agreed" aria-label="Updates for ${escapeHtml(c.name || keyOf(c))}">${Object.entries(AGREED_LABEL).map(([k, v]) => `<option value="${k}"${c.agreed === k ? ' selected' : ''}>${v}</option>`).join('')}</select>`}</td>
+        <td class="cu-acts">${c.stopped ? '<button type="button" class="link-btn cu-unstop">They asked again</button>' : '<button type="button" class="link-btn cu-stop">Do not send</button>'} <button type="button" class="link-btn cu-del">Delete</button></td>
+      </tr>`).join('') || '<tr><td colspan="6">No customers yet. Import your list, or add one.</td></tr>';
+  };
+  draw();
+  document.getElementById('cu-search').addEventListener('input', (e) => { filter = e.target.value; draw(); });
+  const call = async (url, payload, msg) => {
+    try { await postDashboard(url, { clientName: client, ...payload }); if (msg) showToast(msg, 'success'); renderCustomers(view); } catch (err) { showToast(err.message, 'error'); }
+  };
+  body.addEventListener('change', (e) => {
+    const sel = e.target.closest('.cu-agreed');
+    if (sel) call('/customers/update', { key: sel.closest('tr').dataset.key, changes: { agreed: sel.value } }, 'Saved.');
+  });
+  body.addEventListener('click', (e) => {
+    const key = (e.target.closest('tr') || {}).dataset ? e.target.closest('tr').dataset.key : '';
+    if (e.target.closest('.cu-stop')) call('/customers/update', { key, changes: { stopped: true } }, 'On the do-not-send list.');
+    else if (e.target.closest('.cu-unstop')) call('/customers/update', { key, changes: { stopped: false, agreed: 'yes' } }, 'They get updates again.');
+    else if (e.target.closest('.cu-del') && window.confirm('Delete this customer from the list?')) call('/customers/delete', { key }, 'Deleted.');
+  });
+  const addForm = document.getElementById('cu-add');
+  document.getElementById('cu-add-open').addEventListener('click', () => { addForm.hidden = !addForm.hidden; });
+  addForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const v = (id) => document.getElementById(id).value.trim();
+    call('/customers/add', { contact: { name: v('cu-name'), phone: v('cu-phone'), email: v('cu-email'), tags: v('cu-tags'), agreed: document.getElementById('cu-agreed').checked ? 'yes' : 'unknown' } }, 'Added.');
+  });
+  document.getElementById('cu-imp').addEventListener('click', () => customerImport(document.getElementById('cu-imp-panel'), client, () => renderCustomers(view)));
+}
+
+// Customer list import: file, heading row and columns, check, import.
+function customerImport(panel, client, reload) {
+  panel.hidden = false;
+  panel.innerHTML = `
+    <div class="lib-imp">
+      <h3>Import a customer list</h3>
+      <p class="onboard-hint"><b>1.</b> Pick your Excel (.xlsx) or CSV file, for example contacts exported from your phone or a sheet of salon customers. It stays on this computer. Nothing is saved until you check it.</p>
+      <input type="file" id="cu-file" accept=".xlsx,.csv">
+      <div id="cu-steps"></div>
+    </div>`;
+  const steps = panel.querySelector('#cu-steps');
+  panel.querySelector('#cu-file').addEventListener('change', async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    steps.innerHTML = '<p class="onboard-hint">Reading the file…</p>';
+    let read;
+    try { read = await postDashboard('/customers/import/sheet', { clientName: client, name: file.name, data: await readFileBase64(file) }); } catch (err) { steps.innerHTML = `<p class="inbox-note">${escapeHtml(err.message)}</p>`; return; }
+    let sheet = read.sheets[0];
+    let header = sheet.header;
+    let map = { ...sheet.columns };
+    const opts = (sel) => `<option value="-1">(none)</option>${(sheet.rows[header] || []).map((h, i) => `<option value="${i}"${sel === i ? ' selected' : ''}>${escapeHtml(String(h || `Column ${i + 1}`))}</option>`).join('')}`;
+    const drawMatch = () => {
+      steps.innerHTML = `
+        ${read.sheets.length > 1 ? `<label class="brief-label">Which sheet? <select id="cu-sh">${read.sheets.map((sh, i) => `<option value="${i}"${sh === sheet ? ' selected' : ''}>${escapeHtml(sh.name)}</option>`).join('')}</select></label>` : ''}
+        <label class="brief-label"><b>2.</b> Which row has the headings?
+          <select id="cu-hd">${sheet.rows.slice(0, 10).map((r, i) => `<option value="${i}"${i === header ? ' selected' : ''}>Row ${i + 1}: ${escapeHtml(r.filter(Boolean).slice(0, 5).join(' · ').slice(0, 80) || '(empty)')}</option>`).join('')}</select></label>
+        <p class="onboard-hint"><b>3.</b> Which column is which? A phone or an email is needed for each customer.</p>
+        <div class="lib-match">
+          <label class="brief-label">Name<select data-k="name">${opts(map.name)}</select></label>
+          <label class="brief-label">Phone<select data-k="phone">${opts(map.phone)}</select></label>
+          <label class="brief-label">Email<select data-k="email">${opts(map.email)}</select></label>
+          <label class="brief-label">Groups<select data-k="tags">${opts(map.tags)}</select></label>
+          <label class="brief-label">Agreed to updates (yes/no)<select data-k="agreed">${opts(map.agreed)}</select></label>
+        </div>
+        <label class="app-toggle"><input type="checkbox" id="cu-all"> <span>Everyone in this file agreed to get updates from us (unless their row says no)</span></label>
+        <label class="app-toggle"><input type="checkbox" id="cu-over"> <span>Update customers already in the list (same phone or email)</span></label>
+        <button type="button" class="run-btn" id="cu-check">Check the list</button>
+        <div id="cu-pre"></div>`;
+      const sh = steps.querySelector('#cu-sh');
+      if (sh) sh.addEventListener('change', () => { sheet = read.sheets[Number(sh.value)]; header = sheet.header; map = { ...sheet.columns }; drawMatch(); });
+      steps.querySelector('#cu-hd').addEventListener('change', (ev) => { header = Number(ev.target.value); drawMatch(); });
+      steps.querySelectorAll('.lib-match select').forEach((sel) => sel.addEventListener('change', () => { map[sel.dataset.k] = Number(sel.value); }));
+      steps.querySelector('#cu-check').addEventListener('click', check);
+    };
+    const opt = () => ({ clientName: client, rows: sheet.rows, header, map, allAgreed: steps.querySelector('#cu-all').checked, overwrite: steps.querySelector('#cu-over').checked });
+    const check = async () => {
+      const out = steps.querySelector('#cu-pre');
+      let p;
+      try { p = await postDashboard('/customers/import/preview', opt()); } catch (err) { out.innerHTML = `<p class="inbox-note">${escapeHtml(err.message)}</p>`; return; }
+      out.innerHTML = `
+        <p class="onboard-hint"><b>4.</b> ${p.total} rows: ${p.added} new, ${p.existing} already in your list${p.stopped ? ` (${p.stopped} on the do-not-send list stay there)` : ''}, ${p.skipped} skipped with no phone or email. ${p.agreed} agreed to updates.${p.agreed ? '' : ' <b>Nobody here can get a broadcast yet</b>: tick "Everyone in this file agreed" only if they really did.'}</p>
+        <div class="lib-rows-wrap"><table class="lib-rows"><thead><tr><th>Name</th><th>Phone</th><th>Email</th><th>Updates</th><th></th></tr></thead>
+        <tbody>${p.sample.map((r) => `<tr class="${/skipped/.test(r.status) ? 'is-skip' : ''}"><td>${escapeHtml(r.name)}</td><td>${escapeHtml(r.phone)}</td><td>${escapeHtml(r.email)}</td><td>${escapeHtml(AGREED_LABEL[r.agreed])}</td><td>${escapeHtml(r.status)}</td></tr>`).join('')}</tbody></table></div>
+        ${p.total > 100 ? `<p class="onboard-hint">Showing the first 100 of ${p.total}.</p>` : ''}
+        <button type="button" class="run-btn" id="cu-go" ${p.added || (p.existing && opt().overwrite) ? '' : 'disabled'}>Import</button>`;
+      out.querySelector('#cu-go').addEventListener('click', async () => {
+        try {
+          const r = await postDashboard('/customers/import', opt());
+          showToast(`Imported: ${r.added} new, ${r.updated} updated${r.skipped ? `, ${r.skipped} skipped` : ''}.`, 'success');
+          reload();
+        } catch (err) { showToast(err.message, 'error'); }
+      });
+    };
+    drawMatch();
+  });
 }
 
 const INBOX_CHANNELS = ['WhatsApp', 'Email', 'Instagram DM', 'Facebook Messenger', 'LinkedIn message', 'Phone call', 'Website form', 'Other'];
@@ -5817,6 +6006,7 @@ function postCardHtml(t, sched) {
       </div>
       ${postLadderHtml(t, sched)}
       <p class="post-how"><b>How it goes out:</b> ${escapeHtml(goesOut(t, sched).how)}</p>
+      ${/whatsapp/i.test(t.platform || '') ? '<details class="post-bcast"><summary>Who gets it: your broadcast lists</summary><div class="post-bcast-body">Loading…</div></details>' : ''}
       ${t.why ? `<p class="post-why"><b>Why this post:</b> ${escapeHtml(t.why)}</p>` : ''}
       <div class="post-steps">
         ${postWordsStep(t)}${postPictureStep(t)}${postCheckStep(t)}${postWhenStep(t, sched)}${postResultsStep(t)}

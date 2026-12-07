@@ -62,3 +62,6 @@ clients/*/canva/
 # Local secrets (Higgsfield HF_CREDENTIALS and any other key-id:secret pairs)
 .env.local
 .env.*.local
+
+# Customer list (names, phone numbers, emails): personal data, never leaves this laptop
+memory/customers.json

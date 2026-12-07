@@ -2796,3 +2796,10 @@ body.no-business .hamburger { display: none; }
 .lib-sugg label { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
 .lib-sugg small { display: block; color: var(--text-secondary); margin-top: 2px; }
 .lib-imp .run-btn, .lib-imp-btns .run-btn { justify-self: start; width: auto; }
+.post-bcast { margin: 0 14px 10px; font-size: 0.85rem; }
+.post-bcast > summary { cursor: pointer; color: var(--accent, #0a84ff); font-weight: 600; }
+.post-bcast-body { padding: 8px 0 0; display: grid; gap: 8px; }
+.bc-lists { margin: 0; padding-left: 18px; display: grid; gap: 6px; }
+.cu-table { max-height: 520px; margin-top: 10px; }
+.cu-table select { padding: 4px 8px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: inherit; font: inherit; }
+.cu-acts { white-space: nowrap; }
