@@ -2471,9 +2471,11 @@ body.no-business .hamburger { display: none; }
 .brand-edit { margin-top: 12px; }
 .brand-edit > summary { cursor: pointer; color: var(--accent); font-weight: 600; width: fit-content; }
 .brand-edit[open] > summary { margin-bottom: 8px; }
-.business-switch.lang-switch { flex: 0 0 auto; }
-.business-switch.lang-switch select { width: auto; }
-@media (max-width: 720px) { .business-switch.lang-switch { flex: 0 0 auto; } .business-switch.lang-switch select { max-width: 92px; } }
+/* Language picker: Settings card and the Welcome screen. */
+#lang-select { margin-top: 8px; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--border, #333); background: var(--surface-2, #1c1c1e); color: inherit; font: inherit; }
+.welcome-lang { display: flex; align-items: center; gap: 10px; justify-self: end; color: var(--text-secondary); font-size: 0.9rem; }
+.welcome-lang #lang-select { margin-top: 0; }
+.settings-tech > summary { cursor: pointer; color: var(--text-secondary); font-weight: 600; }
 .edit-summary { margin-top: 10px; font-size: 0.9rem; color: var(--text-secondary); }
 .edit-summary strong { color: var(--text-primary); }
 .hi-edits { font-size: 0.75rem; color: var(--text-secondary); white-space: nowrap; }
@@ -2732,6 +2734,11 @@ body.no-business .hamburger { display: none; }
 .inbox-reply .brief-label { margin-bottom: 6px; }
 .inbox-reply textarea { width: 100%; box-sizing: border-box; }
 .inbox-note { margin: 6px 0 0; font-size: 0.8rem; color: var(--warning); }
+.inbox-how { margin: 8px 0 0; font-size: 0.82rem; color: var(--text-secondary); }
+.inbox-learn { margin-top: 10px; padding: 10px 12px; border: 1px dashed var(--border); border-radius: 12px; }
+.inbox-learn-q { margin: 0 0 8px; font-size: 0.85rem; }
+.inbox-learn-row { display: flex; gap: 8px; }
+.inbox-learn-row input { flex: 1; }
 .inbox-loading { margin: 8px 0; }
 .inbox-actions .run-btn { width: auto; padding: 8px 16px; }
 .inbox-sources { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 0 0 16px; }

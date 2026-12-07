@@ -1098,6 +1098,18 @@ function wirePostStart(view) {
   }));
 }
 
+/* ---------- Language picker (Settings and the Welcome screen) ---------- */
+function langPickerHtml() {
+  const langs = window.I18N ? window.I18N.langs : { en: 'English' };
+  return `<select id="lang-select" aria-label="Language / Bahasa / 语言" data-no-i18n>${Object.entries(langs).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select>`;
+}
+function wireLangPicker() {
+  const sel = document.getElementById('lang-select');
+  if (!sel || !window.I18N) return;
+  sel.value = window.I18N.lang();
+  sel.addEventListener('change', () => window.I18N.setLang(sel.value));
+}
+
 /* ---------- Welcome (no business picked yet in this browser) ---------- */
 
 async function renderWelcome(view) {
@@ -1114,6 +1126,7 @@ async function renderWelcome(view) {
   view.innerHTML = `
     <section class="welcome">
       <div class="welcome-head">
+        <label class="welcome-lang" data-no-i18n>Language / Bahasa / 语言 ${langPickerHtml()}</label>
         <h1>Your marketing assistant</h1>
         <p>It writes your posts, captions and customer messages in your business's own voice. You check every draft. Nothing is posted or sent until you say yes.</p>
       </div>
@@ -1138,6 +1151,7 @@ async function renderWelcome(view) {
         </div>
       </div>
     </section>`;
+  wireLangPicker();
   view.querySelectorAll('[data-open-business]').forEach((btn) => btn.addEventListener('click', async () => {
     setActiveClient(btn.dataset.openBusiness);
     state.scheduleStatus = null;
@@ -1165,7 +1179,7 @@ async function renderPosts(view) {
       </div>
       <a href="#/" class="run-btn home-create">New post</a>
     </div>
-    <p class="page-intro">Each post goes <strong>Words → Picture → When → Approve</strong>. Nothing goes out until you approve it.</p>
+    <p class="page-intro">Each post goes <strong>Words → Picture → When → Ready</strong>. Each card says how it goes out: you post or send it yourself, or you approve it and pendpost posts it.</p>
     <div id="posts-week"><div class="empty-state">Loading...</div></div>
     <div id="posts-advice"></div>`;
   const el = document.getElementById('posts-week');
@@ -2354,51 +2368,51 @@ async function renderLibrary(view) {
 
 async function renderSettingsPage(view) {
   view.innerHTML = `<div class="empty-state">Loading settings...</div>`;
-  const [settings, skills, history] = await Promise.all([loadSettings(), loadSkills().catch(() => []), loadHistory().catch(() => [])]);
-
+  const q = encodeURIComponent(state.activeClient || '');
+  const [settings, skills, history] = await Promise.all([fetchJson(`/settings?client=${q}`), loadSkills().catch(() => []), loadHistory().catch(() => [])]);
+  state.settings = settings;
   view.innerHTML = `
     ${businessTabs('/settings')}
     <div class="hero">
       <h1>Settings</h1>
-      <p>System configuration, read directly from the project's config files.</p>
+      <p>Choices for how the dashboard works for you.</p>
     </div>
     <div class="settings-grid">
       <div class="settings-card">
         <h2>Language</h2>
         <p>The words on the dashboard. Drafts stay in the language you write them in.</p>
-        <select id="lang-select" aria-label="Language / Bahasa / 语言" data-no-i18n>${Object.entries(window.I18N ? window.I18N.langs : { en: 'English' }).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select>
+        ${langPickerHtml()}
       </div>
       <div class="settings-card">
-        <h2>Business Name</h2>
-        <p>${escapeHtml(settings.businessName || 'Not available')}</p>
+        <h2>This business</h2>
+        <p><b>${escapeHtml(settings.businessName || 'Not available')}</b></p>
+        <p>${escapeHtml(settings.brandVoiceSummary || 'No voice written yet.')}</p>
+        <p><a href="#/profile">Change how it sounds in Brand profile</a></p>
       </div>
-      <div class="settings-card">
-        <h2>Brand Voice Summary</h2>
-        <p>${escapeHtml(settings.brandVoiceSummary || 'Not available')}</p>
-      </div>
-      <div class="settings-card">
-        <h2>Active TODOs</h2>
-        <ul>${(settings.activeTodos || []).map((t) => `<li>${escapeHtml(t)}</li>`).join('') || '<li>No active todos</li>'}</ul>
-      </div>
-      <div class="settings-card">
-        <h2>System Status</h2>
-        <p>Skills loaded: ${settings.skillCount}</p>
-        <p>Domains: ${settings.domainCount}</p>
-        <p>Last run: ${settings.lastInvocation ? formatTimestamp(settings.lastInvocation) : 'No runs yet'}</p>
-      </div>
-      <div class="settings-card">
-        <h2>Repository</h2>
-        <p><a href="https://github.com/junleaw7-ui/pixel-and-co-agent-os" target="_blank" rel="noopener">github.com/junleaw7-ui/pixel-and-co-agent-os</a></p>
-      </div>
+      ${(settings.activeTodos || []).length ? `<div class="settings-card">
+        <h2>On the to-do list</h2>
+        <ul>${settings.activeTodos.map((t) => `<li>${escapeHtml(t)}</li>`).join('')}</ul>
+      </div>` : ''}
     </div>
-    <div id="settings-usage" style="margin-top:28px"></div>
+    <details class="settings-tech" style="margin-top:28px">
+      <summary>Technical details (for the project report)</summary>
+      <div class="settings-grid" style="margin-top:16px">
+        <div class="settings-card">
+          <h2>System status</h2>
+          <p>Tools (skills) loaded: ${settings.skillCount}</p>
+          <p>Stages: ${settings.domainCount}</p>
+          <p>Last run, any business: ${settings.lastInvocation ? formatTimestamp(settings.lastInvocation) : 'No runs yet'}</p>
+        </div>
+        <div class="settings-card">
+          <h2>Source code</h2>
+          <p><a href="https://github.com/junleaw7-ui/pixel-and-co-agent-os" target="_blank" rel="noopener">github.com/junleaw7-ui/pixel-and-co-agent-os</a></p>
+        </div>
+      </div>
+      <div id="settings-usage" style="margin-top:28px"></div>
+    </details>
   `;
-  const langSel = document.getElementById('lang-select');
-  if (langSel && window.I18N) {
-    langSel.value = window.I18N.lang();
-    langSel.addEventListener('change', () => window.I18N.setLang(langSel.value));
-  }
-  renderCommandCenters(document.getElementById('settings-usage'), history,Object.fromEntries(skills.map((s) => [s.skillName, s])));
+  wireLangPicker();
+  renderCommandCenters(document.getElementById('settings-usage'), history, Object.fromEntries(skills.map((s) => [s.skillName, s])));
 }
 
 /* ---------- Onboarding (SME owner adds their business) ---------- */
@@ -2814,6 +2828,16 @@ async function renderInbox(view, opts = {}) {
         <label class="brief-label" for="reply-${escapeHtml(m.id)}">Reply</label>
         <textarea class="brief-input inbox-reply-text" id="reply-${escapeHtml(m.id)}" rows="5"></textarea>
         <p class="inbox-note" hidden></p>
+        <p class="inbox-how">${['gmail', 'whatsapp'].includes(m.source)
+          ? 'How it goes out: <b>Send reply…</b> puts it in the Outbox. It is sent only when you approve it there.'
+          : `How it goes out: copy the reply and send it yourself in ${escapeHtml(m.channel && m.channel !== 'Pasted' ? m.channel : 'the app it came from')}. Messages you pasted in can't be sent from here. Then click <b>Done, I replied myself</b>.`}</p>
+        <div class="inbox-learn" hidden>
+          <p class="inbox-learn-q"></p>
+          <div class="inbox-learn-row">
+            <input type="text" class="brief-input inbox-learn-a" maxlength="600" placeholder="Type the answer once. Future replies will use it.">
+            <button type="button" class="secondary-btn inbox-learn-save">Save to library</button>
+          </div>
+        </div>
       </div>
       <div class="loading-state inbox-loading" hidden>Reading the message and drafting a reply<span class="dots"><span>.</span><span>.</span><span>.</span></span></div>
       <div class="approval-actions inbox-actions">
@@ -2821,7 +2845,7 @@ async function renderInbox(view, opts = {}) {
         ${['gmail', 'whatsapp'].includes(m.source) && m.status !== 'waiting' && m.status !== 'replied' ? '<button type="button" class="confirm-btn inbox-send" hidden>Send reply…</button>' : ''}
         ${m.status === 'waiting' ? '<a class="secondary-btn" href="#/approvals">Open Outbox</a>' : ''}
         <button type="button" class="secondary-btn inbox-copy" hidden>Copy reply</button>
-        ${m.status === 'done' ? '<button type="button" class="secondary-btn inbox-reopen">Open again</button>' : '<button type="button" class="secondary-btn inbox-done">Mark done</button>'}
+        ${m.status === 'done' ? '<button type="button" class="secondary-btn inbox-reopen">Open again</button>' : `<button type="button" class="secondary-btn inbox-done">${m.status === 'replied' ? 'Done' : 'Done, I replied myself'}</button>`}
         <button type="button" class="reject-btn inbox-delete">Delete</button>
       </div>
     </article>`;
@@ -2866,11 +2890,19 @@ async function renderInbox(view, opts = {}) {
     el.querySelector('.inbox-copy').hidden = /^none\b/i.test(reply);
     const send = el.querySelector('.inbox-send');
     if (send) send.hidden = /^none\b/i.test(reply);
-    const notes = [['Watch out', noteFromDraft(draftBody, 'Watch out')], ['Save to library', noteFromDraft(draftBody, 'Save to library')]].filter(([, v]) => v);
+    const watch = noteFromDraft(draftBody, 'Watch out');
+    const missing = noteFromDraft(draftBody, 'Save to library');
     const gaps = needsInText(reply).length;
     const note = el.querySelector('.inbox-note');
-    note.textContent = [gaps ? `Fill in the ${gaps === 1 ? 'gap' : `${gaps} gaps`} in [brackets] before sending.` : '', ...notes.map(([k, v]) => `${k}: ${v}`)].filter(Boolean).join(' ');
+    note.textContent = [gaps ? `Fill in the ${gaps === 1 ? 'gap' : `${gaps} gaps`} in [brackets] before sending.` : '', watch ? `Watch out: ${watch}` : ''].filter(Boolean).join(' ');
     note.hidden = !note.textContent;
+    // The library had no answer for part of this message: one box to add it.
+    const learn = el.querySelector('.inbox-learn');
+    if (missing && !/^none/i.test(missing)) {
+      learn.hidden = false;
+      learn.querySelector('.inbox-learn-q').textContent = `Your library has no answer for: ${missing}`;
+      learn.dataset.question = missing;
+    }
   };
 
   const draftReply = async (el) => {
@@ -2917,8 +2949,20 @@ async function renderInbox(view, opts = {}) {
     const setStatus = async (status, msg) => {
       try { await postDashboard(`/inbox/${encodeURIComponent(id)}/status`, { clientName: client, status }); showToast(msg, 'success'); renderInbox(view); } catch (err) { showToast(err.message, 'error'); }
     };
+    const learnBtn = el.querySelector('.inbox-learn-save');
+    if (learnBtn) learnBtn.addEventListener('click', async () => {
+      const box = el.querySelector('.inbox-learn');
+      const answer = el.querySelector('.inbox-learn-a').value.trim();
+      if (!answer) { showToast('Type the answer first.', 'error'); return; }
+      learnBtn.disabled = true;
+      try {
+        await postDashboard('/library/add', { clientName: client, section: 'answers', item: { question: box.dataset.question, answer } });
+        box.innerHTML = '<p class="inbox-learn-q">Saved to your Business library. Click <b>Draft again</b> to use it in this reply.</p>';
+        showToast('Saved to your Business library.', 'success');
+      } catch (err) { showToast(err.message, 'error'); learnBtn.disabled = false; }
+    });
     const doneBtn = el.querySelector('.inbox-done');
-    if (doneBtn) doneBtn.addEventListener('click', () => setStatus('done', 'Marked done.'));
+    if (doneBtn) doneBtn.addEventListener('click', () => setStatus('done', 'Moved to Done.'));
     const reopen = el.querySelector('.inbox-reopen');
     if (reopen) reopen.addEventListener('click', () => setStatus('new', 'Opened again.'));
     el.querySelector('.inbox-delete').addEventListener('click', async () => {
@@ -3145,7 +3189,7 @@ async function renderApps(view) {
     ${businessTabs('/apps')}
     <div class="hero hero-wide">
       <h1>Connected apps</h1>
-      <p>Let skills read your real data and save drafts in your apps, for ${escapeHtml(business)}. Apps can never publish, send, or spend; you always do that yourself.</p>
+      <p>Switch an app on and the assistant can read your real numbers, messages and designs for ${escapeHtml(business)}. Apps can never post, send or spend money on their own: anything that goes out waits for your OK in the Outbox.</p>
     </div>
     <div class="apps-list" id="apps-list">
       ${apps.map((a) => {
@@ -3165,13 +3209,8 @@ async function renderApps(view) {
                 <input type="checkbox" class="app-link" id="app-link-${escapeHtml(a.id)}" data-app="${escapeHtml(a.id)}" ${a.linked ? 'checked' : ''}>
                 <span>Use for ${escapeHtml(business)}</span>
               </label>` : ''}
-            ${skills.length ? `
-              <div class="app-skills">
-                <span class="app-skills-label">Used by</span>
-                ${skills.map(([skill, access]) => `<span class="app-skill" title="${escapeHtml(accessLabel(access))}">${escapeHtml(toLabel(skill))} · ${escapeHtml(accessLabel(access))}</span>`).join('')}
-              </div>` : ''}
             ${a.id === 'pendpost' && sched.enabled ? `<p class="pp-mode pp-${escapeHtml(sched.mode)}">${sched.mode === 'mock' ? 'MOCK: simulated, nothing goes live. Any business can try it.' : `LIVE: posts for real. Only ${escapeHtml(sched.liveBusiness || 'Pixel & Co.')} can schedule.`}${sched.allowed ? '' : ` ${escapeHtml(sched.reason || '')}`}</p>` : ''}
-            ${a.id === 'pendpost' ? '<p class="app-summary">No skill uses pendpost. Switch it on, then use Schedule… on a Ready draft.</p>' : ''}
+            ${a.id === 'pendpost' ? '<p class="app-summary">Switch it on, then use Schedule… on a post that is ready.</p>' : ''}
             ${(a.tokens || []).map((t) => `<p class="app-token app-token-${escapeHtml(t.level)}">${escapeHtml(t.text)}</p>`).join('')}
             ${a.missing.length ? `<p class="app-missing">Still needed: ${escapeHtml(a.missing.join(', '))}</p>` : ''}
             ${a.status !== 'ready' && a.setup.length ? `
@@ -3181,10 +3220,18 @@ async function renderApps(view) {
               </details>` : ''}
             ${a.status === 'ready' ? `
               <div class="app-actions">
-                <button type="button" class="secondary-btn app-test" data-app="${escapeHtml(a.id)}">Test connection</button>
+                <button type="button" class="secondary-btn app-test" data-app="${escapeHtml(a.id)}">Check it works</button>
                 <span class="app-test-result" id="app-test-${escapeHtml(a.id)}" aria-live="polite"></span>
               </div>` : ''}
-            ${a.credit ? `<p class="app-credit">${escapeHtml(a.credit)}</p>` : ''}
+            ${skills.length || a.credit ? `
+              <details class="app-setup app-tech">
+                <summary>Technical details</summary>
+                ${skills.length ? `<div class="app-skills">
+                  <span class="app-skills-label">Tools that use it</span>
+                  ${skills.map(([skill, access]) => `<span class="app-skill" title="${escapeHtml(accessLabel(access))}">${escapeHtml(toLabel(skill))} · ${escapeHtml(accessLabel(access))}</span>`).join('')}
+                </div>` : ''}
+                ${a.credit ? `<p class="app-credit">${escapeHtml(a.credit)}</p>` : ''}
+              </details>` : ''}
           </article>`;
       }).join('')}
     </div>
@@ -5416,6 +5463,21 @@ function postPictureStep(t) {
   return postStepHtml('Picture', 'now', `<p>No picture yet. Make a photo with Gemini or a design with Canva.</p>${failed}${choices}`);
 }
 
+// How a post leaves the business, in one line: pendpost posts it after the
+// owner approves (Facebook and Instagram, when switched on), or the owner
+// posts or sends it in the app itself.
+function goesOut(t, sched) {
+  const pf = t.platform || '';
+  if (/facebook|instagram/i.test(pf) && sched && sched.linked) {
+    return { system: true, how: 'pendpost posts it at the time you pick, only after you approve it.', doIt: 'post it' };
+  }
+  if (/whatsapp/i.test(pf)) {
+    return { system: false, how: 'You send it yourself: copy it into your broadcast lists in the WhatsApp Business app (up to 256 contacts a list; only people who saved your number get it).', doIt: 'paste it into your WhatsApp broadcast lists and send it' };
+  }
+  if (/email|newsletter/i.test(pf)) return { system: false, how: 'You send it yourself from your email or newsletter tool.', doIt: 'send it from your email tool' };
+  return { system: false, how: `You post it yourself${pf ? ` on ${pf}` : ''}: copy the words and add the picture there.`, doIt: 'post it yourself' };
+}
+
 // When: the owner picks the date and time. With pendpost (Facebook,
 // Instagram) Schedule… starts at that time; otherwise it is a reminder in
 // Needs you on the day.
@@ -5434,7 +5496,7 @@ function postWhenStep(t, sched) {
   if (stage === 'ready' && t.post.words.needed) {
     return sched.linked
       ? postStepHtml('When', 'now', `${picker}<p>Pick the time, then check what goes out.</p>${postBtn('schedule', 'Schedule…', true)}${advice}`)
-      : postStepHtml('When', 'now', `${picker}<p>On the day, Needs you reminds you. Copy it, post it yourself, then tick the box.</p>${/facebook|instagram/i.test(t.platform || '') && sched.enabled ? '<p class="post-hint">Want Facebook or Instagram posts scheduled for you? Switch on pendpost in <a href="#/apps">Connected apps</a>.</p>' : ''}${advice}`);
+      : postStepHtml('When', 'now', `${picker}<p>On the day, Needs you reminds you. Copy it, ${escapeHtml(goesOut(t, sched).doIt)}, then tick the box.</p>${/facebook|instagram/i.test(t.platform || '') && sched.enabled ? '<p class="post-hint">Want Facebook or Instagram posts scheduled for you? Switch on pendpost in <a href="#/apps">Connected apps</a>.</p>' : ''}${advice}`);
   }
   if (stage === 'ready') return postStepHtml('When', 'now', `${picker}<p>Download the picture, post it yourself, then tick the box.</p>`);
   return postStepHtml('When', 'wait', `${picker}<p>Pick a day now if you like. You can post once the ${t.post.words.needed ? 'words are' : 'picture is'} ready.</p>${advice}`);
@@ -5504,10 +5566,14 @@ function postRung(t) {
   if (!picOk) return 'picture';
   return p.when.postAt ? 'approve' : 'when';
 }
-function postLadderHtml(t) {
+function postLadderHtml(t, sched) {
+  // A post the owner sends themselves never passes Approve or Scheduled:
+  // its gate is "Ready", and the owner ticks it once it is out.
+  const self = !goesOut(t, sched).system && !['waiting', 'scheduled', 'failed'].includes(t.stage);
+  const ladder = self ? LADDER.filter(([k]) => k !== 'scheduled').map(([k, l]) => (k === 'approve' ? [k, 'Ready to send'] : [k, l])) : LADDER;
   const now = postRung(t);
-  const at = LADDER.findIndex(([k]) => k === now);
-  return `<ol class="post-ladder" aria-label="Where this post is">${LADDER.map(([k, label], i) => `<li class="${i < at ? 'is-done' : i === at ? 'is-now' : ''}${k === 'approve' ? ' is-gate' : ''}"${i === at ? ' aria-current="step"' : ''}>${escapeHtml(t.stage === 'failed' && k === 'approve' ? 'Failed: see Outbox' : t.stage === 'waiting' && k === 'approve' ? 'Waiting for your OK' : label)}</li>`).join('')}</ol>`;
+  const at = ladder.findIndex(([k]) => k === now);
+  return `<ol class="post-ladder" aria-label="Where this post is">${ladder.map(([k, label], i) => `<li class="${i < at ? 'is-done' : i === at ? 'is-now' : ''}${k === 'approve' ? ' is-gate' : ''}"${i === at ? ' aria-current="step"' : ''}>${escapeHtml(t.stage === 'failed' && k === 'approve' ? 'Failed: see Outbox' : t.stage === 'waiting' && k === 'approve' ? 'Waiting for your OK' : label)}</li>`).join('')}</ol>`;
 }
 
 function postCardHtml(t, sched) {
@@ -5529,7 +5595,8 @@ function postCardHtml(t, sched) {
         </div>
         <button type="button" class="week-remove" aria-label="Remove this post" title="Remove">&times;</button>
       </div>
-      ${postLadderHtml(t)}
+      ${postLadderHtml(t, sched)}
+      <p class="post-how"><b>How it goes out:</b> ${escapeHtml(goesOut(t, sched).how)}</p>
       ${t.why ? `<p class="post-why"><b>Why this post:</b> ${escapeHtml(t.why)}</p>` : ''}
       <div class="post-steps">
         ${postWordsStep(t)}${postPictureStep(t)}${postCheckStep(t)}${postWhenStep(t, sched)}${postResultsStep(t)}
@@ -5977,7 +6044,7 @@ async function renderHomeWeek(el) {
         </div>
         ${learnHtml(data.learn, false)}
         ${postGroupsHtml(plan, sched)}
-        ${plan.review ? `<p class="week-review"><strong>At the end of the week:</strong> ${escapeHtml(plan.review)}</p>` : ''}
+        ${plan.review ? `<p class="week-review"><strong>At the end of the week:</strong> ${escapeHtml(plan.review.replace(/^\s*at the end of the week[,:]?\s*/i, ''))}</p>` : ''}
         <div class="week-foot">
           ${plan.planDraft ? `<a href="#/history?open=${encodeURIComponent(plan.planDraft)}">See the full plan</a>` : ''}
           <button type="button" class="link-btn" id="week-add-toggle">+ Add a post</button>

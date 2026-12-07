@@ -2523,17 +2523,21 @@ app.get('/canva/thumb/:id', (req, res) => {
 });
 
 app.get('/settings', (req, res) => {
-  const claudeMd = fs.readFileSync(path.join(ROOT, 'CLAUDE.md'), 'utf8');
-  const brandMd = fs.readFileSync(path.join(ROOT, 'BRAND.md'), 'utf8');
-  const activeTodosRaw = fs.readFileSync(path.join(ROOT, 'memory', 'active-todos.md'), 'utf8');
+  // The business picked in the menu: its own name, voice and memory. To-dos
+  // exist only for Pixel & Co.'s own profile (memory/active-todos.md).
+  const client = typeof req.query.client === 'string' ? req.query.client : '';
+  const paths = resolveProfilePaths(client);
+  if (!paths) return res.status(400).json({ error: 'Unknown business.' });
+  const brandMd = fs.readFileSync(paths.brandMdPath, 'utf8');
+  const todosPath = path.join(ROOT, 'memory', 'active-todos.md');
+  const activeTodosRaw = !client && fs.existsSync(todosPath) ? fs.readFileSync(todosPath, 'utf8') : '';
 
-  const businessNameMatch = claudeMd.match(/^#\s*(.+)/m);
-  const businessName = businessNameMatch ? businessNameMatch[1].split('—')[0].trim() : 'Not available';
+  const businessName = paths.label || 'Not available';
 
   const voiceSection = extractSection(brandMd, 'Voice');
   const brandVoiceSummary = voiceSection || 'Not available';
 
-  const memoryTail = getMemoryTail(path.join(ROOT, 'MEMORY.md'), 5);
+  const memoryTail = getMemoryTail(paths.memoryPath, 5);
   const memoryBlocks = memoryTail.split(/(?=^## )/m).slice(1);
   const recentMemory = memoryBlocks.map((block) => block.trim().replace(/\n/g, ' ')).filter(Boolean);
 

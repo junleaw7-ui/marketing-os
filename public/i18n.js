@@ -458,6 +458,15 @@
     ['Connected apps', 'Aplikasi bersambung', '已连接应用'],
     ['Settings', 'Tetapan', '设置'],
     ['+ Add a business', '+ Tambah perniagaan', '+ 添加生意'],
+    ['Done, I replied myself', 'Selesai, saya sudah balas', '完成，我已自己回复'],
+    ['Check it works', 'Semak ia berfungsi', '检查是否可用'],
+    ['Technical details', 'Butiran teknikal', '技术细节'],
+    ['Technical details (for the project report)', 'Butiran teknikal (untuk laporan projek)', '技术细节（项目报告用）'],
+    ['Language', 'Bahasa', '语言'],
+    ['This business', 'Perniagaan ini', '这个生意'],
+    ['How it goes out:', 'Cara ia dihantar:', '怎样发出：'],
+    ['Ready to send', 'Sedia dihantar', '可以发出'],
+    ['Choices for how the dashboard works for you.', 'Pilihan cara papan pemuka berfungsi untuk anda.', '设置这个面板怎样为你工作。'],
   ];
 
   const DICT = { ms: {}, zh: {} };

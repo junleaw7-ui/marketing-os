@@ -95,7 +95,7 @@ function learnFacts({ tasks = [], results = [], topics = [], planningWeek, other
 
   // The "Why" is asked for every plan: with no facts yet, the reason can be
   // the owner's note or a festive date.
-  const why = 'After each item\'s skill name add " — Why: " and the reason for it (a fact below, the owner\'s note or a date ahead), in plain words, with no numbers (for example "Why: customers keep asking about delivery").';
+  const why = 'After each item\'s skill name add " — Why: " and the reason for it (a fact below, the owner\'s note or a date ahead), in plain words a shop owner would use, with no numbers and no system words such as memory, runs, skill or brief (for example "Why: customers keep asking about delivery").';
   const block = facts.length ? [
     `Facts from this business's own records for the last ${WEEKS} weeks, counted by the server. Use them as given: do not change, round, add to or invent any number.`,
     ...facts.map((f) => `- ${f.text}`),

@@ -668,6 +668,8 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 .post-ladder li.is-now { background: var(--accent); color: var(--text-on-accent); }
 .post-ladder li.is-gate:not(.is-now):not(.is-done) { box-shadow: inset 0 0 0 1px var(--accent); color: var(--accent); background: transparent; }
 .post-why { margin: 0 14px 10px; font-size: 0.8rem; color: var(--text-secondary); }
+.post-how { margin: 0 14px 6px; font-size: 0.8rem; color: var(--text-secondary); }
+.post-how b { color: var(--text-primary); font-weight: 600; }
 .post-why b { color: var(--text-primary); font-weight: 600; }
 .post-step-wide { grid-column: 1 / -1; border-right: 0 !important; border-bottom: 1px solid var(--border); }
 .pw-label { font-size: 0.78rem; font-weight: 600; color: var(--text-secondary); }
