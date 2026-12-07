@@ -254,12 +254,16 @@ function createPlans({ root, clientsDir }) {
       const views = num(results.views, 'Views');
       const likes = num(results.likes, 'Likes');
       const comments = num(results.comments, 'Comments');
-      const bad = [views, likes, comments].find((x) => x.error);
+      // Replies and orders: how a WhatsApp broadcast or email is measured,
+      // and any post that brought messages or sales.
+      const replies = num(results.replies, 'Replies');
+      const orders = num(results.orders, 'Orders');
+      const bad = [views, likes, comments, replies, orders].find((x) => x.error);
       if (bad) return { error: bad.error };
-      if (views.value === null && likes.value === null && comments.value === null) return { error: 'Type at least one number.' };
+      if ([views, likes, comments, replies, orders].every((x) => x.value === null)) return { error: 'Type at least one number.' };
       const link = String(results.link || '').trim().slice(0, 300);
       if (link && !/^https:\/\/[^\s]+$/i.test(link)) return { error: 'The link must start with https://' };
-      clean = { views: views.value, likes: likes.value, comments: comments.value, link, at: new Date().toISOString() };
+      clean = { views: views.value, likes: likes.value, comments: comments.value, replies: replies.value, orders: orders.value, link, at: new Date().toISOString() };
     }
     const all = readAll(business);
     for (const plan of Object.values(all)) {

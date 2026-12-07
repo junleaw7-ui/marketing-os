@@ -586,6 +586,20 @@ document.addEventListener('DOMContentLoaded', () => {
   router();
   renderBusinessSelect();
   refreshApprovalsCount();
+  // New emails come in by themselves: Gmail is checked every 15 minutes
+  // while the dashboard is open, for the business picked (only if Gmail is
+  // switched on for it; the server asks Gmail at most once a minute).
+  setInterval(async () => {
+    if (!state.businessChosen || document.hidden) return;
+    try {
+      const out = await postDashboard('/inbox/check-gmail', { clientName: state.activeClient });
+      if (out.added) {
+        showToast(`${out.added} new email${out.added === 1 ? '' : 's'} in Messages.`, 'success');
+        refreshApprovalsCount();
+        if (currentRoute() === '/inbox') router();
+      }
+    } catch (err) { /* Gmail off for this business, or not reachable: try next time */ }
+  }, 15 * 60 * 1000);
   document.getElementById('business-select').addEventListener('change', (e) => {
     if (e.target.value === '__add__') {
       e.target.value = state.activeClient;
@@ -3054,7 +3068,7 @@ async function renderInbox(view, opts = {}) {
     </div>
     <div class="inbox-sources">
       ${gmail
-        ? '<button type="button" class="secondary-btn" id="ib-gmail">Check Gmail</button><span class="inbox-meta" id="ib-gmail-note">Emails from the last 7 days. Nothing in Gmail is marked read.</span>'
+        ? '<button type="button" class="secondary-btn" id="ib-gmail">Check Gmail now</button><span class="inbox-meta" id="ib-gmail-note">New emails also come in by themselves every 15 minutes while this dashboard is open. Nothing in Gmail is marked read.</span>'
         : `<span class="inbox-meta">${gmailReady ? 'Gmail is set up: switch it on for this business in <a href="#/apps">Connected apps</a> to see emails here.' : 'Emails can come in here once Gmail is set up in <a href="#/apps">Connected apps</a>.'}</span>`}
     </div>
     <details class="inbox-add" ${messages.length ? '' : 'open'}>
@@ -4987,6 +5001,8 @@ async function loadPostCampaigns(el, fresh) {
       <td class="num"><b>${n(c.avgViews)}</b></td>
       <td class="num">${n(c.likes)}</td>
       <td class="num">${n(c.comments)}</td>
+      <td class="num">${n(c.replies)}</td>
+      <td class="num">${n(c.orders)}</td>
     </tr>`).join('');
   const when = data.meta && data.meta.lastFetch ? new Date(data.meta.lastFetch).toLocaleString('en-MY', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '';
   const metaLine = data.meta && data.meta.live
@@ -5005,7 +5021,7 @@ async function loadPostCampaigns(el, fresh) {
     ${data.posts.length ? `${lead}
     <div class="table-scroll res-table" tabindex="0" role="region" aria-label="Post campaigns">
       <table>
-        <thead><tr><th>Campaign</th><th class="num">Posts out</th><th class="num">With numbers</th><th class="num">Views</th><th class="num">Views per post</th><th class="num">Likes</th><th class="num">Comments</th></tr></thead>
+        <thead><tr><th>Campaign</th><th class="num">Posts out</th><th class="num">With numbers</th><th class="num">Views</th><th class="num">Views per post</th><th class="num">Likes</th><th class="num">Comments</th><th class="num">Replies</th><th class="num">Orders or enquiries</th></tr></thead>
         <tbody>${rows}</tbody>
       </table>
     </div>` : `<p class="ic-note">${data.range ? 'No posts went out in this range. Pick a longer range, or tick a post as posted on the Posts page.' : 'No posts are out yet. Once you tick a post as posted, or pendpost publishes it, it shows here.'}</p>`}
@@ -5029,9 +5045,7 @@ async function loadPostCampaigns(el, fresh) {
           </div>
           <div class="post-results-form" hidden>
             <div class="post-results-fields">
-              <label>Views<input type="number" min="0" step="1" class="pr-views" value="${v('views')}"></label>
-              <label>Likes<input type="number" min="0" step="1" class="pr-likes" value="${v('likes')}"></label>
-              <label>Comments<input type="number" min="0" step="1" class="pr-comments" value="${v('comments')}"></label>
+              ${resultFieldsHtml(x.platform, v)}
             </div>
             <label class="pr-link-label">Link to the post (optional)<input type="url" class="pr-link" placeholder="https://" value="${escapeHtml(own.link || '')}"></label>
             <div class="studio-row"><button type="button" class="run-btn" data-pr-save>Save</button>${r ? '<button type="button" class="link-btn" data-pr-clear>Take the numbers off</button>' : ''}</div>
@@ -5051,10 +5065,7 @@ async function loadPostCampaigns(el, fresh) {
     };
     const open = li.querySelector('[data-pr-open]');
     if (open) open.addEventListener('click', () => { form.hidden = !form.hidden; if (!form.hidden) form.querySelector('input').focus(); });
-    li.querySelector('[data-pr-save]').addEventListener('click', () => save({
-      views: li.querySelector('.pr-views').value.trim(), likes: li.querySelector('.pr-likes').value.trim(),
-      comments: li.querySelector('.pr-comments').value.trim(), link: li.querySelector('.pr-link').value.trim(),
-    }));
+    li.querySelector('[data-pr-save]').addEventListener('click', () => save(readResultFields(li)));
     const clear = li.querySelector('[data-pr-clear]');
     if (clear) clear.addEventListener('click', () => save(null));
   });
@@ -5712,11 +5723,26 @@ function postCheckStep(t) {
 // pendpost published, or typed in by the owner. Adds up by campaign on the
 // Insights page.
 const fmtCount = (n) => Number(n).toLocaleString('en-MY');
+// The numbers an owner types for a post. A WhatsApp broadcast or email has
+// no views or likes: how many it went to, replies and orders instead.
+function resultFieldsHtml(platform, v) {
+  const f = (cls, key, label) => `<label>${label}<input type="number" min="0" step="1" class="${cls}" value="${v(key)}"></label>`;
+  if (/whatsapp|email|newsletter/i.test(platform || '')) {
+    return `${f('pr-views', 'views', 'Sent to (people)')}${f('pr-replies', 'replies', 'Replies')}${f('pr-orders', 'orders', 'Orders or enquiries')}<input type="hidden" class="pr-likes" value=""><input type="hidden" class="pr-comments" value="">`;
+  }
+  return `${f('pr-views', 'views', 'Views')}${f('pr-likes', 'likes', 'Likes')}${f('pr-comments', 'comments', 'Comments')}${f('pr-orders', 'orders', 'Orders or enquiries (optional)')}<input type="hidden" class="pr-replies" value="${v('replies')}">`;
+}
+function readResultFields(root) {
+  const val = (c) => { const el = root.querySelector(c); return el ? el.value.trim() : ''; };
+  return { views: val('.pr-views'), likes: val('.pr-likes'), comments: val('.pr-comments'), replies: val('.pr-replies'), orders: val('.pr-orders'), link: val('.pr-link') };
+}
 function resultsLine(r) {
   const parts = [];
   if (r.views !== null && r.views !== undefined) parts.push(`${fmtCount(r.views)} views`);
   if (r.likes !== null && r.likes !== undefined) parts.push(`${fmtCount(r.likes)} likes`);
   if (r.comments !== null && r.comments !== undefined) parts.push(`${fmtCount(r.comments)} comments`);
+  if (r.replies !== null && r.replies !== undefined) parts.push(`${fmtCount(r.replies)} replies`);
+  if (r.orders !== null && r.orders !== undefined) parts.push(`${fmtCount(r.orders)} orders or enquiries`);
   return parts.join(' · ');
 }
 function postResultsStep(t) {
@@ -5728,9 +5754,7 @@ function postResultsStep(t) {
   const form = `
     <div class="post-results-form" hidden>
       <div class="post-results-fields">
-        <label>Views<input type="number" min="0" step="1" class="pr-views" value="${v('views')}"></label>
-        <label>Likes<input type="number" min="0" step="1" class="pr-likes" value="${v('likes')}"></label>
-        <label>Comments<input type="number" min="0" step="1" class="pr-comments" value="${v('comments')}"></label>
+        ${resultFieldsHtml(t.platform, v)}
       </div>
       <label class="pr-link-label">Link to the post (optional)<input type="url" class="pr-link" placeholder="https://" value="${escapeHtml(own.link || '')}"></label>
       <div class="studio-row">${postBtn('results-save', 'Save', true)}${r && r.source === 'owner' ? '<button type="button" class="link-btn" data-act="results-clear">Take the numbers off</button>' : ''}</div>
@@ -6065,8 +6089,7 @@ function wirePostCards(el, plan, client, rerender) {
         if (!box.hidden) box.querySelector('input').focus();
       },
       'results-save': async () => {
-        const val = (c) => card.querySelector(c).value.trim();
-        await postDashboard(`/plan/tasks/${encodeURIComponent(t.id)}/results`, { clientName: client, results: { views: val('.pr-views'), likes: val('.pr-likes'), comments: val('.pr-comments'), link: val('.pr-link') } });
+        await postDashboard(`/plan/tasks/${encodeURIComponent(t.id)}/results`, { clientName: client, results: readResultFields(card) });
         showToast('Saved. It counts towards this post’s campaign on the Insights page.', 'success');
         rerender();
       },

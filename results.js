@@ -48,7 +48,7 @@ function postResults({ tasks = [], actions = [], insights = [] }) {
     const owner = t.results || null;
     const r = meta
       ? { source: 'meta', views: meta.views, likes: meta.likes, comments: meta.comments, at: meta.at, link: '' }
-      : owner ? { source: 'owner', views: owner.views, likes: owner.likes, comments: owner.comments, at: owner.at, link: owner.link || '' } : null;
+      : owner ? { source: 'owner', views: owner.views, likes: owner.likes, comments: owner.comments, replies: owner.replies ?? null, orders: owner.orders ?? null, at: owner.at, link: owner.link || '' } : null;
     return { id: t.id, topic: t.topic, platform: t.platform, campaign: t.campaign || '', week: t.week || '', postAt: t.postAt || '', posted, scheduledByPendpost: sent.length > 0, results: r };
   });
 }
@@ -66,7 +66,8 @@ function campaignResults(input) {
   const campaigns = [...groups.entries()].map(([name, list]) => {
     const measured = list.filter((p) => p.results);
     const withViews = measured.filter((p) => p.results.views !== null);
-    const sum = (k) => measured.reduce((s, p) => (p.results[k] === null ? s : s + p.results[k]), 0);
+    const sum = (k) => measured.reduce((s, p) => (p.results[k] === null || p.results[k] === undefined ? s : s + p.results[k]), 0);
+    const total = (k) => (measured.some((p) => p.results[k] !== null && p.results[k] !== undefined) ? sum(k) : null);
     const views = withViews.length ? sum('views') : null;
     return {
       name,
@@ -75,6 +76,8 @@ function campaignResults(input) {
       views,
       likes: measured.some((p) => p.results.likes !== null) ? sum('likes') : null,
       comments: measured.some((p) => p.results.comments !== null) ? sum('comments') : null,
+      replies: total('replies'),
+      orders: total('orders'),
       avgViews: withViews.length ? Math.round(views / withViews.length) : null,
       fromMeta: measured.filter((p) => p.results.source === 'meta').length,
     };
