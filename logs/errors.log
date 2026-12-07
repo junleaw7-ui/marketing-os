@@ -1945,3 +1945,6 @@ Command failed: claude -p --model claude-sonnet-4-6
 
 stdout: 
 stderr: 
+[2026-12-07T15:53:30.281Z] [library-website] Command failed: claude -p --model claude-sonnet-4-6
+
+[2026-12-07T15:53:30.283Z] [media /library/import/website/read] The assistant could not answer just now. Please try again.

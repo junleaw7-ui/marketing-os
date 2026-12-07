@@ -138,3 +138,6 @@
 2026-12-05T10:03:08.995Z content-strategy-and-bets idex-professional mode=retrieval total=7 chosen=0,1,2,3,4,5,6
 2026-12-05T10:44:41.879Z content-strategy-and-bets tsh-resources-berhad mode=retrieval total=56 chosen=1*,4*,5*,8*,9*,10*,11*,14*,22*,34*,51,52,53,54,55
 2026-12-05T10:44:44.097Z newsletter-and-broadcast idex-professional mode=retrieval total=8 chosen=0,1,2,3,4,5,6,7
+2026-12-07T15:06:31.566Z reply-and-route idex-professional mode=retrieval total=12 chosen=0,1,2,3,4,5,6,7,8,9,10,11
+2026-12-07T15:15:34.541Z reply-and-route tsh-resources-berhad mode=retrieval total=57 chosen=6*,27*,32*,36*,40*,42*,43*,46*,49*,51*,52,53,54,55,56
+2026-12-07T15:16:09.093Z reply-and-route tsh-resources-berhad mode=retrieval total=58 chosen=27*,32*,38*,40*,42*,43*,46*,50*,51*,52*,53,54,55,56,57

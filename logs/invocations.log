@@ -275,3 +275,13 @@
 2026-12-05T10:04:40.372Z content-strategy-and-bets SUCCESS
 2026-12-05T10:45:00.325Z newsletter-and-broadcast SUCCESS
 2026-12-05T10:47:05.637Z content-strategy-and-bets SUCCESS
+2026-12-07T14:57:45.516Z library-add idex-professional contacts SUCCESS
+2026-12-07T15:07:05.259Z reply-and-route SUCCESS
+2026-12-07T15:15:48.219Z reply-and-route SUCCESS
+2026-12-07T15:16:31.750Z reply-and-route SUCCESS
+2026-12-07T15:50:56.732Z library-import-products idex-professional added=3 updated=0 unchanged=0 full=0
+2026-12-07T15:53:30.280Z library-website tsh-resources-berhad FAIL
+2026-12-07T15:55:38.648Z library-website tsh-resources-berhad
+2026-12-07T15:55:38.650Z library-website-read tsh-resources-berhad pages=5 facts=10 products=5 contacts=5 dropped=0
+2026-12-07T16:01:21.453Z customers-import idex-professional added=4 updated=0 unchanged=0 skipped=1
+2026-12-07T16:01:25.917Z customers-vcf idex-professional list=1 size=2
