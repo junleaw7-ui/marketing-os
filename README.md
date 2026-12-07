@@ -1,4 +1,4 @@
-# Pixel & Co. — Marketing Agent OS
+# Marketing OS (Pixel & Co. agent)
 
 A Marketing AI Agent System prototype built for a Final Year Project on
 structured AI agents as accessible marketing infrastructure for Malaysian
@@ -37,7 +37,24 @@ Using it: `USER_GUIDE.md` (day-to-day) and `docs/OWNER_WALKTHROUGH.md`
   answers, checked once by the owner. Every skill run for the business
   reads them; anything missing is written as `[NEED: ...]`, shown under the
   draft as a box to fill in, with **Save to library**. The Outbox check
-  warns about a price the library doesn't hold.
+  warns about a price the library doesn't hold. It can also be filled from
+  a price list (Excel/CSV: the owner picks the heading row and columns,
+  each row is checked as new, update or error before import, cells copied
+  as typed) or the business's website (`library-import.js`: public
+  addresses only, private and local addresses refused; up to 5 pages read;
+  every suggestion must quote the page or it is dropped; the owner ticks
+  what to keep). **Missing answers, most asked first** (`library-gaps.js`)
+  lists the `[NEED: ...]` gaps drafts keep leaving. `npm run
+  measure:library` reports how the library grows and how often drafts
+  still leave gaps.
+- **Messages → Customers** (`customers.js`, after listmonk's import): the
+  business's customer list with consent (agreed / not asked / said no),
+  groups, and a do-not-send list a STOP reply (also berhenti, 停止) joins
+  by itself; a later import never undoes it. Import from Excel/CSV with
+  Malaysian numbers normalised to 60…. Personal data, kept on this
+  computer and git-ignored. Nothing is sent to it: a WhatsApp post's **Who
+  gets it** splits the people who agreed into broadcast lists of 256,
+  each downloaded as a vCard file for the WhatsApp Business app.
 - **My business → Brand profile**: the owner reads their `BRAND.md` as a card and changes the wording directly (Change the wording), or pastes a
   post they liked/disliked (or a note like "less formal") and the
   `brand-voice-and-taste` skill suggests an updated profile to review.
@@ -79,8 +96,9 @@ Using it: `USER_GUIDE.md` (day-to-day) and `docs/OWNER_WALKTHROUGH.md`
   WebSearch, read only, no key) for Competitor Analysis and Trend
   Monitoring, and a **Web page reader** (the official mcp-server-fetch,
   pinned, public pages only) for Competitor Analysis and Landing Page
-  Copy. Postiz, Brevo email and WhatsApp Business are listed as
-  coming next. Each skill's box in the dashboard says which apps it uses,
+  Copy, **Gmail** (read the inbox, send approved replies), **WhatsApp
+  messages** (Cloud API webhook in, approved replies out) and **pendpost**
+  (owner-only scheduling of Facebook and Instagram posts). Each skill's box in the dashboard says which apps it uses,
   could use, or that it needs none. Run `npm run validate` after changing `connectors.json`:
   it starts each local app server and fails if any tool it offers isn't
   classified as read, draft, or blocked, if a draft gateway offers anything
@@ -108,7 +126,8 @@ Using it: `USER_GUIDE.md` (day-to-day) and `docs/OWNER_WALKTHROUGH.md`
   Business (a bottom tab bar on a phone), with a visible "Working on"
   business chip and a search over this week's posts, pages and tools. Two
   words mean yes: **Use this** (a step inside a post) and **Approve**
-  (anything that goes out). A language switch changes the dashboard's own words between
+  (anything that goes out). A language picker (Welcome screen and
+  Business → Settings) changes the dashboard's own words between
   English, Bahasa Melayu and 中文 (`public/i18n.js`, a fixed phrase list;
   drafts, profiles and briefs are never translated):
   - **Welcome**: shown until a business is picked in that browser. Set up
@@ -123,8 +142,11 @@ Using it: `USER_GUIDE.md` (day-to-day) and `docs/OWNER_WALKTHROUGH.md`
     questions that build the brief, which is saved on the post; the owner
     lands on Posts, where the card writes the words.
   - **Posts**: this week's posts as cards grouped by campaign
-    (`plans.js`). Each card shows one status ladder (Words → Picture →
-    When → Approve → Scheduled → Out → Results) and has its steps inline:
+    (`plans.js`). Each card says **How it goes out** and shows one status
+    ladder: Words → Picture → When → Approve → Scheduled → Out → Results
+    for a pendpost post, or … → When → Ready to send → Out → Results for
+    one the owner sends. Results hold views, likes, comments, replies
+    and orders (`results.js`). Its steps are inline:
     the words are written, edited, gap-filled (`[NEED: ...]` → library),
     rewritten and accepted with **Use this** on the card; **Make the
     picture** opens Photos & videos as a sheet over the card. Tool names
@@ -168,8 +190,9 @@ Using it: `USER_GUIDE.md` (day-to-day) and `docs/OWNER_WALKTHROUGH.md`
   - **Inbox** (`inbox.js`, Messages tab, next to Outbox): messages pasted in by the
     owner, or read from Gmail (`connectors/gmail/read.js`: IMAP with an
     App Password, mailbox opened read-only and fetched with BODY.PEEK, so
-    nothing is marked read; newsletters and automatic mail skipped; at
-    most once a minute), or received from WhatsApp: Meta calls
+    nothing is marked read; newsletters and automatic mail skipped;
+    checked every 15 minutes while the dashboard is open, at most once a
+    minute), or received from WhatsApp: Meta calls
     `/webhooks/whatsapp` through the owner's tunnel (verify phrase on GET;
     every POST must carry Meta's `X-Hub-Signature-256`, checked with the
     app secret, or it is refused; status updates skipped; the same message
@@ -184,7 +207,9 @@ Using it: `USER_GUIDE.md` (day-to-day) and `docs/OWNER_WALKTHROUGH.md`
     A WhatsApp reply goes through the Cloud API
     (`connectors/whatsapp/execute.js`) only within 24 hours of the
     customer's last message, as WhatsApp requires; after that the owner
-    copies it into WhatsApp.
+    copies it into WhatsApp. A pasted message is closed with **Done, I
+    replied myself**; a missing answer can be saved to the library from
+    the card.
   - **Outbox**: sends waiting for the owner's OK (above), and scheduled
     posts. **Schedule…** on a Ready draft lets the owner pick the text,
     Facebook/Instagram, time and photo; the server (no model) creates the
@@ -231,14 +256,19 @@ Each skill declares a maturity tier:
 | Tier | Meaning | Count |
 |---|---|---|
 | Human-led | A person drives it; the skill only drafts supporting text | 4 |
-| Human-assisted | AI drafts, a human approves before it's used | 5 |
+| Human-assisted | AI drafts, a human approves before it's used | 6 |
 | Fully autonomous | AI produces a ready draft unattended (still reviewed before publishing) | 14 |
 
 ## Limitations
 
-- **English-first.** The prototype is designed for English-language
-  output with Malaysian contextual awareness; full Bahasa Malaysia
-  support is out of scope for this version.
+- **Languages.** The dashboard's own words are in English, Bahasa Melayu
+  and 中文 from a fixed phrase list; drafts follow the language each
+  brand profile asks for (English, BM, Chinese or mixed). Output quality
+  was checked mainly in English.
+- **WhatsApp broadcasts are sent by the owner.** The dashboard prepares
+  the words and the broadcast lists; sending happens in the WhatsApp
+  Business app. Receiving WhatsApp messages live needs the server to be
+  reachable from the internet (a tunnel or hosting).
 - **Simulated case study.** Pixel & Co. is a simulated SME case study, not
   a real business — see the FYP proposal for the research context and
   evaluation methodology.

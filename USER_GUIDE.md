@@ -15,10 +15,11 @@ The menu has five tabs, in the order of your week (on a phone they sit at
 the bottom of the screen):
 
 - **Home**: what needs you, and start a new post
-- **Posts**: this week's posts, each going Words → Picture → When → Approve
-- **Messages**: the **Inbox** (what customers wrote, with replies drafted)
-  and the **Outbox** (anything waiting for your OK before it's sent). The
-  red number counts both.
+- **Posts**: this week's posts, each going Words → Picture → When → Ready
+- **Messages**: the **Inbox** (what customers wrote, with replies drafted),
+  the **Outbox** (anything waiting for your OK before the system sends it)
+  and **Customers** (who may get your WhatsApp broadcasts). The red number
+  counts what is waiting.
 - **Insights**: what your numbers, customers and ads are telling you
 - **Business**: your brand profile, business library, connected apps,
   settings, and **More** (all 24 tools, Photos & videos, all drafts, How
@@ -28,9 +29,9 @@ the bottom of the screen):
 another one there to switch. **Search** finds this week's posts, pages and
 tools by name.
 
-**Language:** the menu next to the business switches the dashboard's
-buttons and help text between English, Bahasa Melayu and 中文. Your drafts
-stay in the language your brand profile asks for.
+**Language:** pick English, Bahasa Melayu or 中文 for the dashboard's
+buttons and help text on the Welcome screen, or later in **Business →
+Settings**. Your drafts stay in the language your brand profile asks for.
 
 Two words mean yes. **Use this** accepts a step inside a post (your edits
 are remembered for next time). **Approve** is the only thing that lets
@@ -39,14 +40,16 @@ anything leave the business.
 ## The first time you open it
 
 You see the **Welcome** screen. Click **Set up my business** to add your
-own, or open a business that is already set up (Sunrise Cafe, Bloom
-Retail or Pixel & Co.) to carry on where it left off.
+own, or open a business that is already set up to carry on where it left
+off.
 
 ## Setting up your business
 
 Answer the questions about what you sell, who your customers are, where
 you post, and how you want to sound. Only the starred ones are required,
 but pasting a post you liked (and saying why) makes a big difference.
+**Where customers order or ask** and **Your website** are optional; both
+go straight into your business library.
 Click **Draft my brand profile**. Your profile comes back as a card you
 can read. If something is wrong, click **Change the wording** and type
 straight into it. When it sounds right, click **Sounds like me: create my
@@ -81,9 +84,12 @@ written on its card.
 
 ## Posts
 
-Every post is one card. A row at the top of the card shows where it is:
-**Words → Picture → When → Approve → Scheduled → Out → Results**. The
-Approve step is the only place anything can go out.
+Every post is one card. A row at the top of the card shows where it is,
+and **How it goes out** says who sends it. A post pendpost schedules for
+you (Facebook and Instagram) goes **Words → Picture → When → Approve →
+Scheduled → Out → Results**; Approve is the only place it can go out. A
+post you send yourself (WhatsApp, TikTok, LinkedIn and the rest) goes
+**Words → Picture → When → Ready to send → Out → Results**.
 
 1. **Words**: written right on the card in your voice. Change anything in
    the box. If something was left blank instead of guessed (a price, your
@@ -101,7 +107,16 @@ Approve step is the only place anything can go out.
    schedule** sends it at that time. Otherwise Needs you reminds you on
    the day: copy it, post it yourself, then tick the box.
 5. **Results**: once it's out, the views, likes and comments (from Meta,
-   or typed by you). A post with no numbers shows "no numbers yet".
+   or typed by you), plus **Replies** and **Orders or enquiries**. A
+   WhatsApp broadcast or email counts **Sent to**, replies and orders. A
+   post with no numbers shows "no numbers yet".
+
+**WhatsApp broadcast**: on a WhatsApp post, open **Who gets it: your
+broadcast lists**, pick **Send to** (everyone who agreed, or one group)
+and **Download as phone contacts** for each list of up to 256 people. On
+your phone, save the contacts, then in WhatsApp Business tap ⋮ → **New
+broadcast**, pick that list's people and paste the words. Click **I sent
+it to all ...** when done.
 
 **Plan my week** (at the top of Posts) makes a short list of posts for
 the time you have. First it shows **What your last 4 weeks show**:
@@ -365,6 +380,35 @@ mock mode. Instagram photos need a public media host set once in
 pendpost's own Settings. Use pendpost's own page only to connect your
 accounts. Approve posts here, so the brand check and the log always apply.
 
+## The Inbox
+
+Customer messages land here: emails from Gmail by themselves (every 15
+minutes while the dashboard is open, or click **Check Gmail now**),
+WhatsApp messages once that app is set up, or anything you paste with **+
+Add a message** (from Facebook, LinkedIn, a phone call). Each one gets a
+drafted reply from your business library, with what kind of message it is
+and how urgent. If your library had no answer, a box says **Your library
+has no answer for: ...**: type it once and click **Save to library**, then
+**Draft again**.
+
+**How it goes out** under each reply tells you what happens next. An email
+or a recent WhatsApp: **Send reply…** puts it in the Outbox for your OK. A
+pasted message: **Copy reply**, send it yourself, then click **Done, I
+replied myself**. Done messages move to **Done** at the bottom; **Open
+again** brings one back.
+
+## Customers
+
+**Messages → Customers** is your customer list: who agreed to get
+updates, their groups (e.g. "salon", "vip"), and a do-not-send list.
+**Import a customer list (Excel or CSV)**, match the columns, click
+**Check the list**, then **Import**; or **+ Add one customer**. Only tick
+**Everyone in this file agreed to get updates from us** if they really
+did. Only people who agreed get a broadcast. Anyone who replies **STOP**
+(or berhenti, 停止) goes on the do-not-send list by themselves, and a later
+import never takes them off it. The list stays on this computer; nothing
+is sent to it from the dashboard.
+
 ## The Outbox
 
 Some skills can prepare a WhatsApp message through a connected app.
@@ -390,8 +434,15 @@ count as Ready, not Sent.
   read the suggestion, and click **Use this version** if you like it.
   Nothing changes until you click **Save profile**, and your previous
   version is kept as a backup.
+- **Business library**: facts you can say, products and prices, how to
+  reach you, and standard answers. Every draft uses them exactly as typed.
+  Instead of typing, **Import a price list (Excel or CSV)** or **Fill it
+  from your website** (each suggestion shows the words on your site it
+  came from; tick what to keep). **Missing answers, most asked first**
+  lists what drafts had to leave blank: answer it once and it is used
+  from then on.
 - **Connected apps**: see which apps skills can use, and tick **Use for
-  [your business]** to switch one on. Once it's on, skills like
+  [your business]** to switch one on, then **Check it works**. Once it's on, skills like
   Performance Mining read your numbers themselves, and each draft shows
   a "Data used" line. Apps can only read or save drafts inside the app.
   Sending always goes through the Outbox. **Business records** reads
@@ -399,7 +450,8 @@ count as Ready, not Sent.
   Page and Ads tokens stop working. It turns orange 14 days before the
   end date and red once a token no longer works, so you can make a new
   one in time.
-- **Settings**: system details.
+- **Settings**: the dashboard's language, this business's details, and
+  technical details folded away.
 
 ---
 

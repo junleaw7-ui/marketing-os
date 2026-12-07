@@ -10,7 +10,6 @@
     "test:ads": "node scripts/ads-test.js",
     "test:tokens": "node scripts/token-expiry-test.js",
     "test:media": "node scripts/media-test.js",
-    "higgsfield:example": "node scripts/higgsfield-seedance.js",
     "test:plans": "node scripts/plans-test.js",
     "test:learn": "node scripts/learn-test.js",
     "test:edits": "node scripts/edits-test.js",

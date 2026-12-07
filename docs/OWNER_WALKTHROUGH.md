@@ -21,12 +21,15 @@ confirm it.**
    - **Working on**: which business you are working on. Everything you
      see and make belongs to that business only. On a phone it has its own
      row under the logo.
-   - **Language**: English, Bahasa Melayu or 中文 for the buttons and help
-     text. Drafts follow your brand profile's language.
    - **Home · Posts · Messages · Insights · Business**: the five tabs (at
-     the bottom of the screen on a phone). Messages holds the Inbox and the
-     Outbox; All tools, Photos & videos, All drafts and How it works are
+     the bottom of the screen on a phone). Messages holds the Inbox
+     (messages in), the Outbox (what the system sends after your OK) and
+     Customers (who may get your broadcasts); All tools, Photos & videos, All drafts and How it works are
      under **Business → More**; Ad results are under **Insights**.
+
+**Language**: English, Bahasa Melayu or 中文 for the buttons and help text.
+Pick it on the **Welcome** screen, or later in **Business → Settings**.
+Drafts follow your brand profile's language.
 
 Two words mean yes: **Use this** accepts a step inside a post, and
 **Approve** is the only thing that lets anything go out.
@@ -44,7 +47,8 @@ Two words mean yes: **Use this** accepts a step inside a post, and
      **Business name**, **Town / area**, **Industry**, **What do you sell?**
    - **2. Customers & channels**: **Who are your customers?**, tick the
      **Platforms you use** (a company sees LinkedIn, email newsletter and
-     company website first).
+     company website first). Optional: **Where customers order or ask** and
+     **Your website**; both go straight into your business library.
    - **3. Voice & language**: **Three words for your vibe**, **Language**,
      **Words or phrases to avoid**.
    - **4. Examples & no-go** (optional, but helps most): a post you liked and
@@ -78,6 +82,27 @@ When a draft can't find a detail, it leaves a gap such as
 shows a box for each gap: type the answer, click **Fill in**, and keep
 **Save to library** ticked so the next draft already knows it.
 
+Fill it without typing (top of the Business library, under **How full is
+your library?**):
+
+- **Import a price list (Excel or CSV)**: pick the file, check **Which row
+  has the headings?**, match **Product name**, **Price**, **Who or what it
+  is for** and **Link** to your columns, click **Check the rows** (each row
+  shows **New**, **Updates the one in your library** or what is wrong with
+  it), then **Import**. Cells are copied as they are; a plain number such
+  as 59 becomes RM59. Prices changed? Import the new sheet and keep
+  **Update products already in the library** ticked.
+- **Fill it from your website**: type your address and click **Read it**
+  (about a minute). It reads your home page and up to 4 pages like About,
+  Products and Contact, and suggests facts, products and contacts, each
+  with **From the page**: the words on your site it came from. A suggestion
+  whose words are not on your site is left out. Untick anything wrong, then
+  **Add the ticked ones to the library**. **Read your website again** when
+  the site changes.
+- **Missing answers, most asked first**: what drafts and replies had to
+  leave as `[NEED: ...]`, with how many times. Type the answer and
+  **Save**, or **Not needed** to hide it.
+
 ---
 
 ## 2. Switch on the apps you want (once per business)
@@ -94,7 +119,8 @@ tick box. An app only works for the business it is ticked for.
 | **Web search / Web page** | Lets competitor and trend tools check the web | You want the assistant to look things up |
 | **Business records** | Tables kept on this computer: post results, customer questions, the content calendar | You keep your records in the dashboard instead of a sheet |
 
-Click **Test connection** on a card to check it works. The Meta card shows
+Click **Check it works** on a card. Which tools use an app is under
+**Technical details**. The Meta card shows
 when your tokens end (orange 14 days before, red once ended).
 
 ---
@@ -175,6 +201,12 @@ Scheduled for you (Facebook and Instagram, pendpost switched on):
 > then, untick Instagram and schedule to Facebook, or post to Instagram
 > yourself.
 
+**How it goes out** on every card says who sends it: pendpost after you
+approve (Facebook and Instagram, when switched on), or you yourself, in the
+app (WhatsApp, TikTok, LinkedIn and the rest). A post you send yourself
+goes **Words → Picture → When → Ready to send → Out → Results**, with no
+Scheduled step.
+
 Posting it yourself: **Copy** the text, post it in the app, then tick the
 round box on the post card. **Suggest a good time** gives advice from your
 own posting history.
@@ -222,13 +254,18 @@ prices, a supplier, an investor or a reporter.
    question, order, complaint, supplier or partner, investor, media), how
    urgent it is, **Who handles it**, and a **Reply** drawn from your
    business library. Anything the reply needs that the library doesn't
-   hold shows as `[NEED: ...]`; fill it in, and add the answer to your
-   business library so the next reply knows it.
-4. **Copy reply** and send it yourself, then **Mark done**.
+   hold shows as `[NEED: ...]`. A box says **Your library has no answer
+   for: ...**: type it once, click **Save to library**, then **Draft
+   again** to use it.
+4. **How it goes out** under the reply says what to do. A pasted message:
+   **Copy reply**, send it yourself where it came from, then click **Done,
+   I replied myself**. It moves to **Done** at the bottom; **Open again**
+   brings it back.
 
 **Emails come in by themselves** once Gmail is switched on for the business
-(**Business → Connected apps → Gmail → Use for [your business]**). The
-Inbox checks Gmail when you open it, or click **Check Gmail**. It shows
+(**Business → Connected apps → Gmail → Use for [your business]**): every 15
+minutes while the dashboard is open, when you open the Inbox, or when you
+click **Check Gmail now**. It shows
 emails people wrote in the last 7 days (not newsletters or automatic
 mail) and never marks anything as read. For an email, **Send reply…**
 puts the reply in the **Outbox**; it is sent from your Gmail, in the same
@@ -274,10 +311,37 @@ The video card writes a **script**. Then:
 
 ### A WhatsApp broadcast or email newsletter
 
-Home → **Share some news** or **Promote an offer**, pick **WhatsApp**,
-attach your menu if it helps, **Write my draft**. Copy it into WhatsApp
-Business, or, where a sending app is connected, the tool puts it in
-**Outbox → Waiting for your OK** for you to approve.
+1. Home → **Share some news** or **Promote an offer**, pick **WhatsApp**,
+   then **Write my draft**.
+2. On the post card, open **Who gets it: your broadcast lists** (see the
+   customer list below) and download each list.
+3. Copy the words into each broadcast list in the WhatsApp Business app and
+   send. Then click **I sent it to all ...** and tick the post.
+4. A few days later, add **Replies** and **Orders or enquiries** on the
+   post's **Results** step.
+
+### Your customer list and broadcast lists (Messages → Customers)
+
+1. Click **Import a customer list (Excel or CSV)**, for example contacts
+   exported from your phone, or **+ Add one customer**.
+2. Check the heading row and match **Name**, **Phone**, **Email**,
+   **Groups** and **Agreed to updates (yes/no)**. Tick **Everyone in this
+   file agreed to get updates from us** only if they really did.
+3. **Check the list** shows what is new, already in your list, or skipped
+   with no phone or email. Then **Import**.
+4. Change anyone's **Updates** to **Agreed**, **Not asked yet** or **Said
+   no**, or click **Do not send**.
+5. On a WhatsApp post, open **Who gets it**, pick **Send to** (everyone who
+   agreed, or one group), and click **Download as phone contacts** for each
+   list of up to 256 people. On your phone, open the file to save the
+   contacts, then in WhatsApp Business tap ⋮ → **New broadcast** and pick
+   that list's people.
+
+Only people who agreed get a broadcast. Anyone who replies **STOP** (or
+**berhenti**, 停止) goes on the do-not-send list by themselves, and a later
+import never takes them off it. The list stays on your computer and the
+dashboard never sends to it. WhatsApp only delivers a broadcast to people
+who saved your number.
 
 ### Make it in Canva (carousels, covers, decks, free guides)
 
@@ -313,12 +377,15 @@ Business, or, where a sending app is connected, the tool puts it in
    own**), edit the list and click **Save topics**. Your messages are sorted
    into those topics in a minute; new ones get their topic when the Inbox
    drafts a reply. Change any message's topic from its drop-down.
-5. **Competitors**: add a competitor, then **Write down what you saw**: the
+5. **Post campaigns**: views per campaign, with **Replies** and **Orders
+   or enquiries**. A WhatsApp broadcast or email counts **Sent to**,
+   replies and orders instead of views and likes.
+6. **Competitors**: add a competitor, then **Write down what you saw**: the
    date, posts seen since last time, a price or promo, a link, a note.
-6. **Trends**: click **Is this trend for us?**, paste the trend. The result
+7. **Trends**: click **Is this trend for us?**, paste the trend. The result
    is a scorecard: Fits our brand, Fits our customers, Easy to make, Good
    timing (Yes, Partly or No, with why), and Use it / Maybe / Skip.
-7. Under Numbers, Customers or Competitors, click **Write the note** for a
+8. Under Numbers, Customers or Competitors, click **Write the note** for a
    short note on what the numbers on screen mean. It is also kept under
    **Past reports** at the bottom, with older write-ups and their charts.
 
@@ -553,8 +620,8 @@ this draft** chips that open the natural next tool with this draft attached.
   set, RM25, walk in from 1 Dec, weekends only."
 - *Attach*: your menu or price list.
 - *You get*: a WhatsApp broadcast (or email newsletter for longer round-ups)
-  with who to send it to and what to check. Copy it into WhatsApp Business;
-  where a sending app is connected it waits in **Outbox** for your OK.
+  with who to send it to and what to check. On the post card, **Who gets
+  it** turns your customer list into broadcast lists.
 
 **23. Lead Magnet Builds** (fully autonomous)
 - *Where*: All tools → Get more enquiries.
@@ -588,5 +655,9 @@ this draft** chips that open the natural next tool with this draft attached.
 | "Today's limit of 40 AI photos is reached" | It resets tomorrow (or change `media.dailyImages` in settings.json). |
 | A Meta token "stopped working" | Make a new token (README, Meta setup) and update .env. |
 | A chart says "The attached file ... is no longer here" | Attach the sheet again and run the tool again. |
+| No emails in the Inbox | **Business → Connected apps → Gmail → Use for [business]**, then **Check Gmail now**. Only emails from the last 7 days show. |
+| "That address is not a public website" | Type your shop's public web address (`www.yourshop.com.my`). Addresses on this computer or your office network are never read. |
+| "Nothing on those pages could be used" | Try the address of your About or Products page, or **Import a price list** instead. |
+| "Nobody here can get a broadcast yet" | Your customers are **Not asked yet**. Ask them, then set **Updates** to **Agreed** on **Messages → Customers**. |
 
 Everything the assistant writes is a **draft**. Read it before you post it.

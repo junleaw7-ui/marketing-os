@@ -65,3 +65,9 @@ clients/*/canva/
 
 # Customer list (names, phone numbers, emails): personal data, never leaves this laptop
 memory/customers.json
+
+# Capstone paperwork kept beside the project, never pushed
+/*.docx
+/*.pdf
+/logbook/
+.vscode/
