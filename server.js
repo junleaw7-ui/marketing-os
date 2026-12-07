@@ -11,6 +11,8 @@ const { selectMemory, briefExcerpt } = require('./memory');
 const { createPlans, parsePlanTasks, PICTURE_SKILLS, planningWeekStart, isoDate } = require('./plans');
 const { learnFacts } = require('./learn');
 const { createLibrary } = require('./library');
+const LIBIMPORT = require('./library-import');
+const { libraryGaps } = require('./library-gaps');
 const { createInbox, replyBrief, parseReply } = require('./inbox');
 const { readRecent: readGmail } = require('./connectors/gmail/read');
 const WHATSAPP_HOOK = require('./connectors/whatsapp/webhook');
@@ -59,6 +61,7 @@ app.use('/files/upload', express.json({ limit: '70mb' }));
 app.use('/onboard/files/upload', express.json({ limit: '70mb' }));
 // WhatsApp webhook: the raw body is needed to check Meta's signature.
 app.use('/webhooks/whatsapp', express.raw({ type: '*/*', limit: '1mb' }));
+app.use('/library/import/sheet', express.json({ limit: '15mb' }));
 app.use('/library', express.json({ limit: '1mb' }));
 app.use(express.json());
 app.use(express.static(path.join(ROOT, 'public')));
@@ -460,10 +463,20 @@ function runClaude(prompt, connectorRun, callback) {
   // The prompt goes in through stdin, not as an argument: Windows caps a
   // command line at ~32k characters, and a long prompt (brand + memory +
   // skill + brief) made spawn throw ENAMETOOLONG and crash the server.
+  // A plain run may ask for a longer time limit: { timeoutMs } with no args.
+  if (connectorRun && !connectorRun.args) {
+    const longer = connectorRun.timeoutMs;
+    connectorRun = null;
+    if (longer) return runClaudePlain(prompt, longer, callback);
+  }
+  return runClaudePlain(prompt, null, callback, connectorRun);
+}
+
+function runClaudePlain(prompt, timeoutMs, callback, connectorRun = null) {
   const args = ['-p', '--model', SETTINGS.model, ...(connectorRun ? connectorRun.args : [])];
   const options = connectorRun
     ? { cwd: ROOT, timeout: connectorRun.timeoutMs || CONNECTOR_TIMEOUT_MS, env: connectorRun.env, maxBuffer: 20 * 1024 * 1024 }
-    : { cwd: ROOT, timeout: TIMEOUT_MS, maxBuffer: 20 * 1024 * 1024 };
+    : { cwd: ROOT, timeout: timeoutMs || TIMEOUT_MS, maxBuffer: 20 * 1024 * 1024 };
   let child;
   try {
     child = execFile('claude', args, options, (err, stdout, stderr) => {
@@ -987,6 +1000,8 @@ const ONBOARD_FIELDS = {
   dislikedExample: { label: 'A post they disliked (and why)', required: false, max: 1200 },
   noGo: { label: 'Things they never want said', required: false, max: 600 },
   kind: { label: 'Kind of business', required: false, max: 120 },
+  orderContact: { label: 'Where customers order or ask', required: false, max: 200 },
+  website: { label: 'Website', required: false, max: 300 },
 };
 
 function cleanOnboardAnswers(raw) {
@@ -1350,10 +1365,100 @@ app.put('/library', (req, res) => {
   const business = typeof clientName === 'string' ? clientName : '';
   if (!isKnownBusiness(business)) return res.status(400).json({ error: 'Unknown business.' });
   if (!library || typeof library !== 'object') return res.status(400).json({ error: 'Nothing to save.' });
-  const saved = LIBRARY.save(business, library);
+  // The page does not send the website line back: keep it.
+  const before = LIBRARY.get(business);
+  const saved = LIBRARY.save(business, { ...library, website: library.website || before.website, dismissed: library.dismissed || before.dismissed });
   logLine('invocations.log', `${new Date().toISOString()} library-save ${business || 'root'} SUCCESS`);
   res.json(saved);
 });
+
+/* ---------- What the library is missing (library-gaps.js) ---------- */
+app.get('/library/gaps', mediaRoute((business) => {
+  const lib = LIBRARY.get(business);
+  const counts = Object.fromEntries(LIBRARY.SECTIONS.map((s) => [s, lib[s].length]));
+  return { counts, website: lib.website, gaps: libraryGaps({ outputDir: OUTPUT_DIR, business, lib }) };
+}, { write: false }));
+
+app.post('/library/gaps/dismiss', mediaRoute((business, body) => {
+  const text = String(body.text || '').trim().slice(0, 200);
+  if (!text) return { error: 'Nothing to dismiss.' };
+  const lib = LIBRARY.get(business);
+  LIBRARY.save(business, { ...lib, dismissed: [...(lib.dismissed || []), text] });
+  return { ok: true };
+}));
+
+/* ---------- Library import: price list and website (library-import.js) ---------- */
+// Step 1 of the price list import: read the file and guess the heading row
+// and columns. Nothing is saved until the owner checks the rows.
+app.post('/library/import/sheet', mediaRoute((business, body) => {
+  const buf = Buffer.from(String(body.data || '').replace(/^data:[^,]*,/, ''), 'base64');
+  if (!buf.length) return { error: 'Pick a file first.' };
+  if (buf.length > 10 * 1024 * 1024) return { error: 'That file is over 10 MB.' };
+  let sheets;
+  try { sheets = LIBIMPORT.readSheets(buf, body.name); } catch (err) { return { error: err.message }; }
+  if (!sheets.length) return { error: 'That file has no rows.' };
+  return {
+    sheets: sheets.map((sh) => {
+      const header = LIBIMPORT.guessHeader(sh.rows);
+      return { name: sh.name, rows: sh.rows.slice(0, 400), truncated: sh.truncated, header, columns: LIBIMPORT.guessColumns(sh.rows[header] || []) };
+    }),
+    existing: LIBRARY.get(business).products.map((p) => p.name),
+  };
+}));
+
+// Check step: the rows as products, with what is wrong with each.
+app.post('/library/import/preview', mediaRoute((business, body) => {
+  const rows = Array.isArray(body.rows) ? body.rows.slice(0, 400).map((r) => (Array.isArray(r) ? r.slice(0, 30).map((c) => String(c == null ? '' : c)) : [])) : [];
+  const map = body.map || {};
+  const col = (k) => (Number.isInteger(map[k]) ? map[k] : -1);
+  if (col('name') < 0) return { error: 'Pick the column with the product names.' };
+  const header = Number.isInteger(body.header) ? body.header : 0;
+  return { rows: LIBIMPORT.toProducts(rows, header, { name: col('name'), price: col('price'), for: col('for'), link: col('link') }, { ringgit: body.ringgit !== false, existing: LIBRARY.get(business).products }) };
+}));
+
+// Last step: the rows the owner checked go in as products.
+app.post('/library/import/products', mediaRoute((business, body) => {
+  const items = Array.isArray(body.items) ? body.items : [];
+  if (!items.length) return { error: 'No rows to import.' };
+  const out = LIBRARY.addMany(business, 'products', items, { overwrite: body.overwrite !== false });
+  logLine('invocations.log', `${new Date().toISOString()} library-import-products ${business || 'root'} added=${out.added} updated=${out.updated} unchanged=${out.unchanged} full=${out.full}`);
+  return out;
+}));
+
+// Website: read up to 5 pages, the assistant suggests items, and only those
+// quoting words really on the pages are shown for the owner to tick.
+const SITE_READING = new Set();
+app.post('/library/import/website/read', mediaRoute(async (business, body) => {
+  if (SITE_READING.has(business)) return { error: 'Already reading the website. Wait a moment.' };
+  SITE_READING.add(business);
+  try {
+    let pages;
+    try { pages = await LIBIMPORT.readSite(String(body.url || '')); } catch (err) { return { error: err.message || 'Could not read that website.' }; }
+    if (!pages.length) return { error: 'No text found on that page.' };
+    const label = (resolveProfilePaths(business) || {}).label;
+    const out = await askClaude(LIBIMPORT.sitePrompt(label, pages), 'library-website', business, { timeoutMs: 240000 });
+    const found = LIBIMPORT.parseSuggestions(out, pages);
+    logLine('invocations.log', `${new Date().toISOString()} library-website-read ${business || 'root'} pages=${pages.length} facts=${found.facts.length} products=${found.products.length} contacts=${found.contacts.length} dropped=${found.dropped}`);
+    return { url: pages[0].url, pages: pages.map((p) => p.url), ...found };
+  } finally {
+    SITE_READING.delete(business);
+  }
+}));
+
+// The suggestions the owner ticked.
+app.post('/library/import/website/save', mediaRoute((business, body) => {
+  let url = '';
+  try { url = new URL(String(body.url || '')).href; } catch (e) { return { error: 'Read the website first.' }; }
+  const website = { url, readAt: new Date().toISOString() };
+  const totals = { added: 0, updated: 0 };
+  for (const section of ['facts', 'products', 'contacts']) {
+    const items = Array.isArray(body[section]) ? body[section] : [];
+    const r = LIBRARY.addMany(business, section, items, { overwrite: true, website });
+    totals.added += r.added; totals.updated += r.updated;
+  }
+  logLine('invocations.log', `${new Date().toISOString()} library-website-save ${business || 'root'} added=${totals.added} updated=${totals.updated}`);
+  return totals;
+}));
 
 // One item, e.g. a [NEED: ...] the owner just filled in under a draft.
 app.post('/library/add', (req, res) => {
@@ -1451,6 +1556,21 @@ app.post('/clients', (req, res) => {
     path.join(clientDir, 'MEMORY.md'),
     `# ${answers.businessName} — Memory Log\n\nAppend-only. One entry per skill run, newest at the bottom.\n\n## ${timestamp} — onboarding\nProfile created by the owner via the onboarding form. BRAND.md approved by the owner.\n`
   );
+  // The owner's own set-up answers are the library's first entries.
+  let site = null;
+  if (answers.website) {
+    try { site = new URL(/^https?:\/\//i.test(answers.website) ? answers.website : `https://${answers.website}`).href; } catch (e) { site = null; }
+  }
+  LIBRARY.save(clientName, {
+    facts: [{ text: `Based in ${answers.location}`, source: 'Set-up answers' }],
+    products: [],
+    contacts: [
+      ...(answers.orderContact ? [{ label: 'Orders and enquiries', value: answers.orderContact }] : []),
+      ...(site ? [{ label: 'Website', value: site }] : []),
+    ],
+    answers: [],
+    website: site ? { url: site, readAt: null } : null,
+  });
   logLine('invocations.log', `${new Date().toISOString()} onboard-create ${clientName} SUCCESS`);
   res.json({ clientName });
 });
@@ -2375,10 +2495,10 @@ const RANGE_KEYS = ['period', 'since', 'until', 'compare', 'cSince', 'cUntil'];
 const rangeQuery = (src) => Object.fromEntries(RANGE_KEYS.map((k) => [k, typeof src[k] === 'string' ? src[k] : '']));
 
 // A short model call with no tools (topic list, tagging): the reply text.
-function askClaude(prompt, tag, business) {
+function askClaude(prompt, tag, business, { timeoutMs } = {}) {
   const startedAt = Date.now();
   return new Promise((resolve, reject) => {
-    runClaude(prompt, (err, stdout) => {
+    runClaude(prompt, { timeoutMs }, (err, stdout) => {
       logLine('timing.log', `${new Date().toISOString()} ${tag} ${Date.now() - startedAt}ms`);
       logLine('invocations.log', `${new Date().toISOString()} ${tag} ${business || 'pixel-and-co'}${err ? ' FAIL' : ''}`);
       if (err) {

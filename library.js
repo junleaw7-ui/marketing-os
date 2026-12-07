@@ -15,7 +15,8 @@
 const fs = require('fs');
 const path = require('path');
 
-const LIMITS = { facts: 60, products: 80, contacts: 20, answers: 40 };
+// Products: a whole price list can be imported, so up to 300.
+const LIMITS = { facts: 60, products: 300, contacts: 20, answers: 60 };
 const FIELDS = {
   facts: { text: 300, source: 120 },
   products: { name: 120, for: 200, price: 60, link: 300 },
@@ -29,7 +30,7 @@ const SECTIONS = Object.keys(LIMITS);
 const clean = (v, max) => String(v == null ? '' : v).replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
 
 function empty() {
-  return { facts: [], products: [], contacts: [], answers: [], updatedAt: null };
+  return { facts: [], products: [], contacts: [], answers: [], website: null, dismissed: [], updatedAt: null };
 }
 
 // Keeps only known sections and fields, trims every value, drops items
@@ -48,6 +49,13 @@ function normalise(input) {
     }
   }
   if (input && typeof input.updatedAt === 'string') out.updatedAt = input.updatedAt;
+  // Gaps the owner said need no answer (library-gaps.js).
+  if (input && Array.isArray(input.dismissed)) out.dismissed = input.dismissed.map((d) => clean(d, 200)).filter(Boolean).slice(-200);
+  // The website it was filled from, and when it was last read.
+  const w = input && input.website;
+  if (w && typeof w === 'object' && /^https?:\/\//i.test(String(w.url || ''))) {
+    out.website = { url: clean(w.url, 300), readAt: typeof w.readAt === 'string' ? w.readAt.slice(0, 30) : null };
+  }
   return out;
 }
 
@@ -88,6 +96,26 @@ function createLibrary({ root, clientsDir }) {
     else if (lib[section].length >= LIMITS[section]) throw new Error(`The library holds at most ${LIMITS[section]} ${section}.`);
     else lib[section].push(one);
     return save(business, lib);
+  }
+
+  // Many items at once (a price list, website suggestions the owner ticked).
+  // overwrite: an item with the same main field replaces the old one;
+  // otherwise it is left as it was. Returns what happened to each.
+  function addMany(business, section, items, { overwrite = true, website = null } = {}) {
+    if (!SECTIONS.includes(section)) throw new Error('Unknown library section.');
+    const lib = get(business);
+    const keyOf = (x) => ({ facts: x.text, products: x.name, contacts: x.label || x.value, answers: x.question || x.answer }[section] || '').toLowerCase();
+    const result = { added: 0, updated: 0, unchanged: 0, full: 0 };
+    for (const one of normalise({ [section]: Array.isArray(items) ? items : [] })[section]) {
+      const same = lib[section].findIndex((x) => keyOf(x) === keyOf(one));
+      if (same >= 0) {
+        if (overwrite) { lib[section][same] = one; result.updated += 1; } else result.unchanged += 1;
+      } else if (lib[section].length >= LIMITS[section]) result.full += 1;
+      else { lib[section].push(one); result.added += 1; }
+    }
+    if (website) lib.website = website;
+    save(business, lib);
+    return result;
   }
 
   function count(lib) {
@@ -145,7 +173,7 @@ function createLibrary({ root, clientsDir }) {
     return [...new Set(found.filter((p) => !known.has(norm(p))))];
   }
 
-  return { get, save, add, promptBlock, unknownPrices, SECTIONS, LIMITS };
+  return { get, save, add, addMany, promptBlock, unknownPrices, SECTIONS, LIMITS };
 }
 
 // "[NEED: the order WhatsApp number]" → ["the order WhatsApp number"].

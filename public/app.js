@@ -2276,6 +2276,7 @@ async function renderLibrary(view) {
       <h1>Business library</h1>
       <p>Facts, products and contacts you check once. Every draft for ${escapeHtml(clientLabel(client))} can use them, so you don't type them again and the assistant never has to guess them. When a draft finds something missing, you can fill it in under the draft and save it here.</p>
     </div>
+    <div id="lib-tools"></div>
     <div class="onboard-form profile-form" id="lib-form"></div>
     <div class="onboard-actions lib-actions">
       <button type="button" class="run-btn" id="lib-save" disabled>Save library</button>
@@ -2361,6 +2362,196 @@ async function renderLibrary(view) {
       showToast(err.message || 'Something went wrong.', 'error');
       syncDirty();
     }
+  });
+  libraryTools(view, client, () => JSON.stringify(lib) !== saved);
+}
+
+/* Library: health, what drafts asked for, and the two imports. */
+async function libraryTools(view, client, isDirty) {
+  const box = document.getElementById('lib-tools');
+  if (!box) return;
+  let data;
+  try { data = await fetchJson(`/library/gaps?client=${encodeURIComponent(client)}`); } catch (err) { return; }
+  const c = data.counts;
+  const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+  const readOn = data.website && data.website.readAt ? new Date(data.website.readAt).toLocaleDateString('en-MY', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+  const reload = () => { if (currentRoute() === '/library') renderLibrary(view); };
+  const guard = () => !isDirty() || window.confirm('You have unsaved edits below. Importing reloads the page and loses them. Go on?');
+
+  box.innerHTML = `
+    <section class="lib-health onboard-section">
+      <h2>How full is your library?</h2>
+      <p class="lib-health-line">${plural(c.facts, 'fact', 'facts')} · ${plural(c.products, 'product', 'products')} · ${plural(c.contacts, 'contact', 'contacts')} · ${plural(c.answers, 'standard answer', 'standard answers')}
+        · Website: ${data.website ? `${escapeHtml(data.website.url)}${readOn ? `, read ${escapeHtml(readOn)}` : ''}` : 'not added'}</p>
+      <div class="lib-import-btns">
+        <button type="button" class="secondary-btn" id="lib-imp-sheet">Import a price list (Excel or CSV)</button>
+        <button type="button" class="secondary-btn" id="lib-imp-site">${data.website ? 'Read your website again' : 'Fill it from your website'}</button>
+      </div>
+      <div id="lib-imp-panel" hidden></div>
+      ${data.gaps.length ? `
+        <h3 class="lib-gaps-h">Missing answers, most asked first</h3>
+        <p class="onboard-hint">Your drafts and customer replies had to leave these blank. Answer one once and every new draft can use it.</p>
+        <ul class="lib-gaps">${data.gaps.map((g, i) => `
+          <li class="lib-gap" data-i="${i}"${i >= 5 ? ' hidden' : ''}>
+            <div class="lib-gap-head"><b>${escapeHtml(g.text.charAt(0).toUpperCase() + g.text.slice(1))}</b> <span class="lib-gap-count">asked ${g.count === 1 ? 'once' : `${g.count} times`}${g.fromReplies ? ', by customers too' : ''}</span></div>
+            <div class="inbox-learn-row">
+              <input type="text" class="brief-input lib-gap-a" maxlength="${g.section === 'contacts' ? 200 : 600}" placeholder="${g.section === 'contacts' ? 'e.g. +60 12-345 6789 or name@email.com' : 'Type the answer'}">
+              <button type="button" class="secondary-btn lib-gap-save">Save</button>
+              <button type="button" class="link-btn lib-gap-skip">Not needed</button>
+            </div>
+          </li>`).join('')}
+        </ul>${data.gaps.length > 5 ? `<button type="button" class="link-btn" id="lib-gaps-more">Show ${data.gaps.length - 5} more</button>` : ''}` : '<p class="onboard-hint lib-gaps-none">Nothing your drafts asked for is missing right now.</p>'}
+    </section>`;
+
+  const more = document.getElementById('lib-gaps-more');
+  if (more) more.addEventListener('click', () => { box.querySelectorAll('.lib-gap[hidden]').forEach((li) => { li.hidden = false; }); more.remove(); });
+  box.querySelectorAll('.lib-gap').forEach((li) => {
+    const g = data.gaps[Number(li.dataset.i)];
+    li.querySelector('.lib-gap-save').addEventListener('click', async () => {
+      const v = li.querySelector('.lib-gap-a').value.trim();
+      if (!v) { showToast('Type the answer first.', 'error'); return; }
+      if (!guard()) return;
+      const item = g.section === 'contacts' ? { label: g.text.slice(0, 80), value: v } : { question: g.text, answer: v };
+      try {
+        await postDashboard('/library/add', { clientName: client, section: g.section, item });
+        showToast('Saved. New drafts will use it.', 'success');
+        reload();
+      } catch (err) { showToast(err.message, 'error'); }
+    });
+    li.querySelector('.lib-gap-skip').addEventListener('click', async () => {
+      try { await postDashboard('/library/gaps/dismiss', { clientName: client, text: g.text }); li.remove(); } catch (err) { showToast(err.message, 'error'); }
+    });
+  });
+
+  const panel = document.getElementById('lib-imp-panel');
+  document.getElementById('lib-imp-sheet').addEventListener('click', () => priceListImport(panel, client, guard, reload));
+  document.getElementById('lib-imp-site').addEventListener('click', () => websiteImport(panel, client, data.website, guard, reload));
+}
+
+// Price list import, in Twenty's steps: file, sheet and heading row, match
+// the columns, check the rows, import. Cells are copied as typed.
+function priceListImport(panel, client, guard, reload) {
+  panel.hidden = false;
+  panel.innerHTML = `
+    <div class="lib-imp">
+      <h3>Import a price list</h3>
+      <p class="onboard-hint"><b>1.</b> Pick your Excel (.xlsx) or CSV file. Nothing is saved until you check the rows.</p>
+      <input type="file" id="lib-sheet-file" accept=".xlsx,.csv">
+      <div id="lib-sheet-steps"></div>
+    </div>`;
+  const steps = panel.querySelector('#lib-sheet-steps');
+  panel.querySelector('#lib-sheet-file').addEventListener('change', async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    steps.innerHTML = '<p class="onboard-hint">Reading the file…</p>';
+    let read;
+    try {
+      read = await postDashboard('/library/import/sheet', { clientName: client, name: file.name, data: await readFileBase64(file) });
+    } catch (err) { steps.innerHTML = `<p class="inbox-note">${escapeHtml(err.message)}</p>`; return; }
+    let sheet = read.sheets[0];
+    let header = sheet.header;
+    let map = { ...sheet.columns };
+    let ringgit = true;
+    const colOptions = (sel) => `<option value="-1">(none)</option>${(sheet.rows[header] || []).map((h, i) => `<option value="${i}"${sel === i ? ' selected' : ''}>${escapeHtml(String(h || `Column ${i + 1}`))}</option>`).join('')}`;
+    const drawMatch = () => {
+      steps.innerHTML = `
+        ${read.sheets.length > 1 ? `<label class="brief-label"><b>2.</b> Which sheet? <select id="lib-sh">${read.sheets.map((sh, i) => `<option value="${i}"${sh === sheet ? ' selected' : ''}>${escapeHtml(sh.name)} (${sh.rows.length} rows)</option>`).join('')}</select></label>` : ''}
+        <label class="brief-label"><b>${read.sheets.length > 1 ? 3 : 2}.</b> Which row has the headings?
+          <select id="lib-hd">${sheet.rows.slice(0, 10).map((r, i) => `<option value="${i}"${i === header ? ' selected' : ''}>Row ${i + 1}: ${escapeHtml(r.filter(Boolean).slice(0, 5).join(' · ').slice(0, 80) || '(empty)')}</option>`).join('')}</select></label>
+        <p class="onboard-hint"><b>${read.sheets.length > 1 ? 4 : 3}.</b> Which column is which?</p>
+        <div class="lib-match">
+          <label class="brief-label">Product name <span class="onboard-required">*</span><select data-k="name">${colOptions(map.name)}</select></label>
+          <label class="brief-label">Price<select data-k="price">${colOptions(map.price)}</select></label>
+          <label class="brief-label">Who or what it is for<select data-k="for">${colOptions(map.for)}</select></label>
+          <label class="brief-label">Link<select data-k="link">${colOptions(map.link)}</select></label>
+        </div>
+        <label class="app-toggle"><input type="checkbox" id="lib-rm" ${ringgit ? 'checked' : ''}> <span>Prices typed as plain numbers are in Ringgit (59 becomes RM59)</span></label>
+        <button type="button" class="run-btn" id="lib-check">Check the rows</button>
+        <div id="lib-rows"></div>`;
+      const sh = steps.querySelector('#lib-sh');
+      if (sh) sh.addEventListener('change', () => { sheet = read.sheets[Number(sh.value)]; header = sheet.header; map = { ...sheet.columns }; drawMatch(); });
+      steps.querySelector('#lib-hd').addEventListener('change', (ev) => { header = Number(ev.target.value); drawMatch(); });
+      steps.querySelectorAll('.lib-match select').forEach((sel) => sel.addEventListener('change', () => { map[sel.dataset.k] = Number(sel.value); }));
+      steps.querySelector('#lib-rm').addEventListener('change', (ev) => { ringgit = ev.target.checked; });
+      steps.querySelector('#lib-check').addEventListener('click', checkRows);
+    };
+    const checkRows = async () => {
+      const out = steps.querySelector('#lib-rows');
+      let pre;
+      try { pre = await postDashboard('/library/import/preview', { clientName: client, rows: sheet.rows, header, map, ringgit }); } catch (err) { out.innerHTML = `<p class="inbox-note">${escapeHtml(err.message)}</p>`; return; }
+      const good = pre.rows.filter((r) => !r.skip);
+      const updates = good.filter((r) => r.updates).length;
+      out.innerHTML = `
+        <p class="onboard-hint"><b>${read.sheets.length > 1 ? 5 : 4}.</b> Check the rows. ${good.length} product${good.length === 1 ? '' : 's'} to import${updates ? `, ${updates} already in your library` : ''}${pre.rows.length - good.length ? `, ${pre.rows.length - good.length} skipped` : ''}.</p>
+        <div class="lib-rows-wrap"><table class="lib-rows">
+          <thead><tr><th>Row</th><th>Name</th><th>For</th><th>Price</th><th>Link</th><th></th></tr></thead>
+          <tbody>${pre.rows.map((r) => `<tr class="${r.skip ? 'is-skip' : r.problem ? 'is-warn' : ''}"><td>${r.row}</td><td>${escapeHtml(r.item.name)}</td><td>${escapeHtml(r.item.for)}</td><td>${escapeHtml(r.item.price)}</td><td>${escapeHtml(r.item.link)}</td><td>${escapeHtml(r.problem || (r.updates ? 'Updates the one in your library' : 'New'))}</td></tr>`).join('')}</tbody>
+        </table></div>
+        ${updates ? '<label class="app-toggle"><input type="checkbox" id="lib-over" checked> <span>Update products already in the library (same name) with these prices</span></label>' : ''}
+        <button type="button" class="run-btn" id="lib-go" ${good.length ? '' : 'disabled'}>Import ${good.length} product${good.length === 1 ? '' : 's'}</button>`;
+      out.querySelector('#lib-go').addEventListener('click', async () => {
+        if (!guard()) return;
+        const over = out.querySelector('#lib-over');
+        try {
+          const r = await postDashboard('/library/import/products', { clientName: client, items: good.map((x) => x.item), overwrite: over ? over.checked : true });
+          showToast(`Imported: ${r.added} new, ${r.updated} updated${r.unchanged ? `, ${r.unchanged} left as they were` : ''}${r.full ? `, ${r.full} did not fit (the library holds 300)` : ''}.`, 'success');
+          reload();
+        } catch (err) { showToast(err.message, 'error'); }
+      });
+    };
+    drawMatch();
+  });
+}
+
+// Website: the assistant suggests, each suggestion quotes the page, the
+// owner ticks what to keep.
+function websiteImport(panel, client, website, guard, reload) {
+  panel.hidden = false;
+  panel.innerHTML = `
+    <div class="lib-imp">
+      <h3>Fill it from your website</h3>
+      <p class="onboard-hint">The assistant reads your home page and up to 4 pages like About, Products and Contact, then suggests facts, products and contacts. Each one shows the words on your site it came from. You tick what to keep.</p>
+      <div class="inbox-learn-row">
+        <input type="url" class="brief-input" id="lib-site-url" placeholder="e.g. www.yourshop.com.my" value="${escapeHtml(website ? website.url : '')}">
+        <button type="button" class="run-btn" id="lib-site-go">Read it</button>
+      </div>
+      <div id="lib-site-out"></div>
+    </div>`;
+  const out = panel.querySelector('#lib-site-out');
+  panel.querySelector('#lib-site-go').addEventListener('click', async () => {
+    const url = panel.querySelector('#lib-site-url').value.trim();
+    if (!url) { showToast('Type your website address.', 'error'); return; }
+    const btn = panel.querySelector('#lib-site-go');
+    btn.disabled = true;
+    out.innerHTML = '<div class="loading-state">Reading your website and picking out facts<span class="dots"><span>.</span><span>.</span><span>.</span></span> This takes about a minute.</div>';
+    let r;
+    try { r = await postDashboard('/library/import/website/read', { clientName: client, url }); } catch (err) { out.innerHTML = `<p class="inbox-note">${escapeHtml(err.message)}</p>`; btn.disabled = false; return; }
+    btn.disabled = false;
+    const groups = [['facts', 'Facts', (x) => x.text], ['products', 'Products', (x) => [x.name, x.for, x.price].filter(Boolean).join(' · ')], ['contacts', 'Contacts', (x) => `${x.label}: ${x.value}`]];
+    const total = r.facts.length + r.products.length + r.contacts.length;
+    out.innerHTML = total ? `
+      <p class="onboard-hint">Read ${r.pages.length} page${r.pages.length === 1 ? '' : 's'}. ${total} suggestion${total === 1 ? '' : 's'}${r.dropped ? `; ${r.dropped} more were left out because their words were not on your site` : ''}. Untick anything that is wrong or out of date.</p>
+      ${groups.filter(([k]) => r[k].length).map(([k, title, line]) => `
+        <h4>${title}</h4>
+        <ul class="lib-sugg">${r[k].map((x, i) => `<li><label><input type="checkbox" checked data-k="${k}" data-i="${i}"> <span><b>${escapeHtml(line(x))}</b><small>From the page: “${escapeHtml(x.quote.slice(0, 220))}”</small></span></label></li>`).join('')}</ul>`).join('')}
+      <button type="button" class="run-btn" id="lib-site-save">Add the ticked ones to the library</button>`
+      : '<p class="inbox-note">Nothing on those pages could be used. Try the address of your About or Products page.</p>';
+    const save = out.querySelector('#lib-site-save');
+    if (save) save.addEventListener('click', async () => {
+      if (!guard()) return;
+      const pick = { facts: [], products: [], contacts: [] };
+      out.querySelectorAll('input[type=checkbox][data-k]').forEach((cb) => {
+        if (!cb.checked) return;
+        const { quote, ...item } = r[cb.dataset.k][Number(cb.dataset.i)];
+        if (cb.dataset.k !== 'facts') delete item.source;
+        pick[cb.dataset.k].push(item);
+      });
+      try {
+        const s = await postDashboard('/library/import/website/save', { clientName: client, url: r.url, ...pick });
+        showToast(`Added ${s.added}${s.updated ? `, updated ${s.updated}` : ''}. New drafts will use them.`, 'success');
+        reload();
+      } catch (err) { showToast(err.message, 'error'); }
+    });
   });
 }
 
@@ -2503,6 +2694,9 @@ function renderOnboard(view) {
         <div class="brief-label">Platforms you use <span class="onboard-required">*</span>
           <div class="onboard-checks" id="ob-channels"></div>
         </div>
+        ${onboardField('orderContact', 'Where customers order or ask (optional)', { placeholder: 'e.g. WhatsApp 012-345 6789, or orders@yourshop.my' })}
+        ${onboardField('website', 'Your website (optional)', { placeholder: 'e.g. www.yourshop.com.my' })}
+        <p class="onboard-hint">These two go straight into your Business library, so drafts never have to ask for them. With a website, you can fill the library from it later in one click.</p>
       </div>
 
       <div class="onboard-section">
@@ -2627,6 +2821,8 @@ function renderOnboard(view) {
       offerings: val('offerings'),
       customers: val('customers'),
       channels,
+      orderContact: val('orderContact'),
+      website: val('website'),
       vibe: val('vibe'),
       language: document.getElementById('ob-language').value,
       avoidWords: val('avoidWords'),
