@@ -499,7 +499,9 @@ function addBackButton(view, route, prev, viaNav) {
   if (route === '/welcome') return;
   // The page has its own Back (Results, Set up my business): no second one.
   if (view.querySelector('.back-btn, .own-back')) return;
-  let target = prev && prev !== route && PAGE_NAMES[prev] ? prev : '';
+  // A click in the top bar or sidebar: the sidebar is the way around.
+  if (viaNav) return;
+  let target = prev && prev !== route && prev !== '/welcome' && PAGE_NAMES[prev] ? prev : '';
   if (NAV_ROUTES.has(route)) {
     // Just created a business (or arrived from Welcome): Home is the start,
     // going back to the finished setup form makes no sense.

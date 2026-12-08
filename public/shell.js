@@ -220,3 +220,43 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   if (/Mac|iPhone|iPad/.test(navigator.platform || '')) document.querySelector('.search-kbd').textContent = '⌘ K';
 });
+
+/* ---------- Modal over a blurred page ----------
+ * openModal({ title, eyebrow, html, size: 'md'|'lg'|'xl', onClose })
+ * returns { box, body, close }. Focus stays inside; Escape or the backdrop
+ * closes it (unless `sticky`). */
+function openModal({ title = '', eyebrow = '', html = '', size = 'md', onClose, sticky = false, label } = {}) {
+  const wrap = document.createElement('div');
+  wrap.className = 'mos-modal';
+  wrap.innerHTML = `
+    <div class="mos-modal-backdrop"></div>
+    <div class="mos-modal-box mos-${size}" role="dialog" aria-modal="true" aria-label="${escapeHtml(label || title)}">
+      <div class="mos-modal-head">
+        <div>${eyebrow ? `<div class="ds-eyebrow">${escapeHtml(eyebrow)}</div>` : ''}${title ? `<h2 class="mos-modal-title">${escapeHtml(title)}</h2>` : ''}</div>
+        <button type="button" class="icon-btn mos-modal-x" aria-label="Close">${licon('x', 20)}</button>
+      </div>
+      <div class="mos-modal-body">${html}</div>
+    </div>`;
+  layerHost().appendChild(wrap);
+  document.body.classList.add('modal-open');
+  requestAnimationFrame(() => wrap.classList.add('is-open'));
+  let released = false;
+  const box = wrap.querySelector('.mos-modal-box');
+  const close = () => {
+    if (released) return;
+    released = true;
+    wrap.classList.remove('is-open');
+    wrap.classList.add('is-leaving');
+    release();
+    setTimeout(() => {
+      wrap.remove();
+      if (!document.querySelector('.mos-modal')) document.body.classList.remove('modal-open');
+    }, 220);
+    if (onClose) onClose();
+  };
+  const release = trapDialog(box, { onEscape: close });
+  wrap.querySelector('.mos-modal-x').addEventListener('click', close);
+  if (!sticky) wrap.querySelector('.mos-modal-backdrop').addEventListener('click', close);
+  hydrateIcons(wrap);
+  return { wrap, box, body: wrap.querySelector('.mos-modal-body'), close, setTitle: (t) => { const h = wrap.querySelector('.mos-modal-title'); if (h) h.textContent = t; } };
+}

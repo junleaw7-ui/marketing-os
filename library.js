@@ -3,7 +3,9 @@
 //
 // Four sections:
 //   facts     — things we can say, each with where it comes from
-//   products  — name, who or what it is for, price, link
+//   products  — name, who or what it is for, price, link, category, and
+//               the media id of its photo (the Shop page shows these as a
+//               catalogue)
 //   contacts  — how to reach us (order WhatsApp, shop link, procurement,
 //               investor relations ...)
 //   answers   — standard answers to questions people often ask
@@ -19,7 +21,7 @@ const path = require('path');
 const LIMITS = { facts: 60, products: 300, contacts: 20, answers: 60 };
 const FIELDS = {
   facts: { text: 300, source: 120 },
-  products: { name: 120, for: 200, price: 60, link: 300 },
+  products: { name: 120, for: 200, price: 60, link: 300, category: 60, image: 12 },
   contacts: { label: 80, value: 200 },
   answers: { question: 200, answer: 600 },
 };
@@ -44,6 +46,8 @@ function normalise(input) {
       if (!raw || typeof raw !== 'object') continue;
       const item = {};
       for (const [field, max] of Object.entries(FIELDS[section])) item[field] = clean(raw[field], max);
+      // A product photo is a Photos & videos id, nothing else.
+      if (section === 'products' && !/^[a-f0-9]{12}$/.test(item.image)) item.image = '';
       if (!item[REQUIRED[section]]) continue;
       if (out[section].length < LIMITS[section]) out[section].push(item);
     }
@@ -143,7 +147,7 @@ function createLibrary({ root, clientsDir }) {
     if (lib.products.length) {
       lines.push('', 'Products and services:');
       for (const p of lib.products) {
-        const bits = [p.for && `for ${p.for}`, p.price && `price ${p.price}`, p.link && `link ${p.link}`].filter(Boolean);
+        const bits = [p.category && `category ${p.category}`, p.for && `for ${p.for}`, p.price && `price ${p.price}`, p.link && `link ${p.link}`].filter(Boolean);
         lines.push(`- ${p.name}${bits.length ? `: ${bits.join('; ')}` : ''}`);
       }
     }

@@ -18,10 +18,10 @@ test('CSV price list: heading row, columns and products guessed', () => {
   const header = LI.guessHeader(sheet.rows);
   assert.strictEqual(header, 1);
   const map = LI.guessColumns(sheet.rows[header]);
-  assert.deepStrictEqual(map, { name: 0, price: 2, for: 1, link: 3 });
+  assert.deepStrictEqual(map, { name: 0, price: 2, for: 1, link: 3, category: -1 });
   const rows = LI.toProducts(sheet.rows, header, map, { existing: [{ name: 'repair mask' }] });
   assert.strictEqual(rows.length, 4);
-  assert.deepStrictEqual(rows[0].item, { name: 'Frizz Treatment', for: '500ml', price: 'RM59', link: 'https://shop.example/frizz' });
+  assert.deepStrictEqual(rows[0].item, { name: 'Frizz Treatment', for: '500ml', price: 'RM59', link: 'https://shop.example/frizz', category: '' });
   assert.strictEqual(rows[1].item.price, 'RM89.90');
   assert.strictEqual(rows[1].updates, true);
   assert.ok(rows[2].skip && /Same name/.test(rows[2].problem));

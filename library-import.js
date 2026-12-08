@@ -41,13 +41,14 @@ const COLUMN_HINTS = {
   price: /price|harga|rm|cost|rate|amount|价|價/i,
   for: /desc|detail|for|size|unit|pack|volume|keterangan|saiz|说明|规格|容量/i,
   link: /link|url|website|shop|pautan|链接|網址/i,
+  category: /categor|type|group|range|kategori|jenis|类别|分类|類別/i,
 };
 
 // Which column holds what, from the heading names. -1 = none.
 function guessColumns(headers) {
-  const out = { name: -1, price: -1, for: -1, link: -1 };
+  const out = { name: -1, price: -1, for: -1, link: -1, category: -1 };
   const taken = new Set();
-  for (const key of ['price', 'link', 'name', 'for']) {
+  for (const key of ['price', 'link', 'category', 'name', 'for']) {
     const i = headers.findIndex((h, idx) => !taken.has(idx) && COLUMN_HINTS[key].test(String(h || '')));
     if (i >= 0) { out[key] = i; taken.add(i); }
   }
@@ -83,6 +84,7 @@ function toProducts(rows, headerRow, map, { ringgit = true, existing = [] } = {}
       for: cell(row, map.for).slice(0, 200),
       price: formatPrice(cell(row, map.price), ringgit).slice(0, 60),
       link: cell(row, map.link).slice(0, 300),
+      category: cell(row, map.category === undefined ? -1 : map.category).slice(0, 60),
     };
     const key = item.name.toLowerCase();
     let problem = '';

@@ -5,6 +5,7 @@ const express = require('express');
 const { execFile } = require('child_process');
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 const { createConnectors } = require('./connectors');
 const { createActions } = require('./actions');
 const { selectMemory, briefExcerpt } = require('./memory');
@@ -12,6 +13,7 @@ const { createPlans, parsePlanTasks, PICTURE_SKILLS, planningWeekStart, isoDate 
 const { learnFacts } = require('./learn');
 const { createLibrary } = require('./library');
 const LIBIMPORT = require('./library-import');
+const SHOPLIB = require('./shop-catalogue');
 const { libraryGaps } = require('./library-gaps');
 const CUST = require('./customers');
 const { createInbox, replyBrief, parseReply } = require('./inbox');
@@ -67,6 +69,10 @@ app.use('/library/import/sheet', express.json({ limit: '15mb' }));
 app.use('/customers/import/sheet', express.json({ limit: '15mb' }));
 app.use('/customers/import', express.json({ limit: '5mb' }));
 app.use('/library', express.json({ limit: '1mb' }));
+// Shop sales reports: the file, then its rows to check, then the lines to keep.
+app.use('/shop/sales/sheet', express.json({ limit: '22mb' }));
+app.use('/shop/sales/preview', express.json({ limit: '25mb' }));
+app.use('/shop/sales/import', express.json({ limit: '8mb' }));
 app.use(express.json());
 app.use(express.static(path.join(ROOT, 'public')));
 
@@ -92,6 +98,7 @@ const HISTORY_FILENAME_RE = /^(?:([a-z0-9-]+)__)?([a-z0-9-]+)-(\d+)\.md$/;
 const CLIENT_NAME_RE = /^[a-z0-9-]+$/;
 const PLANS = createPlans({ root: ROOT, clientsDir: CLIENTS_DIR });
 const LIBRARY = createLibrary({ root: ROOT, clientsDir: CLIENTS_DIR });
+const SHOP = SHOPLIB.createShop({ root: ROOT, clientsDir: CLIENTS_DIR, library: LIBRARY });
 const CUSTOMERS = CUST.createCustomers({ root: ROOT, clientsDir: CLIENTS_DIR });
 const INBOX = createInbox({ root: ROOT, clientsDir: CLIENTS_DIR });
 
@@ -1526,7 +1533,7 @@ app.post('/library/import/preview', mediaRoute((business, body) => {
   const col = (k) => (Number.isInteger(map[k]) ? map[k] : -1);
   if (col('name') < 0) return { error: 'Pick the column with the product names.' };
   const header = Number.isInteger(body.header) ? body.header : 0;
-  return { rows: LIBIMPORT.toProducts(rows, header, { name: col('name'), price: col('price'), for: col('for'), link: col('link') }, { ringgit: body.ringgit !== false, existing: LIBRARY.get(business).products }) };
+  return { rows: LIBIMPORT.toProducts(rows, header, { name: col('name'), price: col('price'), for: col('for'), link: col('link'), category: col('category') }, { ringgit: body.ringgit !== false, existing: LIBRARY.get(business).products }) };
 }));
 
 // Last step: the rows the owner checked go in as products.
@@ -1572,6 +1579,118 @@ app.post('/library/import/website/save', mediaRoute((business, body) => {
   logLine('invocations.log', `${new Date().toISOString()} library-website-save ${business || 'root'} added=${totals.added} updated=${totals.updated}`);
   return totals;
 }));
+
+/* ---------- Shop: the products as a catalogue, and their sales (shop-catalogue.js) ---------- */
+const shopItemId = (name) => crypto.createHash('sha1').update(String(name || '').toLowerCase()).digest('hex').slice(0, 10);
+
+app.get('/shop', mediaRoute((b) => {
+  const lib = LIBRARY.get(b);
+  const sold = SHOP.unitsByItem(b);
+  const items = lib.products.map((p) => ({ ...p, id: shopItemId(p.name), sold: sold[p.name] || null }));
+  const categories = [...new Set(items.map((i) => i.category).filter(Boolean))].sort((x, y) => x.localeCompare(y));
+  return { items, categories };
+}, { write: false }));
+
+// Add or change one item. `original` is its name before the edit.
+app.post('/shop/item', mediaRoute((b, body) => {
+  const item = body.item && typeof body.item === 'object' ? body.item : null;
+  if (!item || !String(item.name || '').trim()) return { error: 'Give the item a name.' };
+  if (item.image && !MEDIA.isId(item.image)) return { error: 'That photo is not in Photos & videos.' };
+  const lib = LIBRARY.get(b);
+  const original = String(body.original || '').toLowerCase();
+  const at = original ? lib.products.findIndex((p) => p.name.toLowerCase() === original) : -1;
+  const clash = lib.products.findIndex((p) => p.name.toLowerCase() === String(item.name).trim().toLowerCase());
+  if (clash >= 0 && clash !== at) return { error: 'Another item already has that name.' };
+  if (at >= 0) lib.products[at] = { ...lib.products[at], ...item };
+  else lib.products.push(item);
+  const saved = LIBRARY.save(b, lib);
+  logLine('invocations.log', `${new Date().toISOString()} shop-item ${b || 'root'} ${at >= 0 ? 'update' : 'add'}`);
+  return { item: saved.products.find((p) => p.name.toLowerCase() === String(item.name).trim().toLowerCase()) };
+}));
+
+app.post('/shop/item/delete', mediaRoute((b, body) => {
+  const lib = LIBRARY.get(b);
+  const name = String(body.name || '').toLowerCase();
+  const before = lib.products.length;
+  lib.products = lib.products.filter((p) => p.name.toLowerCase() !== name);
+  if (lib.products.length === before) return { error: 'That item is not in your shop.' };
+  LIBRARY.save(b, lib);
+  return { ok: true };
+}));
+
+// Photos, screenshots and PDFs the owner uploaded (files.js ids): the
+// assistant lists the items it can read, each with the words it read them
+// from. Nothing is saved here; the owner ticks what to keep.
+const SHOP_READING = new Set();
+app.post('/shop/read', mediaRoute(async (b, body) => {
+  const ids = Array.isArray(body.files) ? body.files.map(String).slice(0, 8) : [];
+  if (!ids.length) return { error: 'Add a photo, screenshot or file first.' };
+  if (SHOP_READING.has(b)) return { error: 'Already reading your files. Wait a moment.' };
+  const attached = FILES.forRun(b, ids);
+  if (!attached.block) return { error: 'Those files are no longer here. Add them again.' };
+  SHOP_READING.add(b);
+  try {
+    const label = (resolveProfilePaths(b) || {}).label;
+    const cats = [...new Set(LIBRARY.get(b).products.map((p) => p.category).filter(Boolean))];
+    const out = await askClaude(SHOPLIB.itemsPrompt(label, attached.block, cats), 'shop-read', b, { timeoutMs: 240000 });
+    const found = SHOPLIB.parseItems(out);
+    const have = new Set(LIBRARY.get(b).products.map((p) => p.name.toLowerCase()));
+    logLine('invocations.log', `${new Date().toISOString()} shop-read ${b || 'root'} files=${attached.names.length} items=${found.items.length} dropped=${found.dropped}`);
+    return { items: found.items.map((i) => ({ ...i, inShop: have.has(i.name.toLowerCase()) })), dropped: found.dropped, files: attached.names };
+  } finally {
+    SHOP_READING.delete(b);
+  }
+}));
+
+// The read items the owner ticked.
+app.post('/shop/items/save', mediaRoute((b, body) => {
+  const items = (Array.isArray(body.items) ? body.items : []).map((i) => ({ name: i.name, price: i.price, category: i.category, for: i.for, image: i.image || '' }));
+  if (!items.length) return { error: 'Tick at least one item.' };
+  return LIBRARY.addMany(b, 'products', items, { overwrite: body.overwrite !== false });
+}));
+
+// Sales reports: read the file, guess the heading row, the columns and
+// where it is from. Nothing is saved until the owner checks the rows.
+app.post('/shop/sales/sheet', mediaRoute((b, body) => {
+  const buf = Buffer.from(String(body.data || '').replace(/^data:[^,]*,/, ''), 'base64');
+  if (!buf.length) return { error: 'Pick a file first.' };
+  if (buf.length > 15 * 1024 * 1024) return { error: 'That file is over 15 MB.' };
+  let sheets;
+  try { sheets = LIBIMPORT.readSheets(buf, body.name); } catch (err) { return { error: 'Pick the Excel (.xlsx) or CSV report you downloaded from Shopee, Lazada or your website.' }; }
+  if (!sheets.length) return { error: 'That file has no rows.' };
+  return {
+    sheets: sheets.map((sh) => {
+      const header = LIBIMPORT.guessHeader(sh.rows);
+      const heads = sh.rows[header] || [];
+      return { name: sh.name, rows: sh.rows.slice(0, 3000), truncated: sh.truncated || sh.rows.length > 3000, header, columns: SHOPLIB.guessSalesColumns(heads), channel: SHOPLIB.guessChannel(heads, body.name) };
+    }),
+  };
+}));
+
+app.post('/shop/sales/preview', mediaRoute((b, body) => {
+  const rows = Array.isArray(body.rows) ? body.rows.slice(0, 3000).map((r) => (Array.isArray(r) ? r.slice(0, 60).map((c) => String(c == null ? '' : c)) : [])) : [];
+  const map = body.map || {};
+  const col = (k) => (Number.isInteger(map[k]) ? map[k] : -1);
+  if (col('item') < 0) return { error: 'Pick the column with the item names.' };
+  if (col('date') < 0) return { error: 'Pick the column with the order date.' };
+  const header = Number.isInteger(body.header) ? body.header : 0;
+  const channel = SHOPLIB.CHANNELS[body.channel] ? body.channel : 'other';
+  const keys = ['date', 'item', 'variant', 'qty', 'amount', 'status', 'order'];
+  return { lines: SHOPLIB.toSales(rows, header, Object.fromEntries(keys.map((k) => [k, col(k)])), channel) };
+}));
+
+app.post('/shop/sales/import', mediaRoute((b, body) => {
+  const out = SHOP.importSales(b, { channel: body.channel, lines: body.lines, fileName: body.fileName });
+  if (!out.error) logLine('invocations.log', `${new Date().toISOString()} shop-sales-import ${b || 'root'} ${body.channel} added=${out.added} repeated=${out.repeated}`);
+  return out;
+}));
+
+app.post('/shop/sales/remove', mediaRoute((b, body) => SHOP.removeChannel(b, String(body.channel || ''))));
+
+app.get('/shop/sales', mediaRoute((b, body, req) => {
+  const day = (v) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : '');
+  return SHOP.summary(b, { since: day(req.query.since), until: day(req.query.until) });
+}, { write: false }));
 
 // One item, e.g. a [NEED: ...] the owner just filled in under a draft.
 app.post('/library/add', (req, res) => {
