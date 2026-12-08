@@ -11,7 +11,7 @@
 // brief (Image Generation / Video Production), the deeper check (Final
 // Publish Approval), the time advice (Publishing), the photo or video
 // attached from Photos & videos, and a campaign name that groups posts. Plans are kept per business and per week (Monday's date):
-// memory/weekly-plans.json for Pixel & Co., clients/<name>/weekly-plans.json
+// memory/weekly-plans.json for the root profile (AP Hair), clients/<name>/weekly-plans.json
 // for each business. They stay on this machine (.gitignore).
 const fs = require('fs');
 const path = require('path');

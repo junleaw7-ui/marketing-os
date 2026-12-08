@@ -95,6 +95,8 @@ const SKILL_INDEX = buildSkillIndex();
 const CONNECTORS = createConnectors(ROOT);
 const OUTPUT_DIR = path.join(ROOT, 'memory', 'obsidian-vault', 'output');
 const CLIENTS_DIR = path.join(ROOT, 'clients');
+// The business the root CLAUDE.md/BRAND.md/MEMORY.md belong to ('' in the API).
+const ROOT_LABEL = 'AP Hair';
 const HISTORY_FILENAME_RE = /^(?:([a-z0-9-]+)__)?([a-z0-9-]+)-(\d+)\.md$/;
 const CLIENT_NAME_RE = /^[a-z0-9-]+$/;
 const PLANS = createPlans({ root: ROOT, clientsDir: CLIENTS_DIR });
@@ -124,7 +126,7 @@ function resolveClientContext(clientName) {
 // selling to other businesses (optionally listed on Bursa Malaysia). It picks
 // the Home starts and platforms, tells skills who the readers are, and for
 // a company asks for a sign-off tick before anything goes out.
-// clients/<name>/business.json; memory/business.json for Pixel & Co.
+// clients/<name>/business.json; memory/business.json for the root profile (AP Hair).
 const BUSINESS_TYPES = ['shop', 'company'];
 function businessTypePath(business) {
   return business ? path.join(CLIENTS_DIR, business, 'business.json') : path.join(ROOT, 'memory', 'business.json');
@@ -591,7 +593,7 @@ function runSkill({ skillName, brief, clientName, referenceFile, taskId, referen
   const brandMd = fs.readFileSync(brandMdPath, 'utf8');
   const memory = selectMemory(fs.readFileSync(memoryPath, 'utf8'), { skillName, brief }, MEMORY_SETTINGS);
   logLine('memory.log', `${new Date().toISOString()} ${skillName} ${clientName || 'root'} mode=${MEMORY_SETTINGS.mode} total=${memory.total} chosen=${memory.selected.map((s) => `${s.index}${s.reason === 'relevant' ? '*' : ''}`).join(',')}`);
-  // active-todos.md is Pixel & Co.'s own list — never inject it into another
+  // active-todos.md is the root profile's (AP Hair's) own list — never inject it into another
   // business's prompt.
   const isClientRun = typeof clientName === 'string' && clientName.trim().length > 0;
   const activeTodos = isClientRun
@@ -699,8 +701,14 @@ function runSkill({ skillName, brief, clientName, referenceFile, taskId, referen
 
 // The display name comes from the business's CLAUDE.md heading, so names
 // like "KL Bakes" aren't mangled by re-capitalising the folder name.
+// A folder whose business.json says "hidden" (Pixel & Co., kept for the
+// evaluation) still runs but is not offered in the business menu.
+function isHidden(name) {
+  try { return JSON.parse(fs.readFileSync(path.join(CLIENTS_DIR, name, 'business.json'), 'utf8')).hidden === true; } catch (err) { return false; }
+}
+
 app.get('/clients', (req, res) => {
-  res.json(listClients().map((name) => {
+  res.json(listClients().filter((name) => !isHidden(name)).map((name) => {
     const claudeMd = fs.readFileSync(path.join(CLIENTS_DIR, name, 'CLAUDE.md'), 'utf8');
     const heading = claudeMd.match(/^#\s*(.+)/m);
     const label = heading ? heading[1].split('—')[0].trim() : name;
@@ -710,7 +718,7 @@ app.get('/clients', (req, res) => {
 
 /* ---------- Connected apps (MCP) ---------- */
 
-// '' is Pixel & Co.'s own profile; anything else must be an existing business.
+// '' is the root profile (AP Hair); anything else must be an existing business.
 function isKnownBusiness(clientName) {
   return clientName === '' || (typeof clientName === 'string' && Boolean(resolveClientContext(clientName)));
 }
@@ -854,7 +862,7 @@ app.post('/actions/pause', async (req, res) => {
 /* ---------- Posting to Facebook and Instagram (owner only, no model) ---------- */
 
 function businessLabel(name) {
-  if (!name) return 'Pixel & Co.';
+  if (!name) return ROOT_LABEL;
   try {
     const heading = fs.readFileSync(path.join(CLIENTS_DIR, name, 'CLAUDE.md'), 'utf8').match(/^#\s*(.+)/m);
     return heading ? heading[1].split('—')[0].trim() : name;
@@ -1192,11 +1200,11 @@ app.post('/onboard/draft', (req, res) => {
 
 /* ---------- Edit my profile ---------- */
 
-// '' is Pixel & Co.'s root profile; anything else must be an existing
+// '' is the root profile (AP Hair); anything else must be an existing
 // business folder under clients/.
 function resolveProfilePaths(clientName) {
   if (typeof clientName !== 'string' || clientName === '') {
-    return { brandMdPath: path.join(ROOT, 'BRAND.md'), memoryPath: path.join(ROOT, 'MEMORY.md'), label: 'Pixel & Co.' };
+    return { brandMdPath: path.join(ROOT, 'BRAND.md'), memoryPath: path.join(ROOT, 'MEMORY.md'), label: ROOT_LABEL };
   }
   const context = resolveClientContext(clientName);
   if (!context) return null;
@@ -3047,7 +3055,7 @@ app.get('/canva/thumb/:id', (req, res) => {
 
 app.get('/settings', (req, res) => {
   // The business picked in the menu: its own name, voice and memory. To-dos
-  // exist only for Pixel & Co.'s own profile (memory/active-todos.md).
+  // exist only for the root profile (memory/active-todos.md).
   const client = typeof req.query.client === 'string' ? req.query.client : '';
   const paths = resolveProfilePaths(client);
   if (!paths) return res.status(400).json({ error: 'Unknown business.' });
@@ -3104,7 +3112,7 @@ fs.mkdirSync(path.join(ROOT, 'logs'), { recursive: true });
 fs.mkdirSync(OUTPUT_DIR, { recursive: true });
 
 app.listen(PORT, HOST, () => {
-  console.log(`Pixel & Co. dashboard server running at http://${HOST}:${PORT}`);
+  console.log(`Marketing OS dashboard server running at http://${HOST}:${PORT}`);
   TOKEN_EXPIRY.refresh().catch(() => {}); // token end dates for the Apps page
 });
 

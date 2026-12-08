@@ -10,7 +10,7 @@
 //               investor relations ...)
 //   answers   — standard answers to questions people often ask
 //
-// Kept per business: memory/library.json for Pixel & Co.,
+// Kept per business: memory/library.json for the root profile (AP Hair),
 // clients/<name>/library.json for each business (git-ignored with clients/*).
 // Every item is the owner's own words: the server never writes one unless
 // the owner typed or confirmed it on the dashboard.

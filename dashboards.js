@@ -10,7 +10,7 @@
 // (the Chatwoot label pattern: tag once, then count), and, on the owner's
 // click, a short note about the numbers on screen (noteBrief).
 //
-// Kept per business beside the Inbox: memory/<file> for Pixel & Co.,
+// Kept per business beside the Inbox: memory/<file> for the root profile (AP Hair),
 // clients/<name>/<file> for each business (git-ignored):
 //   topics.json            { topics: [..], savedAt, tags: { key: topic } }
 //   numbers-sources.json   [{ id, label, app, table, dateCol, valueCol, how }]

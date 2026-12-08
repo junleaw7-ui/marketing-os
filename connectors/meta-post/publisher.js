@@ -11,7 +11,7 @@
 // - Facebook and Instagram, one photo or video a post.
 // - Each business posts with its own Page: .env META_PAGE_ID,
 //   META_PAGE_ACCESS_TOKEN and META_IG_USER_ID belong to the business in
-//   settings.json meta.postBusiness ("" = Pixel & Co.); any other business
+//   settings.json meta.postBusiness ("" = the root profile, AP Hair); any other business
 //   uses the same names ending in _<BUSINESS> (e.g. META_PAGE_ID_IDEX_PROFESSIONAL).
 //   A business without its own Page can't post, so a post never lands on
 //   another business's Page.

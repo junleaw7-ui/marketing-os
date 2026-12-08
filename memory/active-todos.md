@@ -3,7 +3,6 @@
 Read at session start alongside the MEMORY.md tail. Keep this list short
 — completed items should be removed, not checked off and left behind.
 
-- Get Pixel & Co.'s own Facebook and Instagram numbers flowing in
-  monthly (Meta app on the dashboard, or pasted in) so
-  `performance-mining` and Plan my week aren't working from partial data.
-  Until then, treat any pattern from older posts as anecdotal.
+- Connect AP Hair's own Facebook Page and Instagram account (Page ID,
+  Page token, Instagram account ID in .env) so posts go out from the
+  dashboard and their numbers come back from Meta.

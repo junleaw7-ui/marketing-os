@@ -15,7 +15,7 @@ replaces: Writing every caption from scratch instead of starting from a hook tha
 
 Use when a Malaysian SME owner needs a caption for a single social post
 (Instagram, Facebook, TikTok, or LinkedIn), starting from a chosen hook or
-topic. Works for Pixel & Co.'s own posts and for any business selected on
+topic. Works for any business selected on
 the dashboard, using that business's `BRAND.md`.
 
 ## Required inputs

@@ -93,8 +93,8 @@ const state = {
 
 /* ---------- Active business (SME self-serve) ---------- */
 
-// A folder under clients/. Remembered per browser for convenience. ('' is
-// the root profile, no longer offered on the dashboard.)
+// '' means the root profile (AP Hair: root CLAUDE.md/BRAND.md); anything
+// else is a folder under clients/. Remembered per browser for convenience.
 function readStoredClient() {
   try { return localStorage.getItem('activeClient') || ''; } catch (e) { return ''; }
 }
@@ -110,9 +110,9 @@ function setActiveClient(clientName) {
 
 // Whether this browser has picked a business yet. Until it has, every page
 // shows the Welcome screen: a new owner sets up their own business or opens
-// one that is already set up, instead of landing on Pixel & Co.'s profile.
+// one that is already set up, instead of landing on the root profile.
 function readBusinessChosen() {
-  try { return localStorage.getItem('businessChosen') === '1' && Boolean(localStorage.getItem('activeClient')); } catch (e) { return false; }
+  try { return localStorage.getItem('businessChosen') === '1'; } catch (e) { return false; }
 }
 
 
@@ -126,7 +126,7 @@ async function loadClients() {
 async function renderBusinessSelect() {
   let clients = [];
   try { clients = await loadClients(); } catch (e) { clients = []; }
-  if (!state.activeClient || !clients.some((c) => c.name === state.activeClient)) {
+  if (state.activeClient && !clients.some((c) => c.name === state.activeClient)) {
     state.activeClient = '';
     state.businessChosen = false;
     try { localStorage.removeItem('activeClient'); localStorage.removeItem('businessChosen'); } catch (e) { /* storage blocked */ }
@@ -267,8 +267,11 @@ function pickSearchResult(item) {
   else openSkillPanel(item.dataset.skill);
 }
 
+// The business the root profile ('') belongs to.
+const ROOT_LABEL = 'AP Hair';
+
 function clientLabel(clientName) {
-  if (!clientName) return 'Pixel & Co.';
+  if (!clientName) return ROOT_LABEL;
   const found = (state.clients || []).find((c) => c.name === clientName);
   return found ? found.label : toLabel(clientName);
 }
@@ -1099,14 +1102,14 @@ function wireLangPicker() {
 async function renderWelcome(view) {
   let clients = [];
   try { clients = await loadClients(); } catch (e) { clients = []; }
-  // Every business already set up on this computer.
+  // Every business already set up on this computer, the root profile first.
   const own = [];
   const demoInfo = {
     'tsh-resources-berhad': 'Palm products, timber flooring and bio-energy',
     'idex-professional': 'Haircare and beauty supplies, Ipoh',
-    'ap-hair': 'Hair and beauty supplier',
+    '': 'Hair care and styling products',
   };
-  const demos = [...clients];
+  const demos = [{ name: '', label: ROOT_LABEL }, ...clients];
   view.innerHTML = `
     <section class="welcome">
       <div class="welcome-head">
@@ -6914,7 +6917,7 @@ async function renderResults(view) {
     view.innerHTML = `${controls()}
       <div class="empty-state">
         <p><b>No ad account connected for ${escapeHtml(business)}.</b></p>
-        <p>Pixel &amp; Co.: add <code>META_AD_ACCOUNT_ID</code> and <code>META_ADS_ACCESS_TOKEN</code> (with <code>ads_read</code> only) to .env, and switch Meta on in <a href="#/apps">Connected apps</a>. Or switch on <b>Business records</b> in Connected apps to use the ad results kept on this computer.</p>
+        <p>AP Hair: add <code>META_AD_ACCOUNT_ID</code> and <code>META_ADS_ACCESS_TOKEN</code> (with <code>ads_read</code> only) to .env, and switch Meta on in <a href="#/apps">Connected apps</a>. Or switch on <b>Business records</b> in Connected apps to use the ad results kept on this computer.</p>
       </div>`;
     bindControls();
     return;

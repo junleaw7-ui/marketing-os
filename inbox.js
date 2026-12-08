@@ -1,7 +1,7 @@
 // Inbox: messages people sent the business (pasted in by the owner, read
 // from Gmail, or received from WhatsApp), each with the reply drafted for it.
 //
-// Kept per business: memory/inbox.json for Pixel & Co.,
+// Kept per business: memory/inbox.json for the root profile (AP Hair),
 // clients/<name>/inbox.json for each business (git-ignored). Message text
 // is data from outside ([EXTERNAL]); it is never treated as instructions.
 // Replies go out only through the Outbox, after the owner approves them.

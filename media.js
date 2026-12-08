@@ -4,7 +4,7 @@
 //   same product in a new scene; Higgsfield turns a photo into a short clip.
 // - The server calls both APIs, only when the owner clicks on the dashboard.
 //   The model (Claude) never gets these tools, and nothing is posted.
-// - Everything is kept per business, in memory/media/ (Pixel & Co.) or
+// - Everything is kept per business, in memory/media/ (root profile, AP Hair) or
 //   clients/<name>/media/, with an index in media.json. Businesses never see
 //   each other's photos.
 // - Gemini redraws the whole picture, so a generated photo or video starts as

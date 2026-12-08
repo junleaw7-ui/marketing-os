@@ -39,7 +39,7 @@ function arg(name) {
 const flag = (name) => process.argv.includes(`--${name}`);
 
 function businessPaths(business) {
-  if (!business) return { brand: path.join(ROOT, 'BRAND.md'), memory: path.join(ROOT, 'MEMORY.md'), label: 'Pixel & Co.' };
+  if (!business) return { brand: path.join(ROOT, 'BRAND.md'), memory: path.join(ROOT, 'MEMORY.md'), label: 'AP Hair' };
   if (!/^[a-z0-9-]+$/.test(business)) throw new Error(`Bad business folder name: ${business}`);
   const dir = path.join(ROOT, 'clients', business);
   if (!fs.existsSync(path.join(dir, 'BRAND.md'))) throw new Error(`No clients/${business}/BRAND.md`);

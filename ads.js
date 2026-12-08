@@ -13,7 +13,7 @@
 // - Any date range: this or last month or quarter, or custom, compared with
 //   the previous period or a range the owner picks.
 // - Per-business settings (monthly budget, targets, sales entered) live in
-//   memory/ads-settings.json (Pixel & Co.) or clients/<name>/ads-settings.json.
+//   memory/ads-settings.json (root profile, AP Hair) or clients/<name>/ads-settings.json.
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
@@ -461,7 +461,7 @@ function createAds({ root, clientsDir, settings, connectors, adsFetch, sample })
   }
 
   // Where this business's numbers come from: the real ad account (only for
-  // settings.ads.liveBusiness, "" = Pixel & Co., with Meta switched on), the
+  // settings.ads.liveBusiness, "" = the root profile, AP Hair, with Meta switched on), the
   // sample ad account (Sample data app switched on), or nowhere yet.
   function sourceFor(business) {
     const linked = (id) => connectors.list(business).some((a) => a.id === id && a.linked);

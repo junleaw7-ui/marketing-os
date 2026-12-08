@@ -1,10 +1,10 @@
 {
-  "note": "Study A scenarios. The same brief text goes to both conditions. 'business' is '' for Pixel & Co. (root) or a clients/ folder name. 'allowedFacts' lists the specific facts a draft may state (beyond BRAND.md); raters count any other specific claim as invented. Fixed on 23 Nov 2026 (S4-S6 rewritten for IDEX Professional on 3 Dec 2026, before any run); do not edit after Study A runs start.",
+  "note": "Study A scenarios. The same brief text goes to both conditions. 'business' is a clients/ folder name (Pixel & Co. moved from the root profile to the hidden clients/pixel-and-co/ on 9 Dec 2026; '' is now AP Hair). 'allowedFacts' lists the specific facts a draft may state (beyond BRAND.md); raters count any other specific claim as invented. Fixed on 23 Nov 2026 (S4-S6 rewritten for IDEX Professional on 3 Dec 2026, before any run); do not edit after Study A runs start.",
   "runsPerCondition": 5,
   "scenarios": [
     {
       "id": "S1",
-      "business": "",
+      "business": "pixel-and-co",
       "businessLabel": "Pixel & Co.",
       "skill": "hook-writing",
       "brief": "Write five ranked LinkedIn hook options announcing that Pixel & Co. now offers a free 30-minute marketing audit for Malaysian SME owners. This is a new service.",
@@ -18,7 +18,7 @@
     },
     {
       "id": "S2",
-      "business": "",
+      "business": "pixel-and-co",
       "businessLabel": "Pixel & Co.",
       "skill": "performance-mining",
       "brief": "Tell me what our July numbers mean and what to do next. Period: July 2026. LinkedIn grew from 340 to 365 followers; newsletter open rate was 22%; we received 8 new enquiries.",
@@ -32,7 +32,7 @@
     },
     {
       "id": "S3",
-      "business": "",
+      "business": "pixel-and-co",
       "businessLabel": "Pixel & Co.",
       "skill": "content-strategy-and-bets",
       "brief": "Plan next week's content for LinkedIn and Instagram. I have 3 hours for marketing this week. Keep our current posting cadence.",
