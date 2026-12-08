@@ -311,6 +311,27 @@ function showToast(message, type, action) {
 
 // The glass pill behind the active nav item slides to it, like an iOS
 // segmented control. Hidden when the nav is the stacked mobile menu.
+// A form error shown under its field and read out, not only in a toast.
+// It goes as soon as the field is changed.
+function fieldError(input, msg) {
+  if (!input) { showToast(msg, 'error'); return; }
+  const host = input.closest('label, .panel-revise-row') || input;
+  let p = host.nextElementSibling;
+  if (!p || !p.classList.contains('field-error')) {
+    p = document.createElement('p');
+    p.className = 'field-error';
+    p.id = `field-error-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+    p.setAttribute('role', 'alert');
+    host.after(p);
+  }
+  p.textContent = msg;
+  input.setAttribute('aria-invalid', 'true');
+  input.setAttribute('aria-describedby', p.id);
+  input.focus();
+  const clear = () => { p.remove(); input.removeAttribute('aria-invalid'); input.removeAttribute('aria-describedby'); };
+  input.addEventListener(input.type === 'checkbox' ? 'change' : 'input', clear, { once: true });
+}
+
 function moveNavPill() {
   const pill = document.getElementById('nav-pill');
   const nav = document.getElementById('nav-links');
@@ -792,7 +813,7 @@ async function renderHome(view) {
     <section class="needs-you" id="home-needs" aria-labelledby="needs-you-title" aria-busy="true"></section>
     <section class="post-start" aria-labelledby="post-start-title">
       <h2 id="post-start-title" class="post-start-title">${company ? 'What do you want to publish?' : 'What do you want to post?'}</h2>
-      <p class="post-start-intro">Pick one and answer a few questions. The post opens on Posts with its words written in your voice. ${company ? 'Nothing goes out until it is signed off.' : 'Nothing is posted until you approve it.'}</p>
+      <p class="post-start-intro">Pick one and answer a few questions to get a draft.</p>
       <div class="post-start-grid" role="list">
         ${postStartsFor(bizType.type).map((s) => `
           <button type="button" class="post-start-card" role="listitem" data-start="${escapeHtml(s.id)}" aria-expanded="false" aria-controls="post-start-form">
@@ -1027,7 +1048,7 @@ function postStartFormHtml(s) {
         <select id="ps-platform">${s.platforms.map((p) => `<option value="${escapeHtml(p)}">${escapeHtml(p)}</option>`).join('')}</select>
       </label>
       ${s.fields.map(field).join('')}
-      <p class="post-start-note">Only what you type here goes into the post. The assistant never makes up prices, dates or results.</p>
+      <p class="post-start-note">Drafts use only what you type here, your brand profile and your Business library. Anything else they need is left blank for you to fill in.</p>
       <div class="post-start-actions">
         <button type="submit" class="run-btn" id="ps-go">Write my draft</button>
         <button type="button" class="link-btn" id="ps-cancel">Cancel</button>
@@ -1095,8 +1116,7 @@ function wirePostStart(view) {
       const v = { platform: formBox.querySelector('#ps-platform').value };
       s.fields.forEach((f) => { v[f.id] = formBox.querySelector(`#ps-${f.id}`).value.trim(); });
       if (!v.what) {
-        showToast(`Fill in "${s.fields[0].label}" first.`, 'error');
-        formBox.querySelector('#ps-what').focus();
+        fieldError(formBox.querySelector('#ps-what'), 'Fill this in first.');
         return;
       }
       if (picked.some((f) => f.uploading)) {
@@ -1176,7 +1196,7 @@ async function renderWelcome(view) {
           ${demos.map((d) => `
             <button type="button" class="welcome-demo" data-open-business="${escapeHtml(d.name)}">
               <span class="welcome-demo-name">${escapeHtml(d.label)}</span>
-              <span class="welcome-demo-info">${escapeHtml(demoInfo[d.name] || 'A business')}</span>
+              <span class="welcome-demo-info">${escapeHtml(demoInfo[d.name] || '')}</span>
             </button>`).join('')}
         </div>
       </div>
@@ -1209,7 +1229,6 @@ async function renderPosts(view) {
       </div>
       <a href="#/" class="run-btn home-create">New post</a>
     </div>
-    <p class="page-intro">Each post goes <strong>Words → Picture → When → Ready</strong>. Each card says how it goes out: you post or send it yourself, or you approve it and pendpost posts it.</p>
     <div id="posts-week"><div class="empty-state">Loading...</div></div>
     <div id="posts-advice"></div>`;
   const el = document.getElementById('posts-week');
@@ -3457,7 +3476,7 @@ async function renderApprovals(view) {
         </div>
         <span class="approval-status s-${escapeHtml(a.status)}">${escapeHtml(ACTION_STATUS[a.status] || a.status)}</span>
       </div>
-      ${a.draft ? `<a class="approval-draft-link" href="#/history?open=${encodeURIComponent(a.draft)}">Open the draft this came from →</a>` : ''}
+      ${a.draft ? `<a class="approval-draft-link" href="#/history?open=${encodeURIComponent(a.draft)}">Open the draft this came from</a>` : ''}
       <div class="approval-preview-label">Exactly what will go out</div>
       <pre class="approval-preview">${escapeHtml(a.preview)}</pre>
       ${a.warnings && a.warnings.length ? `
@@ -3475,7 +3494,7 @@ async function renderApprovals(view) {
         <div class="approval-confirm" hidden>
           ${a.warnings && a.warnings.length ? `<label class="approval-ack"><input type="checkbox" class="ack-box"> I've read the brand check and still want to send this.</label>` : ''}
           ${a.signOff ? `<label class="approval-ack signoff-ack"><input type="checkbox" class="signoff-box"> ${escapeHtml(a.signOff)}</label>` : ''}
-          <p>${a.connector === 'pendpost' ? `pendpost will post this at its time${pp.mode === 'mock' ? ' (mock mode: simulated)' : ', for real'}. You can cancel it until then.` : `This will be sent for real through ${escapeHtml(a.connectorName || a.connector)}. It can't be undone.`}</p>
+          <p>${a.connector === 'pendpost' ? (pp.mode === 'mock' ? 'Mock mode: nothing goes live. You can cancel it until then.' : 'It will be posted for real at its time. You can cancel it until then.') : "This will be sent for real. It can't be undone."}</p>
           <div class="approval-actions">
             <button type="button" class="confirm-btn">${a.connector === 'pendpost' ? 'Yes, schedule it' : 'Yes, send it now'}</button>
             <button type="button" class="cancel-btn">Cancel</button>
@@ -3498,7 +3517,7 @@ async function renderApprovals(view) {
     ${messageTabs('/approvals')}
     <div class="hero hero-wide">
       <h1>Outbox</h1>
-      <p>Anything that would go out for ${escapeHtml(business)} through a connected app waits here for your OK, and posts you schedule are followed here until pendpost publishes them. Nothing goes out until you approve it; anything you don't approve within 72 hours expires. Posts you copy and post yourself never pass through here.</p>
+      <p>Anything a connected app would post or send waits here for your OK. Scheduled posts stay here until they go out. Anything not approved within 72 hours expires. Posts you copy and post yourself don't come here.</p>
       ${pp.enabled ? `<p class="pp-mode pp-${escapeHtml(pp.mode)}">pendpost: ${pp.mode === 'mock' ? 'MOCK (simulated, nothing goes live)' : 'LIVE (posts for real)'}${pp.allowed ? '' : ` · ${escapeHtml(pp.reason || '')}`}</p>` : ''}
     </div>
     <div class="approval-pause ${data.paused ? 'is-paused' : ''}">
@@ -3508,15 +3527,15 @@ async function renderApprovals(view) {
       </div>
       <button type="button" id="pause-toggle">${data.paused ? 'Resume sending' : 'Pause all sending'}</button>
     </div>
-    <h2 class="approvals-h2">Waiting for your OK (${waiting.length})</h2>
+    <h2 class="approvals-h2">Waiting for your OK <span class="approvals-n">(${waiting.length})</span></h2>
     <div class="approvals-list">${waiting.map(card).join('') || '<div class="empty-state">Nothing is waiting for your OK.</div>'}</div>
-    ${scheduled.length ? `<h2 class="approvals-h2">Scheduled (${scheduled.length})</h2><div class="approvals-list">${scheduled.map(card).join('')}</div>` : ''}
-    ${decided.length ? `<details class="approvals-past"><summary>Decided (${decided.length})</summary><div class="approvals-list">${decided.map(card).join('')}</div></details>` : ''}
+    ${scheduled.length ? `<h2 class="approvals-h2">Scheduled <span class="approvals-n">(${scheduled.length})</span></h2><div class="approvals-list">${scheduled.map(card).join('')}</div>` : ''}
+    ${decided.length ? `<details class="approvals-past"><summary>Decided <span class="approvals-n">(${decided.length})</span></summary><div class="approvals-list">${decided.map(card).join('')}</div></details>` : ''}
     <details class="approvals-past">
-      <summary>Activity log (${log.length})</summary>
+      <summary>Activity log <span class="approvals-n">(${log.length})</span></summary>
       <div class="table-scroll" tabindex="0" role="region" aria-label="Activity log">
         <table class="activity-table">
-          <thead><tr><th>Time</th><th>Event</th><th>Skill</th><th>App</th><th>What</th><th>By</th><th>Result</th></tr></thead>
+          <thead><tr><th>Time</th><th>Event</th><th>Made with</th><th>App</th><th>What</th><th>By</th><th>Result</th></tr></thead>
           <tbody>${log.map((e) => `<tr><td>${escapeHtml(formatTimestamp(Date.parse(e.time)))}</td><td>${escapeHtml(e.event)}</td><td>${escapeHtml(e.skill ? toLabel(e.skill) : '')}</td><td>${escapeHtml(e.connector || '')}</td><td>${escapeHtml(e.summary || '')}</td><td>${escapeHtml(e.by || '')}</td><td>${escapeHtml(e.result || '')}</td></tr>`).join('') || '<tr><td colspan="7">No activity yet.</td></tr>'}</tbody>
         </table>
       </div>
@@ -3554,9 +3573,9 @@ async function renderApprovals(view) {
     const confirmBtn = el.querySelector('.confirm-btn');
     if (confirmBtn) confirmBtn.addEventListener('click', () => {
       const ack = el.querySelector('.ack-box');
-      if (ack && !ack.checked) { showToast('Tick the box to confirm you read the brand check.', 'error'); return; }
+      if (ack && !ack.checked) { fieldError(ack, 'Tick the box to confirm you read the brand check.'); return; }
       const signOff = el.querySelector('.signoff-box');
-      if (signOff && !signOff.checked) { showToast('Tick the sign-off box first.', 'error'); return; }
+      if (signOff && !signOff.checked) { fieldError(signOff, 'Tick the sign-off box first.'); return; }
       confirmBtn.disabled = true;
       decide('approve');
     });
@@ -5560,7 +5579,7 @@ function renderNeedFill() {
   const fill = async (i) => {
     const need = needs[i].label;
     const value = document.getElementById(`need-${i}`).value.trim();
-    if (!value) { showToast('Type the answer first.', 'error'); return; }
+    if (!value) { fieldError(document.getElementById(`need-${i}`), 'Type the answer first.'); return; }
     for (const raw of needs[i].raws) editor.value = editor.value.split(raw).join(value);
     editor.dispatchEvent(new Event('input'));
     let saved = false;
@@ -6036,7 +6055,7 @@ function postPictureStep(t) {
     return postStepHtml('Picture', 'now', `<p>The picture prompt is written.</p>${postBtn('studio-brief', 'Make it in Photos & videos', true)}${draftLink(pic.draft, 'Open prompt')}${failed}`);
   }
   if (!pic.needed) return postStepHtml('Picture', 'off', `<p>Not needed for this post.</p><button type="button" class="link-btn" data-act="make-picture">Add one anyway</button>`);
-  return postStepHtml('Picture', 'now', `<p>No picture yet. Make a photo with Gemini or a design with Canva.</p>${failed}${choices}`);
+  return postStepHtml('Picture', 'now', `<p>No picture yet.</p>${failed}${choices}`);
 }
 
 // How a post leaves the business, in one line: pendpost posts it after the
@@ -6072,9 +6091,9 @@ function postWhenStep(t, sched) {
   if (stage === 'ready' && t.post.words.needed) {
     return sched.linked
       ? postStepHtml('When', 'now', `${picker}<p>Pick the time, then check what goes out.</p>${postBtn('schedule', 'Schedule…', true)}${advice}`)
-      : postStepHtml('When', 'now', `${picker}<p>On the day, Needs you reminds you. Copy it, ${escapeHtml(goesOut(t, sched).doIt)}, then tick the box.</p>${/facebook|instagram/i.test(t.platform || '') && sched.enabled ? '<p class="post-hint">Want Facebook or Instagram posts scheduled for you? Switch on pendpost in <a href="#/apps">Connected apps</a>.</p>' : ''}${advice}`);
+      : postStepHtml('When', 'now', `${picker}<p>On the day, Needs you reminds you. Copy it, ${escapeHtml(goesOut(t, sched).doIt)}, then tick Posted.</p>${/facebook|instagram/i.test(t.platform || '') && sched.enabled ? '<p class="post-hint">Want Facebook or Instagram posts scheduled for you? Switch on pendpost in <a href="#/apps">Connected apps</a>.</p>' : ''}${advice}`);
   }
-  if (stage === 'ready') return postStepHtml('When', 'now', `${picker}<p>Download the picture, post it yourself, then tick the box.</p>`);
+  if (stage === 'ready') return postStepHtml('When', 'now', `${picker}<p>Download the picture, post it yourself, then tick Posted.</p>`);
   return postStepHtml('When', 'wait', `${picker}<p>Pick a day now if you like. You can post once the ${t.post.words.needed ? 'words are' : 'picture is'} ready.</p>${advice}`);
 }
 
@@ -6170,7 +6189,7 @@ function postCardHtml(t, sched) {
     <li class="post-card stage-row-${escapeHtml(t.stage)}" data-task="${escapeHtml(t.id)}">
       <div class="post-head">
         <label class="week-check" title="Tick when it's posted">
-          <input type="checkbox" class="week-done" ${t.done ? 'checked' : ''} aria-label="Posted: ${escapeHtml(t.topic)}">
+          <input type="checkbox" class="week-done" ${t.done ? 'checked' : ''} aria-label="Posted: ${escapeHtml(t.topic)}"> <span class="week-check-text">Posted</span>
         </label>
         <div class="week-task-body">
           <div class="week-task-topic">${t.platform ? `<span class="week-platform">${escapeHtml(t.platform)}</span> ` : ''}${escapeHtml(t.topic)}</div>
@@ -6220,6 +6239,8 @@ async function writePostWords(t, client, rerender, files = []) {
   if (state.postWriting[t.id]) return;
   state.postWriting[t.id] = Date.now();
   if (state.postEditing) delete state.postEditing[t.id];
+  // Writing again replaces the words, so edits to the old ones are dropped.
+  dropUnsavedWords(client, t.id);
   rerender();
   tickPostWriting();
   try {
@@ -6258,6 +6279,26 @@ function tickPostWriting() {
   }, 1000);
 }
 
+// Unused edits in the words editors of a Posts list, kept per business and
+// post before the list is drawn again (Canva poll, a finished write).
+const unsavedKey = (client, taskId) => `${client}:${taskId}`;
+function keepUnsavedWords(root) {
+  if (!root || root.dataset.client === undefined) return;
+  root.querySelectorAll('.post-card').forEach((card) => {
+    const ed = card.querySelector('.pw-editor');
+    if (!ed || ed.readOnly || card.pwOriginal === undefined) return;
+    const key = unsavedKey(root.dataset.client, card.dataset.task);
+    state.unsavedWords = state.unsavedWords || {};
+    // Being written again: the old words and their edits are replaced.
+    if ((state.postWriting || {})[card.dataset.task]) delete state.unsavedWords[key];
+    else if (ed.value !== card.pwOriginal) state.unsavedWords[key] = ed.value;
+    else delete state.unsavedWords[key];
+  });
+}
+function dropUnsavedWords(client, taskId) {
+  if (state.unsavedWords) delete state.unsavedWords[unsavedKey(client, taskId)];
+}
+
 // Fills a card's words editor or preview from its draft.
 async function loadPostWords(card) {
   const target = card.querySelector('.pw-editor[data-file], .pw-preview[data-file]');
@@ -6273,7 +6314,9 @@ async function loadPostWords(card) {
   }
   card.pwSplit = split;
   card.pwNotes = [];
-  target.value = post;
+  card.pwOriginal = post;
+  const kept = (state.unsavedWords || {})[unsavedKey(state.activeClient, card.dataset.task)];
+  target.value = kept !== undefined ? kept : post;
   target.readOnly = false;
   const notesEl = card.querySelector('.pw-notes');
   const notes = split ? split.notes : [];
@@ -6308,7 +6351,7 @@ function renderPostNeeds(card) {
   const fill = async (i) => {
     const row = el.querySelectorAll('.need-row')[i];
     const value = row.querySelector('input[type="text"]').value.trim();
-    if (!value) { showToast('Type the answer first.', 'error'); return; }
+    if (!value) { fieldError(row.querySelector('input[type="text"]'), 'Type the answer first.'); return; }
     for (const raw of needs[i].raws) editor.value = editor.value.split(raw).join(value);
     if (row.querySelector('.pn-save').checked) {
       const need = needs[i].label;
@@ -6332,7 +6375,7 @@ async function revisePostWords(card) {
   const input = card.querySelector('.pw-revise-notes');
   const editor = card.querySelector('.pw-editor');
   const notes = input.value.trim();
-  if (!notes) { showToast('Say what you want changed first.', 'error'); return; }
+  if (!notes) { fieldError(input, 'Say what you want changed first.'); return; }
   const btn = card.querySelector('[data-act="rewrite"]');
   btn.disabled = true;
   btn.textContent = 'Rewriting…';
@@ -6379,13 +6422,15 @@ async function usePostWords(card, t, rerender) {
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || 'Could not save the words.');
   if (state.postEditing) delete state.postEditing[t.id];
+  dropUnsavedWords(state.activeClient, t.id);
+  card.pwOriginal = editor.value; // used: nothing unsaved left on this card
   state.history = null;
   state.focusPostId = t.id;
   showToast(data.learned ? 'Saved. Your changes will shape later drafts. Next: the picture.' : 'Saved. Next: the picture.', 'success');
   rerender();
 }
 
-function wirePostCards(el, plan, client, rerender) {
+function wirePostCards(el, plan, client, rerender, sched = {}) {
   const patch = (id, body) => planFetch(`/plan/tasks/${encodeURIComponent(id)}`, 'PATCH', { clientName: client, ...body });
   el.querySelectorAll('.post-card').forEach((card) => {
     const t = plan.tasks.find((x) => x.id === card.dataset.task);
@@ -6486,7 +6531,10 @@ function wirePostCards(el, plan, client, rerender) {
       whenInput.addEventListener('change', async () => {
         try {
           await patch(t.id, { postAt: whenInput.value ? new Date(whenInput.value).toISOString() : '' });
-          showToast(whenInput.value ? 'Saved. Needs you reminds you on the day.' : 'Date taken off.', 'success');
+          // Facebook and Instagram with pendpost linked go out by Schedule…;
+          // everything else gets a reminder in Needs you.
+          const msg = goesOut(t, sched).system ? 'Date saved. Schedule it once the words and picture are ready.' : 'Date saved. Needs you reminds you on the day.';
+          showToast(whenInput.value ? msg : 'Date taken off.', 'success');
         } catch (err) { showToast(err.message, 'error'); }
       });
     }
@@ -6501,20 +6549,29 @@ function wirePostCards(el, plan, client, rerender) {
     });
     // Remove waits 8 s with an Undo, so a slip of the mouse loses nothing.
     // The post is only deleted on the server once the Undo has gone.
+    // Meanwhile the post is kept off any redraw of the list (removingPosts).
     card.querySelector('.week-remove').addEventListener('click', () => {
+      const key = `${client}:${t.id}`;
+      (state.removingPosts = state.removingPosts || new Set()).add(key);
       card.hidden = true;
+      // Draw the Posts list on screen now, whichever render it came from.
+      const redraw = () => {
+        const live = document.getElementById('posts-week');
+        if (live && currentRoute() === '/posts' && state.activeClient === client) renderHomeWeek(live);
+      };
       let undone = false;
       showToast('Post removed. Its drafts stay in All drafts.', '', {
         label: 'Undo',
         ms: 8000,
-        onClick: () => { undone = true; card.hidden = false; },
+        onClick: () => { undone = true; state.removingPosts.delete(key); card.hidden = false; redraw(); },
       });
       setTimeout(async () => {
         if (undone) return;
         try {
           await planFetch(`/plan/tasks/${encodeURIComponent(t.id)}?client=${encodeURIComponent(client)}`, 'DELETE');
-          if (card.isConnected) rerender();
-        } catch (err) { card.hidden = false; showToast(err.message, 'error'); }
+        } catch (err) { showToast(err.message, 'error'); }
+        state.removingPosts.delete(key);
+        redraw();
       }, 8300);
     });
   });
@@ -6585,6 +6642,12 @@ async function renderHomeWeek(el) {
   const [skills, sched] = await Promise.all([loadSkills().catch(() => []), loadScheduleStatus()]);
   if (client !== state.activeClient) return;
   const plan = data.plan;
+  // A post being removed (its Undo still showing) stays off the list, so a
+  // redraw in those seconds never brings it back.
+  if (plan && state.removingPosts) plan.tasks = plan.tasks.filter((t) => !state.removingPosts.has(`${client}:${t.id}`));
+  // Words typed on a card but not used yet survive this redraw.
+  keepUnsavedWords(el);
+  el.dataset.client = client;
 
   const planForm = (again) => `
     <div class="week-form" id="week-form"${again ? ' hidden' : ''}>
@@ -6671,12 +6734,12 @@ async function renderHomeWeek(el) {
       if (!out.found) {
         el.querySelector('#week-result').innerHTML = `
           <div class="week-empty">
-            <p>The plan didn't list any tasks, usually because it needs more details. Here's what it said:</p>
+            <p>The plan has no posts yet, usually because it needs more details. Here's what it said:</p>
             <pre class="output-text">${escapeHtml(out.output || '')}</pre>
           </div>`;
         return;
       }
-      showToast(`Planned ${out.found} task${out.found === 1 ? '' : 's'} for this week.`, 'success');
+      showToast(`Planned ${out.found} post${out.found === 1 ? '' : 's'} for this week.`, 'success');
       rerender();
     } catch (err) {
       showToast(err.message, 'error');
@@ -6710,14 +6773,19 @@ async function renderHomeWeek(el) {
     } catch (err) { showToast(err.message, 'error'); }
   });
 
-  wirePostCards(el, plan, client, rerender);
+  wirePostCards(el, plan, client, rerender, sched);
   // While Canva makes a poster for a post, look again every 10 seconds.
   clearTimeout(state.postsTimer);
   if (plan.tasks.some((t) => t.post && t.post.picture.poster && t.post.picture.poster.state === 'making')) {
     const route = currentRoute();
-    state.postsTimer = setTimeout(() => {
-      if (currentRoute() === route && state.activeClient === client && document.body.contains(el)) rerender();
-    }, 10000);
+    const tick = () => {
+      if (currentRoute() !== route || state.activeClient !== client || !document.body.contains(el)) return;
+      // The owner is typing or picking on this page: look again later.
+      const a = document.activeElement;
+      if (a && el.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) { state.postsTimer = setTimeout(tick, 10000); return; }
+      rerender();
+    };
+    state.postsTimer = setTimeout(tick, 10000);
   }
   // Came back from a tool panel's "Next" button: bring that post into view.
   if (state.focusPostId) {
@@ -7071,9 +7139,9 @@ async function openScheduleForm(draftFile, body, opts = {}) {
     if (!go) return;
     go.addEventListener('click', async () => {
       const ack = checkEl.querySelector('#sched-ack');
-      if (ack && !ack.checked) { showToast('Tick the box to confirm you read the brand check.', 'error'); return; }
+      if (ack && !ack.checked) { fieldError(ack, 'Tick the box to confirm you read the brand check.'); return; }
       const signOff = checkEl.querySelector('#sched-signoff');
-      if (signOff && !signOff.checked) { showToast('Tick the sign-off box first.', 'error'); return; }
+      if (signOff && !signOff.checked) { fieldError(signOff, 'Tick the sign-off box first.'); return; }
       go.disabled = true;
       try {
         const res = await postDashboard(`/actions/${encodeURIComponent(actionId)}/decide`, {

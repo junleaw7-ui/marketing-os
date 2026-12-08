@@ -59,6 +59,20 @@ What already works well: the Outbox preview label ("Exactly what will go out"), 
 3. #2 ghost card, #5 the Posted box
 4. Copy table, #6, #7
 
+## Fixed (same day)
+
+All seven findings and the copy table are fixed except the gate wording. The BM and Chinese text already says "waiting for approval", so renaming the English would only add churn. I tested the changes in headless Edge on a second copy of the server (port 3100) with the IDEX Professional posts, without saving anything. All 12 checks passed:
+
+- Every card shows a visible "Posted" label (3/3), and the arrow intro is gone.
+- #1: text typed in a words editor survives a full redraw of the list. Nothing is kept once the text matches the saved words again. The Canva poll also waits while the owner is typing in a field.
+- #2: a post waiting to be removed is not drawn again by a redraw, and it comes back on Undo.
+- #7: an empty "What are you promoting?" shows "Fill this in first." under the field, with `aria-invalid` and focus on the field. The error goes once the owner types.
+- #4: the new form note is shown.
+- #3: in Bahasa Melayu the Outbox shows "Jeda semua penghantaran" and "Menunggu kelulusan anda (0)", and none of the checked English strings remain.
+- No script errors on any page visited.
+
+Not tested in a browser: the real delete after 8 seconds (it would remove a real post), the Outbox approve confirm with items waiting, and the phone layout.
+
 ## Next
 
 - Run the app and reproduce #1 and #2 in a browser, at desktop and phone width.

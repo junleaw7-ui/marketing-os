@@ -2864,3 +2864,14 @@ details.ins-report[open] > summary.ic-title { margin-bottom: 8px; }
 .ins-kpis { grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); }
 .ins-next-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
 .next-actions .run-btn { padding: 7px 16px; font-size: 0.86rem; min-height: 0; box-shadow: none; }
+
+/* Posted tick on a post card: the box has a visible name. */
+.week-check { display: inline-flex; flex-direction: column; align-items: center; gap: 3px; cursor: pointer; }
+.week-check-text { font-size: 0.68rem; font-weight: 600; color: var(--text-secondary); line-height: 1; }
+
+/* A form error under its field (fieldError in app.js). */
+.field-error { margin: 4px 0 0; font-size: 0.8rem; font-weight: 500; color: var(--danger); }
+[aria-invalid="true"] { border-color: var(--danger) !important; }
+
+/* Outbox heading counts sit apart from the words, so the words translate. */
+.approvals-n { font-weight: 500; color: var(--text-secondary); }
