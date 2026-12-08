@@ -2,7 +2,8 @@
    Marketing OS theme. Loaded last, over style.css and ios.css.
    Look and feel from Movents (github.com/ZenBen5173/movents): a warm canvas,
    ink text and borders, tomato as the accent, black buttons with a hard
-   offset shadow, Space Grotesk headings, DM Sans text and Space Mono labels.
+   offset shadow, Instrument Sans headings, the system font for text (as the Component
+   Library does) and Space Mono labels.
    Motion and components follow the Component Library
    (github.com/ZenBen5173/component-library): icons that draw themselves on
    hover, a sidebar highlight that glides, catalogue cards.
@@ -54,8 +55,8 @@
   --shadow-pop: 0 1px 0 rgba(22, 21, 20, 0.04), 0 10px 24px -12px rgba(22, 21, 20, 0.28);
   --shadow-lift: 0 18px 40px -16px rgba(22, 21, 20, 0.35);
   --shadow-hard: 3px 3px 0 0 var(--ink);
-  --font: "DM Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
-  --font-display: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-display: "Instrument Sans", ui-sans-serif, system-ui, sans-serif;
   --mono: "Space Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   --serif: var(--font-display);
 
@@ -82,6 +83,8 @@ body {
   color: var(--ink);
   font-family: var(--font);
   letter-spacing: 0;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 ::selection { background: var(--sun); color: var(--ink); }
 :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
@@ -447,9 +450,9 @@ body.no-sidebar .frame { grid-template-columns: minmax(0, 1fr); }
 
 .hero h1, .home-title, .page-title {
   font-family: var(--font-display);
-  font-weight: 700;
+  font-weight: 600;
   font-size: clamp(2rem, 3.4vw, 2.7rem);
-  letter-spacing: -0.035em;
+  letter-spacing: -0.015em;
   line-height: 1.05;
   color: var(--ink);
 }
@@ -460,7 +463,7 @@ body.no-sidebar .frame { grid-template-columns: minmax(0, 1fr); }
   text-transform: uppercase;
   color: var(--tomato-ink);
 }
-h2, h3 { font-family: var(--font-display); letter-spacing: -0.02em; }
+h2, h3 { font-family: var(--font-display); letter-spacing: -0.015em; }
 .mono { font-family: var(--mono); }
 
 /* ---------- Buttons ---------- */
