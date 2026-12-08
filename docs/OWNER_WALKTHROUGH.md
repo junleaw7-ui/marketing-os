@@ -365,27 +365,41 @@ who saved your number.
 2. Pick the range (**Last 7 days**, **Last 30 days**, **This month**, **Last
    month**, **This quarter** or **Custom range**) and **Compare with**
    (**Previous period**, **Custom range** or **No comparison**). Each number
-   card shows the change, e.g. "+12%". A number with nothing behind it shows
-   "No numbers yet", never 0.
-3. **Numbers**: posts out, views, likes, comments, customer messages and
+   card shows the change, e.g. "+12%", and a small bar for each day. A
+   number with nothing behind it shows "No numbers yet", never 0.
+3. Every tab reads the same way: one sentence at the top that sums up the
+   range, the number cards, the main chart, ranked lists, **What to do
+   next**, then the details. Click a row in a list (a topic, a channel, a
+   platform, a competitor or a campaign) to see only that; click it again,
+   or the × on the chip at the top, to see everything.
+4. **What to do next**: up to three cards, picked by fixed rules from the
+   numbers on the page, never by the assistant. **Fix this** (posts with no
+   numbers yet, messages not replied to), **Keep doing** (a platform or
+   campaign is clearly ahead), **Try this** (answer what customers ask most
+   in a post) or **Check later** (too little to go on yet, or no clear
+   winner). The card's button opens the page where you do it, such as a new
+   post with its first answer filled in, Plan my week, the Inbox or the
+   Library. Nothing is made or sent until you do it there.
+5. **Numbers**: posts out, views, likes, comments, customer messages and
    recorded enquiries, with a chart per day. To add your sales: open **Your
    own sheets**, pick where the sheet is (an attached Excel/CSV, Business
    records or Google Sheets), click **Show its columns**, name it, pick the
    date column and the number column (or "count the rows"), tick **It's
    money (RM)** if it is, and click **Add this sheet**.
-4. **Customers**: the first time, click **Suggest topics** (or **Type my
+6. **Customers**: the first time, click **Suggest topics** (or **Type my
    own**), edit the list and click **Save topics**. Your messages are sorted
    into those topics in a minute; new ones get their topic when the Inbox
    drafts a reply. Change any message's topic from its drop-down.
-5. **Post campaigns**: views per campaign, with **Replies** and **Orders
+7. **Post campaigns**: views per post for each campaign (click one to see
+   its posts), with **Replies** and **Orders
    or enquiries**. A WhatsApp broadcast or email counts **Sent to**,
    replies and orders instead of views and likes.
-6. **Competitors**: add a competitor, then **Write down what you saw**: the
+8. **Competitors**: add a competitor, then **Write down what you saw**: the
    date, posts seen since last time, a price or promo, a link, a note.
-7. **Trends**: click **Is this trend for us?**, paste the trend. The result
+9. **Trends**: click **Is this trend for us?**, paste the trend. The result
    is a scorecard: Fits our brand, Fits our customers, Easy to make, Good
    timing (Yes, Partly or No, with why), and Use it / Maybe / Skip.
-8. Under Numbers, Customers or Competitors, click **Write the note** for a
+10. Under Numbers, Customers or Competitors, click **Write the note** for a
    short note on what the numbers on screen mean. It is also kept under
    **Past reports** at the bottom, with older write-ups and their charts.
 
