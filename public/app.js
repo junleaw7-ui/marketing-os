@@ -590,12 +590,10 @@ async function router() {
       await renderShop(view);
     } else if (route === '/sales') {
       await renderShopSales(view);
-    } else if (route === '/profile') {
-      await renderProfile(view);
+    } else if (route === '/profile' || route === '/library') {
+      await renderProfile(view, { focus: route === '/library' ? 'know' : '' });
     } else if (route === '/inbox') {
       await renderInbox(view);
-    } else if (route === '/library') {
-      await renderLibrary(view);
     } else if (route === '/customers') {
       await renderCustomers(view);
     } else {
@@ -1007,7 +1005,7 @@ POST_STARTS.splice(0, 0,
     fields: [
       { id: 'what', label: 'What should suppliers or partners know?', required: true, placeholder: 'e.g. how to register as a fresh fruit bunch supplier' },
       { id: 'needs', label: 'What do you ask from them?', multiline: true, placeholder: 'e.g. MSPO certificate, plot location for traceability' },
-      { id: 'contact', label: 'Who should they contact?', placeholder: 'Leave blank to use your business library' },
+      { id: 'contact', label: 'Who should they contact?', placeholder: 'Leave blank to use your brand profile' },
     ],
     skill: companySkill,
     brief: (v) => [
@@ -1051,7 +1049,7 @@ function postStartFormHtml(s) {
         <select id="ps-platform">${s.platforms.map((p) => `<option value="${escapeHtml(p)}">${escapeHtml(p)}</option>`).join('')}</select>
       </label>
       ${s.fields.map(field).join('')}
-      <p class="post-start-note">Drafts use only what you type here, your brand profile and your Business library. Anything else they need is left blank for you to fill in.</p>
+      <p class="post-start-note">Drafts use only what you type here, your brand profile and your shop. Anything else they need is left blank for you to fill in.</p>
       <div class="post-start-actions">
         <button type="submit" class="run-btn" id="ps-go">Write my draft</button>
         <button type="button" class="link-btn" id="ps-cancel">Cancel</button>
@@ -2272,7 +2270,7 @@ async function renderHistory(view) {
 /* ---------- My business: Profile, Apps, Settings ---------- */
 
 function businessTabs(active) {
-  const tabs = [['/profile', 'Brand profile'], ['/library', 'Business library'], ['/apps', 'Connected apps'], ['/settings', 'Settings'], ['/more', 'More']];
+  const tabs = [['/profile', 'Brand profile'], ['/shop', 'Shop'], ['/apps', 'Connected apps'], ['/settings', 'Settings'], ['/more', 'More']];
   return `<nav class="sub-tabs" aria-label="My business">${tabs.map(([route, label]) => `<a href="#${route}" class="sub-tab${route === active ? ' active' : ''}">${escapeHtml(label)}</a>`).join('')}<a href="#/onboard" class="sub-tab sub-tab-add">+ Add a business</a></nav>`;
 }
 
@@ -2316,23 +2314,23 @@ const LIBRARY_SECTIONS = [
   },
 ];
 
-async function renderLibrary(view) {
-  view.innerHTML = `<div class="empty-state">Loading your library...</div>`;
+// Facts, contacts and standard answers: a section of the Brand profile.
+// Products are the Shop's (shop.js); they are not sent back on save.
+const KNOW_SECTIONS = LIBRARY_SECTIONS.filter((sec) => sec.key !== 'products');
+const KNOW_ICONS = { facts: 'badge-check', contacts: 'phone', answers: 'message-square-quote' };
+async function renderLibrary(host) {
+  host.innerHTML = `<div class="empty-state">Loading${DOTS}</div>`;
   const client = state.activeClient;
   const lib = await fetchJson(`/library?client=${encodeURIComponent(client)}`);
+  delete lib.products;
   let saved = JSON.stringify(lib);
 
-  view.innerHTML = `
-    ${businessTabs('/library')}
-    <div class="hero hero-wide">
-      <h1>Business library</h1>
-      <p>Facts, products and contacts you check once. Every draft for ${escapeHtml(clientLabel(client))} can use them, so you don't type them again and the assistant never has to guess them. When a draft finds something missing, you can fill it in under the draft and save it here.</p>
-    </div>
+  host.innerHTML = `
     <div id="lib-tools"></div>
     <div class="onboard-form profile-form" id="lib-form"></div>
     <div class="onboard-actions lib-actions">
-      <button type="button" class="run-btn" id="lib-save" disabled>Save library</button>
-      <button type="button" class="secondary-btn" id="lib-reset" disabled>Undo unsaved edits</button>
+      <button type="button" class="run-btn" id="lib-save" disabled>${licon('check', 16)} Save</button>
+      <button type="button" class="secondary-btn" id="lib-reset" disabled>${licon('undo-2', 16)} Undo</button>
     </div>`;
 
   const form = document.getElementById('lib-form');
@@ -2345,9 +2343,9 @@ async function renderLibrary(view) {
   };
 
   const draw = () => {
-    form.innerHTML = LIBRARY_SECTIONS.map((sec) => `
-      <div class="onboard-section lib-section">
-        <h2>${escapeHtml(sec.title)} <span class="lib-count">${lib[sec.key].length || ''}</span></h2>
+    form.innerHTML = KNOW_SECTIONS.map((sec) => `
+      <div class="onboard-section lib-section" id="know-${sec.key}">
+        <h2>${licon(KNOW_ICONS[sec.key], 20)} ${escapeHtml(sec.title)} <span class="lib-count">${lib[sec.key].length || ''}</span></h2>
         <p class="onboard-hint">${escapeHtml(sec.hint)}</p>
         ${lib[sec.key].length ? '' : '<p class="lib-empty">Nothing here yet.</p>'}
         <ul class="lib-list">
@@ -2379,7 +2377,7 @@ async function renderLibrary(view) {
   form.addEventListener('click', (e) => {
     const add = e.target.closest('[data-add]');
     if (add) {
-      const sec = LIBRARY_SECTIONS.find((s) => s.key === add.dataset.add);
+      const sec = KNOW_SECTIONS.find((s) => s.key === add.dataset.add);
       lib[sec.key].push(Object.fromEntries(sec.fields.map((f) => [f.key, ''])));
       draw();
       document.getElementById(`lib-${sec.key}-${lib[sec.key].length - 1}-${sec.fields[0].key}`).focus();
@@ -2406,20 +2404,20 @@ async function renderLibrary(view) {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Could not save your library.');
       // The server drops empty rows: show what was kept.
-      for (const sec of LIBRARY_SECTIONS) lib[sec.key] = data[sec.key];
+      for (const sec of KNOW_SECTIONS) lib[sec.key] = data[sec.key];
       saved = JSON.stringify(lib);
       draw();
-      showToast('Library saved. New drafts will use it.', 'success');
+      showToast('Saved. New drafts will use it.', 'success');
     } catch (err) {
       showToast(err.message || 'Something went wrong.', 'error');
       syncDirty();
     }
   });
-  libraryTools(view, client, () => JSON.stringify(lib) !== saved);
+  libraryTools(host, client, () => JSON.stringify(lib) !== saved);
 }
 
 /* Library: health, what drafts asked for, and the two imports. */
-async function libraryTools(view, client, isDirty) {
+async function libraryTools(host, client, isDirty) {
   const box = document.getElementById('lib-tools');
   if (!box) return;
   let data;
@@ -2427,17 +2425,20 @@ async function libraryTools(view, client, isDirty) {
   const c = data.counts;
   const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
   const readOn = data.website && data.website.readAt ? new Date(data.website.readAt).toLocaleDateString('en-MY', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
-  const reload = () => { if (currentRoute() === '/library') renderLibrary(view); };
+  const reload = () => { if (host.isConnected) renderLibrary(host); };
   const guard = () => !isDirty() || window.confirm('You have unsaved edits below. Importing reloads the page and loses them. Go on?');
 
   box.innerHTML = `
     <section class="lib-health onboard-section">
-      <h2>How full is your library?</h2>
-      <p class="lib-health-line">${plural(c.facts, 'fact', 'facts')} · ${plural(c.products, 'product', 'products')} · ${plural(c.contacts, 'contact', 'contacts')} · ${plural(c.answers, 'standard answer', 'standard answers')}
-        · Website: ${data.website ? `${escapeHtml(data.website.url)}${readOn ? `, read ${escapeHtml(readOn)}` : ''}` : 'not added'}</p>
+      <div class="know-stats">
+        <button type="button" data-jump="know-facts">${licon('badge-check', 18)}<b>${c.facts}</b><small>${c.facts === 1 ? 'fact' : 'facts'}</small></button>
+        <button type="button" data-jump="know-contacts">${licon('phone', 18)}<b>${c.contacts}</b><small>${c.contacts === 1 ? 'contact' : 'contacts'}</small></button>
+        <button type="button" data-jump="know-answers">${licon('message-square-quote', 18)}<b>${c.answers}</b><small>${c.answers === 1 ? 'answer' : 'answers'}</small></button>
+        <a href="#/shop">${licon('store', 18)}<b>${c.products}</b><small>in the shop</small></a>
+      </div>
       <div class="lib-import-btns">
-        <button type="button" class="secondary-btn" id="lib-imp-sheet">Import a price list (Excel or CSV)</button>
-        <button type="button" class="secondary-btn" id="lib-imp-site">${data.website ? 'Read your website again' : 'Fill it from your website'}</button>
+        <button type="button" class="secondary-btn" id="lib-imp-site">${licon('globe', 16)} ${data.website ? 'Read my website again' : 'Fill from my website'}</button>
+        ${data.website ? `<small class="onboard-hint">${escapeHtml(data.website.url)}${readOn ? ` · read ${escapeHtml(readOn)}` : ''}</small>` : ''}
       </div>
       <div id="lib-imp-panel" hidden></div>
       ${data.gaps.length ? `
@@ -2476,7 +2477,6 @@ async function libraryTools(view, client, isDirty) {
   });
 
   const panel = document.getElementById('lib-imp-panel');
-  document.getElementById('lib-imp-sheet').addEventListener('click', () => priceListImport(panel, client, guard, reload));
   document.getElementById('lib-imp-site').addEventListener('click', () => websiteImport(panel, client, data.website, guard, reload));
 }
 
@@ -2539,7 +2539,7 @@ function priceListImport(panel, client, guard, reload) {
           <thead><tr><th>Row</th><th>Name</th><th>For</th><th>Price</th><th>Link</th><th></th></tr></thead>
           <tbody>${pre.rows.map((r) => `<tr class="${r.skip ? 'is-skip' : r.problem ? 'is-warn' : ''}"><td>${r.row}</td><td>${escapeHtml(r.item.name)}</td><td>${escapeHtml(r.item.for)}</td><td>${escapeHtml(r.item.price)}</td><td>${escapeHtml(r.item.link)}</td><td>${escapeHtml(r.problem || (r.updates ? 'Updates the one in your library' : 'New'))}</td></tr>`).join('')}</tbody>
         </table></div>
-        ${updates ? '<label class="app-toggle"><input type="checkbox" id="lib-over" checked> <span>Update products already in the library (same name) with these prices</span></label>' : ''}
+        ${updates ? '<label class="app-toggle"><input type="checkbox" id="lib-over" checked> <span>Update items already in your shop (same name) with these prices</span></label>' : ''}
         <button type="button" class="run-btn" id="lib-go" ${good.length ? '' : 'disabled'}>Import ${good.length} product${good.length === 1 ? '' : 's'}</button>`;
       out.querySelector('#lib-go').addEventListener('click', async () => {
         if (!guard()) return;
@@ -2586,7 +2586,7 @@ function websiteImport(panel, client, website, guard, reload) {
       ${groups.filter(([k]) => r[k].length).map(([k, title, line]) => `
         <h4>${title}</h4>
         <ul class="lib-sugg">${r[k].map((x, i) => `<li><label><input type="checkbox" checked data-k="${k}" data-i="${i}"> <span><b>${escapeHtml(line(x))}</b><small>From the page: “${escapeHtml(x.quote.slice(0, 220))}”</small></span></label></li>`).join('')}</ul>`).join('')}
-      <button type="button" class="run-btn" id="lib-site-save">Add the ticked ones to the library</button>`
+      <button type="button" class="run-btn" id="lib-site-save">Add the ticked ones</button>`
       : '<p class="inbox-note">Nothing on those pages could be used. Try the address of your About or Products page.</p>';
     const save = out.querySelector('#lib-site-save');
     if (save) save.addEventListener('click', async () => {
@@ -2748,7 +2748,7 @@ function renderOnboard(view) {
         </div>
         ${onboardField('orderContact', 'Where customers order or ask (optional)', { placeholder: 'e.g. WhatsApp 012-345 6789, or orders@yourshop.my' })}
         ${onboardField('website', 'Your website (optional)', { placeholder: 'e.g. www.yourshop.com.my' })}
-        <p class="onboard-hint">These two go straight into your Business library, so drafts never have to ask for them. With a website, you can fill the library from it later in one click.</p>
+        <p class="onboard-hint">These two go straight into your brand profile, so drafts never have to ask for them. With a website, you can fill your profile from it later in one click.</p>
       </div>
 
       <div class="onboard-section">
@@ -3289,7 +3289,7 @@ async function renderInbox(view, opts = {}) {
     ${messageTabs('/inbox')}
     <div class="hero hero-wide">
       <h1>Inbox</h1>
-      <p>Messages people sent ${escapeHtml(clientLabel(client))}. For each one the assistant says what it is and who should handle it, and drafts a reply from your business library. Nothing is sent from here: you copy the reply, or send it through the Outbox once you approve it.</p>
+      <p>Messages people sent ${escapeHtml(clientLabel(client))}. For each one the assistant says what it is and who should handle it, and drafts a reply from your brand profile. Nothing is sent from here: you copy the reply, or send it through the Outbox once you approve it.</p>
     </div>
     <div class="inbox-sources">
       ${gmail
@@ -3392,8 +3392,8 @@ async function renderInbox(view, opts = {}) {
       learnBtn.disabled = true;
       try {
         await postDashboard('/library/add', { clientName: client, section: 'answers', item: { question: box.dataset.question, answer } });
-        box.innerHTML = '<p class="inbox-learn-q">Saved to your Business library. Click <b>Draft again</b> to use it in this reply.</p>';
-        showToast('Saved to your Business library.', 'success');
+        box.innerHTML = '<p class="inbox-learn-q">Saved to your brand profile. Click <b>Draft again</b> to use it in this reply.</p>';
+        showToast('Saved to your brand profile.', 'success');
       } catch (err) { showToast(err.message, 'error'); learnBtn.disabled = false; }
     });
     const doneBtn = el.querySelector('.inbox-done');
@@ -3718,7 +3718,15 @@ async function renderApps(view) {
 
 /* ---------- Edit my profile ---------- */
 
-async function renderProfile(view) {
+// Jump within a page without touching the hash (the router owns it).
+document.addEventListener('click', (e) => {
+  const j = e.target.closest('[data-jump]');
+  if (!j) return;
+  const el = document.getElementById(j.dataset.jump);
+  if (el) { e.preventDefault(); el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+});
+
+async function renderProfile(view, { focus = '' } = {}) {
   view.innerHTML = `<div class="empty-state">Loading profile...</div>`;
   const client = state.activeClient;
   const [profile, kind] = await Promise.all([fetchJson(`/profile?client=${encodeURIComponent(client)}`), loadBusinessType(client)]);
@@ -3726,13 +3734,43 @@ async function renderProfile(view) {
 
   view.innerHTML = `
     ${businessTabs('/profile')}
-    <div class="hero hero-wide">
-      <h1>${escapeHtml(profile.label)} profile</h1>
-      <p>How your business sounds, what to say and what never to say. Change the wording yourself, or show the assistant a post you liked or disliked and it suggests changes. Nothing changes until you click Save profile.</p>
+    <div class="page-head">
+      <div>
+        <div class="ds-eyebrow">Brand profile</div>
+        <h1 class="page-title">${escapeHtml(profile.label)}</h1>
+        <p class="page-sub">Every draft reads this first. Nothing changes until you save.</p>
+      </div>
     </div>
+    <nav class="jump-chips" aria-label="On this page">
+      <button type="button" class="chip-btn" data-jump="pf-voice">${licon('audio-lines', 15)} Voice</button>
+      <button type="button" class="chip-btn" data-jump="pf-know">${licon('book-open-check', 15)} What we know</button>
+      <a class="chip-btn" href="#/shop">${licon('store', 15)} Shop</a>
+      <button type="button" class="chip-btn" data-jump="pf-kind-sec">${licon('building-2', 15)} Kind of business</button>
+      <button type="button" class="chip-btn" data-jump="pf-ai">${licon('sparkles', 15)} Improve with AI</button>
+    </nav>
     <div class="onboard-form profile-form">
-      <div class="onboard-section">
-        <h2>Kind of business</h2>
+      <div class="onboard-section onboard-review" id="pf-voice">
+        <h2 id="pf-brand-title">${licon('audio-lines', 20)} How your business sounds</h2>
+        <div class="brand-card" id="pf-brand-card"></div>
+        <details class="brand-edit" id="pf-brand-edit">
+          <summary>Change the wording</summary>
+          <p class="onboard-hint">Lines starting with # are headings and lines starting with - are points.</p>
+          <textarea class="brief-input" id="pf-brand" aria-labelledby="pf-brand-title"></textarea>
+        </details>
+        <div class="onboard-actions">
+          <button type="button" class="run-btn" id="pf-save" disabled>${licon('check', 16)} Save</button>
+          <button type="button" class="secondary-btn" id="pf-reset" disabled>${licon('undo-2', 16)} Undo</button>
+        </div>
+      </div>
+
+      <section class="know-wrap" id="pf-know">
+        <h2 class="know-h">${licon('book-open-check', 22)} What we know</h2>
+        <p class="onboard-hint">Facts, contacts and answers drafts may use as written. Anything missing shows as [NEED: ...], never a guess.</p>
+        <div id="pf-know-host"></div>
+      </section>
+
+      <div class="onboard-section" id="pf-kind-sec">
+        <h2>${licon('building-2', 20)} Kind of business</h2>
         <p class="onboard-hint">Sets the choices on Home and who drafts are written for. For a company, someone ticks a sign-off box before anything goes out.</p>
         <fieldset class="onboard-kind" id="pf-kind">
           <legend class="visually-hidden">Kind of business</legend>
@@ -3744,23 +3782,9 @@ async function renderProfile(view) {
         </fieldset>
         <button type="button" class="secondary-btn" id="pf-kind-save" disabled>Save kind of business</button>
       </div>
-      <div class="onboard-section onboard-review">
-        <h2 id="pf-brand-title">How your business sounds</h2>
-        <p class="onboard-hint">The assistant reads this before writing anything for you. Your previous version is kept as a backup each time you save.</p>
-        <div class="brand-card" id="pf-brand-card"></div>
-        <details class="brand-edit" id="pf-brand-edit">
-          <summary>Change the wording</summary>
-          <p class="onboard-hint">Type straight into the text. Lines starting with # are headings and lines starting with - are points.</p>
-          <textarea class="brief-input" id="pf-brand" aria-labelledby="pf-brand-title"></textarea>
-        </details>
-      </div>
-      <div class="onboard-actions">
-        <button type="button" class="run-btn" id="pf-save" disabled>Save profile</button>
-        <button type="button" class="secondary-btn" id="pf-reset" disabled>Undo unsaved edits</button>
-      </div>
 
-      <div class="onboard-section" style="margin-top:24px">
-        <h2>Improve with AI</h2>
+      <div class="onboard-section" id="pf-ai">
+        <h2>${licon('sparkles', 20)} Improve with AI</h2>
         <p class="onboard-hint">Fill in at least one. The AI suggests an updated profile for you to review — it never saves on its own.</p>
         <label class="brief-label">A post you liked, and why
           <textarea class="brief-input" id="pf-liked" rows="3"></textarea>
@@ -3831,6 +3855,11 @@ async function renderProfile(view) {
   };
   syncDirty();
   editor.addEventListener('input', syncDirty);
+
+  const knowHost = document.getElementById('pf-know-host');
+  renderLibrary(knowHost).then(() => {
+    if (focus === 'know') document.getElementById('pf-know').scrollIntoView({ block: 'start' });
+  }).catch((err) => { knowHost.innerHTML = `<p class="inbox-note">${escapeHtml(err.message)}</p>`; });
 
   resetBtn.addEventListener('click', () => {
     editor.value = savedText;
@@ -5597,13 +5626,13 @@ function renderNeedFill() {
           body: JSON.stringify({ clientName: state.activeClient, section, item }),
         });
         const data = await res.json();
-        if (!res.ok) throw new Error(data.error || 'Could not save it to your library.');
+        if (!res.ok) throw new Error(data.error || 'Could not save it to your brand profile.');
         saved = true;
       } catch (err) {
-        showToast(`Put in the draft, but not saved to your library: ${err.message}`, 'error');
+        showToast(`Put in the draft, but not saved to your brand profile: ${err.message}`, 'error');
       }
     }
-    if (saved) showToast('Put in the draft and saved to your library.', 'success');
+    if (saved) showToast('Put in the draft and saved to your brand profile.', 'success');
     else if (!document.getElementById(`need-save-${i}`).checked) showToast('Put in the draft.', 'success');
     renderNeedFill();
   };
@@ -6363,8 +6392,8 @@ function renderPostNeeds(card) {
       const item = section === 'contacts' ? { label, value } : { text: `${label}: ${value}`, source: 'Owner, filled in a draft' };
       try {
         await postDashboard('/library/add', { clientName: state.activeClient, section, item });
-        showToast('Put in the words and saved to your library.', 'success');
-      } catch (err) { showToast(`Put in the words, but not saved to your library: ${err.message}`, 'error'); }
+        showToast('Put in the words and saved to your brand profile.', 'success');
+      } catch (err) { showToast(`Put in the words, but not saved to your brand profile: ${err.message}`, 'error'); }
     }
     renderPostNeeds(card);
   };

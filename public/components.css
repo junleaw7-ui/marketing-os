@@ -271,3 +271,28 @@ body.modal-open { overflow: hidden; }
 }
 .mos-modal input:focus, .mos-modal select:focus, .mos-modal textarea:focus, .read-list input:focus { outline: none; border-color: var(--ink); box-shadow: 2px 2px 0 0 var(--ink); }
 .cat-table td:first-child, .cat-table th:first-child { width: 56px; }
+
+/* ---------- Brand profile ---------- */
+.jump-chips {
+  position: sticky; top: calc(var(--topbar-h, 60px) + 8px); z-index: 20; display: flex; flex-wrap: wrap; gap: 6px;
+  padding: 8px; margin: 0 0 16px; background: rgba(247, 245, 239, 0.88); backdrop-filter: blur(8px); border-radius: 999px; width: fit-content;
+}
+.jump-chips .chip-btn { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
+.profile-form .onboard-section h2, .know-h { display: flex; align-items: center; gap: 8px; }
+.profile-form .onboard-section, .know-wrap { scroll-margin-top: calc(var(--topbar-h, 60px) + 70px); }
+.know-wrap { margin: 28px 0; }
+.know-h { font-family: var(--font-display); font-size: 1.35rem; margin: 0 0 4px; }
+.know-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; }
+.know-stats > * {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 12px 14px; cursor: pointer; text-align: left;
+  background: #fff; border: 1.5px solid var(--ink); border-radius: 14px; color: var(--ink); text-decoration: none; font: inherit;
+  transition: transform 0.15s, box-shadow 0.15s;
+}
+.know-stats > *:hover { transform: translateY(-2px); box-shadow: 3px 3px 0 0 var(--ink); }
+.know-stats b { font-family: var(--font-display); font-size: 1.5rem; line-height: 1.1; }
+.know-stats small { color: var(--text-secondary); }
+.lib-health.onboard-section > h2:empty { display: none; }
+.lib-import-btns { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+@media (max-width: 720px) { .know-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } .jump-chips { border-radius: 14px; } }
+#view .know-stats > a, #view .know-stats > a * { color: var(--ink); text-decoration: none; }
+.profile-form .onboard-actions .run-btn { width: auto; flex: none; }

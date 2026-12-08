@@ -1386,7 +1386,13 @@ app.put('/library', (req, res) => {
   if (!library || typeof library !== 'object') return res.status(400).json({ error: 'Nothing to save.' });
   // The page does not send the website line back: keep it.
   const before = LIBRARY.get(business);
-  const saved = LIBRARY.save(business, { ...library, website: library.website || before.website, dismissed: library.dismissed || before.dismissed });
+  // The Brand profile page does not send products (the Shop owns them): keep them.
+  const saved = LIBRARY.save(business, {
+    ...library,
+    products: Array.isArray(library.products) ? library.products : before.products,
+    website: library.website || before.website,
+    dismissed: library.dismissed || before.dismissed,
+  });
   logLine('invocations.log', `${new Date().toISOString()} library-save ${business || 'root'} SUCCESS`);
   res.json(saved);
 });
