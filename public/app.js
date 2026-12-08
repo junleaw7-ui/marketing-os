@@ -512,24 +512,49 @@ const PAGE_PARENT = {
 };
 const NAV_ROUTES = new Set(['/', '/posts', '/inbox', '/insights', '/profile']);
 
+// Breadcrumbs (Component Library's Breadcrumbs): where a page sits, from its
+// tab down. The crumbs stagger in and their separators slide in with them.
+const CRUMB_ROOTS = { '/': 'Home', '/posts': 'Posts', '/inbox': 'Messages', '/insights': 'Insights', '/profile': 'Business' };
+function crumbTrail(route) {
+  const trail = [route];
+  let at = route === '/onboard' ? '/profile' : PAGE_PARENT[route];
+  while (at && trail.length < 6) { trail.unshift(at); at = PAGE_PARENT[at]; }
+  return trail;
+}
+function breadcrumbsHtml(trail) {
+  return `<nav class="crumbs" aria-label="Breadcrumb"><ol>${trail.map((r, i) => {
+    const label = i === 0 && CRUMB_ROOTS[r] ? CRUMB_ROOTS[r] : PAGE_NAMES[r];
+    const sep = i ? `<span class="crumb-sep" aria-hidden="true">${licon('chevron-right', 14)}</span>` : '';
+    return `<li style="--i:${i}">${sep}${i === trail.length - 1 ? `<span class="crumb-now" aria-current="page">${escapeHtml(label)}</span>` : `<a class="crumb" href="#${r}">${escapeHtml(label)}</a>`}</li>`;
+  }).join('')}</ol></nav>`;
+}
+
 function addBackButton(view, route, prev, viaNav) {
   if (route === '/welcome') return;
-  // The page has its own Back (Results, Set up my business): no second one.
-  if (view.querySelector('.back-btn, .own-back')) return;
-  // A click in the top bar or sidebar: the sidebar is the way around.
-  if (viaNav) return;
-  let target = prev && prev !== route && prev !== '/welcome' && PAGE_NAMES[prev] ? prev : '';
-  if (NAV_ROUTES.has(route)) {
-    // Just created a business (or arrived from Welcome): Home is the start,
-    // going back to the finished setup form makes no sense.
-    if (viaNav || !target || (route === '/' && (target === '/welcome' || target === '/onboard'))) return;
-  } else if (!target) {
-    target = route === '/onboard' ? (state.businessChosen ? '/profile' : '/welcome') : PAGE_PARENT[route] || '/';
+  // Every page under a tab shows its trail; the tabs themselves need none.
+  const trail = !NAV_ROUTES.has(route) && state.businessChosen ? crumbTrail(route) : null;
+  let target = '';
+  // The page has its own Back (Results, Set up my business), or it was
+  // opened from the top bar or sidebar: no Back button.
+  if (!view.querySelector('.back-btn, .own-back') && !viaNav) {
+    target = prev && prev !== route && prev !== '/welcome' && PAGE_NAMES[prev] ? prev : '';
+    if (NAV_ROUTES.has(route)) {
+      // Just created a business (or arrived from Welcome): Home is the start,
+      // going back to the finished setup form makes no sense.
+      if (route === '/' && (target === '/welcome' || target === '/onboard')) target = '';
+    } else if (!target) {
+      target = trail ? '' : route === '/onboard' ? '/welcome' : PAGE_PARENT[route] || '/';
+    } else if (trail && trail.includes(target)) {
+      target = ''; // the trail already links there
+    }
   }
+  if (!target && !trail) return;
   view.insertAdjacentHTML('afterbegin', `
     <div class="page-back-row">
-      <button type="button" class="page-back" id="page-back">${icon('chevron-left', 16)}<span>Back to ${escapeHtml(PAGE_NAMES[target])}</span></button>
+      ${target ? `<button type="button" class="page-back" id="page-back">${icon('chevron-left', 16)}<span>Back to ${escapeHtml(PAGE_NAMES[target])}</span></button>` : ''}
+      ${trail ? breadcrumbsHtml(trail) : ''}
     </div>`);
+  if (!target) return;
   document.getElementById('page-back').addEventListener('click', () => {
     if (target === prev && history.length > 1) history.back();
     else { state.trail = []; location.hash = `#${target}`; } // up to the parent: a new trail
@@ -3010,7 +3035,14 @@ async function renderCustomers(view) {
     const key = (e.target.closest('tr') || {}).dataset ? e.target.closest('tr').dataset.key : '';
     if (e.target.closest('.cu-stop')) call('/customers/update', { key, changes: { stopped: true } }, 'On the do-not-send list.');
     else if (e.target.closest('.cu-unstop')) call('/customers/update', { key, changes: { stopped: false, agreed: 'yes' } }, 'They get updates again.');
-    else if (e.target.closest('.cu-del') && window.confirm('Delete this customer from the list?')) call('/customers/delete', { key }, 'Deleted.');
+    else if (e.target.closest('.cu-del')) {
+      const who = (e.target.closest('tr').querySelector('td') || {}).textContent || '';
+      confirmDelete({
+        title: 'Delete this customer', confirmLabel: 'Delete customer', fields: [{ expect: confirmWord(who) }],
+        description: `${who.trim() || 'This customer'} is taken off your customer list for good, with their groups and whether they agreed to updates.`,
+        warnings: ['If they said STOP, deleting them also forgets that. Use Do not send instead to keep them off every broadcast.'],
+      }).then((ok) => { if (ok) call('/customers/delete', { key }, 'Deleted.'); });
+    }
   });
   const addForm = document.getElementById('cu-add');
   document.getElementById('cu-add-open').addEventListener('click', () => { addForm.hidden = !addForm.hidden; });
@@ -4053,15 +4085,28 @@ function insightChartSvg(data, width = 640) {
   const ticks = [];
   for (let v = 0; v <= top + 1e-9; v += step) ticks.push(v);
   const grid = ticks.map((v) => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" class="ic-grid"/><text x="${L - 8}" y="${y(v) + 4}" class="ic-tick" text-anchor="end">${escapeHtml(fmtNum(v))}</text>`).join('');
-  const xLabels = xs.map((x, i) => (i % every === 0 ? `<text x="${cx(i)}" y="${H - 12}" class="ic-tick" text-anchor="middle">${escapeHtml(shortX(x))}</text>` : '')).join('');
+  const xLabels = xs.map((x, i) => (i % every === 0 ? `<text x="${cx(i)}" y="${H - 12}" class="ic-tick lv-x" data-i="${i}" text-anchor="middle">${escapeHtml(shortX(x))}</text>` : '')).join('');
+  // Living Charts (Component Library): the first line gets a soft fill and
+  // a light that travels it; points breathe one after another; bars get a
+  // sweeping shimmer. Every mark rests at its real value.
+  const id = `ic${Math.random().toString(36).slice(2, 8)}`;
+  const tops = xs.map(() => T + ph);
   let marks = '';
+  let glow = '';
+  let fills = '';
   if (data.kind === 'line') {
     series.forEach((s) => {
       const pts = s.values.map((v, i) => (v === null ? null : [cx(i), y(v)]));
-      let d = '';
-      pts.forEach((p, i) => { if (p) d += `${d && pts[i - 1] ? 'L' : 'M'}${p[0].toFixed(1)},${p[1].toFixed(1)}`; });
-      marks += `<path d="${d}" class="ic-line ic-s${s.i + 1}${s.i ? ' ic-dash' : ''}"/>`;
-      if (xs.length <= 45) marks += pts.map((p) => (p ? `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${xs.length > 20 ? 2.5 : 4}" class="ic-dot ic-s${s.i + 1}"/>` : '')).join('');
+      pts.forEach((p, i) => { if (p) tops[i] = Math.min(tops[i], p[1]); });
+      const d = CHARTS.pathOf(pts);
+      if (!s.i && xs.length > 1) {
+        // The fill only under a run with no gaps, from the first point to the last.
+        const run = pts.filter(Boolean);
+        if (run.length === pts.length) fills += `<path class="ic-area" d="${d} L${run[run.length - 1][0].toFixed(1)} ${T + ph} L${run[0][0].toFixed(1)} ${T + ph} Z" fill="url(#${id}-fill)"/>`;
+      }
+      marks += `<path d="${d}" class="ic-line lv-base ic-s${s.i + 1}${s.i ? ' ic-dash' : ''}"/>`;
+      if (!s.i) glow += `<path d="${d}" class="ic-line lv-halo ic-s1"/><path d="${d}" class="ic-line lv-core ic-s1"/>`;
+      if (xs.length <= 45) marks += pts.map((p, i) => (p ? `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${xs.length > 20 ? 2.5 : 3.5}" class="ic-dot lv-pt ic-s${s.i + 1}" data-i="${i}" style="--i:${i % 16}"/>` : '')).join('');
     });
   } else {
     const n = series.length;
@@ -4071,21 +4116,28 @@ function insightChartSvg(data, width = 640) {
         if (v === null || v <= 0) return;
         const x0 = cx(i) - (n * bw + (n - 1) * 2) / 2 + k * (bw + 2);
         const y0 = y(v); const h = T + ph - y0; const r = Math.min(4, h, bw / 2);
-        marks += `<path class="ic-bar ic-s${s.i + 1}" d="M${x0},${T + ph}V${y0 + r}Q${x0},${y0} ${x0 + r},${y0}H${x0 + bw - r}Q${x0 + bw},${y0} ${x0 + bw},${y0 + r}V${T + ph}Z"/>`;
+        tops[i] = Math.min(tops[i], y0);
+        const d = `M${x0},${T + ph}V${y0 + r}Q${x0},${y0} ${x0 + r},${y0}H${x0 + bw - r}Q${x0 + bw},${y0} ${x0 + bw},${y0 + r}V${T + ph}Z`;
+        marks += `<g class="ch-bar-g" style="--i:${i % 24}"><path class="ic-bar ic-s${s.i + 1}" data-i="${i}" d="${d}"/><path class="lv-bar-shade" d="${d}" fill="url(#${id}-shade)"/></g>`;
+        glow += `<path class="lv-bar-lit" d="${d}" fill="#fff"/>`;
       });
     });
   }
+  const defs = `<defs>
+    <linearGradient id="${id}-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--series-1)" stop-opacity="0.32"/><stop offset="1" stop-color="var(--series-1)" stop-opacity="0.02"/></linearGradient>
+    <linearGradient id="${id}-shade" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#000" stop-opacity="0.4"/><stop offset="1" stop-color="#000" stop-opacity="0"/></linearGradient>
+    ${CHARTS.sweepDefs(id, W, H, data.kind === 'line' ? {} : { frac: 0.3, dur: 3.6 })}</defs>`;
+  const glowLayer = glow ? `<g class="lv-glow${data.kind === 'line' ? '' : ' lv-shimmer'}" mask="url(#${id}-sm)">${glow}</g>` : '';
   // Last value of a single line series is labelled; the rest is in the tooltip and table.
   let endLabel = '';
   if (data.kind === 'line' && series.length === 1) {
     const s = series[0]; const i = s.values.map((v) => v !== null).lastIndexOf(true);
     if (i >= 0) endLabel = `<text x="${Math.min(cx(i), W - R - 4)}" y="${y(s.values[i]) - 10}" class="ic-label" text-anchor="middle">${escapeHtml(fmtNum(s.values[i]))}</text>`;
   }
-  const hits = xs.map((x, i) => `<rect class="ic-hit" x="${L + band * i}" y="${T}" width="${band}" height="${ph}" data-i="${i}"/>`).join('');
   const svg = `<svg viewBox="0 0 ${W} ${H}" class="ic-svg" role="img" aria-label="${escapeHtml(data.title)}">
-    ${grid}<line x1="${L}" x2="${W - R}" y1="${T + ph}" y2="${T + ph}" class="ic-axis"/>${xLabels}
-    <line class="ic-cross" x1="0" x2="0" y1="${T}" y2="${T + ph}" visibility="hidden"/>${marks}${endLabel}${hits}</svg>`;
-  return { svg, series, xs, cx, W };
+    ${defs}${grid}<line x1="${L}" x2="${W - R}" y1="${T + ph}" y2="${T + ph}" class="ic-axis"/>${xLabels}
+    <line class="ic-cross lv-cross" x1="0" x2="0" y1="${T}" y2="${T + ph}" visibility="hidden"/>${fills}${marks}${glowLayer}${endLabel}</svg>`;
+  return { svg, series, xs, cx, W, H, tops };
 }
 
 function insightTableHtml(data) {
@@ -4105,31 +4157,16 @@ function drawInsightChart(el, data, { sub = '', foot = '', tipLabel } = {}) {
   const legend = chart.series.length > 1
     ? `<ul class="ic-legend">${chart.series.map((s) => `<li><span class="ic-key ic-s${s.i + 1}${data.kind === 'line' ? ' line' : ''}${s.i && data.kind === 'line' ? ' dash' : ''}"></span>${escapeHtml(s.name)}</li>`).join('')}</ul>` : '';
   const subLine = sub || (chart.series.length === 1 ? `${chart.series[0].name} by ${prettyCol(data.columns[0]).toLowerCase()}` : '');
+  // Hover (charts.js): the crosshair snaps to the nearest day and one
+  // tooltip lists every series there, gliding from day to day.
+  const tips = chart.xs.map((x, i) => CHARTS.tipHtml(tipLabel ? tipLabel(i) : shortX(x),
+    chart.series.map((s) => ({ name: s.name, color: `var(--series-${s.i + 1})`, value: fmtNum(s.values[i]) }))));
   el.innerHTML = `${head}
     ${subLine ? `<p class="ic-sub">${escapeHtml(subLine)}</p>` : ''}
     ${legend}
-    <div class="ic-plot">${chart.svg}<div class="ic-tip" hidden></div></div>
+    <div class="ic-plot lv-plot" ${CHARTS.plotAttrs({ w: chart.W, h: chart.H, xs: chart.xs.map((_, i) => chart.cx(i)), ys: chart.tops, tips })}>${chart.svg}<div class="lv-tip" hidden></div></div>
     <details class="ic-numbers"><summary>Show the numbers</summary>${insightTableHtml(data)}</details>
     ${foot}`;
-  // Hover: crosshair + one tooltip listing every series at that point.
-  const plot = el.querySelector('.ic-plot');
-  const tip = plot.querySelector('.ic-tip');
-  const cross = plot.querySelector('.ic-cross');
-  const svg = plot.querySelector('svg');
-  plot.querySelectorAll('.ic-hit').forEach((hit) => {
-    const show = () => {
-      const i = Number(hit.dataset.i);
-      tip.innerHTML = `<strong>${escapeHtml(tipLabel ? tipLabel(i) : shortX(chart.xs[i]))}</strong>${chart.series.map((s) => `<span><i class="ic-key ic-s${s.i + 1}"></i>${escapeHtml(s.name)}: ${escapeHtml(fmtNum(s.values[i]))}</span>`).join('')}`;
-      tip.hidden = false;
-      const x = chart.cx(i);
-      cross.setAttribute('x1', x); cross.setAttribute('x2', x); cross.setAttribute('visibility', 'visible');
-      const scale = svg.getBoundingClientRect().width / chart.W;
-      tip.style.left = `${Math.min(Math.max(x * scale, 70), plot.clientWidth - 70)}px`;
-    };
-    hit.addEventListener('mouseenter', show);
-    hit.addEventListener('focus', show);
-    hit.addEventListener('mouseleave', () => { tip.hidden = true; cross.setAttribute('visibility', 'hidden'); });
-  });
 }
 
 // A past report's chart or table card: the rows are read now by the server.
@@ -4326,21 +4363,14 @@ async function renderInsights(view) {
    headline → filter chips → number cards → main chart → ranked lists →
    What to do next → details → the note. */
 
-// A tiny bar trend for a number card (Tremor's spark chart): one bar per
-// day of the range, no axes. A day with no numbers has no bar (never 0).
+// A small trend for a number card: Living Charts' sweep sparkline (a line
+// with a light travelling it). A day with no numbers breaks the line; it
+// is never drawn as 0.
 function sparkSvg(values) {
   const vals = (values || []).map((v) => (v === null || v === undefined || v === '' ? null : Number(v)));
   const nums = vals.filter((v) => v !== null && !Number.isNaN(v));
   if (vals.length < 2 || !nums.some((v) => v > 0)) return '';
-  const W = 120; const H = 26; const max = Math.max(...nums);
-  const bw = W / vals.length;
-  const gap = bw > 3 ? 1 : 0;
-  const bars = vals.map((v, i) => {
-    if (!v || v <= 0) return '';
-    const h = Math.max(1.5, (v / max) * (H - 2));
-    return `<rect x="${(i * bw).toFixed(2)}" y="${(H - h).toFixed(2)}" width="${Math.max(0.6, bw - gap).toFixed(2)}" height="${h.toFixed(2)}" rx="${bw > 4 ? 1 : 0}"/>`;
-  }).join('');
-  return `<svg class="kpi-spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><line x1="0" x2="${W}" y1="${H - 0.5}" y2="${H - 0.5}"/>${bars}</svg>`;
+  return CHARTS.sparkline(vals, { color: 'var(--series-1)', width: 120, height: 28 }).replace('class="spark lv-spark"', 'class="spark lv-spark kpi-spark"');
 }
 
 // A number card: the number, its change as a badge, what it was before, a
@@ -4396,10 +4426,10 @@ function bindInsFilters(el, tab, rerender) {
 // rows: [{ key, label, value, before?, sub? }]
 function barListHtml({ title, rows, fmt = NUM, valueHead = '', filter = '', active = '', empty = '' }) {
   const max = Math.max(1, ...rows.map((r) => r.value || 0));
-  const items = rows.map((r) => {
+  const items = rows.map((r, idx) => {
     const w = r.value ? Math.max(2, Math.round((r.value / max) * 100)) : 0;
     const before = r.before !== null && r.before !== undefined ? `<small>${fmt(r.before)} before</small>` : '';
-    const inner = `<span class="bl-bar" style="width:${w}%"></span>
+    const inner = `<span class="bl-bar" style="width:${w}%;--i:${idx}"></span>
       <span class="bl-label">${escapeHtml(r.label)}${r.sub ? `<small>${escapeHtml(r.sub)}</small>` : ''}</span>
       <span class="bl-val">${r.value === null || r.value === undefined ? '–' : fmt(r.value)}${before}</span>`;
     return filter
@@ -4775,7 +4805,12 @@ async function renderInsCompetitors(el) {
     try { await postDashboard(`/dash/competitor-notes/${encodeURIComponent(b.dataset.cnDel)}/delete`, { clientName: state.activeClient }); reload(); } catch (err) { showToast(err.message, 'error'); }
   }));
   el.querySelectorAll('[data-cc-del]').forEach((b) => b.addEventListener('click', async () => {
-    if (!window.confirm('Remove this competitor and every note about it?')) return;
+    const name = b.closest('li').querySelector('span').textContent;
+    const ok = await confirmDelete({
+      title: 'Remove this competitor', confirmLabel: 'Remove with its notes', fields: [{ expect: confirmWord(name) }],
+      description: `${name} and every note you wrote about them are removed. This cannot be undone.`,
+    });
+    if (!ok) return;
     try { await postDashboard(`/dash/competitors/${encodeURIComponent(b.dataset.ccDel)}/delete`, { clientName: state.activeClient }); reload(); } catch (err) { showToast(err.message, 'error'); }
   }));
   bindInsFilters(el, 'competitors', reload);
@@ -5381,7 +5416,7 @@ async function openMakePhoto(card, filename, { onlyIfMade = false } = {}) {
       } catch (err) { showToast(err.message, 'error'); }
     }));
     box.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', async () => {
-      if (!confirm('Delete this AI photo?')) return;
+      if (!(await confirmDelete({ title: 'Delete this AI photo', confirmLabel: 'Delete photo', description: 'The photo is deleted from Photos & videos for good. Your real product photo stays.' }))) return;
       try {
         await postDashboard(`/media/${encodeURIComponent(b.dataset.del)}/delete`, { clientName: state.activeClient });
         await reload();
@@ -7567,7 +7602,11 @@ async function renderStudio(view, opts = {}) {
         await reload();
         showToast('Canceled. You were not charged.', 'success');
       } else if (t.dataset.mDel) {
-        if (!confirm(`Delete "${item.title}" from ${business}'s photos and videos?`)) return;
+        const ok = await confirmDelete({
+          title: 'Delete from Photos & videos', confirmLabel: 'Delete it', fields: [{ expect: confirmWord(item.title) }],
+          description: `"${item.title}" is deleted from ${business}'s photos and videos for good.`,
+        });
+        if (!ok) return;
         await postDashboard(`/media/${item.id}/delete`, { clientName: state.activeClient });
         await reload();
       }

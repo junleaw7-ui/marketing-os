@@ -2588,15 +2588,6 @@ body.no-business .hamburger { display: none; }
 .ic-dot.ic-s2, .ic-bar.ic-s2 { fill: var(--series-2); }
 .ic-dot.ic-s3, .ic-bar.ic-s3 { fill: var(--series-3); }
 .ic-cross { stroke: var(--text-tertiary); stroke-width: 1; }
-.ic-hit { fill: transparent; cursor: crosshair; }
-.ic-tip {
-  position: absolute; top: 0; transform: translateX(-50%); pointer-events: none; z-index: 2;
-  display: grid; gap: 2px; padding: 6px 10px; border-radius: 8px; font-size: 0.78rem; white-space: nowrap;
-  background: var(--surface); color: var(--text-primary); border: 1px solid var(--border); box-shadow: var(--shadow-lift);
-}
-.ic-tip[hidden] { display: none; }
-.ic-tip span { display: inline-flex; align-items: center; gap: 6px; }
-.ic-tip .ic-key { width: 8px; height: 8px; }
 .ic-numbers { margin-top: 6px; }
 .ic-numbers summary { cursor: pointer; font-size: 0.8rem; color: var(--accent); }
 .ic-table-wrap { overflow-x: auto; margin-top: 8px; }
@@ -2822,9 +2813,6 @@ body.no-business .hamburger { display: none; }
 .ins-kpi-row .dl { font-size: 0.72rem; font-weight: 700; padding: 1px 7px; border-radius: 999px; background: var(--fill-strong); color: var(--text-secondary); }
 .ins-kpi-row .dl.up { background: rgba(52, 199, 89, 0.16); color: var(--success); }
 .ins-kpi-row .dl.down { background: rgba(255, 59, 48, 0.14); color: var(--danger); }
-.kpi-spark { display: block; width: 100%; height: 26px; margin-top: 4px; }
-.kpi-spark rect { fill: var(--series-1); opacity: 0.75; }
-.kpi-spark line { stroke: var(--border); stroke-width: 1; }
 
 .ins-charts > .ic-card:first-child { grid-column: 1 / -1; }
 .ins-lists { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 12px; margin: 0 0 16px; }
@@ -2837,7 +2825,7 @@ body.no-business .hamburger { display: none; }
 .bl-row.is-btn { cursor: pointer; }
 .bl-row.is-btn:hover, .bl-row.is-btn:focus-visible { border-color: var(--border); }
 .bl-row.active { border-color: var(--accent); }
-.bl-bar { position: absolute; inset: 0 auto 0 0; background: var(--accent-soft); border-radius: 8px; pointer-events: none; }
+.bl-bar { position: absolute; inset: 0 auto 0 0; background: var(--accent-soft); border-radius: 8px; pointer-events: none; overflow: hidden; transform-origin: left; animation: rb-grow 0.7s cubic-bezier(0.2, 0.9, 0.3, 1) both; animation-delay: calc(var(--i, 0) * 50ms); }
 .bl-row.active .bl-bar { background: rgba(0, 122, 255, 0.24); }
 .bl-label, .bl-val { position: relative; display: flex; flex-direction: column; min-width: 0; }
 .bl-label { overflow-wrap: anywhere; }

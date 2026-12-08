@@ -274,7 +274,12 @@ function openShopItem(item, categories, onSaved) {
   });
   const del = $('#ie-del');
   if (del) del.addEventListener('click', async () => {
-    if (!window.confirm(`Remove ${item.name} from your shop?`)) return;
+    const ok = await confirmDelete({
+      title: 'Remove from your shop', confirmLabel: 'Remove item', fields: [{ expect: confirmWord(item.name) }],
+      description: `${item.name} is removed from your shop, so new drafts no longer use its name and price.`,
+      warnings: ['Sales already counted for it stay in Shop sales, under its name.'],
+    });
+    if (!ok) return;
     try { await postDashboard('/shop/item/delete', { clientName: state.activeClient, name: item.name }); m.close(); onSaved(); } catch (err) { showToast(err.message, 'error'); }
   });
   const post = $('#ie-post');

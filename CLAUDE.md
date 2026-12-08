@@ -220,7 +220,14 @@ saves the brief on the post and opens Posts, where the words are written,
 edited and accepted with **Use this**; **Make the picture** opens Photos &
 videos over the card. Owners see two words for yes: **Use this** for a
 step, **Approve** for anything that goes out. Tool names are not shown on
-posts.
+posts. Pages below a tab show a breadcrumb trail back to it. Deleting a
+customer, a Shop item, a competitor, a message or a photo asks the owner
+to type its name first (`confirmDelete` in `shell.js`). Charts follow the
+Component Library's Living Charts (`charts.js`: a light travels along the
+line, hover snaps to the nearest day; bars always rest at their true
+values; reduced motion stops all of it). `layout.css` holds the page
+widths, breakpoints (640/768/1024/1280) and the icon-only sidebar from
+768 to 1023 px.
 
 Posting to Facebook and Instagram is done by Marketing OS itself
 (`connectors/meta-post`), for the owner, never by skills: Schedule… on a

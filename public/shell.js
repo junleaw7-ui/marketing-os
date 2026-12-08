@@ -94,8 +94,8 @@ function renderSidebar(route) {
     <nav class="side-list" aria-label="${escapeHtml(section.title)}">
       <span class="side-glide" aria-hidden="true"></span>
       ${section.items.map((it) => (it.newPost
-        ? `<button type="button" class="side-item side-new" data-new-post>${glyph(it)}<span>${escapeHtml(it.label)}</span></button>`
-        : `<a href="${it.href}" class="side-item${isOn(it) ? ' active' : ''}"${isOn(it) ? ' aria-current="page"' : ''}>${glyph(it)}<span>${escapeHtml(it.label)}</span>${it.brand ? `<span class="side-count" data-app-count="${it.brand === 'messenger' ? 'facebook' : it.brand}" hidden></span>` : ''}</a>`)).join('')}
+        ? `<button type="button" class="side-item side-new" data-new-post title="${escapeHtml(it.label)}">${glyph(it)}<span class="side-label">${escapeHtml(it.label)}</span></button>`
+        : `<a href="${it.href}" class="side-item${isOn(it) ? ' active' : ''}"${isOn(it) ? ' aria-current="page"' : ''} title="${escapeHtml(it.label)}">${glyph(it)}<span class="side-label">${escapeHtml(it.label)}</span>${it.brand ? `<span class="side-count" data-app-count="${it.brand === 'messenger' ? 'facebook' : it.brand}" hidden></span>` : ''}</a>`)).join('')}
     </nav>
     <div class="side-foot">
       <button type="button" class="side-biz" data-open-profile>
@@ -221,6 +221,68 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   if (/Mac|iPhone|iPad/.test(navigator.platform || '')) document.querySelector('.search-kbd').textContent = '⌘ K';
 });
+
+/* ---------- Confirm delete (Component Library's Confirm Delete) ----------
+ * Type-to-confirm for anything that cannot be undone. The friction is the
+ * point: a hand can click a red button by habit, it cannot type a name by
+ * accident. Each field unlocks the next, and the button stays dead until
+ * every one matches exactly (no trimming, no case folding: lenient defeats
+ * the point). Fields start empty every time it opens.
+ * confirmDelete({ title, description, fields: [{ expect, label }], warnings, confirmLabel })
+ * resolves true only when the owner typed it and clicked the button. */
+// What to type: the thing's own name when it is short enough, else "delete".
+function confirmWord(name) {
+  const s = String(name || '').trim();
+  return s && s.length <= 40 ? s : 'delete';
+}
+function confirmDelete({ title = 'Delete', description = '', fields = [{ expect: 'delete' }], warnings = [], confirmLabel = 'Delete' } = {}) {
+  return new Promise((resolve) => {
+    let confirmed = false;
+    const m = openModal({
+      title, size: 'md', label: title,
+      onClose: () => resolve(confirmed),
+      html: `
+        ${description ? `<p class="cd-desc">${escapeHtml(description)}</p>` : ''}
+        <div class="cd-fields">${fields.map((f, i) => `
+          <div class="cd-field${i ? ' is-locked' : ''}">
+            <label for="cd-in-${i}">${f.label ? escapeHtml(f.label) : `To confirm, type <b>“${escapeHtml(f.expect)}”</b>`}</label>
+            <div class="cd-input">
+              <input id="cd-in-${i}" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"${i ? ' disabled' : ''}>
+              <span class="cd-ok" aria-hidden="true">${licon('check', 16)}</span>
+            </div>
+          </div>`).join('')}</div>
+        ${warnings.length ? `<div class="cd-warns">${warnings.map((w, i) => `<p class="cd-warn${i === warnings.length - 1 ? ' is-last' : ''}">${licon('circle-alert', 15)}<span>${escapeHtml(w)}</span></p>`).join('')}</div>` : ''}
+        <div class="cd-foot">
+          <button type="button" class="secondary-btn cd-cancel">Cancel</button>
+          <button type="button" class="cd-go" disabled>${licon('trash-2', 16)}<span>${escapeHtml(confirmLabel)}</span></button>
+        </div>`,
+    });
+    const inputs = Array.from(m.body.querySelectorAll('.cd-input input'));
+    const go = m.body.querySelector('.cd-go');
+    const sync = () => {
+      let open = true;
+      inputs.forEach((inp, i) => {
+        const row = inp.closest('.cd-field');
+        inp.disabled = !open;
+        row.classList.toggle('is-locked', !open);
+        const ok = open && inp.value === fields[i].expect;
+        row.classList.toggle('is-ok', ok);
+        open = ok;
+      });
+      go.disabled = !open;
+    };
+    inputs.forEach((inp, i) => inp.addEventListener('input', () => {
+      const wasLocked = inputs[i + 1] && inputs[i + 1].disabled;
+      sync();
+      // The next field wakes up: move there.
+      if (wasLocked && inputs[i + 1] && !inputs[i + 1].disabled) inputs[i + 1].focus();
+    }));
+    inputs.forEach((inp) => inp.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !go.disabled) go.click(); }));
+    m.body.querySelector('.cd-cancel').addEventListener('click', m.close);
+    go.addEventListener('click', () => { if (go.disabled) return; confirmed = true; m.close(); });
+    setTimeout(() => { if (inputs[0]) inputs[0].focus(); }, 80);
+  });
+}
 
 /* ---------- Modal over a blurred page ----------
  * openModal({ title, eyebrow, html, size: 'md'|'lg'|'xl', onClose })

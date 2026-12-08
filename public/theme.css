@@ -610,9 +610,11 @@ textarea { padding-right: 40px; }
   backdrop-filter: blur(6px);
 }
 
-/* ---------- Phone and tablet ---------- */
+/* ---------- Phone and tablet ----------
+ * Layout & Responsive: the sidebar goes icon-only on a tablet (layout.css),
+ * and below md (768px) it leaves the side for a strip under the top bar. */
 
-@media (max-width: 960px) {
+@media (max-width: 767px) {
   :root { --side-w: 0px; }
   .frame { grid-template-columns: minmax(0, 1fr); }
   .sidebar {

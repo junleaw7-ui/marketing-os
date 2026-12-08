@@ -327,7 +327,7 @@
       const reopen = el.querySelector('.inbox-reopen');
       if (reopen) reopen.addEventListener('click', () => setStatus('new', 'Opened again.'));
       el.querySelector('.inbox-delete').addEventListener('click', async () => {
-        if (!confirm('Delete this message from the Inbox?')) return;
+        if (!(await confirmDelete({ title: 'Delete this message', confirmLabel: 'Delete message', description: 'The message and the reply drafted for it are deleted from the Inbox for good. Nothing is sent.' }))) return;
         try { await postDashboard(`/inbox/${encodeURIComponent(id)}/delete`, { clientName: client }); showToast('Deleted.', 'success'); rerender({ skipGmail: true }); } catch (err) { showToast(err.message, 'error'); }
       });
     });
