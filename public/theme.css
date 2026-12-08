@@ -269,6 +269,10 @@ a:hover > .licon *, button:hover > .licon *, a:hover > [data-icon] .licon *, but
 }
 .sr-tag-post { background: var(--tomato-soft); color: var(--tomato-ink); }
 .sr-tag-page { background: var(--sky); color: var(--blue-ink); }
+.sr-tag-action { background: var(--mint); color: var(--grass); }
+.sr-group { padding: 8px 12px 4px; font: 700 0.68rem var(--mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--text-tertiary); }
+/* The word "Search" goes away once the box is clicked. */
+.nav-search input:focus::placeholder { color: transparent; }
 .sr-tag-tool { background: var(--mint); color: var(--grass); }
 .sr-tag-shop-item { background: var(--sun-soft); color: var(--amber-ink); }
 .sr-tag-message { background: var(--violet-soft); color: #4a2fc2; }
@@ -709,3 +713,8 @@ html.dark ::selection { background: var(--tomato); color: #fff; }
 [data-vt-wipe]::view-transition-old(root) { z-index: 0; }
 [data-vt-wipe]::view-transition-new(root) { z-index: 1; }
 @media (prefers-reduced-motion: reduce) { .theme-ico.is-swap { animation: none; } }
+
+/* overflow-x: hidden on html/body (style.css) makes the page its own scroll
+   box, which stops the sidebar from sticking; clip hides the same overflow
+   without that. */
+html, body { overflow-x: clip; }

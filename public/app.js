@@ -165,7 +165,22 @@ async function renderSearchResults() {
   const resultsEl = document.getElementById('search-results');
   const input = document.getElementById('global-search');
   const term = (input.value || '').trim().toLowerCase();
-  if (!term) { hideSearchResults(); return; }
+  // Clicked but nothing typed yet: open with quick actions and the pages.
+  if (!term) {
+    const quick = [
+      { action: 'new-post', name: 'New post', kind: 'Action', desc: 'Pick the apps and what to post' },
+      ...SEARCH_PAGES.map(([href, name, desc]) => ({ href, name, kind: 'Page', desc })),
+    ];
+    state.searchIndex = 0;
+    resultsEl.innerHTML = `<div class="sr-group">Jump to</div>${quick.map((x, i) => `
+      <div class="search-result" role="option" ${x.action ? `data-action="${x.action}"` : `data-href="${escapeHtml(x.href)}"`} aria-selected="${i === 0}">
+        <div class="sr-name"><span class="sr-tag sr-tag-${x.kind.toLowerCase()}">${escapeHtml(x.kind)}</span> ${escapeHtml(x.name)}</div>
+        <div class="sr-desc">${escapeHtml(x.desc)}</div>
+      </div>`).join('')}`;
+    resultsEl.hidden = false;
+    input.setAttribute('aria-expanded', 'true');
+    return;
+  }
   const [skills, week] = await Promise.all([
     loadSkills().catch(() => []),
     fetchJson(`/plan?client=${encodeURIComponent(state.activeClient)}`).catch(() => null),
@@ -242,7 +257,8 @@ function pickSearchResult(item) {
   applyGlobalSearch();
   hideSearchResults();
   input.blur();
-  if (item.dataset.href) location.hash = item.dataset.href;
+  if (item.dataset.action === 'new-post') openNewPost();
+  else if (item.dataset.href) location.hash = item.dataset.href;
   else openSkillPanel(item.dataset.skill);
 }
 
@@ -690,6 +706,8 @@ document.addEventListener('DOMContentLoaded', () => {
     renderSearchResults();
   });
   globalSearch.addEventListener('focus', renderSearchResults);
+  // Clicking it again after the list was closed (Escape) opens it again.
+  globalSearch.addEventListener('click', () => { if (resultsEl.hidden) renderSearchResults(); });
   globalSearch.addEventListener('blur', () => setTimeout(hideSearchResults, 150));
   globalSearch.addEventListener('keydown', (e) => {
     const items = [...resultsEl.querySelectorAll('.search-result')];
