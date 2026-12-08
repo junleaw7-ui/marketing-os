@@ -530,7 +530,11 @@ function stepTrail(route, viaNav) {
   return t.length > 1 ? t[t.length - 2] : '';
 }
 
+// Each page draws into a fresh view element: a slower earlier page that
+// finishes late writes into its own detached copy, never over this one.
+let routeSeq = 0;
 async function router() {
+  const seq = ++routeSeq;
   const route = currentRoute();
   const viaNav = Boolean(state.viaNav);
   state.viaNav = false;
@@ -545,7 +549,9 @@ async function router() {
     a.classList.toggle('active', (NAV_GROUPS[a.getAttribute('data-route')] || []).includes(route));
   });
   moveNavPill();
-  const view = document.getElementById('view');
+  const old = document.getElementById('view');
+  const view = old.cloneNode(false);
+  old.replaceWith(view);
   view.classList.remove('fade');
   // Pages show the business's own name (clientLabel), so the list is
   // loaded before any page draws.
@@ -602,8 +608,9 @@ async function router() {
   } catch (err) {
     view.innerHTML = `<div class="empty-state">Couldn't load this page: ${escapeHtml(err.message)}</div>`;
   }
-  // A page that sent the owner elsewhere (e.g. Home → Welcome) stops here.
-  if (currentRoute() !== route) return;
+  // A page that sent the owner elsewhere (e.g. Home → Welcome), or a newer
+  // page already started, stops here.
+  if (seq !== routeSeq || currentRoute() !== route) return;
   addBackButton(view, route, prev, viaNav);
   renderSidebar(route);
   hydrateIcons(view);
@@ -1105,7 +1112,7 @@ async function renderPosts(view) {
         <div class="ds-eyebrow">Posts</div>
         <h1 class="home-title">${escapeHtml(clientLabel(state.activeClient))}'s posts</h1>
       </div>
-      <a href="#/" class="run-btn home-create">New post</a>
+      <button type="button" class="run-btn home-create" data-new-post>${licon('plus', 18)} New post</button>
     </div>
     <div id="posts-week"><div class="empty-state">Loading...</div></div>
     <div id="posts-advice"></div>`;
@@ -6113,11 +6120,19 @@ function postCardHtml(t, sched) {
         <button type="button" class="week-remove" aria-label="Remove this post" title="Remove">&times;</button>
       </div>
       ${postLadderHtml(t, sched)}
-      <p class="post-how"><b>How it goes out:</b> ${escapeHtml(goesOut(t, sched).how)}</p>
-      ${/whatsapp/i.test(t.platform || '') ? '<details class="post-bcast"><summary>Who gets it: your broadcast lists</summary><div class="post-bcast-body">Loading…</div></details>' : ''}
-      ${t.why ? `<p class="post-why"><b>Why this post:</b> ${escapeHtml(t.why)}</p>` : ''}
-      <div class="post-steps">
-        ${postWordsStep(t)}${postPictureStep(t)}${postCheckStep(t)}${postWhenStep(t, sched)}${postResultsStep(t)}
+      <div class="post-split">
+        <div class="post-left">
+          ${postPreviewHtml(t)}
+          <div class="post-pic-step">${postPictureStep(t)}</div>
+        </div>
+        <div class="post-right">
+          ${t.why ? `<p class="post-why"><b>Why this post:</b> ${escapeHtml(t.why)}</p>` : ''}
+          <div class="post-steps">
+            ${postWordsStep(t)}${postWhenStep(t, sched)}${postCheckStep(t)}${postResultsStep(t)}
+          </div>
+          <p class="post-how">${licon('info', 14)} ${escapeHtml(goesOut(t, sched).how)}</p>
+          ${/whatsapp/i.test(t.platform || '') ? '<details class="post-bcast"><summary>Who gets it: your broadcast lists</summary><div class="post-bcast-body">Loading…</div></details>' : ''}
+        </div>
       </div>
     </li>`;
 }
@@ -6211,11 +6226,12 @@ function dropUnsavedWords(client, taskId) {
 // Fills a card's words editor or preview from its draft.
 async function loadPostWords(card) {
   const target = card.querySelector('.pw-editor[data-file], .pw-preview[data-file]');
-  if (!target) return;
+  if (!target) { paintPostPreview(card, ''); return; }
   let data;
   try { data = await fetchJson(`/history/${encodeURIComponent(target.dataset.file)}`); } catch (err) { target.textContent = 'Could not load the words.'; return; }
   const split = splitPostText(data.content);
   const post = split ? split.post : String(data.content || '');
+  paintPostPreview(card, post.trim());
   if (target.classList.contains('pw-preview')) {
     const text = post.trim();
     target.textContent = text.length > 220 ? `${text.slice(0, 217)}…` : text;
@@ -6427,6 +6443,7 @@ function wirePostCards(el, plan, client, rerender, sched = {}) {
       if (!btn || !actions[btn.dataset.act]) return;
       try { await actions[btn.dataset.act](); } catch (err) { showToast(err.message || 'Something went wrong.', 'error'); }
     });
+    card.pvTask = t;
     loadPostWords(card);
     const reviseInput = card.querySelector('.pw-revise-notes');
     if (reviseInput) {
