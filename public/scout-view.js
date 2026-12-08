@@ -1,0 +1,517 @@
+/* Insights → Competitors and Trends (server: scout.js).
+   Design references from the owner's Component Library (rebuilt here in
+   plain JS): Expandable Bento Grid (a card opens into its full panel),
+   Spotlight Card (a glow follows the pointer), Generate Button (a light
+   travels the border and the letters lift while it works), Math Curve
+   Loaders (a rose curve traced while searching) and Activity Feed (times
+   as "2 days ago"). Learned from open source: changedetection.io's "what
+   changed since the last check" and last30days-skill's judged, cited
+   trend cards. */
+
+const SC = {
+  KIND: { price: ['Price', 'tag'], promo: ['Promo', 'sparkles'], product: ['Product', 'store'], post: ['Post', 'message-circle'], review: ['Review', 'star'], news: ['News', 'newspaper'], other: ['Seen', 'eye'] },
+  WHERE_ICON: { Instagram: 'instagram', Facebook: 'facebook', Website: 'globe', Web: 'search' },
+  SCORE: { Yes: 'yes', Partly: 'partly', No: 'no' },
+  VERDICT: { 'Use it': 'use', Maybe: 'maybe', Skip: 'skip' },
+  FIT: [['brand', 'Your brand'], ['customers', 'Your customers'], ['easy', 'Easy to make'], ['timing', 'Timing']],
+  TIMING: { 'act this week': 'Act this week', 'act this month': 'This month', 'probably too late': 'Probably too late', 'not time-sensitive': 'Any time' },
+};
+
+// "2 days ago", "just now" (Activity Feed).
+function scAgo(iso) {
+  const t = new Date(iso).getTime();
+  if (!t) return '';
+  const s = Math.round((Date.now() - t) / 1000);
+  if (s < 60) return 'just now';
+  const m = Math.round(s / 60);
+  if (m < 60) return `${m} min ago`;
+  const h = Math.round(m / 60);
+  if (h < 24) return `${h} hour${h === 1 ? '' : 's'} ago`;
+  const d = Math.round(h / 24);
+  if (d < 30) return `${d} day${d === 1 ? '' : 's'} ago`;
+  return new Date(t).toLocaleDateString('en-MY', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+// Instagram and Facebook in their own colours; other icons from lucide.
+const scIcon = (name, size) => (['instagram', 'facebook', 'tiktok', 'youtube'].includes(name) ? brandIcon(name, size + 4) : licon(name, size));
+const scDomain = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return ''; } };
+const scCompact = (n) => (n === null || n === undefined ? '–' : n >= 1e6 ? `${(n / 1e6).toFixed(n >= 1e7 ? 0 : 1)}M` : n >= 1e4 ? `${Math.round(n / 1e3)}K` : n >= 1e3 ? `${(n / 1e3).toFixed(1)}K` : String(n));
+
+// Math Curve Loaders: a rose r = cos(4θ), traced by a travelling dash.
+function scLoader(size = 34) {
+  const pts = [];
+  for (let k = 0; k <= 240; k += 1) {
+    const t = (k / 240) * Math.PI * 2;
+    const r = Math.cos(4 * t);
+    pts.push(`${(50 + 44 * r * Math.cos(t)).toFixed(2)},${(50 + 44 * r * Math.sin(t)).toFixed(2)}`);
+  }
+  const d = `M${pts.join('L')}`;
+  return `<svg class="sc-loader" viewBox="0 0 100 100" width="${size}" height="${size}" aria-hidden="true"><path d="${d}" pathLength="1" class="sc-loader-ghost"/><path d="${d}" pathLength="1" class="sc-loader-trace"/></svg>`;
+}
+
+// Generate Button: a pill whose border light travels and letters lift
+// while it works. Words stay real button text for screen readers.
+function scGenButton(label, attrs = '', { working = false, workingLabel = '' } = {}) {
+  const word = working && workingLabel ? workingLabel : label;
+  const letters = [...word].map((ch, i) => `<span class="gb-l" style="--i:${i}">${ch === ' ' ? '&nbsp;' : escapeHtml(ch)}</span>`).join('');
+  return `<button type="button" class="gen-btn${working ? ' is-working' : ''}" ${attrs}${working ? ' disabled' : ''}><span class="gb-ico">${licon('sparkles', 16)}</span><span class="gb-text" aria-label="${escapeHtml(word)}">${letters}</span></button>`;
+}
+
+// Expandable Bento Grid: the panel grows out of the card it came from.
+function scExpand(card, opts) {
+  const from = card ? card.getBoundingClientRect() : null;
+  const m = openModal({ size: 'lg', ...opts });
+  m.wrap.classList.add('sc-expand');
+  const box = m.box;
+  if (from && !matchMedia('(prefers-reduced-motion: reduce)').matches && box.animate) {
+    const to = box.getBoundingClientRect();
+    const sx = from.width / to.width;
+    const sy = from.height / to.height;
+    const dx = from.left + from.width / 2 - (to.left + to.width / 2);
+    const dy = from.top + from.height / 2 - (to.top + to.height / 2);
+    box.animate([
+      { transform: `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})`, opacity: 0.6, borderRadius: '22px' },
+      { transform: 'none', opacity: 1 },
+    ], { duration: 460, easing: 'cubic-bezier(0.2, 0.9, 0.25, 1)' });
+  }
+  return m;
+}
+
+// Spotlight Card: one listener for every .sp-card on the page.
+document.addEventListener('pointermove', (e) => {
+  const card = e.target.closest && e.target.closest('.sp-card');
+  if (!card) return;
+  const r = card.getBoundingClientRect();
+  card.style.setProperty('--mx', `${e.clientX - r.left}px`);
+  card.style.setProperty('--my', `${e.clientY - r.top}px`);
+}, { passive: true });
+
+const scPagesChips = (c) => {
+  const chips = [
+    c.instagram ? `<a class="sc-chip ig" href="https://www.instagram.com/${escapeHtml(c.instagram)}/" target="_blank" rel="noopener noreferrer">${scIcon('instagram', 13)}@${escapeHtml(c.instagram)}</a>` : '',
+    c.facebook ? `<a class="sc-chip fb" href="${escapeHtml(c.facebook)}" target="_blank" rel="noopener noreferrer">${scIcon('facebook', 13)}Facebook</a>` : '',
+    c.website ? `<a class="sc-chip web" href="${escapeHtml(c.website)}" target="_blank" rel="noopener noreferrer">${licon('globe', 13)}${escapeHtml(scDomain(c.website))}</a>` : '',
+  ].filter(Boolean);
+  return chips.length ? chips.join('') : '<span class="sc-chip none">No pages added: the check searches by name</span>';
+};
+
+function scSeenItem(x, { full = false } = {}) {
+  const [kindLabel, kindIcon] = SC.KIND[x.kind] || SC.KIND.other;
+  return `<li class="sc-seen-item${x.isNew ? ' is-new' : ''}">
+    <span class="sc-kind k-${escapeHtml(x.kind)}">${licon(kindIcon, 13)}${kindLabel}</span>
+    <div class="sc-seen-body">
+      <p>${escapeHtml(x.text)}${x.isNew ? ' <span class="sc-new">New</span>' : ''}</p>
+      ${full && x.quote ? `<blockquote>“${escapeHtml(x.quote)}”</blockquote>` : ''}
+      <a class="sc-src" href="${escapeHtml(x.url)}" target="_blank" rel="noopener noreferrer">${scIcon(SC.WHERE_ICON[x.where] || 'link', 12)}${escapeHtml(x.where)}${x.date ? ` · ${escapeHtml(shortX(x.date))}` : ''}${full ? ` · ${escapeHtml(scDomain(x.url))}` : ''}${licon('external-link', 11)}</a>
+    </div>
+  </li>`;
+}
+
+function scStats(ig) {
+  if (!ig) return '';
+  const stat = (n, label, sub = '') => `<div class="sc-stat"><b data-count="${n === null ? '' : n}">${scCompact(n)}</b><span>${label}</span>${sub ? `<small>${escapeHtml(sub)}</small>` : ''}</div>`;
+  return `<div class="sc-stats" title="Counted from Meta's Instagram data">
+    ${stat(ig.followers, 'followers')}
+    ${stat(ig.last30, ig.last30Capped ? 'posts in 30 days (at least)' : 'posts in 30 days')}
+    ${stat(ig.avgLikes, 'likes a post', ig.avgBasis)}
+  </div>`;
+}
+
+function scCardHtml(c, check, job, i) {
+  const working = job && job.running;
+  const seen = check ? [...check.seen].sort((a, b) => Number(b.isNew) - Number(a.isNew)).slice(0, 3) : [];
+  const initials = c.name.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
+  const pic = check && check.ig && check.ig.picture;
+  let state;
+  if (working) state = `<div class="sc-working">${scLoader(28)}<div><b>${escapeHtml(job.step || 'Checking')}…</b><small>${job.seconds || 0}s · usually 1 to 2 minutes</small></div></div>`;
+  else if (check) state = `<div class="sc-state">${licon('clock', 13)}Checked ${escapeHtml(scAgo(check.at))}${check.newCount ? `<span class="sc-new">${check.newCount} new</span>` : check.firstCheck ? '<span class="sc-first">First check</span>' : ''}</div>`;
+  else state = `<div class="sc-state muted">${licon('clock', 13)}Not checked yet</div>`;
+  const err = job && job.error ? `<p class="sc-err">${escapeHtml(job.error)}</p>` : '';
+  return `<article class="sc-card sp-card${working ? ' is-working' : ''}" data-id="${escapeHtml(c.id)}" style="--i:${i}">
+    <header class="sc-head">
+      <span class="sc-ava">${pic ? `<img src="${escapeHtml(pic)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : escapeHtml(initials)}</span>
+      <div class="sc-name"><h3>${escapeHtml(c.name)}</h3><div class="sc-chips">${scPagesChips(c)}</div></div>
+    </header>
+    ${state}${err}
+    ${!working && check ? `${scStats(check.ig)}${check.igError ? `<p class="sc-note">${scIcon('instagram', 12)}${escapeHtml(check.igError)}</p>` : ''}
+      ${check.summary ? `<p class="sc-sum">${escapeHtml(check.summary)}</p>` : ''}
+      ${seen.length ? `<ul class="sc-seen">${seen.map((x) => scSeenItem(x)).join('')}</ul>` : '<p class="sc-note">Nothing solid found this time.</p>'}` : ''}
+    ${!working && !check ? '<p class="sc-hint">Check now reads their Instagram and website and searches Facebook and the web. Each point links to where it was seen.</p>' : ''}
+    <footer class="sc-foot">
+      ${scGenButton(check ? 'Check again' : 'Check now', `data-sc-check="${escapeHtml(c.id)}"`, { working, workingLabel: 'Checking' })}
+      <button type="button" class="link-btn sc-open" data-sc-open="${escapeHtml(c.id)}">${check ? 'See everything' : 'Pages and notes'} ${licon('chevron-right', 14)}</button>
+    </footer>
+  </article>`;
+}
+
+// Count-up for the stat numbers (Stats Counter), once per render.
+function scCountUp(root) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  root.querySelectorAll('.sc-stat b[data-count]').forEach((b) => {
+    const n = Number(b.dataset.count);
+    if (!b.dataset.count || !Number.isFinite(n) || n < 10) return;
+    const t0 = performance.now();
+    const tick = (t) => {
+      const k = Math.min(1, (t - t0) / 900);
+      const e = 1 - (1 - k) ** 3;
+      b.textContent = scCompact(Math.round(n * e));
+      if (k < 1) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+}
+
+/* ---------- Competitors tab ---------- */
+
+async function renderInsCompetitors(el) {
+  let v; let s;
+  try {
+    [v, s] = await Promise.all([getDash(`/dash/competitors?${insParams()}`), getDash(`/scout/competitors?${mediaQ()}`)]);
+  } catch (err) { el.innerHTML = `<div class="empty-state">${escapeHtml(err.message)}</div>`; return; }
+  const byId = Object.fromEntries(v.competitors.map((c) => [c.id, c]));
+  const igRows = v.competitors.map((c) => ({ c, ig: s.checks[c.id] && s.checks[c.id].ig })).filter((x) => x.ig);
+  const today = toLocalInput(Date.now()).slice(0, 10);
+  el.innerHTML = `
+    ${insHeadHtml(v)}
+    <section class="sc-bar" id="ins-comp-add">
+      <div>
+        <h2 class="sc-title">Your competitors</h2>
+        <p class="sc-lead">Check now reads their Instagram${s.instagramReady ? ' (numbers from Meta)' : ''} and their website, and searches Facebook and the web. Every point links to where it was seen.</p>
+      </div>
+      <div class="sc-bar-actions">
+        <button type="button" class="run-btn" data-sc-add>${licon('plus', 16)} Add a competitor</button>
+        <button type="button" class="secondary-btn" data-sc-suggest>${licon('wand-sparkles', 16)} Who are my competitors?</button>
+        ${v.competitors.length > 1 ? `<button type="button" class="link-btn" data-sc-check-all>Check all</button>` : ''}
+      </div>
+    </section>
+    ${v.competitors.length ? `<div class="sc-grid" id="ins-comp-grid">${v.competitors.map((c, i) => scCardHtml(c, s.checks[c.id], s.jobs[c.id], i)).join('')}</div>`
+    : `<div class="sc-empty">${scLoader(54)}<h3>Follow the businesses you compete with</h3><p>Add one by name, or let the assistant suggest some from your brand profile. Then Check now shows what they are posting, pricing and promoting.</p></div>`}
+    ${igRows.length ? `<div class="ins-lists">${barListHtml({
+      title: 'Instagram followers', valueHead: 'Followers',
+      rows: igRows.map(({ c, ig }) => ({ key: c.id, label: c.name, value: ig.followers, sub: `@${ig.username}` })),
+    })}${barListHtml({
+      title: 'Instagram posts in the last 30 days', valueHead: 'Posts',
+      rows: igRows.map(({ c, ig }) => ({ key: c.id, label: c.name, value: ig.last30, sub: ig.avgLikes !== null ? `${NUM(ig.avgLikes)} likes a post` : 'likes hidden' })),
+    })}</div><p class="ins-report-meta">Counted from Meta's Instagram data on each competitor's last check.${v.ownPosts && v.ownPosts.now !== null ? ` Your own posts in ${escapeHtml(v.range.label)}: ${NUM(v.ownPosts.now)}.` : ''}</p>` : ''}
+    ${insNextHtml(v.next)}
+    ${v.competitors.length ? insNoteHtml('competitors') : ''}`;
+  scCountUp(el);
+  const reload = () => renderInsCompetitors(el);
+
+  el.querySelector('[data-sc-add]').addEventListener('click', () => scAddDialog({ onDone: reload }));
+  el.querySelector('[data-sc-suggest]').addEventListener('click', () => scSuggestDialog({ onDone: reload }));
+  const startCheck = async (id) => {
+    try { await postDashboard(`/scout/competitors/${encodeURIComponent(id)}/check`, { clientName: state.activeClient }); } catch (err) { showToast(err.message, 'error'); }
+  };
+  el.querySelectorAll('[data-sc-check]').forEach((b) => b.addEventListener('click', async () => { await startCheck(b.dataset.scCheck); reload(); }));
+  const all = el.querySelector('[data-sc-check-all]');
+  if (all) all.addEventListener('click', async () => { for (const c of v.competitors) await startCheck(c.id); reload(); });
+  el.querySelectorAll('[data-sc-open]').forEach((b) => b.addEventListener('click', () => {
+    const c = byId[b.dataset.scOpen];
+    scDetail(b.closest('.sc-card'), c, s.checks[c.id], v, { onChange: reload });
+  }));
+  el.querySelectorAll('[data-next-run="check"]').forEach((b) => b.addEventListener('click', async () => {
+    b.disabled = true;
+    const wanted = v.competitors.filter((c) => !s.checks[c.id] || Date.now() - new Date(s.checks[c.id].at).getTime() > 14 * 864e5);
+    for (const c of (wanted.length ? wanted : v.competitors)) await startCheck(c.id);
+    reload();
+  }));
+  bindInsNext(el);
+  bindInsNote(el, 'competitors');
+  // While a check runs, ask how it is going every 3 seconds.
+  if (Object.values(s.jobs).some((j) => j.running)) scPoll(el, s, reload);
+}
+
+function scPoll(el, s, reload) {
+  const was = new Set(Object.entries(s.jobs).filter(([, j]) => j.running).map(([id]) => id));
+  const tick = async () => {
+    if (!document.body.contains(el) || state.insTab !== 'competitors') return;
+    let now;
+    try { now = await getDash(`/scout/competitors?${mediaQ()}`); } catch (e) { setTimeout(tick, 5000); return; }
+    const done = [...was].some((id) => !(now.jobs[id] && now.jobs[id].running));
+    if (done) { reload(); return; }
+    for (const id of was) {
+      const card = el.querySelector(`.sc-card[data-id="${CSS.escape(id)}"] .sc-working`);
+      const j = now.jobs[id];
+      if (card && j) card.querySelector('div').innerHTML = `<b>${escapeHtml(j.step)}…</b><small>${j.seconds}s · usually 1 to 2 minutes</small>`;
+    }
+    setTimeout(tick, 3000);
+  };
+  setTimeout(tick, 3000);
+}
+
+function scPagesForm(c = {}) {
+  return `<div class="sc-form">
+    <label>Instagram<input type="text" class="scf-ig" placeholder="cafe.kl or https://instagram.com/cafe.kl" value="${escapeHtml(c.instagram || '')}"></label>
+    <label>Facebook page<input type="url" class="scf-fb" placeholder="https://www.facebook.com/..." value="${escapeHtml(c.facebook || '')}"></label>
+    <label>Website<input type="url" class="scf-web" placeholder="https://" value="${escapeHtml(c.website || '')}"></label>
+  </div>`;
+}
+const scFormVals = (root) => ({
+  instagram: root.querySelector('.scf-ig').value.trim(),
+  facebook: root.querySelector('.scf-fb').value.trim(),
+  website: root.querySelector('.scf-web').value.trim(),
+});
+
+// Fills the pages boxes from a web search for the name (owner checks them).
+async function scFindPages(root, name, btn) {
+  if (!name) { showToast('Type their name first.', 'error'); return; }
+  const before = btn.innerHTML;
+  btn.disabled = true;
+  btn.innerHTML = `${scLoader(18)} Searching…`;
+  try {
+    const out = await postDashboard('/scout/competitors/suggest', { clientName: state.activeClient, name });
+    const hit = out.suggestions[0];
+    if (!hit) showToast('No pages found for that name. Type them in if you know them.', 'info');
+    else {
+      if (hit.instagram && !root.querySelector('.scf-ig').value) root.querySelector('.scf-ig').value = hit.instagram;
+      if (hit.facebook && !root.querySelector('.scf-fb').value) root.querySelector('.scf-fb').value = hit.facebook;
+      if (hit.website && !root.querySelector('.scf-web').value) root.querySelector('.scf-web').value = hit.website;
+      showToast('Found some pages. Check they are the right business before saving.', 'success');
+    }
+  } catch (err) { showToast(err.message, 'error'); }
+  btn.disabled = false;
+  btn.innerHTML = before;
+}
+
+function scAddDialog({ onDone, preset = {} }) {
+  const m = openModal({
+    title: 'Add a competitor', size: 'md',
+    html: `<label class="sc-form-name">Their name<input type="text" class="scf-name" maxlength="60" placeholder="e.g. Kopi Corner SS2" value="${escapeHtml(preset.name || '')}"></label>
+      <p class="sc-lead">Their pages are optional. With an Instagram name, the check counts their followers and posts from Meta.</p>
+      ${scPagesForm(preset)}
+      <div class="sc-form-foot">
+        <button type="button" class="secondary-btn" data-find>${licon('search', 15)} Find their pages</button>
+        <button type="button" class="run-btn" data-save>Add</button>
+      </div>`,
+  });
+  m.body.querySelector('[data-find]').addEventListener('click', (e) => scFindPages(m.body, m.body.querySelector('.scf-name').value.trim(), e.currentTarget));
+  m.body.querySelector('[data-save]').addEventListener('click', async () => {
+    try {
+      await postDashboard('/dash/competitors', { clientName: state.activeClient, name: m.body.querySelector('.scf-name').value.trim(), ...scFormVals(m.body) });
+      m.close();
+      showToast('Added. Click Check now to see what they are doing.', 'success');
+      onDone();
+    } catch (err) { showToast(err.message, 'error'); }
+  });
+  setTimeout(() => m.body.querySelector('.scf-name').focus(), 80);
+}
+
+function scSuggestDialog({ onDone }) {
+  const m = openModal({
+    title: 'Who are my competitors?', size: 'md',
+    html: `<div class="sc-searching">${scLoader(64)}<b>Searching for businesses like yours…</b><small>From your brand profile. Usually under a minute.</small></div>`,
+  });
+  postDashboard('/scout/competitors/suggest', { clientName: state.activeClient }).then((out) => {
+    if (!document.body.contains(m.body)) return;
+    if (!out.suggestions.length) {
+      m.body.innerHTML = '<div class="sc-searching"><b>No clear competitors found.</b><small>Add the ones you know by name instead.</small></div>';
+      return;
+    }
+    m.body.innerHTML = `<p class="sc-lead">Tick the ones you compete with. Each was found in a web search: open the links to be sure it is the right business.</p>
+      <ul class="sc-sugg">${out.suggestions.map((x, i) => `<li style="--i:${i}"><label><input type="checkbox" data-i="${i}" checked>
+        <span><b>${escapeHtml(x.name)}</b>${x.why ? `<small>${escapeHtml(x.why)}</small>` : ''}<span class="sc-chips">${scPagesChips(x)}</span></span></label></li>`).join('')}</ul>
+      <div class="sc-form-foot"><button type="button" class="run-btn" data-add>Add the ticked ones</button></div>`;
+    m.body.querySelector('[data-add]').addEventListener('click', async () => {
+      let added = 0;
+      for (const box of m.body.querySelectorAll('input[type=checkbox]:checked')) {
+        const x = out.suggestions[Number(box.dataset.i)];
+        try { await postDashboard('/dash/competitors', { clientName: state.activeClient, name: x.name, instagram: x.instagram, facebook: x.facebook, website: x.website }); added += 1; } catch (err) { showToast(`${x.name}: ${err.message}`, 'error'); }
+      }
+      m.close();
+      if (added) showToast(`Added ${added}. Click Check now on each to see what they are doing.`, 'success');
+      onDone();
+    });
+  }).catch((err) => { if (document.body.contains(m.body)) m.body.innerHTML = `<p class="ic-error">${escapeHtml(err.message)}</p>`; });
+}
+
+function scDetail(card, c, check, v, { onChange }) {
+  const notes = v.timeline.filter((x) => x.competitor === c.id);
+  const today = toLocalInput(Date.now()).slice(0, 10);
+  const groups = {};
+  ((check && check.seen) || []).forEach((x) => { (groups[x.kind] = groups[x.kind] || []).push(x); });
+  const ig = check && check.ig;
+  const m = scExpand(card, {
+    title: c.name, eyebrow: check ? `Checked ${scAgo(check.at)}${check.prevAt ? ` · compared with the check on ${shortX(check.prevAt.slice(0, 10))}` : ''}` : 'Not checked yet',
+    html: `
+      <div class="sc-chips sc-detail-chips">${scPagesChips(c)}</div>
+      ${check && check.summary ? `<p class="sc-detail-sum">${escapeHtml(check.summary)}</p>` : ''}
+      ${ig ? `<section class="sc-sec"><h4>${scIcon('instagram', 15)} Instagram <small>counted from Meta</small></h4>${scStats(ig)}
+        ${ig.recent.length ? `<ul class="sc-posts">${ig.recent.map((p) => `<li><a href="${escapeHtml(p.url)}" target="_blank" rel="noopener noreferrer"><span class="sc-post-meta">${escapeHtml(shortX(p.day))} · ${p.type}</span><span class="sc-post-cap">${escapeHtml(p.caption || '(no caption)')}</span><span class="sc-post-n">${licon('heart', 12)}${p.likes === null ? '–' : NUM(p.likes)} ${licon('message-circle', 12)}${p.comments === null ? '–' : NUM(p.comments)}</span></a></li>`).join('')}</ul>` : ''}</section>` : ''}
+      ${check && check.igError ? `<p class="sc-note">${escapeHtml(check.igError)}</p>` : ''}
+      ${check && check.siteError ? `<p class="sc-note">${licon('globe', 12)}Website: ${escapeHtml(check.siteError)}</p>` : ''}
+      ${check && check.seen.length ? `<section class="sc-sec"><h4>${licon('eye', 15)} What we saw</h4>${Object.entries(groups).map(([k, list]) => `<ul class="sc-seen full">${list.map((x) => scSeenItem(x, { full: true })).join('')}</ul>`).join('')}</section>` : check ? '<p class="sc-note">Nothing solid was found in this check.</p>' : ''}
+      ${check && check.meaning.length ? `<section class="sc-sec"><h4>${licon('lightbulb', 15)} What it could mean for you</h4><ul class="sc-mean">${check.meaning.map((x) => `<li><span class="sc-conf c-${escapeHtml(x.confidence)}">${escapeHtml(x.confidence)} confidence</span>${escapeHtml(x.text)}</li>`).join('')}</ul></section>` : ''}
+      ${check && check.ideas.length ? `<section class="sc-sec"><h4>${licon('sparkles', 15)} Ideas for you</h4><ul class="sc-ideas">${check.ideas.map((x) => `<li><span>${escapeHtml(x)}</span><a class="link-btn" href="#/?start=news&what=${encodeURIComponent(x)}" data-close>Start a post</a></li>`).join('')}</ul></section>` : ''}
+      ${check && check.dropped ? `<p class="ins-report-meta">${check.dropped} point${check.dropped === 1 ? ' was' : 's were'} left out because ${check.dropped === 1 ? 'it' : 'they'} could not be matched to a page.</p>` : ''}
+      <details class="sc-sec sc-more"${check ? '' : ' open'}><summary>${licon('pencil', 14)} Their pages</summary>
+        ${scPagesForm(c)}
+        <div class="sc-form-foot"><button type="button" class="secondary-btn" data-find>${licon('search', 15)} Find their pages</button><button type="button" class="run-btn" data-save-pages>Save pages</button></div>
+      </details>
+      <details class="sc-sec sc-more" id="ins-comp-forms"${notes.length ? ' open' : ''}><summary>${licon('pencil', 14)} Your own notes (${notes.length})</summary>
+        ${notes.length ? `<ul class="ins-timeline">${notes.map((x) => `<li><span class="ins-tl-day">${escapeHtml(shortX(x.day))}</span><div>${x.posts !== null ? `${x.posts} post${x.posts === 1 ? '' : 's'} seen` : ''}${x.price ? `<div>Price or promo: ${escapeHtml(x.price)}</div>` : ''}${x.note ? `<div>${escapeHtml(x.note)}</div>` : ''}${x.link ? `<div><a href="${escapeHtml(x.link)}" target="_blank" rel="noopener noreferrer">${escapeHtml(x.link)}</a></div>` : ''}</div><button type="button" class="link-btn" data-note-del="${escapeHtml(x.id)}">Delete</button></li>`).join('')}</ul>` : ''}
+        <div class="ins-form-row">
+          <label>Date seen<input type="date" class="cn-date" max="${today}" value="${today}"></label>
+          <label>Posts seen<input type="number" min="0" step="1" class="cn-posts" placeholder="leave empty if you didn't count"></label>
+          <label class="grow">Price or promo<input type="text" class="cn-price" maxlength="200" placeholder="e.g. Breakfast set RM15, weekdays"></label>
+        </div>
+        <label class="grow">Note<input type="text" class="cn-note" maxlength="300" placeholder="Something you saw in the shop or heard from a customer"></label>
+        <div class="sc-form-foot"><button type="button" class="secondary-btn" data-save-note>Save the note</button></div>
+      </details>
+      <div class="sc-danger"><button type="button" class="link-btn" data-remove>${licon('trash-2', 14)} Stop following ${escapeHtml(c.name)}</button></div>`,
+  });
+  const body = m.body;
+  scCountUp(body);
+  body.querySelectorAll('[data-close]').forEach((a) => a.addEventListener('click', () => m.close()));
+  body.querySelector('[data-find]').addEventListener('click', (e) => scFindPages(body, c.name, e.currentTarget));
+  body.querySelector('[data-save-pages]').addEventListener('click', async () => {
+    try { await postDashboard(`/dash/competitors/${encodeURIComponent(c.id)}/edit`, { clientName: state.activeClient, ...scFormVals(body) }); showToast('Saved. Check again to read the new pages.', 'success'); m.close(); onChange(); } catch (err) { showToast(err.message, 'error'); }
+  });
+  body.querySelector('[data-save-note]').addEventListener('click', async () => {
+    const val = (s) => body.querySelector(s).value.trim();
+    try {
+      await postDashboard('/dash/competitor-notes', { clientName: state.activeClient, competitor: c.id, date: val('.cn-date'), posts: val('.cn-posts'), price: val('.cn-price'), link: '', note: val('.cn-note') });
+      showToast('Saved.', 'success'); m.close(); onChange();
+    } catch (err) { showToast(err.message, 'error'); }
+  });
+  body.querySelectorAll('[data-note-del]').forEach((b) => b.addEventListener('click', async () => {
+    try { await postDashboard(`/dash/competitor-notes/${encodeURIComponent(b.dataset.noteDel)}/delete`, { clientName: state.activeClient }); m.close(); onChange(); } catch (err) { showToast(err.message, 'error'); }
+  }));
+  body.querySelector('[data-remove]').addEventListener('click', async () => {
+    const ok = await confirmDelete({
+      title: 'Stop following this competitor', confirmLabel: 'Stop following', fields: [{ expect: confirmWord(c.name) }],
+      description: `${c.name}, its checks and every note you wrote about them are removed. This cannot be undone.`,
+    });
+    if (!ok) return;
+    try { await postDashboard(`/dash/competitors/${encodeURIComponent(c.id)}/delete`, { clientName: state.activeClient }); m.close(); onChange(); } catch (err) { showToast(err.message, 'error'); }
+  });
+}
+
+/* ---------- Trends tab ---------- */
+
+// A trend from a find, or an older "Is this trend for us?" check, in one shape.
+function scTrendFromReport(r) {
+  const s = r.scorecard || {};
+  const key = { 'fits our brand': 'brand', 'fits our customers': 'customers', 'easy to make': 'easy', 'good timing': 'timing' };
+  const scores = {};
+  (s.rows || []).forEach((x) => { const k = key[String(x.label).toLowerCase()]; if (k) scores[k] = { score: x.score, why: x.why }; });
+  return {
+    id: r.filename, name: s.trend || r.brief || 'Trend check', platforms: [], what: s.why || '', why: '', evidence: '', sources: [],
+    scores, verdict: s.verdict || '', how: s.how || '', timing: '', format: 'video', postIdea: s.how || '', checked: r,
+  };
+}
+
+function scTrendCard(t, i) {
+  const v = SC.VERDICT[t.verdict] || 'maybe';
+  return `<article class="tr-card sp-card v-${v}" data-trend="${escapeHtml(t.id)}" style="--i:${i}" tabindex="0" role="button" aria-label="${escapeHtml(t.name)}: ${escapeHtml(t.verdict)}. Open for details.">
+    <div class="tr-top"><span class="tr-verdict">${escapeHtml(t.verdict || 'Checked')}</span>${t.timing ? `<span class="tr-timing">${licon('clock', 12)}${escapeHtml(SC.TIMING[t.timing] || t.timing)}</span>` : ''}</div>
+    <h3>${escapeHtml(t.name)}</h3>
+    ${t.platforms.length || t.evidence ? `<div class="tr-plat">${t.platforms.map((p) => `<span>${p === 'Web' ? licon('globe', 12) : brandIcon(platformId(p), 16)}${escapeHtml(p)}</span>`).join('')}${t.evidence ? `<em>${escapeHtml(t.evidence)}</em>` : ''}</div>` : ''}
+    ${t.what ? `<p class="tr-what">${escapeHtml(t.what)}</p>` : ''}
+    <ul class="tr-fit">${SC.FIT.map(([k, label]) => { const x = t.scores[k]; return x ? `<li class="f-${SC.SCORE[x.score] || 'partly'}" title="${escapeHtml(x.why || '')}"><i></i>${label}</li>` : ''; }).join('')}</ul>
+    <footer>${t.verdict !== 'Skip' && (t.postIdea || t.how) ? `<a class="run-btn tr-make" href="#/?start=${t.format === 'video' ? 'video' : 'news'}&what=${encodeURIComponent(t.postIdea || t.how)}" data-stop>Make a post from this</a>` : ''}<span class="tr-more">${t.verdict === 'Skip' ? 'Why skip it' : 'See why'} ${licon('chevron-right', 14)}</span></footer>
+  </article>`;
+}
+
+function scTrendDetail(card, t) {
+  const m = scExpand(card, {
+    title: t.name, eyebrow: `${t.verdict}${t.timing ? ` · ${SC.TIMING[t.timing] || t.timing}` : ''}`,
+    html: `
+      ${t.what ? `<p class="sc-detail-sum">${escapeHtml(t.what)}</p>` : ''}
+      ${t.why ? `<p><b>Why it works:</b> ${escapeHtml(t.why)}</p>` : ''}
+      ${t.platforms.length || t.evidence ? `<div class="tr-plat">${t.platforms.map((p) => `<span>${p === 'Web' ? licon('globe', 12) : brandIcon(platformId(p), 16)}${escapeHtml(p)}</span>`).join('')}${t.evidence ? `<em>Seen on ${escapeHtml(t.evidence)}</em>` : ''}</div>` : ''}
+      <section class="sc-sec"><h4>${licon('circle-check', 15)} Is it for you?</h4>
+        <ul class="tr-score">${SC.FIT.map(([k, label]) => { const x = t.scores[k]; return x ? `<li><span class="tr-score-l">${label}</span><span class="score-pill ${SC.SCORE[x.score] || ''}">${escapeHtml(x.score)}</span><span class="tr-score-why">${escapeHtml(x.why || '')}</span></li>` : ''; }).join('')}</ul>
+      </section>
+      ${t.how ? `<section class="sc-sec"><h4>${licon('lightbulb', 15)} How to join in</h4><p>${escapeHtml(t.how)}</p></section>` : ''}
+      ${t.sources.length ? `<section class="sc-sec"><h4>${licon('link', 15)} Where it was seen</h4><ul class="tr-src">${t.sources.map((x) => `<li><a href="${escapeHtml(x.url)}" target="_blank" rel="noopener noreferrer"><b>${escapeHtml(scDomain(x.url))}</b>${x.title ? `<span>${escapeHtml(x.title)}</span>` : ''}${licon('external-link', 12)}</a></li>`).join('')}</ul></section>` : ''}
+      ${t.checked ? `<details class="ins-findings"><summary>Read the full check</summary><div class="ins-body">${findingsHtml(t.checked.body)}</div></details>` : ''}
+      ${t.verdict !== 'Skip' && (t.postIdea || t.how) ? `<div class="sc-form-foot"><a class="run-btn" href="#/?start=${t.format === 'video' ? 'video' : 'news'}&what=${encodeURIComponent(t.postIdea || t.how)}" data-close>Make a post from this</a></div>` : ''}`,
+  });
+  m.body.querySelectorAll('[data-close]').forEach((a) => a.addEventListener('click', () => m.close()));
+}
+
+function scBindTrendCards(root, list) {
+  const byId = Object.fromEntries(list.map((t) => [t.id, t]));
+  root.querySelectorAll('.tr-card').forEach((card) => {
+    const open = (e) => { if (e.target.closest('[data-stop]')) return; scTrendDetail(card, byId[card.dataset.trend]); };
+    card.addEventListener('click', open);
+    card.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(e); } });
+  });
+}
+
+async function renderInsTrends(el, reports) {
+  let d;
+  try { d = await getDash(`/scout/trends?${mediaQ()}`); } catch (err) { el.innerHTML = `<div class="empty-state">${escapeHtml(err.message)}</div>`; return; }
+  const run = d.runs[0];
+  const job = d.job || {};
+  const f = insFilter('trends');
+  const trends = run ? run.trends : [];
+  const shown = f.verdict ? trends.filter((t) => t.verdict === f.verdict) : trends;
+  const count = (vd) => trends.filter((t) => t.verdict === vd).length;
+  const checks = reports.filter((r) => r.skill === 'trend-monitoring').map(scTrendFromReport);
+  const older = d.runs.slice(1);
+  const biz = clientLabel(state.activeClient);
+  el.innerHTML = `
+    <section class="tr-hero${job.running ? ' is-working' : ''}">
+      <div class="tr-hero-text">
+        <span class="tr-eyebrow">${licon('trending-up', 14)} Trends for ${escapeHtml(biz)}</span>
+        <h2>What's trending that you could join</h2>
+        <p>The assistant searches TikTok, Instagram, Facebook and the web for what is popular in Malaysia right now, and judges each trend for your business. Every trend links to where it was seen.</p>
+        <div class="tr-actions">
+          ${scGenButton('Find trends for me', 'data-tr-find', { working: job.running, workingLabel: 'Searching' })}
+          <button type="button" class="secondary-btn" data-tr-check>Check a trend I saw</button>
+        </div>
+        ${job.error ? `<p class="sc-err">${escapeHtml(job.error)}</p>` : ''}
+      </div>
+      <div class="tr-hero-side">${job.running
+    ? `${scLoader(84)}<b class="tr-step">${escapeHtml(job.step || 'Searching')}…</b><small>${job.seconds || 0}s · usually 2 to 4 minutes. You can leave this page; it keeps going.</small>`
+    : run ? `<b class="tr-big">${trends.length}</b><span>trend${trends.length === 1 ? '' : 's'} found ${escapeHtml(scAgo(run.at))}</span><small>${run.searches || 0} web searches${run.dropped ? ` · ${run.dropped} left out with no source` : ''}</small>`
+      : `${scLoader(84)}<span>Not searched yet</span>`}</div>
+    </section>
+    ${trends.length ? `<div class="tr-filter" role="group" aria-label="Show">${[['', `All ${trends.length}`], ['Use it', `Use it ${count('Use it')}`], ['Maybe', `Maybe ${count('Maybe')}`], ['Skip', `Skip ${count('Skip')}`]].map(([val, label]) => `<button type="button" class="tr-pill${(f.verdict || '') === val ? ' active' : ''}" data-v="${escapeHtml(val)}" aria-pressed="${(f.verdict || '') === val}">${escapeHtml(label)}</button>`).join('')}<span class="tr-pill-glide" aria-hidden="true"></span></div>
+      <div class="tr-grid">${shown.map((t, i) => scTrendCard(t, i)).join('') || '<p class="ic-note">None in this group.</p>'}</div>`
+    : run && !job.running ? '<div class="sc-empty"><h3>Nothing solid this time</h3><p>No trend with a clear source fitted your business. Try again in a few days.</p></div>' : ''}
+    ${checks.length ? `<h3 class="tr-sub">Trends you asked about</h3><div class="tr-grid">${checks.map((t, i) => scTrendCard(t, i)).join('')}</div>` : ''}
+    ${older.length ? `<details class="ins-findings tr-older"><summary>Earlier finds (${older.length})</summary>${older.map((r) => `<h4 class="tr-sub">${escapeHtml(formatTimestamp(r.at))}</h4><div class="tr-grid">${r.trends.map((t, i) => scTrendCard(t, i)).join('') || '<p class="ic-note">Nothing solid that time.</p>'}</div>`).join('')}</details>` : ''}`;
+  scBindTrendCards(el, [...trends, ...checks, ...older.flatMap((r) => r.trends)]);
+  // Sliding highlight under the active filter (Pagination's glide).
+  const bar = el.querySelector('.tr-filter');
+  if (bar) {
+    const glide = bar.querySelector('.tr-pill-glide');
+    const place = (b, instant) => { if (!b) return; glide.style.transition = instant ? 'none' : ''; glide.style.width = `${b.offsetWidth}px`; glide.style.transform = `translateX(${b.offsetLeft}px)`; };
+    place(bar.querySelector('.tr-pill.active'), true);
+    bar.querySelectorAll('.tr-pill').forEach((b) => {
+      b.addEventListener('mouseenter', () => place(b));
+      b.addEventListener('click', () => { f.verdict = b.dataset.v; renderInsTrends(el, reports); });
+    });
+    bar.addEventListener('mouseleave', () => place(bar.querySelector('.tr-pill.active')));
+  }
+  el.querySelector('[data-tr-check]').addEventListener('click', () => openSkillPanel('trend-monitoring'));
+  const find = el.querySelector('[data-tr-find]');
+  if (find) find.addEventListener('click', async () => {
+    try { await postDashboard('/scout/trends/find', { clientName: state.activeClient }); } catch (err) { showToast(err.message, 'error'); return; }
+    renderInsTrends(el, reports);
+  });
+  if (job.running) {
+    setTimeout(async () => {
+      if (!document.body.contains(el) || state.insTab !== 'trends') return;
+      let now;
+      try { now = await getDash(`/scout/trends?${mediaQ()}`); } catch (e) { now = null; }
+      if (now && now.job && now.job.running) {
+        const st = el.querySelector('.tr-step');
+        if (st) { st.textContent = `${now.job.step}…`; st.nextElementSibling.textContent = `${now.job.seconds}s · usually 2 to 4 minutes. You can leave this page; it keeps going.`; }
+        setTimeout(() => renderInsTrendsTick(el, reports), 3000);
+      } else renderInsTrends(el, reports);
+    }, 3000);
+  }
+}
+// Keeps asking while a find runs, without redrawing the page each time.
+async function renderInsTrendsTick(el, reports) {
+  if (!document.body.contains(el) || state.insTab !== 'trends') return;
+  let now;
+  try { now = await getDash(`/scout/trends?${mediaQ()}`); } catch (e) { setTimeout(() => renderInsTrendsTick(el, reports), 5000); return; }
+  if (!now.job || !now.job.running) { renderInsTrends(el, reports); return; }
+  const st = el.querySelector('.tr-step');
+  if (st) { st.textContent = `${now.job.step}…`; st.nextElementSibling.textContent = `${now.job.seconds}s · usually 2 to 4 minutes. You can leave this page; it keeps going.`; }
+  setTimeout(() => renderInsTrendsTick(el, reports), 3000);
+}

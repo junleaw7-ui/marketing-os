@@ -191,14 +191,31 @@ date range and compare picker shared with Ad results. The server counts
 every number from the business's own records: Inbox messages, the
 enquiries table, posts and their results, the owner's own sheets (the date
 and number columns are picked once), and competitor notes the owner wrote
-down (nothing is read from a competitor's pages). The model never supplies
+down. The model never supplies
 a number. It only drafts a topic list the owner edits, sorts each customer
 message into one topic from that fixed list (`reply-and-route` adds a
 `Topic:` line; older messages are sorted once in the background; the owner
 can change any topic), and on the owner's click **Write the note** runs
 `performance-mining`, `audience-analysis` or `competitor-analysis` with
-only the numbers on screen. A trend check (`trend-monitoring`) shows as a
-scorecard: brand, customers, ease and timing, each Yes / Partly / No.
+only the numbers on screen.
+**Competitors** and **Trends** read the public web, only on the owner's
+click (`scout.js`, `public/scout-view.js`). Each competitor has an
+Instagram name, Facebook page and website; **Check now** reads their
+Instagram through Meta's Business Discovery API (public business and
+creator accounts; followers, posts in 30 days and likes a post are counted
+by the server), reads their website on the server, and lets
+`competitor-analysis` (Check mode) search Facebook and the web with
+WebSearch only. Every point kept shows where it was seen: a website or
+Instagram point must quote the page or caption, a web point must use a
+link that was really in the search results; the rest is dropped. Each
+check is kept, and points not in the check before are marked New
+(changedetection.io's pattern). **Who are my competitors?** suggests
+businesses with links from a search; the owner ticks which to add.
+**Find trends for me** runs `trend-monitoring` (Find mode, up to 6
+searches): trend cards with Use it / Maybe / Skip, the four Yes / Partly /
+No lines, timing, links to where each was seen, and **Make a post from
+this**; a trend with no link from the results is dropped. **Check a
+trend I saw** still runs the skill on a pasted trend.
 Every tab has the same order: a headline sentence, number cards with a
 change badge and a day-by-day spark, the main chart, ranked bar lists
 where a click filters the tab, **What to do next**, details, the note.

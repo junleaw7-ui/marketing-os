@@ -261,7 +261,7 @@ function createPublisher({ root, actions, settings, labelFor, paused = () => fal
     return items;
   }
 
-  return { status, prepare, discard, cancel, reschedule, publish, tick, readNumbers, permsFor, CONNECTOR, sync: async () => {}, setPaused: async () => {} };
+  return { status, prepare, discard, cancel, reschedule, publish, tick, readNumbers, permsFor, credsFor, CONNECTOR, sync: async () => {}, setPaused: async () => {} };
 }
 
 module.exports = { createPublisher, CONNECTOR };

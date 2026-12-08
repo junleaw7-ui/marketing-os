@@ -19,6 +19,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const R = require('./ranges');
+const SCOUT = require('./scout');
 
 const MAX_TOPICS = 8;
 const MAX_TOPIC_LEN = 40;
@@ -462,18 +463,57 @@ function createDashboards({ root, clientsDir, inbox, plans, postResults, insight
     return d && Array.isArray(d.competitors) ? { competitors: d.competitors, notes: Array.isArray(d.notes) ? d.notes : [] } : { competitors: [], notes: [] };
   }
 
-  function addCompetitor(business, { name, link } = {}) {
+  // Their pages: an Instagram name, a Facebook page and a website, each
+  // optional. An older single "link" is read as whichever of them it is.
+  function pagesOf(body = {}) {
+    const igIn = clean(body.instagram, 120);
+    const ig = SCOUT.igHandle(igIn);
+    const fb = clean(body.facebook, 300);
+    const web = clean(body.website, 300);
+    if (igIn && !ig) return { error: 'That Instagram name does not look right. Use the name after instagram.com/, e.g. cafe.kl' };
+    if (fb && !SCOUT.fbLink(fb)) return { error: 'The Facebook link must start with https://www.facebook.com/' };
+    if (web && !SCOUT.webLink(web)) return { error: 'The website must start with https:// (Instagram and Facebook have their own boxes).' };
+    return { instagram: ig, facebook: fb, website: web };
+  }
+  const withPages = (c) => {
+    const old = c.link || '';
+    return {
+      ...c,
+      instagram: c.instagram || (/instagram\.com/i.test(old) ? SCOUT.igHandle(old) : ''),
+      facebook: c.facebook || SCOUT.fbLink(old),
+      website: c.website || SCOUT.webLink(old),
+    };
+  };
+
+  function addCompetitor(business, body = {}) {
     const d = competitorsData(business);
-    const n = clean(name, 60);
-    const l = clean(link, 300);
+    const n = clean(body.name, 60);
     if (!n) return { error: 'Type the competitor\'s name.' };
+    const l = clean(body.link, 300);
     if (l && !/^https?:\/\/\S+$/i.test(l)) return { error: 'The link must start with https://' };
+    const pages = l && !body.instagram && !body.facebook && !body.website ? withPages({ link: l }) : pagesOf(body);
+    if (pages.error) return pages;
     if (d.competitors.length >= MAX_COMPETITORS) return { error: `You can follow up to ${MAX_COMPETITORS} competitors.` };
     if (d.competitors.some((c) => c.name.toLowerCase() === n.toLowerCase())) return { error: 'That competitor is already on the list.' };
-    const c = { id: newId(), name: n, link: l, at: now().toISOString() };
+    const c = { id: newId(), name: n, instagram: pages.instagram || '', facebook: pages.facebook || '', website: pages.website || '', at: now().toISOString() };
     save(business, 'competitors.json', { competitors: [...d.competitors, c], notes: d.notes });
     return { competitor: c };
   }
+
+  function editCompetitor(business, id, body = {}) {
+    const d = competitorsData(business);
+    if (!ID_RE.test(String(id)) || !d.competitors.some((x) => x.id === id)) return { error: 'That competitor is not here.' };
+    const pages = pagesOf(body);
+    if (pages.error) return pages;
+    const next = d.competitors.map((x) => (x.id === id ? { id: x.id, name: x.name, ...pages, at: x.at } : x));
+    save(business, 'competitors.json', { competitors: next, notes: d.notes });
+    return { competitor: next.find((x) => x.id === id) };
+  }
+
+  const competitor = (business, id) => {
+    const c = competitorsData(business).competitors.find((x) => x.id === id);
+    return c ? withPages(c) : null;
+  };
 
   function removeCompetitor(business, id) {
     const d = competitorsData(business);
@@ -526,7 +566,7 @@ function createDashboards({ root, clientsDir, inbox, plans, postResults, insight
       const counted = (l) => (l ? sumOrNull(l.map((x) => x.posts)) : null);
       const priced = mine.filter((x) => x.price && x.day <= range.until).sort((a, b) => b.day.localeCompare(a.day))[0];
       return {
-        id: c.id, name: c.name, link: c.link,
+        id: c.id, name: c.name, link: c.link || withPages(c).website || '', instagram: withPages(c).instagram, facebook: withPages(c).facebook, website: withPages(c).website,
         notes: inNow.length,
         posts: { now: counted(inNow), before: counted(inBefore) },
         lastPrice: priced ? { day: priced.day, text: priced.price } : null,
@@ -582,7 +622,7 @@ function createDashboards({ root, clientsDir, inbox, plans, postResults, insight
   return {
     ranges, topicsOf, saveTopics, setTag, draftTopics, tagMessages, untagged, customerItems,
     customers, numbers, postsOut, sourcesOf, sourceColumns, sheetChoices, addSource, removeSource,
-    competitorsData, addCompetitor, removeCompetitor, addNote, removeNote, competitors, noteBrief,
+    competitorsData, addCompetitor, editCompetitor, competitor, removeCompetitor, addNote, removeNote, competitors, noteBrief,
   };
 }
 

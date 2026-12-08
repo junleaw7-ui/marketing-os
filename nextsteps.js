@@ -182,25 +182,48 @@ function customersHeadline(v) {
 /* ---------- Competitors ---------- */
 
 const DAY = 864e5;
+// The Malaysian calendar day of a time (a check at 00:30 MYT is that day, not the UTC one before).
+const myDay = (iso) => new Date(iso).toLocaleDateString('en-CA', { timeZone: 'Asia/Kuala_Lumpur' });
 const daysBetween = (a, b) => Math.round((new Date(`${b}T00:00:00`) - new Date(`${a}T00:00:00`)) / DAY);
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const dayWords = (d) => { const m = String(d).match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? `${Number(m[3])} ${MON[Number(m[2]) - 1]} ${m[1]}` : String(d); };
 
 function competitorsCards(v) {
   if (!v.competitors.length) {
-    return [{ key: 'none', kind: 'wait', title: 'Add a competitor to follow', why: 'Write down what you see a competitor post or offer; the counts start from your notes.', action: { label: 'Add one', href: '#ins-comp-forms' } }];
+    return [{ key: 'none', kind: 'wait', title: 'Add a competitor to follow', why: 'Add a business you compete with, or let the assistant suggest some. Check now then reads their Instagram, Facebook page and website.', action: { label: 'Add one', href: '#ins-comp-add' } }];
   }
+  const checks = v.checks || {};
+  const checkedOn = (c) => (checks[c.id] && checks[c.id].at ? myDay(checks[c.id].at) : '');
+  const lastLook = (c) => [c.lastSeen || '', checkedOn(c)].sort().pop();
   const cards = [];
-  const stale = v.competitors.filter((c) => !c.lastSeen || daysBetween(c.lastSeen, v.range.until) > 30);
+  const never = v.competitors.filter((c) => !lastLook(c));
+  if (never.length) {
+    cards.push({
+      key: 'unchecked', kind: 'try', title: `Check ${never.slice(0, 3).map((c) => c.name).join(', ')}`,
+      why: 'Check now reads their Instagram, Facebook page and website, and shows what they are doing lately with a link for each point.',
+      action: { label: 'Check now', run: 'check' },
+    });
+  }
+  const stale = v.competitors.filter((c) => lastLook(c) && daysBetween(lastLook(c), v.range.until) > 30);
   if (stale.length) {
     cards.push({
       key: 'stale', kind: 'wait', title: `Look at ${stale.slice(0, 3).map((c) => c.name).join(', ')} again`,
-      why: stale.length === 1 && stale[0].lastSeen ? `Your last note about ${stale[0].name} is from ${dayWords(stale[0].lastSeen)}.` : 'There is no note from the last 30 days, so the counts here may be out of date.',
-      action: { label: 'Write a note', href: '#ins-comp-forms' },
+      why: stale.length === 1 ? `The last look at ${stale[0].name} was on ${dayWords(lastLook(stale[0]))}.` : 'Nothing was checked or noted in the last 30 days, so this may be out of date.',
+      action: { label: 'Check again', run: 'check' },
+    });
+  }
+  const fresh = v.competitors.map((c) => ({ c, s: checks[c.id] })).find((x) => x.s && x.s.newCount && (x.s.seen || []).some((y) => y.isNew));
+  if (fresh) {
+    const item = fresh.s.seen.find((y) => y.isNew);
+    const offer = ['price', 'promo'].includes(item.kind);
+    cards.push({
+      key: 'news', kind: 'try', title: `${fresh.c.name} has something new`,
+      why: `Since the check before: “${short(item.text, 90)}” (${item.where}).${offer ? ' Customers may compare: think about reminding them of your own offer.' : ''}`,
+      action: offer ? { label: 'Post about your own offer', href: startPost('offer', '') } : { label: 'See what is new', href: '#ins-comp-grid' },
     });
   }
   const promo = v.timeline.find((x) => x.price);
-  if (promo) {
+  if (promo && !fresh) {
     cards.push({
       key: 'promo', kind: 'try', title: `${promo.name} shows a price or promo`,
       why: `On ${dayWords(promo.day)} you noted: “${short(promo.price, 80)}”. Customers may compare: think about whether to remind them of your own offer.`,
@@ -216,15 +239,21 @@ function competitorsCards(v) {
       action: PLAN,
     });
   }
-  if (!cards.length) cards.push({ key: 'steady', kind: 'wait', title: 'Nothing new to act on', why: 'Keep writing down what you see; changes show up here.' });
+  if (!cards.length) cards.push({ key: 'steady', kind: 'wait', title: 'Nothing new to act on', why: 'Check them again in a week or two; anything new shows up here.' });
   return pick(cards);
 }
 
 function competitorsHeadline(v) {
   if (!v.competitors.length) return 'You are not following any competitor yet.';
+  const checks = Object.values(v.checks || {});
+  if (checks.length) {
+    const last = checks.map((c) => myDay(c.at)).sort().pop();
+    const fresh = checks.reduce((a, c) => a + (c.newCount || 0), 0);
+    return `You follow ${plural(v.competitors.length, 'competitor')}. Last check ${dayWords(last)}${fresh ? `: ${plural(fresh, 'new thing')} since the check before` : ''}.`;
+  }
   const n = v.timeline.length;
   const who = new Set(v.timeline.map((x) => x.competitor)).size;
-  return n ? `You wrote ${plural(n, 'note')} about ${plural(who, 'competitor')} in ${v.range.label}.` : `No competitor notes in ${v.range.label} yet.`;
+  return n ? `You wrote ${plural(n, 'note')} about ${plural(who, 'competitor')} in ${v.range.label}.` : `You follow ${plural(v.competitors.length, 'competitor')}. None checked yet.`;
 }
 
 /* ---------- Post campaigns ---------- */

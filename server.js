@@ -13,6 +13,7 @@ const { createPlans, parsePlanTasks, PICTURE_SKILLS, planningWeekStart, isoDate 
 const { learnFacts } = require('./learn');
 const { createLibrary } = require('./library');
 const LIBIMPORT = require('./library-import');
+const SCOUT = require('./scout');
 const SHOPLIB = require('./shop-catalogue');
 const BIZREAD = require('./business-read');
 const { libraryGaps } = require('./library-gaps');
@@ -2934,7 +2935,7 @@ app.get('/dash/competitors', mediaRoute(async (b, body, req) => {
   const v = DASH.competitors(b, rangeQuery(req.query));
   if (v.error) return v;
   const own = await DASH.postsOut(b, rangeQuery(req.query));
-  return withNext('competitors', { ...v, ownPosts: own.error ? null : own });
+  return withNext('competitors', { ...v, ownPosts: own.error ? null : own, checks: SCOUT_STORE.latest(b) });
 }, { write: false }));
 
 app.get('/dash/topics', mediaRoute((b) => ({ ...DASH.topicsOf(b), tags: undefined, untagged: DASH.untagged(b).length, tagging: TAGGING.has(b) }), { write: false }));
@@ -2964,9 +2965,164 @@ app.post('/dash/numbers/sources', mediaRoute((b, body) => DASH.addSource(b, body
 app.post('/dash/numbers/sources/:id/delete', mediaRoute((b, body, req) => DASH.removeSource(b, req.params.id)));
 
 app.post('/dash/competitors', mediaRoute((b, body) => DASH.addCompetitor(b, body)));
-app.post('/dash/competitors/:id/delete', mediaRoute((b, body, req) => DASH.removeCompetitor(b, req.params.id)));
+app.post('/dash/competitors/:id/delete', mediaRoute((b, body, req) => { const r = DASH.removeCompetitor(b, req.params.id); if (!r.error) SCOUT_STORE.dropScans(b, req.params.id); return r; }));
 app.post('/dash/competitor-notes', mediaRoute((b, body) => DASH.addNote(b, body)));
 app.post('/dash/competitor-notes/:id/delete', mediaRoute((b, body, req) => DASH.removeNote(b, req.params.id)));
+
+/* ---------- Competitor checks and trend finding (scout.js) ---------- */
+// Started only by the owner's click on Insights. Instagram numbers come from
+// Meta (Business Discovery, read only) and are counted by scout.js; the
+// website is read by the server; Facebook and the rest of the web are
+// searched by the assistant with WebSearch and nothing else. Each point
+// kept must show where it was seen (see scout.js for the checks).
+const SCOUT_STORE = SCOUT.createScout({ root: ROOT, clientsDir: CLIENTS_DIR });
+const SCOUT_JOBS = new Map(); // `${business}|${what}` -> { step, startedAt }
+const scoutKey = (b, what) => `${b || ''}|${what}`;
+const todayIso = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kuala_Lumpur' });
+
+// A model run that may only search the web. Returns the reply and every
+// link the search results really contained.
+function askClaudeWeb(prompt, tag, business, { timeoutMs = 300000 } = {}) {
+  const startedAt = Date.now();
+  const run = {
+    args: ['--strict-mcp-config', '--mcp-config', JSON.stringify({ mcpServers: {} }), '--allowedTools', 'WebSearch',
+      '--disallowedTools', 'WebFetch', 'Bash', 'PowerShell', 'Read', 'Write', 'Edit', 'Glob', 'Grep', 'Task', 'NotebookEdit',
+      '--output-format', 'stream-json', '--verbose'],
+    env: process.env, names: { 'builtin:WebSearch': 'Web search' }, timeoutMs,
+  };
+  return new Promise((resolve, reject) => {
+    runClaude(prompt, run, (err, text, stderr, calls, live, outputs) => {
+      const searches = (calls || []).filter((c) => c.tool === 'WebSearch').length;
+      logLine('timing.log', `${new Date().toISOString()} ${tag} ${Date.now() - startedAt}ms`);
+      logLine('invocations.log', `${new Date().toISOString()} ${tag} ${business || 'pixel-and-co'} searches=${searches}${err ? ' FAIL' : ''}`);
+      if (err) {
+        logLine('errors.log', `[${new Date().toISOString()}] [${tag}] ${err.message}`);
+        return reject(new Error('The search could not finish just now. Please try again.'));
+      }
+      resolve({ text: String(text || ''), links: SCOUT.linksFromOutputs((outputs || []).filter((o) => o.tool === 'WebSearch')), searches });
+    });
+  });
+}
+
+// A Meta token that can read public Instagram business accounts: this
+// business's own, else the main one (reading public pages needs no Page of
+// the business itself).
+function igReader(business) {
+  return SCHEDULER.credsFor(business) || SCHEDULER.credsFor(SETTINGS.meta && typeof SETTINGS.meta.postBusiness === 'string' ? SETTINGS.meta.postBusiness : '');
+}
+async function readInstagram(business, username) {
+  const creds = igReader(business);
+  if (!creds || !creds.igUserId) return { error: 'Instagram numbers need a connected Facebook Page with an Instagram account (Connected apps → Facebook and Instagram posting).' };
+  const fields = `business_discovery.username(${username}){username,name,biography,followers_count,media_count,profile_picture_url,media.limit(20){caption,like_count,comments_count,timestamp,permalink,media_type}}`;
+  const url = `https://graph.facebook.com/${process.env.META_GRAPH_VERSION || 'v23.0'}/${creds.igUserId}?fields=${encodeURIComponent(fields)}&access_token=${encodeURIComponent(creds.token)}`;
+  let data;
+  try {
+    const res = await fetch(url, { signal: AbortSignal.timeout(25000) });
+    data = await res.json().catch(() => ({}));
+  } catch (err) { return { error: 'Instagram could not be reached just now.' }; }
+  if (data.error) {
+    const e = data.error;
+    if (e.code === 110 || e.error_subcode === 2207013 || /business|not found|cannot be found/i.test(e.message || '')) return { error: `Instagram has no public business or creator account named @${username}, so it shares no numbers for it.` };
+    return { error: `Instagram said: ${String(e.error_user_msg || e.message || 'error').replace(/access_token=[^&\s]+/g, '')}` };
+  }
+  return { ig: SCOUT.countInstagram(data.business_discovery) };
+}
+
+function brandOf(b) {
+  const p = resolveProfilePaths(b);
+  try { return p ? fs.readFileSync(p.brandMdPath, 'utf8') : ''; } catch (err) { return ''; }
+}
+
+async function checkCompetitor(b, id, step) {
+  const c = DASH.competitor(b, id);
+  if (!c) throw new Error('That competitor is not here.');
+  const scan = { name: c.name, ig: null, igError: '', site: '', siteError: '', pages: 0 };
+  let ig = null;
+  if (c.instagram) {
+    step('Reading their Instagram');
+    const r = await readInstagram(b, c.instagram);
+    if (r.error) scan.igError = r.error; else ({ ig } = r);
+    scan.ig = ig;
+  }
+  let pages = [];
+  if (c.website) {
+    step('Reading their website');
+    try { pages = await LIBIMPORT.readSite(c.website); } catch (err) { scan.siteError = err.message || 'Could not read the website.'; }
+    let left = SCOUT.MAX_SITE_TEXT;
+    pages = pages.map((p) => { const t = p.text.slice(0, Math.max(0, left)); left -= t.length; return { url: p.url, text: t }; }).filter((p) => p.text);
+    scan.site = c.website;
+    scan.pages = pages.length;
+  }
+  step(c.facebook ? 'Searching Facebook and the web' : 'Searching the web');
+  const label = (resolveProfilePaths(b) || {}).label || 'the business';
+  const skill = SKILL_INDEX['competitor-analysis'] ? skillForPrompt(SKILL_INDEX['competitor-analysis'].path) : '';
+  const out = await askClaudeWeb(SCOUT.checkPrompt({ skill, business: label, brand: brandOf(b), name: c.name, links: c, ig, pages, today: todayIso() }), 'competitor-check', b);
+  step('Putting it together');
+  const found = SCOUT.parseCheck(out.text, { pages, ig, searchLinks: out.links });
+  return SCOUT_STORE.addScan(b, id, { ...scan, ...found, searches: out.searches });
+}
+
+async function findTrends(b, step) {
+  step('Searching TikTok, Instagram, Facebook and the web');
+  const label = (resolveProfilePaths(b) || {}).label || 'the business';
+  const skill = SKILL_INDEX['trend-monitoring'] ? skillForPrompt(SKILL_INDEX['trend-monitoring'].path) : '';
+  const products = LIBRARY.get(b).products.map((p) => p.name);
+  const kind = readBusinessType(b).type;
+  const out = await askClaudeWeb(SCOUT.findPrompt({ skill, business: label, brand: brandOf(b), products, festive: festiveLine(new Date()), today: todayIso(), kind }), 'trend-find', b, { timeoutMs: 420000 });
+  step('Judging each trend for you');
+  const found = SCOUT.parseTrends(out.text, out.links);
+  return SCOUT_STORE.addRun(b, { trends: found.trends, dropped: found.dropped, searches: out.searches });
+}
+
+// One job per business and thing at a time; the page asks how it is going.
+function startScoutJob(key, tag, fn) {
+  if (SCOUT_JOBS.has(key)) return { error: 'Already working on it. This takes a minute or two.' };
+  const job = { step: 'Starting', startedAt: Date.now(), error: '' };
+  SCOUT_JOBS.set(key, job);
+  fn((s) => { job.step = s; })
+    .catch((err) => { logLine('errors.log', `[${new Date().toISOString()}] [${tag}] ${err.message}`); SCOUT_FAILED.set(key, { error: err.message, at: Date.now() }); })
+    .finally(() => SCOUT_JOBS.delete(key));
+  return { started: true };
+}
+const SCOUT_FAILED = new Map();
+const jobView = (key) => {
+  const j = SCOUT_JOBS.get(key);
+  if (j) return { running: true, step: j.step, seconds: Math.round((Date.now() - j.startedAt) / 1000) };
+  const f = SCOUT_FAILED.get(key);
+  return f && Date.now() - f.at < 10 * 60 * 1000 ? { running: false, error: f.error } : { running: false };
+};
+
+app.post('/dash/competitors/:id/edit', mediaRoute((b, body, req) => DASH.editCompetitor(b, req.params.id, body)));
+app.post('/scout/competitors/:id/check', mediaRoute((b, body, req) => {
+  if (!DASH.competitor(b, req.params.id)) return { error: 'That competitor is not here.' };
+  const key = scoutKey(b, `comp:${req.params.id}`);
+  SCOUT_FAILED.delete(key);
+  return startScoutJob(key, 'competitor-check', (step) => checkCompetitor(b, req.params.id, step));
+}));
+app.get('/scout/competitors', mediaRoute((b) => {
+  const list = DASH.competitorsData(b).competitors;
+  return {
+    checks: SCOUT_STORE.latest(b),
+    jobs: Object.fromEntries(list.map((c) => [c.id, jobView(scoutKey(b, `comp:${c.id}`))])),
+    instagramReady: Boolean((igReader(b) || {}).igUserId),
+  };
+}, { write: false }));
+app.get('/scout/competitors/:id/history', mediaRoute((b, body, req) => ({ checks: SCOUT_STORE.scansFor(b, req.params.id) }), { write: false }));
+// Who competes with us, or the pages of one named competitor: suggestions
+// only, each with links seen in the search results. The owner ticks.
+app.post('/scout/competitors/suggest', mediaRoute(async (b, body) => {
+  const name = typeof body.name === 'string' ? body.name.trim().slice(0, 60) : '';
+  const label = (resolveProfilePaths(b) || {}).label || 'the business';
+  const out = await askClaudeWeb(SCOUT.suggestPrompt({ business: label, brand: brandOf(b), name, today: todayIso() }), 'competitor-suggest', b, { timeoutMs: 240000 });
+  const have = new Set(DASH.competitorsData(b).competitors.map((c) => c.name.toLowerCase()));
+  return { suggestions: SCOUT.parseSuggest(out.text, out.links).filter((s) => name || !have.has(s.name.toLowerCase())) };
+}));
+app.post('/scout/trends/find', mediaRoute((b) => {
+  const key = scoutKey(b, 'trends');
+  SCOUT_FAILED.delete(key);
+  return startScoutJob(key, 'trend-find', (step) => findTrends(b, step));
+}));
+app.get('/scout/trends', mediaRoute((b) => ({ runs: SCOUT_STORE.runs(b), job: jobView(scoutKey(b, 'trends')) }), { write: false }));
 
 // Write the note: the tab's skill explains the numbers on screen (only
 // those). Saved like any draft, so it also shows under Past reports.
