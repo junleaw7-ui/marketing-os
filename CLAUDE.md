@@ -110,8 +110,10 @@ do-not-send list that a STOP reply joins by itself. It is personal data,
 kept on this computer. Nothing is sent to it: a WhatsApp post splits the
 people who agreed into broadcast lists of 256, downloaded as phone
 contacts for the WhatsApp Business app.
-Pixel & Co.'s root profile remains the default
-profile. This agent does not handle accounting, HR, or operations
+The dashboard offers only the businesses under
+`clients/` (TSH Resources Berhad and IDEX Professional with test data,
+AP Hair with its own real accounts); Pixel & Co.'s root profile stays in
+the code and the evaluation as the fallback but is not offered. This agent does not handle accounting, HR, or operations
 tasks, for Pixel & Co. or any client.
 
 Skills can use connected apps through MCP (`connectors.json`,
@@ -238,7 +240,7 @@ a post more than 6 hours late is marked failed) through the Graph API:
 Facebook photo or video, and Instagram from Meta's own copy of the file.
 Each business posts only with its own Page: `.env` META_PAGE_ID,
 META_PAGE_ACCESS_TOKEN and META_IG_USER_ID belong to `settings.json`
-`meta.postBusiness` ("" = Pixel & Co.); others use the same names ending
+`meta.postBusiness` (now "ap-hair"; "" = Pixel & Co.); others use the same names ending
 in _<BUSINESS>, and "Facebook and Instagram posting" must be switched on
 for the business. Email posts go from the business's Gmail to the
 customers who agreed to updates, one email each, with a STOP line

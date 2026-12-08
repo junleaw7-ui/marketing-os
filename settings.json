@@ -45,8 +45,8 @@
     "note": "Pause all sending from the Outbox page (actions/PAUSED). Approving is only possible from the dashboard, never as a model tool."
   },
   "ads": {
-    "liveBusiness": "",
-    "note": "Which business the real Meta ad account (META_AD_ACCOUNT_ID) belongs to: \"\" = Pixel & Co. Other businesses see the sample ad account when the Sample data app is on for them, never this account."
+    "liveBusiness": "ap-hair",
+    "note": "Which business the real Meta ad account (META_AD_ACCOUNT_ID) belongs to: \"ap-hair\" = AP Hair (\"\" = the root profile). Other businesses see the ad results kept in their Business records when that app is on for them, never this account."
   },
   "media": {
     "imageModel": "gemini-nano-banana-2.1",
@@ -65,7 +65,7 @@
     "note": "Photos & videos page (media.js). Gemini puts the owner's real product photo in a new scene; Higgsfield turns a photo into a video. The server calls them only on the owner's click; no skill gets these tools. Videos use Wan 3.0 Prime (alibaba/wan-3.0-prime/image-to-video: 2-30 s, 720p, US$0.105/s, sound always on via generate_audio; shapes adaptive 9:16 1:1 3:4 4:3 16:9) at 15 seconds (videoLengths), about US$1.58 a video. MiniMax H3 Highspeed (no sound) and MAGI-2 (locked by Higgsfield) are still in the code. Lengths longer than a model's maxSecs would be made in parts joined with ffmpeg. Daily limits are shared by all businesses: dailyVideos jobs and dailyVideoSeconds seconds. videoTimeoutMin is per part."
   },
   "meta": {
-    "postBusiness": "",
-    "note": "Which business the Page in .env (META_PAGE_ID, META_PAGE_ACCESS_TOKEN, META_IG_USER_ID) belongs to: \"\" = Pixel & Co. Other businesses use the same names ending in _<BUSINESS>."
+    "postBusiness": "ap-hair",
+    "note": "Which business the Page in .env (META_PAGE_ID, META_PAGE_ACCESS_TOKEN, META_IG_USER_ID) belongs to: \"ap-hair\" = AP Hair (\"\" = the root profile). Other businesses use the same names ending in _<BUSINESS>."
   }
 }

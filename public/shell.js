@@ -166,7 +166,7 @@ function renderProfileMenu(clients) {
   avatar.innerHTML = label ? escapeHtml(initials(label)) : licon('circle-user-round', 20);
   avatar.classList.toggle('avatar-empty', !label);
   btn.setAttribute('aria-label', label ? `Profile: ${label}` : 'Profile');
-  const all = [{ name: '', label: 'Pixel & Co.' }, ...clients];
+  const all = [...clients];
   menu.innerHTML = `
     ${label ? `<div class="pm-head"><span class="avatar">${escapeHtml(initials(label))}</span><div><div class="pm-name">${escapeHtml(label)}</div><div class="pm-sub">Working on this business</div></div></div>` : ''}
     <div class="pm-group" role="group" aria-label="Switch business">
