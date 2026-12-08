@@ -121,18 +121,24 @@ async function loadClients() {
   return state.clients;
 }
 
+// The business being worked on is the signed-in profile: the avatar in the
+// top bar (shell.js) shows it and switches it.
 async function renderBusinessSelect() {
-  const select = document.getElementById('business-select');
   let clients = [];
   try { clients = await loadClients(); } catch (e) { clients = []; }
   if (state.activeClient && !clients.some((c) => c.name === state.activeClient)) setActiveClient('');
-  select.innerHTML = [
-    state.businessChosen ? '' : `<option value="__none__" disabled>Choose a business</option>`,
-    `<option value="">Pixel &amp; Co.</option>`,
-    ...clients.map((c) => `<option value="${escapeHtml(c.name)}">${escapeHtml(c.label)}</option>`),
-    `<option value="__add__">+ Add my business</option>`,
-  ].join('');
-  select.value = state.businessChosen ? state.activeClient : '__none__';
+  if (window.renderProfileMenu) window.renderProfileMenu(clients);
+}
+
+// Switches the business everything is drafted for, and redraws the page.
+function switchBusiness(name) {
+  setActiveClient(name);
+  state.scheduleStatus = null;
+  showToast(`Now working on ${clientLabel(state.activeClient)}.`, 'success');
+  renderBusinessSelect();
+  if (currentRoute() === '/welcome') location.hash = '#/';
+  else router();
+  refreshApprovalsCount();
 }
 
 /* ---------- Global search (persistent nav bar, filters Map/Chart) ---------- */
@@ -172,7 +178,11 @@ async function renderSearchResults() {
     .map((t) => ({ href: `#/posts?open=${encodeURIComponent(t.id)}`, name: t.topic, kind: 'Post', desc: [t.platform, TASK_STAGE_LABELS[t.stage] || ''].filter(Boolean).join(' · ') }));
   const pages = SEARCH_PAGES.filter((p) => hit(`${p[1]} ${p[2]}`)).slice(0, 3)
     .map(([href, name, desc]) => ({ href, name, kind: 'Page', desc }));
-  const extra = [...posts, ...pages];
+  // Shop items by name or category (shop.js).
+  const shopItems = ((await loadShopItems().catch(() => [])) || []).filter((i) => hit(`${i.name} ${i.category || ''}`)).slice(0, 3)
+    .map((i) => ({ href: `#/shop?open=${encodeURIComponent(i.id)}`, name: i.name, kind: 'Shop item', desc: [i.price, i.category].filter(Boolean).join(' · ') }));
+  if ((input.value || '').trim().toLowerCase() !== term) return;
+  const extra = [...posts, ...shopItems, ...pages];
   let scored = skills.map((s) => {
     const name = s.skillName.replace(/-/g, ' ');
     const desc = (s.description || '').toLowerCase();
@@ -189,14 +199,14 @@ async function renderSearchResults() {
   resultsEl.innerHTML = scored.length + extra.length
     ? [...extra.map((x, i) => `
         <div class="search-result" role="option" data-href="${escapeHtml(x.href)}" aria-selected="${i === 0}">
-          <div class="sr-name">${escapeHtml(x.name)} <span class="sr-stage">${escapeHtml(x.kind)}</span></div>
+          <div class="sr-name"><span class="sr-tag sr-tag-${escapeHtml(x.kind.toLowerCase().replace(/\s+/g, '-'))}">${escapeHtml(x.kind)}</span> ${escapeHtml(x.name)}</div>
           <div class="sr-desc">${escapeHtml(x.desc)}</div>
         </div>`),
     ...scored.map(({ s }, i) => {
       const firstSentence = s.summary || (s.description || '').split(/(?<=\.)\s/)[0];
       return `
         <div class="search-result" role="option" data-skill="${escapeHtml(s.skillName)}" aria-selected="${i + extra.length === 0}">
-          <div class="sr-name">${escapeHtml(toLabel(s.skillName))} <span class="sr-stage">Tool</span></div>
+          <div class="sr-name"><span class="sr-tag sr-tag-tool">Tool</span> ${escapeHtml(toLabel(s.skillName))}</div>
           <div class="sr-desc">${escapeHtml(firstSentence.length > 110 ? firstSentence.slice(0, 107) + '…' : firstSentence)}</div>
         </div>`;
     })].join('')
@@ -213,14 +223,15 @@ function hideSearchResults() {
 
 // Pages an owner may search for by name.
 const SEARCH_PAGES = [
-  ['#/inbox', 'Inbox', 'Messages customers sent, with drafted replies'],
-  ['#/approvals', 'Outbox', 'What is waiting for your OK, scheduled or sent'],
+  ['#/inbox', 'Messages', 'WhatsApp, Gmail, Instagram and Facebook messages, with drafted replies'],
   ['#/posts', 'Plan this week', 'Plan the posts for the week'],
   ['#/studio', 'Photos & videos', 'Product photos, AI photos and videos, Canva'],
   ['#/results', 'Ad results', 'Facebook and Instagram ads'],
-  ['#/profile', 'Brand profile', 'How your business sounds'],
-  ['#/library', 'Business library', 'Facts, products, contacts, standard answers'],
+  ['#/profile', 'Brand profile', 'How your business sounds, facts, contacts and standard answers'],
+  ['#/shop', 'Shop', 'Your products and prices, from files and screenshots'],
+  ['#/sales', 'Shop sales', 'Units and sales per item from Shopee, Lazada and your website'],
   ['#/apps', 'Connected apps', 'Switch apps on or off'],
+  ['#/settings', 'Settings', 'Language, speech, pause sending'],
   ['#/history', 'All drafts', 'Everything written so far'],
 ];
 
@@ -463,9 +474,9 @@ function currentRoute() {
 const NAV_GROUPS = {
   '/': ['/'],
   '/posts': ['/posts', '/history'],
-  '/inbox': ['/inbox', '/approvals', '/customers'],
-  '/insights': ['/insights', '/results'],
-  '/profile': ['/profile', '/library', '/apps', '/settings', '/onboard', '/more', '/create', '/studio', '/how', '/map', '/chart'],
+  '/inbox': ['/inbox', '/customers'],
+  '/insights': ['/insights', '/results', '/sales'],
+  '/profile': ['/profile', '/library', '/shop', '/apps', '/settings', '/onboard', '/more', '/create', '/studio', '/how', '/map', '/chart'],
 };
 
 // Back button on every page reached by a click. It goes back to the page the
@@ -473,14 +484,14 @@ const NAV_GROUPS = {
 // this one sits under. The five nav pages show it only when reached through a
 // link on another page (e.g. Home's "3 posts in progress"), not from the nav.
 const PAGE_NAMES = {
-  '/': 'Home', '/posts': 'Posts', '/insights': 'Insights', '/approvals': 'Outbox', '/profile': 'My business', '/more': 'More',
+  '/': 'Home', '/posts': 'Posts', '/insights': 'Insights', '/profile': 'Brand profile', '/more': 'More',
   '/create': 'All tools', '/studio': 'Photos & videos', '/results': 'Ad results', '/how': 'How it works',
-  '/map': 'Map', '/chart': 'Chart', '/history': 'All drafts', '/apps': 'Connected apps', '/settings': 'Settings', '/library': 'Business library', '/inbox': 'Inbox', '/customers': 'Customers',
+  '/map': 'Map', '/chart': 'Chart', '/history': 'All drafts', '/apps': 'Connected apps', '/settings': 'Settings', '/library': 'Brand profile', '/inbox': 'Messages', '/customers': 'Customers', '/shop': 'Shop', '/sales': 'Shop sales',
   '/onboard': 'Set up my business', '/welcome': 'Welcome',
 };
 const PAGE_PARENT = {
   '/history': '/posts', '/create': '/more', '/studio': '/more', '/results': '/insights', '/how': '/more', '/more': '/profile',
-  '/map': '/how', '/chart': '/how', '/apps': '/profile', '/settings': '/profile', '/library': '/profile', '/approvals': '/inbox', '/customers': '/inbox',
+  '/map': '/how', '/chart': '/how', '/apps': '/profile', '/settings': '/profile', '/library': '/profile', '/customers': '/inbox', '/shop': '/profile', '/sales': '/insights',
 };
 const NAV_ROUTES = new Set(['/', '/posts', '/inbox', '/insights', '/profile']);
 
@@ -570,7 +581,13 @@ async function router() {
     } else if (route === '/apps') {
       await renderApps(view);
     } else if (route === '/approvals') {
-      await renderApprovals(view);
+      // The Outbox is gone: sending happens from each message and post.
+      location.hash = '#/inbox';
+      return;
+    } else if (route === '/shop') {
+      await renderShop(view);
+    } else if (route === '/sales') {
+      await renderShopSales(view);
     } else if (route === '/profile') {
       await renderProfile(view);
     } else if (route === '/inbox') {
@@ -588,8 +605,8 @@ async function router() {
   // A page that sent the owner elsewhere (e.g. Home → Welcome) stops here.
   if (currentRoute() !== route) return;
   addBackButton(view, route, prev, viaNav);
-
-  document.getElementById('nav-links').classList.remove('open');
+  renderSidebar(route);
+  hydrateIcons(view);
   // Replays the page entrance on every route change.
   view.classList.remove('ios-enter');
   void view.offsetWidth;
@@ -599,13 +616,13 @@ async function router() {
 
 window.addEventListener('hashchange', router);
 document.addEventListener('DOMContentLoaded', () => {
-  // A page opened from the top menu (or the logo) needs no Back button.
-  document.querySelector('.topnav').addEventListener('click', (e) => {
+  // A page opened from the top menu, the sidebar (or the logo) needs no Back button.
+  document.querySelectorAll('.topnav, .sidebar').forEach((bar) => bar.addEventListener('click', (e) => {
     if (!e.target.closest('a[href^="#/"]')) return;
     state.viaNav = true;
     // Clicking the page already open changes nothing: forget it again.
     setTimeout(() => { state.viaNav = false; }, 800);
-  });
+  }));
   router();
   renderBusinessSelect();
   refreshApprovalsCount();
@@ -623,22 +640,6 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     } catch (err) { /* Gmail off for this business, or not reachable: try next time */ }
   }, 15 * 60 * 1000);
-  document.getElementById('business-select').addEventListener('change', (e) => {
-    if (e.target.value === '__add__') {
-      e.target.value = state.activeClient;
-      location.hash = '#/onboard';
-      return;
-    }
-    setActiveClient(e.target.value);
-    state.scheduleStatus = null;
-    showToast(`Now drafting for ${clientLabel(state.activeClient)}.`, 'success');
-    if (currentRoute() === '/welcome') location.hash = '#/';
-    else if (['/', '/posts', '/insights', '/more', '/how', '/results', '/create', '/studio', '/map', '/chart', '/history', '/profile', '/apps', '/approvals', '/settings'].includes(currentRoute())) router();
-    refreshApprovalsCount();
-  });
-  document.getElementById('hamburger').addEventListener('click', () => {
-    document.getElementById('nav-links').classList.toggle('open');
-  });
   document.getElementById('panel-close').addEventListener('click', closeSkillPanel);
   document.getElementById('panel-back').addEventListener('click', () => { panelGoBack().catch(() => {}); });
   // Puts the example brief in the box as a starting point. The example's

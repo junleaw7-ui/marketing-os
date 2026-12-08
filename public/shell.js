@@ -1,0 +1,222 @@
+/* ---------- App shell: sidebar, profile menu, shortcuts ----------
+ * The top bar holds the five sections as icons (Home, Posts, Messages,
+ * Insights, Business), search, Settings and the profile. The sidebar lists
+ * the pages of the section that is open, like Movents' project rail; on a
+ * phone it becomes a row of chips under the top bar. The profile is the
+ * business being worked on: its menu switches business or adds one.
+ */
+
+// Each section's pages: [href, lucide icon, label, matches(route, params)].
+// `brand` instead of an icon shows that app's own logo.
+const SIDEBAR = {
+  '/': {
+    title: 'Home',
+    items: [
+      { href: '#/', icon: 'house', label: 'Home', on: (r) => r === '/' },
+      { newPost: true, icon: 'circle-plus', label: 'New post' },
+      { href: '#/posts?plan=1', icon: 'calendar-days', label: 'Plan my week' },
+      { href: '#/create', icon: 'wand-sparkles', label: 'All tools', on: (r) => r === '/create' },
+    ],
+  },
+  '/posts': {
+    title: 'Posts',
+    items: [
+      { newPost: true, icon: 'circle-plus', label: 'New post' },
+      { href: '#/posts', icon: 'layout-grid', label: 'This week', on: (r) => r === '/posts' },
+      { href: '#/studio', icon: 'image', label: 'Photos & videos', on: (r) => r === '/studio' },
+      { href: '#/history', icon: 'history', label: 'All drafts', on: (r) => r === '/history' },
+    ],
+  },
+  '/inbox': {
+    title: 'Messages',
+    items: [
+      { href: '#/inbox', icon: 'inbox', label: 'All messages', on: (r, p) => r === '/inbox' && !p.get('app') },
+      { href: '#/inbox?app=whatsapp', brand: 'whatsapp', label: 'WhatsApp', on: (r, p) => r === '/inbox' && p.get('app') === 'whatsapp' },
+      { href: '#/inbox?app=gmail', brand: 'gmail', label: 'Gmail', on: (r, p) => r === '/inbox' && p.get('app') === 'gmail' },
+      { href: '#/inbox?app=instagram', brand: 'instagram', label: 'Instagram', on: (r, p) => r === '/inbox' && p.get('app') === 'instagram' },
+      { href: '#/inbox?app=facebook', brand: 'messenger', label: 'Facebook', on: (r, p) => r === '/inbox' && p.get('app') === 'facebook' },
+      { href: '#/customers', icon: 'users-round', label: 'Customers', on: (r) => r === '/customers' },
+    ],
+  },
+  '/insights': {
+    title: 'Insights',
+    items: [
+      { href: '#/insights?tab=numbers', icon: 'chart-line', label: 'Numbers', tab: 'numbers' },
+      { href: '#/insights?tab=customers', icon: 'users-round', label: 'Customers', tab: 'customers' },
+      { href: '#/insights?tab=competitors', icon: 'eye', label: 'Competitors', tab: 'competitors' },
+      { href: '#/insights?tab=campaigns', icon: 'megaphone', label: 'Post campaigns', tab: 'campaigns' },
+      { href: '#/insights?tab=trends', icon: 'trending-up', label: 'Trends', tab: 'trends' },
+      { href: '#/sales', icon: 'shopping-bag', label: 'Shop sales', on: (r) => r === '/sales' },
+      { href: '#/results', icon: 'target', label: 'Ad results', on: (r) => r === '/results' },
+    ],
+  },
+  '/profile': {
+    title: 'Business',
+    items: [
+      { href: '#/profile', icon: 'palette', label: 'Brand profile', on: (r) => r === '/profile' || r === '/library' },
+      { href: '#/shop', icon: 'store', label: 'Shop', on: (r) => r === '/shop' },
+      { href: '#/apps', icon: 'plug', label: 'Connected apps', on: (r) => r === '/apps' },
+      { href: '#/studio', icon: 'image', label: 'Photos & videos', on: (r) => r === '/studio' },
+      { href: '#/create', icon: 'wand-sparkles', label: 'All tools', on: (r) => r === '/create' },
+      { href: '#/how', icon: 'workflow', label: 'How it works', on: (r) => ['/how', '/map', '/chart', '/more'].includes(r) },
+      { href: '#/settings', icon: 'settings', label: 'Settings', on: (r) => r === '/settings' },
+    ],
+  },
+};
+
+// The section a page belongs to (the same groups the top bar lights up).
+function sectionOf(route) {
+  const groups = typeof NAV_GROUPS === 'object' ? NAV_GROUPS : {};
+  return Object.keys(groups).find((k) => groups[k].includes(route)) || '/';
+}
+
+function renderSidebar(route) {
+  const el = document.getElementById('sidebar');
+  if (!el) return;
+  if (route === '/welcome' || route === '/onboard' || !state.businessChosen) {
+    el.hidden = true;
+    document.body.classList.add('no-sidebar');
+    return;
+  }
+  el.hidden = false;
+  document.body.classList.remove('no-sidebar');
+  const params = new URLSearchParams(location.hash.split('?')[1] || '');
+  const section = SIDEBAR[sectionOf(route)] || SIDEBAR['/'];
+  const isOn = (it) => {
+    if (it.tab) return route === '/insights' && (params.get('tab') || state.insTab || 'numbers') === it.tab;
+    if (it.on) return it.on(route, params);
+    return false;
+  };
+  const glyph = (it) => (it.brand ? brandIcon(it.brand, 18) : licon(it.icon, 18));
+  el.innerHTML = `
+    <div class="side-head">${escapeHtml(section.title)}</div>
+    <nav class="side-list" aria-label="${escapeHtml(section.title)}">
+      <span class="side-glide" aria-hidden="true"></span>
+      ${section.items.map((it) => (it.newPost
+        ? `<button type="button" class="side-item side-new" data-new-post>${glyph(it)}<span>${escapeHtml(it.label)}</span></button>`
+        : `<a href="${it.href}" class="side-item${isOn(it) ? ' active' : ''}"${isOn(it) ? ' aria-current="page"' : ''}>${glyph(it)}<span>${escapeHtml(it.label)}</span>${it.brand ? `<span class="side-count" data-app-count="${it.brand === 'messenger' ? 'facebook' : it.brand}" hidden></span>` : ''}</a>`)).join('')}
+    </nav>
+    <div class="side-foot">
+      <button type="button" class="side-biz" data-open-profile>
+        <span class="avatar avatar-sm">${escapeHtml(initials(clientLabel(state.activeClient)))}</span>
+        <span class="side-biz-name">${escapeHtml(clientLabel(state.activeClient))}</span>
+        ${licon('chevron-down', 14)}
+      </button>
+    </div>`;
+  wireSideGlide(el);
+  if (sectionOf(route) === '/inbox') paintAppCounts();
+}
+
+// Sidebar 2.0: the hover highlight glides from item to item instead of
+// cutting in and out.
+function wireSideGlide(el) {
+  const list = el.querySelector('.side-list');
+  const glide = el.querySelector('.side-glide');
+  const moveTo = (item) => {
+    if (!item) { glide.style.opacity = '0'; return; }
+    glide.style.opacity = '1';
+    glide.style.height = `${item.offsetHeight}px`;
+    glide.style.transform = `translateY(${item.offsetTop}px)`;
+  };
+  list.addEventListener('pointerover', (e) => moveTo(e.target.closest('.side-item')));
+  list.addEventListener('pointerleave', () => moveTo(null));
+}
+
+// How many open messages each app has, on its sidebar row.
+async function paintAppCounts() {
+  let items = [];
+  try { items = (await fetchJson(`/inbox?client=${encodeURIComponent(state.activeClient)}`)).items || []; } catch (err) { return; }
+  const counts = {};
+  items.filter((m) => m.status !== 'done').forEach((m) => {
+    const id = inboxAppId(m);
+    counts[id] = (counts[id] || 0) + 1;
+  });
+  document.querySelectorAll('[data-app-count]').forEach((el) => {
+    const n = counts[el.dataset.appCount] || 0;
+    el.textContent = n;
+    el.hidden = !n;
+  });
+}
+
+// The app a customer message came through: whatsapp, gmail, instagram,
+// facebook, or pasted.
+function inboxAppId(m) {
+  const ch = String(m.channel || m.source || '').toLowerCase();
+  if (/whatsapp/.test(ch)) return 'whatsapp';
+  if (/gmail|email/.test(ch)) return 'gmail';
+  if (/insta/.test(ch)) return 'instagram';
+  if (/facebook|messenger/.test(ch)) return 'facebook';
+  return 'pasted';
+}
+
+function initials(name) {
+  const words = String(name || '').replace(/[^\p{L}\p{N}& ]/gu, ' ').split(/\s+/).filter((w) => w && w !== '&');
+  return ((words[0] || '?')[0] + (words[1] ? words[1][0] : '')).toUpperCase();
+}
+
+/* ---------- Profile: the business being worked on ---------- */
+
+function renderProfileMenu(clients) {
+  const menu = document.getElementById('profile-menu');
+  const avatar = document.getElementById('profile-avatar');
+  const btn = document.getElementById('profile-btn');
+  if (!menu) return;
+  const label = state.businessChosen ? clientLabel(state.activeClient) : '';
+  avatar.innerHTML = label ? escapeHtml(initials(label)) : licon('circle-user-round', 20);
+  avatar.classList.toggle('avatar-empty', !label);
+  btn.setAttribute('aria-label', label ? `Profile: ${label}` : 'Profile');
+  const all = [{ name: '', label: 'Pixel & Co.' }, ...clients];
+  menu.innerHTML = `
+    ${label ? `<div class="pm-head"><span class="avatar">${escapeHtml(initials(label))}</span><div><div class="pm-name">${escapeHtml(label)}</div><div class="pm-sub">Working on this business</div></div></div>` : ''}
+    <div class="pm-group" role="group" aria-label="Switch business">
+      ${all.map((c) => `<button type="button" role="menuitemradio" aria-checked="${state.businessChosen && c.name === state.activeClient}" class="pm-item" data-biz="${escapeHtml(c.name)}"><span class="avatar avatar-sm">${escapeHtml(initials(c.label))}</span><span>${escapeHtml(c.label)}</span>${state.businessChosen && c.name === state.activeClient ? licon('check', 16, 'pm-check') : ''}</button>`).join('')}
+    </div>
+    <div class="pm-group">
+      <a role="menuitem" class="pm-item" href="#/onboard">${licon('circle-plus', 18)}<span>Add my business</span></a>
+      <a role="menuitem" class="pm-item" href="#/profile">${licon('palette', 18)}<span>Brand profile</span></a>
+      <a role="menuitem" class="pm-item" href="#/settings">${licon('settings', 18)}<span>Settings</span></a>
+    </div>`;
+  menu.querySelectorAll('[data-biz]').forEach((b) => b.addEventListener('click', () => {
+    closeProfileMenu();
+    if (state.businessChosen && b.dataset.biz === state.activeClient) return;
+    switchBusiness(b.dataset.biz);
+  }));
+  menu.querySelectorAll('a.pm-item').forEach((a) => a.addEventListener('click', closeProfileMenu));
+}
+
+let releaseProfileMenu = null;
+function openProfileMenu() {
+  const menu = document.getElementById('profile-menu');
+  menu.hidden = false;
+  document.getElementById('profile-btn').setAttribute('aria-expanded', 'true');
+  releaseProfileMenu = trapDialog(menu, { onEscape: closeProfileMenu });
+}
+function closeProfileMenu() {
+  const menu = document.getElementById('profile-menu');
+  if (!menu || menu.hidden) return;
+  menu.hidden = true;
+  document.getElementById('profile-btn').setAttribute('aria-expanded', 'false');
+  if (releaseProfileMenu) { releaseProfileMenu(); releaseProfileMenu = null; }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  hydrateIcons(document);
+  document.getElementById('profile-btn').addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (document.getElementById('profile-menu').hidden) openProfileMenu(); else closeProfileMenu();
+  });
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('[data-open-profile]')) { e.stopPropagation(); openProfileMenu(); return; }
+    if (!e.target.closest('.profile')) closeProfileMenu();
+    const np = e.target.closest('[data-new-post]');
+    if (np && window.openNewPost) { e.preventDefault(); window.openNewPost(); }
+  });
+  // Ctrl K / Cmd K: search, from anywhere.
+  document.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+      e.preventDefault();
+      document.getElementById('global-search').focus();
+    }
+  });
+  if (/Mac|iPhone|iPad/.test(navigator.platform || '')) document.querySelector('.search-kbd').textContent = '⌘ K';
+});
