@@ -15,6 +15,7 @@
     "test:edits": "node scripts/edits-test.js",
     "test:library-import": "node scripts/library-import-test.js",
     "test:shop": "node scripts/shop-test.js",
+    "test:business-read": "node scripts/business-read-test.js",
     "test:customers": "node scripts/customers-test.js",
     "measure:library": "node scripts/library-growth.js",
     "test:makecards": "node scripts/makecards-test.js",

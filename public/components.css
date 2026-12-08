@@ -69,6 +69,19 @@ body.modal-open { overflow: hidden; }
 .read-list input[type="text"] { width: 100%; }
 .ri-quote { grid-column: 2 / -1; color: var(--text-secondary); font-size: 0.82rem; }
 
+/* ---------- Tell us about your business (Set up, Brand profile) ---------- */
+.about-drop { margin: 4px 0 18px; }
+.about-drop .drop-zone { margin-bottom: 10px; font-weight: 400; }
+.about-site { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; color: var(--text-secondary); }
+.about-site input[type="text"] { flex: 1; min-width: 0; }
+.about-site .secondary-btn { flex: none; width: auto; }
+.about-h { display: flex; align-items: center; gap: 6px; margin: 14px 0 6px; font-size: 0.95rem; }
+.about-list { list-style: none; padding: 0; margin: 0 0 8px; display: flex; flex-direction: column; gap: 6px; }
+.about-list li { display: flex; gap: 10px; align-items: flex-start; padding: 8px; border: 1px solid var(--border); border-radius: 10px; }
+.about-line { display: flex; flex-direction: column; gap: 2px; }
+.about-kept { display: flex; align-items: center; justify-content: space-between; gap: 12px; box-shadow: none; border-width: 1px; }
+.about-kept p { margin: 0; display: flex; align-items: center; gap: 6px; }
+
 /* ---------- Catalogue toolbar ---------- */
 .cat-toolbar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
 .view-tabs { position: relative; display: flex; gap: 2px; border-bottom: 1px solid var(--border); }

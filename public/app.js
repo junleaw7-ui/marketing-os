@@ -616,7 +616,7 @@ async function router() {
     } else if (route === '/sales') {
       await renderShopSales(view);
     } else if (route === '/profile' || route === '/library') {
-      await renderProfile(view, { focus: route === '/library' ? 'know' : '' });
+      await renderProfile(view);
     } else if (route === '/inbox') {
       await renderInbox(view);
     } else if (route === '/customers') {
@@ -2173,212 +2173,6 @@ function businessTabs(active) {
   return `<nav class="sub-tabs" aria-label="My business">${tabs.map(([route, label]) => `<a href="#${route}" class="sub-tab${route === active ? ' active' : ''}">${escapeHtml(label)}</a>`).join('')}<a href="#/onboard" class="sub-tab sub-tab-add">+ Add a business</a></nav>`;
 }
 
-/* ---------- Business library ---------- */
-// Facts, products, contacts and standard answers the owner checks once.
-// Every draft for this business reads them (library.js on the server).
-const LIBRARY_SECTIONS = [
-  {
-    key: 'facts', title: 'Facts we can say', add: '+ Add a fact',
-    hint: 'Things that are true and fine to say in public, in your own words. Say where each one comes from, so you can check it later.',
-    fields: [
-      { key: 'text', label: 'What we can say', placeholder: 'e.g. Based in Ipoh, Perak', wide: true },
-      { key: 'source', label: 'Where it comes from', placeholder: 'e.g. company website, annual report 2025' },
-    ],
-  },
-  {
-    key: 'products', title: 'Products and services', add: '+ Add a product',
-    hint: 'Drafts use these prices and links exactly as typed. A price in a post that is not here gets a warning before it goes out.',
-    fields: [
-      { key: 'name', label: 'Name', placeholder: 'e.g. Frizz-care kit' },
-      { key: 'for', label: 'Who or what it is for', placeholder: 'e.g. frizzy or damaged hair' },
-      { key: 'price', label: 'Price', placeholder: 'e.g. RM89' },
-      { key: 'link', label: 'Link', placeholder: 'https://' },
-    ],
-  },
-  {
-    key: 'contacts', title: 'How to reach us', add: '+ Add a contact',
-    hint: 'Where people should go: ordering, salon or trade enquiries, suppliers, investors, media.',
-    fields: [
-      { key: 'label', label: 'For', placeholder: 'e.g. Order on WhatsApp' },
-      { key: 'value', label: 'Number, email or link', placeholder: 'e.g. +60 12-345 6789', wide: true },
-    ],
-  },
-  {
-    key: 'answers', title: 'Standard answers', add: '+ Add an answer',
-    hint: 'How you answer questions people often ask. Replies to customers start from these.',
-    fields: [
-      { key: 'question', label: 'When someone asks', placeholder: 'e.g. Do you sell to salons?', wide: true },
-      { key: 'answer', label: 'We answer', placeholder: 'e.g. Yes. WhatsApp us for salon prices.', wide: true, long: true },
-    ],
-  },
-];
-
-// Facts, contacts and standard answers: a section of the Brand profile.
-// Products are the Shop's (shop.js); they are not sent back on save.
-const KNOW_SECTIONS = LIBRARY_SECTIONS.filter((sec) => sec.key !== 'products');
-const KNOW_ICONS = { facts: 'badge-check', contacts: 'phone', answers: 'message-square-quote' };
-async function renderLibrary(host) {
-  host.innerHTML = `<div class="empty-state">Loading${DOTS}</div>`;
-  const client = state.activeClient;
-  const lib = await fetchJson(`/library?client=${encodeURIComponent(client)}`);
-  delete lib.products;
-  let saved = JSON.stringify(lib);
-
-  host.innerHTML = `
-    <div id="lib-tools"></div>
-    <div class="onboard-form profile-form" id="lib-form"></div>
-    <div class="onboard-actions lib-actions">
-      <button type="button" class="run-btn" id="lib-save" disabled>${licon('check', 16)} Save</button>
-      <button type="button" class="secondary-btn" id="lib-reset" disabled>${licon('undo-2', 16)} Undo</button>
-    </div>`;
-
-  const form = document.getElementById('lib-form');
-  const saveBtn = document.getElementById('lib-save');
-  const resetBtn = document.getElementById('lib-reset');
-  const syncDirty = () => {
-    const dirty = JSON.stringify(lib) !== saved;
-    saveBtn.disabled = !dirty;
-    resetBtn.disabled = !dirty;
-  };
-
-  const draw = () => {
-    form.innerHTML = KNOW_SECTIONS.map((sec) => `
-      <div class="onboard-section lib-section" id="know-${sec.key}">
-        <h2>${licon(KNOW_ICONS[sec.key], 20)} ${escapeHtml(sec.title)} <span class="lib-count">${lib[sec.key].length || ''}</span></h2>
-        <p class="onboard-hint">${escapeHtml(sec.hint)}</p>
-        ${lib[sec.key].length ? '' : '<p class="lib-empty">Nothing here yet.</p>'}
-        <ul class="lib-list">
-          ${lib[sec.key].map((item, i) => `
-            <li class="lib-row lib-${sec.key}">
-              ${sec.fields.map((f) => {
-                const id = `lib-${sec.key}-${i}-${f.key}`;
-                const val = escapeHtml(item[f.key] || '');
-                const attrs = `id="${id}" data-sec="${sec.key}" data-i="${i}" data-f="${f.key}" placeholder="${escapeHtml(f.placeholder)}" autocomplete="off"`;
-                return `<label class="brief-label lib-field${f.wide ? ' lib-wide' : ''}" for="${id}">${escapeHtml(f.label)}
-                  ${f.long ? `<textarea class="brief-input" rows="2" ${attrs}>${val}</textarea>` : `<input type="text" ${attrs} value="${val}">`}
-                </label>`;
-              }).join('')}
-              <button type="button" class="secondary-btn lib-remove" data-sec="${sec.key}" data-i="${i}" aria-label="Remove this ${escapeHtml(sec.title.toLowerCase())} item">Remove</button>
-            </li>`).join('')}
-        </ul>
-        <button type="button" class="secondary-btn lib-add" data-add="${sec.key}">${escapeHtml(sec.add)}</button>
-      </div>`).join('');
-    syncDirty();
-  };
-  draw();
-
-  form.addEventListener('input', (e) => {
-    const { sec, i, f } = e.target.dataset;
-    if (!sec || !f) return;
-    lib[sec][Number(i)][f] = e.target.value;
-    syncDirty();
-  });
-  form.addEventListener('click', (e) => {
-    const add = e.target.closest('[data-add]');
-    if (add) {
-      const sec = KNOW_SECTIONS.find((s) => s.key === add.dataset.add);
-      lib[sec.key].push(Object.fromEntries(sec.fields.map((f) => [f.key, ''])));
-      draw();
-      document.getElementById(`lib-${sec.key}-${lib[sec.key].length - 1}-${sec.fields[0].key}`).focus();
-      return;
-    }
-    const rm = e.target.closest('.lib-remove');
-    if (rm) {
-      lib[rm.dataset.sec].splice(Number(rm.dataset.i), 1);
-      draw();
-    }
-  });
-  resetBtn.addEventListener('click', () => {
-    Object.assign(lib, JSON.parse(saved));
-    draw();
-  });
-  saveBtn.addEventListener('click', async () => {
-    saveBtn.disabled = true;
-    try {
-      const res = await fetch('/library', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ clientName: client, library: lib }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Could not save your library.');
-      // The server drops empty rows: show what was kept.
-      for (const sec of KNOW_SECTIONS) lib[sec.key] = data[sec.key];
-      saved = JSON.stringify(lib);
-      draw();
-      showToast('Saved. New drafts will use it.', 'success');
-    } catch (err) {
-      showToast(err.message || 'Something went wrong.', 'error');
-      syncDirty();
-    }
-  });
-  libraryTools(host, client, () => JSON.stringify(lib) !== saved);
-}
-
-/* Library: health, what drafts asked for, and the two imports. */
-async function libraryTools(host, client, isDirty) {
-  const box = document.getElementById('lib-tools');
-  if (!box) return;
-  let data;
-  try { data = await fetchJson(`/library/gaps?client=${encodeURIComponent(client)}`); } catch (err) { return; }
-  const c = data.counts;
-  const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
-  const readOn = data.website && data.website.readAt ? new Date(data.website.readAt).toLocaleDateString('en-MY', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
-  const reload = () => { if (host.isConnected) renderLibrary(host); };
-  const guard = () => !isDirty() || window.confirm('You have unsaved edits below. Importing reloads the page and loses them. Go on?');
-
-  box.innerHTML = `
-    <section class="lib-health onboard-section">
-      <div class="know-stats">
-        <button type="button" data-jump="know-facts">${licon('badge-check', 18)}<b>${c.facts}</b><small>${c.facts === 1 ? 'fact' : 'facts'}</small></button>
-        <button type="button" data-jump="know-contacts">${licon('phone', 18)}<b>${c.contacts}</b><small>${c.contacts === 1 ? 'contact' : 'contacts'}</small></button>
-        <button type="button" data-jump="know-answers">${licon('message-square-quote', 18)}<b>${c.answers}</b><small>${c.answers === 1 ? 'answer' : 'answers'}</small></button>
-        <a href="#/shop">${licon('store', 18)}<b>${c.products}</b><small>in the shop</small></a>
-      </div>
-      <div class="lib-import-btns">
-        <button type="button" class="secondary-btn" id="lib-imp-site">${licon('globe', 16)} ${data.website ? 'Read my website again' : 'Fill from my website'}</button>
-        ${data.website ? `<small class="onboard-hint">${escapeHtml(data.website.url)}${readOn ? ` · read ${escapeHtml(readOn)}` : ''}</small>` : ''}
-      </div>
-      <div id="lib-imp-panel" hidden></div>
-      ${data.gaps.length ? `
-        <h3 class="lib-gaps-h">Missing answers, most asked first</h3>
-        <p class="onboard-hint">Your drafts and customer replies had to leave these blank. Answer one once and every new draft can use it.</p>
-        <ul class="lib-gaps">${data.gaps.map((g, i) => `
-          <li class="lib-gap" data-i="${i}"${i >= 5 ? ' hidden' : ''}>
-            <div class="lib-gap-head"><b>${escapeHtml(g.text.charAt(0).toUpperCase() + g.text.slice(1))}</b> <span class="lib-gap-count">asked ${g.count === 1 ? 'once' : `${g.count} times`}${g.fromReplies ? ', by customers too' : ''}</span></div>
-            <div class="inbox-learn-row">
-              <input type="text" class="brief-input lib-gap-a" maxlength="${g.section === 'contacts' ? 200 : 600}" placeholder="${g.section === 'contacts' ? 'e.g. +60 12-345 6789 or name@email.com' : 'Type the answer'}">
-              <button type="button" class="secondary-btn lib-gap-save">Save</button>
-              <button type="button" class="link-btn lib-gap-skip">Not needed</button>
-            </div>
-          </li>`).join('')}
-        </ul>${data.gaps.length > 5 ? `<button type="button" class="link-btn" id="lib-gaps-more">Show ${data.gaps.length - 5} more</button>` : ''}` : '<p class="onboard-hint lib-gaps-none">Nothing your drafts asked for is missing right now.</p>'}
-    </section>`;
-
-  const more = document.getElementById('lib-gaps-more');
-  if (more) more.addEventListener('click', () => { box.querySelectorAll('.lib-gap[hidden]').forEach((li) => { li.hidden = false; }); more.remove(); });
-  box.querySelectorAll('.lib-gap').forEach((li) => {
-    const g = data.gaps[Number(li.dataset.i)];
-    li.querySelector('.lib-gap-save').addEventListener('click', async () => {
-      const v = li.querySelector('.lib-gap-a').value.trim();
-      if (!v) { showToast('Type the answer first.', 'error'); return; }
-      if (!guard()) return;
-      const item = g.section === 'contacts' ? { label: g.text.slice(0, 80), value: v } : { question: g.text, answer: v };
-      try {
-        await postDashboard('/library/add', { clientName: client, section: g.section, item });
-        showToast('Saved. New drafts will use it.', 'success');
-        reload();
-      } catch (err) { showToast(err.message, 'error'); }
-    });
-    li.querySelector('.lib-gap-skip').addEventListener('click', async () => {
-      try { await postDashboard('/library/gaps/dismiss', { clientName: client, text: g.text }); li.remove(); } catch (err) { showToast(err.message, 'error'); }
-    });
-  });
-
-  const panel = document.getElementById('lib-imp-panel');
-  document.getElementById('lib-imp-site').addEventListener('click', () => websiteImport(panel, client, data.website, guard, reload));
-}
-
 // Price list import, in Twenty's steps: file, sheet and heading row, match
 // the columns, check the rows, import. Cells are copied as typed.
 function priceListImport(panel, client, guard, reload) {
@@ -2451,58 +2245,6 @@ function priceListImport(panel, client, guard, reload) {
       });
     };
     drawMatch();
-  });
-}
-
-// Website: the assistant suggests, each suggestion quotes the page, the
-// owner ticks what to keep.
-function websiteImport(panel, client, website, guard, reload) {
-  panel.hidden = false;
-  panel.innerHTML = `
-    <div class="lib-imp">
-      <h3>Fill it from your website</h3>
-      <p class="onboard-hint">The assistant reads your home page and up to 4 pages like About, Products and Contact, then suggests facts, products and contacts. Each one shows the words on your site it came from. You tick what to keep.</p>
-      <div class="inbox-learn-row">
-        <input type="url" class="brief-input" id="lib-site-url" placeholder="e.g. www.yourshop.com.my" value="${escapeHtml(website ? website.url : '')}">
-        <button type="button" class="run-btn" id="lib-site-go">Read it</button>
-      </div>
-      <div id="lib-site-out"></div>
-    </div>`;
-  const out = panel.querySelector('#lib-site-out');
-  panel.querySelector('#lib-site-go').addEventListener('click', async () => {
-    const url = panel.querySelector('#lib-site-url').value.trim();
-    if (!url) { showToast('Type your website address.', 'error'); return; }
-    const btn = panel.querySelector('#lib-site-go');
-    btn.disabled = true;
-    out.innerHTML = '<div class="loading-state">Reading your website and picking out facts<span class="dots"><span>.</span><span>.</span><span>.</span></span> This takes about a minute.</div>';
-    let r;
-    try { r = await postDashboard('/library/import/website/read', { clientName: client, url }); } catch (err) { out.innerHTML = `<p class="inbox-note">${escapeHtml(err.message)}</p>`; btn.disabled = false; return; }
-    btn.disabled = false;
-    const groups = [['facts', 'Facts', (x) => x.text], ['products', 'Products', (x) => [x.name, x.for, x.price].filter(Boolean).join(' · ')], ['contacts', 'Contacts', (x) => `${x.label}: ${x.value}`]];
-    const total = r.facts.length + r.products.length + r.contacts.length;
-    out.innerHTML = total ? `
-      <p class="onboard-hint">Read ${r.pages.length} page${r.pages.length === 1 ? '' : 's'}. ${total} suggestion${total === 1 ? '' : 's'}${r.dropped ? `; ${r.dropped} more were left out because their words were not on your site` : ''}. Untick anything that is wrong or out of date.</p>
-      ${groups.filter(([k]) => r[k].length).map(([k, title, line]) => `
-        <h4>${title}</h4>
-        <ul class="lib-sugg">${r[k].map((x, i) => `<li><label><input type="checkbox" checked data-k="${k}" data-i="${i}"> <span><b>${escapeHtml(line(x))}</b><small>From the page: “${escapeHtml(x.quote.slice(0, 220))}”</small></span></label></li>`).join('')}</ul>`).join('')}
-      <button type="button" class="run-btn" id="lib-site-save">Add the ticked ones</button>`
-      : '<p class="inbox-note">Nothing on those pages could be used. Try the address of your About or Products page.</p>';
-    const save = out.querySelector('#lib-site-save');
-    if (save) save.addEventListener('click', async () => {
-      if (!guard()) return;
-      const pick = { facts: [], products: [], contacts: [] };
-      out.querySelectorAll('input[type=checkbox][data-k]').forEach((cb) => {
-        if (!cb.checked) return;
-        const { quote, ...item } = r[cb.dataset.k][Number(cb.dataset.i)];
-        if (cb.dataset.k !== 'facts') delete item.source;
-        pick[cb.dataset.k].push(item);
-      });
-      try {
-        const s = await postDashboard('/library/import/website/save', { clientName: client, url: r.url, ...pick });
-        showToast(`Added ${s.added}${s.updated ? `, updated ${s.updated}` : ''}. New drafts will use them.`, 'success');
-        reload();
-      } catch (err) { showToast(err.message, 'error'); }
-    });
   });
 }
 
@@ -2605,6 +2347,142 @@ const ONBOARD_KINDS = [
 const ONBOARD_INDUSTRIES = ['Retail', 'F&B', 'Education', 'Wellness', 'Beauty', 'Services', 'Manufacturing', 'Agriculture & plantations', 'Other'];
 const ONBOARD_LANGUAGES = ['English', 'BM', 'Mixed (English + BM)', 'Chinese', 'Mixed (English + Chinese)'];
 
+/* ---------- Tell us about your business: files or the website ----------
+ * Set up my business and the Brand profile share one box: drop photos,
+ * screenshots, a PDF or a price list, or paste the website. The server
+ * (business-read.js) reads them and the owner ticks what to keep: facts go
+ * into "How your business sounds", items into the Shop.
+ */
+function aboutDropHtml(p) {
+  return `
+    <div class="about-drop">
+      <label class="drop-zone" id="${p}-drop">
+        <input type="file" id="${p}-files" multiple hidden accept=".jpg,.jpeg,.png,.webp,.pdf,.docx,.xlsx,.csv">
+        <span class="dz-icons">${licon('camera', 22)}${licon('scan-line', 22)}${licon('file-spreadsheet', 22)}</span>
+        <span class="dz-main"><b>Drop photos, screenshots, a PDF or a price list</b><small>Your shop, menu board, Shopee or Lazada listings, price sheets. You tick what to keep.</small></span>
+        <span class="secondary-btn">${licon('upload', 16)} Choose files</span>
+      </label>
+      <div class="about-site">
+        ${licon('globe', 18)}
+        <input type="text" id="${p}-url" placeholder="Or paste your website, e.g. www.yourshop.com.my" aria-label="Your website" autocomplete="off">
+        <button type="button" class="secondary-btn" id="${p}-site">Read my website</button>
+      </div>
+      <div id="${p}-read"></div>
+    </div>`;
+}
+
+// upload(file) -> file id; read({ files } or { url }) -> findings;
+// onRead(findings, box) draws what was read for the owner to tick.
+function wireAboutDrop(root, p, { upload, read, onRead }) {
+  const drop = root.querySelector(`#${p}-drop`);
+  const input = root.querySelector(`#${p}-files`);
+  const box = root.querySelector(`#${p}-read`);
+  const urlIn = root.querySelector(`#${p}-url`);
+  const siteBtn = root.querySelector(`#${p}-site`);
+  const note = (html) => { box.innerHTML = `<div class="panel-card">${html}</div>`; };
+  let busy = false;
+  const run = async (label, getBody) => {
+    if (busy) { showToast('Still reading. Wait a moment.', 'error'); return; }
+    busy = true;
+    siteBtn.disabled = true;
+    try {
+      const body = await getBody();
+      if (!body) return;
+      note(`<div class="loading-state">${label}${DOTS} About a minute.</div>`);
+      const r = await read(body);
+      if (!r.facts.length && !r.items.length && !Object.keys(r.fields || {}).length) {
+        note('<p class="inbox-note">Nothing could be read. Try a sharper photo, a screenshot where the words are readable, or another page of your website.</p>');
+        return;
+      }
+      onRead(r, box);
+    } catch (err) {
+      note(`<p class="inbox-note">${escapeHtml(err.message)}</p>`);
+    } finally {
+      busy = false;
+      siteBtn.disabled = false;
+    }
+  };
+  const takeFiles = (list) => run('Reading your files', async () => {
+    const files = Array.from(list || []).slice(0, 8);
+    if (!files.length) return null;
+    note(`<div class="loading-state">Adding ${files.length} file${files.length === 1 ? '' : 's'}${DOTS}</div>`);
+    const ids = [];
+    for (const f of files) {
+      // eslint-disable-next-line no-await-in-loop
+      try { ids.push(await upload(f)); } catch (err) { showToast(`${f.name}: ${err.message}`, 'error'); }
+    }
+    if (!ids.length) { box.innerHTML = ''; return null; }
+    return { files: ids };
+  });
+  ['dragenter', 'dragover'].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add('is-over'); }));
+  ['dragleave', 'drop'].forEach((ev) => drop.addEventListener(ev, () => drop.classList.remove('is-over')));
+  drop.addEventListener('drop', (e) => { e.preventDefault(); takeFiles(e.dataTransfer.files); });
+  input.addEventListener('change', () => { takeFiles(input.files); input.value = ''; });
+  siteBtn.addEventListener('click', () => run('Reading your website', async () => {
+    const url = urlIn.value.trim();
+    if (!url) { fieldError(urlIn, 'Paste your website address.'); return null; }
+    return { url };
+  }));
+  urlIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); siteBtn.click(); } });
+}
+
+// What was read, each line with a tick. fields: [{ key, label, value }].
+function aboutFindingsHtml(r, { fields = [], button }) {
+  const fieldRows = fields.map((f) => `
+    <li><label class="read-tick"><input type="checkbox" checked data-field="${escapeHtml(f.key)}"></label>
+      <span class="about-line"><b>${escapeHtml(f.label)}:</b> ${escapeHtml(f.value)}</span></li>`).join('');
+  const factRows = r.facts.map((f, i) => `
+    <li><label class="read-tick"><input type="checkbox" checked data-fact="${i}"></label>
+      <span class="about-line">${escapeHtml(f.text)}<small class="ri-quote">Read: “${escapeHtml(f.quote)}”</small></span></li>`).join('');
+  const itemRows = r.items.map((it, i) => `
+    <li><label class="read-tick"><input type="checkbox" checked data-item="${i}"></label>
+      <input type="text" class="ri-name" data-i="${i}" value="${escapeHtml(it.name)}" aria-label="Name">
+      <input type="text" class="ri-price" data-i="${i}" value="${escapeHtml(it.price)}" aria-label="Price" placeholder="Price">
+      <input type="text" class="ri-cat" data-i="${i}" value="${escapeHtml(it.category)}" aria-label="Category" placeholder="Category">
+      <small class="ri-quote">${it.fromSheet ? `From ${escapeHtml(it.quote)}` : `Read: “${escapeHtml(it.quote)}”`}${it.inShop ? ' · <b>already in your shop</b>' : ''}</small></li>`).join('');
+  return `
+    <div class="panel-card about-found">
+      <div class="pc-head"><h3>What we read</h3><button type="button" class="icon-btn about-x" aria-label="Close">${licon('x', 18)}</button></div>
+      <p class="onboard-hint">Check each line against your files or website. Untick anything wrong.${r.dropped ? ` ${r.dropped} more were left out because the words could not be found.` : ''}</p>
+      ${fieldRows ? `<h4 class="about-h">${licon('list-checks', 16)} Answers for the form</h4><ul class="about-list">${fieldRows}</ul>` : ''}
+      ${factRows ? `<h4 class="about-h">${licon('audio-lines', 16)} For how your business sounds</h4><ul class="about-list">${factRows}</ul>` : ''}
+      ${itemRows ? `<h4 class="about-h">${licon('store', 16)} For your Shop (${r.items.length})</h4><ul class="read-list">${itemRows}</ul>` : ''}
+      <button type="button" class="run-btn about-use">${licon('check', 16)} ${escapeHtml(button)}</button>
+    </div>`;
+}
+
+function aboutPicked(box, r) {
+  const ticked = (attr) => Array.from(box.querySelectorAll(`[${attr}]:checked`)).map((cb) => cb.getAttribute(attr));
+  return {
+    fields: ticked('data-field'),
+    facts: ticked('data-fact').map((i) => r.facts[Number(i)].text),
+    items: ticked('data-item').map((i) => {
+      const v = (c) => box.querySelector(`.${c}[data-i="${i}"]`).value.trim();
+      return { name: v('ri-name'), price: v('ri-price'), category: v('ri-cat'), for: r.items[Number(i)].for || '' };
+    }).filter((it) => it.name),
+  };
+}
+
+// Ticked facts go under "## About the business" (same rule as the server's
+// business-read.js): facts the profile already says are not added twice.
+function addFactsToBrand(md, facts) {
+  const squash = (s) => String(s || '').toLowerCase().replace(/\s+/g, ' ').trim();
+  const text = String(md || '').replace(/\r\n/g, '\n');
+  const have = new Set(text.split('\n').map((l) => squash(l.replace(/^\s*[-*]\s+/, ''))));
+  const fresh = [...new Set(facts.map((f) => f.trim()).filter(Boolean))].filter((f) => !have.has(squash(f)));
+  if (!fresh.length) return text;
+  const bullets = fresh.map((f) => `- ${f}`);
+  const lines = text.split('\n');
+  const h = lines.findIndex((l) => /^##\s+about the business\s*$/i.test(l.trim()));
+  if (h < 0) return `${text.trimEnd()}\n\n## About the business\n\n${bullets.join('\n')}\n`;
+  let end = h + 1;
+  while (end < lines.length && !/^#{1,2}\s/.test(lines[end])) end += 1;
+  let at = end;
+  while (at > h + 1 && !lines[at - 1].trim()) at -= 1;
+  lines.splice(at, 0, ...bullets);
+  return lines.join('\n');
+}
+
 function onboardField(id, label, { required, placeholder, multiline } = {}) {
   const req = required ? ' <span class="onboard-required">*</span>' : '';
   const input = multiline
@@ -2645,6 +2523,11 @@ function renderOnboard(view) {
       ${state.businessChosen ? '' : '<p><a href="#/welcome" class="link-btn own-back">Back to the start</a></p>'}
     </div>
     <div class="onboard-form" id="onboard-step-answers">
+      <div class="onboard-section">
+        <h2>Start from what you have (optional)</h2>
+        ${aboutDropHtml('ob-about')}
+      </div>
+
       <div class="onboard-section">
         <h2>1. The basics</h2>
         <p class="onboard-hint">What you'd tell a new customer.</p>
@@ -2794,6 +2677,56 @@ function renderOnboard(view) {
     obFileInput.value = '';
   });
 
+  // What the owner kept from their files or website: facts go into the
+  // brand profile, items into the Shop when the business is created.
+  const obKept = { facts: [], items: [] };
+  const OB_FIELD_LABELS = {
+    businessName: 'Business name', location: 'Town / area', industry: 'Industry', offerings: 'What you sell',
+    customers: 'Your customers', channels: 'Platforms', orderContact: 'Where customers order or ask', website: 'Website',
+  };
+  const fillField = (key, value) => {
+    if (key === 'industry') {
+      const hit = ONBOARD_INDUSTRIES.find((i) => i.toLowerCase() === value.toLowerCase());
+      industrySelect.value = hit || 'Other';
+      document.getElementById('ob-industry-other-wrap').hidden = industrySelect.value !== 'Other';
+      if (!hit) document.getElementById('ob-industry-other').value = value;
+    } else if (key === 'channels') {
+      const want = value.toLowerCase().split(/\s*,\s*/);
+      document.querySelectorAll('#ob-channels input').forEach((c) => { if (want.includes(c.value.toLowerCase())) c.checked = true; });
+    } else {
+      const el = document.getElementById(`ob-${key}`);
+      if (el) el.value = value;
+    }
+  };
+  const aboutBox = document.getElementById('ob-about-read');
+  const paintKept = () => {
+    if (!obKept.facts.length && !obKept.items.length) { aboutBox.innerHTML = ''; return; }
+    aboutBox.innerHTML = `
+      <div class="panel-card about-kept">
+        <p>${licon('check', 16)} Kept ${obKept.facts.length} ${obKept.facts.length === 1 ? 'fact' : 'facts'} for your brand profile and ${obKept.items.length} ${obKept.items.length === 1 ? 'item' : 'items'} for your Shop. They are saved when you create your business.</p>
+        <button type="button" class="link-btn" id="ob-about-clear">Clear</button>
+      </div>`;
+    document.getElementById('ob-about-clear').addEventListener('click', () => { obKept.facts = []; obKept.items = []; paintKept(); });
+  };
+  wireAboutDrop(view, 'ob-about', {
+    upload: async (f) => (await postDashboard('/onboard/files/upload', { name: f.name, data: await readFileBase64(f) })).file.id,
+    read: (body) => postDashboard('/onboard/read', body),
+    onRead: (r, box) => {
+      const fields = Object.entries(r.fields || {}).filter(([k]) => OB_FIELD_LABELS[k]).map(([key, value]) => ({ key, label: OB_FIELD_LABELS[key], value }));
+      box.innerHTML = aboutFindingsHtml(r, { fields, button: 'Use the ticked ones' });
+      box.querySelector('.about-x').addEventListener('click', paintKept);
+      box.querySelector('.about-use').addEventListener('click', () => {
+        const pick = aboutPicked(box, r);
+        pick.fields.forEach((k) => fillField(k, r.fields[k]));
+        obKept.facts = [...new Set([...obKept.facts, ...pick.facts])];
+        const names = new Set(obKept.items.map((i) => i.name.toLowerCase()));
+        obKept.items.push(...pick.items.filter((i) => !names.has(i.name.toLowerCase())));
+        paintKept();
+        showToast(pick.fields.length ? 'Filled in. Check the answers below.' : 'Kept.', 'success');
+      });
+    },
+  });
+
   function collectAnswers() {
     const val = (id) => document.getElementById(`ob-${id}`).value.trim();
     const industry = industrySelect.value === 'Other' ? (val('industry-other') || 'Other') : industrySelect.value;
@@ -2813,6 +2746,7 @@ function renderOnboard(view) {
       likedExample: val('likedExample'),
       dislikedExample: val('dislikedExample'),
       noGo: val('noGo'),
+      readFacts: obKept.facts.map((f) => `- ${f}`).join('\n'),
       kind: kindValue() === 'company'
         ? `A company selling to other businesses${businessTypeAnswer().listed ? ', listed on Bursa Malaysia' : ''}`
         : 'A shop or service selling to the public',
@@ -2893,7 +2827,7 @@ function renderOnboard(view) {
       const res = await fetch('/clients', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ answers: collectAnswers(), brandMd, businessType: businessTypeAnswer() }),
+        body: JSON.stringify({ answers: collectAnswers(), brandMd, businessType: businessTypeAnswer(), products: obKept.items }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Could not create your profile.');
@@ -3280,10 +3214,10 @@ document.addEventListener('click', (e) => {
   if (el) { e.preventDefault(); el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
 });
 
-async function renderProfile(view, { focus = '' } = {}) {
+async function renderProfile(view) {
   view.innerHTML = `<div class="empty-state">Loading profile...</div>`;
   const client = state.activeClient;
-  const [profile, kind] = await Promise.all([fetchJson(`/profile?client=${encodeURIComponent(client)}`), loadBusinessType(client)]);
+  const profile = await fetchJson(`/profile?client=${encodeURIComponent(client)}`);
   let savedText = profile.brandMd.trim();
 
   view.innerHTML = `
@@ -3296,14 +3230,13 @@ async function renderProfile(view, { focus = '' } = {}) {
     </div>
     <nav class="jump-chips" aria-label="On this page">
       <button type="button" class="chip-btn" data-jump="pf-voice">${licon('audio-lines', 15)} Voice</button>
-      <button type="button" class="chip-btn" data-jump="pf-know">${licon('book-open-check', 15)} What we know</button>
       <a class="chip-btn" href="#/shop">${licon('store', 15)} Shop</a>
-      <button type="button" class="chip-btn" data-jump="pf-kind-sec">${licon('building-2', 15)} Kind of business</button>
       <button type="button" class="chip-btn" data-jump="pf-ai">${licon('sparkles', 15)} Improve with AI</button>
     </nav>
     <div class="onboard-form profile-form">
       <div class="onboard-section onboard-review" id="pf-voice">
         <h2 id="pf-brand-title">${licon('audio-lines', 20)} How your business sounds</h2>
+        ${aboutDropHtml('pf-about')}
         <div class="brand-card" id="pf-brand-card"></div>
         <details class="brand-edit" id="pf-brand-edit">
           <summary>Change the wording</summary>
@@ -3314,26 +3247,6 @@ async function renderProfile(view, { focus = '' } = {}) {
           <button type="button" class="run-btn" id="pf-save" disabled>${licon('check', 16)} Save</button>
           <button type="button" class="secondary-btn" id="pf-reset" disabled>${licon('undo-2', 16)} Undo</button>
         </div>
-      </div>
-
-      <section class="know-wrap" id="pf-know">
-        <h2 class="know-h">${licon('book-open-check', 22)} What we know</h2>
-        <p class="onboard-hint">Facts, contacts and answers drafts may use as written. Anything missing shows as [NEED: ...], never a guess.</p>
-        <div id="pf-know-host"></div>
-      </section>
-
-      <div class="onboard-section" id="pf-kind-sec">
-        <h2>${licon('building-2', 20)} Kind of business</h2>
-        <p class="onboard-hint">Sets the choices on Home and who drafts are written for. For a company, someone ticks a sign-off box before anything goes out.</p>
-        <fieldset class="onboard-kind" id="pf-kind">
-          <legend class="visually-hidden">Kind of business</legend>
-          ${ONBOARD_KINDS.map((k) => `
-            <label class="kind-option"><input type="radio" name="pf-kind" value="${k.value}"${kind.type === k.value ? ' checked' : ''}>
-              <span><strong>${escapeHtml(k.label)}</strong><small>${escapeHtml(k.hint)}</small></span>
-            </label>`).join('')}
-          <label class="need-save" id="pf-listed-wrap"${kind.type === 'company' ? '' : ' hidden'}><input type="checkbox" id="pf-listed"${kind.listed ? ' checked' : ''}> Listed on Bursa Malaysia</label>
-        </fieldset>
-        <button type="button" class="secondary-btn" id="pf-kind-save" disabled>Save kind of business</button>
       </div>
 
       <div class="onboard-section" id="pf-ai">
@@ -3368,34 +3281,6 @@ async function renderProfile(view, { focus = '' } = {}) {
     </div>
   `;
 
-  let savedKind = JSON.stringify(kind);
-  const kindNow = () => {
-    const type = view.querySelector('input[name="pf-kind"]:checked').value;
-    return { type, listed: type === 'company' && document.getElementById('pf-listed').checked };
-  };
-  const kindSave = document.getElementById('pf-kind-save');
-  document.getElementById('pf-kind').addEventListener('change', () => {
-    document.getElementById('pf-listed-wrap').hidden = kindNow().type !== 'company';
-    kindSave.disabled = JSON.stringify(kindNow()) === savedKind;
-  });
-  kindSave.addEventListener('click', async () => {
-    kindSave.disabled = true;
-    try {
-      const res = await fetch('/business-type', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ clientName: client, ...kindNow() }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Could not save.');
-      savedKind = JSON.stringify(data);
-      showToast('Saved. Home shows the choices for this kind of business.', 'success');
-    } catch (err) {
-      showToast(err.message || 'Something went wrong.', 'error');
-      kindSave.disabled = false;
-    }
-  });
-
   const editor = document.getElementById('pf-brand');
   const saveBtn = document.getElementById('pf-save');
   const resetBtn = document.getElementById('pf-reset');
@@ -3409,10 +3294,36 @@ async function renderProfile(view, { focus = '' } = {}) {
   syncDirty();
   editor.addEventListener('input', syncDirty);
 
-  const knowHost = document.getElementById('pf-know-host');
-  renderLibrary(knowHost).then(() => {
-    if (focus === 'know') document.getElementById('pf-know').scrollIntoView({ block: 'start' });
-  }).catch((err) => { knowHost.innerHTML = `<p class="inbox-note">${escapeHtml(err.message)}</p>`; });
+  // Files or the website: ticked facts go into the text above (saved with
+  // Save), ticked items straight into the Shop.
+  wireAboutDrop(view, 'pf-about', {
+    upload: async (f) => (await postDashboard('/files/upload', { clientName: client, name: f.name, data: await readFileBase64(f) })).file.id,
+    read: (body) => postDashboard('/profile/read', { clientName: client, ...body }),
+    onRead: (r, box) => {
+      box.innerHTML = aboutFindingsHtml(r, { button: 'Add to my profile and Shop' });
+      box.querySelector('.about-x').addEventListener('click', () => { box.innerHTML = ''; });
+      box.querySelector('.about-use').addEventListener('click', async () => {
+        const pick = aboutPicked(box, r);
+        if (!pick.facts.length && !pick.items.length) { showToast('Tick at least one line.', 'error'); return; }
+        const said = [];
+        if (pick.items.length) {
+          try {
+            const s = await postDashboard('/shop/items/save', { clientName: client, items: pick.items });
+            if (typeof SHOP_CACHE !== 'undefined') delete SHOP_CACHE[client];
+            said.push(`${s.added || 0} added to your Shop${s.updated ? `, ${s.updated} updated` : ''}`);
+          } catch (err) { showToast(err.message, 'error'); return; }
+        }
+        if (pick.facts.length) {
+          editor.value = addFactsToBrand(editor.value, pick.facts);
+          syncDirty();
+          said.push(saveBtn.disabled ? 'your profile already says these' : 'facts added below: read them, then click Save');
+        }
+        box.innerHTML = '';
+        showToast(`${said.join('; ')}.`.replace(/^./, (c) => c.toUpperCase()), 'success');
+        document.getElementById('pf-brand-card').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+    },
+  });
 
   resetBtn.addEventListener('click', () => {
     editor.value = savedText;

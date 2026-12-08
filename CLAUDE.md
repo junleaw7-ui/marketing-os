@@ -95,11 +95,16 @@ in its folder, `memory/library.json` for Pixel & Co.): facts, products,
 contacts and standard answers the owner checked. Drafts may use them as
 written; anything a draft needs that is in neither the brief, `BRAND.md`
 nor the library is written as `[NEED: ...]`, never guessed.
-The library can also be filled from a price list (Excel/CSV, cells
-copied as typed) or the business's website (`library-import.js`: each
-suggestion must quote the page, and the owner ticks what to keep), and the
-Library page lists the answers drafts keep leaving as `[NEED: ...]`
-(`library-gaps.js`). Messages → Customers (`customers.js`) is the
+Set up my business and the Brand profile page share one box for this
+(`business-read.js`): the owner drops photos, screenshots, a PDF or a
+price list, or pastes the website. Excel/CSV cells are copied as typed;
+pictures and pages are read by the assistant, and a line quoted from the
+website must quote words really on the page. The owner ticks what to keep:
+at set up it fills the form, ticked facts go into "How your business
+sounds" (`BRAND.md`, under "## About the business") and ticked items into
+the Shop. The Brand profile page no longer shows the library's facts,
+contacts and answers or the kind of business (asked once at set up); facts
+already in the library still feed drafts. Messages → Customers (`customers.js`) is the
 business's customer list: who agreed to updates, groups, and a
 do-not-send list that a STOP reply joins by itself. It is personal data,
 kept on this computer. Nothing is sent to it: a WhatsApp post splits the

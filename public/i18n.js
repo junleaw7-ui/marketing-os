@@ -371,6 +371,18 @@
     ['How your business sounds', 'Gaya perniagaan anda', '您生意的语气'],
     ['Save profile', 'Simpan profil', '保存资料'],
     ['Undo unsaved edits', 'Batalkan suntingan yang belum disimpan', '撤销未保存的修改'],
+    // Tell us about your business (Set up, Brand profile)
+    ['Start from what you have (optional)', 'Mula dengan apa yang anda ada (pilihan)', '从您已有的资料开始（可选）'],
+    ['Drop photos, screenshots, a PDF or a price list', 'Letak foto, tangkapan skrin, PDF atau senarai harga', '拖入照片、截图、PDF 或价目表'],
+    ['Your shop, menu board, Shopee or Lazada listings, price sheets. You tick what to keep.', 'Kedai, papan menu, senarai Shopee atau Lazada, senarai harga anda. Anda tanda apa yang hendak disimpan.', '您的店面、菜单板、Shopee 或 Lazada 商品页、价目表。由您勾选要保留的内容。'],
+    ['Choose files', 'Pilih fail', '选择文件'],
+    ['Read my website', 'Baca laman web saya', '读取我的网站'],
+    ['What we read', 'Apa yang kami baca', '我们读到的内容'],
+    ['Answers for the form', 'Jawapan untuk borang', '表格的回答'],
+    ['For how your business sounds', 'Untuk gaya perniagaan anda', '用于您生意的语气'],
+    ['Use the ticked ones', 'Guna yang ditanda', '使用已勾选的'],
+    ['Add to my profile and Shop', 'Tambah ke profil dan Kedai saya', '加入我的资料和商店'],
+    ['Clear', 'Kosongkan', '清除'],
     // Kind of business, company starts and sign-off
     ['Kind of business', 'Jenis perniagaan', '业务类型'],
     ['What kind of business is it?', 'Apakah jenis perniagaan ini?', '这是什么类型的业务？'],

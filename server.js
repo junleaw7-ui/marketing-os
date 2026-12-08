@@ -14,6 +14,7 @@ const { learnFacts } = require('./learn');
 const { createLibrary } = require('./library');
 const LIBIMPORT = require('./library-import');
 const SHOPLIB = require('./shop-catalogue');
+const BIZREAD = require('./business-read');
 const { libraryGaps } = require('./library-gaps');
 const CUST = require('./customers');
 const { createInbox, replyBrief, parseReply } = require('./inbox');
@@ -1062,6 +1063,7 @@ const ONBOARD_FIELDS = {
   kind: { label: 'Kind of business', required: false, max: 120 },
   orderContact: { label: 'Where customers order or ask', required: false, max: 200 },
   website: { label: 'Website', required: false, max: 300 },
+  readFacts: { label: 'Facts read from their website or files (owner ticked these)', required: false, max: 4000 },
 };
 
 function cleanOnboardAnswers(raw) {
@@ -1158,6 +1160,12 @@ app.post('/onboard/draft', (req, res) => {
       `Never copy their facts, prices or claims into the profile.`,
       attached.block,
     ] : []),
+    ...(answers.readFacts ? [
+      ``,
+      `The facts read from their website or files are added under "## About`,
+      `the business" after you finish, word for word. Do not write that`,
+      `section yourself; use the facts only to understand the business.`,
+    ] : []),
   ].join('\n');
 
   runClaude(prompt, (err, stdout, stderr) => {
@@ -1168,7 +1176,11 @@ app.post('/onboard/draft', (req, res) => {
       return res.status(500).json({ error: 'Could not draft your brand profile. Please try again.' });
     }
     logLine('invocations.log', `${new Date().toISOString()} onboard-draft SUCCESS`);
-    const brandMd = extractBrandMd(stdout);
+    const drafted = extractBrandMd(stdout);
+    // Ticked facts go in as the owner saw them, not as the model retold them.
+    const brandMd = drafted && answers.readFacts
+      ? BIZREAD.addFactsToBrand(drafted, answers.readFacts.split('\n').map((l) => l.replace(/^-\s*/, '')))
+      : drafted;
     if (!brandMd) {
       logLine('errors.log', `[${new Date().toISOString()}] [onboard-draft] output missing BRAND.md markers\nstdout: ${stdout.slice(0, 500)}`);
       return res.status(500).json({ error: 'The draft came back in an unexpected format. Please try again.' });
@@ -1857,7 +1869,12 @@ app.post('/clients', (req, res) => {
     answers: [],
     website: site ? { url: site, readAt: null } : null,
   });
-  logLine('invocations.log', `${new Date().toISOString()} onboard-create ${clientName} SUCCESS`);
+  // Items the owner ticked from their price list, pictures or website.
+  const items = (Array.isArray(req.body.products) ? req.body.products : []).slice(0, 200)
+    .filter((i) => i && String(i.name || '').trim())
+    .map((i) => ({ name: String(i.name).trim(), price: String(i.price || '').trim(), category: String(i.category || '').trim(), for: String(i.for || '').trim() }));
+  if (items.length) LIBRARY.addMany(clientName, 'products', items, { overwrite: true });
+  logLine('invocations.log', `${new Date().toISOString()} onboard-create ${clientName} SUCCESS items=${items.length}`);
   res.json({ clientName });
 });
 
@@ -2787,6 +2804,57 @@ const onboardFileRoute = (handler) => async (req, res) => {
 };
 app.post('/onboard/files/upload', onboardFileRoute((body) => ONBOARD_FILES.add(ONBOARD_UPLOADS, body)));
 app.post('/onboard/files/:id/delete', onboardFileRoute((body, req) => ONBOARD_FILES.remove(ONBOARD_UPLOADS, req.params.id)));
+
+/* ---------- Tell us about your business (business-read.js) ---------- */
+// Set up my business and the Brand profile page: photos, screenshots, a PDF
+// or price list, and/or the website. Returns form answers (set up), facts
+// for the brand profile and items for the Shop. Nothing is saved here.
+const ABOUT_READING = new Set();
+async function readAboutBusiness({ mode, key, label, store, scope, ids, url, categories }) {
+  const wanted = [...new Set((Array.isArray(ids) ? ids : []).map(String))].slice(0, 8);
+  const site = typeof url === 'string' ? url.trim().slice(0, 300) : '';
+  if (!wanted.length && !site) return { error: 'Add a file or paste your website first.' };
+  if (ABOUT_READING.has(key)) return { error: 'Already reading. Wait a moment.' };
+  ABOUT_READING.add(key);
+  try {
+    const names = Object.fromEntries(store.list(scope).map((f) => [f.id, f]));
+    const sheetItems = [];
+    const others = [];
+    for (const id of wanted) {
+      const s = store.sheets(scope, id);
+      if (s) sheetItems.push(...BIZREAD.itemsFromSheets(s, (names[id] || {}).name || 'price list'));
+      else if (names[id]) others.push(id);
+    }
+    let pages = [];
+    if (site) {
+      try { pages = await LIBIMPORT.readSite(site); } catch (err) { return { error: err.message || 'Could not read that website.' }; }
+      if (!pages.length) return { error: 'No text found on that page.' };
+    }
+    const attached = others.length ? store.forRun(scope, others) : { block: '' };
+    let found = { fields: {}, facts: [], items: [], dropped: 0 };
+    if (attached.block || pages.length) {
+      const out = await askClaude(BIZREAD.readPrompt({ mode, businessName: label, fileBlock: attached.block, pages, categories }), `about-read-${mode}`, key, { timeoutMs: 240000 });
+      found = BIZREAD.parseRead(out, { pages, picturesToo: Boolean(attached.block), mode });
+    }
+    if (mode === 'setup' && pages.length && !found.fields.website) found.fields.website = pages[0].url;
+    const items = BIZREAD.mergeItems(sheetItems, found.items);
+    logLine('invocations.log', `${new Date().toISOString()} about-read ${mode} ${key || 'root'} files=${wanted.length} pages=${pages.length} fields=${Object.keys(found.fields).length} facts=${found.facts.length} items=${items.length} dropped=${found.dropped}`);
+    return { fields: found.fields, facts: found.facts, items, dropped: found.dropped, pages: pages.map((p) => p.url) };
+  } finally {
+    ABOUT_READING.delete(key);
+  }
+}
+app.post('/onboard/read', onboardFileRoute((body) => readAboutBusiness({
+  mode: 'setup', key: 'onboarding', label: '', store: ONBOARD_FILES, scope: ONBOARD_UPLOADS, ids: body.files, url: body.url, categories: [],
+})));
+app.post('/profile/read', mediaRoute((b, body) => {
+  const lib = LIBRARY.get(b);
+  const have = new Set(lib.products.map((p) => p.name.toLowerCase()));
+  return readAboutBusiness({
+    mode: 'profile', key: `profile:${b}`, label: (resolveProfilePaths(b) || {}).label, store: FILES, scope: b, ids: body.files, url: body.url,
+    categories: [...new Set(lib.products.map((p) => p.category).filter(Boolean))],
+  }).then((r) => (r.error ? r : { ...r, items: r.items.map((i) => ({ ...i, inShop: have.has(i.name.toLowerCase()) })) }));
+}));
 // Make photo: a photo attached to the brief becomes a product photo in
 // Photos & videos (same 7 MB and JPG/PNG/WebP checks as an upload).
 app.post('/media/from-file', mediaRoute((b, body) => {

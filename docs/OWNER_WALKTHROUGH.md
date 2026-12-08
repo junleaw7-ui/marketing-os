@@ -66,8 +66,13 @@ anything goes out someone ticks the sign-off box in the Outbox or in
 **Schedule…** ("I confirm the person who approves our public statements
 has signed this off"; a listed company also confirms it has nothing
 price-sensitive that is not yet announced to Bursa Malaysia). **Plan my
-week** is at the top of **Posts** for both. Change it on **Business → Brand profile →
-Kind of business**.
+week** is at the top of **Posts** for both. It is asked once, at set up.
+
+At the top of set up, and under **How your business sounds** on **Business →
+Brand profile**, you can drop photos, screenshots, a PDF or a price list, or
+paste your website and click **Read my website**. Tick what is right: at set
+up it fills in the form; facts go into your brand profile under **About the
+business**, and products into your **Shop**.
 
 Change your brand profile any time: **Business → Brand profile**, type your
 change or paste an example, click **Suggest changes**, then **Use this
