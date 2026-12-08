@@ -74,7 +74,9 @@ app.use('/shop/sales/sheet', express.json({ limit: '22mb' }));
 app.use('/shop/sales/preview', express.json({ limit: '25mb' }));
 app.use('/shop/sales/import', express.json({ limit: '8mb' }));
 app.use(express.json());
-app.use(express.static(path.join(ROOT, 'public')));
+// The browser checks for a newer copy every time (a quick 304 when nothing
+// changed), so a dashboard update shows on the next reload, never a stale page.
+app.use(express.static(path.join(ROOT, 'public'), { setHeaders: (res) => res.set('Cache-Control', 'no-cache') }));
 
 function buildSkillIndex() {
   const index = {};
