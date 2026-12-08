@@ -814,33 +814,31 @@ async function renderHome(view) {
     <section class="needs-you" id="home-needs" aria-labelledby="needs-you-title" aria-busy="true"></section>
     <section class="post-start" aria-labelledby="post-start-title">
       <h2 id="post-start-title" class="post-start-title">${company ? 'What do you want to publish?' : 'What do you want to post?'}</h2>
-      <p class="post-start-intro">Pick one and answer a few questions to get a draft.</p>
+      <p class="post-start-intro">Pick one, tap your apps, get a draft.</p>
       <div class="post-start-grid" role="list">
         ${postStartsFor(bizType.type).map((s) => `
-          <button type="button" class="post-start-card" role="listitem" data-start="${escapeHtml(s.id)}" aria-expanded="false" aria-controls="post-start-form">
-            <span class="post-start-icon">${icon(s.icon, 20)}</span>
+          <button type="button" class="post-start-card" role="listitem" data-start="${escapeHtml(s.id)}">
+            <span class="post-start-icon">${licon(NEWPOST_ICONS[s.id] || 'sparkles', 26)}</span>
             <span class="post-start-name">${escapeHtml(s.title)}</span>
             <span class="post-start-hint">${escapeHtml(s.hint)}</span>
           </button>`).join('')}
       </div>
-      <div class="post-start-form" id="post-start-form" hidden></div>
     </section>
     <p class="create-foot">Planning the whole week? Go to <a href="#/posts">Posts</a>. Need something else, like an ad or a partner pitch? <a href="#/create">All tools</a> lists every one.</p>
   `;
-  wirePostStart(view);
+  // Each card opens the New post picker at that kind of post.
+  view.querySelectorAll('.post-start-card').forEach((card) => card.addEventListener('click', () => {
+    const s = POST_STARTS.find((x) => x.id === card.dataset.start);
+    if (s && s.link) location.hash = s.link;
+    else openNewPost({ start: card.dataset.start });
+  }));
   // ?start=<card>&what=<text>: opened from Insights' What to do next. The
-  // form opens with its first answer filled in; the owner edits and sends.
+  // picker opens with its first answer filled in; the owner edits and sends.
   const params = new URLSearchParams(location.hash.split('?')[1] || '');
   if (params.get('start')) {
-    const pickCard = (id) => view.querySelector(`.post-start-card[data-start="${CSS.escape(id)}"]`);
-    const card = pickCard(params.get('start')) || pickCard(company ? 'company-news' : 'news');
+    const ok = postStartsFor(bizType.type).some((s) => s.id === params.get('start') && !s.link);
     history.replaceState(null, '', '#/');
-    if (card) {
-      card.click();
-      const what = view.querySelector('#ps-what');
-      if (what && params.get('what')) what.value = params.get('what');
-      card.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
+    openNewPost({ start: ok ? params.get('start') : (company ? 'company-news' : 'news'), what: params.get('what') || '' });
   }
   renderHomeNeeds(document.getElementById('home-needs'));
 }
@@ -1026,127 +1024,6 @@ function postStartsFor(type) {
 
 async function loadBusinessType(client = state.activeClient) {
   try { return await fetchJson(`/business-type?client=${encodeURIComponent(client)}`); } catch (err) { return { type: 'shop', listed: false }; }
-}
-
-function postStartFormHtml(s) {
-  const field = (f) => {
-    const id = `ps-${f.id}`;
-    const label = `${escapeHtml(f.label)}${f.required ? ' <span class="onboard-required">*</span>' : ''}`;
-    if (f.options) return `<label class="brief-label" for="${id}">${label}<select id="${id}">${f.options.map((o, i) => `<option value="${escapeHtml(o)}"${i === (f.selected ?? 1) ? ' selected' : ''}>${escapeHtml(o)}</option>`).join('')}</select></label>`;
-    if (f.multiline) return `<label class="brief-label" for="${id}">${label}<textarea id="${id}" rows="2" placeholder="${escapeHtml(f.placeholder || '')}"></textarea></label>`;
-    return `<label class="brief-label" for="${id}">${label}<input type="text" id="${id}" autocomplete="off" placeholder="${escapeHtml(f.placeholder || '')}"${f.required ? ' required' : ''}></label>`;
-  };
-  return `
-    <form class="post-start-fields" id="post-start-fields" novalidate>
-      <h3>${escapeHtml(s.title)}</h3>
-      <div class="panel-files ps-files panel-files-top">
-        <button type="button" class="reference-toggle" id="ps-file-add">+ Add file</button>
-        <input type="file" id="ps-file-input" multiple hidden accept=".jpg,.jpeg,.png,.webp,.gif,.pdf,.docx,.xlsx,.csv,.txt,.md,.mp4,.mov,.webm,.m4v">
-        <ul class="file-chips" id="ps-file-list" aria-live="polite" hidden></ul>
-        <p class="file-hint">${s.for && s.for[0] === 'company' ? 'Optional: show it with the report or press release (PDF, Word), a spreadsheet, a photo or a short video.' : 'Optional: show it with a product photo, a short video, a screenshot, or your menu or price list (PDF, Word, Excel).'}</p>
-      </div>
-      <label class="brief-label" for="ps-platform">${s.for && s.for[0] === 'company' ? 'Where will it go?' : 'Where will you post it?'} <span class="onboard-required">*</span>
-        <select id="ps-platform">${s.platforms.map((p) => `<option value="${escapeHtml(p)}">${escapeHtml(p)}</option>`).join('')}</select>
-      </label>
-      ${s.fields.map(field).join('')}
-      <p class="post-start-note">Drafts use only what you type here, your brand profile and your shop. Anything else they need is left blank for you to fill in.</p>
-      <div class="post-start-actions">
-        <button type="submit" class="run-btn" id="ps-go">Write my draft</button>
-        <button type="button" class="link-btn" id="ps-cancel">Cancel</button>
-      </div>
-    </form>`;
-}
-
-function wirePostStart(view) {
-  const formBox = view.querySelector('#post-start-form');
-  const cards = view.querySelectorAll('.post-start-card');
-  const close = () => {
-    formBox.hidden = true;
-    formBox.innerHTML = '';
-    cards.forEach((c) => { c.classList.remove('active'); c.setAttribute('aria-expanded', 'false'); });
-  };
-  cards.forEach((card) => card.addEventListener('click', () => {
-    const s = POST_STARTS.find((x) => x.id === card.dataset.start);
-    if (!s) return;
-    if (s.link) { location.hash = s.link; return; }
-    cards.forEach((c) => { c.classList.toggle('active', c === card); c.setAttribute('aria-expanded', String(c === card)); });
-    formBox.innerHTML = postStartFormHtml(s);
-    formBox.hidden = false;
-    formBox.querySelector('#ps-platform').focus();
-    formBox.querySelector('#ps-cancel').addEventListener('click', () => { close(); card.focus(); });
-    // Files picked here upload straight away (files.js) and go with the request.
-    const picked = [];
-    const listEl = formBox.querySelector('#ps-file-list');
-    const paintFiles = () => {
-      listEl.innerHTML = picked.map((f, i) => `
-        <li class="file-chip${f.uploading ? ' is-uploading' : ''}">
-          <span class="file-chip-name">${escapeHtml(f.name)}</span>
-          <span class="file-chip-meta">${f.uploading ? 'Adding…' : escapeHtml([f.label, f.note].filter(Boolean).join(' · '))}</span>
-          ${f.uploading ? '' : `<button type="button" class="file-chip-remove" data-i="${i}" aria-label="Remove ${escapeHtml(f.name)}">×</button>`}
-        </li>`).join('');
-      listEl.hidden = !picked.length;
-      formBox.querySelector('#ps-file-add').textContent = picked.length ? '+ Add another file' : '+ Add file';
-      listEl.querySelectorAll('.file-chip-remove').forEach((b) => b.addEventListener('click', () => {
-        const [f] = picked.splice(Number(b.dataset.i), 1);
-        paintFiles();
-        if (f && f.id) postDashboard(`/files/${encodeURIComponent(f.id)}/delete`, { clientName: state.activeClient }).catch(() => {});
-      }));
-    };
-    const fileInput = formBox.querySelector('#ps-file-input');
-    formBox.querySelector('#ps-file-add').addEventListener('click', () => fileInput.click());
-    fileInput.addEventListener('change', async () => {
-      for (const file of Array.from(fileInput.files || [])) {
-        if (picked.length >= PANEL_FILE_LIMIT) { showToast(`Up to ${PANEL_FILE_LIMIT} files per request.`, 'error'); break; }
-        const entry = { name: file.name, uploading: true };
-        picked.push(entry);
-        paintFiles();
-        try {
-          // eslint-disable-next-line no-await-in-loop
-          const out = await postDashboard('/files/upload', { clientName: state.activeClient, name: file.name, data: await readFileBase64(file) });
-          Object.assign(entry, out.file, { uploading: false });
-        } catch (err) {
-          picked.splice(picked.indexOf(entry), 1);
-          showToast(err.message || `${file.name} could not be added.`, 'error');
-        }
-        paintFiles();
-      }
-      fileInput.value = '';
-    });
-    formBox.querySelector('#post-start-fields').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const v = { platform: formBox.querySelector('#ps-platform').value };
-      s.fields.forEach((f) => { v[f.id] = formBox.querySelector(`#ps-${f.id}`).value.trim(); });
-      if (!v.what) {
-        fieldError(formBox.querySelector('#ps-what'), 'Fill this in first.');
-        return;
-      }
-      if (picked.some((f) => f.uploading)) {
-        showToast('Wait a moment: a file is still being added.', 'error');
-        return;
-      }
-      const client = state.activeClient;
-      const skill = s.skill(v);
-      const brief = s.brief(v).filter(Boolean).join(' ');
-      const go = formBox.querySelector('#ps-go');
-      go.disabled = true;
-      try {
-        // The post goes on this week's Posts page first, so its draft, picture
-        // and schedule are kept together from the start.
-        const out = await planFetch('/plan/tasks', 'POST', { clientName: client, skill, topic: v.what, platform: v.platform, campaign: '', brief });
-        const tasks = (out.plan && out.plan.tasks) || [];
-        const task = tasks[tasks.length - 1];
-        if (!task) throw new Error('Could not start this post.');
-        // The post card writes the words (with the files picked here).
-        state.pendingWrite = { client, taskId: task.id, files: picked.filter((f) => f.id).map((f) => f.id) };
-        close();
-        location.hash = `#/posts?write=${encodeURIComponent(task.id)}`;
-      } catch (err) {
-        showToast(err.message || 'Could not start this post.', 'error');
-      } finally {
-        go.disabled = false;
-      }
-    });
-  }));
 }
 
 /* ---------- Language picker (Settings and the Welcome screen) ---------- */

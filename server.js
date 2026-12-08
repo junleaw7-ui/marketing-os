@@ -32,7 +32,7 @@ const { createFiles } = require('./files');
 const { createInsights } = require('./insights');
 const { createDashboards, NOTE_SKILLS } = require('./dashboards');
 const { nextSteps } = require('./nextsteps');
-const { festiveLine } = require('./festive');
+const { festiveLine, upcoming: festiveUpcoming } = require('./festive');
 const RANGES = require('./ranges');
 const { unwrapLines } = require('./unwrap');
 const { createSheetsReader } = require('./sheets-read');
@@ -2296,6 +2296,9 @@ ${learn.block}` : '');
     res.json({ ...planView(business), found: tasks.length, output: result.output, filename: result.filename, usedPerformance: performance || null });
   });
 });
+
+// Festive and sales days of the next 8 weeks, for the New post date chips.
+app.get('/festive', (req, res) => res.json({ dates: festiveUpcoming(new Date(), 56) }));
 
 app.post('/plan/tasks', (req, res) => {
   const { clientName, skill, topic, platform, campaign, brief } = req.body || {};

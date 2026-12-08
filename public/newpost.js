@@ -1,0 +1,319 @@
+/* ---------- New post: a blurred picker instead of a form ----------
+ * Step 1: what to make, as picture tiles. Step 2: tap the apps (more than
+ * one is fine), then pick from catalogues: shop items with their photos,
+ * a deal, dates (with the coming festive and sales days), and what
+ * customers should know. Typing is only for "something else", with the mic.
+ * The brief is built from the picks with the same POST_STARTS wording as
+ * before, so drafts use only what the owner chose, BRAND.md and the
+ * profile. One post per kind of draft: Instagram + Facebook share one
+ * caption; WhatsApp is a broadcast, so it gets its own.
+ */
+(function () {
+  const TILE_COLORS = ['var(--tomato-soft)', 'var(--sky)', 'var(--sun-soft)', 'var(--mint)', 'var(--violet-soft)', 'var(--peach)'];
+  const START_ICONS = {
+    offer: 'tag', news: 'newspaper', video: 'clapperboard', plan: 'calendar-range', answer: 'message-circle-more',
+    enquiry: 'mail-open', 'company-news': 'newspaper', report: 'file-text', partners: 'handshake',
+  };
+  const DEALS = ['10% off', '15% off', '20% off', '30% off', 'Buy 1 free 1', 'Free delivery'];
+  const EXTRAS = [
+    ['Order by WhatsApp', 'message-circle'], ['Visit our shop', 'store'], ['Link in bio', 'link'],
+    ['Delivery available', 'truck'], ['Book an appointment', 'calendar-check'],
+  ];
+  const NEWS_IDEAS = ['New opening hours', 'Closed for a holiday', 'New in the shop', 'An event', 'A new service'];
+
+  const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const nice = (s) => new Date(`${s}T00:00`).toLocaleDateString('en-MY', { day: 'numeric', month: 'short' });
+  function quickDates() {
+    const t = new Date();
+    const sat = new Date(t); sat.setDate(t.getDate() + ((6 - t.getDay() + 7) % 7));
+    const sun = new Date(sat); sun.setDate(sat.getDate() + 1);
+    const eom = new Date(t.getFullYear(), t.getMonth() + 1, 0);
+    return [
+      { id: 'none', label: 'No dates', text: '' },
+      { id: 'today', label: 'Today only', text: `today, ${nice(iso(t))}` },
+      { id: 'weekend', label: 'This weekend', text: `this weekend, ${nice(iso(sat))} to ${nice(iso(sun))}` },
+      { id: 'eom', label: 'Until month end', text: `until ${nice(iso(eom))}` },
+    ];
+  }
+
+  async function openNewPost({ start = '', product = null, what = '' } = {}) {
+    const client = state.activeClient;
+    const kind = await loadBusinessType(client);
+    const starts = postStartsFor(kind.type);
+    const m = openModal({ eyebrow: 'New post', title: 'What do you want to make?', size: 'xl', label: 'New post', html: '' });
+    m.box.classList.add('np-modal');
+
+    const pick = (id) => starts.find((s) => s.id === id);
+    const first = product ? (pick('offer') || starts.find((s) => !s.link)) : pick(start);
+    if (first && !first.link) stepTwo(first);
+    else stepOne();
+
+    function stepOne() {
+      m.setTitle('What do you want to make?');
+      m.body.innerHTML = `
+        <div class="np-tiles">
+          ${starts.map((s, i) => `
+            <button type="button" class="np-tile" data-start="${escapeHtml(s.id)}" style="--tile:${TILE_COLORS[i % TILE_COLORS.length]};--i:${i}">
+              <span class="np-tile-pic">${licon(START_ICONS[s.id] || 'sparkles', 34)}</span>
+              <b>${escapeHtml(s.title)}</b>
+              <small>${escapeHtml(s.hint)}</small>
+              ${s.link ? `<span class="np-tile-go">${licon('arrow-up-right', 16)}</span>` : ''}
+            </button>`).join('')}
+        </div>`;
+      m.body.querySelectorAll('[data-start]').forEach((b) => b.addEventListener('click', () => {
+        const s = pick(b.dataset.start);
+        if (s.link) { m.close(); location.hash = s.link; return; }
+        stepTwo(s);
+      }));
+    }
+
+    async function stepTwo(s) {
+      m.setTitle(s.title);
+      m.body.innerHTML = `<div class="loading-state">Opening${DOTS}</div>`;
+      const [items, lib, fest] = await Promise.all([
+        s.fields.some((f) => f.id === 'what') && ['offer', 'video', 'news'].includes(s.id) ? loadShopItems(client).catch(() => []) : [],
+        fetchJson(`/library?client=${encodeURIComponent(client)}`).catch(() => ({ contacts: [] })),
+        fetchJson('/festive').catch(() => ({ dates: [] })),
+      ]);
+      const company = (s.for || [])[0] === 'company';
+      const st = {
+        apps: [s.platforms[0]],
+        items: product ? [product.id] : [],
+        other: what || '',
+        deal: '', dealText: '',
+        date: 'none', from: '', until: '',
+        extras: [], extraText: '',
+        opts: {}, text: {},
+      };
+      s.fields.filter((f) => f.options).forEach((f) => { st.opts[f.id] = f.options[f.selected ?? 1]; });
+      const files = [];
+      const dates = quickDates().concat((fest.dates || []).slice(0, 4).map((d) => ({
+        id: `f-${d.date}`, label: `${d.name} · ${nice(d.date)}`, text: `for ${d.name} (${nice(d.date)}${d.confirm ? ', date to confirm' : ''})`, festive: true,
+      })), [{ id: 'pick', label: 'Pick dates', text: '' }]);
+      const contacts = (lib.contacts || []).filter((c) => c.label && c.value).slice(0, 4);
+      const has = (id) => s.fields.some((f) => f.id === id);
+      const label = (id) => (s.fields.find((f) => f.id === id) || {}).label || '';
+      let n = 0;
+      const num = () => { n += 1; return `<span class="np-n">${n}</span>`; };
+
+      m.body.innerHTML = `
+        <form class="np-form" novalidate>
+          <section class="np-sec">
+            <h3>${num()} ${company ? 'Where will it go?' : 'Where will you post it?'} <small>Tap one or more</small></h3>
+            <div class="np-apps">${s.platforms.map((p) => `
+              <button type="button" class="np-app" data-app="${escapeHtml(p)}" aria-pressed="false">
+                ${brandIcon(platformId(p), 34)}<span>${escapeHtml(p)}</span><i class="np-tick">${licon('check', 12)}</i>
+              </button>`).join('')}</div>
+          </section>
+
+          ${has('what') ? `
+          <section class="np-sec">
+            <h3>${num()} ${escapeHtml(items.length ? (s.id === 'news' ? 'What is the news?' : 'Pick from your shop') : label('what'))}</h3>
+            ${s.id === 'news' ? `<div class="chip-row np-ideas">${NEWS_IDEAS.map((x) => `<button type="button" class="chip-btn" data-idea="${escapeHtml(x)}">${escapeHtml(x)}</button>`).join('')}</div>` : ''}
+            ${items.length && s.id !== 'news' ? `
+              <div class="np-items">${items.map((it) => `
+                <button type="button" class="np-item" data-item="${escapeHtml(it.id)}" aria-pressed="false">
+                  <span class="np-item-pic">${it.image ? `<img src="${escapeHtml(shopImg(it.image))}" alt="" loading="lazy">` : licon('package', 26)}</span>
+                  <b>${escapeHtml(it.name)}</b>${it.price ? `<small>${escapeHtml(it.price)}</small>` : ''}
+                  <i class="np-tick">${licon('check', 12)}</i>
+                </button>`).join('')}
+                <a class="np-item np-item-add" href="#/shop">${licon('plus', 24)}<b>Add to shop</b></a>
+              </div>
+              <p class="np-or">or type it</p>` : ''}
+            <input type="text" id="np-other" class="np-input" value="${escapeHtml(st.other)}" placeholder="${escapeHtml((s.fields.find((f) => f.id === 'what') || {}).placeholder || '')}" autocomplete="off">
+          </section>` : ''}
+
+          ${has('deal') ? `
+          <section class="np-sec">
+            <h3>${num()} Price or deal <small>Only what you pick goes in the post</small></h3>
+            <div class="chip-row" id="np-deals">
+              <button type="button" class="chip-btn on" data-deal="">No price</button>
+              <button type="button" class="chip-btn" data-deal="price" id="np-showprice" hidden>Show the price</button>
+              ${DEALS.map((d) => `<button type="button" class="chip-btn" data-deal="${escapeHtml(d)}">${escapeHtml(d)}</button>`).join('')}
+              <button type="button" class="chip-btn" data-deal="other">Other…</button>
+            </div>
+            <input type="text" id="np-deal-text" class="np-input" placeholder="e.g. RM 89, or 10% off pre-orders" hidden autocomplete="off">
+          </section>` : ''}
+
+          ${has('when') ? `
+          <section class="np-sec">
+            <h3>${num()} Dates</h3>
+            <div class="chip-row" id="np-dates">${dates.map((d) => `<button type="button" class="chip-btn${d.id === 'none' ? ' on' : ''}${d.festive ? ' np-fest' : ''}" data-date="${escapeHtml(d.id)}">${d.festive ? licon('party-popper', 14) : ''}${escapeHtml(d.label)}</button>`).join('')}</div>
+            <div class="np-range" id="np-range" hidden>
+              <label>From<input type="date" id="np-from"></label>
+              <label>Until<input type="date" id="np-until"></label>
+            </div>
+          </section>` : ''}
+
+          ${s.fields.filter((f) => f.options).map((f) => `
+          <section class="np-sec">
+            <h3>${num()} ${escapeHtml(f.label)}</h3>
+            <div class="chip-row" data-opt="${escapeHtml(f.id)}">${f.options.map((o) => `<button type="button" class="chip-btn${st.opts[f.id] === o ? ' on' : ''}" data-val="${escapeHtml(o)}">${escapeHtml(o)}</button>`).join('')}</div>
+          </section>`).join('')}
+
+          ${s.fields.filter((f) => !f.options && !['what', 'deal', 'when', 'extra'].includes(f.id)).map((f) => `
+          <section class="np-sec">
+            <h3>${num()} ${escapeHtml(f.label)}${f.required ? ' <span class="onboard-required">*</span>' : ''}</h3>
+            ${f.multiline ? `<textarea class="np-input" data-text="${escapeHtml(f.id)}" rows="2" placeholder="${escapeHtml(f.placeholder || '')}"></textarea>` : `<input type="text" class="np-input" data-text="${escapeHtml(f.id)}" placeholder="${escapeHtml(f.placeholder || '')}" autocomplete="off">`}
+          </section>`).join('')}
+
+          ${has('extra') ? `
+          <section class="np-sec">
+            <h3>${num()} ${escapeHtml(company ? 'Anything else readers should know?' : s.id === 'video' ? 'Anything to say or show?' : 'What should customers know?')} <small>Optional</small></h3>
+            ${s.id === 'video' || company ? '' : `<div class="chip-row" id="np-extras">
+              ${EXTRAS.map(([x, ic]) => `<button type="button" class="chip-btn" data-extra="${escapeHtml(x)}">${licon(ic, 14)}${escapeHtml(x)}</button>`).join('')}
+              ${contacts.map((c) => `<button type="button" class="chip-btn" data-extra="${escapeHtml(`${c.label}: ${c.value}`)}">${licon('phone', 14)}${escapeHtml(c.label)}</button>`).join('')}
+            </div>`}
+            <textarea class="np-input" id="np-extra" rows="2" placeholder="${escapeHtml((s.fields.find((f) => f.id === 'extra') || {}).placeholder || 'Anything else')}"></textarea>
+          </section>` : ''}
+
+          <section class="np-sec np-files">
+            <button type="button" class="secondary-btn" id="np-file-add">${licon('paperclip', 16)} Add a photo or file</button>
+            <input type="file" id="np-file-input" multiple hidden accept=".jpg,.jpeg,.png,.webp,.gif,.pdf,.docx,.xlsx,.csv,.txt,.md,.mp4,.mov,.webm,.m4v">
+            <ul class="file-chips" id="np-file-list" hidden></ul>
+          </section>
+
+          <div class="modal-actions np-foot">
+            <button type="button" class="ghost-btn" id="np-back">${licon('chevron-left', 16)} Back</button>
+            <div class="ma-right"><span class="np-sum" id="np-sum"></span><button type="submit" class="run-btn" id="np-go">${licon('wand-sparkles', 16)} Write my draft</button></div>
+          </div>
+        </form>`;
+
+      const $ = (q) => m.body.querySelector(q);
+      const $$ = (q) => m.body.querySelectorAll(q);
+      const chosenItems = () => items.filter((it) => st.items.includes(it.id));
+      const paint = () => {
+        $$('.np-app').forEach((b) => { const on = st.apps.includes(b.dataset.app); b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+        $$('.np-item[data-item]').forEach((b) => { const on = st.items.includes(b.dataset.item); b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+        const priced = chosenItems().some((it) => it.price);
+        const sp = $('#np-showprice');
+        if (sp) { sp.hidden = !priced; if (!priced && st.deal === 'price') st.deal = ''; }
+        $$('[data-deal]').forEach((b) => b.classList.toggle('on', b.dataset.deal === st.deal));
+        if ($('#np-deal-text')) $('#np-deal-text').hidden = st.deal !== 'other';
+        $$('[data-date]').forEach((b) => b.classList.toggle('on', b.dataset.date === st.date));
+        if ($('#np-range')) $('#np-range').hidden = st.date !== 'pick';
+        $$('[data-extra]').forEach((b) => b.classList.toggle('on', st.extras.includes(b.dataset.extra)));
+        $$('[data-opt]').forEach((row) => row.querySelectorAll('[data-val]').forEach((b) => b.classList.toggle('on', st.opts[row.dataset.opt] === b.dataset.val)));
+        const groups = appGroups();
+        $('#np-sum').textContent = st.apps.length ? (groups.length > 1 ? `${groups.length} drafts: ${groups.map((g) => g.apps.join(' + ')).join(' · ')}` : '') : 'Pick an app';
+        $('#np-go').disabled = !st.apps.length;
+      };
+      const toggle = (arr, v) => { const i = arr.indexOf(v); if (i >= 0) arr.splice(i, 1); else arr.push(v); };
+      m.body.addEventListener('click', (e) => {
+        const b = e.target.closest('button');
+        if (!b) return;
+        if (b.dataset.app) toggle(st.apps, b.dataset.app);
+        else if (b.dataset.item) toggle(st.items, b.dataset.item);
+        else if (b.dataset.deal !== undefined) { st.deal = b.dataset.deal; if (st.deal === 'other') setTimeout(() => $('#np-deal-text').focus(), 0); }
+        else if (b.dataset.date) st.date = b.dataset.date;
+        else if (b.dataset.extra) toggle(st.extras, b.dataset.extra);
+        else if (b.dataset.val) st.opts[b.closest('[data-opt]').dataset.opt] = b.dataset.val;
+        else if (b.dataset.idea) { const o = $('#np-other'); o.value = `${b.dataset.idea}: `; o.focus(); }
+        else return;
+        paint();
+      });
+      $('#np-back').addEventListener('click', () => { product = null; stepOne(); });
+
+      // Files go up straight away and go with the draft (files.js).
+      const listEl = $('#np-file-list');
+      const paintFiles = () => {
+        listEl.hidden = !files.length;
+        listEl.innerHTML = files.map((f, i) => `<li class="file-chip${f.uploading ? ' is-uploading' : ''}"><span class="file-chip-name">${escapeHtml(f.name)}</span><span class="file-chip-meta">${f.uploading ? 'Adding…' : escapeHtml(f.label || '')}</span>${f.uploading ? '' : `<button type="button" class="file-chip-remove" data-rm="${i}" aria-label="Remove ${escapeHtml(f.name)}">×</button>`}</li>`).join('');
+        listEl.querySelectorAll('[data-rm]').forEach((b) => b.addEventListener('click', () => {
+          const [f] = files.splice(Number(b.dataset.rm), 1);
+          paintFiles();
+          if (f && f.id) postDashboard(`/files/${encodeURIComponent(f.id)}/delete`, { clientName: client }).catch(() => {});
+        }));
+      };
+      const fileInput = $('#np-file-input');
+      $('#np-file-add').addEventListener('click', () => fileInput.click());
+      fileInput.addEventListener('change', async () => {
+        for (const file of Array.from(fileInput.files || [])) {
+          if (files.length >= PANEL_FILE_LIMIT) { showToast(`Up to ${PANEL_FILE_LIMIT} files per post.`, 'error'); break; }
+          const entry = { name: file.name, uploading: true };
+          files.push(entry); paintFiles();
+          try {
+            // eslint-disable-next-line no-await-in-loop
+            const out = await postDashboard('/files/upload', { clientName: client, name: file.name, data: await readFileBase64(file) });
+            Object.assign(entry, out.file, { uploading: false });
+          } catch (err) { files.splice(files.indexOf(entry), 1); showToast(err.message, 'error'); }
+          paintFiles();
+        }
+        fileInput.value = '';
+      });
+
+      // Apps that share a kind of draft go on one post.
+      function appGroups() {
+        const by = new Map();
+        st.apps.forEach((p) => {
+          const skill = s.skill({ platform: p });
+          if (!by.has(skill)) by.set(skill, []);
+          by.get(skill).push(p);
+        });
+        return [...by.entries()].map(([skill, apps]) => ({ skill, apps }));
+      }
+
+      function values() {
+        const v = {};
+        const picked = chosenItems();
+        const typed = $('#np-other') ? $('#np-other').value.trim() : '';
+        v.what = [picked.map((it) => it.name).join(' and '), typed].filter(Boolean).join('; ');
+        if (picked.length) {
+          const fors = picked.filter((it) => it.for).map((it) => `${it.name}: ${it.for}`);
+          if (fors.length) v.extraFacts = `About it: ${fors.join('; ')}.`;
+        }
+        if (st.deal === 'price') v.deal = picked.filter((it) => it.price).map((it) => `${it.name} ${it.price}`).join(', ');
+        else if (st.deal === 'other') v.deal = $('#np-deal-text').value.trim();
+        else v.deal = st.deal;
+        if (st.date === 'pick') {
+          const f = $('#np-from').value; const u = $('#np-until').value;
+          v.when = [f && `from ${nice(f)}`, u && `until ${nice(u)}`].filter(Boolean).join(' ');
+        } else v.when = (dates.find((d) => d.id === st.date) || {}).text || '';
+        const extraTyped = $('#np-extra') ? $('#np-extra').value.trim() : '';
+        v.extra = [st.extras.join('. '), extraTyped].filter(Boolean).join('. ');
+        if (v.extra && !/[.!?]$/.test(v.extra)) v.extra += '.';
+        Object.assign(v, st.opts);
+        $$('[data-text]').forEach((el) => { v[el.dataset.text] = el.value.trim(); });
+        return v;
+      }
+
+      $('.np-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const v = values();
+        if (!v.what) {
+          const el = $('#np-other') || $('[data-text]');
+          if (el) fieldError(el, items.length ? 'Pick an item or type what it is.' : 'Fill this in first.');
+          return;
+        }
+        const missing = s.fields.find((f) => f.required && f.id !== 'what' && !v[f.id]);
+        if (missing) { fieldError($(`[data-text="${missing.id}"]`), 'Fill this in first.'); return; }
+        if (files.some((f) => f.uploading)) { showToast('Wait a moment: a file is still being added.', 'error'); return; }
+        const go = $('#np-go');
+        go.disabled = true;
+        try {
+          let firstTask = null;
+          for (const g of appGroups()) {
+            const platform = g.apps.join(', ');
+            const pv = { ...v, platform: g.apps.length > 1 ? g.apps.join(' and ') : g.apps[0] };
+            const brief = [...s.brief(pv), v.extraFacts].filter(Boolean).join(' ');
+            // eslint-disable-next-line no-await-in-loop
+            const out = await planFetch('/plan/tasks', 'POST', { clientName: client, skill: g.skill, topic: v.what.slice(0, 200), platform, campaign: '', brief });
+            const tasks = (out.plan && out.plan.tasks) || [];
+            if (!firstTask) firstTask = tasks[tasks.length - 1];
+          }
+          if (!firstTask) throw new Error('Could not start this post.');
+          state.pendingWrite = { client, taskId: firstTask.id, files: files.filter((f) => f.id).map((f) => f.id) };
+          m.close();
+          location.hash = `#/posts?write=${encodeURIComponent(firstTask.id)}`;
+        } catch (err) {
+          showToast(err.message || 'Could not start this post.', 'error');
+          go.disabled = false;
+        }
+      });
+      paint();
+    }
+  }
+
+  window.openNewPost = openNewPost;
+  window.NEWPOST_ICONS = START_ICONS;
+})();

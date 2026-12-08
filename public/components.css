@@ -265,7 +265,7 @@ body.modal-open { overflow: hidden; }
 .mos-modal .ds-eyebrow { text-align: left; margin-left: 0; }
 .modal-actions .run-btn, .modal-actions .secondary-btn, .panel-card .run-btn { width: auto; }
 .mos-modal .brief-label, .panel-card .brief-label { display: flex; flex-direction: column; gap: 4px; font-weight: 600; font-size: 0.86rem; }
-.mos-modal input[type="text"], .mos-modal input[type="url"], .mos-modal input[type="search"], .mos-modal select, .mos-modal textarea,
+.mos-modal input[type="text"], .mos-modal input[type="url"], .mos-modal input[type="date"], .mos-modal input[type="search"], .mos-modal select, .mos-modal textarea,
 .read-list input[type="text"] {
   font: 400 0.95rem var(--font); padding: 9px 12px; border: 1.5px solid var(--border); border-radius: 10px; background: #fff; color: var(--ink);
 }
@@ -296,3 +296,64 @@ body.modal-open { overflow: hidden; }
 @media (max-width: 720px) { .know-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } .jump-chips { border-radius: 14px; } }
 #view .know-stats > a, #view .know-stats > a * { color: var(--ink); text-decoration: none; }
 .profile-form .onboard-actions .run-btn { width: auto; flex: none; }
+
+/* ---------- New post picker (newpost.js) ---------- */
+.np-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; padding: 4px 2px 8px; }
+.np-tile {
+  position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; text-align: left; cursor: pointer;
+  padding: 0 0 16px; border: 1.5px solid var(--ink); border-radius: 16px; background: #fff; overflow: hidden; font: inherit; color: var(--ink);
+  transition: transform 0.18s cubic-bezier(0.2, 0.9, 0.3, 1), box-shadow 0.18s;
+  animation: cat-in 0.4s both; animation-delay: calc(var(--i, 0) * 45ms);
+}
+.np-tile:hover, .np-tile:focus-visible { transform: translateY(-4px); box-shadow: 5px 5px 0 0 var(--ink); outline: none; }
+.np-tile-pic { width: 100%; height: 108px; display: flex; align-items: center; justify-content: center; background: var(--tile); border-bottom: 1.5px solid var(--ink); margin-bottom: 6px; }
+.np-tile-pic svg { width: 44px; height: 44px; }
+.np-tile b { padding: 0 14px; font-family: var(--font-display); font-size: 1.05rem; line-height: 1.2; }
+.np-tile small { padding: 0 14px; color: var(--text-secondary); }
+.np-tile-go { position: absolute; top: 10px; right: 10px; width: 28px; height: 28px; border-radius: 50%; background: #fff; border: 1.5px solid var(--ink); display: grid; place-items: center; }
+
+.np-form { display: flex; flex-direction: column; gap: 4px; }
+.np-sec { padding: 12px 0 14px; border-bottom: 1px dashed var(--border); }
+.np-sec h3 { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; font: 700 1rem var(--font-display); }
+.np-sec h3 small { font: 400 0.8rem var(--font); color: var(--text-tertiary); }
+.np-n { width: 24px; height: 24px; flex: none; border-radius: 50%; background: var(--ink); color: #fff; display: inline-grid; place-items: center; font: 700 0.75rem var(--mono); }
+.np-apps { display: flex; flex-wrap: wrap; gap: 10px; }
+.np-app, .np-item {
+  position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; cursor: pointer; font: 600 0.8rem var(--font);
+  border: 1.5px solid var(--border); border-radius: 14px; background: #fff; color: var(--ink); text-decoration: none;
+  transition: transform 0.15s, border-color 0.15s, box-shadow 0.15s, background 0.15s;
+}
+.np-app { min-width: 92px; padding: 12px 10px 10px; }
+.np-app:hover, .np-item:hover { border-color: var(--ink); transform: translateY(-2px); }
+.np-app.on, .np-item.on { border-color: var(--ink); box-shadow: 3px 3px 0 0 var(--ink); background: var(--tomato-soft); }
+.np-app:not(.on) .brand-icon { filter: grayscale(0.15); }
+.np-tick {
+  position: absolute; top: -7px; right: -7px; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--tomato); color: #fff; border: 1.5px solid var(--ink); transform: scale(0); transition: transform 0.18s cubic-bezier(0.2, 0.9, 0.3, 1.4);
+}
+.on > .np-tick { transform: scale(1); }
+.np-items { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 10px; }
+.np-item { padding: 8px 8px 10px; text-align: center; }
+.np-item-pic { width: 100%; aspect-ratio: 1; border-radius: 10px; overflow: hidden; background: var(--rail); display: grid; place-items: center; color: var(--text-tertiary); }
+.np-item-pic img { width: 100%; height: 100%; object-fit: cover; }
+.np-item b { font-size: 0.82rem; line-height: 1.2; }
+.np-item small { font: 0.76rem var(--mono); color: var(--text-secondary); }
+.np-item-add { justify-content: center; border-style: dashed; color: var(--text-secondary); min-height: 120px; }
+.np-or { margin: 10px 0 6px; font: 0.72rem var(--mono); text-transform: uppercase; letter-spacing: 0.1em; color: var(--text-tertiary); }
+.np-input { width: 100%; margin-top: 4px; }
+.chip-btn { display: inline-flex; align-items: center; gap: 5px; }
+.chip-btn.np-fest:not(.on) { background: var(--sun-soft); border-color: #e9cf6a; color: var(--amber-ink); }
+.np-range { display: flex; gap: 12px; margin-top: 10px; flex-wrap: wrap; }
+.np-range label { display: flex; flex-direction: column; gap: 4px; font-size: 0.82rem; font-weight: 600; }
+.np-files { border-bottom: 0; }
+.np-foot { position: sticky; bottom: -20px; background: #fff; padding-bottom: 6px; margin-top: 6px; }
+.np-sum { align-self: center; font: 0.78rem var(--mono); color: var(--text-secondary); }
+.np-modal .mos-modal-body { padding-bottom: 0; }
+
+/* Home: the post-start cards as picture tiles */
+.post-start-card .post-start-icon { width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center; border: 1.5px solid var(--ink); background: var(--tomato-soft); }
+.post-start-card:nth-child(6n+2) .post-start-icon { background: var(--sky); }
+.post-start-card:nth-child(6n+3) .post-start-icon { background: var(--sun-soft); }
+.post-start-card:nth-child(6n+4) .post-start-icon { background: var(--mint); }
+.post-start-card:nth-child(6n+5) .post-start-icon { background: var(--violet-soft); }
+@media (prefers-reduced-motion: reduce) { .np-tile { animation: none; } }
