@@ -718,3 +718,7 @@ html.dark ::selection { background: var(--tomato); color: #fff; }
    box, which stops the sidebar from sticking; clip hides the same overflow
    without that. */
 html, body { overflow-x: clip; }
+/* Titles stand alone now (no line under them): room before what follows. */
+.hero h1, .page-head .page-title, .home-title { margin-bottom: 14px; }
+.page-head .page-title { margin-bottom: 0; }
+.page-head { margin-bottom: 20px; }

@@ -323,7 +323,6 @@ async function renderShopSales(view) {
       <div>
         <div class="ds-eyebrow">Shop sales</div>
         <h1 class="page-title">What sold</h1>
-        <p class="page-sub">Counted from the order reports you added${s.covers ? `, ${escapeHtml(dayLabel(s.covers.first))} to ${escapeHtml(dayLabel(s.covers.last))}` : ''}. Cancelled, returned and unpaid orders are left out.</p>
       </div>
       <button type="button" class="run-btn" id="sales-add">${licon('upload', 18)}<span>Add a sales report</span></button>
     </div>

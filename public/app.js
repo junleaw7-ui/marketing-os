@@ -839,7 +839,6 @@ async function renderHome(view) {
     <section class="needs-you" id="home-needs" aria-labelledby="needs-you-title" aria-busy="true"></section>
     <section class="post-start" aria-labelledby="post-start-title">
       <h2 id="post-start-title" class="post-start-title">${company ? 'What do you want to publish?' : 'What do you want to post?'}</h2>
-      <p class="post-start-intro">Pick one, tap your apps, get a draft.</p>
       <div class="post-start-grid" role="list">
         ${postStartsFor(bizType.type).map((s) => `
           <button type="button" class="post-start-card" role="listitem" data-start="${escapeHtml(s.id)}">
@@ -1081,7 +1080,6 @@ async function renderWelcome(view) {
       <div class="welcome-head">
         <label class="welcome-lang" data-no-i18n>Language / Bahasa / 语言 ${langPickerHtml()}</label>
         <h1>Your marketing assistant</h1>
-        <p>It writes your posts, captions and customer messages in your business's own voice. You check every draft. Nothing is posted or sent until you say yes.</p>
       </div>
       <ol class="welcome-steps">
         <li><strong>Tell it about your business</strong><span>What you sell, who buys, how you like to sound. About 5 minutes.</span></li>
@@ -1168,7 +1166,6 @@ function renderMore(view) {
     ${businessTabs('/more')}
     <div class="hero hero-wide">
       <h1>More</h1>
-      <p>Everything beyond the day-to-day posting. Ad results are on the Insights page.</p>
     </div>
     <div class="more-grid">
       ${items.map(([href, ic, title, text]) => `
@@ -1189,7 +1186,6 @@ async function renderHow(view) {
     ${createTabs('/how')}
     <div class="hero hero-wide">
       <h1>How it works</h1>
-      <p>The assistant is made of ${skills.length} tools (called skills), grouped into four stages that run in order. Each tool also says how much of the job the AI does. Whatever the tool, every result is a draft for you to check.</p>
     </div>
     ${startGuideHtml(history, skills)}
     <section class="how-tiers">
@@ -1376,7 +1372,6 @@ async function renderCreate(view) {
     ${createTabs('/create')}
     <div class="hero hero-wide">
       <h1>All tools</h1>
-      <p>Every tool for ${escapeHtml(clientLabel(state.activeClient))}, grouped by what you want to do. The first one in each group is the best place to start. Everything it writes is a draft for you to check.</p>
     </div>
     <div class="goal-grid">
       ${GOALS.map((g) => `
@@ -1832,7 +1827,6 @@ async function renderHistory(view) {
   view.innerHTML = `
     <div class="hero">
       <h1>All drafts</h1>
-      <p>Every draft written for ${escapeHtml(clientLabel(state.activeClient))}, most recent first. Mark a draft ready once it's how you'd post it.</p>
       ${editSummaryHtml(historyAll)}
     </div>
     <div class="history-controls">
@@ -2520,7 +2514,6 @@ async function renderSettingsPage(view) {
     ${businessTabs('/settings')}
     <div class="hero">
       <h1>Settings</h1>
-      <p>Choices for how the dashboard works for you.</p>
     </div>
     <div class="settings-grid">
       <div class="settings-card">
@@ -2611,7 +2604,6 @@ function renderOnboard(view) {
   view.innerHTML = `
     <div class="hero">
       <h1>Set up my business</h1>
-      <p>Tell us about your business in your own words. About 5 minutes. The assistant drafts a short profile of how your business sounds, you check it, and every post is then written in that voice.</p>
       ${state.businessChosen ? '' : '<p><a href="#/welcome" class="link-btn own-back">Back to the start</a></p>'}
     </div>
     <div class="onboard-form" id="onboard-step-answers">
@@ -2994,7 +2986,6 @@ async function renderCustomers(view) {
     ${messageTabs('/customers')}
     <div class="hero hero-wide">
       <h1>Customers</h1>
-      <p>Who may get your WhatsApp broadcasts and emails. Only people who agreed get them, and anyone who replies STOP goes on the do-not-send list by themselves. Nothing is sent from here: on a WhatsApp post, the list is split into broadcast lists of 256 to save on your phone.</p>
     </div>
     <section class="onboard-section">
       <p class="lib-health-line"><b>${sm.total}</b> customers · <b>${sm.agreed}</b> agreed to updates (${sm.whatsapp} on WhatsApp, ${sm.email} by email) · ${sm.unknown} not asked yet · ${sm.stopped} on the do-not-send list</p>
@@ -3191,7 +3182,6 @@ async function renderInbox(view, opts = {}) {
     ${messageTabs('/inbox')}
     <div class="hero hero-wide">
       <h1>Inbox</h1>
-      <p>Messages people sent ${escapeHtml(clientLabel(client))}. For each one the assistant says what it is and who should handle it, and drafts a reply from your brand profile. Nothing is sent from here: you copy the reply, or send it through the Outbox once you approve it.</p>
     </div>
     <div class="inbox-sources">
       ${gmail
@@ -3422,7 +3412,6 @@ async function renderApprovals(view) {
     ${messageTabs('/approvals')}
     <div class="hero hero-wide">
       <h1>Outbox</h1>
-      <p>Anything a connected app would post or send waits here for your OK. Scheduled posts stay here until they go out. Anything not approved within 72 hours expires. Posts you copy and post yourself don't come here.</p>
       ${pp.enabled ? `<p class="pp-mode pp-${escapeHtml(pp.mode)}">pendpost: ${pp.mode === 'mock' ? 'MOCK (simulated, nothing goes live)' : 'LIVE (posts for real)'}${pp.allowed ? '' : ` · ${escapeHtml(pp.reason || '')}`}</p>` : ''}
     </div>
     <div class="approval-pause ${data.paused ? 'is-paused' : ''}">
@@ -3526,7 +3515,6 @@ async function renderApps(view) {
     ${businessTabs('/apps')}
     <div class="hero hero-wide">
       <h1>Connected apps</h1>
-      <p>Switch an app on and the assistant can read your real numbers, messages and designs for ${escapeHtml(business)}. Apps can never post, send or spend money on their own: anything that goes out waits for your OK in the Outbox.</p>
     </div>
     <div class="apps-list" id="apps-list">
       ${apps.map((a) => {
@@ -3640,7 +3628,6 @@ async function renderProfile(view, { focus = '' } = {}) {
       <div>
         <div class="ds-eyebrow">Brand profile</div>
         <h1 class="page-title">${escapeHtml(profile.label)}</h1>
-        <p class="page-sub">Every draft reads this first. Nothing changes until you save.</p>
       </div>
     </div>
     <nav class="jump-chips" aria-label="On this page">
@@ -4733,7 +4720,6 @@ async function renderInsights(view) {
   view.innerHTML = `
     <div class="hero hero-wide">
       <h1>Insights</h1>
-      <p>What ${escapeHtml(business)}'s numbers, customers and competitors are showing. Every number is counted from your own records when you open this page, never typed by the assistant.</p>
     </div>
     <div class="ins-tabs filter-tabs" role="tablist" aria-label="Insights">
       ${INS_TABS.map(([t, ic, label]) => `<button type="button" role="tab" class="filter-tab ins-tab${t === tab ? ' active' : ''}" aria-selected="${t === tab}" data-tab="${t}">${icon(ic, 15)}<span>${label}</span></button>`).join('')}
@@ -7217,7 +7203,6 @@ async function renderResults(view) {
     <button type="button" class="secondary-btn back-btn" id="res-back">← Back</button>
     <div class="hero hero-wide">
       <h1>Results</h1>
-      <p>What ${escapeHtml(business)}'s ads spent and brought in, and which campaigns work. The system only advises: you change ads and budgets in Meta Ads Manager.</p>
     </div>
     <div class="results-bar">
       <div class="range-pick">
@@ -7630,7 +7615,6 @@ async function renderStudio(view, opts = {}) {
     ${tabsHtml}
     <div class="hero hero-wide">
       <h1>${opts.sheet ? 'Picture for this post' : 'Photos &amp; videos'}</h1>
-      <p>Upload a real photo of ${escapeHtml(business)}'s product. Gemini puts that same product in a new scene, and Higgsfield turns a photo into a short clip. Everything made here is a draft: compare it with your real product before you post it.</p>
     </div>
     ${handBanner}
     <div class="studio-status">
