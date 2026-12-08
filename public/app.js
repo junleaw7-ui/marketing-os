@@ -4074,18 +4074,23 @@ function insightChartSvg(data, width = 640) {
   const series = data.columns.slice(1).map((name, i) => ({ name: prettyCol(name), i, values: data.rows.map((r) => parseNum(r[i + 1])) }))
     .filter((s) => s.values.some((v) => v !== null));
   if (!xs.length || !series.length) return null;
-  const W = Math.round(Math.max(300, Math.min(1200, width))); const H = W < 480 ? 200 : 240; const L = 40; const R = 16; const T = 14; const B = 34;
+  // Living Charts layout: no y axis or grid lines (the exact numbers are in
+  // the hover and under Show the numbers); a line runs edge to edge.
+  const line = data.kind === 'line';
+  const W = Math.round(Math.max(300, Math.min(1200, width))); const H = W < 480 ? 210 : 260; const L = line ? 6 : 4; const R = line ? 6 : 4; const T = 14; const B = 28;
   const pw = W - L - R; const ph = H - T - B;
   const max = Math.max(...series.flatMap((s) => s.values.filter((v) => v !== null)));
-  const { top, step } = niceScale(max);
+  const { top } = niceScale(max);
   const y = (v) => T + ph - (v / top) * ph;
   const band = pw / xs.length;
-  const cx = (i) => L + band * i + band / 2;
+  const cx = line ? (i) => (xs.length > 1 ? L + (pw * i) / (xs.length - 1) : L + pw / 2) : (i) => L + band * i + band / 2;
   const every = Math.ceil(xs.length / Math.max(2, Math.floor(pw / 70)));
-  const ticks = [];
-  for (let v = 0; v <= top + 1e-9; v += step) ticks.push(v);
-  const grid = ticks.map((v) => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" class="ic-grid"/><text x="${L - 8}" y="${y(v) + 4}" class="ic-tick" text-anchor="end">${escapeHtml(fmtNum(v))}</text>`).join('');
-  const xLabels = xs.map((x, i) => (i % every === 0 ? `<text x="${cx(i)}" y="${H - 12}" class="ic-tick lv-x" data-i="${i}" text-anchor="middle">${escapeHtml(shortX(x))}</text>` : '')).join('');
+  const xLabels = xs.map((x, i) => {
+    if (i % every) return '';
+    // The first and last labels sit inside the card, not half off it.
+    const anchor = line && xs.length > 1 && i === 0 ? 'start' : line && i === xs.length - 1 ? 'end' : 'middle';
+    return `<text x="${cx(i)}" y="${H - 8}" class="ic-tick lv-x" data-i="${i}" text-anchor="${anchor}">${escapeHtml(shortX(x))}</text>`;
+  }).join('');
   // Living Charts (Component Library): the first line gets a soft fill and
   // a light that travels it; points breathe one after another; bars get a
   // sweeping shimmer. Every mark rests at its real value.
@@ -4106,37 +4111,31 @@ function insightChartSvg(data, width = 640) {
       }
       marks += `<path d="${d}" class="ic-line lv-base ic-s${s.i + 1}${s.i ? ' ic-dash' : ''}"/>`;
       if (!s.i) glow += `<path d="${d}" class="ic-line lv-halo ic-s1"/><path d="${d}" class="ic-line lv-core ic-s1"/>`;
-      if (xs.length <= 45) marks += pts.map((p, i) => (p ? `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${xs.length > 20 ? 2.5 : 3.5}" class="ic-dot lv-pt ic-s${s.i + 1}" data-i="${i}" style="--i:${i % 16}"/>` : '')).join('');
+      if (xs.length <= 45) marks += pts.map((p, i) => (p ? `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${xs.length > 20 ? 3 : 4.5}" class="ic-dot lv-pt ic-s${s.i + 1}" data-i="${i}" style="--i:${i % 16}"/>` : '')).join('');
     });
   } else {
     const n = series.length;
-    const bw = Math.min(24, (band * 0.7 - (n - 1) * 2) / n);
+    const bw = Math.max(3, Math.min(64, (band * 0.72 - (n - 1) * 4) / n));
     series.forEach((s, k) => {
       s.values.forEach((v, i) => {
         if (v === null || v <= 0) return;
-        const x0 = cx(i) - (n * bw + (n - 1) * 2) / 2 + k * (bw + 2);
-        const y0 = y(v); const h = T + ph - y0; const r = Math.min(4, h, bw / 2);
+        const x0 = cx(i) - (n * bw + (n - 1) * 4) / 2 + k * (bw + 4);
+        const y0 = y(v); const h = T + ph - y0; const r = Math.min(7, h, bw / 2);
         tops[i] = Math.min(tops[i], y0);
         const d = `M${x0},${T + ph}V${y0 + r}Q${x0},${y0} ${x0 + r},${y0}H${x0 + bw - r}Q${x0 + bw},${y0} ${x0 + bw},${y0 + r}V${T + ph}Z`;
-        marks += `<g class="ch-bar-g" style="--i:${i % 24}"><path class="ic-bar ic-s${s.i + 1}" data-i="${i}" d="${d}"/><path class="lv-bar-shade" d="${d}" fill="url(#${id}-shade)"/></g>`;
+        marks += `<g class="ch-bar-g" style="--i:${i % 24}"><path class="ic-bar ic-s${s.i + 1}" data-i="${i}" d="${d}" style="fill:url(#${id}-b${s.i + 1})"/></g>`;
         glow += `<path class="lv-bar-lit" d="${d}" fill="#fff"/>`;
       });
     });
   }
   const defs = `<defs>
-    <linearGradient id="${id}-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--series-1)" stop-opacity="0.32"/><stop offset="1" stop-color="var(--series-1)" stop-opacity="0.02"/></linearGradient>
-    <linearGradient id="${id}-shade" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#000" stop-opacity="0.4"/><stop offset="1" stop-color="#000" stop-opacity="0"/></linearGradient>
+    <linearGradient id="${id}-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--series-1)" stop-opacity="0.42"/><stop offset="1" stop-color="var(--series-1)" stop-opacity="0.03"/></linearGradient>
+    ${[1, 2, 3].map((k) => `<linearGradient id="${id}-b${k}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--series-${k})" stop-opacity="0.92"/><stop offset="1" stop-color="var(--series-${k})" stop-opacity="0.32"/></linearGradient>`).join('')}
     ${CHARTS.sweepDefs(id, W, H, data.kind === 'line' ? {} : { frac: 0.3, dur: 3.6 })}</defs>`;
   const glowLayer = glow ? `<g class="lv-glow${data.kind === 'line' ? '' : ' lv-shimmer'}" mask="url(#${id}-sm)">${glow}</g>` : '';
-  // Last value of a single line series is labelled; the rest is in the tooltip and table.
-  let endLabel = '';
-  if (data.kind === 'line' && series.length === 1) {
-    const s = series[0]; const i = s.values.map((v) => v !== null).lastIndexOf(true);
-    if (i >= 0) endLabel = `<text x="${Math.min(cx(i), W - R - 4)}" y="${y(s.values[i]) - 10}" class="ic-label" text-anchor="middle">${escapeHtml(fmtNum(s.values[i]))}</text>`;
-  }
   const svg = `<svg viewBox="0 0 ${W} ${H}" class="ic-svg" role="img" aria-label="${escapeHtml(data.title)}">
-    ${defs}${grid}<line x1="${L}" x2="${W - R}" y1="${T + ph}" y2="${T + ph}" class="ic-axis"/>${xLabels}
-    <line class="ic-cross lv-cross" x1="0" x2="0" y1="${T}" y2="${T + ph}" visibility="hidden"/>${fills}${marks}${glowLayer}${endLabel}</svg>`;
+    ${defs}${line ? '' : `<line x1="${L}" x2="${W - R}" y1="${T + ph}" y2="${T + ph}" class="ic-axis"/>`}${xLabels}
+    <line class="ic-cross lv-cross" x1="0" x2="0" y1="${T}" y2="${T + ph}" visibility="hidden"/>${fills}${marks}${glowLayer}</svg>`;
   return { svg, series, xs, cx, W, H, tops };
 }
 
@@ -4149,7 +4148,7 @@ function insightTableHtml(data) {
 // Draws one chart card (title, legend, chart with hover, the numbers as a
 // table) into el. xLabel: how the hover names a point (e.g. the compare
 // range's day for the second line).
-function drawInsightChart(el, data, { sub = '', foot = '', tipLabel } = {}) {
+function drawInsightChart(el, data, { sub = '', foot = '', tipLabel, showTotal = true } = {}) {
   const head = `<div class="ic-head"><h3 class="ic-title">${escapeHtml(data.title)}</h3></div>`;
   if (!data.rows.length) { el.innerHTML = `${head}<p class="ic-note">No rows yet.</p>${foot}`; return; }
   const chart = insightChartSvg(data, el.clientWidth - 24);
@@ -4157,11 +4156,19 @@ function drawInsightChart(el, data, { sub = '', foot = '', tipLabel } = {}) {
   const legend = chart.series.length > 1
     ? `<ul class="ic-legend">${chart.series.map((s) => `<li><span class="ic-key ic-s${s.i + 1}${data.kind === 'line' ? ' line' : ''}${s.i && data.kind === 'line' ? ' dash' : ''}"></span>${escapeHtml(s.name)}</li>`).join('')}</ul>` : '';
   const subLine = sub || (chart.series.length === 1 ? `${chart.series[0].name} by ${prettyCol(data.columns[0]).toLowerCase()}` : '');
+  // Living Charts card head: the title small, the range's total large, the
+  // change against the compare range in the corner. The total is the sum
+  // of the rows the server counted; nothing new is made up.
+  const sum = (s) => (s && s.values.some((x) => x !== null) ? s.values.reduce((a, x) => a + (x || 0), 0) : null);
+  const total = showTotal ? sum(chart.series[0]) : null;
+  const before = showTotal && tipLabel && chart.series[1] ? sum(chart.series[1]) : null;
+  const top = `<div class="lv-card-head"><div><h3 class="ic-title lv-eyebrow">${escapeHtml(data.title)}</h3>${total !== null ? `<div class="lv-total">${escapeHtml(fmtNum(total))}</div>` : ''}</div>${total !== null && before !== null ? `<div class="lv-change">${changePill(total, before, 'up')}</div>` : ''}</div>`;
   // Hover (charts.js): the crosshair snaps to the nearest day and one
   // tooltip lists every series there, gliding from day to day.
   const tips = chart.xs.map((x, i) => CHARTS.tipHtml(tipLabel ? tipLabel(i) : shortX(x),
     chart.series.map((s) => ({ name: s.name, color: `var(--series-${s.i + 1})`, value: fmtNum(s.values[i]) }))));
-  el.innerHTML = `${head}
+  el.classList.add('lv-card', `lv-card-${data.kind}`);
+  el.innerHTML = `${top}
     ${subLine ? `<p class="ic-sub">${escapeHtml(subLine)}</p>` : ''}
     ${legend}
     <div class="ic-plot lv-plot" ${CHARTS.plotAttrs({ w: chart.W, h: chart.H, xs: chart.xs.map((_, i) => chart.cx(i)), ys: chart.tops, tips })}>${chart.svg}<div class="lv-tip" hidden></div></div>
@@ -4185,7 +4192,8 @@ async function loadInsightCard(el, file, i) {
     el.innerHTML = `<div class="ic-head"><h3 class="ic-title">${escapeHtml(data.title)}</h3></div>${data.rows.length ? insightTableHtml(data) : '<p class="ic-note">No rows yet.</p>'}${foot}`;
     return;
   }
-  drawInsightChart(el, data, { foot });
+  // A past report's columns may be levels (followers), not counts: no total.
+  drawInsightChart(el, data, { foot, showTotal: false });
 }
 
 function insightCalendarHtml(card) {
@@ -4370,7 +4378,7 @@ function sparkSvg(values) {
   const vals = (values || []).map((v) => (v === null || v === undefined || v === '' ? null : Number(v)));
   const nums = vals.filter((v) => v !== null && !Number.isNaN(v));
   if (vals.length < 2 || !nums.some((v) => v > 0)) return '';
-  return CHARTS.sparkline(vals, { color: 'var(--series-1)', width: 120, height: 28 }).replace('class="spark lv-spark"', 'class="spark lv-spark kpi-spark"');
+  return CHARTS.sparkline(vals, { color: 'var(--acc, var(--series-1))', width: 104, height: 36 }).replace('class="spark lv-spark"', 'class="spark lv-spark kpi-spark"');
 }
 
 // A number card: the number, its change as a badge, what it was before, a
@@ -4380,11 +4388,15 @@ function insKpi({ label, pair, fmt = NUM, better = 'up', sub = '', spark = null 
   const hasBefore = !none && pair.before !== null && pair.before !== undefined;
   const meta = none ? 'No numbers yet' : [hasBefore ? `${fmt(pair.before)} before` : '', sub].filter(Boolean).join(' · ');
   return `
-    <div class="kpi ins-kpi">
+    <div class="kpi ins-kpi${none ? ' is-none' : ''}">
       <div class="l">${label}</div>
-      <div class="ins-kpi-row"><span class="n">${none ? '–' : fmt(pair.now)}</span>${hasBefore ? changePill(pair.now, pair.before, better) : ''}</div>
-      ${meta ? `<div class="t">${meta}</div>` : ''}
-      ${none ? '' : sparkSvg(spark)}
+      <div class="lv-kpi-body">
+        <div class="lv-kpi-main">
+          <div class="ins-kpi-row"><span class="n">${none ? '–' : fmt(pair.now)}</span>${hasBefore ? changePill(pair.now, pair.before, better) : ''}</div>
+          ${meta ? `<div class="t">${meta}</div>` : ''}
+        </div>
+        ${none ? '' : sparkSvg(spark)}
+      </div>
     </div>`;
 }
 
@@ -4419,6 +4431,22 @@ function bindInsFilters(el, tab, rerender) {
     rerender();
   }));
   el.querySelectorAll('[data-clear]').forEach((b) => b.addEventListener('click', () => { f[b.dataset.clear] = ''; rerender(); }));
+}
+
+// A share card (Living Charts donut): the biggest share in the middle, each
+// part's count and share beside it. Counts come from the server.
+function insDonutHtml({ title, parts, unit }) {
+  const all = parts.filter((x) => x.value > 0).sort((x, y) => y.value - x.value);
+  // Past 6 parts the smallest are added up as one, so shares stay of the whole.
+  const shown = all.length > 6 ? [...all.slice(0, 5), { label: 'The rest', value: all.slice(5).reduce((a, x) => a + x.value, 0) }] : all;
+  const total = shown.reduce((a, x) => a + x.value, 0);
+  if (shown.length < 2 || !total) return '';
+  const lead = shown.reduce((a, x) => (x.value > a.value ? x : a));
+  return `<section class="ic-card lv-card lv-card-donut">
+      <div class="lv-card-head"><div><h3 class="ic-title lv-eyebrow">${escapeHtml(title)}</h3></div></div>
+      ${CHARTS.donut(shown.map((x, i) => ({ label: x.label, value: x.value, color: `var(--series-${i + 1})` })), { size: 156, center: `${Math.round((lead.value / total) * 100)}%`, sub: lead.label })}
+      <p class="ic-sub">${NUM(total)} ${escapeHtml(unit)} in this range</p>
+    </section>`;
 }
 
 // Ranked rows with a bar behind each label (Plausible and Umami's lists):
@@ -4510,8 +4538,8 @@ async function renderInsNumbers(el) {
   ].join('');
   const hasViews = p.views.now !== null && p.views.now !== undefined;
   const charts = [
-    hasViews ? { id: 'views', kind: 'bar', title: 'Views per day', sub: 'Views of posts, on the day each went out', data: v.viewsPerDay } : null,
     (v.messages.now || v.messages.before || v.enquiries.now || v.enquiries.before) ? { id: 'msgs', kind: 'line', title: 'Customer messages per day', data: v.perDay, compare: true } : null,
+    hasViews ? { id: 'views', kind: 'bar', title: 'Views per day', sub: 'Views of posts, on the day each went out', data: v.viewsPerDay } : null,
     ...v.sheets.filter((s) => !s.error && (s.now !== null || s.before !== null)).map((s) => ({ id: `s-${s.id}`, kind: 'line', title: `${s.label} per day`, data: s.perDay, compare: true })),
   ].filter(Boolean);
   const lists = [
@@ -4528,7 +4556,7 @@ async function renderInsNumbers(el) {
     ${insHeadHtml(v)}
     ${insChipsHtml(f)}
     <div class="kpis ins-kpis">${kpis}</div>
-    ${charts.length ? `<div class="ins-charts">${charts.map((c) => `<div class="ic-card" data-chart="${escapeHtml(c.id)}"></div>`).join('')}</div>` : '<p class="ic-note">No posts with numbers, messages or sheet rows in this range yet, so there is nothing to chart.</p>'}
+    ${charts.length ? `<div class="ins-charts">${charts.map((c) => `<div class="ic-card" data-chart="${escapeHtml(c.id)}"></div>`).join('')}${insDonutHtml({ title: 'Posts by platform', unit: 'posts', parts: v.byPlatform.map((x) => ({ label: x.name, value: x.posts })) })}</div>` : '<p class="ic-note">No posts with numbers, messages or sheet rows in this range yet, so there is nothing to chart.</p>'}
     ${lists.length ? `<div class="ins-lists">${lists.join('')}</div>` : ''}
     ${insNextHtml(v.next)}
     ${insSheetsHtml(v.sources)}
@@ -4663,7 +4691,7 @@ async function renderInsCustomers(el) {
     ${insChipsHtml(f)}
     ${topicsBox}${tagLine}
     <div class="kpis ins-kpis">${kpis}</div>
-    ${hasAny ? '<div class="ins-charts"><div class="ic-card" data-chart="day"></div></div>'
+    ${hasAny ? `<div class="ins-charts"><div class="ic-card" data-chart="day"></div>${insDonutHtml({ title: 'Messages by channel', unit: 'messages', parts: v.byChannel.map((c) => ({ label: c.name, value: c.now || 0 })) })}${v.topics.length ? insDonutHtml({ title: 'What they asked about', unit: 'sorted messages', parts: v.byTopic.map((t) => ({ label: t.name, value: t.now || 0 })) }) : ''}</div>`
     : '<div class="empty-state">No customer messages in this range. Messages come from the <a href="#/inbox">Inbox</a> (pasted, Gmail or WhatsApp) and the enquiries table in Business records.</div>'}
     ${lists.length ? `<div class="ins-lists">${lists.join('')}</div>` : ''}
     ${insNextHtml(v.next)}

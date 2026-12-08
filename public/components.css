@@ -915,3 +915,59 @@ html.dark .cal-fest { color: #ffb7a3; background: #45221a; }
   .crumbs li, .crumb-sep { animation: none; }
   .cd-ok { transition: none; }
 }
+
+/* ---------- Insights cards, Living Charts dashboard look ----------
+   Follows the Component Library's Living Charts demo: white cards, a
+   small capitals title, the total large, the change badge in the corner;
+   number cards with the number in the card's colour and its trend beside
+   it; bars in a soft top-to-bottom gradient; the donut with its legend. */
+:root { --series-4: #e8a317; --series-5: #e5484d; --series-6: #8e4ec6; }
+.ins-charts { grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); gap: 14px; }
+.ins-charts > .lv-card, .ins-lists > .ic-card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 18px 18px 14px; box-shadow: 0 1px 2px rgba(20, 20, 30, 0.04); transition: box-shadow 0.25s, transform 0.25s; }
+.ins-charts > .lv-card:hover { box-shadow: 0 10px 28px -14px rgba(20, 20, 30, 0.22); transform: translateY(-1px); }
+.lv-card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.lv-eyebrow, .ins-lists .ic-title { font-size: 0.7rem; font-weight: 600; line-height: 1.2; letter-spacing: 0.09em; text-transform: uppercase; color: var(--text-secondary); margin: 0; }
+.lv-total { font-size: clamp(1.7rem, 3vw, 2.2rem); font-weight: 800; letter-spacing: -0.02em; line-height: 1.1; margin-top: 6px; font-variant-numeric: tabular-nums; color: var(--text-primary); animation: lv-rise 0.6s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.lv-change .dl { font-size: 0.8rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--fill-strong); color: var(--text-secondary); }
+.lv-change .dl.up { background: rgba(0, 168, 136, 0.12); color: #00a26b; }
+.lv-change .dl.down { background: rgba(229, 72, 77, 0.12); color: #d93b40; }
+.lv-card .ic-sub { margin-top: 2px; }
+.lv-card .ic-legend { margin-top: 8px; }
+.lv-card .ic-plot { margin: 6px -6px 0; }
+.lv-card-line .ic-line.lv-base:not(.ic-dash) { opacity: 0.75; stroke-width: 2.4; }
+.lv-card-line .ic-dot { stroke: var(--surface); stroke-width: 2; }
+.lv-card .ic-tick { font-size: 11px; fill: var(--text-tertiary); }
+.lv-card .ic-axis { stroke: var(--border); }
+.lv-card .ic-numbers { margin-top: 8px; }
+@keyframes lv-rise { from { opacity: 0; transform: translateY(6px); } }
+
+/* Number cards: number and trend side by side, one colour per card. */
+.ins-kpis { grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: 12px; }
+.ins-kpis > .ins-kpi { background: var(--surface); border-radius: 14px; padding: 14px 16px; gap: 6px; box-shadow: 0 1px 2px rgba(20, 20, 30, 0.04); transition: box-shadow 0.25s, transform 0.25s; animation: lv-rise 0.5s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.ins-kpis > .ins-kpi:hover { box-shadow: 0 10px 24px -14px rgba(20, 20, 30, 0.22); transform: translateY(-1px); }
+.ins-kpis > .ins-kpi:nth-child(5n+1) { --acc: var(--series-1); }
+.ins-kpis > .ins-kpi:nth-child(5n+2) { --acc: var(--series-2); animation-delay: 50ms; }
+.ins-kpis > .ins-kpi:nth-child(5n+3) { --acc: var(--series-3); animation-delay: 100ms; }
+.ins-kpis > .ins-kpi:nth-child(5n+4) { --acc: var(--series-6); animation-delay: 150ms; }
+.ins-kpis > .ins-kpi:nth-child(5n+5) { --acc: var(--series-4); animation-delay: 200ms; }
+.ins-kpi .l { font-size: 0.68rem; font-weight: 600; letter-spacing: 0.09em; text-transform: uppercase; color: var(--text-secondary); }
+.lv-kpi-body { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; }
+.lv-kpi-main { min-width: 0; flex: 1; }
+.ins-kpi:not(.is-none) .ins-kpi-row .n { color: var(--acc, var(--text-primary)); font-size: 1.65rem; }
+.ins-kpi .kpi-spark.lv-spark { width: 104px; height: 36px; flex: none; margin: 0 0 2px; }
+.ins-kpi .kpi-spark .lv-spark-base { stroke-width: 1.6; opacity: 0.55; }
+
+/* Donut card: ring on the left, legend on the right. */
+.lv-card-donut .donut-wrap { flex-direction: row; align-items: center; gap: 22px; margin: 12px 0 4px; }
+.lv-card-donut .donut-legend { gap: 10px; }
+.lv-card-donut .donut-legend li { grid-template-columns: auto 1fr auto auto; font-size: 0.88rem; }
+.lv-card-donut .donut-legend b { font-weight: 500; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.lv-card-donut .donut-legend em { font-family: inherit; font-size: 0.86rem; font-style: normal; font-weight: 600; font-variant-numeric: tabular-nums; min-width: 3ch; text-align: right; color: var(--text-primary); }
+.lv-card-donut .donut-mid span { max-width: 9ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@container page (max-width: 520px) { .lv-card-donut .donut-wrap { flex-direction: column; } }
+
+html.dark .ins-charts > .lv-card, html.dark .ins-kpis > .ins-kpi, html.dark .ins-lists > .ic-card { box-shadow: none; }
+@media (prefers-reduced-motion: reduce) {
+  .lv-total, .ins-kpis > .ins-kpi { animation: none; }
+  .ins-charts > .lv-card:hover, .ins-kpis > .ins-kpi:hover { transform: none; }
+}
