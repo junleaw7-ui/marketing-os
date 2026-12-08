@@ -28,7 +28,8 @@
     "test:library": "node scripts/library-test.js",
     "test:inbox": "node scripts/inbox-test.js",
     "test:gmail": "node scripts/gmail-test.js",
-    "test:whatsapp": "node scripts/whatsapp-test.js"
+    "test:whatsapp": "node scripts/whatsapp-test.js",
+    "test:meta-post": "node scripts/meta-post-test.js"
   },
   "dependencies": {
     "@higgsfield/client": "^0.2.6",

@@ -23,6 +23,7 @@ const SIDEBAR = {
     items: [
       { newPost: true, icon: 'circle-plus', label: 'New post' },
       { href: '#/posts', icon: 'layout-grid', label: 'This week', on: (r) => r === '/posts' },
+      { href: '#/calendar', icon: 'calendar', label: 'Calendar', on: (r) => r === '/calendar' },
       { href: '#/studio', icon: 'image', label: 'Photos & videos', on: (r) => r === '/studio' },
       { href: '#/history', icon: 'history', label: 'All drafts', on: (r) => r === '/history' },
     ],

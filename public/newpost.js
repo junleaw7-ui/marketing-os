@@ -36,7 +36,10 @@
     ];
   }
 
-  async function openNewPost({ start = '', product = null, what = '' } = {}) {
+  // A day picked on the calendar becomes each new post's Post on date (9 am).
+  let postOnDay = '';
+  async function openNewPost({ start = '', product = null, what = '', postOn = '' } = {}) {
+    postOnDay = /^\d{4}-\d{2}-\d{2}$/.test(postOn) ? postOn : '';
     const client = state.activeClient;
     const kind = await loadBusinessType(client);
     const starts = postStartsFor(kind.type);
@@ -299,7 +302,10 @@
             // eslint-disable-next-line no-await-in-loop
             const out = await planFetch('/plan/tasks', 'POST', { clientName: client, skill: g.skill, topic: v.what.slice(0, 200), platform, campaign: '', brief });
             const tasks = (out.plan && out.plan.tasks) || [];
-            if (!firstTask) firstTask = tasks[tasks.length - 1];
+            const made = tasks[tasks.length - 1];
+            if (!firstTask) firstTask = made;
+            // eslint-disable-next-line no-await-in-loop
+            if (postOnDay && made) await planFetch(`/plan/tasks/${encodeURIComponent(made.id)}`, 'PATCH', { clientName: client, postAt: new Date(`${postOnDay}T09:00`).toISOString() });
           }
           if (!firstTask) throw new Error('Could not start this post.');
           state.pendingWrite = { client, taskId: firstTask.id, files: files.filter((f) => f.id).map((f) => f.id) };

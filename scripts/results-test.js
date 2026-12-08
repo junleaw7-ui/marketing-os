@@ -31,7 +31,7 @@ test('a published pendpost post gets its Meta numbers; mock numbers are never us
   assert.strictEqual(r[0].results.views, 500);
   assert.strictEqual(r[0].posted, true);
   assert.strictEqual(r[1].results, null);
-  assert.strictEqual(r[1].scheduledByPendpost, true);
+  assert.strictEqual(r[1].postedHere, true);
 });
 
 test('a post still scheduled is not posted and has no numbers', () => {

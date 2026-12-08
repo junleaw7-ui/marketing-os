@@ -239,7 +239,7 @@ function createPlans({ root, clientsDir }) {
   }
 
   // Results the owner typed in for a post they posted themselves (Meta
-  // numbers for scheduled posts come from pendpost instead). Any week, so a
+  // numbers for posts Marketing OS published come from Meta instead). Any week, so a
   // post from last week can still get its numbers. null clears them.
   function setResults(business, id, results) {
     if (!TASK_ID_RE.test(id || '')) return { error: 'Unknown task.' };

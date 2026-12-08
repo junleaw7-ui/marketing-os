@@ -240,6 +240,7 @@ function hideSearchResults() {
 const SEARCH_PAGES = [
   ['#/inbox', 'Messages', 'WhatsApp, Gmail, Instagram and Facebook messages, with drafted replies'],
   ['#/posts', 'Plan this week', 'Plan the posts for the week'],
+  ['#/calendar', 'Calendar', 'Every post on its day: planned, scheduled and posted'],
   ['#/studio', 'Photos & videos', 'Product photos, AI photos and videos, Canva'],
   ['#/results', 'Ad results', 'Facebook and Instagram ads'],
   ['#/profile', 'Brand profile', 'How your business sounds, facts, contacts and standard answers'],
@@ -489,7 +490,7 @@ function currentRoute() {
 // and How it works sit under Business › More.
 const NAV_GROUPS = {
   '/': ['/'],
-  '/posts': ['/posts', '/history'],
+  '/posts': ['/posts', '/calendar', '/history'],
   '/inbox': ['/inbox', '/customers'],
   '/insights': ['/insights', '/results', '/sales'],
   '/profile': ['/profile', '/library', '/shop', '/apps', '/settings', '/onboard', '/more', '/create', '/studio', '/how', '/map', '/chart'],
@@ -502,11 +503,11 @@ const NAV_GROUPS = {
 const PAGE_NAMES = {
   '/': 'Home', '/posts': 'Posts', '/insights': 'Insights', '/profile': 'Brand profile', '/more': 'More',
   '/create': 'All tools', '/studio': 'Photos & videos', '/results': 'Ad results', '/how': 'How it works',
-  '/map': 'Map', '/chart': 'Chart', '/history': 'All drafts', '/apps': 'Connected apps', '/settings': 'Settings', '/library': 'Brand profile', '/inbox': 'Messages', '/customers': 'Customers', '/shop': 'Shop', '/sales': 'Shop sales',
+  '/map': 'Map', '/chart': 'Chart', '/history': 'All drafts', '/calendar': 'Calendar', '/apps': 'Connected apps', '/settings': 'Settings', '/library': 'Brand profile', '/inbox': 'Messages', '/customers': 'Customers', '/shop': 'Shop', '/sales': 'Shop sales',
   '/onboard': 'Set up my business', '/welcome': 'Welcome',
 };
 const PAGE_PARENT = {
-  '/history': '/posts', '/create': '/more', '/studio': '/more', '/results': '/insights', '/how': '/more', '/more': '/profile',
+  '/history': '/posts', '/calendar': '/posts', '/create': '/more', '/studio': '/more', '/results': '/insights', '/how': '/more', '/more': '/profile',
   '/map': '/how', '/chart': '/how', '/apps': '/profile', '/settings': '/profile', '/library': '/profile', '/customers': '/inbox', '/shop': '/profile', '/sales': '/insights',
 };
 const NAV_ROUTES = new Set(['/', '/posts', '/inbox', '/insights', '/profile']);
@@ -596,6 +597,8 @@ async function router() {
       await renderMap(view);
     } else if (route === '/chart') {
       await renderChart(view);
+    } else if (route === '/calendar') {
+      await renderCalendar(view);
     } else if (route === '/history') {
       await renderHistory(view);
     } else if (route === '/settings') {
@@ -772,16 +775,16 @@ const DASHBOARD_RANGES = [7, 14, 30, 90];
 
 const DASHBOARD_DEFS = [
   {
-    key: 'pipeline', icon: 'shield', title: 'Publishing Pipeline', subtitle: 'Drafts you chose to use, and what was sent from the Outbox',
+    key: 'pipeline', icon: 'shield', title: 'Publishing Pipeline', subtitle: 'Drafts you chose to use, and what Marketing OS sent or posted',
     compute(h, skillMap, days) {
       const count = (stage) => h.filter((x) => x.stage === stage).length;
       // "Marked ready" counts every draft the owner finished, including ones
-      // later sent; "Sent" counts only sends the owner approved in the Outbox.
+      // later sent; "Sent" counts only sends and posts the owner approved.
       const markedReady = h.filter((x) => x.status === 'ready').length;
       return {
-        stats: [['Used', markedReady], ['Sent from Outbox', count('sent')], ['Still drafts', count('draft')], ['Waiting for your OK', count('waiting')]],
+        stats: [['Used', markedReady], ['Sent or posted', count('sent')], ['Still drafts', count('draft')], ['Waiting for your OK', count('waiting')]],
         body: `<div class="ac-title">Runs, last ${days} days</div><div class="ac-chart">${dcAreaChart(dayBuckets(h, days))}</div>
-          <p class="ac-note">Total drafted: ${h.length}. Posts you copy and post yourself count as ready, not sent: only the Outbox knows what was sent.</p>`,
+          <p class="ac-note">Total drafted: ${h.length}. Posts you copy and post yourself count as ready, not sent: Marketing OS only counts what it sent or posted.</p>`,
       };
     },
   },
@@ -870,7 +873,7 @@ async function renderHome(view) {
 /* ---------- Needs you (needs.js) ---------- */
 
 // The things only the owner can do, most urgent first, each with the one
-// button that does it: approve in the Outbox, check an AI photo right here,
+// button that does it: approve on the post, check an AI photo right here,
 // finish a Canva design, renew a Meta token.
 const NEEDS_ICON = { inbox: 'message', outbox: 'send', failed: 'shield', paused: 'bolt', check: 'image', canva: 'layers', token: 'shield', post: 'send', week: 'layers' };
 
@@ -1312,7 +1315,7 @@ const START_STEPS = [
   { stage: 'foundation', title: 'Know how you sound', text: 'Your brand profile. Written when you set up; change it any time in My business.', skills: ['brand-voice-and-taste'] },
   { stage: 'capture', title: 'Plan before you post', text: 'Plan the week or month around your time and the season. Add Performance Mining once you have numbers.', skills: ['content-strategy-and-bets', 'performance-mining'] },
   { stage: 'generate', title: 'Write the posts', text: 'Start with captions and WhatsApp broadcasts. The other writing skills are there when you need them.', skills: ['caption-writing', 'newsletter-and-broadcast'] },
-  { stage: 'orchestrate', title: 'Check, then send', text: 'Give a finished post a last check. Anything sent through an app waits in your Outbox for your OK.', skills: ['final-publish-approval'] },
+  { stage: 'orchestrate', title: 'Check, then send', text: 'Give a finished post a last check. Nothing is sent or posted until you approve it on the post.', skills: ['final-publish-approval'] },
 ];
 
 function startGuideHtml(history, skills) {
@@ -1877,10 +1880,10 @@ async function renderHistory(view) {
             : `<button type="button" class="secondary-btn hi-ready-btn" data-filename="${escapeHtml(h.filename)}">Use this as is</button>`}
           ${sched.linked && h.status === 'ready' && !['waiting', 'scheduled', 'sent'].includes(h.stage) ? `<button type="button" class="secondary-btn hi-schedule-btn" data-filename="${escapeHtml(h.filename)}">Schedule…</button>` : ''}
           ${STUDIO_SKILLS.has(h.skillName) ? `<button type="button" class="secondary-btn hi-studio-btn" data-filename="${escapeHtml(h.filename)}">Make this in Photos &amp; videos</button>` : ''}
-          ${h.stage === 'waiting' ? '<a class="hi-outbox-link" href="#/approvals">Waiting in the Outbox →</a>' : ''}
-          ${h.stage === 'scheduled' ? '<a class="hi-outbox-link" href="#/approvals">Scheduled: see the Outbox →</a>' : ''}
-          ${h.stage === 'failed' ? '<a class="hi-outbox-link" href="#/approvals">Failed to post: see the Outbox →</a>' : ''}
-          ${h.sends && h.sends.sent ? '<a class="hi-outbox-link" href="#/approvals">Sent from the Outbox →</a>' : ''}
+          ${h.stage === 'waiting' ? '<a class="hi-outbox-link" href="#/posts">Waiting for your OK on its post →</a>' : ''}
+          ${h.stage === 'scheduled' ? '<a class="hi-outbox-link" href="#/calendar">Scheduled: see the calendar →</a>' : ''}
+          ${h.stage === 'failed' ? '<a class="hi-outbox-link" href="#/calendar">Did not go out: see why on the calendar →</a>' : ''}
+          ${h.sends && h.sends.sent ? '<span class="hi-outbox-link">Sent from Marketing OS</span>' : ''}
         </div>
         <div class="hi-revise-form" hidden>
           <div class="revise-step-notes">
@@ -2158,7 +2161,7 @@ async function renderHistory(view) {
   }
 
   renderList();
-  // #/history?open=<file> (from the Outbox or the weekly plan) opens that draft.
+  // #/history?open=<file> (from a post or the weekly plan) opens that draft.
   const openFile = new URLSearchParams(location.hash.split('?')[1] || '').get('open');
   if (openFile) openItem(openFile);
 }
@@ -2527,6 +2530,10 @@ async function renderSettingsPage(view) {
         <p>${escapeHtml(settings.brandVoiceSummary || 'No voice written yet.')}</p>
         <p><a href="#/profile">Change how it sounds in Brand profile</a></p>
       </div>
+      <div class="settings-card" id="settings-sending">
+        <h2>Sending and posting</h2>
+        <p>Loading…</p>
+      </div>
       ${(settings.activeTodos || []).length ? `<div class="settings-card">
         <h2>On the to-do list</h2>
         <ul>${settings.activeTodos.map((t) => `<li>${escapeHtml(t)}</li>`).join('')}</ul>
@@ -2551,6 +2558,37 @@ async function renderSettingsPage(view) {
   `;
   wireLangPicker();
   renderCommandCenters(document.getElementById('settings-usage'), history, Object.fromEntries(skills.map((s) => [s.skillName, s])));
+  renderSendingCard(document.getElementById('settings-sending'));
+}
+
+// What Marketing OS can send or post for this business, and the one switch
+// that stops all of it (scheduled posts wait; nothing is sent).
+async function renderSendingCard(box) {
+  const client = state.activeClient;
+  const q = encodeURIComponent(client || '');
+  const [acts, st] = await Promise.all([fetchJson(`/actions?client=${q}`), fetchJson(`/schedule/status?client=${q}`)]);
+  if (!box.isConnected) return;
+  const blocks = Object.values(st.blockers || {}).filter(Boolean);
+  const perms = blocks.map((b) => (b.match(/"([a-z_]+)" permission/) || [])[1]).filter(Boolean);
+  const meta = !st.allowed ? st.reason
+    : perms.length === blocks.length && perms.length ? `Can't post yet: the Page token needs ${perms.join(' and ')}. Connected apps shows how to make a new one.`
+      : blocks.length ? blocks.join(' ') : `Posts to your Page${st.instagram ? ' and Instagram' : ''} after you approve each post.`;
+  const line = (ok, icon, name, text) => `<li class="send-row${ok ? '' : ' is-off'}">${licon(ok ? 'circle-check' : 'circle-alert', 16)}<span>${icon}<b>${escapeHtml(name)}</b> ${escapeHtml(text)}</span></li>`;
+  const metaOk = st.allowed && !Object.values(st.blockers || {}).some(Boolean);
+  box.innerHTML = `
+    <h2>Sending and posting</h2>
+    <ul class="send-list">
+      ${line(metaOk, `${brandIcon('facebook', 18)}${brandIcon('instagram', 18)}`, 'Facebook and Instagram:', meta)}
+      ${line(st.email && st.email.ready, brandIcon('gmail', 18), 'Email posts and replies:', st.email && st.email.ready ? `Sent from ${st.email.from} after you approve. ${st.email.count} customer${st.email.count === 1 ? '' : 's'} agreed to emails.` : (st.email && st.email.reason) || '')}
+      ${line(false, brandIcon('whatsapp', 18), 'WhatsApp posts:', 'You send them from the WhatsApp Business app with your broadcast lists (Messages → Customers).')}
+    </ul>
+    <label class="send-pause"><input type="checkbox" id="send-pause"${acts.paused ? ' checked' : ''}> <span><b>Pause all sending</b><br><small>Nothing is sent or posted while this is on. Scheduled posts wait and go out when you switch it off (if still within 6 hours of their time).</small></span></label>`;
+  box.querySelector('#send-pause').addEventListener('change', async (e) => {
+    try {
+      const out = await postDashboard('/actions/pause', { paused: e.target.checked });
+      showToast(out.paused ? 'Paused. Nothing will be sent or posted.' : 'Sending is back on.', 'success');
+    } catch (err) { e.target.checked = !e.target.checked; showToast(err.message, 'error'); }
+  });
 }
 
 /* ---------- Onboarding (SME owner adds their business) ---------- */
@@ -2927,7 +2965,7 @@ function postDashboard(url, body) {
 // Messages people sent the business. reply-and-route says what each one is
 // and who handles it, and drafts a reply; nothing is sent from here.
 function messageTabs(active) {
-  const tabs = [['/inbox', 'Inbox'], ['/approvals', 'Outbox'], ['/customers', 'Customers']];
+  const tabs = [['/inbox', 'Inbox'], ['/customers', 'Customers']];
   return `<nav class="sub-tabs" aria-label="Messages">${tabs.map(([route, label]) => `<a href="#${route}" class="sub-tab${route === active ? ' active' : ''}">${escapeHtml(label)}</a>`).join('')}</nav>`;
 }
 
@@ -3132,164 +3170,6 @@ function noteFromDraft(body, label) {
 
 // renderInbox: inbox-view.js (each app in its own look).
 
-async function renderApprovals(view) {
-  view.innerHTML = `<div class="empty-state">Loading approvals...</div>`;
-  const business = clientLabel(state.activeClient);
-  const [data, log] = await Promise.all([
-    fetchJson(`/actions?client=${encodeURIComponent(state.activeClient)}`),
-    fetchJson(`/actions/log?client=${encodeURIComponent(state.activeClient)}`).catch(() => []),
-  ]);
-  const waiting = data.actions.filter((a) => a.status === 'pending');
-  // Approved posts pendpost will publish later, and ones it couldn't post.
-  const scheduled = data.actions.filter((a) => a.status === 'scheduled' || (a.status === 'failed' && a.connector === 'pendpost' && a.updatedAt));
-  const decided = data.actions.filter((a) => !waiting.includes(a) && !scheduled.includes(a));
-  const pp = data.pendpost || {};
-  const when = (iso) => formatTimestamp(Date.parse(iso));
-
-  const card = (a) => `
-    <div class="approval-card" data-id="${escapeHtml(a.id)}">
-      <div class="approval-head">
-        <div>
-          <h3>${escapeHtml(a.summary || a.action)}</h3>
-          <div class="approval-meta">For ${escapeHtml(business)} · ${a.source === 'owner' ? 'Prepared by you' : 'Prepared by the assistant'} · ${escapeHtml(a.connectorName || a.connector)} · prepared ${escapeHtml(when(a.createdAt))}${a.status === 'pending' ? ` · expires ${escapeHtml(when(a.expiresAt))}` : ''}</div>
-        </div>
-        <span class="approval-status s-${escapeHtml(a.status)}">${escapeHtml(ACTION_STATUS[a.status] || a.status)}</span>
-      </div>
-      ${a.draft ? `<a class="approval-draft-link" href="#/history?open=${encodeURIComponent(a.draft)}">Open the draft this came from</a>` : ''}
-      <div class="approval-preview-label">Exactly what will go out</div>
-      <pre class="approval-preview">${escapeHtml(a.preview)}</pre>
-      ${a.warnings && a.warnings.length ? `
-        <div class="approval-warnings">
-          <strong>Brand check</strong>
-          <ul>${a.warnings.map((w) => `<li>${escapeHtml(w)}</li>`).join('')}</ul>
-        </div>` : (a.status === 'pending' ? '<div class="approval-ok">Brand check: nothing flagged.</div>' : '')}
-      ${a.result ? `<div class="approval-result">${escapeHtml(a.result)}</div>` : ''}
-      ${a.decidedAt ? `<div class="approval-meta">${escapeHtml(a.status === 'rejected' ? 'Rejected' : 'Approved')} by ${escapeHtml(a.decidedBy || 'owner')} · ${escapeHtml(when(a.decidedAt))}</div>` : ''}
-      ${a.status === 'pending' ? `
-        <div class="approval-actions">
-          <button type="button" class="approve-btn" data-step="ask">Approve…</button>
-          <button type="button" class="reject-btn">Reject</button>
-        </div>
-        <div class="approval-confirm" hidden>
-          ${a.warnings && a.warnings.length ? `<label class="approval-ack"><input type="checkbox" class="ack-box"> I've read the brand check and still want to send this.</label>` : ''}
-          ${a.signOff ? `<label class="approval-ack signoff-ack"><input type="checkbox" class="signoff-box"> ${escapeHtml(a.signOff)}</label>` : ''}
-          <p>${a.connector === 'pendpost' ? (pp.mode === 'mock' ? 'Mock mode: nothing goes live. You can cancel it until then.' : 'It will be posted for real at its time. You can cancel it until then.') : "This will be sent for real. It can't be undone."}</p>
-          <div class="approval-actions">
-            <button type="button" class="confirm-btn">${a.connector === 'pendpost' ? 'Yes, schedule it' : 'Yes, send it now'}</button>
-            <button type="button" class="cancel-btn">Cancel</button>
-          </div>
-        </div>` : ''}
-      ${(a.status === 'scheduled' || (a.status === 'failed' && a.updatedAt)) && a.connector === 'pendpost' ? `
-        <div class="approval-actions sched-actions">
-          <button type="button" class="secondary-btn resched-toggle">${a.status === 'failed' ? 'Try again at a new time' : 'Change time'}</button>
-          <button type="button" class="reject-btn cancel-post-btn">Cancel post</button>
-        </div>
-        <div class="resched-box" hidden>
-          <label class="brief-label">New time
-            <input type="datetime-local" class="resched-time" value="${escapeHtml(toLocalInput(Date.now() + 24 * 3600 * 1000))}">
-          </label>
-          <button type="button" class="run-btn resched-go">Move it</button>
-        </div>` : ''}
-    </div>`;
-
-  view.innerHTML = `
-    ${messageTabs('/approvals')}
-    <div class="hero hero-wide">
-      <h1>Outbox</h1>
-      ${pp.enabled ? `<p class="pp-mode pp-${escapeHtml(pp.mode)}">pendpost: ${pp.mode === 'mock' ? 'MOCK (simulated, nothing goes live)' : 'LIVE (posts for real)'}${pp.allowed ? '' : ` · ${escapeHtml(pp.reason || '')}`}</p>` : ''}
-    </div>
-    <div class="approval-pause ${data.paused ? 'is-paused' : ''}">
-      <div>
-        <strong>${data.paused ? 'Sending is paused' : 'Sending is on'}</strong>
-        <span>${data.paused ? 'Nothing can be approved or sent for any business until you resume.' : 'Pause stops every approval and send at once, for all businesses.'}</span>
-      </div>
-      <button type="button" id="pause-toggle">${data.paused ? 'Resume sending' : 'Pause all sending'}</button>
-    </div>
-    <h2 class="approvals-h2">Waiting for your OK <span class="approvals-n">(${waiting.length})</span></h2>
-    <div class="approvals-list">${waiting.map(card).join('') || '<div class="empty-state">Nothing is waiting for your OK.</div>'}</div>
-    ${scheduled.length ? `<h2 class="approvals-h2">Scheduled <span class="approvals-n">(${scheduled.length})</span></h2><div class="approvals-list">${scheduled.map(card).join('')}</div>` : ''}
-    ${decided.length ? `<details class="approvals-past"><summary>Decided <span class="approvals-n">(${decided.length})</span></summary><div class="approvals-list">${decided.map(card).join('')}</div></details>` : ''}
-    <details class="approvals-past">
-      <summary>Activity log <span class="approvals-n">(${log.length})</span></summary>
-      <div class="table-scroll" tabindex="0" role="region" aria-label="Activity log">
-        <table class="activity-table">
-          <thead><tr><th>Time</th><th>Event</th><th>Made with</th><th>App</th><th>What</th><th>By</th><th>Result</th></tr></thead>
-          <tbody>${log.map((e) => `<tr><td>${escapeHtml(formatTimestamp(Date.parse(e.time)))}</td><td>${escapeHtml(e.event)}</td><td>${escapeHtml(e.skill ? toLabel(e.skill) : '')}</td><td>${escapeHtml(e.connector || '')}</td><td>${escapeHtml(e.summary || '')}</td><td>${escapeHtml(e.by || '')}</td><td>${escapeHtml(e.result || '')}</td></tr>`).join('') || '<tr><td colspan="7">No activity yet.</td></tr>'}</tbody>
-        </table>
-      </div>
-    </details>
-  `;
-
-  document.getElementById('pause-toggle').addEventListener('click', async () => {
-    try {
-      await postDashboard('/actions/pause', { paused: !data.paused });
-      showToast(data.paused ? 'Sending resumed.' : 'All sending paused.', 'success');
-      renderApprovals(view);
-    } catch (err) { showToast(err.message, 'error'); }
-  });
-
-  view.querySelectorAll('.approval-card').forEach((el) => {
-    const id = el.dataset.id;
-    const confirmBox = el.querySelector('.approval-confirm');
-    const decide = async (decision) => {
-      const ack = el.querySelector('.ack-box');
-      const signOff = el.querySelector('.signoff-box');
-      try {
-        const out = await postDashboard(`/actions/${encodeURIComponent(id)}/decide`, {
-          decision, confirm: true, acknowledgeWarnings: Boolean(ack && ack.checked), signedOff: Boolean(signOff && signOff.checked),
-        });
-        const a = out.action;
-        showToast(a.status === 'done' ? 'Sent.' : a.status === 'scheduled' ? 'Scheduled. pendpost posts it at its time.' : a.status === 'rejected' ? 'Rejected. Nothing was sent.' : `Not sent: ${a.result || a.status}`, a.status === 'failed' ? 'error' : 'success');
-      } catch (err) { showToast(err.message, 'error'); }
-      refreshApprovalsCount();
-      renderApprovals(view);
-    };
-    const approveBtn = el.querySelector('.approve-btn');
-    if (approveBtn) approveBtn.addEventListener('click', () => { confirmBox.hidden = false; approveBtn.disabled = true; });
-    const cancel = el.querySelector('.cancel-btn');
-    if (cancel) cancel.addEventListener('click', () => { confirmBox.hidden = true; approveBtn.disabled = false; });
-    const confirmBtn = el.querySelector('.confirm-btn');
-    if (confirmBtn) confirmBtn.addEventListener('click', () => {
-      const ack = el.querySelector('.ack-box');
-      if (ack && !ack.checked) { fieldError(ack, 'Tick the box to confirm you read the brand check.'); return; }
-      const signOff = el.querySelector('.signoff-box');
-      if (signOff && !signOff.checked) { fieldError(signOff, 'Tick the sign-off box first.'); return; }
-      confirmBtn.disabled = true;
-      decide('approve');
-    });
-    const reject = el.querySelector('.reject-btn:not(.cancel-post-btn)');
-    if (reject) reject.addEventListener('click', () => decide('reject'));
-    // Scheduled pendpost posts: cancel, or move to a new time.
-    const cancelPost = el.querySelector('.cancel-post-btn');
-    if (cancelPost) {
-      cancelPost.addEventListener('click', async () => {
-        if (cancelPost.dataset.armed !== '1') { cancelPost.dataset.armed = '1'; cancelPost.textContent = 'Click again to cancel it'; return; }
-        cancelPost.disabled = true;
-        try {
-          await postDashboard(`/actions/${encodeURIComponent(id)}/cancel`, { confirm: true });
-          showToast('Cancelled. Nothing will be posted.', 'success');
-        } catch (err) { showToast(err.message, 'error'); }
-        renderApprovals(view);
-      });
-    }
-    const reschedToggle = el.querySelector('.resched-toggle');
-    if (reschedToggle) {
-      reschedToggle.addEventListener('click', () => { el.querySelector('.resched-box').hidden = false; });
-      el.querySelector('.resched-go').addEventListener('click', async (e) => {
-        const value = el.querySelector('.resched-time').value;
-        if (!value) { showToast('Pick a new time.', 'error'); return; }
-        e.target.disabled = true;
-        try {
-          await postDashboard(`/actions/${encodeURIComponent(id)}/reschedule`, { confirm: true, scheduledAt: new Date(value).toISOString() });
-          showToast('Moved to the new time.', 'success');
-        } catch (err) { showToast(err.message, 'error'); e.target.disabled = false; return; }
-        renderApprovals(view);
-      });
-    }
-  });
-  refreshApprovalsCount();
-}
-
 async function renderApps(view) {
   view.innerHTML = `<div class="empty-state">Loading apps...</div>`;
   const [apps, sched] = await Promise.all([loadConnectors(), loadScheduleStatus()]);
@@ -3318,8 +3198,8 @@ async function renderApps(view) {
                 <input type="checkbox" class="app-link" id="app-link-${escapeHtml(a.id)}" data-app="${escapeHtml(a.id)}" ${a.linked ? 'checked' : ''}>
                 <span>Use for ${escapeHtml(business)}</span>
               </label>` : ''}
-            ${a.id === 'pendpost' && sched.enabled ? `<p class="pp-mode pp-${escapeHtml(sched.mode)}">${sched.mode === 'mock' ? 'MOCK: simulated, nothing goes live. Any business can try it.' : `LIVE: posts for real. Only ${escapeHtml(sched.liveBusiness || 'Pixel & Co.')} can schedule.`}${sched.allowed ? '' : ` ${escapeHtml(sched.reason || '')}`}</p>` : ''}
-            ${a.id === 'pendpost' ? '<p class="app-summary">Switch it on, then use Schedule… on a post that is ready.</p>' : ''}
+            ${a.id === 'meta-post' ? `<p class="pp-mode pp-${sched.allowed && !Object.values(sched.blockers || {}).some(Boolean) ? 'live' : 'off'}">${escapeHtml(sched.allowed ? (Object.values(sched.blockers || {}).filter(Boolean).join(' ') || 'Ready: posts for real after you approve each post.') : (sched.reason || ''))}</p>` : ''}
+            ${a.id === 'meta-post' ? '<p class="app-summary">Use Schedule… on a post that is ready, or see every post on the <a href="#/calendar">calendar</a>.</p>' : ''}
             ${(a.tokens || []).map((t) => `<p class="app-token app-token-${escapeHtml(t.level)}">${escapeHtml(t.text)}</p>`).join('')}
             ${a.missing.length ? `<p class="app-missing">Still needed: ${escapeHtml(a.missing.join(', '))}</p>` : ''}
             ${a.status !== 'ready' && a.setup.length ? `
@@ -5057,7 +4937,7 @@ function bindPastReports(view) {
 
 // Post campaigns: views, likes and comments added up per campaign (the name
 // given to posts on the Posts page; not Meta ad campaigns). Numbers come from
-// Meta for posts pendpost published, or from the owner on each post card.
+// Meta for posts Marketing OS published, or from the owner on each post card.
 async function loadPostCampaigns(el, fresh) {
   let data = fresh;
   if (!data) {
@@ -5104,7 +4984,7 @@ async function loadPostCampaigns(el, fresh) {
   el.innerHTML = `
     ${insHeadHtml({ headline: data.headline, range: data.range || { label: 'all time', days: 0 }, compare: null })}
     ${insChipsHtml(f)}
-    ${data.posts.length ? `<div class="kpis ins-kpis">${kpis}</div>` : `<p class="ic-note">${data.range ? 'No posts went out in this range. Pick a longer range, or tick a post as posted on the Posts page.' : 'No posts are out yet. Once you tick a post as posted, or pendpost publishes it, it shows here.'}</p>`}
+    ${data.posts.length ? `<div class="kpis ins-kpis">${kpis}</div>` : `<p class="ic-note">${data.range ? 'No posts went out in this range. Pick a longer range, or tick a post as posted on the Posts page.' : 'No posts are out yet. Once you tick a post as posted, or Marketing OS posts it, it shows here.'}</p>`}
     ${list ? `<div class="ins-lists ins-lists-one">${list}</div>` : ''}
     ${insNextHtml(data.next)}
     ${data.note ? `<p class="ic-note">${escapeHtml(data.note)}</p>` : ''}
@@ -5762,13 +5642,16 @@ function postPictureStep(t) {
   return postStepHtml('Picture', 'now', `<p>No picture yet.</p>${failed}${choices}`);
 }
 
-// How a post leaves the business, in one line: pendpost posts it after the
-// owner approves (Facebook and Instagram, when switched on), or the owner
-// posts or sends it in the app itself.
+// How a post leaves the business, in one line: Marketing OS posts or sends
+// it after the owner approves (Facebook and Instagram with the business's
+// own Page, email with its Gmail), or the owner posts it in the app itself.
 function goesOut(t, sched) {
   const pf = t.platform || '';
   if (/facebook|instagram/i.test(pf) && sched && sched.linked) {
-    return { system: true, how: 'pendpost posts it at the time you pick, only after you approve it.', doIt: 'post it' };
+    return { system: true, kind: 'meta', how: 'Marketing OS posts it on your Page at the time you pick, only after you approve it.', doIt: 'post it' };
+  }
+  if (/email|newsletter/i.test(pf) && sched && sched.email && sched.email.ready) {
+    return { system: true, kind: 'email', how: `Marketing OS emails it from ${sched.email.from} to the customers who agreed to updates, only after you approve it.`, doIt: 'send it' };
   }
   if (/whatsapp/i.test(pf)) {
     return { system: false, how: 'You send it yourself: copy it into your broadcast lists in the WhatsApp Business app (up to 256 contacts a list; only people who saved your number get it).', doIt: 'paste it into your WhatsApp broadcast lists and send it' };
@@ -5777,25 +5660,33 @@ function goesOut(t, sched) {
   return { system: false, how: `You post it yourself${pf ? ` on ${pf}` : ''}: copy the words and add the picture there.`, doIt: 'post it yourself' };
 }
 
-// When: the owner picks the date and time. With pendpost (Facebook,
-// Instagram) Schedule… starts at that time; otherwise it is a reminder in
-// Needs you on the day.
+// When: the owner picks the date and time. Facebook and Instagram go out
+// by Schedule… (or Post now), email by Send…; anything else is a reminder
+// in Needs you on the day.
 function postWhenStep(t, sched) {
   const stage = t.post.words.needed ? t.post.words.stage : (t.post.picture.media && t.post.picture.media.usable ? 'ready' : 'todo');
   const advice = t.post.when.draft ? draftLink(t.post.when.draft, 'See time advice') : '';
   const picker = `<label class="post-when"><span>Post on</span><input type="datetime-local" class="post-when-input" value="${t.post.when.postAt ? escapeHtml(toLocalInput(Date.parse(t.post.when.postAt))) : ''}" aria-label="Post on: ${escapeHtml(t.topic)}"></label>`;
+  const out = t.post.when.out;
+  const fmt = (iso) => new Date(iso).toLocaleString('en-MY', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+  const links = out && out.links && out.links.length ? `<p>${out.links.map((u) => `<a class="post-link" href="${escapeHtml(u)}" target="_blank" rel="noopener">${/instagram/.test(u) ? 'Open on Instagram' : 'Open on Facebook'}</a>`).join(' ')}</p>` : '';
+  const go = goesOut(t, sched);
   if (t.done) return postStepHtml('When', 'done', '<p>You ticked it as posted.</p>');
-  if (stage === 'sent') return postStepHtml('When', 'done', '<p>Posted.</p>');
+  if (stage === 'sent') return postStepHtml('When', 'done', `<p>${out && out.connector === 'gmail' ? escapeHtml(out.result || 'Sent.') : 'Posted.'}</p>${links}`);
   if (stage === 'scheduled') {
-    const at = t.post.when.scheduledAt ? new Date(t.post.when.scheduledAt).toLocaleString('en-MY', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '';
-    return postStepHtml('When', 'done', `<p>Scheduled${at ? ` for ${escapeHtml(at)}` : ''}.</p><a class="post-link" href="#/approvals">Change in the Outbox</a>`);
+    const at = t.post.when.scheduledAt ? fmt(t.post.when.scheduledAt) : '';
+    return postStepHtml('When', 'done', `<p>Scheduled${at ? ` for ${escapeHtml(at)}` : ''}.</p><div class="studio-row">${out ? `<button type="button" class="link-btn" data-act="out-move" data-id="${escapeHtml(out.id)}">Change the time</button><button type="button" class="link-btn" data-act="out-cancel" data-id="${escapeHtml(out.id)}">Cancel it</button>` : ''}<a class="post-link" href="#/calendar">See the calendar</a></div>`);
   }
-  if (stage === 'waiting') return postStepHtml('When', 'now', '<p>Waiting for your OK.</p><a class="post-link" href="#/approvals">Open the Outbox</a>');
-  if (stage === 'failed') return postStepHtml('When', 'now', '<p>It failed to post.</p><a class="post-link" href="#/approvals">See why in the Outbox</a>');
+  if (stage === 'waiting') return postStepHtml('When', 'now', `<p>Waiting for your OK.</p>${go.kind === 'email' ? postBtn('email-send', 'Send…', true) : go.system ? postBtn('schedule', 'Schedule…', true) : ''}`);
+  if (stage === 'failed') {
+    return postStepHtml('When', 'now', `<p>It did not go out.</p>${out && out.result ? `<p class="post-hint">${escapeHtml(out.result)}</p>` : ''}${links}${out && out.connector === 'meta-post' ? `<button type="button" class="secondary-btn post-btn" data-act="out-move" data-id="${escapeHtml(out.id)}">Try again at a new time</button>` : go.kind === 'email' ? postBtn('email-send', 'Send again…', true) : ''}`);
+  }
   if (stage === 'ready' && t.post.words.needed) {
-    return sched.linked
-      ? postStepHtml('When', 'now', `${picker}<p>Pick the time, then check what goes out.</p>${postBtn('schedule', 'Schedule…', true)}${advice}`)
-      : postStepHtml('When', 'now', `${picker}<p>On the day, Needs you reminds you. Copy it, ${escapeHtml(goesOut(t, sched).doIt)}, then tick Posted.</p>${/facebook|instagram/i.test(t.platform || '') && sched.enabled ? '<p class="post-hint">Want Facebook or Instagram posts scheduled for you? Switch on pendpost in <a href="#/apps">Connected apps</a>.</p>' : ''}${advice}`);
+    if (go.kind === 'meta') return postStepHtml('When', 'now', `${picker}<p>Pick the time or post now, then check what goes out.</p>${postBtn('schedule', 'Schedule…', true)}${advice}`);
+    if (go.kind === 'email') return postStepHtml('When', 'now', `${picker}<p>Sends to ${sched.email.count} customer${sched.email.count === 1 ? '' : 's'} who agreed to updates.</p>${postBtn('email-send', 'Send…', true)}${advice}`);
+    const why = /facebook|instagram/i.test(t.platform || '') && sched.reason ? `<p class="post-hint">${escapeHtml(sched.reason)}</p>`
+      : /email|newsletter/i.test(t.platform || '') && sched.email && sched.email.reason ? `<p class="post-hint">${escapeHtml(sched.email.reason)}</p>` : '';
+    return postStepHtml('When', 'now', `${picker}<p>On the day, Needs you reminds you. Copy it, ${escapeHtml(go.doIt)}, then tick Posted.</p>${why}${advice}`);
   }
   if (stage === 'ready') return postStepHtml('When', 'now', `${picker}<p>Download the picture, post it yourself, then tick Posted.</p>`);
   return postStepHtml('When', 'wait', `${picker}<p>Pick a day now if you like. You can post once the ${t.post.words.needed ? 'words are' : 'picture is'} ready.</p>${advice}`);
@@ -5812,7 +5703,7 @@ function postCheckStep(t) {
 }
 
 // Results: once a post is out, how many people saw it. From Meta for posts
-// pendpost published, or typed in by the owner. Adds up by campaign on the
+// Marketing OS published, or typed in by the owner. Adds up by campaign on the
 // Insights page.
 const fmtCount = (n) => Number(n).toLocaleString('en-MY');
 // The numbers an owner types for a post. A WhatsApp broadcast or email has
@@ -5858,14 +5749,14 @@ function postResultsStep(t) {
   if (r) {
     return postStepHtml('Results', 'done', `<p><b>${escapeHtml(resultsLine(r))}</b></p><p class="post-hint">You typed these${when ? ` on ${escapeHtml(when)}` : ''}.${own.link ? ` <a href="${escapeHtml(own.link)}" target="_blank" rel="noopener">Open the post</a>` : ''}</p><button type="button" class="link-btn" data-act="results">Change the numbers</button>${form}`);
   }
-  const intro = res.scheduledByPendpost
+  const intro = res.postedHere
     ? '<p>Meta’s numbers show here once they are read. Get them on the <a href="#/insights">Insights</a> page, a day or two after it went out.</p>'
     : '<p>After a few days, type the views, likes and comments from the app you posted on, so this post’s campaign can be compared.</p>';
-  return postStepHtml('Results', 'now', `${intro}<button type="button" class="${res.scheduledByPendpost ? 'link-btn' : 'secondary-btn post-btn'}" data-act="results">${res.scheduledByPendpost ? 'Type them myself' : 'Add the numbers'}</button>${form}`);
+  return postStepHtml('Results', 'now', `${intro}<button type="button" class="${res.postedHere ? 'link-btn' : 'secondary-btn post-btn'}" data-act="results">${res.postedHere ? 'Type them myself' : 'Add the numbers'}</button>${form}`);
 }
 
 // One status ladder for every post. The Approve rung is the only place
-// anything can leave the business (Schedule… or the Outbox).
+// anything can leave the business (Schedule… or Send… on the post).
 const LADDER = [['words', 'Words'], ['picture', 'Picture'], ['when', 'When'], ['approve', 'Approve'], ['scheduled', 'Scheduled'], ['out', 'Out'], ['results', 'Results']];
 function postRung(t) {
   const p = t.post;
@@ -5885,7 +5776,7 @@ function postLadderHtml(t, sched) {
   const ladder = self ? LADDER.filter(([k]) => k !== 'scheduled').map(([k, l]) => (k === 'approve' ? [k, 'Ready to send'] : [k, l])) : LADDER;
   const now = postRung(t);
   const at = ladder.findIndex(([k]) => k === now);
-  return `<ol class="post-ladder" aria-label="Where this post is">${ladder.map(([k, label], i) => `<li class="${i < at ? 'is-done' : i === at ? 'is-now' : ''}${k === 'approve' ? ' is-gate' : ''}"${i === at ? ' aria-current="step"' : ''}>${escapeHtml(t.stage === 'failed' && k === 'approve' ? 'Failed: see Outbox' : t.stage === 'waiting' && k === 'approve' ? 'Waiting for your OK' : label)}</li>`).join('')}</ol>`;
+  return `<ol class="post-ladder" aria-label="Where this post is">${ladder.map(([k, label], i) => `<li class="${i < at ? 'is-done' : i === at ? 'is-now' : ''}${k === 'approve' ? ' is-gate' : ''}"${i === at ? ' aria-current="step"' : ''}>${escapeHtml(t.stage === 'failed' && k === 'approve' ? 'Did not go out' : t.stage === 'waiting' && k === 'approve' ? 'Waiting for your OK' : label)}</li>`).join('')}</ol>`;
 }
 
 function postCardHtml(t, sched) {
@@ -6202,6 +6093,14 @@ function wirePostCards(el, plan, client, rerender, sched = {}) {
         const m = t.post.picture.media;
         openScheduleForm(wordsDraft, data.content, { mediaId: m && m.usable ? m.id : '', platform: t.platform, postAt: t.post.when.postAt });
       },
+      // Email posts: sent from the business's Gmail after the owner's OK.
+      'email-send': async () => {
+        const data = await fetchJson(`/history/${encodeURIComponent(wordsDraft)}`);
+        openEmailSendForm(wordsDraft, data.content, { topic: t.topic, email: sched.email || {}, done: rerender });
+      },
+      // A scheduled post: a new time (also how a failed one is tried again), or cancel.
+      'out-move': () => openMoveScheduled(t.post.when.out, rerender),
+      'out-cancel': () => cancelScheduled(t.post.when.out, rerender),
       campaign: () => {
         const box = card.querySelector('.post-campaign-edit');
         box.hidden = !box.hidden;
@@ -6245,8 +6144,8 @@ function wirePostCards(el, plan, client, rerender, sched = {}) {
       whenInput.addEventListener('change', async () => {
         try {
           await patch(t.id, { postAt: whenInput.value ? new Date(whenInput.value).toISOString() : '' });
-          // Facebook and Instagram with pendpost linked go out by Schedule…;
-          // everything else gets a reminder in Needs you.
+          // Facebook, Instagram and email that Marketing OS sends go out by
+          // Schedule… or Send…; everything else gets a reminder in Needs you.
           const msg = goesOut(t, sched).system ? 'Date saved. Schedule it once the words and picture are ready.' : 'Date saved. Needs you reminds you on the day.';
           showToast(whenInput.value ? msg : 'Date taken off.', 'success');
         } catch (err) { showToast(err.message, 'error'); }
@@ -6517,7 +6416,7 @@ function onDraftWritten() {
   if (['/', '/posts', '/history'].includes(currentRoute())) router();
 }
 
-/* ---------- Schedule a Ready draft with pendpost (owner only) ---------- */
+/* ---------- Post a Ready draft to Facebook and Instagram (owner only) ---------- */
 
 // Value for a datetime-local input, in this computer's time zone.
 function toLocalInput(ms) {
@@ -6526,9 +6425,8 @@ function toLocalInput(ms) {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-// Whether the Schedule button shows for this business: pendpost switched on
-// for it (Connected apps), and whether it may schedule now (LIVE is Pixel &
-// Co. only). Cached per business.
+// Whether this business can post to Facebook and Instagram (its own Page
+// connected) and send email posts (Gmail on). Cached per business.
 async function loadScheduleStatus() {
   const client = state.activeClient;
   if (state.scheduleStatus && state.scheduleStatus.client === client) return state.scheduleStatus.data;
@@ -6708,9 +6606,7 @@ async function openScheduleForm(draftFile, body, opts = {}) {
   const platformLine = opts.platform || ((String(body || '').match(/^\s*\**\s*Platform\s*\**\s*:\s*(.+)$/im) || [])[1] || '');
   let pf = { facebook: /facebook|\bfb\b/i.test(platformLine), instagram: /instagram|\big\b/i.test(platformLine) };
   if (!pf.facebook && !pf.instagram) pf = { facebook: true, instagram: false };
-  const modeLine = st.enabled
-    ? `<p class="pp-mode pp-${escapeHtml(st.mode)}">pendpost: ${st.mode === 'mock' ? 'MOCK, simulated: nothing goes live' : 'LIVE: this posts for real'}</p>`
-    : '';
+  const modeLine = st.allowed ? '<p class="pp-mode pp-live">Posts for real on your Page, only after you approve it below.</p>' : '';
   const form = `
       <div id="sched-edit">
         <label class="brief-label" for="sched-text">Text to post <span class="sched-count" id="sched-count"></span></label>
@@ -6723,9 +6619,13 @@ async function openScheduleForm(draftFile, body, opts = {}) {
               <label><input type="checkbox" class="sched-pf" value="instagram"${pf.instagram ? ' checked' : ''}> Instagram</label>
             </div>
           </div>
-          <label class="brief-label" for="sched-when">When (${escapeHtml(tz)})
-            <input type="datetime-local" id="sched-when" value="${escapeHtml(toLocalInput(startAt))}">
-          </label>
+          <div class="brief-label">When
+            <div class="sched-checks">
+              <label><input type="radio" name="sched-mode" value="later" checked> At a time</label>
+              <label><input type="radio" name="sched-mode" value="now"> Post now</label>
+            </div>
+            <input type="datetime-local" id="sched-when" value="${escapeHtml(toLocalInput(startAt))}" aria-label="Date and time (${escapeHtml(tz)})">
+          </div>
         </div>
         <label class="brief-label" for="sched-media">Photo or video
           <input type="file" id="sched-media" accept=".jpg,.jpeg,.png,.mp4,.mov">
@@ -6733,12 +6633,12 @@ async function openScheduleForm(draftFile, body, opts = {}) {
         ${library.length ? `<label class="brief-label" for="sched-library">Or one from <a href="#/studio">Photos &amp; videos</a>
           <select id="sched-library"><option value="">None</option>${library.map((i) => `<option value="${escapeHtml(i.id)}"${i.id === opts.mediaId ? ' selected' : ''}>${escapeHtml(`${i.source === 'upload' ? 'Your photo' : i.kind === 'video' ? 'AI video (checked)' : 'AI photo (checked)'}: ${i.title}`)}</option>`).join('')}</select>
         </label>` : ''}
-        <p class="sched-note">Facebook and Instagram posts need one. Photos up to 4 MB (.jpg, .png), videos up to 50 MB (.mp4, .mov, posted as a Reel). Instagram photos also need a public media host, set once in pendpost's Settings.</p>
+        <p class="sched-note">Facebook and Instagram posts need one. Photos up to 8 MB (.jpg, .png), videos up to 100 MB (.mp4, .mov; a Reel on Instagram). Marketing OS must be running at the post time.</p>
         <label class="brief-label" for="sched-alttext">Describe the photo (optional, for people using screen readers)
           <input type="text" id="sched-alttext" autocomplete="off">
         </label>
         <button type="button" class="run-btn" id="sched-check-btn">Check</button>
-        <div class="loading-state" id="sched-loading" hidden>Checking with pendpost<span class="dots"><span>.</span><span>.</span><span>.</span></span></div>
+        <div class="loading-state" id="sched-loading" hidden>Checking with Meta<span class="dots"><span>.</span><span>.</span><span>.</span></span></div>
       </div>
       <div id="sched-check" hidden></div>`;
   wrap.innerHTML = `
@@ -6749,11 +6649,11 @@ async function openScheduleForm(draftFile, body, opts = {}) {
         <button type="button" class="ref-modal-close" id="sched-close" aria-label="Close">&times;</button>
       </div>
       ${modeLine}
-      ${st.allowed ? form : `<p class="sched-blocked">${escapeHtml(st.reason || 'pendpost is not available for this business.')}</p>`}
+      ${st.allowed ? form : `<p class="sched-blocked">${escapeHtml(st.reason || 'Facebook and Instagram posting is not set up for this business.')}</p>`}
     </div>`;
   layerHost().appendChild(wrap);
 
-  // Leaving after Check: the prepared post is removed from pendpost again.
+  // Leaving after Check: the prepared post is dropped again.
   const discard = async () => {
     if (!actionId) return;
     const id = actionId;
@@ -6776,6 +6676,9 @@ async function openScheduleForm(draftFile, body, opts = {}) {
   };
   textEl.addEventListener('input', count);
   count();
+  wrap.querySelectorAll('input[name="sched-mode"]').forEach((r) => r.addEventListener('change', () => {
+    wrap.querySelector('#sched-when').hidden = r.value === 'now' && r.checked;
+  }));
   const altBox = wrap.querySelector('#sched-use-alt');
   if (altBox) {
     const original = textEl.value;
@@ -6792,11 +6695,12 @@ async function openScheduleForm(draftFile, body, opts = {}) {
   checkBtn.addEventListener('click', async () => {
     const platforms = [...wrap.querySelectorAll('.sched-pf:checked')].map((c) => c.value);
     const whenVal = wrap.querySelector('#sched-when').value;
+    const postNow = (wrap.querySelector('input[name="sched-mode"]:checked') || {}).value === 'now';
     const file = wrap.querySelector('#sched-media').files[0];
     const libSel = wrap.querySelector('#sched-library');
     const fromLibrary = !file && libSel && library.find((i) => i.id === libSel.value);
     if (!platforms.length) { showToast('Pick Facebook, Instagram, or both.', 'error'); return; }
-    if (!whenVal) { showToast('Pick a date and time.', 'error'); return; }
+    if (!postNow && !whenVal) { showToast('Pick a date and time.', 'error'); return; }
     if (!file && !fromLibrary) { showToast('Add a photo or video.', 'error'); return; }
     const loading = wrap.querySelector('#sched-loading');
     checkBtn.disabled = true;
@@ -6808,7 +6712,8 @@ async function openScheduleForm(draftFile, body, opts = {}) {
         draft: draftFile || '',
         text: textEl.value,
         platforms,
-        scheduledAt: new Date(whenVal).toISOString(),
+        scheduledAt: postNow ? '' : new Date(whenVal).toISOString(),
+        postNow,
         media,
         altText: wrap.querySelector('#sched-alttext').value,
       });
@@ -6829,7 +6734,7 @@ async function openScheduleForm(draftFile, body, opts = {}) {
     editEl.hidden = true;
     checkEl.hidden = false;
     const results = [
-      ...(blockers.length ? blockers.map((b) => `<li class="bad">✕ ${escapeHtml(b)}</li>`) : ['<li class="good">✓ pendpost: ready to post once you confirm</li>']),
+      ...(blockers.length ? blockers.map((b) => `<li class="bad">✕ ${escapeHtml(b)}</li>`) : ['<li class="good">✓ Meta: ready to post once you approve</li>']),
       ...(warnings.length ? warnings.map((w) => `<li class="warn">! ${escapeHtml(w)}</li>`) : ['<li class="good">✓ Brand check: nothing flagged</li>']),
     ].join('');
     checkEl.innerHTML = `
@@ -6837,11 +6742,11 @@ async function openScheduleForm(draftFile, body, opts = {}) {
       <ul class="sched-results">${results}</ul>
       <div class="approval-preview-label">Exactly what will go out</div>
       <pre class="approval-preview">${escapeHtml(a.preview || '')}</pre>
-      ${blockers.length ? `<p class="sched-note">Fix these first: go back and change the platforms or the photo, or finish the setup in pendpost.${blockers.some((b) => /instagram/i.test(b) && /public (image|media)/i.test(b)) ? ' <b>Instagram:</b> Instagram fetches the photo from a public web address, so pendpost needs a public media host, set once in pendpost\'s own Settings. Until then, untick Instagram and schedule to Facebook, or post to Instagram yourself.' : ''}</p>` : ''}
+      ${blockers.length ? '<p class="sched-note">Fix these first, or go back and untick the app that can\'t be posted to yet. How to make a Page token with the right permissions: <a href="#/apps">Connected apps</a> → Facebook and Instagram posting.</p>' : ''}
       ${!blockers.length && warnings.length ? "<label class=\"approval-ack\"><input type=\"checkbox\" id=\"sched-ack\"> I've read the brand check and still want to schedule this.</label>" : ''}
       ${!blockers.length && a.signOff ? `<label class="approval-ack signoff-ack"><input type="checkbox" id="sched-signoff"> ${escapeHtml(a.signOff)}</label>` : ''}
       <div class="approval-actions">
-        ${blockers.length ? '' : '<button type="button" class="confirm-btn" id="sched-go">Approve and schedule</button>'}
+        ${blockers.length ? '' : `<button type="button" class="confirm-btn" id="sched-go">${a.summary && / now$/.test(a.summary) ? 'Approve and post now' : 'Approve and schedule'}</button>`}
         <button type="button" class="secondary-btn" id="sched-back">Back to edit</button>
       </div>`;
     checkEl.querySelector('#sched-back').addEventListener('click', async () => {
@@ -6862,8 +6767,15 @@ async function openScheduleForm(draftFile, body, opts = {}) {
           decision: 'approve', confirm: true, acknowledgeWarnings: Boolean(ack && ack.checked), signedOff: Boolean(signOff && signOff.checked),
         });
         actionId = '';
-        if (res.action.status !== 'scheduled') throw new Error(res.action.result || 'pendpost did not schedule it.');
-        showToast('Scheduled. pendpost posts it at its time; follow it in the Outbox.', 'success');
+        const st2 = res.action.status;
+        if (!['scheduled', 'published'].includes(st2)) {
+          wrap.remove();
+          release();
+          state.history = null;
+          router();
+          throw new Error(res.action.result || 'It was not posted.');
+        }
+        showToast(st2 === 'published' ? (res.action.result || 'Posted.') : 'Scheduled. It goes out at its time; see it on the calendar.', 'success');
         wrap.remove();
         release();
         state.history = null;

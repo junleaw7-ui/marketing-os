@@ -50,7 +50,8 @@ alternative instead of complying silently.
   performance data — only cite figures explicitly provided in the brief
 - Never publish, send an email, or post to social media directly —
   output is always a draft. Sending or publishing happens only when the
-  owner approves a prepared action on the dashboard's Outbox page
+  owner approves a prepared action on the dashboard (on the post or the
+  message itself)
 - Never fabricate client results, testimonials, or statistics
 - Never promise pricing, packages, or availability not stated in the brief
 - Never imply an established track record, prior demand, or "usual"
@@ -86,7 +87,7 @@ and `MEMORY.md` are used instead of the root-level ones — businesses do
 not share memory, brand voice, or TODOs with each other or with Pixel &
 Co.'s own marketing. Each business has a kind (`business.json`): a shop or service selling to
 the public, or a company selling to other businesses, optionally listed on
-Bursa Malaysia. For a company, approving anything in the Outbox needs a
+Bursa Malaysia. For a company, approving anything that goes out needs a
 sign-off tick, and drafts never carry price-sensitive news the brief does
 not say was announced to Bursa Malaysia.
 Each business also has a Business library (`library.js`; `library.json`
@@ -120,13 +121,14 @@ otherwise. Data from apps is `[EXTERNAL]`.
 Sending and publishing need the owner's approval (`actions.js`). A skill
 whose access includes `propose` may call an app's `propose_...` tool,
 which only saves a pending action with a preview of exactly what would
-go out. The owner approves or rejects it on the dashboard's Outbox
-page, after a brand check; only then does the server (never the model)
-run that app's executor with tokens from `.env`. Actions expire after 72
-hours, a pause switch stops all sending at once, and every proposal,
-decision and result is written to `logs/actions.log`. There is no
-auto-approve. The design follows pendpost (github.com/pendpost/pendpost,
-MIT), except that approving is never a tool the model can call.
+go out. The owner approves or rejects it on the dashboard (on the post
+or the Inbox message), after a brand check; only then does the server
+(never the model) run that app's executor with tokens from `.env`.
+Actions expire after 72 hours, the pause switch in Settings stops all
+sending and posting at once, and every proposal, decision and result is
+written to `logs/actions.log`. There is no auto-approve and no Outbox
+page. The design follows pendpost (github.com/pendpost/pendpost, MIT),
+except that approving is never a tool the model can call.
 
 Product photos and videos (Create → Photos & videos, `media.js`) are
 made by the server, not by skills: the owner uploads a real product
@@ -157,15 +159,20 @@ Each Canva result is "needs check" until the owner confirms its words,
 prices and pictures; its card has **Edit in Canva** and **Get the latest
 from Canva** to bring edits back.
 
-Each post has a **Post on** date the owner picks. With pendpost, Schedule…
-starts at that time; otherwise Needs you reminds the owner on the day. The
+Each post has a **Post on** date the owner picks. Facebook and Instagram
+posts go out by Schedule… (or Post now), email posts by Send…; anything
+else gets a reminder in Needs you on the day. Posts → **Calendar**
+(`calendar.js`, `GET /calendar`) shows every post on its day (scheduled
+time, else Post on date), coloured by where it is, with Month / Week /
+Agenda views, festive dates, Add on a day, dragging an unscheduled post to
+another day, and Change the time / Cancel for scheduled ones. The
 `publishing` skill stays in All tools for advice but is not on the post.
 
 A post's **Campaign** is the owner's own name for a group of posts (not a
 Meta ad campaign). Once a post is out, its **Results** (views, likes,
-comments) come from Meta for posts pendpost published in LIVE mode (the
-server reads pendpost's `read_insights`, and `fetch_insights` on the
-owner's click: read-only, never for a skill, never mock numbers), or the
+comments) come from Meta for posts Marketing OS published (read on the
+owner's click with Get the latest numbers, kept in
+`actions/meta-numbers.json`: read-only, never for a skill), or the
 owner types them on the post card or the Insights page (`results.js`).
 Insights → **Post campaigns** adds them up per campaign; a post with no
 numbers is "no numbers yet", never 0.
@@ -201,7 +208,7 @@ topics, given as facts to use as given. Each planned post carries a
 **Why** in plain words; a Why with a number in it is dropped.
 
 The dashboard has five tabs: Home (Needs you, then the post starts) ·
-Posts · Messages (Inbox and the Outbox page) · Insights (incl. Ad
+Posts (incl. Calendar) · Messages (Inbox, Customers) · Insights (incl. Ad
 results) · Business (incl. More: All tools, Photos & videos, All drafts,
 How it works). A post is made on its own card: Home's **Write my draft**
 saves the brief on the post and opens Posts, where the words are written,
@@ -210,11 +217,21 @@ videos over the card. Owners see two words for yes: **Use this** for a
 step, **Approve** for anything that goes out. Tool names are not shown on
 posts.
 
-Scheduling Facebook and Instagram posts with pendpost is done by the
-owner, not by skills: Schedule… on a Ready draft lets the owner pick the
-exact text, time and photo, and one confirm approves it. No skill gets
-any pendpost tool. When pendpost is LIVE only Pixel & Co. can schedule;
-the other businesses can schedule in mock mode only.
+Posting to Facebook and Instagram is done by Marketing OS itself
+(`connectors/meta-post`), for the owner, never by skills: Schedule… on a
+Ready post lets the owner pick the exact text, photo and time (or Post
+now), the Check step asks Meta what the Page token may do, and one confirm
+approves it. The server posts due posts every minute (never while paused;
+a post more than 6 hours late is marked failed) through the Graph API:
+Facebook photo or video, and Instagram from Meta's own copy of the file.
+Each business posts only with its own Page: `.env` META_PAGE_ID,
+META_PAGE_ACCESS_TOKEN and META_IG_USER_ID belong to `settings.json`
+`meta.postBusiness` ("" = Pixel & Co.); others use the same names ending
+in _<BUSINESS>, and "Facebook and Instagram posting" must be switched on
+for the business. Email posts go from the business's Gmail to the
+customers who agreed to updates, one email each, with a STOP line
+(`send_email_post`). WhatsApp broadcasts and other apps are still posted
+by the owner. No skill gets any posting tool.
 
 ## Git workflow
 

@@ -1,0 +1,267 @@
+// Posting to Facebook and Instagram from Marketing OS itself (no pendpost).
+// Done by the dashboard server for the owner. No model is involved: the
+// owner picks the text, platforms, time and photo on the post's Schedule
+// form, and one confirm approves it through actions.js (so the pause
+// switch, the payload hash, the brand check and logs/actions.log apply).
+//
+// - An approved post waits in actions/ as "scheduled". The server checks
+//   every minute and posts what is due, unless sending is paused. "Post now"
+//   is a post whose time is now. Marketing OS must be running at that time;
+//   a post more than 6 hours late is not posted and is marked failed.
+// - Facebook and Instagram, one photo or video a post.
+// - Each business posts with its own Page: .env META_PAGE_ID,
+//   META_PAGE_ACCESS_TOKEN and META_IG_USER_ID belong to the business in
+//   settings.json meta.postBusiness ("" = Pixel & Co.); any other business
+//   uses the same names ending in _<BUSINESS> (e.g. META_PAGE_ID_IDEX_PROFESSIONAL).
+//   A business without its own Page can't post, so a post never lands on
+//   another business's Page.
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const { createGraph } = require('./graph');
+
+const PLATFORMS = ['facebook', 'instagram'];
+const IMAGE_EXT = ['jpg', 'jpeg', 'png'];
+const VIDEO_EXT = ['mp4', 'mov'];
+const MAX_IMAGE = 8 * 1024 * 1024; // Instagram's photo limit
+const MAX_VIDEO = 100 * 1024 * 1024;
+const NOW_WINDOW_MS = 2 * 60 * 1000;
+const MAX_AHEAD_MS = 90 * 24 * 3600 * 1000;
+const LATE_MS = 6 * 3600 * 1000;
+const CONNECTOR = 'meta-post';
+const NEEDS = { facebook: 'pages_manage_posts', instagram: 'instagram_content_publish' };
+
+const sha = (buf) => crypto.createHash('sha256').update(buf).digest('hex');
+const nice = (p) => p[0].toUpperCase() + p.slice(1);
+function localTime(iso) {
+  const d = new Date(iso);
+  return isNaN(d) ? String(iso) : `${d.toLocaleString('en-MY', { timeZone: 'Asia/Kuala_Lumpur', dateStyle: 'full', timeStyle: 'short' })} (Malaysia time)`;
+}
+
+function createPublisher({ root, actions, settings, labelFor, paused = () => false, isLinked = () => true, fetchImpl, now = () => Date.now() }) {
+  const mediaDir = path.join(root, 'actions', 'media');
+  const postBusiness = () => {
+    const m = settings.meta && typeof settings.meta.postBusiness === 'string' ? settings.meta.postBusiness : null;
+    if (m !== null) return m;
+    return settings.pendpost && typeof settings.pendpost.liveBusiness === 'string' ? settings.pendpost.liveBusiness : '';
+  };
+  const suffix = (business) => `_${String(business).toUpperCase().replace(/[^A-Z0-9]+/g, '_')}`;
+
+  // This business's own Page and Instagram account, or null.
+  function credsFor(business) {
+    const own = (business || '') === postBusiness();
+    const env = (name) => process.env[own ? name : `${name}${suffix(business)}`] || '';
+    const pageId = env('META_PAGE_ID');
+    const token = env('META_PAGE_ACCESS_TOKEN');
+    if (!pageId || !token) return null;
+    return { pageId, token, igUserId: env('META_IG_USER_ID') };
+  }
+  const graphFor = (creds) => createGraph({ token: creds.token, fetchImpl });
+
+  // What the token may do, checked with Meta at most every 10 minutes.
+  const PERMS = new Map();
+  async function permsFor(business, { fresh = false } = {}) {
+    const creds = credsFor(business);
+    if (!creds) return null;
+    const hit = PERMS.get(business || '');
+    if (hit && !fresh && now() - hit.at < 10 * 60 * 1000) return hit.value;
+    let value;
+    try { value = await graphFor(creds).permissions(); } catch (err) { value = { valid: false, scopes: [], error: err.message }; }
+    PERMS.set(business || '', { at: now(), value });
+    return value;
+  }
+
+  // Why a platform can't be posted to for this business ('' when it can).
+  function platformBlocker(business, platform, perms) {
+    const creds = credsFor(business);
+    if (!creds) return `${labelFor(business)} has no Facebook Page connected yet.`;
+    if (platform === 'instagram' && !creds.igUserId) return 'No Instagram account is linked to this Page (META_IG_USER_ID).';
+    if (!perms) return '';
+    if (!perms.valid) return `Meta says the Page token no longer works${perms.error ? ` (${perms.error})` : ''}. Make a new one.`;
+    if (!perms.scopes.includes(NEEDS[platform])) return `The Page token can't post to ${nice(platform)} yet: it needs the "${NEEDS[platform]}" permission. Make a new Page token with it.`;
+    return '';
+  }
+
+  // Sync: whether this business may post at all, from what is known now.
+  function status(business) {
+    const creds = credsFor(business);
+    if (!creds) {
+      const own = (business || '') === postBusiness();
+      const name = own ? 'META_PAGE_ID' : `META_PAGE_ID${suffix(business)}`;
+      return { enabled: false, linked: false, allowed: false, mode: 'live', envName: name, reason: `${labelFor(business)}'s Facebook Page is not connected yet, so you post it yourself for now. To post from here, see Connected apps → Facebook and Instagram posting.` };
+    }
+    if (!isLinked(business)) {
+      return { enabled: true, linked: false, allowed: false, mode: 'live', reason: `Facebook and Instagram posting is switched off for ${labelFor(business)}. Switch it on in Connected apps to post from here.` };
+    }
+    const hit = PERMS.get(business || '');
+    if (!hit) permsFor(business).catch(() => {});
+    const perms = hit ? hit.value : null;
+    const blockers = Object.fromEntries(PLATFORMS.map((p) => [p, platformBlocker(business, p, perms)]));
+    return { enabled: true, linked: true, allowed: true, mode: 'live', instagram: Boolean(creds.igUserId), blockers, direct: true };
+  }
+
+  function previewText(p, blockers) {
+    return [
+      `Post on: ${p.platforms.map(nice).join(', ')} (posts for real)`,
+      `When: ${p.now ? 'now, as soon as you approve' : localTime(p.scheduledAt)}`,
+      `Photo/video: ${p.isVideo ? 'video' : 'photo'} attached`,
+      blockers.length ? `Can't post yet: ${blockers.join('; ')}` : 'Meta check: ready once approved',
+      '',
+      p.caption,
+    ].join('\n');
+  }
+
+  // The Schedule form's "Check": saves the photo and a pending owner action.
+  // Nothing is posted yet.
+  async function prepare({ business, skill, draft, text, platforms, scheduledAt, postNow, media, altText }) {
+    const st = status(business);
+    if (!st.allowed) return { error: st.reason, status: 403 };
+    const caption = String(text || '').replace(/\r\n/g, '\n').trim();
+    if (!caption) return { error: 'Write the text to post.' };
+    if (caption.length > 2200) return { error: 'The text is longer than Instagram allows (2,200 characters).' };
+    const where = Array.isArray(platforms) ? [...new Set(platforms)] : [];
+    if (!where.length || where.some((p) => !PLATFORMS.includes(p))) return { error: 'Pick Facebook, Instagram, or both.' };
+    if (where.includes('instagram') && (caption.match(/#[^\s#]+/g) || []).length > 30) return { error: 'Instagram allows up to 30 hashtags.' };
+    const when = postNow ? now() : Date.parse(scheduledAt);
+    if (!Number.isFinite(when)) return { error: 'Pick a date and time.' };
+    if (!postNow && when < now() + NOW_WINDOW_MS) return { error: 'Pick a time at least 2 minutes from now, or choose Post now.' };
+    if (when > now() + MAX_AHEAD_MS) return { error: 'Pick a time within the next 90 days.' };
+    if (!media || typeof media.base64 !== 'string' || typeof media.name !== 'string') return { error: 'Facebook and Instagram posts need a photo or video.' };
+    const ext = (media.name.split('.').pop() || '').toLowerCase();
+    const isVideo = VIDEO_EXT.includes(ext);
+    if (!isVideo && !IMAGE_EXT.includes(ext)) return { error: 'Use a .jpg or .png photo, or an .mp4 or .mov video.' };
+    const buf = Buffer.from(media.base64, 'base64');
+    if (buf.length > (isVideo ? MAX_VIDEO : MAX_IMAGE)) return { error: isVideo ? 'The video is over 100 MB.' : 'The photo is over 8 MB. Use a smaller one.' };
+
+    const perms = await permsFor(business, { fresh: true });
+    const blockers = where.map((p) => platformBlocker(business, p, perms)).filter(Boolean);
+    const postId = `p-${now().toString(36)}${crypto.randomBytes(3).toString('hex')}`;
+    fs.mkdirSync(mediaDir, { recursive: true });
+    const file = `${postId}.${ext === 'jpeg' ? 'jpg' : ext}`;
+    fs.writeFileSync(path.join(mediaDir, file), buf);
+    const iso = new Date(when).toISOString();
+    const payload = {
+      campaign: 'marketing-os', postId, platforms: where, scheduledAt: iso, now: Boolean(postNow), caption,
+      media: file, mediaHash: sha(buf), isVideo, altText: altText && !isVideo ? String(altText).slice(0, 500) : '',
+      posted: {},
+    };
+    const item = actions.propose({
+      business, skill: skill || '', connector: CONNECTOR, action: 'approve_scheduled_post', source: 'owner', draft,
+      summary: `${where.map(nice).join(' + ')} post, ${postNow ? 'now' : localTime(iso)}`,
+      preview: previewText(payload, blockers),
+      payload,
+    });
+    return { action: item, blockers, mode: 'live' };
+  }
+
+  const mediaPath = (p) => path.join(mediaDir, path.basename(String(p.media || '')));
+  function dropMedia(item) {
+    try { fs.unlinkSync(mediaPath(item.payload || {})); } catch (err) { /* already gone */ }
+  }
+
+  // Owner closed the form without approving, or rejected it.
+  async function discard(item) { dropMedia(item); }
+
+  async function cancel(item, by) {
+    const out = actions.update(item.id, 'cancelled', { by, event: 'cancelled', result: 'Cancelled by the owner. Nothing more will be posted.' });
+    if (!out.error) dropMedia(item);
+    return out;
+  }
+
+  // A new time; also how a failed post is tried again (platforms already
+  // posted are not posted twice).
+  async function reschedule(item, scheduledAt, by) {
+    const when = Date.parse(scheduledAt);
+    if (!Number.isFinite(when) || when < now() + NOW_WINDOW_MS) return { error: 'Pick a time at least 2 minutes from now.' };
+    if (when > now() + MAX_AHEAD_MS) return { error: 'Pick a time within the next 90 days.' };
+    if (!fs.existsSync(mediaPath(item.payload))) return { error: 'The photo for this post is gone. Prepare it again from the post.' };
+    const iso = new Date(when).toISOString();
+    return actions.update(item.id, 'scheduled', {
+      by, event: 'rescheduled', result: `Will post on ${localTime(iso)}.`,
+      payload: { ...item.payload, scheduledAt: iso, now: false },
+    });
+  }
+
+  // Post one approved item now. Each platform is posted once: what is
+  // already out is kept in payload.posted.
+  async function publish(item) {
+    const p = item.payload || {};
+    const creds = credsFor(item.business);
+    const done = { ...(p.posted || {}) };
+    const errors = [];
+    if (!creds) errors.push(`${labelFor(item.business)} has no Facebook Page connected.`);
+    const file = mediaPath(p);
+    let buf = null;
+    try { buf = fs.readFileSync(file); } catch (err) { errors.push('The photo or video for this post is missing.'); }
+    if (buf && sha(buf) !== p.mediaHash) errors.push('The photo or video changed after you approved it, so nothing was posted.');
+    if (!errors.length) {
+      const g = graphFor(creds);
+      for (const platform of p.platforms) {
+        if (done[platform]) continue;
+        try {
+          // eslint-disable-next-line no-await-in-loop
+          if (platform === 'facebook') done.facebook = p.isVideo ? await g.facebookVideo(creds.pageId, file, p.caption) : await g.facebookPhoto(creds.pageId, file, p.caption);
+          // eslint-disable-next-line no-await-in-loop
+          else if (platform === 'instagram') done.instagram = await g.instagram(creds.pageId, creds.igUserId, file, p.caption, p.isVideo);
+        } catch (err) {
+          errors.push(`${nice(platform)}: ${err.message}`);
+        }
+      }
+    }
+    const out = Object.keys(done);
+    const payload = { ...p, posted: done };
+    if (errors.length) {
+      return actions.update(item.id, 'failed', {
+        by: 'Marketing OS', payload,
+        result: `${out.length ? `Posted on ${out.map(nice).join(', ')}. ` : ''}Not posted: ${errors.join(' ')} Fix it, then pick a new time to try again.`,
+      });
+    }
+    dropMedia(item);
+    const links = out.map((k) => done[k].url).filter(Boolean);
+    return actions.update(item.id, 'published', { by: 'Marketing OS', payload, result: `Posted on ${out.map(nice).join(' and ')}.${links.length ? ` ${links.join(' ')}` : ''}` });
+  }
+
+  // Every minute (and right after an approval): post what is due. Never
+  // while paused. One run at a time.
+  let running = null;
+  async function tick({ id } = {}) {
+    if (running) { await running; if (!id) return; }
+    running = (async () => {
+      if (paused()) return;
+      const due = actions.list().filter((a) => a.connector === CONNECTOR && a.status === 'scheduled' && (!id || a.id === id)
+        && Date.parse((a.payload || {}).scheduledAt) <= now());
+      for (const a of due) {
+        if (paused()) return;
+        if (Date.parse(a.payload.scheduledAt) < now() - LATE_MS) {
+          actions.update(a.id, 'failed', { by: 'Marketing OS', result: 'Missed its time: Marketing OS was not running then. Pick a new time to post it.' });
+          continue;
+        }
+        try { await publish(a); } catch (err) { actions.update(a.id, 'failed', { by: 'Marketing OS', result: `Not posted: ${err.message}` }); } // eslint-disable-line no-await-in-loop
+      }
+    })();
+    try { await running; } finally { running = null; }
+  }
+
+  // Meta's numbers for this business's published posts, on request (a read).
+  // Shaped like results.js expects: { campaign, postId, platform, metrics }.
+  async function readNumbers(business) {
+    const creds = credsFor(business);
+    if (!creds) return [];
+    const g = graphFor(creds);
+    const items = [];
+    const published = actions.list(business).filter((a) => a.connector === CONNECTOR && ['published', 'failed'].includes(a.status) && a.payload && a.payload.posted);
+    for (const a of published) {
+      for (const [platform, info] of Object.entries(a.payload.posted)) {
+        if (!info || !info.id) continue;
+        // eslint-disable-next-line no-await-in-loop
+        const metrics = platform === 'facebook' ? await g.facebookNumbers(info.postId || info.id) : await g.instagramNumbers(info.id);
+        items.push({ campaign: a.payload.campaign, postId: a.payload.postId, platform, metrics, fetchedAt: new Date(now()).toISOString(), mode: 'live' });
+      }
+    }
+    return items;
+  }
+
+  return { status, prepare, discard, cancel, reschedule, publish, tick, readNumbers, permsFor, CONNECTOR, sync: async () => {}, setPaused: async () => {} };
+}
+
+module.exports = { createPublisher, CONNECTOR };

@@ -19,9 +19,7 @@ const CUST = require('./customers');
 const { createInbox, replyBrief, parseReply } = require('./inbox');
 const { readRecent: readGmail } = require('./connectors/gmail/read');
 const WHATSAPP_HOOK = require('./connectors/whatsapp/webhook');
-const { createScheduler } = require('./connectors/pendpost/schedule');
-const { applyPendpostTheme } = require('./connectors/pendpost/theme');
-const { pendpostCall, clientIdFor: pendpostClientId } = require('./connectors/pendpost/client');
+const { createPublisher } = require('./connectors/meta-post/publisher');
 const RESULTS = require('./results');
 const { createAds } = require('./ads');
 const adsFetch = require('./connectors/meta-gateway/ads-fetch');
@@ -723,7 +721,10 @@ function isKnownBusiness(clientName) {
 // approving is not a tool the model can call: only these HTTP routes,
 // reachable from the dashboard page, can approve.
 const ACTIONS = createActions(ROOT);
-const SCHEDULER = createScheduler({ actions: ACTIONS, settings: SETTINGS, labelFor: (name) => businessLabel(name) });
+// Facebook and Instagram posts go out from Marketing OS itself
+// (connectors/meta-post), only after the owner approves each one.
+const SCHEDULER = createPublisher({ root: ROOT, actions: ACTIONS, settings: SETTINGS, labelFor: (name) => businessLabel(name), paused: () => actionsPaused(), isLinked: (b) => CONNECTORS.list(b).some((a) => a.id === 'meta-post' && a.linked) });
+const POSTS_CONNECTOR = SCHEDULER.CONNECTOR;
 const ADS = createAds({
   root: ROOT, clientsDir: CLIENTS_DIR, settings: SETTINGS, connectors: CONNECTORS, adsFetch,
   sample: JSON.parse(fs.readFileSync(path.join(ROOT, 'connectors', 'sample-data', 'ads-sample.json'), 'utf8')),
@@ -814,16 +815,16 @@ function connectorName(id) {
   }
 }
 
-// Asks pendpost what happened to scheduled posts. Never fails a page.
+// Posts whatever is due (Facebook, Instagram). Never fails a page.
 async function syncScheduled() {
-  try { await SCHEDULER.sync(); } catch (err) { logLine('errors.log', `[${new Date().toISOString()}] [pendpost sync] ${err.message}`); }
+  try { await SCHEDULER.tick(); } catch (err) { logLine('errors.log', `[${new Date().toISOString()}] [posting] ${err.message}`); }
 }
 
 app.get('/actions', async (req, res) => {
   const client = typeof req.query.client === 'string' ? req.query.client : '';
   if (client && !CLIENT_NAME_RE.test(client)) return res.status(400).json({ error: 'Invalid business.' });
   await syncScheduled();
-  res.json({ paused: actionsPaused(), pendpost: SCHEDULER.status(client), actions: ACTIONS.list(client).map(actionView) });
+  res.json({ paused: actionsPaused(), posting: SCHEDULER.status(client), actions: ACTIONS.list(client).map(actionView) });
 });
 
 // Activity log for one business, newest first.
@@ -843,13 +844,13 @@ app.post('/actions/pause', async (req, res) => {
   fs.mkdirSync(path.dirname(PAUSE_FILE), { recursive: true });
   if (paused) fs.writeFileSync(PAUSE_FILE, new Date().toISOString()); else if (fs.existsSync(PAUSE_FILE)) fs.unlinkSync(PAUSE_FILE);
   fs.appendFileSync(path.join(ROOT, 'logs', 'actions.log'), JSON.stringify({ time: new Date().toISOString(), event: paused ? 'paused' : 'resumed', business: 'all', by: APPROVER }) + '\n');
-  // Posts already approved in pendpost must not go out while paused either:
-  // stop (or restart) pendpost's own scheduler for every business.
-  try { await SCHEDULER.setPaused(paused, listClients()); } catch (err) { /* pendpost off */ }
+  // Scheduled posts wait while paused (the publisher checks the switch);
+  // on resume, anything now due goes out.
+  if (!paused) syncScheduled();
   res.json({ paused });
 });
 
-/* ---------- Scheduling with pendpost (owner only, no model) ---------- */
+/* ---------- Posting to Facebook and Instagram (owner only, no model) ---------- */
 
 function businessLabel(name) {
   if (!name) return 'Pixel & Co.';
@@ -859,23 +860,61 @@ function businessLabel(name) {
   } catch (err) { return name; }
 }
 
-app.get('/schedule/status', (req, res) => {
+app.get('/schedule/status', async (req, res) => {
   const business = typeof req.query.client === 'string' ? req.query.client : '';
   if (!isKnownBusiness(business)) return res.status(400).json({ error: 'Unknown business.' });
-  const linked = CONNECTORS.list(business).some((a) => a.id === 'pendpost' && a.linked);
-  res.json({ ...SCHEDULER.status(business), linked });
+  // What the Page token may do (asked from Meta, kept 10 minutes), so the
+  // status never says "ready" when a permission is missing.
+  await SCHEDULER.permsFor(business).catch(() => null);
+  res.json({ ...SCHEDULER.status(business), email: emailPostStatus(business) });
 });
 
-// The Schedule form's Check step: creates the post in pendpost as a draft
-// and a pending action. Nothing is approved here.
+// The Schedule form's Check step: saves the post and a pending action.
+// Nothing is approved or posted here.
+// Email posts go out from the business's Gmail to the customers who agreed
+// to updates (Messages → Customers), only after the owner approves.
+function emailPostStatus(business) {
+  const gmail = CONNECTORS.list(business).find((a) => a.id === 'gmail');
+  const ready = Boolean(gmail && gmail.linked && process.env.GMAIL_USER && process.env.GMAIL_APP_PASSWORD);
+  const sum = CUSTOMERS.summary(business);
+  return {
+    ready, from: ready ? process.env.GMAIL_USER : '', count: sum.email,
+    tags: sum.tags.map((t) => ({ tag: t.tag, count: CUSTOMERS.broadcastLists(business, { tag: t.tag, channel: 'email' }).count })).filter((t) => t.count),
+    reason: ready ? '' : 'Switch Gmail on for this business in Connected apps to send email posts from here.',
+  };
+}
+
+app.post('/email-post/prepare', mediaRoute((business, body) => {
+  const st = emailPostStatus(business);
+  if (!st.ready) return { error: st.reason };
+  const subject = String(body.subject || '').trim();
+  const text = String(body.text || '').replace(/\r\n/g, '\n').trim();
+  if (!subject) return { error: 'Write a subject line.' };
+  if (!text) return { error: 'Write the email.' };
+  const tag = typeof body.tag === 'string' ? body.tag : '';
+  const people = CUSTOMERS.broadcastLists(business, { tag, channel: 'email' });
+  if (!people.count) return { error: 'No customer with an email has agreed to updates yet. Add them in Messages → Customers.' };
+  let draft = '';
+  if (body.draft) {
+    const m = typeof body.draft === 'string' && body.draft.match(HISTORY_FILENAME_RE);
+    if (!m || (m[1] || '') !== business || !fs.existsSync(draftPath(body.draft))) return { error: 'That draft is not one of this business\'s drafts.' };
+    draft = body.draft;
+  }
+  const to = people.lists[0].map((c) => c.email);
+  const action = ACTIONS.propose({
+    business, skill: '', connector: 'gmail', action: 'send_email_post', source: 'owner', draft,
+    summary: `Email to ${to.length} customer${to.length === 1 ? '' : 's'}${tag ? ` (${tag})` : ''}`,
+    preview: [`From: ${st.from}`, `To: ${to.length} customer${to.length === 1 ? '' : 's'} who agreed to updates${tag ? `, group "${tag}"` : ''} (one email each)`, `Subject: ${subject}`, '', text, /reply stop|unsubscribe/i.test(text) ? '' : '\nReply STOP to stop getting these emails.'].join('\n').trim(),
+    payload: { to, subject, text },
+  });
+  return { action: actionView(action), left: people.left };
+}));
+
 app.post('/schedule/prepare', async (req, res) => {
   if (!fromDashboard(req)) return res.status(403).json({ error: 'Only the dashboard can schedule.' });
-  const { clientName, draft, text, platforms, scheduledAt, media, altText } = req.body || {};
+  const { clientName, draft, text, platforms, scheduledAt, postNow, media, altText } = req.body || {};
   const business = typeof clientName === 'string' ? clientName : '';
   if (!isKnownBusiness(business)) return res.status(400).json({ error: 'Unknown business.' });
-  if (!CONNECTORS.list(business).some((a) => a.id === 'pendpost' && a.linked)) {
-    return res.status(400).json({ error: 'Switch pendpost on for this business first (My business → Connected apps).' });
-  }
   let skill = '';
   if (draft) {
     const m = typeof draft === 'string' && draft.match(HISTORY_FILENAME_RE);
@@ -883,7 +922,7 @@ app.post('/schedule/prepare', async (req, res) => {
     skill = m[2];
   }
   try {
-    const out = await SCHEDULER.prepare({ business, skill, draft: draft || '', text, platforms, scheduledAt, media, altText });
+    const out = await SCHEDULER.prepare({ business, skill, draft: draft || '', text, platforms, scheduledAt, postNow: postNow === true, media, altText });
     if (out.error) return res.status(out.status || 400).json({ error: out.error });
     res.json({ action: actionView(out.action), blockers: out.blockers, mode: out.mode });
   } catch (err) {
@@ -896,7 +935,7 @@ app.post('/actions/:id/cancel', async (req, res) => {
   if (!fromDashboard(req)) return res.status(403).json({ error: 'Only the dashboard can cancel.' });
   if (!(req.body && req.body.confirm === true)) return res.status(400).json({ error: 'Confirm first.' });
   const item = ACTIONS.read(req.params.id);
-  if (!item || item.connector !== 'pendpost') return res.status(404).json({ error: 'Scheduled post not found.' });
+  if (!item || item.connector !== POSTS_CONNECTOR) return res.status(404).json({ error: 'Scheduled post not found.' });
   if (!['scheduled', 'failed'].includes(item.status)) return res.status(409).json({ error: `This post is ${item.status}; it can't be cancelled.` });
   try {
     const out = await SCHEDULER.cancel(item, APPROVER);
@@ -909,9 +948,9 @@ app.post('/actions/:id/reschedule', async (req, res) => {
   if (!fromDashboard(req)) return res.status(403).json({ error: 'Only the dashboard can change the time.' });
   const { scheduledAt, confirm } = req.body || {};
   if (confirm !== true) return res.status(400).json({ error: 'Confirm first.' });
-  if (actionsPaused()) return res.status(423).json({ error: 'Sending is paused. Resume it on the Outbox page first.' });
+  if (actionsPaused()) return res.status(423).json({ error: 'Sending is paused. Switch it back on in Settings first.' });
   const item = ACTIONS.read(req.params.id);
-  if (!item || item.connector !== 'pendpost') return res.status(404).json({ error: 'Scheduled post not found.' });
+  if (!item || item.connector !== POSTS_CONNECTOR) return res.status(404).json({ error: 'Scheduled post not found.' });
   if (!['scheduled', 'failed'].includes(item.status)) return res.status(409).json({ error: `This post is ${item.status}; its time can't be changed.` });
   try {
     const out = await SCHEDULER.reschedule(item, scheduledAt, APPROVER);
@@ -927,7 +966,7 @@ app.post('/actions/:id/decide', async (req, res) => {
   const item = ACTIONS.read(req.params.id);
   if (!item) return res.status(404).json({ error: 'Action not found.' });
   if (decision === 'approve') {
-    if (actionsPaused()) return res.status(423).json({ error: 'Sending is paused. Resume it on the Outbox page first.' });
+    if (actionsPaused()) return res.status(423).json({ error: 'Sending is paused. Switch it back on in Settings first.' });
     if (brandCheck(item).length && acknowledgeWarnings !== true) return res.status(409).json({ error: 'Read the brand check warnings and confirm again.' });
     if (signOffText(item.business || '') && signedOff !== true) return res.status(409).json({ error: 'Tick the sign-off box first.' });
   }
@@ -939,8 +978,15 @@ app.post('/actions/:id/decide', async (req, res) => {
   const by = decision === 'approve' && signedOff === true && signOffText(item.business || '') ? `${APPROVER}, signed off` : APPROVER;
   const out = await ACTIONS.decide(req.params.id, decision, (a) => executor.run(a), by);
   if (out.error) return res.status(out.status || 400).json({ error: out.error });
-  // A rejected pendpost post is deleted from pendpost too, so no draft is left behind.
-  if (decision === 'reject' && item.connector === 'pendpost') await SCHEDULER.discard(item).catch(() => {});
+  // A rejected post's saved photo is removed. An approved post that is due
+  // now (Post now) goes out at once, so the answer says what happened.
+  if (item.connector === POSTS_CONNECTOR) {
+    if (decision === 'reject') await SCHEDULER.discard(item).catch(() => {});
+    else if (out.action.status === 'scheduled' && Date.parse(out.action.payload.scheduledAt) <= Date.now() + 1000) {
+      await SCHEDULER.tick({ id: item.id }).catch(() => {});
+      return res.json({ action: actionView(ACTIONS.read(item.id) || out.action) });
+    }
+  }
   res.json({ action: actionView(out.action) });
 });
 
@@ -1825,8 +1871,8 @@ app.get('/skills', (req, res) => {
 });
 
 // Outbox actions per draft: { waiting, scheduled, sent, failed, other }.
-// "sent" counts a message sent (done) or a post pendpost published; an
-// approved pendpost post is only "scheduled" until pendpost reports back.
+// "sent" counts a message sent (done) or a post published; an approved
+// post is only "scheduled" until it has gone out.
 function sendsByDraft() {
   const out = {};
   for (const a of ACTIONS.list()) {
@@ -2129,6 +2175,16 @@ function postMedia(t, items) {
   };
 }
 
+// The newest send or post for this post's draft (the post card shows its
+// state, the reason it failed, and lets the owner change or cancel it).
+function lastSend(t, actions) {
+  const a = t.draft && actions.find((x) => x.draft === t.draft && !['rejected', 'expired'].includes(x.status));
+  if (!a) return null;
+  const p = a.payload || {};
+  const links = p.posted ? Object.values(p.posted).map((v) => v && v.url).filter(Boolean) : [];
+  return { id: a.id, connector: a.connector, status: a.status, result: a.result || '', scheduledAt: p.scheduledAt || '', platforms: p.platforms || [], links };
+}
+
 // One post card: the task's stage (done when ticked, else its words draft's
 // stage) and each step: Words, Picture, When, Check.
 function postView(business, t, sends, actions, items) {
@@ -2148,35 +2204,31 @@ function postView(business, t, sends, actions, items) {
     post: {
       words: { needed: !pictureOnly, draft: pictureOnly ? '' : t.draft, stage },
       picture: { needed: needsPicture(t) || Boolean(media) || Boolean(t.pictureDraft), draft: pictureOnly ? t.draft : t.pictureDraft, media, poster: CANVA.jobsFor(business, posterDraft(t.id))[0] || null },
-      when: { draft: t.whenDraft || '', postAt: t.postAt || '', scheduledAt: scheduled && scheduled.payload ? scheduled.payload.scheduledAt || '' : '' },
+      when: { draft: t.whenDraft || '', postAt: t.postAt || '', scheduledAt: scheduled && scheduled.payload ? scheduled.payload.scheduledAt || '' : '', out: lastSend(t, actions) },
       check: { ran: Boolean(words) && !pictureOnly, warnings, deeper: t.checkDraft && readDraft(t.checkDraft) ? t.checkDraft : '' },
       results: RESULTS.postResults({ tasks: [t], actions, insights: metaInsightsCached(business) })[0],
     },
   };
 }
 
-// Meta numbers for posts pendpost published, read from pendpost
-// (read_insights: its own store, no call to Meta). Only when pendpost is on
-// and LIVE: mock mode's numbers are simulated and never shown. Kept for 10
-// minutes so post cards can show them without waiting.
-const META_INSIGHTS = new Map();
+// Meta numbers for posts Marketing OS published: read from Meta only on
+// the owner's click (Get the latest numbers), then kept on this computer
+// (actions/meta-numbers.json) so post cards and Insights show them.
+const META_NUMBERS_FILE = path.join(ROOT, 'actions', 'meta-numbers.json');
+const META_INSIGHTS = new Map(Object.entries((() => { try { return JSON.parse(fs.readFileSync(META_NUMBERS_FILE, 'utf8')); } catch (err) { return {}; } })()));
 function metaInsightsCached(business) {
   const hit = META_INSIGHTS.get(business || '');
-  if (!hit || Date.now() - hit.at > 10 * 60 * 1000) readMetaInsights(business).catch(() => {});
   return hit ? hit.items : [];
 }
 async function readMetaInsights(business) {
-  const st = SCHEDULER.status(business);
-  if (!st.enabled || st.mode !== 'live') { META_INSIGHTS.set(business || '', { at: Date.now(), items: [] }); return { items: [], note: '' }; }
-  try {
-    const out = await pendpostCall('read_insights', { clientId: pendpostClientId(business) });
-    const items = Array.isArray(out.items) ? out.items : [];
-    META_INSIGHTS.set(business || '', { at: Date.now(), items, lastFetch: out.lastFetch || '' });
-    return { items, note: '' };
-  } catch (err) {
-    const hit = META_INSIGHTS.get(business || '');
-    return { items: hit ? hit.items : [], note: 'Could not read numbers from pendpost just now.' };
-  }
+  return { items: metaInsightsCached(business), note: '' };
+}
+async function fetchMetaInsights(business) {
+  const items = await SCHEDULER.readNumbers(business);
+  META_INSIGHTS.set(business || '', { at: Date.now(), items, lastFetch: new Date().toISOString() });
+  fs.mkdirSync(path.dirname(META_NUMBERS_FILE), { recursive: true });
+  fs.writeFileSync(META_NUMBERS_FILE, JSON.stringify(Object.fromEntries(META_INSIGHTS), null, 2));
+  return { items, note: '' };
 }
 
 // What happened to last week's posts, for the next plan: which went out
@@ -2251,6 +2303,35 @@ function latestPerformanceDraft(business) {
   }
   return best ? best.f : '';
 }
+
+// Calendar (Posts → Calendar): every post with its day (the time it is
+// scheduled for, else its Post on date) and where it is, plus the
+// Malaysian festive and sales dates in view. Counted from the plans and
+// the approved posts on this computer; nothing is estimated.
+app.get('/calendar', async (req, res) => {
+  await syncScheduled();
+  const business = planBusiness(req.query.client);
+  if (business === null) return res.status(400).json({ error: 'Unknown business.' });
+  const from = /^\d{4}-\d{2}-\d{2}$/.test(String(req.query.from || '')) ? new Date(`${req.query.from}T00:00:00`) : new Date();
+  const days = Math.min(Math.max(Number(req.query.days) || 42, 1), 120);
+  const sends = sendsByDraft();
+  const actions = ACTIONS.list(business);
+  let items = [];
+  try { items = MEDIA.list(business); } catch (err) { /* no media yet */ }
+  const posts = PLANS.allTasks(business).map((t) => {
+    const v = postView(business, t, sends, actions, items);
+    const out = v.post.when.out;
+    const at = (out && out.scheduledAt && ['scheduled', 'published', 'failed', 'pending', 'running'].includes(out.status) ? out.scheduledAt : '') || t.postAt || '';
+    return {
+      id: t.id, topic: t.topic, platform: t.platform || '', campaign: t.campaign || '', week: t.week, at,
+      stage: v.stage, done: Boolean(t.done), out: out ? { id: out.id, status: out.status, connector: out.connector, result: out.result, links: out.links, scheduledAt: out.scheduledAt } : null,
+      picture: v.post.picture.media ? v.post.picture.media.url : '',
+    };
+  });
+  let festive = [];
+  try { festive = festiveUpcoming(from, days); } catch (err) { /* no dates */ }
+  res.json({ posts, festive, posting: SCHEDULER.status(business) });
+});
 
 app.get('/plan', async (req, res) => {
   await syncScheduled();
@@ -2345,7 +2426,7 @@ app.post('/plan/tasks/:id/results', (req, res) => {
 });
 
 // Post campaigns (Insights page): views, likes and comments per campaign,
-// from Meta (posts pendpost published) or typed by the owner.
+// from Meta (posts Marketing OS published) or typed by the owner.
 // With a date range (Insights tabs), only posts whose Post on date (or
 // week) falls in it.
 function campaignsView(b, q, items, live) {
@@ -2365,22 +2446,22 @@ function campaignsView(b, q, items, live) {
 app.get('/results/campaigns', mediaRoute(async (b, body, req) => {
   const meta = await readMetaInsights(b);
   const st = SCHEDULER.status(b);
-  const v = campaignsView(b, req.query, meta.items, Boolean(st.enabled && st.mode === 'live' && st.allowed));
+  const v = campaignsView(b, req.query, meta.items, Boolean(st.enabled && st.allowed));
   return { ...v, ...(v.error ? {} : nextSteps('campaigns', v)), note: meta.note };
 }, { write: false }));
 
-// "Get the latest numbers from Meta": asks pendpost to read them (read-only,
-// on the owner's click), then shows the new totals.
+// "Get the latest numbers from Meta": reads them (read-only, on the
+// owner's click), then shows the new totals.
 app.post('/results/refresh', mediaRoute(async (b, body) => {
   const st = SCHEDULER.status(b);
-  if (!st.enabled || st.mode !== 'live' || !st.allowed) return { error: 'Numbers from Meta need pendpost switched on and live for this business. You can still type the numbers on each post.' };
+  if (!st.enabled) return { error: 'Numbers from Meta need this business\'s Facebook Page connected. You can still type the numbers on each post.' };
+  let meta;
   try {
-    await pendpostCall('fetch_insights', { clientId: pendpostClientId(b) });
+    meta = await fetchMetaInsights(b);
   } catch (err) {
     logLine('errors.log', `[${new Date().toISOString()}] [results refresh] ${err.message}`);
-    return { error: /in_flight|already running/.test(err.message) ? 'Already reading the numbers. Try again in a minute.' : 'Meta did not give the numbers just now. Try again later.' };
+    return { error: 'Meta did not give the numbers just now. Try again later.' };
   }
-  const meta = await readMetaInsights(b);
   const v = campaignsView(b, body, meta.items, true);
   return { ...v, ...(v.error ? {} : nextSteps('campaigns', v)), note: meta.note };
 }));
@@ -2959,46 +3040,7 @@ app.listen(PORT, HOST, () => {
   TOKEN_EXPIRY.refresh().catch(() => {}); // token end dates for the Apps page
 });
 
-/* ---------- pendpost (local scheduler), started only when switched on ---------- */
-// PENDPOST_ENABLED=1 in .env starts the pinned pendpost in connectors/pendpost
-// on 127.0.0.1:8090 with its cloud features pointed at a dead local address.
-// PENDPOST_MODE=mock simulates every platform (pendpost requires a temp
-// workspace for that, so mock data never mixes with real posts). Real Meta
-// publishing uses its own token, PENDPOST_META_PAGE_TOKEN, never the
-// read-only token the Meta gateway uses.
-function startPendpost() {
-  const PP_PORT = Number(process.env.PENDPOST_PORT || 8090); // the same port connectors/pendpost/client.js uses
-  if (process.env.PENDPOST_ENABLED !== '1') return;
-  const bin = path.join(ROOT, 'connectors', 'pendpost', 'node_modules', 'pendpost', 'bin', 'pendpost.mjs');
-  if (!fs.existsSync(bin)) {
-    console.log('pendpost: not installed (run npm install in connectors/pendpost).');
-    return;
-  }
-  // Same iOS look as the dashboard (connectors/pendpost/ios-theme.css).
-  applyPendpostTheme();
-  fetch(`http://127.0.0.1:${PP_PORT}/api/health`, { signal: AbortSignal.timeout(1500) })
-    .then(() => console.log(`pendpost: already running on 127.0.0.1:${PP_PORT}.`))
-    .catch(() => {
-      const mock = process.env.PENDPOST_MODE === 'mock';
-      const workspace = mock
-        ? path.join(require('os').tmpdir(), 'marketing-os-pendpost-mock')
-        : path.join(ROOT, 'connectors', 'pendpost', 'workspace');
-      fs.mkdirSync(workspace, { recursive: true });
-      const env = {
-        PATH: process.env.PATH, SYSTEMROOT: process.env.SYSTEMROOT, TEMP: process.env.TEMP, TMP: process.env.TMP,
-        HOME: process.env.HOME, USERPROFILE: process.env.USERPROFILE, APPDATA: process.env.APPDATA,
-        PENDPOST_ROOT: workspace, PENDPOST_PORT: String(PP_PORT), PENDPOST_HOST: '127.0.0.1',
-        PENDPOST_CLOUD_BASE: 'http://127.0.0.1:9',
-        ...(mock ? { PENDPOST_MODE: 'mock' } : {}),
-        ...(process.env.PENDPOST_META_PAGE_TOKEN ? { META_PAGE_TOKEN: process.env.PENDPOST_META_PAGE_TOKEN, META_PAGE_ID: process.env.META_PAGE_ID || '' } : {}),
-      };
-      const out = fs.openSync(path.join(ROOT, 'logs', 'pendpost.log'), 'a');
-      const child = require('child_process').spawn(process.execPath, [bin], { env, stdio: ['ignore', out, out] });
-      console.log(`pendpost: started on http://127.0.0.1:${PP_PORT} (${mock ? 'mock mode, nothing goes live' : 'live mode'}).`);
-      const stop = () => { try { child.kill(); } catch (err) { /* already gone */ } };
-      process.on('exit', stop);
-      process.on('SIGINT', () => { stop(); process.exit(0); });
-      process.on('SIGTERM', () => { stop(); process.exit(0); });
-    });
-}
-startPendpost();
+/* ---------- Posting at the set time ---------- */
+// Every minute, post the approved Facebook and Instagram posts that are due
+// (never while sending is paused).
+setInterval(() => { syncScheduled(); }, 60 * 1000).unref();

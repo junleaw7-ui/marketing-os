@@ -1,0 +1,157 @@
+// Facebook Page and Instagram posting through Meta's Graph API, called only
+// by the dashboard server (publisher.js) after the owner approved a post.
+// No model ever reaches these functions. Tokens come from .env and are never
+// put in a log, an error message or an action file.
+//
+// Facebook: a photo goes to /{page}/photos, a video to /{page}/videos.
+// Instagram needs the photo or video at a public web address. Marketing OS
+// runs on the owner's computer, so the file is first uploaded to the Page
+// as an unpublished, temporary photo (or unpublished video); Meta's own copy
+// is then the public address Instagram fetches. The temporary photo is
+// deleted again once Instagram has its copy.
+const fs = require('fs');
+
+const version = () => process.env.META_GRAPH_VERSION || 'v23.0';
+const base = (video) => {
+  const custom = process.env.META_GRAPH_BASE || '';
+  if (/^http:\/\/127\.0\.0\.1:\d+$/.test(custom)) return custom; // tests only
+  return video ? 'https://graph-video.facebook.com' : 'https://graph.facebook.com';
+};
+const url = (p, video) => `${base(video)}/${version()}/${p}`;
+
+// Meta's error text, without anything that could hold a token.
+function metaError(data, status) {
+  const e = (data && data.error) || {};
+  const msg = String(e.error_user_msg || e.message || `HTTP ${status}`).replace(/access_token=[^&\s]+/g, 'access_token=…');
+  const err = new Error(msg);
+  err.code = e.code;
+  err.subcode = e.error_subcode;
+  return err;
+}
+
+function createGraph({ token, fetchImpl = globalThis.fetch, wait = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
+  async function call(method, p, { form, query, video, timeout = 60000 } = {}) {
+    const qs = new URLSearchParams({ ...(query || {}), access_token: token });
+    const opts = { method, signal: AbortSignal.timeout(timeout) };
+    if (form) opts.body = form;
+    const res = await fetchImpl(`${url(p, video)}?${qs}`, opts);
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || data.error) throw metaError(data, res.status);
+    return data;
+  }
+  const fileBlob = (file, type) => new Blob([fs.readFileSync(file)], { type });
+  const mimeOf = (file) => (/\.png$/i.test(file) ? 'image/png' : /\.mov$/i.test(file) ? 'video/quicktime' : /\.mp4$/i.test(file) ? 'video/mp4' : 'image/jpeg');
+
+  // What this token may do, from Meta's debug_token (a read).
+  async function permissions() {
+    const d = await call('GET', 'debug_token', { query: { input_token: token } });
+    const data = d.data || {};
+    return { valid: Boolean(data.is_valid), type: data.type || '', scopes: Array.isArray(data.scopes) ? data.scopes : [] };
+  }
+
+  async function facebookPhoto(pageId, file, message) {
+    const form = new FormData();
+    form.append('source', fileBlob(file, mimeOf(file)), 'photo');
+    form.append('message', message);
+    const out = await call('POST', `${pageId}/photos`, { form });
+    const postId = out.post_id || out.id;
+    return { id: out.id, postId, url: `https://www.facebook.com/${postId}` };
+  }
+
+  async function facebookVideo(pageId, file, description) {
+    const form = new FormData();
+    form.append('source', fileBlob(file, mimeOf(file)), 'video');
+    form.append('description', description);
+    const out = await call('POST', `${pageId}/videos`, { form, video: true, timeout: 300000 });
+    return { id: out.id, postId: out.id, url: `https://www.facebook.com/${out.id}` };
+  }
+
+  // A public copy of the file for Instagram to fetch: an unpublished Page
+  // photo or video. Returns { address, cleanup }.
+  async function publicCopy(pageId, file, isVideo) {
+    const form = new FormData();
+    form.append('source', fileBlob(file, mimeOf(file)), isVideo ? 'video' : 'photo');
+    form.append('published', 'false');
+    if (!isVideo) form.append('temporary', 'true');
+    const up = await call('POST', `${pageId}/${isVideo ? 'videos' : 'photos'}`, { form, video: isVideo, timeout: isVideo ? 300000 : 60000 });
+    let address = '';
+    for (let i = 0; i < (isVideo ? 40 : 5) && !address; i += 1) {
+      // eslint-disable-next-line no-await-in-loop
+      const info = await call('GET', up.id, { query: { fields: isVideo ? 'source' : 'images' } });
+      address = isVideo ? info.source || '' : ((info.images || []).sort((a, b) => b.width - a.width)[0] || {}).source || '';
+      // eslint-disable-next-line no-await-in-loop
+      if (!address) await wait(isVideo ? 5000 : 1500);
+    }
+    if (!address) throw new Error('Meta did not give a web address for the file in time, so Instagram could not fetch it.');
+    return { address, cleanup: () => call('DELETE', up.id).catch(() => {}) };
+  }
+
+  async function instagram(pageId, igUserId, file, caption, isVideo) {
+    const copy = await publicCopy(pageId, file, isVideo);
+    try {
+      const container = await call('POST', `${igUserId}/media`, {
+        form: new URLSearchParams(isVideo ? { media_type: 'REELS', video_url: copy.address, caption } : { image_url: copy.address, caption }),
+      });
+      // Instagram fetches and processes the file before it can be published.
+      let status = '';
+      for (let i = 0; i < (isVideo ? 60 : 10); i += 1) {
+        // eslint-disable-next-line no-await-in-loop
+        const st = await call('GET', container.id, { query: { fields: 'status_code,status' } });
+        status = st.status_code || '';
+        if (status === 'FINISHED') break;
+        if (status === 'ERROR' || status === 'EXPIRED') throw new Error(`Instagram could not use the file (${st.status || status}).`);
+        // eslint-disable-next-line no-await-in-loop
+        await wait(isVideo ? 5000 : 2000);
+      }
+      if (status !== 'FINISHED') throw new Error('Instagram took too long to get the file ready.');
+      const out = await call('POST', `${igUserId}/media_publish`, { form: new URLSearchParams({ creation_id: container.id }) });
+      let permalink = '';
+      try { permalink = (await call('GET', out.id, { query: { fields: 'permalink' } })).permalink || ''; } catch (err) { /* link is optional */ }
+      return { id: out.id, url: permalink };
+    } finally {
+      await copy.cleanup();
+    }
+  }
+
+  // Read-only numbers for a published post. Metric names change across
+  // Graph versions, so each is asked on its own and missing ones are skipped.
+  async function facebookNumbers(postId) {
+    const metrics = {};
+    try {
+      const d = await call('GET', postId, { query: { fields: 'reactions.summary(total_count).limit(0),comments.summary(total_count).limit(0)' } });
+      if (d.reactions && d.reactions.summary) metrics.post_reactions_by_type_total = d.reactions.summary.total_count;
+      if (d.comments && d.comments.summary) metrics.comments = d.comments.summary.total_count;
+    } catch (err) { /* keep going */ }
+    for (const m of ['post_media_view', 'post_impressions_unique']) {
+      try {
+        // eslint-disable-next-line no-await-in-loop
+        const d = await call('GET', `${postId}/insights`, { query: { metric: m } });
+        const v = d.data && d.data[0] && d.data[0].values && d.data[0].values[0] && d.data[0].values[0].value;
+        if (typeof v === 'number') { metrics[m] = v; break; }
+      } catch (err) { /* metric not available */ }
+    }
+    return metrics;
+  }
+
+  async function instagramNumbers(mediaId) {
+    const metrics = {};
+    try {
+      const d = await call('GET', mediaId, { query: { fields: 'like_count,comments_count' } });
+      if (typeof d.like_count === 'number') metrics.likes = d.like_count;
+      if (typeof d.comments_count === 'number') metrics.comments = d.comments_count;
+    } catch (err) { /* keep going */ }
+    for (const m of ['views', 'reach']) {
+      try {
+        // eslint-disable-next-line no-await-in-loop
+        const d = await call('GET', `${mediaId}/insights`, { query: { metric: m } });
+        const v = d.data && d.data[0] && d.data[0].values && d.data[0].values[0] && d.data[0].values[0].value;
+        if (typeof v === 'number') { metrics[m] = v; break; }
+      } catch (err) { /* metric not available */ }
+    }
+    return metrics;
+  }
+
+  return { permissions, facebookPhoto, facebookVideo, instagram, facebookNumbers, instagramNumbers };
+}
+
+module.exports = { createGraph };

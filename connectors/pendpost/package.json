@@ -1,8 +1,0 @@
-{
-  "name": "pendpost-local",
-  "private": true,
-  "description": "Pinned pendpost (MIT, github.com/pendpost/pendpost) run locally as the scheduler for Marketing OS. Installed with --ignore-scripts.",
-  "dependencies": {
-    "pendpost": "2.13.1"
-  }
-}

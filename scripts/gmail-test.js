@@ -27,8 +27,28 @@ const mail = (address, h) => ({ from: { value: [{ address }] }, headers: headers
     assert.ok(!isAutomated(mail('salon@ayu.my'), 'me@gmail.com'));
   });
 
-  await test('the sender only runs send_reply', () => {
-    assert.deepStrictEqual(gmail.actions, ['send_reply']);
+  await test('the sender only runs send_reply and send_email_post', () => {
+    assert.deepStrictEqual(gmail.actions, ['send_reply', 'send_email_post']);
+  });
+
+  await test('an email post goes to each customer on their own, with a STOP line', async () => {
+    process.env.GMAIL_USER = 'shop@gmail.com';
+    process.env.GMAIL_APP_PASSWORD = 'x';
+    const sent = [];
+    const transportFactory = () => ({ sendMail: async (m) => { sent.push(m); return {}; }, close() {} });
+    const out = await gmail.run({ action: 'send_email_post', payload: { to: ['a@b.com', 'A@b.com', 'c@d.com'], subject: 'Raya hours', text: 'We open at 10.' } }, { transportFactory });
+    assert.strictEqual(sent.length, 2);
+    assert.ok(sent.every((m) => typeof m.to === 'string' && !m.bcc && !m.cc));
+    assert.ok(/Reply STOP/.test(sent[0].text));
+    assert.ok(/2 of 2/.test(out));
+  });
+
+  await test('an email post with a gap, no subject or too many people is refused', async () => {
+    const transportFactory = () => { throw new Error('must not connect'); };
+    await assert.rejects(gmail.run({ action: 'send_email_post', payload: { to: ['a@b.com'], subject: 'Hi', text: 'Price [NEED: price]' } }, { transportFactory }), /gap/);
+    await assert.rejects(gmail.run({ action: 'send_email_post', payload: { to: ['a@b.com'], subject: ' ', text: 'Hi' } }, { transportFactory }), /subject/);
+    const many = Array.from({ length: 301 }, (_, i) => `p${i}@x.com`);
+    await assert.rejects(gmail.run({ action: 'send_email_post', payload: { to: many, subject: 'Hi', text: 'Hi' } }, { transportFactory }), /at most 300/);
   });
 
   await test('a bad address, an empty reply or a [NEED] gap is refused before sending', async () => {

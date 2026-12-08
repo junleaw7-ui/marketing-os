@@ -1,8 +1,8 @@
 // Post results by campaign: how many people saw each post, added up per
 // campaign (the name the owner gives posts on the Posts page; not a Meta ad
 // campaign). Numbers come from only two places:
-// - Meta, read by pendpost for posts it published (read_insights). Never
-//   from pendpost's mock mode, whose numbers are simulated.
+// - Meta, read on the owner's click for posts Marketing OS published
+//   (connectors/meta-post). Never from a simulation.
 // - The owner, typed on the post card for posts they posted themselves.
 // Nothing here is estimated: a post with no numbers counts as "no results
 // yet", never as 0.
@@ -36,12 +36,12 @@ function metaNumbers(rows) {
 }
 
 // The numbers for each post: Meta first, then what the owner typed.
-// actions: Outbox items (pendpost ones link a post's draft to the
-// published pendpost post). insights: read_insights items.
+// actions: approved posts (they link a post's draft to what was
+// published). insights: Meta's numbers for them.
 function postResults({ tasks = [], actions = [], insights = [] }) {
   const live = insights.filter((i) => i && i.mode !== 'mock' && !i.gone);
   return tasks.map((t) => {
-    const sent = t.draft ? actions.filter((a) => a.connector === 'pendpost' && a.draft === t.draft && a.status === 'published' && a.payload) : [];
+    const sent = t.draft ? actions.filter((a) => ['pendpost', 'meta-post'].includes(a.connector) && a.draft === t.draft && a.status === 'published' && a.payload) : [];
     const rows = sent.flatMap((a) => live.filter((i) => i.campaign === a.payload.campaign && i.postId === a.payload.postId));
     const meta = metaNumbers(rows);
     const posted = Boolean(t.done || sent.length);
@@ -49,7 +49,7 @@ function postResults({ tasks = [], actions = [], insights = [] }) {
     const r = meta
       ? { source: 'meta', views: meta.views, likes: meta.likes, comments: meta.comments, at: meta.at, link: '' }
       : owner ? { source: 'owner', views: owner.views, likes: owner.likes, comments: owner.comments, replies: owner.replies ?? null, orders: owner.orders ?? null, at: owner.at, link: owner.link || '' } : null;
-    return { id: t.id, topic: t.topic, platform: t.platform, campaign: t.campaign || '', week: t.week || '', postAt: t.postAt || '', posted, scheduledByPendpost: sent.length > 0, results: r };
+    return { id: t.id, topic: t.topic, platform: t.platform, campaign: t.campaign || '', week: t.week || '', postAt: t.postAt || '', posted, postedHere: sent.length > 0, results: r };
   });
 }
 

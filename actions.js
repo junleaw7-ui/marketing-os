@@ -84,7 +84,7 @@ function createActions(root) {
     if (payload) { item.payload = payload; item.payloadHash = hash(payload); }
     item.updatedAt = new Date().toISOString();
     write(item);
-    log(event || status, item, { by: by || 'pendpost', result: item.result });
+    log(event || status, item, { by: by || 'Marketing OS', result: item.result });
     return { action: item };
   }
 
@@ -134,7 +134,7 @@ function createActions(root) {
     log('approved', item, { by });
     try {
       // An executor may return { status: 'scheduled', result } when the
-      // action only completes later (pendpost posts at the scheduled time).
+      // action only completes later (a post goes out at its set time).
       const result = await run(item);
       const later = result && typeof result === 'object' && result.status === 'scheduled';
       item.status = later ? 'scheduled' : 'done';

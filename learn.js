@@ -2,7 +2,7 @@
 //
 // Counted by the server from the business's own records only:
 // - its posts (Posts page, every week), whether each went out, and their
-//   views, likes and comments (from Meta for posts pendpost published, or
+//   views, likes and comments (from Meta for posts Marketing OS published, or
 //   typed in by the owner: results.js);
 // - what customers wrote about (Inbox and enquiries, sorted into the owner's
 //   own topic list: dashboards.js).

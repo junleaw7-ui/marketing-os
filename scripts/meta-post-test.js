@@ -1,0 +1,156 @@
+// Tests for Facebook and Instagram posting (connectors/meta-post) against a
+// fake Graph API: nothing reaches Meta. Run: npm run test:meta-post
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { createActions } = require('../actions');
+const { createPublisher } = require('../connectors/meta-post/publisher');
+
+let passed = 0;
+let failed = 0;
+function check(name, cond) {
+  if (cond) { passed += 1; console.log(`  ok  ${name}`); } else { failed += 1; console.log(`  FAIL ${name}`); }
+}
+
+// A fake Graph API. `scopes` is what debug_token reports.
+function fakeMeta({ scopes = ['pages_manage_posts', 'instagram_content_publish'], failInstagram = false } = {}) {
+  const calls = [];
+  const json = (body, status = 200) => ({ ok: status < 400, status, json: async () => body });
+  async function fetchImpl(url, opts = {}) {
+    const u = new URL(url);
+    const p = u.pathname.replace(/^\/v[\d.]+\//, '');
+    calls.push({ method: opts.method, path: p, body: opts.body });
+    if (u.searchParams.get('access_token') !== 'TOKEN') return json({ error: { message: 'bad token' } }, 400);
+    if (p === 'debug_token') return json({ data: { is_valid: true, type: 'PAGE', scopes } });
+    if (opts.method === 'POST' && p === 'PAGE/photos') {
+      const unpublished = opts.body.get('published') === 'false';
+      return json(unpublished ? { id: 'TMP1' } : { id: 'PH1', post_id: 'PAGE_POST1' });
+    }
+    if (opts.method === 'GET' && p === 'TMP1') return json({ images: [{ width: 1080, source: 'https://cdn.example/tmp1.jpg' }] });
+    if (opts.method === 'DELETE' && p === 'TMP1') return json({ success: true });
+    if (opts.method === 'POST' && p === 'IG/media') {
+      if (failInstagram) return json({ error: { message: 'The aspect ratio is not supported.' } }, 400);
+      return json({ id: 'C1' });
+    }
+    if (opts.method === 'GET' && p === 'C1') return json({ status_code: 'FINISHED' });
+    if (opts.method === 'POST' && p === 'IG/media_publish') return json({ id: 'M1' });
+    if (opts.method === 'GET' && p === 'M1') return json({ permalink: 'https://instagram.com/p/x' });
+    return json({ error: { message: `unexpected ${opts.method} ${p}` } }, 400);
+  }
+  return { fetchImpl, calls };
+}
+
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64').toString('base64');
+
+async function setup(opts = {}) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'mos-meta-post-'));
+  fs.mkdirSync(path.join(root, 'logs'), { recursive: true });
+  const actions = createActions(root);
+  const meta = fakeMeta(opts);
+  let clock = Date.parse('2026-12-08T02:00:00Z');
+  let paused = false;
+  const pub = createPublisher({
+    root, actions, settings: { meta: { postBusiness: '' } }, labelFor: (b) => b || 'Pixel & Co.',
+    paused: () => paused, fetchImpl: meta.fetchImpl, now: () => clock,
+  });
+  const approve = (id) => actions.decide(id, 'approve', async () => ({ status: 'scheduled', result: 'ok' }), 'owner');
+  return { root, actions, meta, pub, approve, tick: (o) => pub.tick(o), setClock: (t) => { clock = t; }, getClock: () => clock, pause: (v) => { paused = v; } };
+}
+
+(async () => {
+  process.env.META_PAGE_ID = 'PAGE';
+  process.env.META_PAGE_ACCESS_TOKEN = 'TOKEN';
+  process.env.META_IG_USER_ID = 'IG';
+  delete process.env.META_PAGE_ID_IDEX;
+
+  console.log('Status per business');
+  {
+    const t = await setup();
+    check('Pixel & Co. (the post business) may post', t.pub.status('').allowed === true);
+    const other = t.pub.status('idex');
+    check('a business without its own Page may not', other.allowed === false && other.envName === 'META_PAGE_ID_IDEX');
+  }
+
+  console.log('Post now: Facebook and Instagram');
+  {
+    const t = await setup();
+    const out = await t.pub.prepare({ business: '', text: 'Hello from Marketing OS', platforms: ['facebook', 'instagram'], postNow: true, media: { name: 'a.png', base64: PNG } });
+    check('prepare makes a pending action with no blockers', out.action && out.action.status === 'pending' && out.blockers.length === 0);
+    check('nothing is posted before approval', !t.meta.calls.some((c) => c.method === 'POST'));
+    await t.approve(out.action.id);
+    await t.tick({ id: out.action.id });
+    const a = t.actions.read(out.action.id);
+    check('it is published', a.status === 'published');
+    check('Facebook and Instagram ids are kept', a.payload.posted.facebook.postId === 'PAGE_POST1' && a.payload.posted.instagram.id === 'M1');
+    check('the temporary photo for Instagram is deleted', t.meta.calls.some((c) => c.method === 'DELETE' && c.path === 'TMP1'));
+    check('the saved photo is removed after posting', !fs.existsSync(path.join(t.root, 'actions', 'media', a.payload.media)));
+  }
+
+  console.log('Scheduled, paused, then due');
+  {
+    const t = await setup();
+    const at = new Date(t.getClock() + 3600 * 1000).toISOString();
+    const out = await t.pub.prepare({ business: '', text: 'Later post', platforms: ['facebook'], scheduledAt: at, media: { name: 'a.png', base64: PNG } });
+    await t.approve(out.action.id);
+    await t.tick();
+    check('not posted before its time', t.actions.read(out.action.id).status === 'scheduled');
+    t.setClock(Date.parse(at) + 1000);
+    t.pause(true);
+    await t.tick();
+    check('not posted while sending is paused', t.actions.read(out.action.id).status === 'scheduled');
+    t.pause(false);
+    await t.tick();
+    check('posted once due and resumed', t.actions.read(out.action.id).status === 'published');
+    const posts = t.meta.calls.filter((c) => c.method === 'POST' && c.path === 'PAGE/photos').length;
+    await t.tick();
+    check('posted only once', t.meta.calls.filter((c) => c.method === 'POST' && c.path === 'PAGE/photos').length === posts);
+  }
+
+  console.log('Missing permission and failures');
+  {
+    const t = await setup({ scopes: ['pages_read_engagement'] });
+    const out = await t.pub.prepare({ business: '', text: 'x', platforms: ['facebook', 'instagram'], postNow: true, media: { name: 'a.png', base64: PNG } });
+    check('missing permissions are named as blockers', out.blockers.length === 2 && out.blockers.some((b) => /pages_manage_posts/.test(b)) && out.blockers.some((b) => /instagram_content_publish/.test(b)));
+  }
+  {
+    const t = await setup({ failInstagram: true });
+    const out = await t.pub.prepare({ business: '', text: 'x', platforms: ['facebook', 'instagram'], postNow: true, media: { name: 'a.png', base64: PNG } });
+    await t.approve(out.action.id);
+    await t.tick({ id: out.action.id });
+    const a = t.actions.read(out.action.id);
+    check('a platform failure marks it failed with the reason', a.status === 'failed' && /aspect ratio/.test(a.result));
+    check('the platform that worked is kept', Boolean(a.payload.posted.facebook) && !a.payload.posted.instagram);
+    const re = await t.pub.reschedule(a, new Date(t.getClock() + 10 * 60 * 1000).toISOString(), 'owner');
+    check('a failed post can be tried again at a new time', re.action && re.action.status === 'scheduled' && Boolean(re.action.payload.posted.facebook));
+  }
+  {
+    const t = await setup();
+    const out = await t.pub.prepare({ business: '', text: 'x', platforms: ['facebook'], postNow: true, media: { name: 'a.png', base64: PNG } });
+    await t.approve(out.action.id);
+    fs.writeFileSync(path.join(t.root, 'actions', 'media', out.action.payload.media), 'changed');
+    await t.tick({ id: out.action.id });
+    const a = t.actions.read(out.action.id);
+    check('a photo changed after approval is not posted', a.status === 'failed' && !t.meta.calls.some((c) => c.method === 'POST' && c.path === 'PAGE/photos'));
+  }
+  {
+    const t = await setup();
+    const at = new Date(t.getClock() + 3600 * 1000).toISOString();
+    const out = await t.pub.prepare({ business: '', text: 'x', platforms: ['facebook'], scheduledAt: at, media: { name: 'a.png', base64: PNG } });
+    await t.approve(out.action.id);
+    t.setClock(Date.parse(at) + 7 * 3600 * 1000);
+    await t.tick();
+    const a = t.actions.read(out.action.id);
+    check('a post more than 6 hours late is not posted', a.status === 'failed' && /Missed its time/.test(a.result));
+  }
+  {
+    const t = await setup();
+    const bad = await t.pub.prepare({ business: '', text: 'x', platforms: ['facebook'], scheduledAt: new Date(t.getClock() + 30000).toISOString(), media: { name: 'a.png', base64: PNG } });
+    check('a time under 2 minutes away is refused', /2 minutes/.test(bad.error || ''));
+    const tags = Array.from({ length: 31 }, (_, i) => `#t${i}`).join(' ');
+    const many = await t.pub.prepare({ business: '', text: tags, platforms: ['instagram'], postNow: true, media: { name: 'a.png', base64: PNG } });
+    check('more than 30 hashtags is refused for Instagram', /30 hashtags/.test(many.error || ''));
+  }
+
+  console.log(`\n${passed} passed, ${failed} failed`);
+  process.exit(failed ? 1 : 0);
+})();
