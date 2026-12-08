@@ -1180,3 +1180,135 @@ a.sc-chip:hover { color: var(--text-primary); }
 /* The travelling light is a ring on the border only, never over the words. */
 .gen-btn::after { inset: -2px; padding: 2px; -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); z-index: 0; pointer-events: none; }
 .gen-btn > * { position: relative; z-index: 1; }
+
+/* ── Custom DateTimePicker ───────────────────────────────────────────────────
+   Design follows Component Library's Calendar (ZenBen5173/component-library,
+   src/components/ui/calendar.tsx), built in vanilla JS + CSS tokens. */
+.dtp-src { display: none !important; }   /* the original <input> kept in DOM for .value / events */
+.dtp { position: relative; display: block; width: 100%; }
+.post-when .dtp { max-width: 220px; }
+
+/* Trigger button — styled to match the existing datetime-local input look */
+.dtp-trigger {
+  display: inline-flex; align-items: center; gap: 8px;
+  width: 100%; padding: 7px 10px;
+  border: 1px solid var(--border); border-radius: 8px;
+  background: var(--background); color: var(--text-primary);
+  font: inherit; font-size: 0.86rem; cursor: pointer; text-align: left;
+  transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+.dtp-trigger:hover { border-color: var(--accent); }
+.dtp-trigger:focus-visible { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.dtp-trigger[aria-expanded="true"] { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.dtp-trigger-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dtp-trigger .dtp-icon { flex-shrink: 0; color: var(--text-secondary); }
+/* Override existing rules that style the now-hidden source input */
+.cal-detail-when .dtp-trigger { border-radius: 10px; padding: 8px 10px; font-weight: 400; }
+#sched-edit .dtp-trigger { border-radius: 7px; }
+
+/* Popover */
+.dtp-pop {
+  position: absolute; top: calc(100% + 6px); left: 0; z-index: 400;
+  min-width: 264px;
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 12px; box-shadow: var(--shadow-lift);
+  padding: 14px; overflow: hidden;
+  animation: dtpIn 140ms ease both;
+}
+.dtp-pop[hidden] { display: none; }
+.dtp-pop--up { top: auto; bottom: calc(100% + 6px); animation-name: dtpInUp; }
+.dtp-pop--out { animation-name: dtpOut; animation-duration: 120ms; }
+.dtp-pop--up.dtp-pop--out { animation-name: dtpOutUp; }
+@keyframes dtpIn    { from { opacity: 0; transform: translateY( 6px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes dtpInUp  { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes dtpOut   { from { opacity: 1; transform: translateY( 0);   } to { opacity: 0; transform: translateY( 6px); } }
+@keyframes dtpOutUp { from { opacity: 1; transform: translateY( 0);   } to { opacity: 0; transform: translateY(-6px); } }
+
+/* Calendar: navigation row */
+.dtp-cal-nav {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: 10px;
+}
+.dtp-cal-title { font-size: 0.875rem; font-weight: 600; color: var(--text-primary); }
+.dtp-nav-btn {
+  display: flex; align-items: center; justify-content: center;
+  width: 28px; height: 28px; padding: 0; border: none; border-radius: 6px;
+  background: transparent; color: var(--text-secondary); cursor: pointer;
+  transition: background 100ms ease, color 100ms ease;
+}
+.dtp-nav-btn:hover { background: var(--fill); color: var(--text-primary); }
+
+/* Calendar: weekday headers */
+.dtp-wdays {
+  display: grid; grid-template-columns: repeat(7, 1fr);
+  margin-bottom: 3px;
+}
+.dtp-wdays span {
+  text-align: center; font-size: 0.7rem; font-weight: 500;
+  color: var(--text-secondary); padding: 2px 0;
+}
+
+/* Calendar: day grid */
+.dtp-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 1px; }
+.dtp-day {
+  aspect-ratio: 1; display: flex; align-items: center; justify-content: center;
+  border: none; border-radius: 6px; padding: 0;
+  background: transparent; color: var(--text-primary);
+  font: inherit; font-size: 0.8rem; cursor: pointer;
+  transition: background 100ms ease, color 100ms ease;
+}
+.dtp-day:hover { background: var(--fill); }
+.dtp-day.is-out { color: var(--text-tertiary); }
+.dtp-day.is-today { color: var(--accent); font-weight: 700; }
+.dtp-day.is-sel {
+  background: var(--accent); color: var(--text-on-accent);
+  font-weight: 600; border-radius: 7px;
+}
+.dtp-day.is-sel.is-today { background: var(--accent); color: var(--text-on-accent); }
+
+/* Divider between calendar and time picker */
+.dtp-divider { height: 1px; background: var(--border); margin: 12px -14px; }
+
+/* Time picker row */
+.dtp-time {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  padding: 2px 0;
+}
+.dtp-spin-group { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.dtp-step {
+  display: flex; align-items: center; justify-content: center;
+  width: 28px; height: 22px; padding: 0; border: none; border-radius: 5px;
+  background: transparent; color: var(--text-secondary); cursor: pointer;
+  transition: background 100ms ease, color 100ms ease;
+}
+.dtp-step:hover { background: var(--fill); color: var(--text-primary); }
+.dtp-spin-val {
+  width: 38px; padding: 3px 0; text-align: center;
+  border: 1px solid var(--border); border-radius: 6px;
+  background: var(--fill); color: var(--text-primary);
+  font: inherit; font-size: 1rem; font-weight: 600;
+  -moz-appearance: textfield;
+}
+.dtp-spin-val::-webkit-inner-spin-button,
+.dtp-spin-val::-webkit-outer-spin-button { -webkit-appearance: none; }
+.dtp-spin-val:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+.dtp-colon {
+  font-size: 1rem; font-weight: 700; color: var(--text-primary);
+  line-height: 1; margin-top: 24px; /* align with the number inputs */
+}
+.dtp-ampm {
+  display: flex; flex-direction: column; gap: 2px;
+  margin-top: 24px; /* align with the number inputs */
+}
+.dtp-ampm-btn {
+  padding: 2px 8px; border-radius: 5px;
+  border: 1px solid var(--border);
+  background: transparent; color: var(--text-secondary);
+  font: inherit; font-size: 0.72rem; font-weight: 600; cursor: pointer;
+  transition: background 100ms ease, border-color 100ms ease, color 100ms ease;
+}
+.dtp-ampm-btn:hover { background: var(--fill); color: var(--text-primary); }
+.dtp-ampm-btn.is-on {
+  background: var(--accent); border-color: var(--accent);
+  color: var(--text-on-accent);
+}
