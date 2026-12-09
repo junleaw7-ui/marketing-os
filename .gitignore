@@ -74,3 +74,6 @@ memory/customers.json
 
 # Shop sales reports the owner imported (Shopee, Lazada, website): per machine
 memory/sales.json
+
+# Assembled prompts saved with SAVE_PROMPTS=1 (hold brand profile, memory, library)
+logs/prompts/

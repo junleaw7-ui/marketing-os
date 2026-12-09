@@ -640,6 +640,16 @@ function runSkill({ skillName, brief, clientName, referenceFile, taskId, referen
     `Brief: ${brief}`,
   ].join('\n');
 
+  // SAVE_PROMPTS=1 keeps the exact assembled prompt, so an evaluation can send
+  // the same text to other models (scripts/model-compare.js). Off by default:
+  // prompts hold the business's brand profile, memory and library.
+  if (process.env.SAVE_PROMPTS === '1') {
+    const dir = path.join(ROOT, 'logs', 'prompts');
+    fs.mkdirSync(dir, { recursive: true });
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+    fs.writeFileSync(path.join(dir, `${stamp}_${clientName || 'root'}_${skillName}.txt`), prompt);
+  }
+
   runClaude(prompt, connectorRun, (err, stdout, stderr, appCalls) => {
     const appsUsed = describeAppCalls(appCalls);
     if (appsUsed) logLine('connectors.log', `${new Date().toISOString()} ${skillName} ${clientName || 'root'} ${appsUsed}`);
