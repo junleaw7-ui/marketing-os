@@ -2846,7 +2846,7 @@ async function readAboutBusiness({ mode, key, label, store, scope, ids, url, cat
     }
     let pages = [];
     if (site) {
-      try { pages = await LIBIMPORT.readSite(site); } catch (err) { return { error: err.message || 'Could not read that website.' }; }
+      try { pages = await LIBIMPORT.readSite(site, { shop: true }); } catch (err) { return { error: err.message || 'Could not read that website.' }; }
       if (!pages.length) return { error: 'No text found on that page.' };
     }
     const attached = others.length ? store.forRun(scope, others) : { block: '' };

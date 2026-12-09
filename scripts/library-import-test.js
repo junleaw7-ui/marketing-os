@@ -90,6 +90,33 @@ test('website: reads the home page plus linked pages, follows a safe redirect, r
   await assert.rejects(LI.readSite('https://bad.example/', { fetchImpl, lookup }), /not a public website/);
 });
 
+test('website shop: product pages from the sitemap and links, menus that repeat are dropped', async () => {
+  const lookup = async () => [{ address: '93.184.216.34' }];
+  const menu = '<div>HOME</div><div>SHOP</div><div>SHAMPOO</div><div>STYLING</div>';
+  const site = {
+    'https://shop.example/': { html: `${menu}<p>Welcome</p><a href="/collections/all">Shop</a>` },
+    'https://shop.example/collections/all': { html: `${menu}<a href="/collections/all/products/clay">Clay</a><a href="/products/foam?v=1">Foam</a>` },
+    'https://shop.example/robots.txt': { type: 'text/plain', html: 'Sitemap: https://shop.example/sitemap.xml' },
+    'https://shop.example/sitemap.xml': { type: 'application/xml', html: '<sitemapindex><sitemap><loc>https://shop.example/sitemap_products.xml</loc></sitemap></sitemapindex>' },
+    'https://shop.example/sitemap_products.xml': { type: 'application/xml', html: '<urlset><url><loc>https://shop.example/products/mist</loc></url><url><loc>https://other.example/products/x</loc></url></urlset>' },
+    'https://shop.example/products/mist': { html: `${menu}<h1>Styling Mist</h1><p>RM 34.00</p>` },
+    'https://shop.example/products/clay': { html: `${menu}<h1>Styling Clay</h1><p>RM 45.00</p>` },
+    'https://shop.example/products/foam': { html: `${menu}<h1>Curl Foam</h1><p>RM 42.00</p>` },
+  };
+  const fetchImpl = async (u) => {
+    const p = site[u];
+    if (!p) return { ok: false, status: 404, headers: new Map() };
+    return { ok: true, status: 200, headers: new Map([['content-type', p.type || 'text/html']]), arrayBuffer: async () => Buffer.from(p.html) };
+  };
+  const plain = await LI.readSite('shop.example', { fetchImpl, lookup });
+  assert.strictEqual(plain.length, 2);
+  const pages = await LI.readSite('shop.example', { fetchImpl, lookup, shop: true });
+  assert.deepStrictEqual(pages.map((p) => p.url).slice(2).sort(), ['https://shop.example/products/clay', 'https://shop.example/products/foam', 'https://shop.example/products/mist']);
+  const mist = pages.find((p) => p.url.endsWith('/mist'));
+  assert.ok(mist.text.includes('Styling Mist') && mist.text.includes('RM 34.00'));
+  assert.ok(!pages.some((p) => p.text.includes('SHAMPOO')));
+});
+
 test('library: addMany updates or keeps same-name items, remembers the website, keeps dismissed', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'libimp-'));
   fs.mkdirSync(path.join(dir, 'memory'));

@@ -98,7 +98,10 @@ Set up my business and the Brand profile page share one box for this
 (`business-read.js`): the owner drops photos, screenshots, a PDF or a
 price list, or pastes the website. Excel/CSV cells are copied as typed;
 pictures and pages are read by the assistant, and a line quoted from the
-website must quote words really on the page. The owner ticks what to keep:
+website must quote words really on the page. For a shop website the server
+also reads each product page (from the sitemap or product links, up to 60,
+`readSite(url, { shop: true })` in `library-import.js`) and drops menu text
+that repeats on every page. The owner ticks what to keep:
 at set up it fills the form, ticked facts go into "How your business
 sounds" (`BRAND.md`, under "## About the business") and ticked items into
 the Shop. The Brand profile page no longer shows the library's facts,

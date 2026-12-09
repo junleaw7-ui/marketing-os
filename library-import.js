@@ -127,17 +127,17 @@ async function checkUrl(raw, lookup = dns.lookup) {
   return u;
 }
 
-async function fetchPage(url, { fetchImpl = globalThis.fetch, lookup } = {}) {
+async function fetchPage(url, { fetchImpl = globalThis.fetch, lookup, xml = false } = {}) {
   let current = await checkUrl(url, lookup);
   for (let hop = 0; hop < 4; hop += 1) {
-    const res = await fetchImpl(current.href, { redirect: 'manual', signal: AbortSignal.timeout(15000), headers: { 'User-Agent': 'Mozilla/5.0 (compatible; MarketingOS library reader)', Accept: 'text/html' } });
+    const res = await fetchImpl(current.href, { redirect: 'manual', signal: AbortSignal.timeout(15000), headers: { 'User-Agent': 'Mozilla/5.0 (compatible; MarketingOS library reader)', Accept: xml ? 'application/xml, text/xml, text/plain' : 'text/html' } });
     if (res.status >= 300 && res.status < 400 && res.headers.get('location')) {
       current = await checkUrl(new URL(res.headers.get('location'), current).href, lookup);
       continue;
     }
     if (!res.ok) throw new Error(`The website answered ${res.status}.`);
     const type = res.headers.get('content-type') || '';
-    if (type && !/html|text\/plain/i.test(type)) throw new Error('That address is not a web page.');
+    if (type && !(xml ? /xml|text\/plain/i : /html|text\/plain/i).test(type)) throw new Error('That address is not a web page.');
     const buf = Buffer.from(await res.arrayBuffer());
     if (buf.length > MAX_PAGE_BYTES) throw new Error('That page is too big to read.');
     return { url: current.href, html: buf.toString('utf8') };
@@ -179,18 +179,123 @@ function usefulLinks(html, base) {
   return out.slice(0, MAX_PAGES - 1);
 }
 
+// Product pages: same-site links shaped like one product, the way most
+// shop builders name them (Shopify, EasyStore, SiteGiant, WooCommerce...).
+const PRODUCT_PATH = /\/(products?|item|items|p|produk)\/[^/?#]+\/?$/i;
+function productLinks(html, base) {
+  const host = new URL(base).hostname;
+  const out = [];
+  for (const m of String(html).matchAll(/<a\b[^>]*href=["']([^"'#]+)["']/gi)) {
+    let u;
+    try { u = new URL(m[1], base); } catch (e) { continue; }
+    if (u.hostname !== host || !PRODUCT_PATH.test(u.pathname)) continue;
+    u.search = ''; u.hash = '';
+    // /collections/x/products/y is the same product as /products/y.
+    const href = new URL(u.pathname.replace(/^.*?(\/(products?|item|items|p|produk)\/)/i, '$1'), u).href;
+    if (!out.includes(href)) out.push(href);
+  }
+  return out;
+}
+
+// The shop's sitemap lists every product page, also ones no menu links to.
+async function sitemapProducts(base, opts = {}) {
+  const host = new URL(base).hostname;
+  const locs = (xml) => [...String(xml).matchAll(/<loc>\s*([^<\s]+)\s*<\/loc>/gi)].map((m) => m[1].replace(/&amp;/g, '&'));
+  let index = [];
+  try {
+    const robots = await fetchPage(new URL('/robots.txt', base).href, { ...opts, xml: true });
+    index = [...robots.html.matchAll(/^\s*sitemap:\s*(\S+)/gim)].map((m) => m[1]);
+  } catch (e) { /* no robots.txt */ }
+  if (!index.length) index = [new URL('/sitemap.xml', base).href];
+  const out = [];
+  const seen = new Set();
+  const queue = [...index];
+  while (queue.length && seen.size < 6) {
+    const sm = queue.shift();
+    if (seen.has(sm)) continue;
+    seen.add(sm);
+    let xml;
+    try { xml = (await fetchPage(sm, { ...opts, xml: true })).html; } catch (e) { continue; }
+    for (const loc of locs(xml)) {
+      let u;
+      try { u = new URL(loc); } catch (e) { continue; }
+      if (u.hostname !== host) continue;
+      if (/\.xml$/i.test(u.pathname)) {
+        if (/product|produk|item/i.test(u.pathname)) queue.unshift(u.href);
+        else if (/<sitemapindex/i.test(xml)) queue.push(u.href);
+      }
+      else if (PRODUCT_PATH.test(u.pathname) && !out.includes(u.href)) out.push(u.href);
+    }
+  }
+  return out;
+}
+
+// Menus, footers and pop-ups repeat on every page and fill the text budget.
+// A run of 3+ lines that each appear on most pages is dropped; single
+// repeated words between real content ("Sale price") stay.
+function dropRepeated(pages) {
+  if (pages.length < 3) return pages;
+  const count = new Map();
+  for (const p of pages) for (const l of new Set(p.text.split('\n').map((x) => x.trim()).filter(Boolean))) count.set(l, (count.get(l) || 0) + 1);
+  const common = (l) => (count.get(l.trim()) || 0) >= Math.max(3, pages.length * 0.5);
+  return pages.map((p) => {
+    const lines = p.text.split('\n');
+    const keep = [];
+    for (let i = 0; i < lines.length;) {
+      if (!common(lines[i])) { keep.push(lines[i]); i += 1; continue; }
+      let j = i;
+      while (j < lines.length && (common(lines[j]) || !lines[j].trim())) j += 1;
+      if (j - i < 3) keep.push(...lines.slice(i, j));
+      i = j;
+    }
+    return { ...p, text: keep.join('\n').replace(/\n\s*\n+/g, '\n').trim() };
+  });
+}
+
+async function fetchAll(urls, opts, limit = 6) {
+  const out = new Array(urls.length);
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(limit, urls.length) }, async () => {
+    while (next < urls.length) {
+      const i = next++;
+      try { const p = await fetchPage(urls[i], opts); out[i] = { url: p.url, text: htmlToText(p.html) }; } catch (e) { /* one page failing is fine */ }
+    }
+  }));
+  return out.filter(Boolean);
+}
+
+const MAX_PRODUCT_PAGES = 60;
+const MAX_PRODUCT_TEXT = 1000;
+const MAX_SHOP_TEXT = 60000;
+
+// opts.shop: also read each product page (sitemap first, then product links
+// on the pages read), so a shop's items and prices are all there.
 async function readSite(url, opts = {}) {
   const first = await fetchPage(url, opts);
-  const pages = [{ url: first.url, text: htmlToText(first.html) }];
+  const htmls = [first.html];
+  let pages = [{ url: first.url, text: htmlToText(first.html) }];
   for (const link of usefulLinks(first.html, first.url)) {
     try {
       const p = await fetchPage(link, opts);
       pages.push({ url: p.url, text: htmlToText(p.html) });
+      htmls.push(p.html);
     } catch (e) { /* one page failing is fine */ }
+  }
+  let products = [];
+  if (opts.shop) {
+    const fromMap = await sitemapProducts(first.url, opts).catch(() => []);
+    const fromLinks = htmls.flatMap((h, i) => productLinks(h, pages[i] ? pages[i].url : first.url));
+    const urls = [...new Set([...fromMap, ...fromLinks])].filter((u) => !pages.some((p) => p.url === u)).slice(0, MAX_PRODUCT_PAGES);
+    products = await fetchAll(urls, opts);
+    const cleaned = dropRepeated([...pages, ...products]);
+    pages = cleaned.slice(0, pages.length);
+    products = cleaned.slice(pages.length).map((p) => ({ ...p, text: p.text.slice(0, MAX_PRODUCT_TEXT) }));
   }
   let left = MAX_TEXT;
   for (const p of pages) { p.text = p.text.slice(0, Math.max(0, left)); left -= p.text.length; }
-  return pages.filter((p) => p.text);
+  left = MAX_SHOP_TEXT;
+  for (const p of products) { p.text = p.text.slice(0, Math.max(0, left)); left -= p.text.length; }
+  return [...pages, ...products].filter((p) => p.text);
 }
 
 function sitePrompt(businessName, pages) {
@@ -235,4 +340,4 @@ function parseSuggestions(out, pages) {
   return res;
 }
 
-module.exports = { readSheets, guessHeader, guessColumns, formatPrice, toProducts, checkUrl, isPrivateIp, htmlToText, usefulLinks, readSite, sitePrompt, parseSuggestions };
+module.exports = { readSheets, guessHeader, guessColumns, formatPrice, toProducts, checkUrl, isPrivateIp, htmlToText, usefulLinks, productLinks, dropRepeated, readSite, sitePrompt, parseSuggestions };
