@@ -112,8 +112,7 @@ your library?**):
 
 ## 2. Switch on the apps you want (once per business)
 
-**Business → Connected apps**, or the plug button in the top bar on any
-page. Each app has an on/off switch. An app only works for the business it
+Click the plug button in the top bar, on any page. Each app has an on/off switch. An app only works for the business it
 is switched on for.
 
 | App | What it gives the tools | Switch it on when |
@@ -269,7 +268,7 @@ prices, a supplier, an investor or a reporter.
    brings it back.
 
 **Emails come in by themselves** once Gmail is switched on for the business
-(**Business → Connected apps → Gmail**): every 15
+(the plug button in the top bar → **Gmail**): every 15
 minutes while the dashboard is open, when you open the Inbox, or when you
 click **Check Gmail now**. It shows
 emails people wrote in the last 7 days (not newsletters or automatic
@@ -362,7 +361,7 @@ who saved your number.
    preview picture only after you open the design once: click **Refresh
    preview** afterwards.
 4. Needs Canva switched on for your business (section 2). If not, the box
-   says so with a link to **Connected apps**.
+   says so: use the plug button in the top bar.
 
 ### Insights: what your numbers and customers say
 
@@ -668,14 +667,14 @@ this draft** chips that open the natural next tool with this draft attached.
 |---|---|
 | "This took longer than ... minutes" | Click **Try again**; a shorter request is usually quicker. Your request is kept. |
 | A file "couldn't be read" / "Old Word files (.doc)" | Save it as .docx / .xlsx / PDF and add it again. |
-| "Canva is not switched on for this business" | **Business → Connected apps**, switch on **Canva**. |
+| "Canva is not switched on for this business" | Plug button in the top bar, switch on **Canva**. |
 | "Canva may still have made it" | Look in your Canva's recent designs before trying again, so you don't get two. The dashboard also searches for it and lists it if found. |
 | Canva design has no preview | Open it once in Canva, then **Refresh preview**. |
 | "Instagram needs a public image URL" | Set a public media host once in pendpost's Settings, or schedule to Facebook. |
 | "Today's limit of 40 AI photos is reached" | It resets tomorrow (or change `media.dailyImages` in settings.json). |
 | A Meta token "stopped working" | Make a new token (README, Meta setup) and update .env. |
 | A chart says "The attached file ... is no longer here" | Attach the sheet again and run the tool again. |
-| No emails in the Inbox | **Business → Connected apps**, switch on **Gmail**, then **Check Gmail now**. Only emails from the last 7 days show. |
+| No emails in the Inbox | Plug button in the top bar, switch on **Gmail**, then **Check Gmail now**. Only emails from the last 7 days show. |
 | "That address is not a public website" | Type your shop's public web address (`www.yourshop.com.my`). Addresses on this computer or your office network are never read. |
 | "Nothing on those pages could be used" | Try the address of your About or Products page, or **Import a price list** instead. |
 | "Nobody here can get a broadcast yet" | Your customers are **Not asked yet**. Ask them, then set **Updates** to **Agreed** on **Messages → Customers**. |

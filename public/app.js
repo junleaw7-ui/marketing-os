@@ -250,7 +250,6 @@ const SEARCH_PAGES = [
   ['#/profile', 'Brand profile', 'How your business sounds, facts, contacts and standard answers'],
   ['#/shop', 'Shop', 'Your products and prices, from files and screenshots'],
   ['#/sales', 'Shop sales', 'Units and sales per item from Shopee, Lazada and your website'],
-  ['#/apps', 'Connected apps', 'Switch apps on or off'],
   ['#/settings', 'Settings', 'Language, speech, pause sending'],
   ['#/history', 'All drafts', 'Everything written so far'],
 ];
@@ -500,7 +499,7 @@ const NAV_GROUPS = {
   '/posts': ['/posts', '/calendar', '/history'],
   '/inbox': ['/inbox', '/customers'],
   '/insights': ['/insights', '/results', '/sales'],
-  '/profile': ['/profile', '/library', '/shop', '/apps', '/settings', '/onboard', '/more', '/create', '/studio', '/how', '/map', '/chart'],
+  '/profile': ['/profile', '/library', '/shop', '/settings', '/onboard', '/more', '/create', '/studio', '/how', '/map', '/chart'],
 };
 
 // Back button on every page reached by a click. It goes back to the page the
@@ -510,12 +509,12 @@ const NAV_GROUPS = {
 const PAGE_NAMES = {
   '/': 'Home', '/posts': 'Posts', '/insights': 'Insights', '/profile': 'Brand profile', '/more': 'More',
   '/create': 'All tools', '/studio': 'Photos & videos', '/results': 'Ad results', '/how': 'How it works',
-  '/map': 'Map', '/chart': 'Chart', '/history': 'All drafts', '/calendar': 'Calendar', '/apps': 'Connected apps', '/settings': 'Settings', '/library': 'Brand profile', '/inbox': 'Messages', '/customers': 'Customers', '/shop': 'Shop', '/sales': 'Shop sales',
+  '/map': 'Map', '/chart': 'Chart', '/history': 'All drafts', '/calendar': 'Calendar', '/settings': 'Settings', '/library': 'Brand profile', '/inbox': 'Messages', '/customers': 'Customers', '/shop': 'Shop', '/sales': 'Shop sales',
   '/onboard': 'Set up my business', '/welcome': 'Welcome',
 };
 const PAGE_PARENT = {
   '/history': '/posts', '/calendar': '/posts', '/create': '/more', '/studio': '/more', '/results': '/insights', '/how': '/more', '/more': '/profile',
-  '/map': '/how', '/chart': '/how', '/apps': '/profile', '/settings': '/profile', '/library': '/profile', '/customers': '/inbox', '/shop': '/profile', '/sales': '/insights',
+  '/map': '/how', '/chart': '/how', '/settings': '/profile', '/library': '/profile', '/customers': '/inbox', '/shop': '/profile', '/sales': '/insights',
 };
 const NAV_ROUTES = new Set(['/', '/posts', '/inbox', '/insights', '/profile']);
 
@@ -637,8 +636,6 @@ async function router() {
       await renderSettingsPage(view);
     } else if (route === '/onboard') {
       renderOnboard(view);
-    } else if (route === '/apps') {
-      await renderApps(view);
     } else if (route === '/approvals') {
       // The Outbox is gone: sending happens from each message and post.
       location.hash = '#/inbox';
@@ -2209,7 +2206,7 @@ async function renderHistory(view) {
 /* ---------- My business: Profile, Apps, Settings ---------- */
 
 function businessTabs(active) {
-  const tabs = [['/profile', 'Brand profile'], ['/shop', 'Shop'], ['/apps', 'Connected apps'], ['/settings', 'Settings'], ['/more', 'More']];
+  const tabs = [['/profile', 'Brand profile'], ['/shop', 'Shop'], ['/settings', 'Settings'], ['/more', 'More']];
   return `<nav class="sub-tabs" aria-label="My business">${tabs.map(([route, label]) => `<a href="#${route}" class="sub-tab${route === active ? ' active' : ''}">${escapeHtml(label)}</a>`).join('')}<a href="#/onboard" class="sub-tab sub-tab-add">+ Add a business</a></nav>`;
 }
 
@@ -2985,8 +2982,8 @@ const APP_BADGE = {
   whatsapp: 'whatsapp', 'email-brevo': 'email', 'whatsapp-business': 'whatsapp',
 };
 
-// One row per app: badge, name, on/off switch. The Connected apps page and
-// the plug menu in the top bar show the same rows.
+// The plug menu in the top bar (shell.js): one row per app, with its badge,
+// name and on/off switch.
 function appRowsHtml(apps) {
   return `<div class="app-rows">${apps.map((a) => `
     <label class="app-row">
@@ -3015,10 +3012,6 @@ function wireAppRows(root) {
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'Could not change this app.');
         state.scheduleStatus = null;
-        // The page and the menu can both be open: keep them the same.
-        if (state.activeClient === client) {
-          document.querySelectorAll(`[data-app-switch="${box.dataset.appSwitch}"]`).forEach((other) => { other.checked = on; });
-        }
         showToast(`${name} is ${on ? 'on' : 'off'} for ${business}.`, 'success');
       } catch (err) {
         box.checked = !on;
@@ -3284,17 +3277,6 @@ function noteFromDraft(body, label) {
 }
 
 // renderInbox: inbox-view.js (each app in its own look).
-
-async function renderApps(view) {
-  view.innerHTML = `<div class="empty-state">Loading apps...</div>`;
-  const apps = await loadConnectors();
-  view.innerHTML = `
-    ${businessTabs('/apps')}
-    <div class="page-head"><h1 class="page-title">Connected apps</h1></div>
-    <div class="apps-panel">${appRowsHtml(apps)}</div>
-  `;
-  wireAppRows(view);
-}
 
 /* ---------- Edit my profile ---------- */
 
@@ -3719,7 +3701,7 @@ async function openSkillPanel(skillName, opts = {}) {
       appsEl.innerHTML = `<span class="app-skills-label">Uses your apps</span>${using.map((a) => `<span class="app-skill">${escapeHtml(a.name)} · ${escapeHtml(accessLabel(a.skills[skill.skillName]))}</span>`).join('')}`;
       appsEl.hidden = false;
     }
-    if (canUse.length) parts.push(`Can also read ${names(canUse)}: switch ${canUse.length > 1 ? 'them' : 'it'} on for ${escapeHtml(business)} in <a href="#/apps">Apps</a>.`);
+    if (canUse.length) parts.push(`Can also read ${names(canUse)}: switch ${canUse.length > 1 ? 'them' : 'it'} on for ${escapeHtml(business)} with the plug button in the top bar.`);
     if (later.length) parts.push(`Coming later: ${names(later)}.`);
     if (!forSkill.length) parts.push('No app needed: it works from what you type.');
     else if (!using.length) parts.push('Works from what you type until then.');
@@ -4694,7 +4676,7 @@ function bindInsSheets(el, reload) {
       c.googleSheets ? '<option value="google-sheets">Google Sheets</option>' : '',
     ].join('');
     appSel.innerHTML = opts ? `<option value="">Pick…</option>${opts}` : '<option value="">Nothing to pick yet</option>';
-    if (!opts) cols.hidden = false, cols.innerHTML = '<p class="ic-note">Attach a sales sheet (Excel or CSV) with Add file on any brief, or switch on Google Sheets or Business records in Connected apps.</p>';
+    if (!opts) cols.hidden = false, cols.innerHTML = '<p class="ic-note">Attach a sales sheet (Excel or CSV) with Add file on any brief, or switch on Google Sheets or Business records with the plug button in the top bar.</p>';
   }).catch(() => {});
   appSel.addEventListener('change', () => {
     const a = appSel.value;
@@ -5262,7 +5244,7 @@ async function makeInCanva(btn, filename, index) {
     btn.textContent = 'Make in Canva';
     if (box) {
       box.hidden = false;
-      box.innerHTML = `<p class="mp-step">Canva designs from this draft</p><p class="ic-error" role="alert">${escapeHtml(err.message)}${/Connected apps/.test(err.message) ? ' <a href="#/apps">Open Connected apps</a>' : ''}</p>`;
+      box.innerHTML = `<p class="mp-step">Canva designs from this draft</p><p class="ic-error" role="alert">${escapeHtml(err.message)}</p>`;
     }
     return;
   }
@@ -6839,7 +6821,7 @@ async function renderHomeAds(el) {
     el.innerHTML = `
       <section class="ads-home ads-empty">
         <div><div class="ds-eyebrow">Ads</div><h2 class="week-title">See what your ads earn</h2>
-        <p class="week-intro">Connect your Meta ad account to see spend, sales, leads and which campaigns work. Or switch on Business records in Connected apps.</p></div>
+        <p class="week-intro">Connect your Meta ad account to see spend, sales, leads and which campaigns work. Or switch on Business records with the plug button in the top bar.</p></div>
         <a class="secondary-btn" href="#/results">Open Results</a>
       </section>`;
     return;
@@ -6923,7 +6905,7 @@ async function renderResults(view) {
     view.innerHTML = `${controls()}
       <div class="empty-state">
         <p><b>No ad account connected for ${escapeHtml(business)}.</b></p>
-        <p>AP Hair: add <code>META_AD_ACCOUNT_ID</code> and <code>META_ADS_ACCESS_TOKEN</code> (with <code>ads_read</code> only) to .env, and switch Meta on in <a href="#/apps">Connected apps</a>. Or switch on <b>Business records</b> in Connected apps to use the ad results kept on this computer.</p>
+        <p>AP Hair: add <code>META_AD_ACCOUNT_ID</code> and <code>META_ADS_ACCESS_TOKEN</code> (with <code>ads_read</code> only) to .env, and switch Meta on in <button type="button" class="link-btn" data-open-apps>Connected apps</button>. Or switch on <b>Business records</b> there to use the ad results kept on this computer.</p>
       </div>`;
     bindControls();
     return;
@@ -7360,7 +7342,7 @@ async function renderStudio(view, opts = {}) {
           <button type="button" class="run-btn" id="st-make"></button>
           <button type="button" class="run-btn studio-canva-btn" id="st-canva"${st.canva && st.canva.ready ? '' : ' disabled'}>Make in Canva</button>
         </div>
-        ${st.canva && st.canva.ready ? '' : `<p class="studio-hint">Canva is ${st.canva && st.canva.setUp ? 'not switched on for this business' : 'not set up'}: switch it on in <a href="#/apps">Connected apps</a> to make Canva designs here.</p>`}
+        ${st.canva && st.canva.ready ? '' : `<p class="studio-hint">Canva is ${st.canva && st.canva.setUp ? 'not switched on for this business' : 'not set up'}: switch it on with the plug button in the top bar to make Canva designs here.</p>`}
         <div class="loading-state" id="st-make-loading" hidden>Gemini is making your photos (about 10–30 seconds; you can leave this page)${DOTS}</div>
         <div class="loading-state" id="st-canva-loading" hidden>Canva is making it and bringing it back here (usually 1–3 minutes; you can leave this page)${DOTS}</div>
         <p class="studio-note">Gemini redraws the whole picture, so a label, logo or text can come out slightly wrong, and it adds no words. Canva designs keep your photo as it is and are made in your own Canva account: click <b>Edit in Canva</b> on one below to change anything. Everything made here needs your check before it can be posted.</p>

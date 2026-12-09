@@ -56,7 +56,6 @@ const SIDEBAR = {
     items: [
       { href: '#/profile', icon: 'palette', label: 'Brand profile', on: (r) => r === '/profile' || r === '/library' },
       { href: '#/shop', icon: 'store', label: 'Shop', on: (r) => r === '/shop' },
-      { href: '#/apps', icon: 'plug', label: 'Connected apps', on: (r) => r === '/apps' },
       { href: '#/studio', icon: 'image', label: 'Photos & videos', on: (r) => r === '/studio' },
       { href: '#/create', icon: 'wand-sparkles', label: 'All tools', on: (r) => r === '/create' },
       { href: '#/how', icon: 'workflow', label: 'How it works', on: (r) => ['/how', '/map', '/chart', '/more'].includes(r) },
@@ -242,6 +241,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (document.getElementById('profile-menu').hidden) openProfileMenu(); else closeProfileMenu();
   });
   document.addEventListener('click', (e) => {
+    if (e.target.closest('[data-open-apps]')) { openAppsMenu(); return; }
     if (e.target.closest('[data-open-profile]')) { e.stopPropagation(); openProfileMenu(); return; }
     if (!e.target.closest('.profile')) closeProfileMenu();
     if (!e.target.closest('.apps-quick')) closeAppsMenu();

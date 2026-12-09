@@ -1,8 +1,7 @@
 # Setting up connected apps
 
-For whoever looks after the computer Marketing OS runs on. The **Connected
-apps** page and the plug menu in the top bar only switch apps on or off; an
-app has to be set up here once before its switch stays on.
+For whoever looks after the computer Marketing OS runs on. The plug
+button in the top bar only switches apps on or off; an app has to be set up here once before its switch stays on.
 
 To check an app after setting it up, restart Marketing OS and run this in a
 terminal, with the app id shown under each heading (it only reads):

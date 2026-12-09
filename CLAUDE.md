@@ -122,10 +122,9 @@ under `clients/` hold test data. This agent does not handle
 accounting, HR, or operations tasks, for AP Hair or any other business.
 
 Skills can use connected apps through MCP (`connectors.json`,
-`connectors.js`). An app is switched on per business on the dashboard's
-Connected apps page or the plug menu in the top bar (the same small list:
-icon, name, on/off switch; set-up steps are in `docs/APP_SETUP.md`), and
-only then feeds that business's runs. Connected apps may
+`connectors.js`). An app is switched on per business with the plug button in
+the top bar (a small menu: icon, name, on/off switch; there is no apps
+page, and set-up steps are in `docs/APP_SETUP.md`), and only then feeds that business's runs. Connected apps may
 only read data and save drafts inside the app (e.g. a calendar row marked
 for owner review). Publish, send, share, overwrite, and spend tools are
 removed with `--disallowedTools`, and only listed read and draft tools

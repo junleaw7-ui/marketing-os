@@ -77,7 +77,7 @@ Using it: `USER_GUIDE.md` (day-to-day) and `docs/OWNER_WALKTHROUGH.md`
   can be used in the Schedule form or animated. Daily limits and the video
   price (from Higgsfield's estimate endpoint) are shown before spending.
   Code in `media.js`; tested against fake APIs with `npm run test:media`
-- **My business → Connected apps** (via MCP): skills such as performance-mining
+- **Connected apps**, the plug button in the top bar (via MCP): skills such as performance-mining
   and content-strategy-and-bets can read a business's real data and save
   drafts in its apps. Each app is switched on per business. Only read and
   draft tools are allowed (`--allowedTools`); publish, send, and share tools
@@ -217,7 +217,8 @@ Using it: `USER_GUIDE.md` (day-to-day) and `docs/OWNER_WALKTHROUGH.md`
     follows it to Published or Failed (synced from pendpost on page load),
     with Cancel and Change time. LIVE posting is for AP Hair only; demo
     businesses use mock mode (`connectors/pendpost/schedule.js`).
-  - **My business**: brand profile, business library, connected apps, settings.
+  - **My business**: brand profile, business library, settings. Connected apps are
+    switched on with the plug button in the top bar.
   A search bar in the nav finds any skill by name.
 
 ## Local setup

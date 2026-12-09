@@ -228,7 +228,7 @@ function createConnectors(root) {
     const entry = catalog()[appId];
     if (!entry || !entry.mcp) return { error: 'Unknown app.' };
     if (status(entry).state !== 'ready') return { error: `${entry.name} is not set up yet.` };
-    if (!isLinked(readState(), appId, clientName)) return { error: `${entry.name} is not switched on for this business. Switch it on in My business → Connected apps.` };
+    if (!isLinked(readState(), appId, clientName)) return { error: `${entry.name} is not switched on for this business. Switch it on with the plug button in the top bar.` };
     const known = new Set([...(entry.readTools || []), ...(entry.draftTools || [])]);
     const serverOnly = (entry.serverTools || []).filter((t) => (entry.blockedTools || []).includes(t));
     const bad = tools.filter((t) => !known.has(t) && !serverOnly.includes(t));

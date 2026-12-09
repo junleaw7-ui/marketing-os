@@ -168,7 +168,7 @@
           <button type="button" class="run-btn" id="ib-add-btn">${licon('plus', 16)} Add a message</button>
         </div>
       </div>
-      ${!gmail ? `<p class="ib-hint">${licon('info', 14)} ${gmailReady ? 'Switch Gmail on in <a href="#/apps">Connected apps</a> to see emails here.' : 'Connect Gmail in <a href="#/apps">Connected apps</a> to see emails here.'}</p>` : ''}
+      ${!gmail ? `<p class="ib-hint">${licon('info', 14)} ${gmailReady ? 'Switch Gmail on in <button type="button" class="link-btn" data-open-apps>Connected apps</button> to see emails here.' : 'Connect Gmail in <button type="button" class="link-btn" data-open-apps>Connected apps</button> to see emails here.'}</p>` : ''}
       <div class="ib-filter">
         <a href="#/inbox" class="chip-btn${only ? '' : ' on'}">All <b>${messages.length}</b></a>
         ${ORDER.filter((a) => messages.some((m) => appOf(m) === a) || a === only).map((a) => `<a href="#/inbox?app=${a}" class="chip-btn${only === a ? ' on' : ''}">${brandIcon(APPS[a].brand, 16)} ${esc(APPS[a].name)} <b>${messages.filter((m) => appOf(m) === a).length}</b></a>`).join('')}
