@@ -224,7 +224,7 @@ Using it: `USER_GUIDE.md` (day-to-day) and `docs/OWNER_WALKTHROUGH.md`
 
 1. Clone the repository and install dependencies:
    ```
-   git clone https://github.com/junleaw7-ui/pixel-and-co-agent-os.git marketing-os
+   git clone https://github.com/junleaw7-ui/marketing-os.git
    cd marketing-os
    npm install
    ```
@@ -275,7 +275,7 @@ Each skill declares a maturity tier:
 
 ## Repository
 
-https://github.com/junleaw7-ui/pixel-and-co-agent-os
+https://github.com/junleaw7-ui/marketing-os
 
 ## FYP context
 

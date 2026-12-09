@@ -2332,7 +2332,7 @@ async function renderSettingsPage(view) {
         </div>
         <div class="settings-card">
           <h2>Source code</h2>
-          <p><a href="https://github.com/junleaw7-ui/pixel-and-co-agent-os" target="_blank" rel="noopener">github.com/junleaw7-ui/pixel-and-co-agent-os</a></p>
+          <p><a href="https://github.com/junleaw7-ui/marketing-os" target="_blank" rel="noopener">github.com/junleaw7-ui/marketing-os</a></p>
         </div>
       </div>
       <div id="settings-usage" style="margin-top:28px"></div>
