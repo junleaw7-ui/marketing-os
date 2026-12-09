@@ -68,6 +68,13 @@ body.modal-open { overflow: hidden; }
 .read-list li { display: grid; grid-template-columns: auto 2fr 1fr 1fr; gap: 8px; align-items: center; padding: 8px; border: 1px solid var(--border); border-radius: 10px; }
 .read-list input[type="text"] { width: 100%; }
 .ri-quote { grid-column: 2 / -1; color: var(--text-secondary); font-size: 0.82rem; }
+.read-list.has-photos li { grid-template-columns: auto 56px 2fr 1fr 1fr; }
+.read-list.has-photos .ri-quote { grid-column: 3 / -1; }
+.ri-photo { position: relative; width: 56px; height: 56px; border-radius: 8px; overflow: hidden; border: 1px solid var(--border); background: var(--paper); cursor: pointer; }
+.ri-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ri-photo input { position: absolute; right: 3px; bottom: 3px; margin: 0; }
+.ri-photo:has(input:not(:checked)) img { opacity: 0.3; }
+.ri-photo.is-empty { border-style: dashed; cursor: default; }
 
 /* ---------- Tell us about your business (Set up, Brand profile) ---------- */
 .about-drop { margin: 4px 0 18px; }
@@ -317,6 +324,8 @@ body.modal-open { overflow: hidden; }
   .item-edit { grid-template-columns: 1fr; }
   .ie-pic { max-width: 220px; }
   .read-list li { grid-template-columns: auto 1fr; }
+  .read-list.has-photos li { grid-template-columns: auto 56px 1fr; }
+  .read-list.has-photos li > input:not(.ri-name), .read-list.has-photos .ri-quote { grid-column: 3; }
   .read-list li > input:not(.ri-name) { grid-column: 2; }
   .drop-zone { flex-wrap: wrap; }
   .mos-modal { padding: 0; align-items: end; }

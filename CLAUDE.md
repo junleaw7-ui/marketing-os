@@ -101,7 +101,11 @@ pictures and pages are read by the assistant, and a line quoted from the
 website must quote words really on the page. For a shop website the server
 also reads each product page (from the sitemap or product links, up to 60,
 `readSite(url, { shop: true })` in `library-import.js`) and drops menu text
-that repeats on every page. The owner ticks what to keep:
+that repeats on every page. An item read from a product page keeps that
+page's address and main photo (`og:image`); a ticked photo is downloaded
+by the server (public addresses only) into Photos & videos as the
+business's own real photo and set as the Shop item's photo, unless the item
+already has one. The owner ticks what to keep:
 at set up it fills the form, ticked facts go into "How your business
 sounds" (`BRAND.md`, under "## About the business") and ticked items into
 the Shop. The Brand profile page no longer shows the library's facts,

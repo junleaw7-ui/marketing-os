@@ -2466,8 +2466,15 @@ function aboutFindingsHtml(r, { fields = [], button }) {
   const factRows = r.facts.map((f, i) => `
     <li><label class="read-tick"><input type="checkbox" checked data-fact="${i}"></label>
       <span class="about-line">${escapeHtml(f.text)}<small class="ri-quote">Read: “${escapeHtml(f.quote)}”</small></span></li>`).join('');
+  // A product read from its own web page shows that page's photo, kept with
+  // the item unless the owner unticks it.
+  const photos = r.items.some((it) => it.imageUrl);
+  const photoCell = (it, i) => (!photos ? '' : it.imageUrl
+    ? `<label class="ri-photo" title="Keep this photo for the Shop"><img src="${escapeHtml(it.imageUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer"><input type="checkbox" checked class="ri-photo-tick" data-i="${i}" aria-label="Keep the photo of ${escapeHtml(it.name)}"></label>`
+    : '<span class="ri-photo is-empty"></span>');
   const itemRows = r.items.map((it, i) => `
     <li><label class="read-tick"><input type="checkbox" checked data-item="${i}"></label>
+      ${photoCell(it, i)}
       <input type="text" class="ri-name" data-i="${i}" value="${escapeHtml(it.name)}" aria-label="Name">
       <input type="text" class="ri-price" data-i="${i}" value="${escapeHtml(it.price)}" aria-label="Price" placeholder="Price">
       <input type="text" class="ri-cat" data-i="${i}" value="${escapeHtml(it.category)}" aria-label="Category" placeholder="Category">
@@ -2478,7 +2485,7 @@ function aboutFindingsHtml(r, { fields = [], button }) {
       <p class="onboard-hint">Check each line against your files or website. Untick anything wrong.${r.dropped ? ` ${r.dropped} more were left out because the words could not be found.` : ''}</p>
       ${fieldRows ? `<h4 class="about-h">${licon('list-checks', 16)} Answers for the form</h4><ul class="about-list">${fieldRows}</ul>` : ''}
       ${factRows ? `<h4 class="about-h">${licon('audio-lines', 16)} For how your business sounds</h4><ul class="about-list">${factRows}</ul>` : ''}
-      ${itemRows ? `<h4 class="about-h">${licon('store', 16)} For your Shop (${r.items.length})</h4><ul class="read-list">${itemRows}</ul>` : ''}
+      ${itemRows ? `<h4 class="about-h">${licon('store', 16)} For your Shop (${r.items.length})</h4>${photos ? '<p class="onboard-hint">Photos come from each product\'s page on your website. Untick a photo to leave it out.</p>' : ''}<ul class="read-list${photos ? ' has-photos' : ''}">${itemRows}</ul>` : ''}
       <button type="button" class="run-btn about-use">${licon('check', 16)} ${escapeHtml(button)}</button>
     </div>`;
 }
@@ -2490,7 +2497,12 @@ function aboutPicked(box, r) {
     facts: ticked('data-fact').map((i) => r.facts[Number(i)].text),
     items: ticked('data-item').map((i) => {
       const v = (c) => box.querySelector(`.${c}[data-i="${i}"]`).value.trim();
-      return { name: v('ri-name'), price: v('ri-price'), category: v('ri-cat'), for: r.items[Number(i)].for || '' };
+      const it = r.items[Number(i)];
+      const photo = box.querySelector(`.ri-photo-tick[data-i="${i}"]`);
+      return {
+        name: v('ri-name'), price: v('ri-price'), category: v('ri-cat'), for: it.for || '', link: it.link || '',
+        imageUrl: photo && photo.checked ? it.imageUrl : '',
+      };
     }).filter((it) => it.name),
   };
 }
@@ -3349,7 +3361,7 @@ async function renderProfile(view) {
           try {
             const s = await postDashboard('/shop/items/save', { clientName: client, items: pick.items });
             if (typeof SHOP_CACHE !== 'undefined') delete SHOP_CACHE[client];
-            said.push(`${s.added || 0} added to your Shop${s.updated ? `, ${s.updated} updated` : ''}`);
+            said.push(`${s.added || 0} added to your Shop${s.updated ? `, ${s.updated} updated` : ''}${s.photos ? ` with ${s.photos} ${s.photos === 1 ? 'photo' : 'photos'}` : ''}${s.photosFailed ? ` (${s.photosFailed} ${s.photosFailed === 1 ? 'photo' : 'photos'} could not be downloaded)` : ''}`);
           } catch (err) { showToast(err.message, 'error'); return; }
         }
         if (pick.facts.length) {

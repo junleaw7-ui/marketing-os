@@ -65,6 +65,16 @@ function parseRead(out, { pages = [], picturesToo = false, mode = 'profile' } = 
     return parts.length > 0 && parts.join('').length >= 4 && parts.every((x) => pageText.includes(x));
   };
   const checkable = pages.length && !picturesToo;
+  // An item read from a product page takes that page's photo and address.
+  // The page whose title holds the item's name wins over one that only has
+  // the quote (a "featured" list on the home page quotes many products).
+  const productPages = pages.filter((p) => p.product).map((p) => ({ p, t: bare(p.text), head: bare(p.text.slice(0, 200)) }));
+  const pageOf = (item) => {
+    const parts = String(item.quote || '').split(/\.{3,}|…/).map(bare).filter(Boolean);
+    const has = productPages.filter((x) => parts.length && parts.every((q) => x.t.includes(q)));
+    const name = bare(item.name);
+    return (has.find((x) => name && x.head.includes(name)) || (has.length === 1 ? has[0] : null) || productPages.find((x) => name && x.head.includes(name)) || {}).p;
+  };
   const res = { fields: {}, facts: [], items: [], dropped: 0 };
   const seenFacts = new Set();
   for (const line of String(out || '').split('\n')) {
@@ -87,7 +97,13 @@ function parseRead(out, { pages = [], picturesToo = false, mode = 'profile' } = 
     } else if (kind === 'ITEM') {
       const one = SHOPLIB.parseItems(line);
       if (!one.items.length || (checkable && !onPage(one.items[0].quote))) { res.dropped += 1; continue; }
-      if (res.items.length < 60) res.items.push(one.items[0]);
+      const item = one.items[0];
+      const from = pageOf(item);
+      if (from) {
+        item.link = from.url;
+        if (from.image) item.imageUrl = from.image;
+      }
+      if (res.items.length < 60) res.items.push(item);
     }
   }
   return res;

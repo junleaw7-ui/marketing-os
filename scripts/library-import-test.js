@@ -99,7 +99,7 @@ test('website shop: product pages from the sitemap and links, menus that repeat 
     'https://shop.example/robots.txt': { type: 'text/plain', html: 'Sitemap: https://shop.example/sitemap.xml' },
     'https://shop.example/sitemap.xml': { type: 'application/xml', html: '<sitemapindex><sitemap><loc>https://shop.example/sitemap_products.xml</loc></sitemap></sitemapindex>' },
     'https://shop.example/sitemap_products.xml': { type: 'application/xml', html: '<urlset><url><loc>https://shop.example/products/mist</loc></url><url><loc>https://other.example/products/x</loc></url></urlset>' },
-    'https://shop.example/products/mist': { html: `${menu}<h1>Styling Mist</h1><p>RM 34.00</p>` },
+    'https://shop.example/products/mist': { html: `<meta property="og:image" content="//cdn.example/mist.jpg?w=720&amp;v=2">${menu}<h1>Styling Mist</h1><p>RM 34.00</p>` },
     'https://shop.example/products/clay': { html: `${menu}<h1>Styling Clay</h1><p>RM 45.00</p>` },
     'https://shop.example/products/foam': { html: `${menu}<h1>Curl Foam</h1><p>RM 42.00</p>` },
   };
@@ -114,6 +114,10 @@ test('website shop: product pages from the sitemap and links, menus that repeat 
   assert.deepStrictEqual(pages.map((p) => p.url).slice(2).sort(), ['https://shop.example/products/clay', 'https://shop.example/products/foam', 'https://shop.example/products/mist']);
   const mist = pages.find((p) => p.url.endsWith('/mist'));
   assert.ok(mist.text.includes('Styling Mist') && mist.text.includes('RM 34.00'));
+  assert.strictEqual(mist.image, 'https://cdn.example/mist.jpg?w=720&v=2');
+  assert.ok(mist.product && !pages[0].product);
+  assert.strictEqual(LI.mainImage('<meta property="og:image" content="javascript:alert(1)">', 'https://shop.example/'), '');
+  await assert.rejects(LI.fetchImage('http://127.0.0.1/a.png', { lookup }), /not a public website/);
   assert.ok(!pages.some((p) => p.text.includes('SHAMPOO')));
 });
 

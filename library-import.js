@@ -145,6 +145,41 @@ async function fetchPage(url, { fetchImpl = globalThis.fetch, lookup, xml = fals
   throw new Error('The website sent us around in circles.');
 }
 
+// A product photo from the shop's own website, for the Shop. Same public-
+// address check as pages; the caller checks it is a real JPG/PNG/WebP.
+async function fetchImage(url, { fetchImpl = globalThis.fetch, lookup, maxBytes = 7 * 1024 * 1024 } = {}) {
+  let current = await checkUrl(url, lookup);
+  for (let hop = 0; hop < 4; hop += 1) {
+    const res = await fetchImpl(current.href, { redirect: 'manual', signal: AbortSignal.timeout(20000), headers: { 'User-Agent': 'Mozilla/5.0 (compatible; MarketingOS library reader)', Accept: 'image/jpeg, image/png, image/webp' } });
+    if (res.status >= 300 && res.status < 400 && res.headers.get('location')) {
+      current = await checkUrl(new URL(res.headers.get('location'), current).href, lookup);
+      continue;
+    }
+    if (!res.ok) throw new Error(`The photo address answered ${res.status}.`);
+    const buf = Buffer.from(await res.arrayBuffer());
+    if (buf.length > maxBytes) throw new Error('That photo is too big.');
+    return buf;
+  }
+  throw new Error('The photo address sent us around in circles.');
+}
+
+// The page's main picture: og:image, else twitter:image. Only http(s).
+function mainImage(html, base) {
+  const metas = String(html).match(/<meta\b[^>]*>/gi) || [];
+  for (const key of ['og:image:secure_url', 'og:image', 'twitter:image']) {
+    for (const m of metas) {
+      const name = (m.match(/\b(?:property|name)=["']([^"']+)["']/i) || [])[1];
+      const content = (m.match(/\bcontent=["']([^"']+)["']/i) || [])[1];
+      if (!name || !content || name.toLowerCase() !== key) continue;
+      try {
+        const u = new URL(content.replace(/&amp;/g, '&'), base);
+        if (/^https?:$/.test(u.protocol)) return u.href;
+      } catch (e) { /* not a link */ }
+    }
+  }
+  return '';
+}
+
 const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', '#39': "'" };
 function htmlToText(html) {
   return String(html || '')
@@ -258,7 +293,10 @@ async function fetchAll(urls, opts, limit = 6) {
   await Promise.all(Array.from({ length: Math.min(limit, urls.length) }, async () => {
     while (next < urls.length) {
       const i = next++;
-      try { const p = await fetchPage(urls[i], opts); out[i] = { url: p.url, text: htmlToText(p.html) }; } catch (e) { /* one page failing is fine */ }
+      try {
+        const p = await fetchPage(urls[i], opts);
+        out[i] = { url: p.url, text: htmlToText(p.html), image: mainImage(p.html, p.url), product: true };
+      } catch (e) { /* one page failing is fine */ }
     }
   }));
   return out.filter(Boolean);
@@ -340,4 +378,4 @@ function parseSuggestions(out, pages) {
   return res;
 }
 
-module.exports = { readSheets, guessHeader, guessColumns, formatPrice, toProducts, checkUrl, isPrivateIp, htmlToText, usefulLinks, productLinks, dropRepeated, readSite, sitePrompt, parseSuggestions };
+module.exports = { readSheets, guessHeader, guessColumns, formatPrice, toProducts, checkUrl, isPrivateIp, htmlToText, usefulLinks, productLinks, dropRepeated, mainImage, fetchImage, readSite, sitePrompt, parseSuggestions };

@@ -32,6 +32,22 @@ eq('site facts', site.facts.map((f) => f.text), ['Open daily, 10am to 9pm', 'Bas
 eq('site items', site.items.map((i) => `${i.name} ${i.price}`), ['Kopi O RM3.50']);
 eq('site dropped', site.dropped, 3);
 
+// 1b. A shop website: an item read from a product page takes that page's
+// photo and address; the home page's featured list does not count.
+const shop = [
+  { url: 'https://kopi.my/', text: 'Featured\nKopi O\nRM3.50\nTeh Tarik\nRM4.00' },
+  { url: 'https://kopi.my/products/kopi-o', text: 'Kopi O\nRM3.50\nStrong black coffee', image: 'https://cdn.kopi.my/kopi.jpg', product: true },
+  { url: 'https://kopi.my/products/teh', text: 'Teh Tarik\nRM4.00\nPulled tea', product: true },
+];
+const shopRead = B.parseRead([
+  'ITEM | Kopi O | RM3.50 | Drinks | | Kopi O RM3.50',
+  'ITEM | Teh Tarik | RM4.00 | Drinks | | Teh Tarik RM4.00',
+].join('\n'), { pages: shop, mode: 'profile' });
+eq('shop item photo and link', shopRead.items.map((i) => [i.link, i.imageUrl || '']), [
+  ['https://kopi.my/products/kopi-o', 'https://cdn.kopi.my/kopi.jpg'],
+  ['https://kopi.my/products/teh', ''],
+]);
+
 // 2. Pictures too: they cannot be checked word for word, so lines stay for
 // the owner to tick; the Brand profile read gives no form answers.
 const pic = B.parseRead(out, { pages, picturesToo: true, mode: 'profile' });

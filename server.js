@@ -1728,10 +1728,46 @@ app.post('/shop/read', mediaRoute(async (b, body) => {
 }));
 
 // The read items the owner ticked.
-app.post('/shop/items/save', mediaRoute((b, body) => {
-  const items = (Array.isArray(body.items) ? body.items : []).map((i) => ({ name: i.name, price: i.price, category: i.category, for: i.for, image: i.image || '' }));
+// Shop items read from the website: each ticked product photo is downloaded
+// from its page (public addresses only, JPG/PNG/WebP up to 7 MB) and added
+// to Photos & videos as the business's own real photo. A product already in
+// the Shop with a photo keeps it, so reading the site again adds no copies.
+async function shopItemsWithPhotos(business, raw) {
+  const have = Object.fromEntries(LIBRARY.get(business).products.map((p) => [p.name.toLowerCase(), p]));
+  const items = raw.slice(0, 200).filter((i) => i && String(i.name || '').trim()).map((i) => {
+    const old = have[String(i.name).trim().toLowerCase()] || {};
+    const link = /^https?:\/\//i.test(String(i.link || '')) ? String(i.link).slice(0, 300) : (old.link || '');
+    return {
+      item: { name: String(i.name).trim(), price: String(i.price || '').trim(), category: String(i.category || '').trim(), for: String(i.for || '').trim(), link, image: i.image || old.image || '' },
+      imageUrl: !i.image && !old.image && /^https?:\/\//i.test(String(i.imageUrl || '')) ? String(i.imageUrl) : '',
+    };
+  });
+  let photos = 0;
+  let failed = 0;
+  let next = 0;
+  const todo = items.filter((x) => x.imageUrl);
+  await Promise.all(Array.from({ length: Math.min(4, todo.length) }, async () => {
+    while (next < todo.length) {
+      const x = todo[next++];
+      try {
+        const buf = await LIBIMPORT.fetchImage(x.imageUrl);
+        const r = MEDIA.addUpload(business, { name: x.item.name, base64: buf.toString('base64') });
+        if (r.error) throw new Error(r.error);
+        x.item.image = r.item.id;
+        photos += 1;
+      } catch (err) {
+        failed += 1;
+        logLine('errors.log', `[${new Date().toISOString()}] [shop-photo] ${business || 'root'} ${x.imageUrl}: ${err.message}`);
+      }
+    }
+  }));
+  return { items: items.map((x) => x.item), photos, failed };
+}
+
+app.post('/shop/items/save', mediaRoute(async (b, body) => {
+  const { items, photos, failed } = await shopItemsWithPhotos(b, Array.isArray(body.items) ? body.items : []);
   if (!items.length) return { error: 'Tick at least one item.' };
-  return LIBRARY.addMany(b, 'products', items, { overwrite: body.overwrite !== false });
+  return { ...LIBRARY.addMany(b, 'products', items, { overwrite: body.overwrite !== false }), photos, photosFailed: failed };
 }));
 
 // Sales reports: read the file, guess the heading row, the columns and
@@ -1847,7 +1883,7 @@ app.post('/profile/refine', (req, res) => {
   });
 });
 
-app.post('/clients', (req, res) => {
+app.post('/clients', async (req, res) => {
   const { answers, error } = cleanOnboardAnswers(req.body && req.body.answers);
   if (error) return res.status(400).json({ error });
   const brandMd = typeof req.body.brandMd === 'string' ? req.body.brandMd.trim() : '';
@@ -1889,11 +1925,11 @@ app.post('/clients', (req, res) => {
     website: site ? { url: site, readAt: null } : null,
   });
   // Items the owner ticked from their price list, pictures or website.
-  const items = (Array.isArray(req.body.products) ? req.body.products : []).slice(0, 200)
-    .filter((i) => i && String(i.name || '').trim())
-    .map((i) => ({ name: String(i.name).trim(), price: String(i.price || '').trim(), category: String(i.category || '').trim(), for: String(i.for || '').trim() }));
+  const raw = (Array.isArray(req.body.products) ? req.body.products : []).map((i) => (i ? { ...i, image: '' } : i));
+  const { items, photos } = await shopItemsWithPhotos(clientName, raw)
+    .catch(() => shopItemsWithPhotos(clientName, raw.map((i) => (i ? { ...i, imageUrl: '' } : i))));
   if (items.length) LIBRARY.addMany(clientName, 'products', items, { overwrite: true });
-  logLine('invocations.log', `${new Date().toISOString()} onboard-create ${clientName} SUCCESS items=${items.length}`);
+  logLine('invocations.log', `${new Date().toISOString()} onboard-create ${clientName} SUCCESS items=${items.length} photos=${photos}`);
   res.json({ clientName });
 });
 
