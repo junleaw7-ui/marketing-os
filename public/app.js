@@ -3370,11 +3370,6 @@ async function renderProfile(view) {
         <h2 id="pf-brand-title">${licon('audio-lines', 20)} How your business sounds</h2>
         ${aboutDropHtml('pf-about')}
         <div class="brand-card" id="pf-brand-card"></div>
-        <details class="brand-edit" id="pf-brand-edit">
-          <summary>Change the wording</summary>
-          <p class="onboard-hint">Lines starting with # are headings and lines starting with - are points.</p>
-          <textarea class="brief-input" id="pf-brand" aria-labelledby="pf-brand-title"></textarea>
-        </details>
         <div class="onboard-actions">
           <button type="button" class="run-btn" id="pf-save" disabled>${licon('check', 16)} Save</button>
           <button type="button" class="secondary-btn" id="pf-reset" disabled>${licon('undo-2', 16)} Undo</button>
@@ -3413,10 +3408,11 @@ async function renderProfile(view) {
     </div>
   `;
 
-  const editor = document.getElementById('pf-brand');
+  // The profile text on the page: changed by ticked facts or an AI
+  // suggestion, and kept only when the owner clicks Save.
+  const editor = { value: savedText };
   const saveBtn = document.getElementById('pf-save');
   const resetBtn = document.getElementById('pf-reset');
-  editor.value = savedText;
   const syncDirty = () => {
     const dirty = editor.value.trim() !== savedText;
     saveBtn.disabled = !dirty;
@@ -3424,7 +3420,6 @@ async function renderProfile(view) {
     document.getElementById('pf-brand-card').innerHTML = brandCardHtml(editor.value);
   };
   syncDirty();
-  editor.addEventListener('input', syncDirty);
 
   // Files or the website: ticked facts go into the text above (saved with
   // Save), ticked items straight into the Shop.

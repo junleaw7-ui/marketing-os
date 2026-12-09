@@ -2468,6 +2468,7 @@ body.no-business .hamburger { display: none; }
 .brand-card h4 { margin: 14px 0 4px; font-size: 0.95rem; color: var(--accent); }
 .brand-card p { margin: 0 0 6px; }
 .brand-card ul { margin: 0 0 6px; padding-left: 20px; }
+.profile-form .brand-card + .onboard-actions { margin-top: 16px; }
 .brand-edit { margin-top: 12px; }
 .brand-edit > summary { cursor: pointer; color: var(--accent); font-weight: 600; width: fit-content; }
 .brand-edit[open] > summary { margin-bottom: 8px; }

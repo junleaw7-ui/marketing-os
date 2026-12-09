@@ -55,7 +55,7 @@ Using it: `USER_GUIDE.md` (day-to-day) and `docs/OWNER_WALKTHROUGH.md`
   computer and git-ignored. Nothing is sent to it: a WhatsApp post's **Who
   gets it** splits the people who agreed into broadcast lists of 256,
   each downloaded as a vCard file for the WhatsApp Business app.
-- **My business → Brand profile**: the owner reads their `BRAND.md` as a card and changes the wording directly (Change the wording), or pastes a
+- **My business → Brand profile**: the owner reads their `BRAND.md` as a card, adds facts from files or the website, or pastes a
   post they liked/disliked (or a note like "less formal") and the
   `brand-voice-and-taste` skill suggests an updated profile to review.
   Nothing is saved until the owner clicks Save; the replaced version is
