@@ -50,7 +50,7 @@ async function setup(opts = {}) {
   let clock = Date.parse('2026-12-08T02:00:00Z');
   let paused = false;
   const pub = createPublisher({
-    root, actions, settings: { meta: { postBusiness: '' } }, labelFor: (b) => b || 'Pixel & Co.',
+    root, actions, settings: { meta: { postBusiness: '' } }, labelFor: (b) => b || 'AP Hair',
     paused: () => paused, fetchImpl: meta.fetchImpl, now: () => clock,
   });
   const approve = (id) => actions.decide(id, 'approve', async () => ({ status: 'scheduled', result: 'ok' }), 'owner');
@@ -66,7 +66,7 @@ async function setup(opts = {}) {
   console.log('Status per business');
   {
     const t = await setup();
-    check('Pixel & Co. (the post business) may post', t.pub.status('').allowed === true);
+    check('AP Hair (the post business) may post', t.pub.status('').allowed === true);
     const other = t.pub.status('idex');
     check('a business without its own Page may not', other.allowed === false && other.envName === 'META_PAGE_ID_IDEX');
   }

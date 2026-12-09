@@ -1,13 +1,13 @@
-# Marketing OS (Pixel & Co. agent)
+# Marketing OS
 
 A Marketing AI Agent System prototype built for a Final Year Project on
 structured AI agents as accessible marketing infrastructure for Malaysian
 SMEs. Malaysian SME owners use it self-serve: each owner adds their
 business through an onboarding form, approves an AI-drafted brand
 profile, and then runs marketing skills that write in their own voice.
-Pixel & Co., a simulated small digital marketing agency, is the default
-and demo profile. It all runs on a library of Claude Code skills, a
-persistent Obsidian memory layer, and a non-technical web dashboard.
+AP Hair, a hair care business in Subang, is the default profile. It all
+runs on a library of Claude Code skills, a persistent Obsidian memory
+layer, and a non-technical web dashboard.
 
 Using it: `USER_GUIDE.md` (day-to-day) and `docs/OWNER_WALKTHROUGH.md`
 (the whole flow button by button, and all 24 tools one by one).
@@ -215,7 +215,7 @@ Using it: `USER_GUIDE.md` (day-to-day) and `docs/OWNER_WALKTHROUGH.md`
     Facebook/Instagram, time and photo; the server (no model) creates the
     post in pendpost, checks it, and one confirm approves it. The Outbox
     follows it to Published or Failed (synced from pendpost on page load),
-    with Cancel and Change time. LIVE posting is for Pixel & Co. only; demo
+    with Cancel and Change time. LIVE posting is for AP Hair only; demo
     businesses use mock mode (`connectors/pendpost/schedule.js`).
   - **My business**: brand profile, business library, connected apps, settings.
   A search bar in the nav finds any skill by name.
@@ -224,8 +224,8 @@ Using it: `USER_GUIDE.md` (day-to-day) and `docs/OWNER_WALKTHROUGH.md`
 
 1. Clone the repository and install dependencies:
    ```
-   git clone https://github.com/junleaw7-ui/pixel-and-co-agent-os.git
-   cd pixel-and-co-agent-os
+   git clone https://github.com/junleaw7-ui/pixel-and-co-agent-os.git marketing-os
+   cd marketing-os
    npm install
    ```
 2. Copy `.env.example` to `.env` and add your own Anthropic API key:
@@ -269,9 +269,9 @@ Each skill declares a maturity tier:
   the words and the broadcast lists; sending happens in the WhatsApp
   Business app. Receiving WhatsApp messages live needs the server to be
   reachable from the internet (a tunnel or hosting).
-- **Simulated case study.** Pixel & Co. is a simulated SME case study, not
-  a real business — see the FYP proposal for the research context and
-  evaluation methodology.
+- **Simulated case study.** The first case study (CP1) was a simulated
+  agency, not a real business — see the FYP proposal for the research
+  context and evaluation methodology.
 
 ## Repository
 

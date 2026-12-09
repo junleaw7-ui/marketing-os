@@ -726,8 +726,8 @@ function runSkill({ skillName, brief, clientName, referenceFile, taskId, referen
 
 // The display name comes from the business's CLAUDE.md heading, so names
 // like "KL Bakes" aren't mangled by re-capitalising the folder name.
-// A folder whose business.json says "hidden" (Pixel & Co., kept for the
-// evaluation) still runs but is not offered in the business menu.
+// A folder whose business.json says "hidden" (the simulated agency kept for
+// the evaluation) still runs but is not offered in the business menu.
 function isHidden(name) {
   try { return JSON.parse(fs.readFileSync(path.join(CLIENTS_DIR, name, 'business.json'), 'utf8')).hidden === true; } catch (err) { return false; }
 }
@@ -861,13 +861,15 @@ app.get('/actions', async (req, res) => {
   res.json({ paused: actionsPaused(), posting: SCHEDULER.status(client), actions: ACTIONS.list(client).map(actionView) });
 });
 
-// Activity log for one business, newest first.
+// Activity log for one business, newest first. The root profile is logged
+// as "marketing-os"; lines before 10 Dec 2026 used "pixel-and-co".
+const ROOT_LOG_NAMES = ['marketing-os', 'pixel-and-co'];
 app.get('/actions/log', (req, res) => {
   const client = typeof req.query.client === 'string' ? req.query.client : '';
   let lines = [];
   try { lines = fs.readFileSync(path.join(ROOT, 'logs', 'actions.log'), 'utf8').trim().split('\n'); } catch (err) { /* none yet */ }
   const entries = lines.map((l) => { try { return JSON.parse(l); } catch (err) { return null; } })
-    .filter((e) => e && (e.business === (client || 'pixel-and-co') || e.business === 'all'))
+    .filter((e) => e && (((client ? e.business === client : ROOT_LOG_NAMES.includes(e.business)) || e.business === 'all')))
     .reverse().slice(0, 100);
   res.json(entries);
 });
@@ -2700,7 +2702,7 @@ app.post('/ads/approve', (req, res) => {
   if (business === null) return res.status(400).json({ error: 'Unknown business.' });
   const out = ADS.approveCampaign(business, { campaignId, name });
   if (out.error) return res.status(400).json(out);
-  logLine('connectors.log', `[${new Date().toISOString()}] [ads approve] ${business || 'pixel-and-co'} approved copying campaign ${campaignId} (owner duplicates it in Ads Manager)`);
+  logLine('connectors.log', `[${new Date().toISOString()}] [ads approve] ${business || 'marketing-os'} approved copying campaign ${campaignId} (owner duplicates it in Ads Manager)`);
   res.json(out);
 });
 
@@ -2787,11 +2789,11 @@ function writeMediaPrompt(business, { kind, idea, preset, motion, sourceId } = {
     runClaude(prompt, (err, stdout) => {
       logLine('timing.log', `${new Date().toISOString()} media-prompt ${kind} ${Date.now() - startedAt}ms`);
       if (err) {
-        logLine('invocations.log', `${new Date().toISOString()} media-prompt ${kind} ${business || 'pixel-and-co'} FAIL`);
+        logLine('invocations.log', `${new Date().toISOString()} media-prompt ${kind} ${business || 'marketing-os'} FAIL`);
         logLine('errors.log', `[${new Date().toISOString()}] [media-prompt] ${err.message}`);
         return resolve({ error: 'Could not write the prompt. Please try again.' });
       }
-      logLine('invocations.log', `${new Date().toISOString()} media-prompt ${kind} ${business || 'pixel-and-co'} SUCCESS`);
+      logLine('invocations.log', `${new Date().toISOString()} media-prompt ${kind} ${business || 'marketing-os'} SUCCESS`);
       const fit = (t, n) => (t.length > n ? `${t.slice(0, n).replace(/[\s,;:]+\S*$/, '')}.` : t);
       const tidy = (t) => String(t || '').replace(/```(json)?/g, '').replace(/\s+/g, ' ').trim();
       if (kind === 'photo') {
@@ -2963,7 +2965,7 @@ function askClaude(prompt, tag, business, { timeoutMs } = {}) {
   return new Promise((resolve, reject) => {
     runClaude(prompt, { timeoutMs }, (err, stdout) => {
       logLine('timing.log', `${new Date().toISOString()} ${tag} ${Date.now() - startedAt}ms`);
-      logLine('invocations.log', `${new Date().toISOString()} ${tag} ${business || 'pixel-and-co'}${err ? ' FAIL' : ''}`);
+      logLine('invocations.log', `${new Date().toISOString()} ${tag} ${business || 'marketing-os'}${err ? ' FAIL' : ''}`);
       if (err) {
         logLine('errors.log', `[${new Date().toISOString()}] [${tag}] ${err.message}`);
         return reject(new Error('The assistant could not answer just now. Please try again.'));
@@ -2980,7 +2982,7 @@ function tagInBackground(business) {
   if (TAGGING.has(business)) return;
   TAGGING.add(business);
   DASH.tagMessages(business, (p) => askClaude(p, 'topic-tags', business), { limit: 200 })
-    .then((r) => logLine('invocations.log', `${new Date().toISOString()} topic-tags ${business || 'pixel-and-co'} tagged=${r.tagged || 0} left=${r.left || 0}`))
+    .then((r) => logLine('invocations.log', `${new Date().toISOString()} topic-tags ${business || 'marketing-os'} tagged=${r.tagged || 0} left=${r.left || 0}`))
     .catch((err) => logLine('errors.log', `[${new Date().toISOString()}] [topic-tags] ${err.message}`))
     .finally(() => TAGGING.delete(business));
 }
@@ -3008,7 +3010,7 @@ app.post('/dash/topics/draft', mediaRoute((b) => {
 app.put('/dash/topics', mediaRoute((b, body) => {
   const out = DASH.saveTopics(b, body.topics);
   if (out.error) return out;
-  logLine('invocations.log', `${new Date().toISOString()} topic-list-saved ${b || 'pixel-and-co'} ${out.topics.length}`);
+  logLine('invocations.log', `${new Date().toISOString()} topic-list-saved ${b || 'marketing-os'} ${out.topics.length}`);
   if (DASH.untagged(b).length) tagInBackground(b);
   return { ...out, tags: undefined, tagging: TAGGING.has(b) };
 }));
@@ -3054,7 +3056,7 @@ function askClaudeWeb(prompt, tag, business, { timeoutMs = 300000 } = {}) {
     runClaude(prompt, run, (err, text, stderr, calls, live, outputs) => {
       const searches = (calls || []).filter((c) => c.tool === 'WebSearch').length;
       logLine('timing.log', `${new Date().toISOString()} ${tag} ${Date.now() - startedAt}ms`);
-      logLine('invocations.log', `${new Date().toISOString()} ${tag} ${business || 'pixel-and-co'} searches=${searches}${err ? ' FAIL' : ''}`);
+      logLine('invocations.log', `${new Date().toISOString()} ${tag} ${business || 'marketing-os'} searches=${searches}${err ? ' FAIL' : ''}`);
       if (err) {
         logLine('errors.log', `[${new Date().toISOString()}] [${tag}] ${err.message}`);
         return reject(new Error('The search could not finish just now. Please try again.'));

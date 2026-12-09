@@ -1,7 +1,7 @@
 {
-  "name": "pixel-and-co-agent-os",
+  "name": "marketing-os",
   "version": "1.0.0",
-  "description": "Marketing AI Agent System dashboard for Pixel & Co.",
+  "description": "Marketing AI Agent System dashboard: Marketing OS",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",

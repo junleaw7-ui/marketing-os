@@ -29,7 +29,7 @@ const row = (biz, week) => {
 for (const f of fs.existsSync(OUT) ? fs.readdirSync(OUT) : []) {
   const m = f.match(FILE_RE);
   if (!m) continue;
-  const biz = m[1] || 'pixel-and-co';
+  const biz = m[1] || 'marketing-os';
   if (only && biz !== only) continue;
   const r = row(biz, weekOf(Number(m[3])));
   r.drafts += 1;
@@ -40,7 +40,7 @@ const log = path.join(ROOT, 'logs', 'invocations.log');
 for (const line of fs.existsSync(log) ? fs.readFileSync(log, 'utf8').split('\n') : []) {
   const m = line.match(/^(\S+) (library-add|library-save|library-import-products|library-website-save) (\S+)(.*)$/);
   if (!m || / FAIL/.test(m[4])) continue;
-  const biz = m[3] === 'root' ? 'pixel-and-co' : m[3];
+  const biz = m[3] === 'root' ? 'marketing-os' : m[3];
   if (only && biz !== only) continue;
   const added = Number((m[4].match(/added=(\d+)/) || [])[1] || 0) + Number((m[4].match(/updated=(\d+)/) || [])[1] || 0);
   row(biz, weekOf(Date.parse(m[1]))).saves += m[2] === 'library-add' || m[2] === 'library-save' ? 1 : added;

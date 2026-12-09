@@ -389,7 +389,7 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
     const idx = readIndex(business);
     idx.items.push(item);
     writeIndex(business, idx);
-    log(`[upload] ${business || 'pixel-and-co'} ${id} ${buf.length} bytes`);
+    log(`[upload] ${business || 'marketing-os'} ${id} ${buf.length} bytes`);
     return { item: view(item) };
   }
 
@@ -409,7 +409,7 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
     const idx = readIndex(business);
     idx.items.push(item);
     writeIndex(business, idx);
-    log(`[canva-poster] ${business || 'pixel-and-co'} ${id} ${buf.length} bytes post=${item.postId || '-'}`);
+    log(`[canva-poster] ${business || 'marketing-os'} ${id} ${buf.length} bytes post=${item.postId || '-'}`);
     return { item: view(item) };
   }
 
@@ -472,7 +472,7 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
     const errors = [];
     const idx = readIndex(business);
     for (const r of results) {
-      if (r.error) { errors.push(r.error); log(`[image] ${business || 'pixel-and-co'} from ${sourceId} failed: ${r.reason || ''} ${r.error}`); continue; }
+      if (r.error) { errors.push(r.error); log(`[image] ${business || 'marketing-os'} from ${sourceId} failed: ${r.reason || ''} ${r.error}`); continue; }
       const buf = Buffer.from(r.base64, 'base64');
       const type = sniffImage(buf);
       if (!type) { errors.push('Gemini sent back a file that is not a picture.'); continue; }
@@ -485,7 +485,7 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
       };
       idx.items.push(item);
       made.push(item);
-      log(`[image] ${business || 'pixel-and-co'} ${id} from ${sourceId} preset=${preset} aspect=${aspect} model=${cfg.imageModel}`);
+      log(`[image] ${business || 'marketing-os'} ${id} from ${sourceId} preset=${preset} aspect=${aspect} model=${cfg.imageModel}`);
     }
     if (made.length) writeIndex(business, idx);
     if (made.length < n) addUsage('images', made.length - n); // failed ones don't count
@@ -498,7 +498,7 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
     if (item.source === 'upload') return { error: 'Your own photos need no check.' };
     if (item.kind === 'video' && item.status !== 'done') return { error: 'The video is not ready yet.' };
     const next = update(business, id, { check: ok ? 'ok' : 'pending', checkedAt: ok ? now() : undefined });
-    log(`[check] ${business || 'pixel-and-co'} ${id} ${ok ? 'product matches' : 'unchecked'}`);
+    log(`[check] ${business || 'marketing-os'} ${id} ${ok ? 'product matches' : 'unchecked'}`);
     return { item: view(next) };
   }
 
@@ -511,7 +511,7 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
     writeIndex(business, idx);
     if (item.file) fs.rmSync(path.join(dirFor(business), item.file), { force: true });
     fs.rmSync(path.join(dirFor(business), `${id}-parts`), { recursive: true, force: true });
-    log(`[delete] ${business || 'pixel-and-co'} ${id}`);
+    log(`[delete] ${business || 'marketing-os'} ${id}`);
     return { ok: true };
   }
 
@@ -621,7 +621,7 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
     try {
       first = await submitPart(v.id, s.buf, s.type.mime, v.prompt, v.parts[0], v.opts);
     } catch (err) {
-      log(`[video] ${business || 'pixel-and-co'} from ${s.src.id} failed to start: ${err.message}`);
+      log(`[video] ${business || 'marketing-os'} from ${s.src.id} failed to start: ${err.message}`);
       return { error: err.message };
     }
     addUsage('videos', 1);
@@ -639,7 +639,7 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
     const idx = readIndex(business);
     idx.items.push(item);
     writeIndex(business, idx);
-    log(`[video] ${business || 'pixel-and-co'} ${id} submitted part 1/${v.parts.length} request=${first.requestId} model=${v.id} total=${v.total}s from ${s.src.id}`);
+    log(`[video] ${business || 'marketing-os'} ${id} submitted part 1/${v.parts.length} request=${first.requestId} model=${v.id} total=${v.total}s from ${s.src.id}`);
     schedulePoll(business, id);
     return { item: view(item) };
   }
@@ -656,7 +656,7 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
     if (!done.length) {
       fs.rmSync(dir, { recursive: true, force: true });
       const error = endStatus === 'canceled' ? 'Canceled. You were not charged.' : `${reason} You were not charged.`;
-      log(`[video] ${business || 'pixel-and-co'} ${id} ${endStatus}: ${reason || ''}`);
+      log(`[video] ${business || 'marketing-os'} ${id} ${endStatus}: ${reason || ''}`);
       return update(business, id, { status: endStatus, error, parts });
     }
     const file = `${id}.mp4`;
@@ -665,14 +665,14 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
       if (done.length === 1) fs.copyFileSync(path.join(dir, done[0].file), out);
       else await videoTools.join(done.map((p) => path.join(dir, p.file)), out);
     } catch (err) {
-      log(`[video] ${business || 'pixel-and-co'} ${id} join failed: ${err.message}`);
+      log(`[video] ${business || 'marketing-os'} ${id} join failed: ${err.message}`);
       return update(business, id, { status: 'failed', error: `The parts were made but could not be joined (${err.message}). They are kept in ${path.basename(dir)}.`, parts });
     }
     fs.rmSync(dir, { recursive: true, force: true });
     const short = done.length < item.parts.length;
     const secs = done.reduce((t, p) => t + p.secs, 0);
     const error = short ? `Stopped after part ${done.length} of ${item.parts.length} (${reason || 'stopped'}). You have the first ${lengthLabel(secs)}; only the finished parts were charged.` : undefined;
-    log(`[video] ${business || 'pixel-and-co'} ${id} done, ${done.length}/${item.parts.length} parts, ${fs.statSync(out).size} bytes`);
+    log(`[video] ${business || 'marketing-os'} ${id} done, ${done.length}/${item.parts.length} parts, ${fs.statSync(out).size} bytes`);
     return update(business, id, { status: 'done', file, doneAt: now(), parts, madeSeconds: secs, error });
   }
 
@@ -709,7 +709,7 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
       // Our copy is saved, so remove it from Higgsfield now instead of in 7 days.
       fetchFn(`${hfBase}/requests/${encodeURIComponent(part.requestId)}`, { method: 'DELETE', headers: hfHeaders() }).catch(() => {});
       item = setPart({ status: 'done', file });
-      log(`[video] ${business || 'pixel-and-co'} ${id} ${label} done, ${buf.length} bytes`);
+      log(`[video] ${business || 'marketing-os'} ${id} ${label} done, ${buf.length} bytes`);
       if (n + 1 >= item.parts.length) return finish(business, id, 'done');
 
       // Next part, from the last frame of this one.
@@ -721,7 +721,7 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
         return finish(business, id, 'failed', `part ${n + 2} could not start: ${err.message}`);
       }
       const parts = item.parts.map((p, i) => (i === n + 1 ? { ...p, ...next } : p));
-      log(`[video] ${business || 'pixel-and-co'} ${id} submitted part ${n + 2}/${item.parts.length} request=${next.requestId}`);
+      log(`[video] ${business || 'marketing-os'} ${id} submitted part ${n + 2}/${item.parts.length} request=${next.requestId}`);
       return update(business, id, { parts, current: n + 1, status: 'in_progress' });
     }
     if (['failed', 'nsfw', 'canceled'].includes(data.status)) {
@@ -767,7 +767,7 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
     if (res.status === 202 || res.ok) {
       const parts = item.parts.map((p, i) => (i === (item.current || 0) ? { ...p, status: 'canceled' } : p));
       update(business, id, { parts });
-      log(`[video] ${business || 'pixel-and-co'} ${id} canceled by owner`);
+      log(`[video] ${business || 'marketing-os'} ${id} canceled by owner`);
       return { item: view(await finish(business, id, 'canceled', 'canceled by you')) };
     }
     return { error: 'Higgsfield has already started this part, so it can no longer be canceled.' };

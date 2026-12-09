@@ -171,7 +171,7 @@ function createCanvaMaker({ root, clientsDir, connectors, runClaude, fetchFn = (
         const toolText = outputs.map((o) => o.text).join('\n');
         const used = (calls || []).map((c) => `${c.tool}${c.ok ? '' : '(failed)'}`).join(',');
         if (err || !reply || reply.error) {
-          logFn(`[canva] ${business || 'pixel-and-co'} ${draft}#${index} FAIL ${used} ${(reply && reply.error) || (err && (err.killed ? 'stopped at the time limit' : err.message)) || 'no reply'}`.slice(0, 600));
+          logFn(`[canva] ${business || 'marketing-os'} ${draft}#${index} FAIL ${used} ${(reply && reply.error) || (err && (err.killed ? 'stopped at the time limit' : err.message)) || 'no reply'}`.slice(0, 600));
           // Once create-design ran, Canva may finish the design on its own.
           const designBegun = (calls || []).some((c) => c.tool === 'create-design' && c.ok);
           const why = (reply && reply.error) || (err && err.killed ? 'it took longer than 6 minutes' : 'try again in a minute');
@@ -186,7 +186,7 @@ function createCanvaMaker({ root, clientsDir, connectors, runClaude, fetchFn = (
         const designId = String(reply.design_id || '').trim();
         // The design must really exist in Canva's own answer, not only in the model's reply.
         if (!designId || !/^[A-Za-z0-9_-]{6,64}$/.test(designId) || !toolText.includes(designId)) {
-          logFn(`[canva] ${business || 'pixel-and-co'} ${draft}#${index} UNVERIFIED ${used} id=${designId.slice(0, 40)}`);
+          logFn(`[canva] ${business || 'marketing-os'} ${draft}#${index} UNVERIFIED ${used} id=${designId.slice(0, 40)}`);
           return resolve({ error: 'Canva did not confirm a new design. Nothing was saved here; check your Canva account before trying again.' });
         }
         const editUrl = isCanvaHost(reply.edit_url) ? reply.edit_url : `https://www.canva.com/design/${designId}/edit`;
@@ -203,7 +203,7 @@ function createCanvaMaker({ root, clientsDir, connectors, runClaude, fetchFn = (
         const idx = readIndex(business);
         idx.items.push(item);
         writeIndex(business, idx);
-        logFn(`[canva] ${business || 'pixel-and-co'} ${draft}#${index} OK ${used} design=${designId} thumb=${thumbFile ? 'yes' : 'no'} ${Math.round((now() - started) / 1000)}s`);
+        logFn(`[canva] ${business || 'marketing-os'} ${draft}#${index} OK ${used} design=${designId} thumb=${thumbFile ? 'yes' : 'no'} ${Math.round((now() - started) / 1000)}s`);
         resolve({ item: view(item) });
       });
     });
@@ -230,7 +230,7 @@ function createCanvaMaker({ root, clientsDir, connectors, runClaude, fetchFn = (
           Object.assign(it, { thumbFile, thumbAt: now() });
           writeIndex(business, idx);
         }
-        logFn(`[canva] ${business || 'pixel-and-co'} refresh ${item.designId} thumb=${thumbFile ? 'yes' : 'not ready'}`);
+        logFn(`[canva] ${business || 'marketing-os'} refresh ${item.designId} thumb=${thumbFile ? 'yes' : 'not ready'}`);
         resolve({ item: view(readIndex(business).items.find((i) => i.id === id)), ready: Boolean(thumbFile) });
       });
     });
@@ -256,7 +256,7 @@ function createCanvaMaker({ root, clientsDir, connectors, runClaude, fetchFn = (
         const hit = list.find((d) => d && typeof d.id === 'string' && /^[A-Za-z0-9_-]{6,64}$/.test(d.id) && toolText.includes(d.id)
           && String(d.title || '').trim() === card.title.trim() && Number(d.created_at) >= since);
         if (err || !hit) {
-          logFn(`[canva] ${business || 'pixel-and-co'} ${draft}#${index} recover: none found`);
+          logFn(`[canva] ${business || 'marketing-os'} ${draft}#${index} recover: none found`);
           return resolve(null);
         }
         const id = crypto.randomBytes(6).toString('hex');
@@ -271,7 +271,7 @@ function createCanvaMaker({ root, clientsDir, connectors, runClaude, fetchFn = (
         if (idx.items.some((i) => i.designId === hit.id)) return resolve(view(idx.items.find((i) => i.designId === hit.id)));
         idx.items.push(item);
         writeIndex(business, idx);
-        logFn(`[canva] ${business || 'pixel-and-co'} ${draft}#${index} recovered design=${hit.id}`);
+        logFn(`[canva] ${business || 'marketing-os'} ${draft}#${index} recovered design=${hit.id}`);
         resolve(view(item));
       });
     });
@@ -303,7 +303,7 @@ function createCanvaMaker({ root, clientsDir, connectors, runClaude, fetchFn = (
         let url = typeof reply.upload_url === 'string' ? reply.upload_url.trim() : '';
         if (!url || !toolText.includes(url.split('?')[0])) url = (toolText.match(/https:\/\/[^"\s\\]+/) || [])[0] || '';
         if (err || !/^https:\/\//.test(url)) {
-          logFn(`[canva] ${business || 'pixel-and-co'} upload-url FAIL ${(reply && reply.error) || (err && err.message) || 'no link'} | calls=${(calls || []).map((c) => `${c.tool}${c.ok ? '' : '(failed)'}`).join(',')} | reply=${String(result || '').slice(0, 200)} | tool=${toolText.slice(0, 300)}`.replace(/\s+/g, ' ').slice(0, 900));
+          logFn(`[canva] ${business || 'marketing-os'} upload-url FAIL ${(reply && reply.error) || (err && err.message) || 'no link'} | calls=${(calls || []).map((c) => `${c.tool}${c.ok ? '' : '(failed)'}`).join(',')} | reply=${String(result || '').slice(0, 200)} | tool=${toolText.slice(0, 300)}`.replace(/\s+/g, ' ').slice(0, 900));
           return resolve({ error: 'Canva did not give an upload link. Try again in a minute.' });
         }
         try {
@@ -312,10 +312,10 @@ function createCanvaMaker({ root, clientsDir, connectors, runClaude, fetchFn = (
           if (!res.ok) throw new Error(`upload ${res.status}`);
           const id = (text.match(/"(?:media_?id|mediaId|id)"\s*:\s*"(M[A-Za-z0-9_-]{6,40})"/i) || [])[1] || '';
           if (!MEDIA_ID_RE.test(id)) throw new Error('no media id in the answer');
-          logFn(`[canva] ${business || 'pixel-and-co'} upload OK ${buf.length} bytes media=${id}`);
+          logFn(`[canva] ${business || 'marketing-os'} upload OK ${buf.length} bytes media=${id}`);
           resolve({ mediaId: id });
         } catch (e) {
-          logFn(`[canva] ${business || 'pixel-and-co'} upload FAIL ${e.message}`);
+          logFn(`[canva] ${business || 'marketing-os'} upload FAIL ${e.message}`);
           resolve({ error: 'Your photo could not be sent to Canva. Try again in a minute.' });
         }
       });
@@ -353,7 +353,7 @@ function createCanvaMaker({ root, clientsDir, connectors, runClaude, fetchFn = (
         const imageUrl = inTools(reply.image_url) && isCanvaHost(reply.image_url) ? reply.image_url : links.find((u) => /\.(png|jpe?g|webp)(\?|$)/i.test(u)) || '';
         const openUrl = inTools(reply.open_url) && isCanvaHost(reply.open_url) ? reply.open_url : '';
         if (err || !imageUrl) {
-          logFn(`[canva] ${business || 'pixel-and-co'} ai-picture FAIL ${(reply && reply.error) || (err && err.message) || 'no image'}`.slice(0, 400));
+          logFn(`[canva] ${business || 'marketing-os'} ai-picture FAIL ${(reply && reply.error) || (err && err.message) || 'no image'}`.slice(0, 400));
           if (/quota|credit/i.test(String(reply.error || ''))) {
             return resolve({ error: 'Your Canva account has used up its AI picture credits for now. Use the Gemini button instead, or try Canva again when the credits refill.' });
           }
@@ -364,10 +364,10 @@ function createCanvaMaker({ root, clientsDir, connectors, runClaude, fetchFn = (
           if (!res.ok) throw new Error(`download ${res.status}`);
           const buf = Buffer.from(await res.arrayBuffer());
           if (buf.length > MAX_EXPORT || buf.length < 1000) throw new Error('bad size');
-          logFn(`[canva] ${business || 'pixel-and-co'} ai-picture OK ${buf.length} bytes${mediaId ? ' with product' : ''}`);
+          logFn(`[canva] ${business || 'marketing-os'} ai-picture OK ${buf.length} bytes${mediaId ? ' with product' : ''}`);
           resolve({ buf, openUrl });
         } catch (e) {
-          logFn(`[canva] ${business || 'pixel-and-co'} ai-picture download FAIL ${e.message}`);
+          logFn(`[canva] ${business || 'marketing-os'} ai-picture download FAIL ${e.message}`);
           resolve({ error: 'The picture could not be downloaded from Canva. Try again in a minute.' });
         }
       });
@@ -414,7 +414,7 @@ function createCanvaMaker({ root, clientsDir, connectors, runClaude, fetchFn = (
           url = found.find((u) => /export|download/i.test(u)) || '';
         }
         if (err || !url || !isCanvaHost(url)) {
-          logFn(`[canva] ${business || 'pixel-and-co'} export ${item.designId} FAIL ${(reply && reply.error) || (err && err.message) || 'no link'}`.slice(0, 400));
+          logFn(`[canva] ${business || 'marketing-os'} export ${item.designId} FAIL ${(reply && reply.error) || (err && err.message) || 'no link'}`.slice(0, 400));
           return resolve({ error: `Canva could not export the poster${reply.error ? ` (${reply.error})` : ''}. Open it in Canva, then try Get the latest from Canva.` });
         }
         try {
@@ -422,10 +422,10 @@ function createCanvaMaker({ root, clientsDir, connectors, runClaude, fetchFn = (
           if (!res.ok) throw new Error(`download ${res.status}`);
           const buf = Buffer.from(await res.arrayBuffer());
           if (buf.length > MAX_EXPORT || !(buf[0] === 0x89 && buf[1] === 0x50)) throw new Error('not a PNG');
-          logFn(`[canva] ${business || 'pixel-and-co'} export ${item.designId} OK ${buf.length} bytes`);
+          logFn(`[canva] ${business || 'marketing-os'} export ${item.designId} OK ${buf.length} bytes`);
           resolve({ buf, title: item.title, editUrl: item.editUrl });
         } catch (e) {
-          logFn(`[canva] ${business || 'pixel-and-co'} export ${item.designId} download FAIL ${e.message}`);
+          logFn(`[canva] ${business || 'marketing-os'} export ${item.designId} download FAIL ${e.message}`);
           resolve({ error: 'The poster could not be downloaded from Canva. Try again in a minute.' });
         }
       });

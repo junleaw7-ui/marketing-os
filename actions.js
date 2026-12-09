@@ -27,7 +27,7 @@ function createActions(root) {
   function log(event, action, extra = {}) {
     fs.mkdirSync(path.dirname(logPath), { recursive: true });
     const line = {
-      time: new Date().toISOString(), event, id: action.id, business: action.business || 'pixel-and-co',
+      time: new Date().toISOString(), event, id: action.id, business: action.business || 'marketing-os',
       skill: action.skill, connector: action.connector, action: action.action,
       summary: action.summary, ...extra,
     };

@@ -113,7 +113,7 @@ async function pollUntilDone(m, id, max = 100) {
     assert.strictEqual(m.list('').length, 1);
     assert.deepStrictEqual(m.list('bloom-retail').map((i) => i.id), [item.id]);
     assert.ok(fs.existsSync(path.join(clientsDir, 'bloom-retail', 'media', `${item.id}.jpg`)));
-    assert.strictEqual(m.fileOf('', item.id), null, 'Pixel & Co. cannot open bloom-retail\'s photo');
+    assert.strictEqual(m.fileOf('', item.id), null, 'the root profile cannot open bloom-retail\'s photo');
   });
 
   await test('no Gemini key: clear set-up message, no call', async () => {

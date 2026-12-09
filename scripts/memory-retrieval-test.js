@@ -5,7 +5,7 @@
 // brief needs that fact, does the entry reach the prompt? Compares "tail"
 // (last 15 entries, the CP1 design) with "retrieval" (memory.js).
 //
-// All entries here are synthetic test fixtures, not real Pixel & Co. history.
+// All entries here are synthetic test fixtures, not real business history.
 //
 // Usage: node scripts/memory-retrieval-test.js [--json out.json]
 

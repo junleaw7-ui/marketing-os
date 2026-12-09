@@ -332,7 +332,7 @@
     "skills": {},
     "setup": [
       "In Meta for Developers (Graph API Explorer), pick your app and your Page, and make a Page access token with pages_manage_posts, pages_read_engagement, read_insights, instagram_basic, instagram_content_publish and instagram_manage_insights.",
-      "Add META_PAGE_ID, META_PAGE_ACCESS_TOKEN and (for Instagram) META_IG_USER_ID to .env and restart Marketing OS. These belong to the business in settings.json meta.postBusiness (\"\" = Pixel & Co.).",
+      "Add META_PAGE_ID, META_PAGE_ACCESS_TOKEN and (for Instagram) META_IG_USER_ID to .env and restart Marketing OS. These belong to the business in settings.json meta.postBusiness (\"\" = AP Hair).",
       "Another business uses its own Page: the same names ending in _<BUSINESS>, e.g. META_PAGE_ID_IDEX_PROFESSIONAL. A business without its own Page cannot post.",
       "On a post that is ready, press Schedule…, pick the time (or Post now) and the photo, then approve. Marketing OS must be running at the post time; the pause switch in Settings stops all posting at once."
     ],

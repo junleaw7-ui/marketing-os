@@ -400,7 +400,7 @@ and the post moves to **Published** or **Failed** (with the reason, and a
 
 The badge at the top of the Outbox says whether pendpost is **MOCK** (a
 practice run: nothing goes live) or **LIVE** (posts for real). In LIVE
-mode only Pixel & Co. can schedule; other businesses can schedule in
+mode only AP Hair can schedule; other businesses can schedule in
 mock mode. Instagram photos need a public media host set once in
 pendpost's own Settings. Use pendpost's own page only to connect your
 accounts. Approve posts here, so the brand check and the log always apply.

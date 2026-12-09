@@ -31,7 +31,7 @@ GPU. It stays the fallback if hosted output changes products too often.
 ## How it works
 
 1. **Upload**: JPG, PNG or WebP up to 7 MB, checked by its first bytes,
-   saved in `memory/media/` (Pixel & Co.) or `clients/<business>/media/`
+   saved in `memory/media/` (AP Hair) or `clients/<business>/media/`
    with an index in `media.json`. Gitignored; businesses never see each
    other's files.
 2. **New photo** (Gemini, default `gemini-nano-banana-2.1`, about

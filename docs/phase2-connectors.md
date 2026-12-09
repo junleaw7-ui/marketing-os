@@ -117,7 +117,7 @@ Graph API server; waiting for a real ad account to test.**
   month's "ROAS including sales you entered"). Advice only: no budget is
   ever changed by the system.
 - **Which account:** the real ad account belongs to `settings.json`
-  `ads.liveBusiness` ("" = Pixel & Co.), with Meta switched on for it.
+  `ads.liveBusiness` ("" = AP Hair), with Meta switched on for it.
   Other businesses see the sample ad account
   (`connectors/sample-data/ads-sample.json`, clearly marked) when Sample
   data is on for them.
@@ -176,9 +176,9 @@ Why it changed (review of 28 Nov):
 - An approved pendpost action showed as "Sent" though nothing had posted,
   and a later failure never came back. It is now Scheduled, then synced.
 - One pendpost workspace served every business. Each business is now its
-  own pendpost client (Pixel & Co. = "default", others by folder name),
+  own pendpost client (AP Hair = "default", others by folder name),
   and in LIVE mode only `settings.json` `pendpost.liveBusiness` ("" =
-  Pixel & Co.) can schedule; the demo businesses can schedule in mock mode
+  AP Hair) can schedule; the demo businesses can schedule in mock mode
   only, so a demo post can never reach a real account.
 - Scheduling took a whole skill run and the model re-typed the final
   caption. Publishing and Cross-Platform Adaptation no longer have pendpost
