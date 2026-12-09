@@ -18,7 +18,7 @@
 //                 --import-free (times in free-plan/times.txt as "S1 42").
 //
 // Usage:
-//   node scripts/model-compare.js --capture
+//   node scripts/model-compare.js --capture [--only S1,S2]
 //   node scripts/model-compare.js --run [--models a,b] [--runs 3] [--only S1,S2] [--parallel 3]
 //   node scripts/model-compare.js --report
 //   node scripts/model-compare.js --free-kit | --import-free
@@ -36,7 +36,7 @@ const PROMPTS = path.join(OUT, 'prompts');
 const RAW = path.join(OUT, 'raw');
 const SAVED = path.join(ROOT, 'logs', 'prompts');
 const OUTPUT_DIR = path.join(ROOT, 'memory', 'obsidian-vault', 'output');
-const SERVER = 'http://127.0.0.1:3000';
+const SERVER = process.env.DASHBOARD_URL || 'http://127.0.0.1:3000';
 const SETTINGS = JSON.parse(fs.readFileSync(path.join(ROOT, 'settings.json'), 'utf8'));
 
 const DEFAULT_MODELS = ['claude-haiku-5-5', 'claude-sonnet-4-6', 'claude-sonnet-5-5', 'claude-opus-5-5'];
@@ -56,7 +56,9 @@ async function capture() {
     process.exit(1);
   }
   fs.mkdirSync(PROMPTS, { recursive: true });
+  const only = arg('only') ? arg('only').split(',') : null;
   for (const s of scenarios()) {
+    if (only && !only.includes(s.id)) continue;
     const mem = memoryPath(s.business);
     const memBefore = fs.existsSync(mem) ? fs.readFileSync(mem) : null;
     const outBefore = new Set(fs.existsSync(OUTPUT_DIR) ? fs.readdirSync(OUTPUT_DIR) : []);
@@ -140,8 +142,9 @@ function report() {
   const files = fs.readdirSync(RAW).filter((f) => f.endsWith('.json'));
   const recs = files.map((f) => JSON.parse(fs.readFileSync(path.join(RAW, f), 'utf8')));
   const ok = recs.filter((r) => r.ok);
+  const briefs = Object.fromEntries(scenarios().map((s) => [s.id, s.brief]));
   for (const r of ok) {
-    r.check = check(r.text, { business: r.business, skill: r.skill });
+    r.check = check(r.text, { business: r.business, skill: r.skill, brief: (briefs[r.scenario] || '') });
     const u = r.usage || {};
     r.inTokens = (u.input_tokens || 0) + (u.cache_read_input_tokens || 0) + (u.cache_creation_input_tokens || 0);
     r.outTokens = u.output_tokens || 0;

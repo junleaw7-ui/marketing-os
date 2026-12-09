@@ -38,7 +38,7 @@ function avoidTerms(business) {
   }
 }
 
-function check(text, { business = '', skill = '', now = new Date() } = {}) {
+function check(text, { business = '', skill = '', now = new Date(), brief = '' } = {}) {
   const t = String(text || '');
   const lower = t.toLowerCase();
   const found = [];
@@ -79,6 +79,10 @@ function check(text, { business = '', skill = '', now = new Date() } = {}) {
 
   let unknownPrices = [];
   try { unknownPrices = LIBRARY.unknownPrices(business, t); } catch (err) { unknownPrices = []; }
+  // A price the brief itself gives is known, like a library price.
+  const amount = (p) => Number(String(p).replace(/[^0-9.]/g, ''));
+  const briefPrices = [...String(brief).matchAll(/RM\s?(\d[\d,]*(?:\.\d+)?)/gi)].map((m) => amount(m[1]));
+  unknownPrices = unknownPrices.filter((p) => !briefPrices.includes(amount(p)));
   unknownPrices.forEach((p) => found.push(`price not in library: ${p}`));
 
   const firstLines = t.split('\n').filter((l) => l.trim()).slice(0, 3);

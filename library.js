@@ -173,7 +173,8 @@ function createLibrary({ root, clientsDir }) {
     for (const p of lib.products) for (const m of p.price.matchAll(/rm\s?[\d,]+(?:\.\d{1,2})?/gi)) known.add(norm(m[0]));
     for (const f of lib.facts) for (const m of f.text.matchAll(/rm\s?[\d,]+(?:\.\d{1,2})?/gi)) known.add(norm(m[0]));
     if (!known.size) return [];
-    const found = [...String(text || '').matchAll(/rm\s?[\d,]*\d(?:\.\d{1,2})?/gi)].map((m) => m[0].trim());
+    // \b: "rm" must start a word, so "confirm 012..." is not read as a price.
+    const found = [...String(text || '').matchAll(/\brm\s?[\d,]*\d(?:\.\d{1,2})?/gi)].map((m) => m[0].trim());
     return [...new Set(found.filter((p) => !known.has(norm(p))))];
   }
 

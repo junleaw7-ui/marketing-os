@@ -7,7 +7,7 @@ Replaces CP1 proposal Sections 3.4.3 and 3.7 where they differ.
 
 | CP1 supervisor comment | Change in this plan |
 |---|---|
-| Simulated case study, no real SMEs | 3–5 real Malaysian SME owners set up their own business in the system and use it (Studies B, D). Pixel & Co. and Sunrise Cafe stay only for the repeatable lab runs (Studies A, C) |
+| Simulated case study, no real SMEs | 3–5 real Malaysian SME owners set up their own business in the system and use it (Studies B, D). AP Hair and IDEX Professional carry the repeatable Study A runs, Pixel & Co. the Study C memory logs |
 | Baselines stacked: no-BRAND.md Claude wins by construction; agent-vs-manual timing is a foregone conclusion (n=1, by the researcher) | Baseline is now one competent prompt containing the same BRAND.md and brief, same model ([baseline-prompt.md](baseline-prompt.md)). Agent-vs-manual timing is dropped. Time is measured as the owner's editing time until a draft is usable, for both conditions |
 | RQ2 never answered: 23 skills fixed a priori | RQ2 reworded and answered with data from owners: a task survey before the session plus which drafts they would actually use ([task-survey.md](task-survey.md)) |
 | Scope risk | Feature freeze moved from 27 Nov to 4 Dec, to finish Phase 2 (approved sending through connected apps). Connectors that the owner has not set up by then stay as documented future work. Multi-client is kept because self-serve owners each are a business; it is now evaluated through the owner sessions |
@@ -29,8 +29,8 @@ Replaces CP1 proposal Sections 3.4.3 and 3.7 where they differ.
 
 ### Study A — Output quality vs a fair baseline (RQ3) — Week 10
 
-- 6 scenarios ([scenarios.json](scenarios.json)): 3 for Pixel & Co., 3 for
-  Sunrise Cafe (demo F&B SME). Each brief states the task in plain words,
+- 6 scenarios ([scenarios.json](scenarios.json)): 3 for AP Hair (moved from
+  Pixel & Co. on 9 Dec 2026), 3 for IDEX Professional. Each brief states the task in plain words,
   so both conditions get the same text.
 - Conditions:
   - **S, structured**: dashboard run (skill + CLAUDE.md + BRAND.md + memory).
