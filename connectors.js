@@ -107,7 +107,9 @@ function createConnectors(root) {
   function setLinked(id, clientName, linked) {
     const entry = catalog()[id];
     if (!entry) return { error: 'Unknown app.' };
-    if (status(entry).state !== 'ready') return { error: 'Finish setting up this app before switching it on.' };
+    const { state: appState } = status(entry);
+    if (appState === 'coming-next') return { error: `${entry.name} is not available yet.` };
+    if (appState !== 'ready') return { error: `${entry.name} is not set up on this computer yet. The steps are in docs/APP_SETUP.md.` };
     const state = readState();
     const current = new Set((state[id] && state[id].linked) || []);
     if (linked) current.add(clientName || ''); else current.delete(clientName || '');

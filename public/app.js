@@ -2353,7 +2353,7 @@ async function renderSendingCard(box) {
   const blocks = Object.values(st.blockers || {}).filter(Boolean);
   const perms = blocks.map((b) => (b.match(/"([a-z_]+)" permission/) || [])[1]).filter(Boolean);
   const meta = !st.allowed ? st.reason
-    : perms.length === blocks.length && perms.length ? `Can't post yet: the Page token needs ${perms.join(' and ')}. Connected apps shows how to make a new one.`
+    : perms.length === blocks.length && perms.length ? `Can't post yet: the Page token needs ${perms.join(' and ')}. The steps are in docs/APP_SETUP.md.`
       : blocks.length ? blocks.join(' ') : `Posts to your Page${st.instagram ? ' and Instagram' : ''} after you approve each post.`;
   const line = (ok, icon, name, text) => `<li class="send-row${ok ? '' : ' is-off'}">${licon(ok ? 'circle-check' : 'circle-alert', 16)}<span>${icon}<b>${escapeHtml(name)}</b> ${escapeHtml(text)}</span></li>`;
   const metaOk = st.allowed && !Object.values(st.blockers || {}).some(Boolean);
@@ -2969,18 +2969,67 @@ function renderOnboard(view) {
 
 /* ---------- Connected apps ---------- */
 
-const APP_STATUS = {
-  ready: { label: 'Ready', cls: 'ready' },
-  'needs-setup': { label: 'Needs setup', cls: 'setup' },
-  'coming-next': { label: 'Coming next', cls: 'soon' },
-};
-
 async function loadConnectors() {
   return fetchJson(`/connectors?client=${encodeURIComponent(state.activeClient)}`);
 }
 
 function accessLabel(access) {
   return access.includes('draft') ? 'Read + save drafts' : 'Read only';
+}
+
+// Each app's badge: its own logo where there is a free one, else a letter
+// or a plain icon on its colour (icons.js).
+const APP_BADGE = {
+  'sample-data': 'records', 'google-sheets': 'sheets', meta: 'meta', canva: 'canva',
+  'web-search': 'websearch', 'web-page': 'website', 'meta-post': 'facebook', gmail: 'gmail',
+  whatsapp: 'whatsapp', 'email-brevo': 'email', 'whatsapp-business': 'whatsapp',
+};
+
+// One row per app: badge, name, on/off switch. The Connected apps page and
+// the plug menu in the top bar show the same rows.
+function appRowsHtml(apps) {
+  return `<div class="app-rows">${apps.map((a) => `
+    <label class="app-row">
+      ${brandIcon(APP_BADGE[a.id] || 'website', 28)}
+      <span class="app-row-name">${escapeHtml(a.name)}</span>
+      <input type="checkbox" role="switch" data-app-switch="${escapeHtml(a.id)}" ${a.linked ? 'checked' : ''}>
+    </label>`).join('')}</div>`;
+}
+
+// An app that is not set up cannot go on: the server says why and the
+// switch goes back.
+function wireAppRows(root) {
+  const client = state.activeClient;
+  const business = clientLabel(client);
+  root.querySelectorAll('[data-app-switch]').forEach((box) => {
+    box.addEventListener('change', async () => {
+      const on = box.checked;
+      const name = box.closest('.app-row').querySelector('.app-row-name').textContent;
+      box.disabled = true;
+      try {
+        const res = await fetch(`/connectors/${encodeURIComponent(box.dataset.appSwitch)}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ clientName: client, linked: on }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Could not change this app.');
+        state.scheduleStatus = null;
+        // The page and the menu can both be open: keep them the same.
+        if (state.activeClient === client) {
+          document.querySelectorAll(`[data-app-switch="${box.dataset.appSwitch}"]`).forEach((other) => { other.checked = on; });
+        }
+        showToast(`${name} is ${on ? 'on' : 'off'} for ${business}.`, 'success');
+      } catch (err) {
+        box.checked = !on;
+        showToast(err.message, 'error');
+      } finally {
+        box.disabled = false;
+        // Disabling drops the focus; put it back for keyboard users.
+        if (document.activeElement === document.body && box.isConnected) box.focus({ preventScroll: true });
+      }
+    });
+  });
 }
 
 /* ---------- Approvals: nothing is sent or published until you say yes ---------- */
@@ -3238,102 +3287,13 @@ function noteFromDraft(body, label) {
 
 async function renderApps(view) {
   view.innerHTML = `<div class="empty-state">Loading apps...</div>`;
-  const [apps, sched] = await Promise.all([loadConnectors(), loadScheduleStatus()]);
-  const business = clientLabel(state.activeClient);
-
+  const apps = await loadConnectors();
   view.innerHTML = `
     ${businessTabs('/apps')}
-    <div class="hero hero-wide">
-      <h1>Connected apps</h1>
-    </div>
-    <div class="apps-list" id="apps-list">
-      ${apps.map((a) => {
-        const st = APP_STATUS[a.status] || APP_STATUS['coming-next'];
-        const skills = Object.entries(a.skills);
-        return `
-          <article class="app-card" data-app="${escapeHtml(a.id)}">
-            <div class="app-head">
-              <div>
-                <h2>${escapeHtml(a.name)}</h2>
-                <p class="app-summary">${escapeHtml(a.summary || '')}</p>
-              </div>
-              <span class="app-status ${st.cls}">${st.label}</span>
-            </div>
-            ${a.status === 'ready' ? `
-              <label class="app-toggle">
-                <input type="checkbox" class="app-link" id="app-link-${escapeHtml(a.id)}" data-app="${escapeHtml(a.id)}" ${a.linked ? 'checked' : ''}>
-                <span>Use for ${escapeHtml(business)}</span>
-              </label>` : ''}
-            ${a.id === 'meta-post' ? `<p class="pp-mode pp-${sched.allowed && !Object.values(sched.blockers || {}).some(Boolean) ? 'live' : 'off'}">${escapeHtml(sched.allowed ? (Object.values(sched.blockers || {}).filter(Boolean).join(' ') || 'Ready: posts for real after you approve each post.') : (sched.reason || ''))}</p>` : ''}
-            ${a.id === 'meta-post' ? '<p class="app-summary">Use Schedule… on a post that is ready, or see every post on the <a href="#/calendar">calendar</a>.</p>' : ''}
-            ${(a.tokens || []).map((t) => `<p class="app-token app-token-${escapeHtml(t.level)}">${escapeHtml(t.text)}</p>`).join('')}
-            ${a.missing.length ? `<p class="app-missing">Still needed: ${escapeHtml(a.missing.join(', '))}</p>` : ''}
-            ${a.status !== 'ready' && a.setup.length ? `
-              <details class="app-setup">
-                <summary>How to set it up</summary>
-                <ol>${a.setup.map((step) => `<li>${escapeHtml(step)}</li>`).join('')}</ol>
-              </details>` : ''}
-            ${a.status === 'ready' ? `
-              <div class="app-actions">
-                <button type="button" class="secondary-btn app-test" data-app="${escapeHtml(a.id)}">Check it works</button>
-                <span class="app-test-result" id="app-test-${escapeHtml(a.id)}" aria-live="polite"></span>
-              </div>` : ''}
-            ${skills.length || a.credit ? `
-              <details class="app-setup app-tech">
-                <summary>Technical details</summary>
-                ${skills.length ? `<div class="app-skills">
-                  <span class="app-skills-label">Tools that use it</span>
-                  ${skills.map(([skill, access]) => `<span class="app-skill" title="${escapeHtml(accessLabel(access))}">${escapeHtml(toLabel(skill))} · ${escapeHtml(accessLabel(access))}</span>`).join('')}
-                </div>` : ''}
-                ${a.credit ? `<p class="app-credit">${escapeHtml(a.credit)}</p>` : ''}
-              </details>` : ''}
-          </article>`;
-      }).join('')}
-    </div>
+    <div class="page-head"><h1 class="page-title">Connected apps</h1></div>
+    <div class="apps-panel">${appRowsHtml(apps)}</div>
   `;
-
-  view.querySelectorAll('.app-link').forEach((box) => {
-    box.addEventListener('change', async () => {
-      box.disabled = true;
-      try {
-        const res = await fetch(`/connectors/${encodeURIComponent(box.dataset.app)}`, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ clientName: state.activeClient, linked: box.checked }),
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || 'Could not change this app.');
-        state.scheduleStatus = null;
-        showToast(box.checked ? `Switched on for ${business}.` : `Switched off for ${business}.`, 'success');
-      } catch (err) {
-        box.checked = !box.checked;
-        showToast(err.message, 'error');
-      } finally {
-        box.disabled = false;
-      }
-    });
-  });
-
-  view.querySelectorAll('.app-test').forEach((btn) => {
-    btn.addEventListener('click', async () => {
-      const out = document.getElementById(`app-test-${btn.dataset.app}`);
-      btn.disabled = true;
-      out.className = 'app-test-result';
-      out.textContent = 'Checking — this can take up to a minute...';
-      try {
-        const res = await fetch(`/connectors/${encodeURIComponent(btn.dataset.app)}/test`, { method: 'POST' });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || 'The check failed.');
-        out.classList.add(data.ok ? 'ok' : 'bad');
-        out.textContent = data.ok ? `Connected. ${data.summary}` : `Started, but no data came back. ${data.summary}`;
-      } catch (err) {
-        out.classList.add('bad');
-        out.textContent = err.message;
-      } finally {
-        btn.disabled = false;
-      }
-    });
-  });
+  wireAppRows(view);
 }
 
 /* ---------- Edit my profile ---------- */
@@ -6769,7 +6729,7 @@ async function openScheduleForm(draftFile, body, opts = {}) {
       <ul class="sched-results">${results}</ul>
       <div class="approval-preview-label">Exactly what will go out</div>
       <pre class="approval-preview">${escapeHtml(a.preview || '')}</pre>
-      ${blockers.length ? '<p class="sched-note">Fix these first, or go back and untick the app that can\'t be posted to yet. How to make a Page token with the right permissions: <a href="#/apps">Connected apps</a> → Facebook and Instagram posting.</p>' : ''}
+      ${blockers.length ? '<p class="sched-note">Fix these first, or go back and untick the app that can\'t be posted to yet. How to make a Page token with the right permissions: docs/APP_SETUP.md, under Facebook and Instagram posting.</p>' : ''}
       ${!blockers.length && warnings.length ? "<label class=\"approval-ack\"><input type=\"checkbox\" id=\"sched-ack\"> I've read the brand check and still want to schedule this.</label>" : ''}
       ${!blockers.length && a.signOff ? `<label class="approval-ack signoff-ack"><input type="checkbox" id="sched-signoff"> ${escapeHtml(a.signOff)}</label>` : ''}
       <div class="approval-actions">

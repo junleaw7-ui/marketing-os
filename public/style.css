@@ -1788,28 +1788,6 @@ a { color: inherit; text-decoration: none; }
 
 /* ---------- Connected apps ---------- */
 
-.apps-list { display: grid; gap: 16px; }
-
-.app-card {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  padding: 20px;
-  display: grid;
-  gap: 12px;
-  box-shadow: var(--shadow);
-}
-
-.app-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
-.app-head > div { min-width: 0; }
-.app-head h3, .app-head h2 { margin: 0 0 4px; font-size: 1rem; }
-.app-summary { margin: 0; font-size: 0.85rem; color: var(--text-secondary); }
-
-.app-status { flex-shrink: 0; font-size: 0.72rem; font-weight: 700; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border); }
-.app-status.ready { color: var(--success); border-color: var(--success); }
-.app-status.setup { color: var(--warning); border-color: var(--warning); }
-.app-status.soon { color: var(--text-secondary); }
-
 .app-toggle { display: inline-flex; align-items: center; gap: 8px; font-size: 0.88rem; font-weight: 600; cursor: pointer; }
 .app-toggle input { width: 18px; height: 18px; accent-color: var(--accent); }
 
@@ -1817,21 +1795,6 @@ a { color: inherit; text-decoration: none; }
 .panel-apps { margin: 0 0 16px; }
 .app-skills-label { font-size: 0.72rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-secondary); margin-right: 4px; }
 .app-skill { font-size: 0.76rem; padding: 3px 9px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
-
-.app-missing { margin: 0; font-size: 0.82rem; color: var(--warning); }
-.app-token { margin: 0; font-size: 0.82rem; color: var(--text-secondary); }
-.app-token-warn { color: var(--warning); }
-.app-token-bad { color: var(--danger); font-weight: 600; }
-.app-setup summary { cursor: pointer; font-size: 0.85rem; font-weight: 600; color: var(--accent); }
-.app-setup ol { margin: 8px 0 0; padding-left: 20px; font-size: 0.85rem; color: var(--text-secondary); display: grid; gap: 4px; }
-
-.app-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
-.app-actions .secondary-btn { padding: 8px 14px; font-size: 0.85rem; }
-.app-test-result { font-size: 0.85rem; color: var(--text-secondary); min-width: 0; }
-.app-test-result.ok { color: var(--success); }
-.app-test-result.bad { color: var(--danger); }
-
-.app-credit { margin: 0; font-size: 0.75rem; color: var(--text-secondary); }
 
 .output-apps { font-size: 0.8rem; color: var(--accent); margin-top: 10px; }
 /* Notes for the owner under a caption draft: not part of the post. */
@@ -2382,6 +2345,7 @@ a { color: inherit; text-decoration: none; }
 /* No business picked yet: only the Welcome screen and setup are open. */
 body.no-business .nav-links,
 body.no-business .nav-search,
+body.no-business .apps-quick,
 body.no-business .hamburger { display: none; }
 
 /* Back to the page the owner came from (added by the router). */

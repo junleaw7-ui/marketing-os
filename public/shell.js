@@ -200,15 +200,51 @@ function closeProfileMenu() {
   if (releaseProfileMenu) { releaseProfileMenu(); releaseProfileMenu = null; }
 }
 
+/* ---------- Apps menu: switch apps on or off from any page ---------- */
+
+let releaseAppsMenu = null;
+async function openAppsMenu() {
+  const menu = document.getElementById('apps-menu');
+  const client = state.activeClient;
+  closeProfileMenu();
+  menu.innerHTML = '<p class="apps-menu-note">Loading apps...</p>';
+  menu.hidden = false;
+  document.getElementById('apps-btn').setAttribute('aria-expanded', 'true');
+  releaseAppsMenu = trapDialog(menu, { onEscape: closeAppsMenu });
+  try {
+    const apps = await loadConnectors();
+    if (menu.hidden || state.activeClient !== client) return;
+    menu.innerHTML = appRowsHtml(apps);
+    wireAppRows(menu);
+    const first = menu.querySelector('input');
+    if (first) first.focus({ preventScroll: true });
+  } catch (err) {
+    menu.innerHTML = `<p class="apps-menu-note">${escapeHtml(err.message || 'Could not load your apps.')}</p>`;
+  }
+}
+function closeAppsMenu() {
+  const menu = document.getElementById('apps-menu');
+  if (!menu || menu.hidden) return;
+  menu.hidden = true;
+  document.getElementById('apps-btn').setAttribute('aria-expanded', 'false');
+  if (releaseAppsMenu) { releaseAppsMenu(); releaseAppsMenu = null; }
+}
+
 document.addEventListener('DOMContentLoaded', () => {
   hydrateIcons(document);
+  document.getElementById('apps-btn').addEventListener('click', () => {
+    if (document.getElementById('apps-menu').hidden) openAppsMenu(); else closeAppsMenu();
+  });
+  window.addEventListener('hashchange', closeAppsMenu);
   document.getElementById('profile-btn').addEventListener('click', (e) => {
     e.stopPropagation();
+    closeAppsMenu();
     if (document.getElementById('profile-menu').hidden) openProfileMenu(); else closeProfileMenu();
   });
   document.addEventListener('click', (e) => {
     if (e.target.closest('[data-open-profile]')) { e.stopPropagation(); openProfileMenu(); return; }
     if (!e.target.closest('.profile')) closeProfileMenu();
+    if (!e.target.closest('.apps-quick')) closeAppsMenu();
     const np = e.target.closest('[data-new-post]');
     if (np && window.openNewPost) { e.preventDefault(); window.openNewPost(); }
   });

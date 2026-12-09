@@ -509,7 +509,6 @@
     ['Settings', 'Tetapan', '设置'],
     ['+ Add a business', '+ Tambah perniagaan', '+ 添加生意'],
     ['Done, I replied myself', 'Selesai, saya sudah balas', '完成，我已自己回复'],
-    ['Check it works', 'Semak ia berfungsi', '检查是否可用'],
     ['Technical details', 'Butiran teknikal', '技术细节'],
     ['Technical details (for the project report)', 'Butiran teknikal (untuk laporan projek)', '技术细节（项目报告用）'],
     ['Language', 'Bahasa', '语言'],

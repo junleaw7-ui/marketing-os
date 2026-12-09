@@ -31,6 +31,11 @@
     lazada: { bg: '#0F146D', fg: '#fff', text: 'Laz' },
     website: { bg: '#161514', fg: '#fff', lucide: 'globe' },
     email: { bg: '#3d6cf5', fg: '#fff', lucide: 'mail' },
+    canva: { bg: '#7D2AE8', fg: '#fff', text: 'C' },
+    sheets: { bg: '#188038', fg: '#fff', lucide: 'table' },
+    meta: { bg: '#0866FF', fg: '#fff', lucide: 'chart-column' },
+    records: { bg: '#161514', fg: '#fff', lucide: 'folder-open' },
+    websearch: { bg: '#161514', fg: '#fff', lucide: 'search' },
     pasted: { bg: '#6b665e', fg: '#fff', lucide: 'clipboard' },
   };
 

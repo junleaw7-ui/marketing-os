@@ -537,7 +537,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--ink); }
 
 /* ---------- Cards and chips ---------- */
 
-.week-card, .settings-card, .onboard-section, .app-card, .studio-card, .res-card, .start-guide,
+.week-card, .settings-card, .onboard-section, .studio-card, .res-card, .start-guide,
 .ads-home, .stat-tile, .quick-card, .goal-card, .approval-card, .picker-card, .media-card {
   background: var(--paper);
   border: 1px solid var(--border);
@@ -545,7 +545,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--ink); }
   box-shadow: var(--shadow);
 }
 .empty-state { background: var(--paper); border: 1.5px dashed var(--border); color: var(--text-secondary); }
-.stage-chip, .media-badge, .studio-chip, .src-badge, .verdict, .tier-badge, .app-status, .post-tone, .ny-flag {
+.stage-chip, .media-badge, .studio-chip, .src-badge, .verdict, .tier-badge, .post-tone, .ny-flag {
   font: 700 0.62rem/1.5 var(--mono);
   letter-spacing: 0.12em;
   text-transform: uppercase;

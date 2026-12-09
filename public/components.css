@@ -1339,3 +1339,69 @@ a.sc-chip:hover { color: var(--text-primary); }
 @media (prefers-reduced-motion: reduce) { .rd-row.is-running .rd-dot { animation: none; } }
 /* Above the bottom tab bar on a phone. */
 @media (max-width: 720px) { .runs-dock { left: 12px; right: 12px; bottom: 88px; width: auto; } }
+
+/* ---------- Connected apps: one small row per app ---------- */
+.apps-panel {
+  max-width: 440px;
+  padding: 8px;
+  background: var(--paper);
+  border: 1.5px solid var(--ink);
+  border-radius: 14px;
+  box-shadow: 4px 4px 0 0 var(--ink);
+}
+.apps-quick { position: relative; }
+.apps-menu { width: 350px; max-height: calc(100vh - var(--topbar-h, 60px) - 24px); overflow-y: auto; }
+.apps-menu-note { margin: 0; padding: 10px; font-size: 0.88rem; color: var(--text-secondary); }
+#apps-btn[aria-expanded="true"] { background: var(--paper); border-color: var(--ink); color: var(--ink); box-shadow: 2px 2px 0 0 var(--ink); }
+#apps-btn[aria-expanded="true"]::after { display: none; }
+.app-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.app-row:hover { background: var(--canvas); }
+.app-row-name { flex: 1; min-width: 0; font-size: 0.92rem; font-weight: 500; color: var(--ink); }
+.app-row input[type="checkbox"] {
+  -webkit-appearance: none;
+  appearance: none;
+  position: relative;
+  flex-shrink: 0;
+  width: 40px;
+  height: 24px;
+  margin: 0;
+  border-radius: 999px;
+  background: var(--fill-strong);
+  cursor: pointer;
+  transition: background 200ms var(--ease-out);
+}
+.app-row input[type="checkbox"]::before {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+  transition: transform 260ms var(--ease-out);
+}
+.app-row input[type="checkbox"]:checked { background: var(--success); }
+.app-row input[type="checkbox"]:checked::before { transform: translateX(16px); }
+.app-row input[type="checkbox"]:disabled { opacity: 0.5; cursor: progress; }
+@media (max-width: 640px) {
+  .apps-panel { max-width: none; }
+  .apps-menu { position: fixed; top: calc(var(--topbar-h, 60px) + 6px); left: 10px; right: 10px; width: auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-row input[type="checkbox"], .app-row input[type="checkbox"]::before { transition: none; }
+}
+/* A blurred bar traps position: fixed children, which put the phone tab bar
+   over the top bar's buttons instead of at the bottom of the screen. */
+@media (max-width: 720px) {
+  .topnav.topbar { -webkit-backdrop-filter: none; backdrop-filter: none; }
+}

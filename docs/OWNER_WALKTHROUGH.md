@@ -112,8 +112,9 @@ your library?**):
 
 ## 2. Switch on the apps you want (once per business)
 
-**Business → Connected apps**. Each app has a **Use for [your business]**
-tick box. An app only works for the business it is ticked for.
+**Business → Connected apps**, or the plug button in the top bar on any
+page. Each app has an on/off switch. An app only works for the business it
+is switched on for.
 
 | App | What it gives the tools | Switch it on when |
 |---|---|---|
@@ -124,9 +125,9 @@ tick box. An app only works for the business it is ticked for.
 | **Web search / Web page** | Lets competitor and trend tools check the web | You want the assistant to look things up |
 | **Business records** | Tables kept on this computer: post results, customer questions, the content calendar | You keep your records in the dashboard instead of a sheet |
 
-Click **Check it works** on a card. Which tools use an app is under
-**Technical details**. The Meta card shows
-when your tokens end (orange 14 days before, red once ended).
+An app that is not set up yet switches itself back off and says so; the
+set-up steps are in `docs/APP_SETUP.md`. **Needs you** on Home tells you 14
+days before a Meta token ends, and again once it has ended.
 
 ---
 
@@ -239,7 +240,7 @@ claims, wrong dates, off-brand lines. It suggests fixes; you decide.
 anything waiting for your OK (**Open Outbox**), this week's posts still to
 finish and what they need (**Open Posts**), messages to answer (**Open
 Inbox**), an AI photo to check (**Compare and check**), a Canva design to
-finish (**Open in Canva**), a Meta token ending (**Connected apps**). When
+finish (**Open in Canva**), a Meta token ending (**Settings**). When
 it says **Nothing needs you right now**, you are done.
 
 ---
@@ -268,7 +269,7 @@ prices, a supplier, an investor or a reporter.
    brings it back.
 
 **Emails come in by themselves** once Gmail is switched on for the business
-(**Business → Connected apps → Gmail → Use for [your business]**): every 15
+(**Business → Connected apps → Gmail**): every 15
 minutes while the dashboard is open, when you open the Inbox, or when you
 click **Check Gmail now**. It shows
 emails people wrote in the last 7 days (not newsletters or automatic
@@ -277,8 +278,8 @@ puts the reply in the **Outbox**; it is sent from your Gmail, in the same
 thread, only after you click **Approve… → Yes, send it now**.
 
 **WhatsApp messages** to your business number come in the same way once
-**WhatsApp messages** is set up and switched on (the setup steps are on
-its card in Connected apps). **Send reply…** works within 24 hours of the
+**WhatsApp messages** is set up and switched on (the setup steps are
+in `docs/APP_SETUP.md`). **Send reply…** works within 24 hours of the
 customer's last message; after that, WhatsApp only allows a reply from
 WhatsApp itself, so copy the reply there.
 
@@ -667,14 +668,14 @@ this draft** chips that open the natural next tool with this draft attached.
 |---|---|
 | "This took longer than ... minutes" | Click **Try again**; a shorter request is usually quicker. Your request is kept. |
 | A file "couldn't be read" / "Old Word files (.doc)" | Save it as .docx / .xlsx / PDF and add it again. |
-| "Canva is not switched on for this business" | **Business → Connected apps → Canva → Use for [business]**. |
+| "Canva is not switched on for this business" | **Business → Connected apps**, switch on **Canva**. |
 | "Canva may still have made it" | Look in your Canva's recent designs before trying again, so you don't get two. The dashboard also searches for it and lists it if found. |
 | Canva design has no preview | Open it once in Canva, then **Refresh preview**. |
 | "Instagram needs a public image URL" | Set a public media host once in pendpost's Settings, or schedule to Facebook. |
 | "Today's limit of 40 AI photos is reached" | It resets tomorrow (or change `media.dailyImages` in settings.json). |
 | A Meta token "stopped working" | Make a new token (README, Meta setup) and update .env. |
 | A chart says "The attached file ... is no longer here" | Attach the sheet again and run the tool again. |
-| No emails in the Inbox | **Business → Connected apps → Gmail → Use for [business]**, then **Check Gmail now**. Only emails from the last 7 days show. |
+| No emails in the Inbox | **Business → Connected apps**, switch on **Gmail**, then **Check Gmail now**. Only emails from the last 7 days show. |
 | "That address is not a public website" | Type your shop's public web address (`www.yourshop.com.my`). Addresses on this computer or your office network are never read. |
 | "Nothing on those pages could be used" | Try the address of your About or Products page, or **Import a price list** instead. |
 | "Nobody here can get a broadcast yet" | Your customers are **Not asked yet**. Ask them, then set **Updates** to **Agreed** on **Messages → Customers**. |

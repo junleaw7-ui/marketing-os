@@ -466,15 +466,15 @@ count as Ready, not Sent.
   came from; tick what to keep). **Missing answers, most asked first**
   lists what drafts had to leave blank: answer it once and it is used
   from then on.
-- **Connected apps**: see which apps skills can use, and tick **Use for
-  [your business]** to switch one on, then **Check it works**. Once it's on, skills like
+- **Connected apps**: a small list with an on/off switch for each app. The
+  plug button in the top bar opens the same list from any page. An app that
+  is not set up yet switches itself back off and says so. Once it's on, skills like
   Performance Mining read your numbers themselves, and each draft shows
   a "Data used" line. Apps can only read or save drafts inside the app.
   Sending always goes through the Outbox. **Business records** reads
-  the tables kept on this computer for the business. The Meta card also shows when your
-  Page and Ads tokens stop working. It turns orange 14 days before the
-  end date and red once a token no longer works, so you can make a new
-  one in time.
+  the tables kept on this computer for the business. **Needs you** on Home tells you 14 days
+  before your Page or Ads token ends, and again once it no longer works,
+  so you can make a new one in time.
 - **Settings**: the dashboard's language, this business's details, and
   technical details folded away.
 

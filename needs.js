@@ -132,7 +132,7 @@ function buildNeeds({ messages = [], actions = [], media = [], designs = [], pos
           kind: 'token', urgent: t.level === 'bad', at: now,
           title: t.level === 'bad' ? `${t.label} stopped working` : `${t.label} ends soon`,
           detail: t.text,
-          go: { type: 'link', href: '#/apps', label: 'Connected apps' },
+          go: { type: 'link', href: '#/settings', label: 'Settings' },
         });
       }
     }
