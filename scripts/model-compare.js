@@ -12,11 +12,16 @@
 //                 so a stopped run can be started again.
 //   3. --report   Scores every output with scripts/auto-check.js and writes
 //                 summary.json, runs.csv and summary.md.
+//   Free plan:    --free-kit copies the prompts to model-compare/free-plan/
+//                 for pasting into a free claude.ai chat by hand; the replies
+//                 saved as free-plan/answers/S1.txt ... go in with
+//                 --import-free (times in free-plan/times.txt as "S1 42").
 //
 // Usage:
 //   node scripts/model-compare.js --capture
 //   node scripts/model-compare.js --run [--models a,b] [--runs 3] [--only S1,S2] [--parallel 3]
 //   node scripts/model-compare.js --report
+//   node scripts/model-compare.js --free-kit | --import-free
 // Results go to evaluation/results/model-compare/ (gitignored).
 
 const fs = require('fs');
@@ -145,7 +150,7 @@ function report() {
   const byModel = models.map((m) => {
     const rs = ok.filter((r) => r.model === m);
     const fails = recs.filter((r) => r.model === m && !r.ok).length;
-    const secs = rs.map((r) => r.wallMs / 1000);
+    const secs = rs.filter((r) => r.wallMs != null).map((r) => r.wallMs / 1000);
     // Consistency: spread of issue counts across repeats of the same scenario.
     const scen = [...new Set(rs.map((r) => r.scenario))];
     const spread = mean(scen.map((s) => sd(rs.filter((r) => r.scenario === s).map((r) => r.check.words))));
@@ -166,12 +171,12 @@ function report() {
     scenario: s,
     models: Object.fromEntries(models.map((m) => {
       const rs = ok.filter((r) => r.scenario === s && r.model === m);
-      return [m, { runs: rs.length, issues: mean(rs.map((r) => r.check.issues)), sec: median(rs.map((r) => r.wallMs / 1000)), cost: mean(rs.map((r) => Number(r.costUsd || 0))) }];
+      return [m, { runs: rs.length, issues: mean(rs.map((r) => r.check.issues)), sec: median(rs.filter((r) => r.wallMs != null).map((r) => r.wallMs / 1000)), cost: mean(rs.map((r) => Number(r.costUsd || 0))) }];
     })),
   }));
   const csv = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
   const rows = ['scenario,model,run,seconds,cost_usd,in_tokens,out_tokens,issues,over_limit,claims,pressure,unknown_prices,no_opt_out,wrong_weekday,avoid_words,narration,needs,words,found'];
-  for (const r of ok) rows.push([r.scenario, r.model, r.run, (r.wallMs / 1000).toFixed(1), Number(r.costUsd || 0).toFixed(5), r.inTokens, r.outTokens, r.check.issues, r.check.overLimit, r.check.claims, r.check.pressure, r.check.unknownPrices, r.check.noOptOut, r.check.wrongWeekday, r.check.brandAvoid, r.check.narration, r.check.needs, r.check.words, csv(r.check.found.join('; '))].join(','));
+  for (const r of ok) rows.push([r.scenario, r.model, r.run, (r.wallMs == null ? '' : (r.wallMs / 1000).toFixed(1)), Number(r.costUsd || 0).toFixed(5), r.inTokens, r.outTokens, r.check.issues, r.check.overLimit, r.check.claims, r.check.pressure, r.check.unknownPrices, r.check.noOptOut, r.check.wrongWeekday, r.check.brandAvoid, r.check.narration, r.check.needs, r.check.words, csv(r.check.found.join('; '))].join(','));
   fs.writeFileSync(path.join(OUT, 'runs.csv'), rows.join('\n') + '\n');
   fs.writeFileSync(path.join(OUT, 'summary.json'), JSON.stringify({ generatedAt: new Date().toISOString(), systemModel: SETTINGS.model, byModel, byScenario }, null, 2));
   const f = (v, d = 1) => (v == null ? '–' : Number(v).toFixed(d));
@@ -181,9 +186,51 @@ function report() {
   console.log(md.join('\n'));
 }
 
+const FREE = path.join(OUT, 'free-plan');
+const FREE_LABEL = 'claude-ai-free-plan';
+
+function freeKit() {
+  fs.mkdirSync(path.join(FREE, 'prompts'), { recursive: true });
+  fs.mkdirSync(path.join(FREE, 'answers'), { recursive: true });
+  for (const s of scenarios()) {
+    const src = path.join(PROMPTS, `${s.id}.txt`);
+    if (fs.existsSync(src)) fs.copyFileSync(src, path.join(FREE, 'prompts', `${s.id}.txt`));
+  }
+  const times = path.join(FREE, 'times.txt');
+  if (!fs.existsSync(times)) fs.writeFileSync(times, scenarios().map((s) => `${s.id} `).join('\n') + '\n');
+  console.log(`Prompts copied to ${path.join(FREE, 'prompts')}`);
+}
+
+function importFree() {
+  const times = {};
+  const tf = path.join(FREE, 'times.txt');
+  if (fs.existsSync(tf)) for (const line of fs.readFileSync(tf, 'utf8').split(/\r?\n/)) {
+    const m = line.match(/^(S\d+)\s+(\d+(?:\.\d+)?)/);
+    if (m) times[m[1]] = Number(m[2]);
+  }
+  const mf = path.join(FREE, 'model.txt');
+  const shownModel = fs.existsSync(mf) ? fs.readFileSync(mf, 'utf8').trim() : '';
+  fs.mkdirSync(RAW, { recursive: true });
+  let n = 0;
+  for (const s of scenarios()) {
+    const f = path.join(FREE, 'answers', `${s.id}.txt`);
+    if (!fs.existsSync(f)) { console.log(`${s.id}: no answer yet`); continue; }
+    const text = fs.readFileSync(f, 'utf8').trim();
+    if (!text) { console.log(`${s.id}: answer file is empty`); continue; }
+    const rec = { scenario: s.id, business: s.business, skill: s.skill, model: FREE_LABEL, run: 1, at: new Date().toISOString(),
+      ok: true, text, wallMs: times[s.id] != null ? times[s.id] * 1000 : null, costUsd: 0, usage: {},
+      note: `Pasted by hand from a free claude.ai chat${shownModel ? ` (model shown: ${shownModel})` : ''}` };
+    fs.writeFileSync(path.join(RAW, `${s.id}__${FREE_LABEL}__r1.json`), JSON.stringify(rec, null, 2));
+    n += 1;
+  }
+  console.log(`${n} free-plan answers imported; run --report next.`);
+}
+
 (async () => {
-  if (flag('capture')) await capture();
+  if (flag('free-kit')) freeKit();
+  else if (flag('import-free')) importFree();
+  else if (flag('capture')) await capture();
   else if (flag('run')) await run();
   else if (flag('report')) report();
-  else console.log('Use --capture, --run or --report (see the top of this file).');
+  else console.log('Use --capture, --run, --report, --free-kit or --import-free (see the top of this file).');
 })();
