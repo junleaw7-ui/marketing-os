@@ -74,8 +74,9 @@ Using it: `USER_GUIDE.md` (day-to-day) and `docs/OWNER_WALKTHROUGH.md`
   (`memory/media/` or `clients/<business>/media/`, gitignored). Every AI
   photo or video starts as "needs check": the owner compares it side by
   side with the real photo and ticks that the product matches before it
-  can be used in the Schedule form or animated. Daily limits and the video
-  price (from Higgsfield's estimate endpoint) are shown before spending.
+  can be used in the Schedule form or animated. A label shows when a
+  daily limit is reached, and the video price (from Higgsfield's estimate
+  endpoint) is shown before spending.
   Code in `media.js`; tested against fake APIs with `npm run test:media`
 - **Connected apps**, the plug button in the top bar (via MCP): skills such as performance-mining
   and content-strategy-and-bets can read a business's real data and save
@@ -157,8 +158,8 @@ Using it: `USER_GUIDE.md` (day-to-day) and `docs/OWNER_WALKTHROUGH.md`
     (`learn.js`, step D): posts that went out, most and least seen, kinds
     of post and platforms compared only with 2+ posts each, and the top
     customer topics, all counted by the server and given to the plan as
-    facts to use as given. Each planned post carries a **Why this post**
-    (kept only without digits). Plans, reports and checks are folded under
+    facts to use as given. Each planned post keeps a reason in the
+    plan (only without digits; not shown on the post). Plans, reports and checks are folded under
     **Advice and plans**. Ticking a post as posted adds a MEMORY.md line.
   - **Business → More**: All tools (nine goals from a fixed table, each
     with the 2-4 skills that do it), Photos & videos, All drafts, and

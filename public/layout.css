@@ -44,7 +44,7 @@
 }
 
 /* ---------- 2. Cap the measure ---------- */
-.ins-body, .ins-headline, .cd-desc, .onboard-hint, .ic-sub, .ic-note, .brand-card p, .brand-card li,
+.ins-body, .cd-desc, .onboard-hint, .ic-sub, .ic-note, .brand-card p, .brand-card li,
 .hero p, .empty-big p, .ins-report-meta { max-width: var(--measure); }
 
 /* ---------- 3. Sidebars collapse, then hide ---------- */

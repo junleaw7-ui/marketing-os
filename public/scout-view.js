@@ -135,7 +135,6 @@ function scCardHtml(c, check, job, i) {
     ${!working && check ? `${scStats(check.ig)}${check.igError ? `<p class="sc-note">${scIcon('instagram', 12)}${escapeHtml(check.igError)}</p>` : ''}
       ${check.summary ? `<p class="sc-sum">${escapeHtml(check.summary)}</p>` : ''}
       ${seen.length ? `<ul class="sc-seen">${seen.map((x) => scSeenItem(x)).join('')}</ul>` : '<p class="sc-note">Nothing solid found this time.</p>'}` : ''}
-    ${!working && !check ? '<p class="sc-hint">Check now reads their Instagram and website and searches Facebook and the web. Each point links to where it was seen.</p>' : ''}
     <footer class="sc-foot">
       ${scGenButton(check ? 'Check again' : 'Check now', `data-sc-check="${escapeHtml(c.id)}"`, { working, workingLabel: 'Checking' })}
       <button type="button" class="link-btn sc-open" data-sc-open="${escapeHtml(c.id)}">${check ? 'See everything' : 'Pages and notes'} ${licon('chevron-right', 14)}</button>
@@ -171,11 +170,9 @@ async function renderInsCompetitors(el) {
   const igRows = v.competitors.map((c) => ({ c, ig: s.checks[c.id] && s.checks[c.id].ig })).filter((x) => x.ig);
   const today = toLocalInput(Date.now()).slice(0, 10);
   el.innerHTML = `
-    ${insHeadHtml(v)}
     <section class="sc-bar" id="ins-comp-add">
       <div>
         <h2 class="sc-title">Your competitors</h2>
-        <p class="sc-lead">Check now reads their Instagram${s.instagramReady ? ' (numbers from Meta)' : ''} and their website, and searches Facebook and the web. Every point links to where it was seen.</p>
       </div>
       <div class="sc-bar-actions">
         <button type="button" class="run-btn" data-sc-add>${licon('plus', 16)} Add a competitor</button>
@@ -191,7 +188,7 @@ async function renderInsCompetitors(el) {
     })}${barListHtml({
       title: 'Instagram posts in the last 30 days', valueHead: 'Posts',
       rows: igRows.map(({ c, ig }) => ({ key: c.id, label: c.name, value: ig.last30, sub: ig.avgLikes !== null ? `${NUM(ig.avgLikes)} likes a post` : 'likes hidden' })),
-    })}</div><p class="ins-report-meta">Counted from Meta's Instagram data on each competitor's last check.${v.ownPosts && v.ownPosts.now !== null ? ` Your own posts in ${escapeHtml(v.range.label)}: ${NUM(v.ownPosts.now)}.` : ''}</p>` : ''}
+    })}</div>${v.ownPosts && v.ownPosts.now !== null ? `<p class="ins-report-meta">Your own posts in ${escapeHtml(v.range.label)}: ${NUM(v.ownPosts.now)}</p>` : ''}` : ''}
     ${insNextHtml(v.next)}
     ${v.competitors.length ? insNoteHtml('competitors') : ''}`;
   scCountUp(el);
@@ -280,7 +277,6 @@ function scAddDialog({ onDone, preset = {} }) {
   const m = openModal({
     title: 'Add a competitor', size: 'md',
     html: `<label class="sc-form-name">Their name<input type="text" class="scf-name" maxlength="60" placeholder="e.g. Kopi Corner SS2" value="${escapeHtml(preset.name || '')}"></label>
-      <p class="sc-lead">Their pages are optional. With an Instagram name, the check counts their followers and posts from Meta.</p>
       ${scPagesForm(preset)}
       <div class="sc-form-foot">
         <button type="button" class="secondary-btn" data-find>${licon('search', 15)} Find their pages</button>
@@ -317,8 +313,7 @@ function scSuggestDialog({ onDone }) {
       m.body.innerHTML = '<div class="sc-searching"><b>No clear competitors found.</b><small>Add the ones you know by name instead.</small></div>';
       return;
     }
-    m.body.innerHTML = `<p class="sc-lead">Tick the ones you compete with. Each was found in a web search: open the links to be sure it is the right business.</p>
-      <ul class="sc-sugg">${out.suggestions.map((x, i) => `<li style="--i:${i}"><label><input type="checkbox" data-i="${i}" checked>
+    m.body.innerHTML = `<ul class="sc-sugg">${out.suggestions.map((x, i) => `<li style="--i:${i}"><label><input type="checkbox" data-i="${i}" checked>
         <span><b>${escapeHtml(x.name)}</b>${x.why ? `<small>${escapeHtml(x.why)}</small>` : ''}<span class="sc-chips">${scPagesChips(x)}</span></span></label></li>`).join('')}</ul>
       <div class="sc-form-foot"><button type="button" class="run-btn" data-add>Add the ticked ones</button></div>`;
     m.body.querySelector('[data-add]').addEventListener('click', async () => {
@@ -475,7 +470,6 @@ async function renderInsTrends(el, reports) {
       <div class="tr-hero-text">
         <span class="tr-eyebrow">${licon('trending-up', 14)} Trends for ${escapeHtml(biz)}</span>
         <h2>What's trending that you could join</h2>
-        <p>The assistant searches TikTok, Instagram, Facebook and the web for what is popular in Malaysia right now, and judges each trend for your business. Every trend links to where it was seen.</p>
         <div class="tr-actions">
           ${scGenButton('Find trends for me', 'data-tr-find', { working: job.running, workingLabel: 'Searching' })}
           <button type="button" class="secondary-btn" data-tr-check>Check a trend I saw</button>

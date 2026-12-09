@@ -88,10 +88,10 @@ function createPublisher({ root, actions, settings, labelFor, paused = () => fal
     if (!creds) {
       const own = (business || '') === postBusiness();
       const name = own ? 'META_PAGE_ID' : `META_PAGE_ID${suffix(business)}`;
-      return { enabled: false, linked: false, allowed: false, mode: 'live', envName: name, reason: `${labelFor(business)}'s Facebook Page is not connected yet, so you post it yourself for now. To post from here, see Connected apps → Facebook and Instagram posting.` };
+      return { enabled: false, linked: false, allowed: false, mode: 'live', envName: name, reason: `${labelFor(business)}'s Facebook Page is not connected yet. The steps are in docs/APP_SETUP.md, under Facebook and Instagram posting.` };
     }
     if (!isLinked(business)) {
-      return { enabled: true, linked: false, allowed: false, mode: 'live', reason: `Facebook and Instagram posting is switched off for ${labelFor(business)}. Switch it on in Connected apps to post from here.` };
+      return { enabled: true, linked: false, allowed: false, mode: 'live', reason: `Facebook and Instagram posting is switched off for ${labelFor(business)}. Switch it on with the plug button in the top bar to post from here.` };
     }
     const hit = PERMS.get(business || '');
     if (!hit) permsFor(business).catch(() => {});

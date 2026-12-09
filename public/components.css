@@ -447,8 +447,6 @@ body.modal-open { overflow: hidden; }
 .post-right .post-step { width: 100%; }
 .post-pic-step .post-step { border: 1px dashed var(--border); border-radius: 12px; padding: 10px 12px; }
 .post-pic-step .post-thumb { display: none; }
-.post-how { display: flex; gap: 6px; align-items: flex-start; font-size: 0.82rem; color: var(--text-secondary); margin: 0; }
-.post-how svg { flex: none; margin-top: 2px; }
 
 .post-preview { display: flex; flex-direction: column; gap: 8px; }
 .pv-tabs { display: flex; gap: 4px; flex-wrap: wrap; }
@@ -988,7 +986,6 @@ html.dark .ins-charts > .lv-card, html.dark .ins-kpis > .ins-kpi, html.dark .ins
    traced while searching). */
 .sc-bar { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin: 6px 0 16px; }
 .sc-title { margin: 0; font-size: 1.25rem; letter-spacing: -0.01em; }
-.sc-lead { margin: 4px 0 0; color: var(--text-secondary); font-size: 0.88rem; max-width: 62ch; }
 .sc-bar-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .sc-bar-actions .run-btn, .sc-bar-actions .secondary-btn { width: auto; display: inline-flex; align-items: center; gap: 6px; }
 
@@ -1031,7 +1028,7 @@ a.sc-chip:hover { color: var(--text-primary); }
 .sc-stat span { font-size: 0.7rem; color: var(--text-secondary); }
 .sc-stat small { font-size: 0.64rem; color: var(--text-tertiary); }
 .sc-sum { margin: 0; font-size: 0.9rem; line-height: 1.45; }
-.sc-hint, .sc-note { margin: 0; font-size: 0.8rem; color: var(--text-secondary); display: flex; gap: 6px; align-items: flex-start; }
+.sc-note { margin: 0; font-size: 0.8rem; color: var(--text-secondary); display: flex; gap: 6px; align-items: flex-start; }
 .sc-err { margin: 0; font-size: 0.8rem; color: var(--danger); }
 .sc-seen { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .sc-seen-item { display: grid; grid-template-columns: auto 1fr; gap: 8px; align-items: start; animation: lv-rise 0.45s cubic-bezier(0.22, 1, 0.36, 1) both; }

@@ -1826,17 +1826,6 @@ function dcAreaChart(values) {
 
 /* ---------- History ---------- */
 
-// Edits per draft, over the drafts marked ready: how close the first draft
-// was to what the owner would post. Words changed include AI rewrites the
-// owner asked for; the number of rewrites is shown too.
-function editSummaryHtml(history) {
-  const done = history.filter((h) => h.editShare != null);
-  if (!done.length) return '';
-  const avg = Math.round(done.reduce((n, h) => n + h.editShare, 0) / done.length);
-  const asIs = done.filter((h) => h.editShare === 0).length;
-  return `<p class="edit-summary"><strong>${done.length}</strong> draft${done.length === 1 ? '' : 's'} used. On average you changed <strong>${avg}%</strong> of the words first, and <strong>${asIs}</strong> ${asIs === 1 ? 'was' : 'were'} used as written.</p>`;
-}
-
 function editNoteHtml(h) {
   if (h.editShare == null) return '';
   const what = h.editShare === 0 ? 'Used as written' : `You changed ${h.editShare}%`;
@@ -1859,7 +1848,6 @@ async function renderHistory(view) {
   view.innerHTML = `
     <div class="hero">
       <h1>All drafts</h1>
-      ${editSummaryHtml(historyAll)}
     </div>
     <div class="history-controls">
       <div class="filter-tabs" id="history-stage-tabs">
@@ -2300,7 +2288,6 @@ async function renderSettingsPage(view) {
     <div class="settings-grid">
       <div class="settings-card">
         <h2>Language</h2>
-        <p>The words on the dashboard. Drafts stay in the language you write them in.</p>
         ${langPickerHtml()}
       </div>
       <div class="settings-card">
@@ -2593,7 +2580,6 @@ function renderOnboard(view) {
 
       <div class="onboard-section">
         <h2>1. The basics</h2>
-        <p class="onboard-hint">What you'd tell a new customer.</p>
         <fieldset class="onboard-kind" id="ob-kind">
           <legend class="brief-label">What kind of business is it? <span class="onboard-required">*</span></legend>
           ${ONBOARD_KINDS.map((k, i) => `
@@ -2619,19 +2605,16 @@ function renderOnboard(view) {
 
       <div class="onboard-section">
         <h2>2. Customers & channels</h2>
-        <p class="onboard-hint">Who buys from you, and where they find you.</p>
         ${onboardField('customers', 'Who are your customers?', { required: true, multiline: true, placeholder: 'e.g. Working parents and families ordering for festivals and birthdays' })}
         <div class="brief-label">Platforms you use <span class="onboard-required">*</span>
           <div class="onboard-checks" id="ob-channels"></div>
         </div>
         ${onboardField('orderContact', 'Where customers order or ask (optional)', { placeholder: 'e.g. WhatsApp 012-345 6789, or orders@yourshop.my' })}
         ${onboardField('website', 'Your website (optional)', { placeholder: 'e.g. www.yourshop.com.my' })}
-        <p class="onboard-hint">These two go straight into your brand profile, so drafts never have to ask for them. With a website, you can fill your profile from it later in one click.</p>
       </div>
 
       <div class="onboard-section">
         <h2>3. Voice & language</h2>
-        <p class="onboard-hint">How you want to sound.</p>
         ${onboardField('vibe', 'Three words for your vibe', { required: true, placeholder: 'e.g. homely, honest, cheerful' })}
         <label class="brief-label">Language <span class="onboard-required">*</span>
           <select id="ob-language">
@@ -2643,12 +2626,10 @@ function renderOnboard(view) {
 
       <div class="onboard-section">
         <h2>4. Examples & no-go (optional)</h2>
-        <p class="onboard-hint">Real examples help most. Paste a post or add a screenshot, and say why you liked or disliked it.</p>
         <div class="panel-files panel-files-top">
           <button type="button" class="reference-toggle" id="ob-file-add">+ Add file</button>
           <input type="file" id="ob-file-input" multiple hidden accept=".jpg,.jpeg,.png,.webp,.gif,.pdf,.docx,.txt,.md,.mp4,.mov,.webm,.m4v">
           <ul class="file-chips" id="ob-file-list" aria-live="polite" hidden></ul>
-          <p class="file-hint">Screenshots or photos of posts you liked or disliked. The assistant looks at them when it drafts your profile.</p>
         </div>
         ${onboardField('likedExample', 'A post you liked, and why', { multiline: true })}
         ${onboardField('dislikedExample', 'A post you disliked, and why', { multiline: true })}
@@ -2667,7 +2648,6 @@ function renderOnboard(view) {
     <div class="onboard-form onboard-review" id="onboard-step-review" hidden>
       <div class="onboard-section">
         <h2>Does this sound like you?</h2>
-        <p class="onboard-hint">This is how the assistant will write for your business. Read it through. If something is wrong, click <strong>Change the wording</strong>. Nothing is saved until you click the button at the bottom.</p>
         <div class="onboard-notes" id="ob-notes"></div>
         <div class="brand-card" id="ob-brand-card"></div>
         <details class="brand-edit" id="ob-brand-edit">
@@ -3320,7 +3300,6 @@ async function renderProfile(view) {
 
       <div class="onboard-section" id="pf-ai">
         <h2>${licon('sparkles', 20)} Improve with AI</h2>
-        <p class="onboard-hint">Fill in at least one. The AI suggests an updated profile for you to review — it never saves on its own.</p>
         <label class="brief-label">A post you liked, and why
           <textarea class="brief-input" id="pf-liked" rows="3"></textarea>
         </label>
@@ -3601,7 +3580,6 @@ async function openSkillPanel(skillName, opts = {}) {
 
   document.getElementById('panel-domain-badge').textContent = domainShort(skill.domain);
   document.getElementById('panel-skill-name').textContent = toLabel(skill.skillName);
-  document.getElementById('panel-when').textContent = skill.summary || skill.whenToUse || skill.description || '';
   const exampleEl = document.getElementById('panel-example');
   document.getElementById('panel-example-text').textContent = skill.example || '';
   // Opened from a post, the request is already filled in for that post, so a
@@ -3786,13 +3764,9 @@ async function typewrite(el, text, myToken, isCurrentToken) {
 const panelDraft = { filename: '', notes: [], stage: 'draft', busy: false, split: null, make: [] };
 
 // Shows a draft in the panel editor: for a caption draft only the post text,
-// with the notes for the owner listed under it (splitPostText).
+// not its labels and notes, which stay in the saved draft (splitPostText).
 function showPanelDraftText(body) {
   panelDraft.split = splitPostText(body);
-  const notesEl = document.getElementById('panel-output-notes');
-  const notes = panelDraft.split ? panelDraft.split.notes : [];
-  notesEl.innerHTML = notes.map((n) => `<dt>${escapeHtml(n.label)}</dt><dd>${escapeHtml(n.value)}</dd>`).join('');
-  notesEl.hidden = !notes.length;
   document.getElementById('panel-output-text').setAttribute('aria-label', panelDraft.split ? 'Post text' : 'Draft text');
   return panelDraft.split ? panelDraft.split.post : String(body || '');
 }
@@ -3821,9 +3795,6 @@ function setPanelStage(stage) {
   const schedBtn = document.getElementById('panel-schedule');
   schedBtn.hidden = true;
   if (stage === 'ready') loadScheduleStatus().then((st) => { if (panelDraft.stage === 'ready') schedBtn.hidden = !st.linked; });
-  document.getElementById('panel-hint').textContent = stage === 'ready'
-    ? 'Saved as ready in All drafts. Copy it to post it yourself. If you edit it again, click Save changes.'
-    : 'You can edit the text here. When it\'s how you\'d post it, click Use this: your edits are remembered for next time.';
 }
 
 function setPanelBusy(busy) {
@@ -3842,8 +3813,6 @@ function resetPanelDraft() {
   document.getElementById('panel-make').innerHTML = '';
   document.getElementById('panel-needs').hidden = true;
   document.getElementById('panel-needs').innerHTML = '';
-  document.getElementById('panel-output-notes').hidden = true;
-  document.getElementById('panel-output-notes').innerHTML = '';
   document.getElementById('panel-revise').hidden = true;
   document.getElementById('panel-revise-notes').value = '';
   document.getElementById('panel-revise-loading').hidden = true;
@@ -4323,7 +4292,6 @@ function bindInsRangeBar(view, rerender) {
   if (cmp) cmp.addEventListener('change', () => { q.compare = cmp.value; rerender(); });
 }
 
-const insRangeLine = (v) => `<p class="range-line">Showing <b>${escapeHtml(v.range.label)}</b> (${v.range.days} day${v.range.days === 1 ? '' : 's'})${v.compare ? ` · compared with <b>${escapeHtml(v.compare.label)}</b>` : ''}</p>`;
 
 // The day the compare line stands for at point i (day 1 with day 1).
 function compareTip(v) {
@@ -4346,8 +4314,7 @@ function insNoteHtml(tab) {
   return `
     <section class="ins-note" data-tab="${tab}">
       <div class="ins-note-head">
-        <div><h3 class="ic-title">What this means</h3>
-        <p class="ins-report-meta">A short note about the numbers above, for this range only. It uses no other numbers.</p></div>
+        <div><h3 class="ic-title">What this means</h3></div>
         <button type="button" class="secondary-btn" data-note-run>${saved ? 'Write it again' : 'Write the note'}</button>
       </div>
       <div class="ins-note-body">${saved ? `<div class="ins-body">${findingsHtml(saved.output)}</div><p class="ins-report-meta">Written ${escapeHtml(formatTimestamp(saved.at))} · kept under Past reports.</p>` : ''}</div>
@@ -4436,7 +4403,7 @@ async function renderInsights(view) {
 }
 
 /* Shared pieces of every Insights tab, in the same order on each:
-   headline → filter chips → number cards → main chart → ranked lists →
+   filter chips → number cards → main chart → ranked lists →
    What to do next → details → the note. */
 
 // A small trend for a number card: Living Charts' sweep sparkline (a line
@@ -4466,12 +4433,6 @@ function insKpi({ label, pair, fmt = NUM, better = 'up', sub = '', spark = null 
         ${none ? '' : sparkSvg(spark)}
       </div>
     </div>`;
-}
-
-// The sentence at the top of a tab (nextsteps.js, counted by the server)
-// and the range line under it.
-function insHeadHtml(v) {
-  return `<div class="ins-head">${v.headline ? `<p class="ins-headline">${escapeHtml(v.headline)}</p>` : ''}${v.range && v.range.days ? insRangeLine(v) : ''}</div>`;
 }
 
 // Filters: a clicked row narrows the tab to it (Plausible's filters). Kept
@@ -4536,7 +4497,6 @@ function barListHtml({ title, rows, fmt = NUM, valueHead = '', filter = '', acti
     <section class="ic-card bl-card">
       <div class="bl-head"><h3 class="ic-title">${escapeHtml(title)}</h3>${valueHead ? `<span class="bl-vh">${escapeHtml(valueHead)}</span>` : ''}</div>
       ${rows.length ? `<ul class="bar-list">${items}</ul>` : `<p class="ic-note">${escapeHtml(empty)}</p>`}
-      ${filter && rows.length > 1 ? `<p class="ic-sub">${active ? 'Click it again to see all.' : 'Click a row to see only that.'}</p>` : ''}
     </section>`;
 }
 
@@ -4557,7 +4517,6 @@ function insNextHtml(next) {
     <section class="ins-next" aria-labelledby="ins-next-title">
       <div class="ins-next-head">
         <h3 class="ic-title" id="ins-next-title">What to do next</h3>
-        <p class="ins-report-meta">Picked by fixed rules from the numbers on this page. Nothing happens until you click.</p>
       </div>
       <div class="ins-next-grid">${next.map((c) => `
         <article class="next-card next-${escapeHtml(c.kind)}">
@@ -4621,7 +4580,6 @@ async function renderInsNumbers(el) {
     }) : '',
   ].filter(Boolean);
   el.innerHTML = `
-    ${insHeadHtml(v)}
     ${insChipsHtml(f)}
     <div class="kpis ins-kpis">${kpis}</div>
     ${charts.length ? `<div class="ins-charts">${charts.map((c) => `<div class="ic-card" data-chart="${escapeHtml(c.id)}"></div>`).join('')}${insDonutHtml({ title: 'Posts by platform', unit: 'posts', parts: v.byPlatform.map((x) => ({ label: x.name, value: x.posts })) })}</div>` : '<p class="ic-note">No posts with numbers, messages or sheet rows in this range yet, so there is nothing to chart.</p>'}
@@ -4755,7 +4713,6 @@ async function renderInsCustomers(el) {
   ].filter(Boolean) : [];
   const opt = (sel) => v.topics.map((t) => `<option${t === sel ? ' selected' : ''}>${escapeHtml(t)}</option>`).join('');
   el.innerHTML = `
-    ${insHeadHtml(v)}
     ${insChipsHtml(f)}
     ${topicsBox}${tagLine}
     <div class="kpis ins-kpis">${kpis}</div>
@@ -4909,7 +4866,6 @@ async function loadPostCampaigns(el, fresh) {
     ? `<div class="studio-row"><button type="button" class="secondary-btn" id="ins-campaigns-refresh">Get the latest numbers from Meta</button><span class="ins-report-meta">${when ? `Last read ${escapeHtml(when)}.` : 'Not read yet.'}</span></div>`
     : '';
   el.innerHTML = `
-    ${insHeadHtml({ headline: data.headline, range: data.range || { label: 'all time', days: 0 }, compare: null })}
     ${insChipsHtml(f)}
     ${data.posts.length ? `<div class="kpis ins-kpis">${kpis}</div>` : `<p class="ic-note">${data.range ? 'No posts went out in this range. Pick a longer range, or tick a post as posted on the Posts page.' : 'No posts are out yet. Once you tick a post as posted, or Marketing OS posts it, it shows here.'}</p>`}
     ${list ? `<div class="ins-lists ins-lists-one">${list}</div>` : ''}
@@ -5074,7 +5030,6 @@ function renderNeedFill() {
   if (!needs.length) { el.hidden = true; el.innerHTML = ''; return; }
   el.innerHTML = `
     <h3 class="make-head">Fill in what's missing</h3>
-    <p class="output-hint">The draft left these blank instead of guessing. Type the answer to put it in the draft. Keep Save to library ticked so new drafts already know it.</p>
     <ul class="need-list">
       ${needs.map((n, i) => `
         <li class="need-row">
@@ -5532,7 +5487,6 @@ function postWordsStep(t) {
     return postStepHtml('Words', 'now', `
       <label class="pw-label" for="pw-${escapeHtml(t.id)}">The words that go out. Change anything.</label>
       <textarea class="pw-editor output-editor" id="pw-${escapeHtml(t.id)}" data-file="${escapeHtml(w.draft)}" rows="7" spellcheck="true" readonly>Loading…</textarea>
-      <dl class="output-notes pw-notes" hidden></dl>
       <div class="pw-needs" hidden></div>
       <div class="pw-revise" hidden>
         <label class="pw-label" for="pwr-${escapeHtml(t.id)}">What should change? A few words is enough.</label>
@@ -5577,22 +5531,14 @@ function postPictureStep(t) {
   return postStepHtml('Picture', 'now', `<p>No picture yet.</p>${failed}${choices}`);
 }
 
-// How a post leaves the business, in one line: Marketing OS posts or sends
-// it after the owner approves (Facebook and Instagram with the business's
-// own Page, email with its Gmail), or the owner posts it in the app itself.
+// How a post leaves the business: Marketing OS posts or sends it after the
+// owner approves (Facebook and Instagram with the business's own Page, email
+// with its Gmail), or it is ticked as posted on the card.
 function goesOut(t, sched) {
   const pf = t.platform || '';
-  if (/facebook|instagram/i.test(pf) && sched && sched.linked) {
-    return { system: true, kind: 'meta', how: 'Marketing OS posts it on your Page at the time you pick, only after you approve it.', doIt: 'post it' };
-  }
-  if (/email|newsletter/i.test(pf) && sched && sched.email && sched.email.ready) {
-    return { system: true, kind: 'email', how: `Marketing OS emails it from ${sched.email.from} to the customers who agreed to updates, only after you approve it.`, doIt: 'send it' };
-  }
-  if (/whatsapp/i.test(pf)) {
-    return { system: false, how: 'You send it yourself: copy it into your broadcast lists in the WhatsApp Business app (up to 256 contacts a list; only people who saved your number get it).', doIt: 'paste it into your WhatsApp broadcast lists and send it' };
-  }
-  if (/email|newsletter/i.test(pf)) return { system: false, how: 'You send it yourself from your email or newsletter tool.', doIt: 'send it from your email tool' };
-  return { system: false, how: `You post it yourself${pf ? ` on ${pf}` : ''}: copy the words and add the picture there.`, doIt: 'post it yourself' };
+  if (/facebook|instagram/i.test(pf) && sched && sched.linked) return { system: true, kind: 'meta' };
+  if (/email|newsletter/i.test(pf) && sched && sched.email && sched.email.ready) return { system: true, kind: 'email' };
+  return { system: false };
 }
 
 // When: the owner picks the date and time. Facebook and Instagram go out
@@ -5617,24 +5563,24 @@ function postWhenStep(t, sched) {
     return postStepHtml('When', 'now', `<p>It did not go out.</p>${out && out.result ? `<p class="post-hint">${escapeHtml(out.result)}</p>` : ''}${links}${out && out.connector === 'meta-post' ? `<button type="button" class="secondary-btn post-btn" data-act="out-move" data-id="${escapeHtml(out.id)}">Try again at a new time</button>` : go.kind === 'email' ? postBtn('email-send', 'Send again…', true) : ''}`);
   }
   if (stage === 'ready' && t.post.words.needed) {
-    if (go.kind === 'meta') return postStepHtml('When', 'now', `${picker}<p>Pick the time or post now, then check what goes out.</p>${postBtn('schedule', 'Schedule…', true)}${advice}`);
+    if (go.kind === 'meta') return postStepHtml('When', 'now', `${picker}${postBtn('schedule', 'Schedule…', true)}${advice}`);
     if (go.kind === 'email') return postStepHtml('When', 'now', `${picker}<p>Sends to ${sched.email.count} customer${sched.email.count === 1 ? '' : 's'} who agreed to updates.</p>${postBtn('email-send', 'Send…', true)}${advice}`);
     const why = /facebook|instagram/i.test(t.platform || '') && sched.reason ? `<p class="post-hint">${escapeHtml(sched.reason)}</p>`
       : /email|newsletter/i.test(t.platform || '') && sched.email && sched.email.reason ? `<p class="post-hint">${escapeHtml(sched.email.reason)}</p>` : '';
-    return postStepHtml('When', 'now', `${picker}<p>On the day, Needs you reminds you. Copy it, ${escapeHtml(go.doIt)}, then tick Posted.</p>${why}${advice}`);
+    return postStepHtml('When', 'now', `${picker}${why}${advice}`);
   }
-  if (stage === 'ready') return postStepHtml('When', 'now', `${picker}<p>Download the picture, post it yourself, then tick Posted.</p>`);
-  return postStepHtml('When', 'wait', `${picker}<p>Pick a day now if you like. You can post once the ${t.post.words.needed ? 'words are' : 'picture is'} ready.</p>${advice}`);
+  if (stage === 'ready') return postStepHtml('When', 'now', picker);
+  return postStepHtml('When', 'wait', `${picker}${advice}`);
 }
 
 function postCheckStep(t) {
   const c = t.post.check;
   const deeper = c.deeper ? draftLink(c.deeper, 'See the deeper check') : (t.post.words.draft ? '<button type="button" class="link-btn" data-act="deeper">Deeper check</button>' : '');
-  if (!c.ran && !c.warnings.length) return postStepHtml('Check', 'wait', '<p>Runs once the words are written.</p>');
+  if (!c.ran && !c.warnings.length) return postStepHtml('Check', 'wait', '');
   if (c.warnings.length) {
     return postStepHtml('Check', 'now', `<p>${c.warnings.length} thing${c.warnings.length === 1 ? '' : 's'} to look at:</p><ul class="post-warnings">${c.warnings.map((w) => `<li>${escapeHtml(w)}</li>`).join('')}</ul>${deeper}`);
   }
-  return postStepHtml('Check', 'done', `<p>Brand check found nothing. It runs again before anything is sent.</p>${deeper}`);
+  return postStepHtml('Check', 'done', deeper);
 }
 
 // Results: once a post is out, how many people saw it. From Meta for posts
@@ -5740,11 +5686,9 @@ function postCardHtml(t, sched) {
           <div class="post-pic-step">${postPictureStep(t)}</div>
         </div>
         <div class="post-right">
-          ${t.why ? `<p class="post-why"><b>Why this post:</b> ${escapeHtml(t.why)}</p>` : ''}
           <div class="post-steps">
             ${postWordsStep(t)}${postWhenStep(t, sched)}${postCheckStep(t)}${postResultsStep(t)}
           </div>
-          <p class="post-how">${licon('info', 14)} ${escapeHtml(goesOut(t, sched).how)}</p>
           ${/whatsapp/i.test(t.platform || '') ? '<details class="post-bcast"><summary>Who gets it: your broadcast lists</summary><div class="post-bcast-body">Loading…</div></details>' : ''}
         </div>
       </div>
@@ -5856,10 +5800,6 @@ async function loadPostWords(card) {
   const kept = (state.unsavedWords || {})[unsavedKey(state.activeClient, card.dataset.task)];
   target.value = kept !== undefined ? kept : post;
   target.readOnly = false;
-  const notesEl = card.querySelector('.pw-notes');
-  const notes = split ? split.notes : [];
-  notesEl.innerHTML = notes.map((n) => `<dt>${escapeHtml(n.label)}</dt><dd>${escapeHtml(n.value)}</dd>`).join('');
-  notesEl.hidden = !notes.length;
   renderPostNeeds(card);
   bindCardRewrite(card);
 }
@@ -6167,8 +6107,7 @@ function learnHtml(learn, open) {
   const body = `
     ${learn.facts.length ? `<ul class="learn-facts">${learn.facts.map((f) => `<li>${escapeHtml(f.text)}</li>`).join('')}</ul>` : ''}
     ${learn.hint ? '<p class="learn-note">Only a few posts have numbers, so treat these as hints, not rules.</p>' : ''}
-    ${learn.empty ? `<p class="learn-note">${escapeHtml(learn.empty)}</p>` : ''}
-    <p class="learn-src">Counted from your own posts and customer messages. Plan my week builds on these, and each planned post says why.</p>`;
+    ${learn.empty ? `<p class="learn-note">${escapeHtml(learn.empty)}</p>` : ''}`;
   return open
     ? `<section class="learn-box"><h3>What your last ${learn.weeks} weeks show</h3>${body}</section>`
     : `<details class="learn-box"><summary>What your last ${learn.weeks} weeks show</summary>${body}</details>`;
@@ -6226,7 +6165,6 @@ async function renderHomeWeek(el) {
       </div>
       ${again ? '<p class="week-note">Planning again adds new posts. Posts you already started or ticked as posted are kept.</p>' : ''}
       <button type="button" class="run-btn" id="week-plan-btn">${again ? 'Plan again' : 'Plan my week'}</button>
-      <p class="week-note">Uses what your last 4 weeks show, your note and the festive and sales dates ahead. Takes up to two minutes; you can open other pages meanwhile.</p>
       <div class="loading-state" id="week-loading" hidden>Planning your week<span class="dots"><span>.</span><span>.</span><span>.</span></span></div>
     </div>`;
 
@@ -6239,7 +6177,6 @@ async function renderHomeWeek(el) {
             <h2 class="week-title">${escapeHtml(data.label)}</h2>
           </div>
         </div>
-        <p class="week-intro">Plan ${data.upcoming ? 'next' : 'this'} week's posts around the time you actually have. You get a short list of posts, and each one is written, given a picture and approved right here.</p>
         ${learnHtml(data.learn, true)}
         ${planForm(false)}
         <div id="week-result"></div>
@@ -6916,9 +6853,6 @@ async function renderResults(view) {
   const was = (k) => (c ? c[k] : undefined);
   const s = r.settings;
 
-  const rangeLine = `
-    <p class="range-line">Showing <b>${escapeHtml(r.range.label)}</b> (${r.range.days} day${r.range.days === 1 ? '' : 's'})${r.compare ? ` · compared with <b>${escapeHtml(r.compare.label)}</b>` : ''}</p>`;
-
   const top = `
     <div class="kpis res-kpis res-top">
       ${kpiCard({ label: 'Total Ads Spend', value: t.spend, before: was('spend'), fmt: RM, better: '', sub: `${t.campaigns} campaign${t.campaigns === 1 ? '' : 's'}`, cls: 'kpi-big' })}
@@ -6997,12 +6931,10 @@ async function renderResults(view) {
       </ul>
     </details>
     <div class="res-next">
-      <p><strong>Next:</strong> plan this week's posts with these results. Plan my week reads this month's ad results and what you posted last week, then suggests a short list of posts.</p>
       <a class="run-btn" href="#/posts?plan=1">Plan my week from these results</a>
     </div>`;
 
   view.innerHTML = `${controls(sourceBadge(r.source))}
-    ${rangeLine}
     ${top}
     ${leads}
     <div class="res-h2-row"><h2 class="res-h2">Campaigns</h2><button type="button" class="secondary-btn" id="res-csv">Download CSV</button></div>
@@ -7012,7 +6944,6 @@ async function renderResults(view) {
         <tbody>${rows || '<tr><td colspan="8">No campaigns in this range.</td></tr>'}</tbody>
       </table>
     </div>
-    <p class="muted-note">Results are orders (sales), link clicks (visits), chats, leads, or people reached (views). ROAS is per campaign only for sales Meta can see on your website.</p>
     ${recs}`;
 
   bindControls();
@@ -7268,12 +7199,19 @@ async function renderStudio(view, opts = {}) {
   const handBanner = hand ? `
     <div class="studio-handoff" role="status">
       <p>${hand.draft
-        ? `Filled in from your <a href="#/history?open=${encodeURIComponent(hand.draft)}">${escapeHtml(toLabel(hand.skillName || 'skill'))} draft</a>${hand.postTopic ? ` for the post “${escapeHtml(hand.postTopic)}”` : ''}. Pick your real product photo in step 1, check the settings, then click Make.`
-        : `Making a picture for the post “${escapeHtml(hand.postTopic)}”. Pick your product photo in step 1, check the idea in step 2 and click <b>Write the prompt</b>, then Make. Already have the picture? Click <b>Add to this post</b> on it below.`}
-        ${hand.taskId ? 'What you make here is added to that post.' : ''}</p>
+        ? `Filled in from your <a href="#/history?open=${encodeURIComponent(hand.draft)}">${escapeHtml(toLabel(hand.skillName || 'skill'))} draft</a>${hand.postTopic ? ` for the post “${escapeHtml(hand.postTopic)}”` : ''}. `
+        : `For the post “${escapeHtml(hand.postTopic)}”`}</p>
       <div class="studio-row">${hand.taskId ? (opts.sheet ? '<button type="button" class="secondary-btn" id="st-hand-back">Back to this post</button>' : '<a class="secondary-btn" href="#/posts">Back to this post</a>') : ''}${opts.sheet ? '' : '<button type="button" class="link-btn" id="st-hand-clear">Clear</button>'}</div>
     </div>` : '';
-  const setup = (ok, name, env) => `<span class="studio-chip ${ok ? 'ok' : 'off'}">${escapeHtml(name)}: ${ok ? 'ready' : `not set up <small>(${escapeHtml(env)} in .env)</small>`}</span>`;
+  // Shown only when something is in the way: not set up, or today's limit is used.
+  const photoLimit = () => st.used.images >= st.limits.images;
+  const videoLimit = () => st.used.videos >= st.limits.videos || (st.used.videoSeconds || 0) >= st.limits.videoSeconds;
+  const statusHtml = () => [
+    st.gemini.ready ? '' : 'Photos (Gemini): not set up',
+    st.higgsfield.ready ? '' : 'Videos (Higgsfield): not set up',
+    st.gemini.ready && photoLimit() ? `Photo limit reached today (${st.limits.images})` : '',
+    st.higgsfield.ready && videoLimit() ? `Video limit reached today (${st.limits.videos} videos or ${Math.round(st.limits.videoSeconds / 60)} minutes)` : '',
+  ].filter(Boolean).map((x) => `<span class="studio-chip off">${escapeHtml(x)}</span>`).join('');
   const radio = (name, entries) => entries.map(([id, label], n) => `<label class="studio-pick"><input type="radio" name="${name}" value="${escapeHtml(id)}"${n === 0 ? ' checked' : ''}><span>${escapeHtml(label)}</span></label>`).join('');
 
   view.innerHTML = `
@@ -7282,11 +7220,7 @@ async function renderStudio(view, opts = {}) {
       <h1>${opts.sheet ? 'Picture for this post' : 'Photos &amp; videos'}</h1>
     </div>
     ${handBanner}
-    <div class="studio-status">
-      ${setup(st.gemini.ready, 'Photos (Gemini)', 'GEMINI_API_KEY')}
-      ${setup(st.higgsfield.ready, 'Videos (Higgsfield)', 'HIGGSFIELD_API_KEY_ID and _SECRET')}
-      <span class="studio-chip">Today: ${st.used.images}/${st.limits.images} photos · ${st.used.videos}/${st.limits.videos} videos (${Math.round((st.used.videoSeconds || 0) / 60 * 10) / 10}/${Math.round(st.limits.videoSeconds / 60)} min)</span>
-    </div>
+    <div class="studio-status" id="st-status" role="status"></div>
     <div class="studio-grid">
       <section class="studio-card">
         <h2><span class="studio-step">1</span> Your product photo</h2>
@@ -7295,15 +7229,10 @@ async function renderStudio(view, opts = {}) {
           <input type="file" id="st-file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp">
           <span><b>Upload a product photo</b><br><small>JPG, PNG or WebP, up to 7 MB</small></span>
         </label>
-        <p class="studio-note">A clear photo of the real product works best: good light, the whole product in view, nothing covering the label. Every new photo is made from this one.</p>
       </section>
       <section class="studio-card">
         <h2><span class="studio-step">2</span> New picture</h2>
-        <div class="studio-which">
-          <p><b>Which one?</b> Only the product needs to look good: <b>Gemini photo</b> (it redraws the scene around your product, no words). Needs words, a price or your logo: <b>Canva</b> (real text you can edit in Canva, with your own photo placed as it is). Best of both: make a Gemini photo, check it, pick it in step 1, then make a Canva design with it.</p>
-        </div>
         <div class="studio-chips" role="radiogroup" aria-label="Kind of photo">${radio('st-preset', Object.entries(st.presets).map(([id, p]) => [id, p.label]))}</div>
-        <p class="studio-hint" id="st-preset-hint"></p>
         <label class="brief-label" for="st-idea">Your idea, in a few words
           <textarea class="brief-input" id="st-idea" rows="2" maxlength="500" placeholder='e.g. "on a cafe table by a sunny window, cosy morning feel"'></textarea>
         </label>
@@ -7312,7 +7241,6 @@ async function renderStudio(view, opts = {}) {
         <label class="brief-label" for="st-scene">Prompt <span id="st-scene-need"></span>
           <textarea class="brief-input" id="st-scene" rows="3" maxlength="400"></textarea>
         </label>
-        <p class="studio-hint">Written from your idea. Change anything you like before you make it. Your real product is kept as it is.</p>
         <div class="studio-row">
           <label class="brief-label">Headline (Canva)
             <input type="text" class="brief-input" id="st-headline" maxlength="120" placeholder="A few words on the design">
@@ -7332,11 +7260,11 @@ async function renderStudio(view, opts = {}) {
         <fieldset class="studio-canva-modes"${st.canva && st.canva.ready ? '' : ' disabled'}>
           <legend class="brief-label">What should Canva make?</legend>
           ${[
-            ['photo-design', 'Design with my photo', 'Your photo from step 1, placed as it is, with the headline and line.'],
-            ['words-design', 'Design with words only', 'No product photo: for opening hours, closures, notices.'],
-            ['ai', 'AI picture, no product', 'A Canva AI picture from the prompt: backgrounds, festive scenes. Uses Canva AI credits.'],
-            ['ai-product', 'AI picture of my product', 'Canva AI redraws your photo from step 1, like Gemini. Check the product closely.'],
-          ].map(([v, l, h], n) => `<label class="studio-mode"><input type="radio" name="st-canva-mode" value="${v}"${n === 0 ? ' checked' : ''}><span><b>${escapeHtml(l)}</b><small>${escapeHtml(h)}</small></span></label>`).join('')}
+            ['photo-design', 'Design with my photo'],
+            ['words-design', 'Design with words only'],
+            ['ai', 'AI picture, no product (uses Canva AI credits)'],
+            ['ai-product', 'AI picture of my product'],
+          ].map(([v, l], n) => `<label class="studio-mode"><input type="radio" name="st-canva-mode" value="${v}"${n === 0 ? ' checked' : ''}><span><b>${escapeHtml(l)}</b></span></label>`).join('')}
         </fieldset>
         <div class="studio-make-row">
           <button type="button" class="run-btn" id="st-make"></button>
@@ -7345,7 +7273,6 @@ async function renderStudio(view, opts = {}) {
         ${st.canva && st.canva.ready ? '' : `<p class="studio-hint">Canva is ${st.canva && st.canva.setUp ? 'not switched on for this business' : 'not set up'}: switch it on with the plug button in the top bar to make Canva designs here.</p>`}
         <div class="loading-state" id="st-make-loading" hidden>Gemini is making your photos (about 10–30 seconds; you can leave this page)${DOTS}</div>
         <div class="loading-state" id="st-canva-loading" hidden>Canva is making it and bringing it back here (usually 1–3 minutes; you can leave this page)${DOTS}</div>
-        <p class="studio-note">Gemini redraws the whole picture, so a label, logo or text can come out slightly wrong, and it adds no words. Canva designs keep your photo as it is and are made in your own Canva account: click <b>Edit in Canva</b> on one below to change anything. Everything made here needs your check before it can be posted.</p>
       </section>
       <section class="studio-card">
         <h2><span class="studio-step">3</span> Video</h2>
@@ -7358,8 +7285,7 @@ async function renderStudio(view, opts = {}) {
             <select id="st-vshape">${(vModel.aspects || []).map((a) => `<option value="${escapeHtml(a)}">${escapeHtml(VIDEO_SHAPES[a] || a)}</option>`).join('')}</select>
           </label>
         </div>
-        ${vModel.alwaysSound ? '<p class="studio-hint"><b>Sound: on.</b> Every video comes with soft background sound made by the model (no talking or music with words), included in the price.</p>' : vModel.sound ? '<label class="media-confirm studio-sound"><input type="checkbox" id="st-vsound"> With sound (made by the model, included in the price)</label>' : ''}
-        <p class="studio-hint">Video model: <b>${escapeHtml(vModel.label || '')}</b>${vModel.rateUsd ? ` · ${escapeHtml(usd(vModel.rateUsd))} a second` : ''}</p>
+        ${vModel.sound && !vModel.alwaysSound ? '<label class="media-confirm studio-sound"><input type="checkbox" id="st-vsound"> With sound (made by the model, included in the price)</label>' : ''}
         <p class="studio-hint" id="st-dur-hint"></p>
         <label class="brief-label" for="st-videa">Your idea, in a few words (optional)
           <textarea class="brief-input" id="st-videa" rows="2" maxlength="500" placeholder='e.g. "steam rising from the cup, morning light moving across the table"'></textarea>
@@ -7369,10 +7295,8 @@ async function renderStudio(view, opts = {}) {
         <label class="brief-label" for="st-vnote">Prompt (optional)
           <textarea class="brief-input" id="st-vnote" rows="3" maxlength="300"></textarea>
         </label>
-        <p class="studio-hint">Written from your idea. Change anything you like before you check the price. Your real product stays still and unchanged.</p>
         <button type="button" class="run-btn" id="st-video">Check the price</button>
         <div id="st-video-confirm" hidden></div>
-        <p class="studio-note">Starts from the photo in step 1 (your own, or an AI photo you've checked). It usually takes a few minutes; you can leave this page. Failed or blocked videos are not charged.</p>
       </section>
     </div>
     <div class="studio-lib-head">
@@ -7426,25 +7350,27 @@ async function renderStudio(view, opts = {}) {
     const sel = pick();
     const choices = items.filter((i) => mediaUsable(i) && i.source !== 'canva' && i.kind !== 'video');
     selEl.innerHTML = sel
-      ? `<div class="studio-selected"><img src="${escapeHtml(mediaSrc(sel))}" alt="${escapeHtml(sel.title)}"><div><div class="media-title">${escapeHtml(sel.title)}</div>${mediaBadge(sel)}<p class="studio-hint">Steps 2 and 3 start from this photo.</p>${choices.length > 1 ? `<label class="studio-change"><span>Change photo</span><select id="st-sel-change">${choices.map((c) => `<option value="${escapeHtml(c.id)}"${c.id === sel.id ? ' selected' : ''}>${escapeHtml(c.title)}</option>`).join('')}</select></label>` : ''}</div></div>`
+      ? `<div class="studio-selected"><img src="${escapeHtml(mediaSrc(sel))}" alt="${escapeHtml(sel.title)}"><div><div class="media-title">${escapeHtml(sel.title)}</div>${mediaBadge(sel)}${choices.length > 1 ? `<label class="studio-change"><span>Change photo</span><select id="st-sel-change">${choices.map((c) => `<option value="${escapeHtml(c.id)}"${c.id === sel.id ? ' selected' : ''}>${escapeHtml(c.title)}</option>`).join('')}</select></label>` : ''}</div></div>`
       : '';
     libEl.innerHTML = items.length ? items.map((i) => mediaCardHtml(i, sel && sel.id, Boolean(hand && hand.taskId))).join('') : '<div class="empty-state">Nothing here yet. Upload a product photo to start.</div>';
     view.querySelector('#st-lib-count').textContent = items.length ? `${items.length} item${items.length === 1 ? '' : 's'} · kept on this computer, only for ${business}` : '';
     const changeEl = selEl.querySelector('#st-sel-change');
     if (changeEl) changeEl.addEventListener('change', () => { state.studioSel[state.activeClient] = changeEl.value; resetVideo(); paint(); });
-    makeBtn.disabled = !sel || !st.gemini.ready || Boolean(RUNS.running(photosKey));
-    videoBtn.disabled = !sel || !st.higgsfield.ready;
+    makeBtn.disabled = !sel || !st.gemini.ready || photoLimit() || Boolean(RUNS.running(photosKey));
+    videoBtn.disabled = !sel || !st.higgsfield.ready || videoLimit();
+    view.querySelector('#st-status').innerHTML = statusHtml();
   }
   function paintPreset() {
     const p = st.presets[preset()];
-    view.querySelector('#st-preset-hint').textContent = p.hint;
     view.querySelector('#st-scene-need').textContent = p.needsScene ? '(needed)' : '(optional)';
     sceneEl.placeholder = STUDIO_PLACEHOLDERS[preset()] || '';
     const n = Number(view.querySelector('#st-count').value);
     makeBtn.textContent = `Make ${n} photo${n === 1 ? '' : 's'} with Gemini (about ${usd(n * st.gemini.priceUsd)})`;
   }
   async function reload() {
-    items = (await fetchJson(`/media?${mediaQ()}`)).items;
+    const [data2, now] = await Promise.all([fetchJson(`/media?${mediaQ()}`), fetchJson(`/media/status?${mediaQ()}`)]);
+    items = data2.items;
+    st.used = now.used;
     paint();
     watch();
   }
@@ -7612,7 +7538,7 @@ async function renderStudio(view, opts = {}) {
         } catch (err) { showToast(err.message, 'error'); ev.target.disabled = false; }
       });
     } catch (err) { showToast(err.message, 'error'); }
-    finally { videoBtn.disabled = !pick() || !st.higgsfield.ready; }
+    finally { videoBtn.disabled = !pick() || !st.higgsfield.ready || videoLimit(); }
   });
 
   libEl.addEventListener('click', async (e) => {

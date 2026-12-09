@@ -309,7 +309,7 @@ The video card writes a **script**. Then:
 2. Fill in **How many posts this week?** and **Anything happening that
    week?** (closures, launches).
 3. Click **Plan my week** (up to two minutes). Each planned post is a card
-   with **Why this post** and a **Write it** button. **+ Add a post** adds
+   with a **Write it** button. **+ Add a post** adds
    your own (photo post, short video, carousel, WhatsApp broadcast,
    picture only, ad); **Plan again** adds more and keeps what you did.
 4. Plans, reports and checks are under **Advice and plans** at the bottom.

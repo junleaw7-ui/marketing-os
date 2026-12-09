@@ -221,7 +221,7 @@ searches): trend cards with Use it / Maybe / Skip, the four Yes / Partly /
 No lines, timing, links to where each was seen, and **Make a post from
 this**; a trend with no link from the results is dropped. **Check a
 trend I saw** still runs the skill on a pasted trend.
-Every tab has the same order: a headline sentence, number cards with a
+Every tab has the same order: number cards with a
 change badge and a day-by-day spark, the main chart, ranked bar lists
 where a click filters the tab, **What to do next**, details, the note.
 **What to do next** (`nextsteps.js`) is up to 3 cards the server picks by
@@ -235,7 +235,11 @@ next 4 weeks (`festive.js`; moon-dated ones marked "date to confirm"),
 and **What your last 4 weeks show** (`learn.js`): facts the server counts
 from the business's own posts, their results and its customers' message
 topics, given as facts to use as given. Each planned post carries a
-**Why** in plain words; a Why with a number in it is dropped.
+**Why** in plain words, kept with the plan and not shown on the post; a Why
+with a number in it is dropped.
+Pages carry no explanation lines: no text under a title saying what the
+page does or how it works (How it works is the one page for that). Errors,
+reasons a post can't go out, empty states and the AI photo check stay.
 
 The dashboard has five tabs: Home (Needs you, then the post starts) ·
 Posts (incl. Calendar) · Messages (Inbox, Customers) · Insights (incl. Ad

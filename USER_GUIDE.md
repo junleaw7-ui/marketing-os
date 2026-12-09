@@ -133,8 +133,7 @@ how many planned posts went out, which were seen most and least, how
 kinds of post and platforms compare (only when there are at least two
 posts of each), and what customers wrote about most. These are counted
 from your own posts and messages, never made up. With only a few posts,
-they say they are hints. The plan builds on them, and each planned post
-says **Why this post**. **+ Add a post** adds your own (a photo post, a
+they say they are hints. The plan builds on them. **+ Add a post** adds your own (a photo post, a
 short video, a carousel, a WhatsApp broadcast, a picture-only post or an
 ad). Ticking a post as posted is remembered, so later drafts know what
 already went out.

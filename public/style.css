@@ -575,7 +575,6 @@ a { color: inherit; text-decoration: none; }
 }
 
 .panel-header h2 { margin: 4px 0 6px; font-size: 1.3rem; }
-.panel-when { color: var(--text-primary); font-size: 0.95rem; margin: 0 0 12px; }
 .panel-apps-status {
   font-size: 0.82rem;
   color: var(--text-secondary);
@@ -645,12 +644,10 @@ a { color: inherit; text-decoration: none; }
 /* Add file: files attached to the brief (files.js). */
 .panel-files { margin: -6px 0 4px; }
 .panel-files .reference-toggle { padding-bottom: 4px; }
-.file-hint { margin: 0 0 12px; font-size: 0.74rem; color: var(--text-secondary); }
 /* Add file as the first step: show it with a photo, video or file. */
 .panel-files-top { margin: 0 0 14px; padding: 10px 12px; border: 1px dashed var(--border); border-radius: 12px; }
 .panel-files-top:focus-within { border-color: var(--accent); }
 .panel-files-top .reference-toggle { font-weight: 600; }
-.panel-files-top .file-hint { margin-bottom: 0; }
 .file-chips { list-style: none; margin: 4px 0 8px; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
 .file-chips[hidden] { display: none; }
 .file-chip {
@@ -1798,14 +1795,6 @@ a { color: inherit; text-decoration: none; }
 
 .output-apps { font-size: 0.8rem; color: var(--accent); margin-top: 10px; }
 /* Notes for the owner under a caption draft: not part of the post. */
-.output-notes {
-  display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 12px;
-  margin: 10px 0 0; padding: 10px 14px; border-radius: 12px;
-  background: var(--fill); font-size: 0.82rem; color: var(--text-secondary);
-}
-.output-notes[hidden] { display: none; }
-.output-notes dt { font-weight: 600; color: var(--text-primary); }
-.output-notes dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 @media (max-width: 520px) { .output-notes { grid-template-columns: 1fr; } .output-notes dd { margin-bottom: 6px; } }
 
 /* ---------- Approvals ---------- */
@@ -1877,7 +1866,6 @@ a { color: inherit; text-decoration: none; }
 .output-toolbar .stage-chip { margin-right: auto; }
 .ready-btn { border-color: var(--success) !important; color: var(--success) !important; font-weight: 700; }
 .ready-btn:disabled, .save-btn:disabled, .copy-btn:disabled { opacity: 0.55; cursor: default; }
-.output-hint { margin: 0 0 10px; font-size: 0.78rem; color: var(--text-secondary); line-height: 1.45; }
 
 .output-editor {
   display: block;
@@ -2200,8 +2188,6 @@ a { color: inherit; text-decoration: none; }
 .range-dates input, .range-compare select { margin-left: 4px; padding: 6px 8px; border-radius: 7px; border: 1px solid var(--border); background: var(--background); color: var(--text-primary); font: inherit; font-size: 0.84rem; }
 .range-dates .secondary-btn { padding: 6px 14px; font-size: 0.82rem; }
 .range-compare { font-size: 0.82rem; color: var(--text-secondary); }
-.range-line { margin: 0 0 12px; font-size: 0.88rem; color: var(--text-secondary); }
-.range-line b { color: var(--text-primary); }
 .kpi .cmp { font-size: 0.74rem; color: var(--text-secondary); display: flex; gap: 6px; align-items: baseline; flex-wrap: wrap; margin-top: 2px; }
 .kpi .cmp .dl { font-weight: 700; }
 .res-top { grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
@@ -2441,8 +2427,6 @@ body.no-business .hamburger { display: none; }
 .welcome-lang { display: flex; align-items: center; gap: 10px; justify-self: end; color: var(--text-secondary); font-size: 0.9rem; }
 .welcome-lang #lang-select { margin-top: 0; }
 .settings-tech > summary { cursor: pointer; color: var(--text-secondary); font-weight: 600; }
-.edit-summary { margin-top: 10px; font-size: 0.9rem; color: var(--text-secondary); }
-.edit-summary strong { color: var(--text-primary); }
 .hi-edits { font-size: 0.75rem; color: var(--text-secondary); white-space: nowrap; }
 .res-next { margin-top: 20px; padding: 16px; border: 1px solid var(--accent); border-radius: var(--r-card, 14px); background: var(--surface); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
 .res-next p { margin: 0; line-height: 1.5; color: var(--text-secondary); }
@@ -2708,8 +2692,6 @@ body.no-business .hamburger { display: none; }
 .post-when input { font: inherit; color: var(--text-primary); background: var(--background); border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; max-width: 220px; }
 
 /* Photos & videos: Gemini or Canva, side by side. */
-.studio-which { padding: 10px 12px; border-radius: 12px; background: var(--accent-soft); font-size: 0.82rem; line-height: 1.45; }
-.studio-which p { margin: 0; }
 .studio-canva-modes { border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; }
 .studio-canva-modes[disabled] { opacity: 0.55; }
 .studio-canva-modes legend { padding: 0 4px; }
@@ -2764,9 +2746,6 @@ body.no-business .hamburger { display: none; }
    headline → filter chips → number cards (badge + spark, Tremor) → main
    chart → ranked bar lists (Plausible/Umami) → What to do next
    (GrowthBook-style statuses) → details → the note. */
-.ins-head { margin: 0 0 12px; }
-.ins-headline { margin: 0 0 2px; font-size: 1.12rem; font-weight: 700; line-height: 1.4; color: var(--text-primary); max-width: 70ch; }
-.ins-head .range-line { margin: 0; }
 .ins-filters { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 0 12px; }
 .ins-chip { display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: 0.8rem; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--accent); background: var(--accent-soft); color: var(--text-primary); cursor: pointer; }
 .ins-chip span { font-size: 1rem; line-height: 1; color: var(--text-secondary); }
