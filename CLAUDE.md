@@ -118,10 +118,7 @@ people who agreed into broadcast lists of 256, downloaded as phone
 contacts for the WhatsApp Business app.
 The root profile ('' in the API) is AP Hair, a real business with its
 own Facebook and Instagram; TSH Resources Berhad and IDEX Professional
-under `clients/` hold test data. Pixel & Co., the agency this system was
-first built for, moved to `clients/pixel-and-co/` on 9 Dec 2026 for the
-evaluation (scenarios S1-S3); its `business.json` has `"hidden": true`, so
-it runs but is not in the business menu. This agent does not handle
+under `clients/` hold test data. This agent does not handle
 accounting, HR, or operations tasks, for AP Hair or any other business.
 
 Skills can use connected apps through MCP (`connectors.json`,
