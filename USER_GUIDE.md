@@ -82,6 +82,15 @@ type goes into the post: the assistant never makes up prices, dates or
 results. You land on **Posts**, where the new post's words are being
 written on its card.
 
+## You can leave while it works
+
+Writing a draft, planning your week, reading your website or making photos
+can take a few minutes. You don't have to wait on the page. Open another
+page, close the panel or refresh the browser: the work keeps going. A small
+list at the bottom right shows what is still **Working** and what is
+**Ready**. Click **Open** to see the result. Keep the dashboard's server
+running: if you stop it, the work stops too and you start it again.
+
 ## Posts
 
 Every post is one card. A row at the top of the card shows where it is,

@@ -233,21 +233,20 @@
       row.addEventListener('toggle', () => { if (row.open) loadDraft(row); });
       el.querySelector('.ib-reply').addEventListener('input', () => paintOut(el));
 
-      el.querySelector('.inbox-draft').addEventListener('click', async (e) => {
-        const btn = e.currentTarget;
-        btn.disabled = true;
-        el.querySelector('.inbox-loading').hidden = false;
-        try {
-          const out = await postDashboard(`/inbox/${encodeURIComponent(id)}/reply`, { clientName: client });
-          state.history = null;
-          await rerender({ skipGmail: true, open: id });
+      const replyKey = `${client}|reply|${id}`;
+      el.querySelector('.inbox-draft').addEventListener('click', () => RUNS.start({
+        key: replyKey, label: 'Drafting a reply', detail: m.from || '', href: '#/inbox', client,
+        url: `/inbox/${encodeURIComponent(id)}/reply`, body: { clientName: client },
+      }));
+      RUNS.bind(replyKey, el, {
+        busy: () => { row.open = true; el.querySelector('.inbox-draft').disabled = true; el.querySelector('.inbox-loading').hidden = false; },
+        idle: () => { el.querySelector('.inbox-draft').disabled = false; el.querySelector('.inbox-loading').hidden = true; },
+        done: async (out, { late }) => {
+          if (!late) await rerender({ skipGmail: true, open: id });
           const fresh = view.querySelector(`.ib-row[data-id="${CSS.escape(id)}"]`);
-          if (fresh) { fresh.open = true; loaded.add(id); show(fresh.querySelector('.inbox-card'), out.output, out.reply); }
-        } catch (err) {
-          showToast(err.message || 'Could not draft a reply.', 'error');
-          btn.disabled = false;
-          el.querySelector('.inbox-loading').hidden = true;
-        }
+          if (fresh) { loaded.add(id); fresh.open = true; show(fresh.querySelector('.inbox-card'), out.output, out.reply); }
+        },
+        fail: (err) => { row.open = true; showToast(err.message || 'Could not draft a reply.', 'error'); },
       });
 
       const copyBtn = el.querySelector('.inbox-copy');

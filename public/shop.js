@@ -147,6 +147,7 @@ async function renderShop(view) {
   ['dragleave', 'drop'].forEach((ev) => drop.addEventListener(ev, () => drop.classList.remove('is-over')));
   drop.addEventListener('drop', (e) => { e.preventDefault(); shopTakeFiles(e.dataTransfer.files, view, client, reload); });
   input.addEventListener('change', () => { shopTakeFiles(input.files, view, client, reload); input.value = ''; });
+  bindShopRead(view, client, reload);
 
   const params = new URLSearchParams(location.hash.split('?')[1] || '');
   if (params.get('open')) { history.replaceState(null, '', '#/shop'); openId(params.get('open')); }
@@ -155,6 +156,7 @@ async function renderShop(view) {
 async function shopTakeFiles(fileList, view, client, reload) {
   const files = Array.from(fileList || []);
   if (!files.length) return;
+  if (RUNS.running(shopReadKey(client))) { showToast('Still reading. Wait a moment.', 'error'); return; }
   const box = view.querySelector('#shop-read');
   const sheet = files.find((f) => /\.(xlsx|csv)$/i.test(f.name));
   if (sheet) {
@@ -179,10 +181,25 @@ async function shopTakeFiles(fileList, view, client, reload) {
     } catch (err) { showToast(`${f.name}: ${err.message}`, 'error'); }
   }
   if (!ids.length) { box.innerHTML = ''; return; }
-  box.innerHTML = `<div class="panel-card"><div class="loading-state">Reading the items in your ${ids.length === 1 ? 'file' : 'files'}${DOTS} About a minute.</div></div>`;
-  let r;
-  try { r = await postDashboard('/shop/read', { clientName: client, files: ids }); } catch (err) { box.innerHTML = `<div class="panel-card"><p class="inbox-note">${escapeHtml(err.message)}</p></div>`; return; }
-  if (!r.items.length) { box.innerHTML = '<div class="panel-card"><p class="inbox-note">No items could be read. Try a sharper photo, or a screenshot where the names and prices are readable.</p></div>'; return; }
+  RUNS.start({
+    key: shopReadKey(client), label: 'Reading the items in your files', href: '#/shop', client, keep: true,
+    url: '/shop/read', body: { clientName: client, files: ids },
+  });
+}
+
+// Reading a menu or price list photo: still going, or read while the owner
+// was on another page. Stays until the items are added or it is closed.
+const shopReadKey = (client) => `${client}|shop-read`;
+function bindShopRead(view, client, reload) {
+  const box = view.querySelector('#shop-read');
+  RUNS.bind(shopReadKey(client), box, {
+    busy: () => { box.innerHTML = `<div class="panel-card"><div class="loading-state"><span>Reading the items in your files</span>${DOTS} <span>This can take a few minutes. You can open other pages; it keeps going.</span></div></div>`; },
+    done: (r) => drawShopRead(box, r, client, reload),
+    fail: (err) => { box.innerHTML = `<div class="panel-card"><p class="inbox-note">${escapeHtml(err.message)}</p></div>`; },
+  });
+}
+function drawShopRead(box, r, client, reload) {
+  if (!r.items.length) { RUNS.clear(shopReadKey(client)); box.innerHTML = '<div class="panel-card"><p class="inbox-note">No items could be read. Try a sharper photo, or a screenshot where the names and prices are readable.</p></div>'; return; }
   box.innerHTML = `
     <div class="panel-card">
       <div class="pc-head"><h3>${r.items.length} item${r.items.length === 1 ? '' : 's'} read</h3><button type="button" class="icon-btn" id="shop-read-x" aria-label="Close">${licon('x', 18)}</button></div>
@@ -196,7 +213,7 @@ async function shopTakeFiles(fileList, view, client, reload) {
         </li>`).join('')}</ul>
       <button type="button" class="run-btn" id="shop-read-save">${licon('check', 16)} Add the ticked items</button>
     </div>`;
-  box.querySelector('#shop-read-x').addEventListener('click', () => { box.innerHTML = ''; });
+  box.querySelector('#shop-read-x').addEventListener('click', () => { RUNS.clear(shopReadKey(client)); box.innerHTML = ''; });
   box.querySelector('#shop-read-save').addEventListener('click', async () => {
     const pick = [];
     box.querySelectorAll('.read-tick input:checked').forEach((cb) => {
@@ -207,6 +224,7 @@ async function shopTakeFiles(fileList, view, client, reload) {
     try {
       const s = await postDashboard('/shop/items/save', { clientName: client, items: pick });
       showToast(`Added ${s.added}${s.updated ? `, updated ${s.updated}` : ''}. Add photos so posts can show them.`, 'success');
+      RUNS.clear(shopReadKey(client));
       box.innerHTML = '';
       reload();
     } catch (err) { showToast(err.message, 'error'); }

@@ -269,6 +269,13 @@ customers who agreed to updates, one email each, with a STOP line
 (`send_email_post`). WhatsApp broadcasts and other apps are still posted
 by the owner. No skill gets any posting tool.
 
+Long runs (drafts, rewrites, the week plan, photos, reading a website or
+files, notes, replies) belong to the dashboard, not to the page that
+started them (`public/runs.js`, `runs.js`). The owner can open another
+page, close the panel or refresh: a small list at the bottom right shows
+what is still working and what is ready, with **Open**. The server keeps
+each answer for 2 hours in memory; only restarting the server stops a run.
+
 ## Git workflow
 
 After completing any meaningful unit of work — a new skill, a config

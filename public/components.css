@@ -1321,3 +1321,21 @@ a.sc-chip:hover { color: var(--text-primary); }
   background: var(--accent); border-color: var(--accent);
   color: var(--text-on-accent);
 }
+
+/* ---------- Runs going on in the background (runs.js) ----------
+ * Under the panels and dialogs (z-index 100 and up), above the page. */
+.runs-dock { position: fixed; right: 20px; bottom: 20px; z-index: 60; display: flex; flex-direction: column; gap: 8px; width: min(340px, calc(100vw - 24px)); }
+.runs-dock[hidden] { display: none; }
+.rd-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1.5px solid var(--ink); border-radius: 12px; background: var(--surface); box-shadow: var(--shadow-lift); }
+.rd-dot { flex: none; width: 14px; height: 14px; border-radius: 999px; background: var(--success); }
+.rd-row.is-failed .rd-dot { background: var(--danger); }
+.rd-row.is-running .rd-dot { background: none; border: 2px solid var(--fill-strong); border-top-color: var(--accent-fill); animation: rdSpin 900ms linear infinite; }
+.rd-text { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: 0.86rem; line-height: 1.35; color: var(--text-primary); }
+.rd-text small { color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rd-row.is-failed .rd-status { white-space: normal; }
+.rd-secs { font-variant-numeric: tabular-nums; }
+.rd-x { flex: none; width: 30px; height: 30px; font-size: 1.1rem; }
+@keyframes rdSpin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .rd-row.is-running .rd-dot { animation: none; } }
+/* Above the bottom tab bar on a phone. */
+@media (max-width: 720px) { .runs-dock { left: 12px; right: 12px; bottom: 88px; width: auto; } }

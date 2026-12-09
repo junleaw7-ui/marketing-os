@@ -1989,6 +1989,7 @@ async function renderHistory(view) {
       btn.addEventListener('click', (e) => {
         e.stopPropagation();
         btn.closest('.hi-revise-form').hidden = true;
+        RUNS.clear(rewriteKey(btn.closest('.history-item').dataset.filename));
       });
     });
 
@@ -2001,6 +2002,28 @@ async function renderHistory(view) {
       });
     });
 
+    // A rewrite asked for earlier: still going, or waiting to be used.
+    const bindRewrite = (filename, form) => {
+      const step = (name) => {
+        form.hidden = false;
+        form.querySelector('.revise-step-notes').hidden = name !== 'notes';
+        form.querySelector('.revise-loading').hidden = name !== 'loading';
+        form.querySelector('.revise-step-review').hidden = name !== 'review';
+      };
+      RUNS.bind(rewriteKey(filename), () => form.isConnected && !panelIsOpen(), {
+        busy: (run) => { form.querySelector('.revise-notes-textarea').value = run.meta.notes; step('loading'); },
+        done: (data, { run }) => {
+          form.querySelector('.revise-notes-textarea').value = run.meta.notes;
+          form.querySelector('.revise-final-textarea').value = data.revised;
+          step('review');
+        },
+        fail: (err) => { step('notes'); showToast(err.message || 'Something went wrong.', 'error'); },
+      });
+    };
+    list.querySelectorAll('.history-item').forEach((item) => {
+      if (RUNS.get(rewriteKey(item.dataset.filename))) bindRewrite(item.dataset.filename, item.querySelector('.hi-revise-form'));
+    });
+
     list.querySelectorAll('.generate-revision-btn').forEach((btn) => {
       btn.addEventListener('click', async (e) => {
         e.stopPropagation();
@@ -2011,24 +2034,8 @@ async function renderHistory(view) {
           showToast('Describe what you want changed first.', 'error');
           return;
         }
-        form.querySelector('.revise-step-notes').hidden = true;
-        form.querySelector('.revise-loading').hidden = false;
-        try {
-          const res = await fetch(`/history/${encodeURIComponent(filename)}/revise`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ notes }),
-          });
-          const data = await res.json();
-          if (!res.ok) throw new Error(data.error || 'Could not generate a revision.');
-          form.querySelector('.revise-final-textarea').value = data.revised;
-          form.querySelector('.revise-loading').hidden = true;
-          form.querySelector('.revise-step-review').hidden = false;
-        } catch (err) {
-          form.querySelector('.revise-loading').hidden = true;
-          form.querySelector('.revise-step-notes').hidden = false;
-          showToast(err.message || 'Something went wrong.', 'error');
-        }
+        bindRewrite(filename, form);
+        startRewrite(rewriteKey(filename), filename, { notes });
       });
     });
 
@@ -2050,6 +2057,7 @@ async function renderHistory(view) {
             body: JSON.stringify({ finalText, notes }),
           });
           if (!res.ok) throw new Error('Could not save the final version.');
+          RUNS.clear(rewriteKey(filename));
           form.hidden = true;
           showToast('Saved. Future drafts will apply this.', 'success');
           reloadAndReopen(filename);
@@ -2403,35 +2411,29 @@ function aboutDropHtml(p) {
     </div>`;
 }
 
-// upload(file) -> file id; read({ files } or { url }) -> findings;
-// onRead(findings, box) draws what was read for the owner to tick.
-function wireAboutDrop(root, p, { upload, read, onRead }) {
+// upload(file) -> file id; run: how to start the reading (key, url, body);
+// onRead(findings, box) draws what was read for the owner to tick. What was
+// read stays (RUNS keep) until the owner uses it or closes it.
+function wireAboutDrop(root, p, { upload, run: spec, onRead }) {
   const drop = root.querySelector(`#${p}-drop`);
   const input = root.querySelector(`#${p}-files`);
   const box = root.querySelector(`#${p}-read`);
   const urlIn = root.querySelector(`#${p}-url`);
   const siteBtn = root.querySelector(`#${p}-site`);
   const note = (html) => { box.innerHTML = `<div class="panel-card">${html}</div>`; };
-  let busy = false;
+  let adding = false;
   const run = async (label, getBody) => {
-    if (busy) { showToast('Still reading. Wait a moment.', 'error'); return; }
-    busy = true;
+    if (adding || RUNS.running(spec.key)) { showToast('Still reading. Wait a moment.', 'error'); return; }
+    adding = true;
     siteBtn.disabled = true;
     try {
       const body = await getBody();
-      if (!body) return;
-      note(`<div class="loading-state">${label}${DOTS} About a minute.</div>`);
-      const r = await read(body);
-      if (!r.facts.length && !r.items.length && !Object.keys(r.fields || {}).length) {
-        note('<p class="inbox-note">Nothing could be read. Try a sharper photo, a screenshot where the words are readable, or another page of your website.</p>');
-        return;
-      }
-      onRead(r, box);
+      if (body) RUNS.start({ ...spec, body: { ...spec.body, ...body }, keep: true, label, detail: body.url || '' });
     } catch (err) {
       note(`<p class="inbox-note">${escapeHtml(err.message)}</p>`);
     } finally {
-      busy = false;
-      siteBtn.disabled = false;
+      adding = false;
+      siteBtn.disabled = Boolean(RUNS.running(spec.key));
     }
   };
   const takeFiles = (list) => run('Reading your files', async () => {
@@ -2456,6 +2458,23 @@ function wireAboutDrop(root, p, { upload, read, onRead }) {
     return { url };
   }));
   urlIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); siteBtn.click(); } });
+  RUNS.bind(spec.key, box, {
+    busy: (r) => {
+      siteBtn.disabled = true;
+      if (r.detail) urlIn.value = r.detail;
+      note(`<div class="loading-state"><span>${escapeHtml(r.label)}</span>${DOTS} <span>This can take a few minutes. You can open other pages; it keeps going.</span></div>`);
+    },
+    idle: () => { siteBtn.disabled = false; },
+    done: (r) => {
+      if (!r.facts.length && !r.items.length && !Object.keys(r.fields || {}).length) {
+        RUNS.clear(spec.key);
+        note('<p class="inbox-note">Nothing could be read. Try a sharper photo, a screenshot where the words are readable, or another page of your website.</p>');
+        return;
+      }
+      onRead(r, box);
+    },
+    fail: (err) => note(`<p class="inbox-note">${escapeHtml(err.message)}</p>`),
+  });
 }
 
 // What was read, each line with a tick. fields: [{ key, label, value }].
@@ -2560,6 +2579,9 @@ function brandCardHtml(md) {
   return out.join('') || '<p>Empty.</p>';
 }
 
+const OB_READ = 'onboard|read';
+const OB_DRAFT = 'onboard|draft';
+const OB_FORM = 'obForm';
 function renderOnboard(view) {
   view.innerHTML = `
     <div class="hero">
@@ -2638,9 +2660,10 @@ function renderOnboard(view) {
 
       <div class="onboard-actions">
         <button type="button" class="run-btn" id="ob-draft">Draft my brand profile</button>
+        <button type="button" class="link-btn" id="ob-restart" hidden>Clear the form</button>
       </div>
       <div class="loading-state" id="ob-loading" hidden>
-        Drafting your brand profile — this can take up to two minutes<span class="dots"><span>.</span><span>.</span><span>.</span></span>
+        Drafting your brand profile. This can take up to two minutes, and you can open other pages meanwhile<span class="dots"><span>.</span><span>.</span><span>.</span></span>
       </div>
     </div>
 
@@ -2697,6 +2720,7 @@ function renderOnboard(view) {
     obFileList.querySelectorAll('.file-chip-remove').forEach((b) => b.addEventListener('click', () => {
       const [f] = obFiles.splice(Number(b.dataset.i), 1);
       paintObFiles();
+      saveForm();
       if (f && f.id) postDashboard(`/onboard/files/${encodeURIComponent(f.id)}/delete`, {}).catch(() => {});
     }));
   };
@@ -2717,6 +2741,7 @@ function renderOnboard(view) {
         showToast(err.message || `${file.name} could not be added.`, 'error');
       }
       paintObFiles();
+      saveForm();
     }
     obFileInput.value = '';
   });
@@ -2750,21 +2775,68 @@ function renderOnboard(view) {
         <p>${licon('check', 16)} Kept ${obKept.facts.length} ${obKept.facts.length === 1 ? 'fact' : 'facts'} for your brand profile and ${obKept.items.length} ${obKept.items.length === 1 ? 'item' : 'items'} for your Shop. They are saved when you create your business.</p>
         <button type="button" class="link-btn" id="ob-about-clear">Clear</button>
       </div>`;
-    document.getElementById('ob-about-clear').addEventListener('click', () => { obKept.facts = []; obKept.items = []; paintKept(); });
+    document.getElementById('ob-about-clear').addEventListener('click', () => { obKept.facts = []; obKept.items = []; saveForm(); paintKept(); });
   };
+
+  // The answers are kept in this tab, so opening another page (or a
+  // refresh) while the profile is being drafted never empties the form.
+  const formEl = document.getElementById('onboard-step-answers');
+  const formFields = () => Array.from(formEl.querySelectorAll('input[id]:not([type="file"]), textarea[id], select[id]')).filter((i) => !i.id.startsWith('ob-about'));
+  let brandEdit = '';
+  const saveForm = () => {
+    if (!formEl.isConnected) return; // left already: what was saved stays
+    const values = Object.fromEntries(formFields().map((i) => [i.id, i.type === 'checkbox' ? i.checked : i.value]));
+    const channels = Array.from(document.querySelectorAll('#ob-channels input:checked')).map((c) => c.value);
+    try {
+      sessionStorage.setItem(OB_FORM, JSON.stringify({
+        values, channels, kind: kindValue(), kept: obKept, files: obFiles.filter((f) => f.id), brandEdit,
+      }));
+    } catch (e) { /* storage blocked: the form just starts empty next time */ }
+  };
+  const forgetForm = () => {
+    try { sessionStorage.removeItem(OB_FORM); } catch (e) { /* storage blocked */ }
+    RUNS.clear(OB_READ);
+    RUNS.clear(OB_DRAFT);
+  };
+  let saved = null;
+  try { saved = JSON.parse(sessionStorage.getItem(OB_FORM) || 'null'); } catch (e) { saved = null; }
+  if (saved && saved.values) {
+    const kind = document.querySelector(`input[name="ob-kind"][value="${CSS.escape(saved.kind || '')}"]`);
+    if (kind) { kind.checked = true; paintChannels(); }
+    formFields().forEach((i) => {
+      const v = saved.values[i.id];
+      if (v === undefined) return;
+      if (i.type === 'checkbox') i.checked = v; else i.value = v;
+    });
+    document.querySelectorAll('#ob-channels input').forEach((c) => { c.checked = (saved.channels || []).includes(c.value); });
+    document.getElementById('ob-industry-other-wrap').hidden = industrySelect.value !== 'Other';
+    obKept.facts = (saved.kept && saved.kept.facts) || [];
+    obKept.items = (saved.kept && saved.kept.items) || [];
+    obFiles.push(...(saved.files || []));
+    brandEdit = saved.brandEdit || '';
+    paintObFiles();
+    paintKept();
+    const again = document.getElementById('ob-restart');
+    again.hidden = false;
+    again.addEventListener('click', () => { forgetForm(); renderOnboard(view); });
+  }
+  formEl.addEventListener('input', saveForm);
+  formEl.addEventListener('change', saveForm);
   wireAboutDrop(view, 'ob-about', {
     upload: async (f) => (await postDashboard('/onboard/files/upload', { name: f.name, data: await readFileBase64(f) })).file.id,
-    read: (body) => postDashboard('/onboard/read', body),
+    run: { key: OB_READ, url: '/onboard/read', href: '#/onboard' },
     onRead: (r, box) => {
       const fields = Object.entries(r.fields || {}).filter(([k]) => OB_FIELD_LABELS[k]).map(([key, value]) => ({ key, label: OB_FIELD_LABELS[key], value }));
       box.innerHTML = aboutFindingsHtml(r, { fields, button: 'Use the ticked ones' });
-      box.querySelector('.about-x').addEventListener('click', paintKept);
+      box.querySelector('.about-x').addEventListener('click', () => { RUNS.clear(OB_READ); paintKept(); });
       box.querySelector('.about-use').addEventListener('click', () => {
         const pick = aboutPicked(box, r);
         pick.fields.forEach((k) => fillField(k, r.fields[k]));
         obKept.facts = [...new Set([...obKept.facts, ...pick.facts])];
         const names = new Set(obKept.items.map((i) => i.name.toLowerCase()));
         obKept.items.push(...pick.items.filter((i) => !names.has(i.name.toLowerCase())));
+        RUNS.clear(OB_READ);
+        saveForm();
         paintKept();
         showToast(pick.fields.length ? 'Filled in. Check the answers below.' : 'Kept.', 'success');
       });
@@ -2802,7 +2874,7 @@ function renderOnboard(view) {
     customers: 'your customers', channels: 'at least one platform', vibe: 'three words for your vibe',
   };
 
-  document.getElementById('ob-draft').addEventListener('click', async () => {
+  document.getElementById('ob-draft').addEventListener('click', () => {
     const answers = collectAnswers();
     const missing = Object.keys(missingLabels).filter((k) => !answers[k]);
     if (missing.length) {
@@ -2813,21 +2885,29 @@ function renderOnboard(view) {
       showToast('Wait a moment: a file is still being added.', 'error');
       return;
     }
-    const draftBtn = document.getElementById('ob-draft');
-    const loading = document.getElementById('ob-loading');
-    draftBtn.disabled = true;
-    draftBtn.classList.add('pulsing');
-    loading.hidden = false;
-    try {
-      const res = await fetch('/onboard/draft', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ answers, files: obFiles.map((f) => f.id).filter(Boolean) }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Could not draft your brand profile.');
-      document.getElementById('ob-brand').value = data.brandMd;
-      document.getElementById('ob-brand-card').innerHTML = brandCardHtml(data.brandMd);
+    brandEdit = '';
+    saveForm();
+    RUNS.start({
+      key: OB_DRAFT, label: 'Drafting your brand profile', detail: answers.businessName, href: '#/onboard', keep: true,
+      url: '/onboard/draft', body: { answers, files: obFiles.map((f) => f.id).filter(Boolean) },
+    });
+  });
+
+  RUNS.bind(OB_DRAFT, formEl, {
+    busy: () => {
+      document.getElementById('ob-draft').disabled = true;
+      document.getElementById('ob-draft').classList.add('pulsing');
+      document.getElementById('ob-loading').hidden = false;
+    },
+    idle: () => {
+      document.getElementById('ob-draft').disabled = false;
+      document.getElementById('ob-draft').classList.remove('pulsing');
+      document.getElementById('ob-loading').hidden = true;
+    },
+    done: (data) => {
+      const text = brandEdit || data.brandMd;
+      document.getElementById('ob-brand').value = text;
+      document.getElementById('ob-brand-card').innerHTML = brandCardHtml(text);
       // Only notes the owner can act on: drop "Flags: None", "Missing info:
       // None" and the draft footer, and say "Worth adding:" instead of
       // "Missing info:".
@@ -2841,22 +2921,22 @@ function renderOnboard(view) {
       document.getElementById('onboard-step-answers').hidden = true;
       document.getElementById('onboard-step-review').hidden = false;
       window.scrollTo(0, 0);
-    } catch (err) {
-      showToast(err.message || 'Something went wrong.', 'error');
-    } finally {
-      draftBtn.disabled = false;
-      draftBtn.classList.remove('pulsing');
-      loading.hidden = true;
-    }
+    },
+    fail: (err) => showToast(err.message || 'Could not draft your brand profile.', 'error'),
   });
 
   document.getElementById('ob-brand').addEventListener('input', (e) => {
     document.getElementById('ob-brand-card').innerHTML = brandCardHtml(e.target.value);
+    brandEdit = e.target.value;
+    saveForm();
   });
 
   document.getElementById('ob-back').addEventListener('click', () => {
     document.getElementById('onboard-step-review').hidden = true;
     document.getElementById('onboard-step-answers').hidden = false;
+    RUNS.clear(OB_DRAFT);
+    brandEdit = '';
+    saveForm();
   });
 
   document.getElementById('ob-create').addEventListener('click', async () => {
@@ -2875,6 +2955,7 @@ function renderOnboard(view) {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Could not create your profile.');
+      forgetForm();
       setActiveClient(data.clientName);
       await renderBusinessSelect();
       showToast(`Profile created. Now drafting for ${clientLabel(data.clientName)}.`, 'success');
@@ -3347,12 +3428,13 @@ async function renderProfile(view) {
 
   // Files or the website: ticked facts go into the text above (saved with
   // Save), ticked items straight into the Shop.
+  const readKey = `${client}|about`;
   wireAboutDrop(view, 'pf-about', {
     upload: async (f) => (await postDashboard('/files/upload', { clientName: client, name: f.name, data: await readFileBase64(f) })).file.id,
-    read: (body) => postDashboard('/profile/read', { clientName: client, ...body }),
+    run: { key: readKey, url: '/profile/read', body: { clientName: client }, client, href: '#/profile' },
     onRead: (r, box) => {
       box.innerHTML = aboutFindingsHtml(r, { button: 'Add to my profile and Shop' });
-      box.querySelector('.about-x').addEventListener('click', () => { box.innerHTML = ''; });
+      box.querySelector('.about-x').addEventListener('click', () => { RUNS.clear(readKey); box.innerHTML = ''; });
       box.querySelector('.about-use').addEventListener('click', async () => {
         const pick = aboutPicked(box, r);
         if (!pick.facts.length && !pick.items.length) { showToast('Tick at least one line.', 'error'); return; }
@@ -3369,6 +3451,7 @@ async function renderProfile(view) {
           syncDirty();
           said.push(saveBtn.disabled ? 'your profile already says these' : 'facts added below: read them, then click Save');
         }
+        RUNS.clear(readKey);
         box.innerHTML = '';
         showToast(`${said.join('; ')}.`.replace(/^./, (c) => c.toUpperCase()), 'success');
         document.getElementById('pf-brand-card').scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -3405,7 +3488,7 @@ async function renderProfile(view) {
     }
   });
 
-  document.getElementById('pf-refine').addEventListener('click', async () => {
+  document.getElementById('pf-refine').addEventListener('click', () => {
     const likedExample = document.getElementById('pf-liked').value.trim();
     const dislikedExample = document.getElementById('pf-disliked').value.trim();
     const notes = document.getElementById('pf-notes').value.trim();
@@ -3413,34 +3496,38 @@ async function renderProfile(view) {
       showToast('Add a post you liked or disliked, or say what you want to change.', 'error');
       return;
     }
-    const refineBtn = document.getElementById('pf-refine');
-    const loading = document.getElementById('pf-loading');
-    refineBtn.disabled = true;
-    refineBtn.classList.add('pulsing');
-    loading.hidden = false;
-    try {
-      const res = await fetch('/profile/refine', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ clientName: client, brandMd: editor.value, likedExample, dislikedExample, notes }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Could not suggest changes.');
+    RUNS.start({
+      key: refineKey, label: 'Improving your brand profile', href: '#/profile', client, keep: true,
+      url: '/profile/refine', body: { clientName: client, brandMd: editor.value, likedExample, dislikedExample, notes },
+      meta: { likedExample, dislikedExample, notes },
+    });
+  });
+  const refineKey = `${client}|refine`;
+  const refineBusy = (on) => {
+    document.getElementById('pf-refine').disabled = on;
+    document.getElementById('pf-refine').classList.toggle('pulsing', on);
+    document.getElementById('pf-loading').hidden = !on;
+  };
+  RUNS.bind(refineKey, document.getElementById('pf-refine'), {
+    busy: (run) => {
+      document.getElementById('pf-liked').value = run.meta.likedExample;
+      document.getElementById('pf-disliked').value = run.meta.dislikedExample;
+      document.getElementById('pf-notes').value = run.meta.notes;
+      refineBusy(true);
+    },
+    idle: () => refineBusy(false),
+    done: (data) => {
       document.getElementById('pf-summary').textContent = data.summary || 'No summary.';
       document.getElementById('pf-suggested').value = data.brandMd;
       document.getElementById('pf-suggestion').hidden = false;
       document.getElementById('pf-suggestion').scrollIntoView({ behavior: 'smooth' });
-    } catch (err) {
-      showToast(err.message || 'Something went wrong.', 'error');
-    } finally {
-      refineBtn.disabled = false;
-      refineBtn.classList.remove('pulsing');
-      loading.hidden = true;
-    }
+    },
+    fail: (err) => showToast(err.message || 'Could not suggest changes.', 'error'),
   });
 
   document.getElementById('pf-use').addEventListener('click', () => {
     editor.value = document.getElementById('pf-suggested').value.trim();
+    RUNS.clear(refineKey);
     document.getElementById('pf-suggestion').hidden = true;
     syncDirty();
     document.getElementById('pf-brand-card').scrollIntoView({ behavior: 'smooth' });
@@ -3448,6 +3535,7 @@ async function renderProfile(view) {
   });
 
   document.getElementById('pf-discard').addEventListener('click', () => {
+    RUNS.clear(refineKey);
     document.getElementById('pf-suggestion').hidden = true;
   });
 }
@@ -3622,6 +3710,7 @@ async function openSkillPanel(skillName, opts = {}) {
   document.getElementById('panel-error').hidden = true;
   document.getElementById('panel-output').hidden = true;
   runToken += 1; // a run still going for the previous skill must not write here
+  state.panelRunKey = '';
   resetPanelDraft();
   if (opts.brief) document.getElementById('panel-brief').value = opts.brief;
   const runBtn = document.getElementById('panel-run');
@@ -3691,6 +3780,10 @@ async function openSkillPanel(skillName, opts = {}) {
   overlay.classList.add('open');
   if (!wasOpen) state.releaseSkillPanel = trapDialog(document.getElementById('skill-panel'), { onEscape: closeSkillPanel, initialFocus: '#panel-brief' });
   else document.getElementById('panel-brief').focus({ preventScroll: true });
+  // One run per tool and what it was opened for: shown again if it is still
+  // going, or finished while the panel was closed.
+  state.panelRunKey = [state.activeClient, 'tool', skill.skillName, opts.taskId || '', opts.brief || '', opts.reference || ''].join('|');
+  bindPanelRun(state.panelRunKey);
 }
 
 function renderAppCalls(el, calls) {
@@ -3829,8 +3922,80 @@ function resetPanelDraft() {
 // output element and interleave their text into visible garbage.
 let runToken = 0;
 
+const panelIsOpen = () => document.getElementById('skill-overlay').classList.contains('open');
+
+// Shows this tool's run in the panel: still writing, or the draft it wrote.
+// Closing the panel or opening another page never stops a run; opening the
+// tool again (or Open in the list at the bottom right) shows it here.
+function bindPanelRun(key) {
+  const $ = (id) => document.getElementById(id);
+  let ticker = null;
+  RUNS.bind(key, () => panelIsOpen() && state.panelRunKey === key, {
+    busy: (run) => {
+      const runBtn = $('panel-run');
+      runBtn.disabled = true;
+      runBtn.textContent = 'Writing...';
+      runBtn.classList.add('pulsing');
+      $('panel-loading').hidden = false;
+      $('panel-error').hidden = true;
+      $('panel-output').hidden = true;
+      resetPanelDraft();
+      if (run.meta && run.meta.brief) $('panel-brief').value = run.meta.brief;
+      // What's happening, in plain words, and how long it has been going.
+      const tick = () => {
+        const secs = Math.round((Date.now() - run.startedAt) / 1000);
+        $('panel-loading-text').textContent = secs < 6 ? 'Reading your brand profile and notes'
+          : secs < 60 ? 'Writing your draft'
+            : 'Still writing. You can close this and carry on';
+        $('panel-loading-time').textContent = `${secs} s`;
+      };
+      tick();
+      clearInterval(ticker);
+      ticker = setInterval(() => { if (state.panelRunKey === key && RUNS.running(key)) tick(); else clearInterval(ticker); }, 1000);
+    },
+    idle: () => {
+      clearInterval(ticker);
+      $('panel-loading').hidden = true;
+      const runBtn = $('panel-run');
+      runBtn.disabled = false;
+      runBtn.textContent = 'Run';
+      runBtn.classList.remove('pulsing');
+    },
+    done: async (data, { late, run }) => {
+      const myToken = ++runToken;
+      const isCurrentToken = (t) => t === runToken;
+      const skillName = activeSkill.skillName;
+      if (late && run.meta && run.meta.brief) $('panel-brief').value = run.meta.brief;
+      $('panel-error').hidden = true;
+      $('panel-output').hidden = false;
+      panelDraft.filename = data.filename || '';
+      renderAppCalls($('panel-output-apps'), data.appCalls);
+      const text = showPanelDraftText(data.output);
+      if (late) $('panel-output-text').value = text;
+      else {
+        setPanelBusy(true);
+        await typewrite($('panel-output-text'), text, myToken, isCurrentToken);
+        if (!isCurrentToken(myToken)) return;
+        setPanelBusy(false);
+      }
+      panelDraft.make = Array.isArray(data.make) ? data.make : [];
+      renderMakeCards(skillName, panelDraft.filename);
+      renderNeedFill();
+      renderNextSteps(skillName, panelDraft.filename);
+      if (!late) showToast('Draft written. It\'s saved in All drafts.', 'success');
+      onDraftWritten();
+    },
+    fail: (err, { run }) => {
+      // Shown in the panel, next to Try again; the brief is still in the box.
+      if (run.meta && run.meta.brief) $('panel-brief').value = run.meta.brief;
+      $('panel-error-text').textContent = err.message || 'Something went wrong. Nothing was saved. Please try again.';
+      $('panel-error').hidden = false;
+    },
+  });
+}
+
 document.addEventListener('DOMContentLoaded', () => {
-  document.getElementById('panel-run').addEventListener('click', async () => {
+  document.getElementById('panel-run').addEventListener('click', () => {
     if (!activeSkill) return;
     const brief = document.getElementById('panel-brief').value.trim();
     if (!brief) {
@@ -3842,78 +4007,21 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
 
-    const myToken = ++runToken;
-    const isCurrentToken = (t) => t === runToken;
-
-    const runBtn = document.getElementById('panel-run');
-    const loading = document.getElementById('panel-loading');
-    const outputArea = document.getElementById('panel-output');
-
-    runBtn.disabled = true;
-    runBtn.textContent = 'Writing...';
-    runBtn.classList.add('pulsing');
-    loading.hidden = false;
-    document.getElementById('panel-error').hidden = true;
-    outputArea.hidden = true;
-    resetPanelDraft();
-    // What's happening, in plain words, and how long it has been going.
-    const startedAt = Date.now();
-    const loadingText = document.getElementById('panel-loading-text');
-    const loadingTime = document.getElementById('panel-loading-time');
-    const tick = () => {
-      const secs = Math.round((Date.now() - startedAt) / 1000);
-      loadingText.textContent = secs < 6 ? 'Reading your brand profile and notes'
-        : secs < 60 ? 'Writing your draft'
-          : 'Still writing. Longer drafts can take up to two minutes';
-      loadingTime.textContent = `${secs} s`;
-    };
-    tick();
-    const ticker = setInterval(() => { if (isCurrentToken(myToken)) tick(); else clearInterval(ticker); }, 1000);
-
-    try {
-      const referenceFile = document.getElementById('panel-reference').value;
-      const response = await fetch('/run-skill', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          skillName: activeSkill.skillName, brief, clientName: state.activeClient, referenceFile, taskId: panelTaskId(),
-          files: (state.panelFiles || []).filter((f) => f.id).map((f) => f.id),
-        }),
-      });
-      const data = await response.json();
-      if (!isCurrentToken(myToken)) return;
-      if (!response.ok) throw new Error(data.error || 'Something went wrong.');
-
-      loading.hidden = true;
-      outputArea.hidden = false;
-      panelDraft.filename = data.filename || '';
-      const outputText = document.getElementById('panel-output-text');
-      renderAppCalls(document.getElementById('panel-output-apps'), data.appCalls);
-      setPanelBusy(true);
-      await typewrite(outputText, showPanelDraftText(data.output), myToken, isCurrentToken);
-      if (!isCurrentToken(myToken)) return;
-      setPanelBusy(false);
-      panelDraft.make = Array.isArray(data.make) ? data.make : [];
-      renderMakeCards(activeSkill.skillName, panelDraft.filename);
-      renderNeedFill();
-      renderNextSteps(activeSkill.skillName, panelDraft.filename);
-      showToast('Draft written. It\'s saved in All drafts.', 'success');
-      state.history = null; // invalidate cache so History/Home reflect the new run
-      onDraftWritten();
-    } catch (err) {
-      if (!isCurrentToken(myToken)) return;
-      loading.hidden = true;
-      // Shown in the panel, next to Try again; the brief is still in the box.
-      document.getElementById('panel-error-text').textContent = err.message || 'Something went wrong. Nothing was saved. Please try again.';
-      document.getElementById('panel-error').hidden = false;
-    } finally {
-      clearInterval(ticker);
-      if (isCurrentToken(myToken)) {
-        runBtn.disabled = false;
-        runBtn.textContent = 'Run';
-        runBtn.classList.remove('pulsing');
-      }
-    }
+    runToken += 1; // a draft still being typed out stops here
+    RUNS.start({
+      key: state.panelRunKey,
+      label: toLabel(activeSkill.skillName),
+      detail: state.panelTaskTopic || brief.slice(0, 60),
+      href: '#/history',
+      client: state.activeClient,
+      url: '/run-skill',
+      body: {
+        skillName: activeSkill.skillName, brief, clientName: state.activeClient,
+        referenceFile: document.getElementById('panel-reference').value, taskId: panelTaskId(),
+        files: (state.panelFiles || []).filter((f) => f.id).map((f) => f.id),
+      },
+      meta: { brief, panel: { skillName: activeSkill.skillName, opts: state.panelOpts || {} } },
+    });
   });
 
   document.getElementById('panel-retry').addEventListener('click', () => {
@@ -3942,7 +4050,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!box.hidden) document.getElementById('panel-revise-notes').focus();
   });
 
-  const reviseInPanel = async () => {
+  const reviseInPanel = () => {
     const notesInput = document.getElementById('panel-revise-notes');
     const notes = notesInput.value.trim();
     if (!notes) { showToast('Say what you want changed first.', 'error'); return; }
@@ -3950,30 +4058,22 @@ document.addEventListener('DOMContentLoaded', () => {
     const editor = document.getElementById('panel-output-text');
     const loading = document.getElementById('panel-revise-loading');
     const file = panelDraft.filename;
-    setPanelBusy(true);
-    loading.hidden = false;
-    try {
-      const res = await fetch(`/history/${encodeURIComponent(file)}/revise`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ notes, currentText: panelFullText() }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Could not rewrite the draft.');
-      if (panelDraft.filename !== file) return; // a new run replaced this draft
-      editor.value = showPanelDraftText(String(data.revised || '').trim());
-      renderNeedFill();
-      panelDraft.notes.push(notes);
-      notesInput.value = '';
-      document.getElementById('panel-revise').hidden = true;
-      if (panelDraft.stage === 'ready') setPanelStage('draft');
-      showToast('Rewritten. Check it, then click Use this.', 'success');
-    } catch (err) {
-      showToast(err.message || 'Something went wrong.', 'error');
-    } finally {
-      loading.hidden = true;
-      if (panelDraft.filename === file) setPanelBusy(false);
-    }
+    const key = rewriteKey(file);
+    RUNS.bind(key, () => panelIsOpen() && panelDraft.filename === file, {
+      busy: () => { setPanelBusy(true); loading.hidden = false; },
+      idle: () => { setPanelBusy(false); loading.hidden = true; },
+      done: (data) => {
+        editor.value = showPanelDraftText(String(data.revised || '').trim());
+        renderNeedFill();
+        panelDraft.notes.push(notes);
+        notesInput.value = '';
+        document.getElementById('panel-revise').hidden = true;
+        if (panelDraft.stage === 'ready') setPanelStage('draft');
+        showToast('Rewritten. Check it, then click Use this.', 'success');
+      },
+      fail: (err) => showToast(err.message || 'Something went wrong.', 'error'),
+    });
+    startRewrite(key, file, { notes, currentText: panelFullText() });
   };
   document.getElementById('panel-revise-go').addEventListener('click', reviseInPanel);
   document.getElementById('panel-revise-notes').addEventListener('keydown', (e) => {
@@ -3995,6 +4095,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (!res.ok) throw new Error(data.error || 'Could not save it.');
       panelDraft.notes = [];
       state.history = null;
+      RUNS.clear(rewriteKey(panelDraft.filename));
       setPanelBusy(false);
       setPanelStage('ready');
       showToast(data.learned ? 'Saved. Your changes will shape future drafts.' : 'Saved as ready to use.', 'success');
@@ -4319,21 +4420,32 @@ function bindInsNote(root, tab) {
   const box = root.querySelector('.ins-note');
   if (!box) return;
   const btn = box.querySelector('[data-note-run]');
-  btn.addEventListener('click', async () => {
-    btn.disabled = true;
-    btn.textContent = 'Writing…';
-    box.querySelector('.ins-note-body').innerHTML = '<p class="ic-note">Reading the numbers on this page. This takes about a minute.</p>';
-    try {
-      const out = await postDashboard('/dash/note', { clientName: state.activeClient, tab, ...insRangeBody() });
+  // One note per tab and range, so a note never lands under other numbers.
+  const client = state.activeClient;
+  const noteKey = `${client}|${tab}|${JSON.stringify(insRangeBody())}`;
+  const key = `${client}|note|${tab}|${JSON.stringify(insRangeBody())}`;
+  btn.addEventListener('click', () => RUNS.start({
+    key, label: 'Writing a note on your numbers', detail: (INS_TABS.find(([t]) => t === tab) || [])[2] || '',
+    href: `#/insights?tab=${tab}`, client, url: '/dash/note', body: { clientName: client, tab, ...insRangeBody() },
+    meta: { insQuery: { ...insightsQuery() } },
+  }));
+  RUNS.bind(key, box, {
+    busy: () => {
+      btn.disabled = true;
+      btn.textContent = 'Writing…';
+      box.querySelector('.ins-note-body').innerHTML = '<p class="ic-note">Reading the numbers on this page. This takes about a minute. You can open other pages meanwhile.</p>';
+    },
+    idle: () => { btn.disabled = false; },
+    done: (out) => {
       state.insNotes = state.insNotes || {};
-      state.insNotes[`${state.activeClient}|${tab}|${JSON.stringify(insRangeBody())}`] = { output: out.output, at: Date.now() };
+      state.insNotes[noteKey] = { output: out.output, at: Date.now() };
       box.querySelector('.ins-note-body').innerHTML = `<div class="ins-body">${findingsHtml(out.output)}</div><p class="ins-report-meta">Written just now · kept under Past reports.</p>`;
       btn.textContent = 'Write it again';
-    } catch (err) {
+    },
+    fail: (err) => {
       box.querySelector('.ins-note-body').innerHTML = `<p class="ic-error">${escapeHtml(err.message)}</p>`;
-      btn.textContent = 'Write the note';
-    }
-    btn.disabled = false;
+      btn.textContent = 'Try again';
+    },
   });
 }
 
@@ -4743,6 +4855,7 @@ async function renderInsCustomers(el) {
 function bindTopicEditor(el, topics, reload) {
   const box = el.querySelector('.ins-topics-edit');
   if (!box) return;
+  const topicsKey = `${state.activeClient}|topics`;
   const show = (list) => {
     box.hidden = false;
     box.innerHTML = `
@@ -4752,19 +4865,23 @@ function bindTopicEditor(el, topics, reload) {
       ${topics.length ? '<p class="ins-report-meta">Messages under a topic you take off move to Other.</p>' : '<p class="ins-report-meta">When you save, the messages you already have are sorted into these topics.</p>'}`;
     box.querySelector('[data-topics-save]').addEventListener('click', async () => {
       const list2 = box.querySelector('.ins-topics-text').value.split('\n').map((t) => t.trim()).filter(Boolean);
-      try { await putDashboard('/dash/topics', { clientName: state.activeClient, topics: list2 }); showToast('Topics saved.', 'success'); reload(); } catch (err) { showToast(err.message, 'error'); }
+      try { await putDashboard('/dash/topics', { clientName: state.activeClient, topics: list2 }); RUNS.clear(topicsKey); showToast('Topics saved.', 'success'); reload(); } catch (err) { showToast(err.message, 'error'); }
     });
   };
   if (topics.length) { show(topics); return; }
   const draft = el.querySelector('[data-topics-draft]');
   const own = el.querySelector('[data-topics-own]');
-  own.addEventListener('click', () => show([]));
-  draft.addEventListener('click', async () => {
-    draft.disabled = true;
-    draft.textContent = 'Suggesting…';
-    try { const out = await postDashboard('/dash/topics/draft', { clientName: state.activeClient }); show(out.topics); } catch (err) { showToast(err.message, 'error'); }
-    draft.disabled = false;
-    draft.textContent = 'Suggest topics';
+  own.addEventListener('click', () => { if (!RUNS.running(topicsKey)) RUNS.clear(topicsKey); show([]); });
+  const client = state.activeClient;
+  draft.addEventListener('click', () => RUNS.start({
+    key: topicsKey, label: 'Suggesting topics', href: '#/insights?tab=customers', client, keep: true,
+    url: '/dash/topics/draft', body: { clientName: client },
+  }));
+  RUNS.bind(topicsKey, draft, {
+    busy: () => { draft.disabled = true; draft.textContent = 'Suggesting…'; },
+    idle: () => { draft.disabled = false; draft.textContent = 'Suggest topics'; },
+    done: (out) => show(out.topics),
+    fail: (err) => showToast(err.message, 'error'),
   });
 }
 
@@ -5216,7 +5333,8 @@ async function openMakePhoto(card, filename, { onlyIfMade = false } = {}) {
   }
   if (panelDraft.filename !== filename || !document.body.contains(box)) return;
   const madeFor = (list) => list.filter((i) => i.kind === 'photo' && i.source === 'gemini' && i.fromDraft === filename).sort((a, b) => a.createdAt - b.createdAt);
-  if (onlyIfMade && !madeFor(items).length) return;
+  const photoKey = `${state.activeClient}|draft-photos|${filename}`;
+  if (onlyIfMade && !madeFor(items).length && !RUNS.get(photoKey)) return;
 
   if (!state.makePhoto || state.makePhoto.filename !== filename) {
     state.makePhoto = { filename, sourceId: '', imported: {}, preset: card.preset, scene: card.scene || '', aspect: card.aspect, count: card.count || 1 };
@@ -5224,7 +5342,7 @@ async function openMakePhoto(card, filename, { onlyIfMade = false } = {}) {
   const mp = state.makePhoto;
   const realPhotos = () => items.filter((i) => i.kind === 'photo' && i.source === 'upload' && i.file);
   if (!mp.sourceId && realPhotos().length === 1) mp.sourceId = realPhotos()[0].id;
-  let busy = false;
+  let busy = Boolean(RUNS.running(photoKey));
 
   const reload = async () => {
     try { ({ items } = await fetchJson(`/media?${mediaQ()}`)); } catch (err) { /* keep what is shown */ }
@@ -5314,22 +5432,17 @@ async function openMakePhoto(card, filename, { onlyIfMade = false } = {}) {
     box.querySelector('#mp-aspect').addEventListener('change', (e) => { mp.aspect = e.target.value; });
     box.querySelector('#mp-count').addEventListener('change', (e) => { mp.count = Number(e.target.value); render(); });
     box.querySelector('#mp-scene').addEventListener('input', (e) => { mp.scene = e.target.value; });
-    box.querySelector('#mp-make').addEventListener('click', async () => {
+    box.querySelector('#mp-make').addEventListener('click', () => {
       if (!mp.sourceId) { showToast('Pick your real product photo first (step 1).', 'error'); return; }
       if ((st.presets[mp.preset] || {}).needsScene && !mp.scene.trim()) { showToast('Describe the setting for this kind of photo.', 'error'); return; }
-      busy = true;
-      render();
-      try {
-        const out = await postDashboard('/media/images', {
+      RUNS.start({
+        key: photoKey, label: 'Making your photos', href: '#/studio', client: state.activeClient, dropOnOpen: true,
+        url: '/media/images',
+        body: {
           clientName: state.activeClient, sourceId: mp.sourceId, preset: mp.preset, scene: mp.scene, aspect: mp.aspect, count: mp.count,
           draft: filename, postId: panelTaskId(),
-        });
-        if (out.items.length) showToast(`${out.items.length} new photo${out.items.length === 1 ? '' : 's'} below. Compare and check before using.`, 'success');
-        if (out.errors && out.errors.length) showToast(out.errors.join(' '), 'error');
-        st = await fetchJson(`/media/status?${mediaQ()}`).catch(() => st);
-      } catch (err) { showToast(err.message, 'error'); }
-      busy = false;
-      await reload();
+        },
+      });
     });
     box.querySelectorAll('[data-check]').forEach((b) => b.addEventListener('click', () => {
       const item = items.find((i) => i.id === b.dataset.check);
@@ -5352,6 +5465,17 @@ async function openMakePhoto(card, filename, { onlyIfMade = false } = {}) {
   }
 
   render();
+  RUNS.bind(photoKey, () => panelIsOpen() && panelDraft.filename === filename, {
+    busy: () => { busy = true; render(); },
+    done: async (out) => {
+      if (out.items.length) showToast(`${out.items.length} new photo${out.items.length === 1 ? '' : 's'} below. Compare and check before using.`, 'success');
+      if (out.errors && out.errors.length) showToast(out.errors.join(' '), 'error');
+      busy = false;
+      st = await fetchJson(`/media/status?${mediaQ()}`).catch(() => st);
+      await reload();
+    },
+    fail: (err) => { busy = false; showToast(err.message, 'error'); render(); },
+  });
   if (!onlyIfMade) box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 
@@ -5459,7 +5583,8 @@ const postBtn = (act, label, primary) => `<button type="button" class="${primary
 // saves the owner's edits (they shape later drafts) and opens the next step.
 function postWordsStep(t) {
   const w = t.post.words;
-  const writing = (state.postWriting || {})[t.id];
+  const job = RUNS.running(wordsKey(state.activeClient, t.id));
+  const writing = job && job.startedAt;
   if (!w.needed) return postStepHtml('Words', 'off', '<p>This post is a picture. Its plan is under Picture.</p>');
   if (writing) {
     return postStepHtml('Words', 'now', `<p class="pw-loading" aria-live="polite">Writing it in your voice<span class="dots"><span>.</span><span>.</span><span>.</span></span> <span class="pw-time" data-started="${writing}"></span></p><p class="post-hint">Up to two minutes. You can leave this page; it is saved to this post.</p>`);
@@ -5708,41 +5833,40 @@ function postGroupsHtml(plan, sched) {
 /* ---------- Words step on the card ---------- */
 
 // Writes a post's words with its tool, from the brief the owner gave on Home
-// (or the plan's line). Runs in the background: the card shows it is
-// writing, and the draft is linked to the post by the server either way.
-async function writePostWords(t, client, rerender, files = []) {
-  state.postWriting = state.postWriting || {};
-  if (state.postWriting[t.id]) return;
-  state.postWriting[t.id] = Date.now();
+// (or the plan's line). Runs in the background (runs.js): the card shows it
+// is writing, and the draft is linked to the post by the server either way.
+const wordsKey = (client, taskId) => `${client}|words|${taskId}`;
+function writePostWords(t, client, rerender, files = []) {
+  const key = wordsKey(client, t.id);
+  if (RUNS.running(key)) return;
   if (state.postEditing) delete state.postEditing[t.id];
   // Writing again replaces the words, so edits to the old ones are dropped.
   dropUnsavedWords(client, t.id);
+  RUNS.start({
+    key, label: 'Writing a post', detail: t.topic, href: '#/posts', client, dropOnOpen: true, meta: { postId: t.id },
+    url: '/run-skill',
+    body: {
+      skillName: t.skill, clientName: client, taskId: t.id, referenceFile: '', files,
+      brief: t.brief || (t.platform ? `${t.platform} — ${t.topic}` : t.topic),
+    },
+  });
   rerender();
-  tickPostWriting();
-  try {
-    const res = await fetch('/run-skill', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        skillName: t.skill, clientName: client, taskId: t.id, referenceFile: '', files,
-        brief: t.brief || (t.platform ? `${t.platform} — ${t.topic}` : t.topic),
-      }),
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || 'The words could not be written. Try again.');
-    state.history = null;
-    if (state.activeClient === client) showToast('Written. Read it, change anything, then click Use this.', 'success');
-  } catch (err) {
-    showToast(err.message || 'Something went wrong.', 'error');
-  } finally {
-    delete state.postWriting[t.id];
-    // The Posts page may have been opened again meanwhile: redraw the one on screen.
-    const live = document.getElementById('posts-week');
-    if (state.activeClient === client && currentRoute() === '/posts' && live) {
+}
+// Posts being written on this list: redraw each card when its words arrive.
+function bindPostWords(el, plan, client, rerender) {
+  plan.tasks.forEach((t) => RUNS.bind(wordsKey(client, t.id), () => el.isConnected && el.dataset.client === client && state.activeClient === client, {
+    busy: tickPostWriting,
+    done: (data, { late }) => {
+      if (late) return; // the list was just drawn with the words in it
+      showToast('Written. Read it, change anything, then click Use this.', 'success');
       state.focusPostId = t.id;
-      renderHomeWeek(live);
-    }
-  }
+      rerender();
+    },
+    fail: (err, { late }) => {
+      showToast(err.message || 'The words could not be written. Try again.', 'error');
+      if (!late) rerender();
+    },
+  }));
 }
 
 // The seconds counter on cards that are writing.
@@ -5750,7 +5874,7 @@ function tickPostWriting() {
   clearInterval(state.postWritingTimer);
   state.postWritingTimer = setInterval(() => {
     const els = document.querySelectorAll('.pw-time[data-started]');
-    if (!els.length && !Object.keys(state.postWriting || {}).length) { clearInterval(state.postWritingTimer); return; }
+    if (!els.length) { clearInterval(state.postWritingTimer); return; }
     els.forEach((el) => { el.textContent = `${Math.round((Date.now() - Number(el.dataset.started)) / 1000)} s`; });
   }, 1000);
 }
@@ -5766,7 +5890,7 @@ function keepUnsavedWords(root) {
     const key = unsavedKey(root.dataset.client, card.dataset.task);
     state.unsavedWords = state.unsavedWords || {};
     // Being written again: the old words and their edits are replaced.
-    if ((state.postWriting || {})[card.dataset.task]) delete state.unsavedWords[key];
+    if (RUNS.running(wordsKey(root.dataset.client, card.dataset.task))) delete state.unsavedWords[key];
     else if (ed.value !== card.pwOriginal) state.unsavedWords[key] = ed.value;
     else delete state.unsavedWords[key];
   });
@@ -5800,6 +5924,7 @@ async function loadPostWords(card) {
   notesEl.innerHTML = notes.map((n) => `<dt>${escapeHtml(n.label)}</dt><dd>${escapeHtml(n.value)}</dd>`).join('');
   notesEl.hidden = !notes.length;
   renderPostNeeds(card);
+  bindCardRewrite(card);
 }
 
 // The whole draft as edited on the card (post text put back into its format).
@@ -5848,36 +5973,53 @@ function renderPostNeeds(card) {
   }));
 }
 
-async function revisePostWords(card) {
+const cardRewriteKey = (card) => `${state.activeClient}|card-rewrite|${card.querySelector('.pw-editor').dataset.file}`;
+function revisePostWords(card) {
   const input = card.querySelector('.pw-revise-notes');
   const editor = card.querySelector('.pw-editor');
   const notes = input.value.trim();
   if (!notes) { fieldError(input, 'Say what you want changed first.'); return; }
+  RUNS.start({
+    key: cardRewriteKey(card), label: 'Rewriting a post', detail: notes.slice(0, 60), href: '#/posts', client: state.activeClient,
+    url: `/history/${encodeURIComponent(editor.dataset.file)}/revise`, body: { notes, currentText: postWordsFull(card) },
+    meta: { notes, postId: card.dataset.task },
+  });
+}
+// A rewrite of this card's words: still going, or done while away.
+function bindCardRewrite(card) {
+  const input = card.querySelector('.pw-revise-notes');
+  const editor = card.querySelector('.pw-editor');
   const btn = card.querySelector('[data-act="rewrite"]');
-  btn.disabled = true;
-  btn.textContent = 'Rewriting…';
-  editor.readOnly = true;
-  try {
-    const res = await fetch(`/history/${encodeURIComponent(editor.dataset.file)}/revise`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ notes, currentText: postWordsFull(card) }),
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || 'Could not rewrite it.');
-    const revised = String(data.revised || '').trim();
-    card.pwSplit = splitPostText(revised);
-    editor.value = card.pwSplit ? card.pwSplit.post : revised;
-    (card.pwNotes = card.pwNotes || []).push(notes);
-    input.value = '';
-    card.querySelector('.pw-revise').hidden = true;
-    renderPostNeeds(card);
-    showToast('Rewritten. Check it, then click Use this.', 'success');
-  } finally {
-    btn.disabled = false;
-    btn.textContent = 'Rewrite';
-    editor.readOnly = false;
-  }
+  if (!input || !btn) return;
+  RUNS.bind(cardRewriteKey(card), card, {
+    busy: (run) => {
+      card.querySelector('.pw-revise').hidden = false;
+      input.value = run.meta.notes;
+      btn.disabled = true;
+      btn.textContent = 'Rewriting…';
+      editor.readOnly = true;
+    },
+    idle: () => {
+      btn.disabled = false;
+      btn.textContent = 'Rewrite';
+      editor.readOnly = false;
+    },
+    done: (data, { run }) => {
+      const revised = String(data.revised || '').trim();
+      card.pwSplit = splitPostText(revised);
+      editor.value = card.pwSplit ? card.pwSplit.post : revised;
+      (card.pwNotes = card.pwNotes || []).push(run.meta.notes);
+      input.value = '';
+      card.querySelector('.pw-revise').hidden = true;
+      renderPostNeeds(card);
+      showToast('Rewritten. Check it, then click Use this.', 'success');
+    },
+    fail: (err, { run }) => {
+      card.querySelector('.pw-revise').hidden = false;
+      input.value = run.meta.notes;
+      showToast(err.message || 'Could not rewrite it.', 'error');
+    },
+  });
 }
 
 // Use this: the words as they stand become the post's words. Edits are
@@ -6147,7 +6289,7 @@ async function renderHomeWeek(el) {
       </div>
       ${again ? '<p class="week-note">Planning again adds new posts. Posts you already started or ticked as posted are kept.</p>' : ''}
       <button type="button" class="run-btn" id="week-plan-btn">${again ? 'Plan again' : 'Plan my week'}</button>
-      <p class="week-note">Uses what your last 4 weeks show, your note and the festive and sales dates ahead. Takes up to two minutes.</p>
+      <p class="week-note">Uses what your last 4 weeks show, your note and the festive and sales dates ahead. Takes up to two minutes; you can open other pages meanwhile.</p>
       <div class="loading-state" id="week-loading" hidden>Planning your week<span class="dots"><span>.</span><span>.</span><span>.</span></span></div>
     </div>`;
 
@@ -6206,17 +6348,29 @@ async function renderHomeWeek(el) {
   const rerender = () => renderHomeWeek(el);
 
   const planBtn = el.querySelector('#week-plan-btn');
-  planBtn.addEventListener('click', async () => {
+  const planKey = `${client}|plan`;
+  planBtn.addEventListener('click', () => {
     const posts = Number(el.querySelector('#week-hours').value);
     const notes = el.querySelector('#week-notes').value.trim();
-    const loading = el.querySelector('#week-loading');
-    planBtn.disabled = true;
-    planBtn.classList.add('pulsing');
-    loading.hidden = false;
-    try {
-      const out = await planFetch('/plan', 'POST', { clientName: client, posts, notes });
-      state.history = null;
-      if (client !== state.activeClient) return;
+    RUNS.start({
+      key: planKey, label: 'Planning your week', detail: notes.slice(0, 60), href: '#/posts', client,
+      url: '/plan', body: { clientName: client, posts, notes }, meta: { posts, notes },
+    });
+  });
+  const planBusy = (on) => {
+    planBtn.disabled = on;
+    planBtn.classList.toggle('pulsing', on);
+    el.querySelector('#week-loading').hidden = !on;
+  };
+  RUNS.bind(planKey, planBtn, {
+    busy: (run) => {
+      el.querySelector('#week-form').hidden = false;
+      el.querySelector('#week-hours').value = run.meta.posts;
+      el.querySelector('#week-notes').value = run.meta.notes;
+      planBusy(true);
+    },
+    idle: () => planBusy(false),
+    done: (out, { late }) => {
       if (!out.found) {
         el.querySelector('#week-result').innerHTML = `
           <div class="week-empty">
@@ -6226,14 +6380,9 @@ async function renderHomeWeek(el) {
         return;
       }
       showToast(`Planned ${out.found} post${out.found === 1 ? '' : 's'} for this week.`, 'success');
-      rerender();
-    } catch (err) {
-      showToast(err.message, 'error');
-    } finally {
-      planBtn.disabled = false;
-      planBtn.classList.remove('pulsing');
-      loading.hidden = true;
-    }
+      if (!late) rerender();
+    },
+    fail: (err) => showToast(err.message, 'error'),
   });
 
   if (!plan || !plan.tasks.length) return;
@@ -6260,6 +6409,7 @@ async function renderHomeWeek(el) {
   });
 
   wirePostCards(el, plan, client, rerender, sched);
+  bindPostWords(el, plan, client, rerender);
   // While Canva makes a poster for a post, look again every 10 seconds.
   clearTimeout(state.postsTimer);
   if (plan.tasks.some((t) => t.post && t.post.picture.poster && t.post.picture.poster.state === 'making')) {
@@ -6285,6 +6435,15 @@ async function renderHomeWeek(el) {
   }
 }
 // Refresh whatever page is behind the panel that shows drafts.
+// A rewrite asked for in the panel or in All drafts. It is not saved until
+// the owner clicks Use this, so it is held (keep) until then.
+const rewriteKey = (file) => `${state.activeClient}|rewrite|${file}`;
+function startRewrite(key, file, body) {
+  RUNS.start({
+    key, label: 'Rewriting a draft', detail: String(body.notes).slice(0, 60), href: `#/history?open=${encodeURIComponent(file)}`,
+    client: state.activeClient, url: `/history/${encodeURIComponent(file)}/revise`, body, keep: true, meta: { notes: body.notes },
+  });
+}
 function onDraftWritten() {
   if (['/', '/posts', '/history'].includes(currentRoute())) router();
 }
@@ -7247,7 +7406,7 @@ async function renderStudio(view, opts = {}) {
           <button type="button" class="run-btn studio-canva-btn" id="st-canva"${st.canva && st.canva.ready ? '' : ' disabled'}>Make in Canva</button>
         </div>
         ${st.canva && st.canva.ready ? '' : `<p class="studio-hint">Canva is ${st.canva && st.canva.setUp ? 'not switched on for this business' : 'not set up'}: switch it on in <a href="#/apps">Connected apps</a> to make Canva designs here.</p>`}
-        <div class="loading-state" id="st-make-loading" hidden>Gemini is making your photos (about 10–30 seconds)${DOTS}</div>
+        <div class="loading-state" id="st-make-loading" hidden>Gemini is making your photos (about 10–30 seconds; you can leave this page)${DOTS}</div>
         <div class="loading-state" id="st-canva-loading" hidden>Canva is making it and bringing it back here (usually 1–3 minutes; you can leave this page)${DOTS}</div>
         <p class="studio-note">Gemini redraws the whole picture, so a label, logo or text can come out slightly wrong, and it adds no words. Canva designs keep your photo as it is and are made in your own Canva account: click <b>Edit in Canva</b> on one below to change anything. Everything made here needs your check before it can be posted.</p>
       </section>
@@ -7286,6 +7445,12 @@ async function renderStudio(view, opts = {}) {
     <div class="media-grid" id="st-lib"></div>`;
 
   const libEl = view.querySelector('#st-lib');
+  // What is being made here is for this post or draft (or the page itself).
+  const client = state.activeClient;
+  const forWhat = hand ? hand.taskId || hand.draft || '' : '';
+  const photosKey = `${client}|photos|${forWhat}`;
+  const promptKey = (kind) => `${client}|prompt-${kind}|${forWhat}`;
+  const runFor = { client, href: opts.sheet ? '#/posts' : '#/studio', detail: (hand && hand.postTopic) || '', meta: { postId: (opts.sheet && hand && hand.taskId) || '' } };
   const selEl = view.querySelector('#st-selected');
   const makeBtn = view.querySelector('#st-make');
   const videoBtn = view.querySelector('#st-video');
@@ -7330,7 +7495,7 @@ async function renderStudio(view, opts = {}) {
     view.querySelector('#st-lib-count').textContent = items.length ? `${items.length} item${items.length === 1 ? '' : 's'} · kept on this computer, only for ${business}` : '';
     const changeEl = selEl.querySelector('#st-sel-change');
     if (changeEl) changeEl.addEventListener('change', () => { state.studioSel[state.activeClient] = changeEl.value; resetVideo(); paint(); });
-    makeBtn.disabled = !sel || !st.gemini.ready;
+    makeBtn.disabled = !sel || !st.gemini.ready || Boolean(RUNS.running(photosKey));
     videoBtn.disabled = !sel || !st.higgsfield.ready;
   }
   function paintPreset() {
@@ -7352,7 +7517,7 @@ async function renderStudio(view, opts = {}) {
     if (!items.some(mediaMaking)) return;
     const client = state.activeClient;
     state.studioTimer = setTimeout(() => {
-      if (currentRoute() === '/studio' && state.activeClient === client && document.body.contains(libEl)) reload().catch(() => watch());
+      if (state.activeClient === client && document.body.contains(libEl)) reload().catch(() => watch());
     }, 8000);
   }
   const resetVideo = () => { confirmEl.hidden = true; videoBtn.hidden = false; };
@@ -7365,24 +7530,30 @@ async function renderStudio(view, opts = {}) {
   // movement (video) into the Prompt box, which the owner can still edit.
   const wirePromptWriter = (kind, ideaSel, goSel, loadingSel, targetEl) => {
     const go = view.querySelector(goSel);
-    go.addEventListener('click', async () => {
+    go.addEventListener('click', () => {
       const idea = view.querySelector(ideaSel).value.trim();
       if (!idea) { showToast('Describe your idea first, in a few words.', 'error'); view.querySelector(ideaSel).focus(); return; }
-      const loading = view.querySelector(loadingSel);
-      go.disabled = true;
-      loading.hidden = false;
-      try {
-        const out = await postDashboard('/media/prompt', { clientName: state.activeClient, kind, idea, preset: preset(), motion: motion(), sourceId: (pick() || {}).id });
+      RUNS.start({
+        ...runFor, key: promptKey(kind), label: kind === 'photo' ? 'Writing a picture prompt' : 'Writing a video prompt', keep: true,
+        url: '/media/prompt', body: { clientName: client, kind, idea, preset: preset(), motion: motion(), sourceId: (pick() || {}).id },
+        meta: { ...runFor.meta, idea },
+      });
+    });
+    RUNS.bind(promptKey(kind), go, {
+      busy: (run) => { view.querySelector(ideaSel).value = run.meta.idea; go.disabled = true; view.querySelector(loadingSel).hidden = false; },
+      idle: () => { go.disabled = false; view.querySelector(loadingSel).hidden = true; },
+      done: (out, { late, run }) => {
         targetEl.value = out.prompt;
         if (kind === 'photo') {
           if (out.headline !== undefined) view.querySelector('#st-headline').value = out.headline;
           if (out.line !== undefined) view.querySelector('#st-line').value = out.line;
         }
+        if (late) { view.querySelector(ideaSel).value = run.meta.idea; return; }
         targetEl.dispatchEvent(new Event('change'));
         targetEl.focus();
         showToast('Prompt written. Check it, change anything you like, then make it.', 'success');
-      } catch (err) { showToast(err.message, 'error'); }
-      finally { go.disabled = false; loading.hidden = true; }
+      },
+      fail: (err) => showToast(err.message, 'error'),
     });
   };
   wirePromptWriter('photo', '#st-idea', '#st-idea-go', '#st-idea-loading', sceneEl);
@@ -7397,7 +7568,7 @@ async function renderStudio(view, opts = {}) {
     clearTimeout(state.studioCanvaTimer);
     const client = state.activeClient;
     state.studioCanvaTimer = setTimeout(async () => {
-      if (currentRoute() !== '/studio' || state.activeClient !== client || !document.body.contains(canvaBtn)) return;
+      if (state.activeClient !== client || !document.body.contains(canvaBtn)) return;
       try {
         const { jobs } = await fetchJson(canvaJobsUrl());
         const job = jobs[0];
@@ -7444,23 +7615,28 @@ async function renderStudio(view, opts = {}) {
     } catch (err) { showToast(err.message, 'error'); }
   });
 
-  makeBtn.addEventListener('click', async () => {
+  makeBtn.addEventListener('click', () => {
     const sel = pick();
     if (!sel) return;
-    const loading = view.querySelector('#st-make-loading');
-    makeBtn.disabled = true;
-    loading.hidden = false;
-    try {
-      const out = await postDashboard('/media/images', {
-        clientName: state.activeClient, sourceId: sel.id, preset: preset(), scene: sceneEl.value,
+    RUNS.start({
+      ...runFor, key: photosKey, label: 'Making your photos', url: '/media/images',
+      body: {
+        clientName: client, sourceId: sel.id, preset: preset(), scene: sceneEl.value,
         aspect: view.querySelector('#st-aspect').value, count: Number(view.querySelector('#st-count').value),
         ...madeFor(),
-      });
-      await reload();
+      },
+      dropOnOpen: Boolean(opts.sheet),
+    });
+  });
+  RUNS.bind(photosKey, makeBtn, {
+    busy: () => { makeBtn.disabled = true; view.querySelector('#st-make-loading').hidden = false; },
+    idle: () => { view.querySelector('#st-make-loading').hidden = true; paint(); },
+    done: async (out) => {
+      await reload().catch(() => {});
       if (out.items.length) showToast(`${out.items.length} new photo${out.items.length === 1 ? '' : 's'} below. Compare and check each one before using it.`, 'success');
       if (out.errors && out.errors.length) showToast(out.errors[0], 'error');
-    } catch (err) { showToast(err.message, 'error'); }
-    finally { loading.hidden = true; paint(); }
+    },
+    fail: (err) => showToast(err.message, 'error'),
   });
 
   const videoBody = () => ({ clientName: state.activeClient, sourceId: (pick() || {}).id, motion: motion(), duration: Number(view.querySelector('#st-dur').value), model: vModel.id, aspect: (view.querySelector('#st-vshape') || {}).value, sound: Boolean((view.querySelector('#st-vsound') || {}).checked), note: view.querySelector('#st-vnote').value, ...madeFor() });

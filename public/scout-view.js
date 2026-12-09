@@ -217,6 +217,9 @@ async function renderInsCompetitors(el) {
   }));
   bindInsNext(el);
   bindInsNote(el, 'competitors');
+  // A search for competitors that finished while the owner was elsewhere.
+  const rivals = RUNS.get(rivalsKey(state.activeClient));
+  if (rivals && rivals.state !== 'running' && !rivals.seen) scSuggestDialog({ onDone: reload });
   // While a check runs, ask how it is going every 3 seconds.
   if (Object.values(s.jobs).some((j) => j.running)) scPoll(el, s, reload);
 }
@@ -296,13 +299,20 @@ function scAddDialog({ onDone, preset = {} }) {
   setTimeout(() => m.body.querySelector('.scf-name').focus(), 80);
 }
 
+// The search goes on if the owner closes this; its result waits (RUNS keep)
+// until they have seen it and closed it.
+const rivalsKey = (client) => `${client}|rivals`;
 function scSuggestDialog({ onDone }) {
+  const client = state.activeClient;
+  const key = rivalsKey(client);
+  let closed = false;
+  const startNew = !RUNS.get(key);
   const m = openModal({
+    onClose: () => { closed = true; if (!RUNS.running(key)) RUNS.clear(key); },
     title: 'Who are my competitors?', size: 'md',
-    html: `<div class="sc-searching">${scLoader(64)}<b>Searching for businesses like yours…</b><small>From your brand profile. Usually under a minute.</small></div>`,
+    html: `<div class="sc-searching">${scLoader(64)}<b>Searching for businesses like yours…</b><small>From your brand profile. Usually under a minute. You can close this; it keeps going.</small></div>`,
   });
-  postDashboard('/scout/competitors/suggest', { clientName: state.activeClient }).then((out) => {
-    if (!document.body.contains(m.body)) return;
+  const draw = (out) => {
     if (!out.suggestions.length) {
       m.body.innerHTML = '<div class="sc-searching"><b>No clear competitors found.</b><small>Add the ones you know by name instead.</small></div>';
       return;
@@ -321,7 +331,16 @@ function scSuggestDialog({ onDone }) {
       if (added) showToast(`Added ${added}. Click Check now on each to see what they are doing.`, 'success');
       onDone();
     });
-  }).catch((err) => { if (document.body.contains(m.body)) m.body.innerHTML = `<p class="ic-error">${escapeHtml(err.message)}</p>`; });
+  };
+  RUNS.bind(key, () => !closed && m.body.isConnected, {
+    done: draw,
+    fail: (err) => { m.body.innerHTML = `<p class="ic-error">${escapeHtml(err.message)}</p>`; },
+  });
+  if (!startNew) return;
+  RUNS.start({
+    key, label: 'Looking for competitors', href: '#/insights?tab=competitors', client, keep: true,
+    url: '/scout/competitors/suggest', body: { clientName: client },
+  });
 }
 
 function scDetail(card, c, check, v, { onChange }) {

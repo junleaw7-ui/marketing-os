@@ -26,7 +26,8 @@
   },
   "execution": {
     "timeoutMs": 120000,
-    "connectorTimeoutMs": 180000
+    "connectorTimeoutMs": 180000,
+    "readTimeoutMs": 480000
   },
   "memory": {
     "mode": "retrieval",

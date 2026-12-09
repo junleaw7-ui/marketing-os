@@ -13,6 +13,7 @@
     "test:plans": "node scripts/plans-test.js",
     "test:learn": "node scripts/learn-test.js",
     "test:edits": "node scripts/edits-test.js",
+    "test:runs": "node scripts/runs-test.js",
     "test:library-import": "node scripts/library-import-test.js",
     "test:shop": "node scripts/shop-test.js",
     "test:business-read": "node scripts/business-read-test.js",

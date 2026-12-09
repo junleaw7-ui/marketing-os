@@ -10,6 +10,22 @@
 (function () {
   // [English, Bahasa Melayu, 中文]
   const PHRASES = [
+    // Runs going on in the background
+    ['Working', 'Sedang berjalan', '进行中'],
+    ['Open', 'Buka', '打开'],
+    ['Dismiss', 'Tutup', '关闭'],
+    ['Writing a post', 'Menulis siaran', '正在写帖子'],
+    ['Rewriting a post', 'Menulis semula siaran', '正在改写帖子'],
+    ['Rewriting a draft', 'Menulis semula draf', '正在改写草稿'],
+    ['Planning your week', 'Merancang minggu anda', '正在规划您的一周'],
+    ['Making your photos', 'Membuat foto anda', '正在制作照片'],
+    ['Drafting a reply', 'Menulis draf balasan', '正在起草回复'],
+    ['Reading your website', 'Membaca laman web anda', '正在读取您的网站'],
+    ['Reading your files', 'Membaca fail anda', '正在读取您的文件'],
+    ['Reading the items in your files', 'Membaca item dalam fail anda', '正在读取文件里的商品'],
+    ['Improving your brand profile', 'Menambah baik profil jenama anda', '正在改进您的品牌资料'],
+    ['Looking for competitors', 'Mencari pesaing', '正在寻找竞争对手'],
+    ['This can take a few minutes. You can open other pages; it keeps going.', 'Ini mungkin mengambil beberapa minit. Anda boleh buka halaman lain; ia tetap berjalan.', '可能需要几分钟。您可以打开其他页面，它会继续进行。'],
     // Nav and Welcome
     ['Home', 'Utama', '首页'],
     ['Posts', 'Siaran', '帖子'],

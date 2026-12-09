@@ -28,6 +28,7 @@ const adsFetch = require('./connectors/meta-gateway/ads-fetch');
 const { createTokenExpiry } = require('./token-expiry');
 const { createMedia } = require('./media');
 const MAKECARDS = require('./makecards');
+const { createRuns } = require('./runs');
 const { createFiles } = require('./files');
 const { createInsights } = require('./insights');
 const { createDashboards, NOTE_SKILLS } = require('./dashboards');
@@ -47,6 +48,9 @@ const TIMEOUT_MS = SETTINGS.execution.timeoutMs;
 // Runs that use connected apps start MCP servers and make tool calls, so they
 // get a longer limit.
 const CONNECTOR_TIMEOUT_MS = SETTINGS.execution.connectorTimeoutMs || TIMEOUT_MS;
+// Reading a whole website or several files takes 2 to 4 minutes; the owner
+// can leave the page meanwhile.
+const READ_TIMEOUT_MS = SETTINGS.execution.readTimeoutMs || 480000;
 const HOST = SETTINGS.server.host;
 // PORT in the environment lets a second copy run for testing.
 const PORT = Number(process.env.PORT) || 3000;
@@ -74,6 +78,16 @@ app.use('/shop/sales/sheet', express.json({ limit: '22mb' }));
 app.use('/shop/sales/preview', express.json({ limit: '25mb' }));
 app.use('/shop/sales/import', express.json({ limit: '8mb' }));
 app.use(express.json());
+// Long runs keep their answer for a while, so the owner can open another
+// page or refresh and still get it (runs.js, public/runs.js).
+const RUNS = createRuns();
+app.use(RUNS.middleware);
+app.get('/runs/:id', (req, res) => {
+  if (req.get('x-requested-with') !== 'dashboard') return res.status(403).json({ error: 'Only the dashboard can do this.' });
+  const run = RUNS.get(req.params.id);
+  if (!run) return res.status(404).json({ error: 'That run is not here.' });
+  res.set('Cache-Control', 'no-store').json(run);
+});
 // The browser checks for a newer copy every time (a quick 304 when nothing
 // changed), so a dashboard update shows on the next reload, never a stale page.
 app.use(express.static(path.join(ROOT, 'public'), { setHeaders: (res) => res.set('Cache-Control', 'no-cache') }));
@@ -1641,7 +1655,7 @@ app.post('/library/import/website/read', mediaRoute(async (business, body) => {
     try { pages = await LIBIMPORT.readSite(String(body.url || '')); } catch (err) { return { error: err.message || 'Could not read that website.' }; }
     if (!pages.length) return { error: 'No text found on that page.' };
     const label = (resolveProfilePaths(business) || {}).label;
-    const out = await askClaude(LIBIMPORT.sitePrompt(label, pages), 'library-website', business, { timeoutMs: 240000 });
+    const out = await askClaude(LIBIMPORT.sitePrompt(label, pages), 'library-website', business, { timeoutMs: READ_TIMEOUT_MS });
     const found = LIBIMPORT.parseSuggestions(out, pages);
     logLine('invocations.log', `${new Date().toISOString()} library-website-read ${business || 'root'} pages=${pages.length} facts=${found.facts.length} products=${found.products.length} contacts=${found.contacts.length} dropped=${found.dropped}`);
     return { url: pages[0].url, pages: pages.map((p) => p.url), ...found };
@@ -1717,7 +1731,7 @@ app.post('/shop/read', mediaRoute(async (b, body) => {
   try {
     const label = (resolveProfilePaths(b) || {}).label;
     const cats = [...new Set(LIBRARY.get(b).products.map((p) => p.category).filter(Boolean))];
-    const out = await askClaude(SHOPLIB.itemsPrompt(label, attached.block, cats), 'shop-read', b, { timeoutMs: 240000 });
+    const out = await askClaude(SHOPLIB.itemsPrompt(label, attached.block, cats), 'shop-read', b, { timeoutMs: READ_TIMEOUT_MS });
     const found = SHOPLIB.parseItems(out);
     const have = new Set(LIBRARY.get(b).products.map((p) => p.name.toLowerCase()));
     logLine('invocations.log', `${new Date().toISOString()} shop-read ${b || 'root'} files=${attached.names.length} items=${found.items.length} dropped=${found.dropped}`);
@@ -2888,7 +2902,7 @@ async function readAboutBusiness({ mode, key, label, store, scope, ids, url, cat
     const attached = others.length ? store.forRun(scope, others) : { block: '' };
     let found = { fields: {}, facts: [], items: [], dropped: 0 };
     if (attached.block || pages.length) {
-      const out = await askClaude(BIZREAD.readPrompt({ mode, businessName: label, fileBlock: attached.block, pages, categories }), `about-read-${mode}`, key, { timeoutMs: 240000 });
+      const out = await askClaude(BIZREAD.readPrompt({ mode, businessName: label, fileBlock: attached.block, pages, categories }), `about-read-${mode}`, key, { timeoutMs: READ_TIMEOUT_MS });
       found = BIZREAD.parseRead(out, { pages, picturesToo: Boolean(attached.block), mode });
     }
     if (mode === 'setup' && pages.length && !found.fields.website) found.fields.website = pages[0].url;
@@ -3159,7 +3173,7 @@ app.get('/scout/competitors/:id/history', mediaRoute((b, body, req) => ({ checks
 app.post('/scout/competitors/suggest', mediaRoute(async (b, body) => {
   const name = typeof body.name === 'string' ? body.name.trim().slice(0, 60) : '';
   const label = (resolveProfilePaths(b) || {}).label || 'the business';
-  const out = await askClaudeWeb(SCOUT.suggestPrompt({ business: label, brand: brandOf(b), name, today: todayIso() }), 'competitor-suggest', b, { timeoutMs: 240000 });
+  const out = await askClaudeWeb(SCOUT.suggestPrompt({ business: label, brand: brandOf(b), name, today: todayIso() }), 'competitor-suggest', b, { timeoutMs: READ_TIMEOUT_MS });
   const have = new Set(DASH.competitorsData(b).competitors.map((c) => c.name.toLowerCase()));
   return { suggestions: SCOUT.parseSuggest(out.text, out.links).filter((s) => name || !have.has(s.name.toLowerCase())) };
 }));
