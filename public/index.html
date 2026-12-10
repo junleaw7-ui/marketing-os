@@ -6,7 +6,7 @@
 <title>Marketing OS</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="icon" href="logo.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="ios.css">
@@ -36,6 +36,7 @@
         <div class="side-foot">
           <div class="apps-quick">
             <button type="button" class="side-foot-row" id="apps-btn" aria-haspopup="dialog" aria-expanded="false" aria-controls="apps-menu"><span data-icon="plug" data-size="18"></span><span>Connected apps</span></button>
+            <button type="button" class="theme-btn theme-switch" role="switch" aria-checked="false" aria-label="Dark theme"><span class="ts-bg" data-icon="sun" data-size="13"></span><span class="ts-bg" data-icon="moon" data-size="13"></span><span class="ts-knob theme-ico"></span></button>
             <div class="profile-menu apps-menu" id="apps-menu" role="dialog" aria-label="Connected apps" hidden></div>
           </div>
           <div class="profile">
@@ -43,7 +44,6 @@
               <span class="avatar" id="profile-avatar"><span data-icon="circle-user-round"></span></span>
               <span class="side-biz-name" id="profile-name" data-no-i18n></span>
             </button>
-            <button type="button" class="icon-btn theme-btn" aria-label="Dark theme"><span class="theme-ico" data-icon="moon"></span></button>
             <div class="profile-menu" id="profile-menu" role="menu" hidden></div>
           </div>
         </div>
@@ -55,7 +55,7 @@
         <button type="button" class="icon-btn pagebar-toggle" data-toggle-menu aria-label="Show menu" aria-controls="sidebar"><span data-icon="panel-left" data-size="20"></span><span class="pagebar-dot" id="pagebar-dot" hidden></span></button>
         <img src="logo.svg" alt="" width="26" height="26" class="brand-mark">
         <span class="pagebar-title" id="pagebar-title">Marketing OS</span>
-        <button type="button" class="icon-btn theme-btn" aria-label="Dark theme"><span class="theme-ico" data-icon="moon"></span></button>
+        <button type="button" class="theme-btn theme-switch" role="switch" aria-checked="false" aria-label="Dark theme"><span class="ts-bg" data-icon="sun" data-size="13"></span><span class="ts-bg" data-icon="moon" data-size="13"></span><span class="ts-knob theme-ico"></span></button>
       </header>
       <main id="view"></main>
     </div>

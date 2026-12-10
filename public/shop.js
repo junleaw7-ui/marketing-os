@@ -53,8 +53,7 @@ async function renderShop(view) {
   view.innerHTML = `
     <div class="page-head">
       <div>
-        <div class="ds-eyebrow">Shop</div>
-        <h1 class="page-title">${escapeHtml(clientLabel(client))} shop</h1>
+        <h1 class="page-title">Shop</h1>
       </div>
       <button type="button" class="run-btn" id="shop-new">${licon('plus', 18)}<span>Add item</span></button>
     </div>
@@ -67,7 +66,7 @@ async function renderShop(view) {
     <label class="drop-zone" id="shop-drop">
       <input type="file" id="shop-files" multiple hidden accept=".jpg,.jpeg,.png,.webp,.pdf,.docx,.xlsx,.csv">
       <span class="dz-icons">${licon('camera', 22)}${licon('scan-line', 22)}${licon('file-spreadsheet', 22)}</span>
-      <span class="dz-main"><b>Drop photos, screenshots, a PDF or a price list</b><small>Menu boards, Shopee or Lazada listings, price sheets. You tick what to keep.</small></span>
+      <span class="dz-main"><b>Drop photos, screenshots, a PDF or a price list</b></span>
       <span class="secondary-btn">${licon('upload', 16)} Choose files</span>
     </label>
     <div id="shop-read"></div>
@@ -236,7 +235,6 @@ function openShopItem(item, categories, onSaved) {
   const it = item || { name: '', price: '', category: '', for: '', link: '', image: '' };
   let image = it.image || '';
   const m = openModal({
-    eyebrow: item ? 'Shop item' : 'New item',
     title: item ? item.name : 'Add an item',
     size: 'lg',
     html: `
@@ -293,8 +291,7 @@ function openShopItem(item, categories, onSaved) {
   const del = $('#ie-del');
   if (del) del.addEventListener('click', async () => {
     const ok = await confirmDelete({
-      title: 'Remove from your shop', confirmLabel: 'Remove item', fields: [{ expect: confirmWord(item.name) }],
-      description: `${item.name} is removed from your shop, so new drafts no longer use its name and price.`,
+      title: 'Remove from your shop?', confirmLabel: 'Remove', fields: [{ expect: confirmWord(item.name) }],
       warnings: ['Sales already counted for it stay in Shop sales, under its name.'],
     });
     if (!ok) return;
@@ -344,8 +341,7 @@ async function renderShopSales(view) {
   view.innerHTML = `
     <div class="page-head">
       <div>
-        <div class="ds-eyebrow">Shop sales</div>
-        <h1 class="page-title">What sold</h1>
+        <h1 class="page-title">Shop sales</h1>
       </div>
       <button type="button" class="run-btn" id="sales-add">${licon('upload', 18)}<span>Add a sales report</span></button>
     </div>

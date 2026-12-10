@@ -112,7 +112,7 @@
         ${st.key === 'done' || st.key === 'sent' ? `<button type="button" class="chip-btn inbox-reopen">${licon('undo-2', 14)} Open again</button>` : `<button type="button" class="chip-btn inbox-done">${licon('check', 14)} ${canSend(m) ? 'Done' : 'Mark sent'}</button>`}
         <button type="button" class="chip-btn ib-del inbox-delete">${licon('trash-2', 14)} Delete</button>
       </div>
-      <div class="loading-state inbox-loading" hidden>Reading the message and drafting a reply${DOTS}</div>
+      <div class="ib-tags" hidden></div>
       <p class="inbox-note" hidden></p>
       <div class="inbox-learn" hidden>
         <p class="inbox-learn-q"></p>
@@ -120,8 +120,7 @@
           <input type="text" class="brief-input inbox-learn-a" maxlength="600" placeholder="Type the answer once. Future replies will use it.">
           <button type="button" class="secondary-btn inbox-learn-save">Save</button>
         </div>
-      </div>
-      ${canSend(m) ? '' : `<p class="ib-how">${licon('info', 13)} Pasted in: copy the reply, send it in ${esc(APPS[app].name === 'Other messages' ? 'the app it came from' : APPS[app].name)}, then Mark sent.</p>`}`;
+      </div>`;
 
     if (app === 'gmail') {
       return `
@@ -161,8 +160,7 @@
       ${messageTabs('/inbox')}
       <div class="page-head">
         <div>
-          <div class="ds-eyebrow">${only ? esc(APPS[only] ? APPS[only].name : only) : 'Messages'}</div>
-          <h1 class="page-title">Inbox</h1>
+          <h1 class="page-title">${only ? esc(APPS[only] ? APPS[only].name : only) : 'Messages'}</h1>
         </div>
         <div class="ib-head-tools">
           ${gmail ? `<button type="button" class="secondary-btn" id="ib-gmail">${licon('refresh-cw', 16)} Check Gmail</button><span class="inbox-meta" id="ib-gmail-note"></span>` : ''}
@@ -192,23 +190,67 @@
 
   function wire(view, client, messages, opts) {
     const rerender = (o) => renderInbox(view, o);
+    // While a reply is being written the box itself says so. What was in it
+    // comes back if the draft fails.
+    const drafting = (el, on) => {
+      const ta = el.querySelector('.ib-reply');
+      if (on === ta.classList.contains('is-drafting')) return;
+      ta.classList.toggle('is-drafting', on);
+      ta.readOnly = on;
+      ta.setAttribute('aria-busy', String(on));
+      if (on) {
+        ta.dataset.kept = ta.value;
+        ta.dataset.hint = ta.placeholder;
+        ta.value = '';
+        ta.placeholder = 'Drafting…';
+        el.querySelector('.ib-tags').hidden = true;
+        el.querySelector('.inbox-note').hidden = true;
+      } else {
+        ta.value = ta.dataset.kept || '';
+        ta.placeholder = ta.dataset.hint || '';
+      }
+      paintOut(el);
+    };
     const show = (el, draftBody, replyText) => {
       const reply = replyText || replyFromDraft(draftBody);
       const ta = el.querySelector('.ib-reply');
+      if (ta.classList.contains('is-drafting')) { ta.dataset.kept = reply || ''; return; }
       if (!reply) { ta.placeholder = 'Write a reply, or click Draft again'; return; }
       ta.value = reply;
       paintOut(el);
       const watch = noteFromDraft(draftBody, 'Watch out');
       const missing = noteFromDraft(draftBody, 'Save to library');
-      const gaps = needsInText(reply).length;
-      const note = el.querySelector('.inbox-note');
-      note.textContent = [gaps ? `Fill in the ${gaps === 1 ? 'gap' : `${gaps} gaps`} in [brackets] before sending.` : '', watch ? `Watch out: ${watch}` : ''].filter(Boolean).join(' ');
-      note.hidden = !note.textContent;
+      paintTags(el, watch && !/^none/i.test(watch) ? watch : '');
       const learn = el.querySelector('.inbox-learn');
       if (missing && !/^none/i.test(missing)) {
         learn.hidden = false;
         learn.querySelector('.inbox-learn-q').textContent = `Your brand profile has no answer for: ${missing}`;
         learn.dataset.question = missing;
+      }
+    };
+    // Short tags under the reply: how many gaps are left (click goes to the
+    // next one), and a warning that opens to the full note.
+    const paintTags = (el, watch) => {
+      const tags = el.querySelector('.ib-tags');
+      const note = el.querySelector('.inbox-note');
+      const ta = el.querySelector('.ib-reply');
+      if (watch !== undefined) { note.textContent = watch; note.hidden = true; }
+      const gaps = needsInText(ta.value).length;
+      const open = !note.hidden;
+      tags.innerHTML = `${gaps ? `<button type="button" class="ib-tag" data-gap>${licon('pencil', 13)}<span>${gaps === 1 ? '1 gap to fill' : `${gaps} gaps to fill`}</span></button>` : ''}${note.textContent ? `<button type="button" class="ib-tag is-warn" data-watch aria-expanded="${open}">${licon('circle-alert', 13)}<span>Check before sending</span><span class="ib-tag-chev">${licon('chevron-down', 13)}</span></button>` : ''}`;
+      tags.hidden = !tags.innerHTML;
+    };
+    const tagClick = (el, e) => {
+      const ta = el.querySelector('.ib-reply');
+      if (e.target.closest('[data-gap]')) {
+        const at = ta.value.search(/\[[^\]]+\]/);
+        if (at < 0) return;
+        ta.focus();
+        ta.setSelectionRange(at, ta.value.indexOf(']', at) + 1);
+      } else if (e.target.closest('[data-watch]')) {
+        const note = el.querySelector('.inbox-note');
+        note.hidden = !note.hidden;
+        e.target.closest('[data-watch]').setAttribute('aria-expanded', String(!note.hidden));
       }
     };
     // The reply as an outgoing bubble in chat apps, following the box.
@@ -232,7 +274,8 @@
       const id = row.dataset.id;
       const m = messages.find((x) => x.id === id);
       row.addEventListener('toggle', () => { if (row.open) loadDraft(row); });
-      el.querySelector('.ib-reply').addEventListener('input', () => paintOut(el));
+      el.querySelector('.ib-reply').addEventListener('input', () => { paintOut(el); paintTags(el); });
+      el.querySelector('.ib-tags').addEventListener('click', (e) => tagClick(el, e));
 
       const replyKey = `${client}|reply|${id}`;
       el.querySelector('.inbox-draft').addEventListener('click', () => RUNS.start({
@@ -240,8 +283,8 @@
         url: `/inbox/${encodeURIComponent(id)}/reply`, body: { clientName: client },
       }));
       RUNS.bind(replyKey, el, {
-        busy: () => { row.open = true; el.querySelector('.inbox-draft').disabled = true; el.querySelector('.inbox-loading').hidden = false; },
-        idle: () => { el.querySelector('.inbox-draft').disabled = false; el.querySelector('.inbox-loading').hidden = true; },
+        busy: () => { row.open = true; el.querySelector('.inbox-draft').disabled = true; drafting(el, true); },
+        idle: () => { el.querySelector('.inbox-draft').disabled = false; drafting(el, false); },
         done: async (out, { late }) => {
           if (!late) await rerender({ skipGmail: true, open: id });
           const fresh = view.querySelector(`.ib-row[data-id="${CSS.escape(id)}"]`);
@@ -327,7 +370,7 @@
       const reopen = el.querySelector('.inbox-reopen');
       if (reopen) reopen.addEventListener('click', () => setStatus('new', 'Opened again.'));
       el.querySelector('.inbox-delete').addEventListener('click', async () => {
-        if (!(await confirmDelete({ title: 'Delete this message', confirmLabel: 'Delete message', description: 'The message and the reply drafted for it are deleted from the Inbox for good. Nothing is sent.' }))) return;
+        if (!(await confirmDelete({ title: 'Delete this message?' }))) return;
         try { await postDashboard(`/inbox/${encodeURIComponent(id)}/delete`, { clientName: client }); showToast('Deleted.', 'success'); rerender({ skipGmail: true }); } catch (err) { showToast(err.message, 'error'); }
       });
     });
@@ -357,7 +400,7 @@
     const CH = [['WhatsApp', 'whatsapp'], ['Email', 'gmail'], ['Instagram DM', 'instagram'], ['Facebook Messenger', 'messenger'], ['LinkedIn message', 'linkedin'], ['Phone call', 'pasted'], ['Website form', 'website'], ['Other', 'pasted']];
     let channel = ({ whatsapp: 'WhatsApp', gmail: 'Email', instagram: 'Instagram DM', facebook: 'Facebook Messenger', linkedin: 'LinkedIn message' })[only] || 'WhatsApp';
     const mdl = openModal({
-      eyebrow: 'Inbox', title: 'Add a message', size: 'md',
+      title: 'Add a message', size: 'md',
       html: `
         <div class="app-pick">${CH.map(([c, b]) => `<button type="button" class="app-pick-btn${c === channel ? ' on' : ''}" data-ch="${esc(c)}">${brandIcon(b, 24)}<span>${esc(c)}</span></button>`).join('')}</div>
         <label class="brief-label"><span>From</span><input type="text" id="ib-from" autocomplete="off" placeholder="e.g. Sarah, or Bright Hair Salon"></label>

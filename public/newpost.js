@@ -43,7 +43,7 @@
     const client = state.activeClient;
     const kind = await loadBusinessType(client);
     const starts = postStartsFor(kind.type);
-    const m = openModal({ eyebrow: 'New post', title: 'What do you want to make?', size: 'xl', label: 'New post', html: '' });
+    const m = openModal({ title: 'What do you want to make?', size: 'xl', label: 'New post', html: '' });
     m.box.classList.add('np-modal');
 
     const pick = (id) => starts.find((s) => s.id === id);
@@ -59,7 +59,6 @@
             <button type="button" class="np-tile" data-start="${escapeHtml(s.id)}" style="--tile:${TILE_COLORS[i % TILE_COLORS.length]};--i:${i}">
               <span class="np-tile-pic">${licon(START_ICONS[s.id] || 'sparkles', 34)}</span>
               <b>${escapeHtml(s.title)}</b>
-              <small>${escapeHtml(s.hint)}</small>
               ${s.link ? `<span class="np-tile-go">${licon('arrow-up-right', 16)}</span>` : ''}
             </button>`).join('')}
         </div>`;

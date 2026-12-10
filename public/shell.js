@@ -100,13 +100,25 @@ function setGroup(group, open, keep) {
   if (keep) menuStore.set('menuGroups', JSON.stringify({ ...openGroups(), [group.dataset.group]: open }));
 }
 
+// The slim bar names the page only once its title has scrolled out of sight,
+// so a page never shows its name twice.
+function paintPagebar() {
+  const title = document.getElementById('pagebar-title');
+  const bare = document.body.classList.contains('no-sidebar');
+  const h1 = document.querySelector('#view h1');
+  const name = bare ? 'Marketing OS' : (h1 ? h1.textContent.trim() : PAGE_NAMES[currentRoute()] || '');
+  if (title.textContent !== name) title.textContent = name;
+  title.classList.toggle('is-on', bare || Boolean(h1 && h1.getBoundingClientRect().bottom < 56));
+}
+window.addEventListener('scroll', paintPagebar, { passive: true });
+
 let menuPage = '';
 function renderSidebar(route) {
   const nav = document.getElementById('side-nav');
   if (!nav) return;
   const bare = route === '/welcome' || !state.businessChosen;
   document.body.classList.toggle('no-sidebar', bare);
-  document.getElementById('pagebar-title').textContent = bare ? 'Marketing OS' : (PAGE_NAMES[route] || 'Marketing OS');
+  paintPagebar();
   syncMenu();
   if (bare) return;
   if (!nav.firstChild) buildMenu(nav);
@@ -266,7 +278,7 @@ function renderProfileMenu(clients) {
   document.getElementById('profile-name').textContent = label;
   const all = [{ name: '', label: clientLabel('') }, ...clients];
   menu.innerHTML = `
-    ${label ? `<div class="pm-head"><span class="avatar">${escapeHtml(initials(label))}</span><div><div class="pm-name">${escapeHtml(label)}</div><div class="pm-sub">Working on this business</div></div></div>` : ''}
+    ${label ? `<div class="pm-head"><span class="avatar">${escapeHtml(initials(label))}</span><div><div class="pm-name">${escapeHtml(label)}</div></div></div>` : ''}
     <div class="pm-group" role="group" aria-label="Switch business">
       ${all.map((c) => `<button type="button" role="menuitemradio" aria-checked="${state.businessChosen && c.name === state.activeClient}" class="pm-item" data-biz="${escapeHtml(c.name)}"><span class="avatar avatar-sm">${escapeHtml(initials(c.label))}</span><span>${escapeHtml(c.label)}</span>${state.businessChosen && c.name === state.activeClient ? licon('check', 16, 'pm-check') : ''}</button>`).join('')}
     </div>
@@ -383,40 +395,42 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 /* ---------- Confirm delete (Component Library's Confirm Delete) ----------
- * Type-to-confirm for anything that cannot be undone. The friction is the
- * point: a hand can click a red button by habit, it cannot type a name by
+ * Big things (a customer, a shop item, a competitor) ask for their name to
+ * be typed: a hand can click a red button by habit, it cannot type a name by
  * accident. Each field unlocks the next, and the button stays dead until
  * every one matches exactly (no trimming, no case folding: lenient defeats
  * the point). Fields start empty every time it opens.
- * confirmDelete({ title, description, fields: [{ expect, label }], warnings, confirmLabel })
- * resolves true only when the owner typed it and clicked the button. */
+ * Small things (a message, a photo) pass no fields: only Cancel and Delete,
+ * starting on Cancel.
+ * confirmDelete({ title, fields: [{ expect, label }], warnings, confirmLabel })
+ * resolves true only when the owner clicked the button. */
 // What to type: the thing's own name when it is short enough, else "delete".
 function confirmWord(name) {
   const s = String(name || '').trim();
   return s && s.length <= 40 ? s : 'delete';
 }
-function confirmDelete({ title = 'Delete', description = '', fields = [{ expect: 'delete' }], warnings = [], confirmLabel = 'Delete' } = {}) {
+function confirmDelete({ title = 'Delete?', fields = [], warnings = [], confirmLabel = 'Delete' } = {}) {
   return new Promise((resolve) => {
     let confirmed = false;
     const m = openModal({
       title, size: 'md', label: title,
       onClose: () => resolve(confirmed),
       html: `
-        ${description ? `<p class="cd-desc">${escapeHtml(description)}</p>` : ''}
-        <div class="cd-fields">${fields.map((f, i) => `
+        ${fields.length ? `<div class="cd-fields" data-no-mic>${fields.map((f, i) => `
           <div class="cd-field${i ? ' is-locked' : ''}">
             <label for="cd-in-${i}">${f.label ? escapeHtml(f.label) : `To confirm, type <b>“${escapeHtml(f.expect)}”</b>`}</label>
             <div class="cd-input">
               <input id="cd-in-${i}" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"${i ? ' disabled' : ''}>
               <span class="cd-ok" aria-hidden="true">${licon('check', 16)}</span>
             </div>
-          </div>`).join('')}</div>
+          </div>`).join('')}</div>` : ''}
         ${warnings.length ? `<div class="cd-warns">${warnings.map((w, i) => `<p class="cd-warn${i === warnings.length - 1 ? ' is-last' : ''}">${licon('circle-alert', 15)}<span>${escapeHtml(w)}</span></p>`).join('')}</div>` : ''}
         <div class="cd-foot">
           <button type="button" class="secondary-btn cd-cancel">Cancel</button>
-          <button type="button" class="cd-go" disabled>${licon('trash-2', 16)}<span>${escapeHtml(confirmLabel)}</span></button>
+          <button type="button" class="cd-go"${fields.length ? ' disabled' : ''}>${licon('trash-2', 16)}<span>${escapeHtml(confirmLabel)}</span></button>
         </div>`,
     });
+    m.wrap.classList.add('cd-modal');
     const inputs = Array.from(m.body.querySelectorAll('.cd-input input'));
     const go = m.body.querySelector('.cd-go');
     const sync = () => {
@@ -440,7 +454,7 @@ function confirmDelete({ title = 'Delete', description = '', fields = [{ expect:
     inputs.forEach((inp) => inp.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !go.disabled) go.click(); }));
     m.body.querySelector('.cd-cancel').addEventListener('click', m.close);
     go.addEventListener('click', () => { if (go.disabled) return; confirmed = true; m.close(); });
-    setTimeout(() => { if (inputs[0]) inputs[0].focus(); }, 80);
+    setTimeout(() => (inputs[0] || m.body.querySelector('.cd-cancel')).focus(), 80);
   });
 }
 

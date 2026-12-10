@@ -179,7 +179,6 @@ async function renderSearchResults() {
     resultsEl.innerHTML = `<div class="sr-group">Jump to</div>${quick.map((x, i) => `
       <div class="search-result" role="option" ${x.action ? `data-action="${x.action}"` : `data-href="${escapeHtml(x.href)}"`} aria-selected="${i === 0}">
         <div class="sr-name"><span class="sr-tag sr-tag-${x.kind.toLowerCase()}">${escapeHtml(x.kind)}</span> ${escapeHtml(x.name)}</div>
-        <div class="sr-desc">${escapeHtml(x.desc)}</div>
       </div>`).join('')}`;
     resultsEl.hidden = false;
     input.setAttribute('aria-expanded', 'true');
@@ -219,14 +218,12 @@ async function renderSearchResults() {
     ? [...extra.map((x, i) => `
         <div class="search-result" role="option" data-href="${escapeHtml(x.href)}" aria-selected="${i === 0}">
           <div class="sr-name"><span class="sr-tag sr-tag-${escapeHtml(x.kind.toLowerCase().replace(/\s+/g, '-'))}">${escapeHtml(x.kind)}</span> ${escapeHtml(x.name)}</div>
-          <div class="sr-desc">${escapeHtml(x.desc)}</div>
+          ${x.desc && ['Post', 'Shop item'].includes(x.kind) ? `<div class="sr-desc">${escapeHtml(x.desc)}</div>` : ''}
         </div>`),
     ...scored.map(({ s }, i) => {
-      const firstSentence = s.summary || (s.description || '').split(/(?<=\.)\s/)[0];
       return `
         <div class="search-result" role="option" data-skill="${escapeHtml(s.skillName)}" aria-selected="${i + extra.length === 0}">
           <div class="sr-name"><span class="sr-tag sr-tag-tool">Tool</span> ${escapeHtml(toLabel(s.skillName))}</div>
-          <div class="sr-desc">${escapeHtml(firstSentence.length > 110 ? firstSentence.slice(0, 107) + '…' : firstSentence)}</div>
         </div>`;
     })].join('')
     : `<div class="sr-empty">Nothing matches "${escapeHtml(term)}".</div>`;
@@ -498,11 +495,12 @@ function crumbTrail(route) {
   while (at && trail.length < 6) { trail.unshift(at); at = PAGE_PARENT[at]; }
   return trail;
 }
+// The links up to a page. The page itself is its title, so it is not repeated.
 function breadcrumbsHtml(trail) {
-  return `<nav class="crumbs" aria-label="Breadcrumb"><ol>${trail.map((r, i) => {
+  return `<nav class="crumbs" aria-label="Breadcrumb"><ol>${trail.slice(0, -1).map((r, i) => {
     const label = i === 0 && CRUMB_ROOTS[r] ? CRUMB_ROOTS[r] : PAGE_NAMES[r];
     const sep = i ? `<span class="crumb-sep" aria-hidden="true">${licon('chevron-right', 14)}</span>` : '';
-    return `<li style="--i:${i}">${sep}${i === trail.length - 1 ? `<span class="crumb-now" aria-current="page">${escapeHtml(label)}</span>` : `<a class="crumb" href="#${r}">${escapeHtml(label)}</a>`}</li>`;
+    return `<li style="--i:${i}">${sep}<a class="crumb" href="#${r}">${escapeHtml(label)}</a></li>`;
   }).join('')}</ol></nav>`;
 }
 
@@ -525,11 +523,13 @@ function addBackButton(view, route, prev, viaNav) {
       target = ''; // the trail already links there
     }
   }
-  if (!target && !trail) return;
+  // The menu already shows where its own pages sit.
+  const crumbs = trail && ['/map', '/chart'].includes(route) ? trail : null;
+  if (!target && !crumbs) return;
   view.insertAdjacentHTML('afterbegin', `
     <div class="page-back-row">
       ${target ? `<button type="button" class="page-back" id="page-back">${icon('chevron-left', 16)}<span>Back to ${escapeHtml(PAGE_NAMES[target])}</span></button>` : ''}
-      ${trail ? breadcrumbsHtml(trail) : ''}
+      ${crumbs ? breadcrumbsHtml(crumbs) : ''}
     </div>`);
   if (!target) return;
   document.getElementById('page-back').addEventListener('click', () => {
@@ -827,7 +827,6 @@ async function renderHome(view) {
   view.innerHTML = `
     <div class="home-head">
       <div>
-        <div class="ds-eyebrow">Home</div>
         <h1 class="home-title">${escapeHtml(business)}</h1>
       </div>
     </div>
@@ -839,11 +838,9 @@ async function renderHome(view) {
           <button type="button" class="post-start-card" role="listitem" data-start="${escapeHtml(s.id)}">
             <span class="post-start-icon">${licon(NEWPOST_ICONS[s.id] || 'sparkles', 26)}</span>
             <span class="post-start-name">${escapeHtml(s.title)}</span>
-            <span class="post-start-hint">${escapeHtml(s.hint)}</span>
           </button>`).join('')}
       </div>
     </section>
-    <p class="create-foot">Planning the whole week? Go to <a href="#/posts">Posts</a>. Need something else, like an ad or a partner pitch? <a href="#/create">All tools</a> lists every one.</p>
   `;
   // Each card opens the New post picker at that kind of post.
   view.querySelectorAll('.post-start-card').forEach((card) => card.addEventListener('click', () => {
@@ -887,14 +884,13 @@ async function renderHomeNeeds(el) {
           ${n.thumb ? `<img class="ny-thumb" src="${escapeHtml(`${n.thumb}?${mediaQ()}`)}" alt="">` : `<span class="make-icon" aria-hidden="true">${icon(NEEDS_ICON[n.kind] || 'sparkle', 18)}</span>`}
           <div class="ny-body">
             <p class="ny-title">${n.urgent ? '<span class="ny-flag">Now</span> ' : ''}${escapeHtml(n.title)}</p>
-            <p class="ny-detail">${escapeHtml(n.detail)}</p>
           </div>
           ${n.go.type === 'link' ? `<a class="secondary-btn ny-go" href="${escapeHtml(n.go.href)}">${escapeHtml(n.go.label)}</a>` : ''}
           ${n.go.type === 'open' ? `<a class="secondary-btn ny-go" href="${escapeHtml(n.go.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(n.go.label)}</a>` : ''}
           ${n.go.type === 'check' ? `<button type="button" class="run-btn ny-go" data-ny="${i}">${escapeHtml(n.go.label)}</button>` : ''}
         </li>`).join('')}
     </ul>
-    ${data.total > data.items.length ? `<p class="ny-more">And ${data.total - data.items.length} more. The most urgent are shown first.</p>` : ''}`;
+    ${data.total > data.items.length ? `<p class="ny-more">And ${data.total - data.items.length} more</p>` : ''}`;
   el.querySelectorAll('[data-ny]').forEach((b) => b.addEventListener('click', async () => {
     const n = data.items[Number(b.dataset.ny)];
     try {
@@ -1064,11 +1060,6 @@ async function renderWelcome(view) {
   try { clients = await loadClients(); } catch (e) { clients = []; }
   // Every business already set up on this computer, the root profile first.
   const own = [];
-  const demoInfo = {
-    'tsh-resources-berhad': 'Palm products, timber flooring and bio-energy',
-    'idex-professional': 'Haircare and beauty supplies, Ipoh',
-    '': 'Hair care and styling products',
-  };
   const demos = [{ name: '', label: ROOT_LABEL }, ...clients];
   view.innerHTML = `
     <section class="welcome">
@@ -1077,9 +1068,9 @@ async function renderWelcome(view) {
         <h1>Your marketing assistant</h1>
       </div>
       <ol class="welcome-steps">
-        <li><strong>Tell it about your business</strong><span>What you sell, who buys, how you like to sound. About 5 minutes.</span></li>
-        <li><strong>Make a post</strong><span>Pick what you want to post, answer a few questions, get a draft.</span></li>
-        <li><strong>Check, then post</strong><span>Edit it, add a photo, pick a time. It only goes out when you approve it.</span></li>
+        <li><strong>Tell it about your business</strong></li>
+        <li><strong>Make a post</strong></li>
+        <li><strong>Check, then post</strong></li>
       </ol>
       <div class="welcome-actions">
         <a href="#/onboard" class="run-btn welcome-primary">Set up my business</a>
@@ -1087,12 +1078,10 @@ async function renderWelcome(view) {
       </div>
       <div class="welcome-demos">
         <h2>Or open a business</h2>
-        <p>Pick one to carry on where it left off.</p>
         <div class="welcome-demo-grid">
           ${demos.map((d) => `
             <button type="button" class="welcome-demo" data-open-business="${escapeHtml(d.name)}">
               <span class="welcome-demo-name">${escapeHtml(d.label)}</span>
-              <span class="welcome-demo-info">${escapeHtml(demoInfo[d.name] || '')}</span>
             </button>`).join('')}
         </div>
       </div>
@@ -1120,8 +1109,7 @@ async function renderPosts(view) {
   view.innerHTML = `
     <div class="home-head">
       <div>
-        <div class="ds-eyebrow">Posts</div>
-        <h1 class="home-title">${escapeHtml(clientLabel(state.activeClient))}'s posts</h1>
+        <h1 class="home-title">Posts</h1>
       </div>
       <button type="button" class="run-btn home-create" data-new-post>${licon('plus', 18)} New post</button>
     </div>
@@ -1152,10 +1140,10 @@ async function renderPosts(view) {
 
 function renderMore(view) {
   const items = [
-    ['#/create', 'layers', 'All tools', 'Every one of the 24 tools, grouped by what you want to do: ads, newsletters, partner pitches and more.'],
-    ['#/studio', 'video', 'Photos & videos', 'Your product photos and everything made from them. To make a picture for a post, use its Picture step on Posts.'],
-    ['#/history', 'file', 'All drafts', 'Everything the assistant has written for this business, in or out of a post.'],
-    ['#/how', 'infinity', 'How it works', 'How the tools fit together: the four stages and how much of each job the AI does.'],
+    ['#/create', 'layers', 'All tools'],
+    ['#/studio', 'video', 'Photos & videos'],
+    ['#/history', 'file', 'All drafts'],
+    ['#/how', 'infinity', 'How it works'],
   ];
   view.innerHTML = `
     ${businessTabs('/more')}
@@ -1163,11 +1151,10 @@ function renderMore(view) {
       <h1>More</h1>
     </div>
     <div class="more-grid">
-      ${items.map(([href, ic, title, text]) => `
+      ${items.map(([href, ic, title]) => `
         <a class="more-card" href="${href}">
           <span class="post-start-icon">${icon(ic, 20)}</span>
           <span class="more-title">${escapeHtml(title)}</span>
-          <span class="more-text">${escapeHtml(text)}</span>
         </a>`).join('')}
     </div>`;
 }
@@ -1194,7 +1181,7 @@ async function renderHow(view) {
           </div>`).join('')}
       </div>
     </section>
-    <p class="create-foot">See every tool by stage on the <a href="#/map">Map</a>, or by how much the AI does on the <a href="#/chart">Chart</a>.</p>`;
+    <p class="how-links"><a class="secondary-btn" href="#/map">Map</a> <a class="secondary-btn" href="#/chart">Chart</a></p>`;
 }
 
 
@@ -1214,9 +1201,7 @@ function renderCommandCenters(analytics, history, skillMap) {
     const preview = filterByDays(history, 30);
     analytics.innerHTML = `
       <div class="dashboards-section">
-        <div class="ds-eyebrow">How the tool is used</div>
-        <div class="ds-title">Command Centers</div>
-        <div class="ds-subtitle">How ${escapeHtml(clientLabel(state.activeClient))} uses this tool: drafts, skills and maturity tiers, from real drafts only. Your ad results are on Home and the Results page.</div>
+        <div class="ds-title">How the tool is used</div>
         <div class="dashboard-picker">
           ${DASHBOARD_DEFS.map((d, i) => {
             const r = d.compute(preview, skillMap, 30);
@@ -1224,7 +1209,6 @@ function renderCommandCenters(analytics, history, skillMap) {
               <div class="picker-card" data-index="${i}">
                 <div class="picker-icon">${icon(d.icon, 18)}</div>
                 <div class="picker-title">${escapeHtml(d.title)}</div>
-                <div class="picker-subtitle">${escapeHtml(d.subtitle)}</div>
                 <div class="picker-headline"><strong>${escapeHtml(String(r.stats[0][1]))}</strong> ${escapeHtml(r.stats[0][0].toLowerCase())} <span class="picker-window">&middot; last 30 days</span></div>
               </div>
             `;
@@ -1252,7 +1236,6 @@ function renderCommandCenters(analytics, history, skillMap) {
           <div class="dd-icon">${icon(def.icon, 22)}</div>
           <div>
             <div class="dd-title">${escapeHtml(def.title)}</div>
-            <div class="dd-subtitle">${escapeHtml(def.subtitle)}</div>
           </div>
           <div class="dd-range-tabs">
             ${DASHBOARD_RANGES.map((r) => `<button type="button" class="range-tab${r === state.dashboardRange ? ' active' : ''}" data-range="${r}">${r}d</button>`).join('')}
@@ -1357,9 +1340,8 @@ async function renderCreate(view) {
     if (!s) return '';
     const tier = TIER_META[s.tier];
     return `
-      <button type="button" class="goal-skill" data-open-skill="${escapeHtml(name)}">
+      <button type="button" class="goal-skill" data-open-skill="${escapeHtml(name)}" title="${escapeHtml(s.summary || '')}">
         <span class="goal-skill-name">${skillIcon(name, 14)} ${escapeHtml(toLabel(name))}${first ? ' <span class="goal-first">Start here</span>' : ''}</span>
-        <span class="goal-skill-desc">${escapeHtml(s.summary || s.description || '')}</span>
         ${tier ? `<span class="goal-skill-tier tier-text-${escapeHtml(s.tier)}">${escapeHtml(tier.label)}</span>` : ''}
       </button>`;
   };
@@ -1372,11 +1354,9 @@ async function renderCreate(view) {
       ${GOALS.map((g) => `
         <article class="goal-card">
           <h3>${escapeHtml(g.title)}</h3>
-          <p class="goal-hint">${escapeHtml(g.hint)}</p>
           <div class="goal-skills">${g.skills.map((n, i) => skillRow(n, i === 0)).join('')}</div>
         </article>`).join('')}
     </div>
-    <p class="create-foot">Looking for something else? Search at the top. <a href="#/how">How it works</a> shows all ${skills.length} tools by stage and by how much of the work the AI does.</p>
   `;
 }
 
@@ -2311,7 +2291,7 @@ async function renderSendingCard(box) {
       ${line(st.email && st.email.ready, brandIcon('gmail', 18), 'Email posts and replies:', st.email && st.email.ready ? `Sent from ${st.email.from} after you approve. ${st.email.count} customer${st.email.count === 1 ? '' : 's'} agreed to emails.` : (st.email && st.email.reason) || '')}
       ${line(false, brandIcon('whatsapp', 18), 'WhatsApp posts:', 'You send them from the WhatsApp Business app with your broadcast lists (Messages → Customers).')}
     </ul>
-    <label class="send-pause"><input type="checkbox" id="send-pause"${acts.paused ? ' checked' : ''}> <span><b>Pause all sending</b><br><small>Nothing is sent or posted while this is on. Scheduled posts wait and go out when you switch it off (if still within 6 hours of their time).</small></span></label>`;
+    <label class="send-pause"><input type="checkbox" id="send-pause"${acts.paused ? ' checked' : ''}> <span><b>Pause all sending</b></span></label>`;
   box.querySelector('#send-pause').addEventListener('change', async (e) => {
     try {
       const out = await postDashboard('/actions/pause', { paused: e.target.checked });
@@ -2346,7 +2326,7 @@ function aboutDropHtml(p) {
       <label class="drop-zone" id="${p}-drop">
         <input type="file" id="${p}-files" multiple hidden accept=".jpg,.jpeg,.png,.webp,.pdf,.docx,.xlsx,.csv">
         <span class="dz-icons">${licon('camera', 22)}${licon('scan-line', 22)}${licon('file-spreadsheet', 22)}</span>
-        <span class="dz-main"><b>Drop photos, screenshots, a PDF or a price list</b><small>Your shop, menu board, Shopee or Lazada listings, price sheets. You tick what to keep.</small></span>
+        <span class="dz-main"><b>Drop photos, screenshots, a PDF or a price list</b></span>
         <span class="secondary-btn">${licon('upload', 16)} Choose files</span>
       </label>
       <div class="about-site">
@@ -3124,8 +3104,7 @@ async function renderCustomers(view) {
     else if (e.target.closest('.cu-del')) {
       const who = (e.target.closest('tr').querySelector('td') || {}).textContent || '';
       confirmDelete({
-        title: 'Delete this customer', confirmLabel: 'Delete customer', fields: [{ expect: confirmWord(who) }],
-        description: `${who.trim() || 'This customer'} is taken off your customer list for good, with their groups and whether they agreed to updates.`,
+        title: 'Delete this customer?', confirmLabel: 'Delete', fields: [{ expect: confirmWord(who) }],
         warnings: ['If they said STOP, deleting them also forgets that. Use Do not send instead to keep them off every broadcast.'],
       }).then((ok) => { if (ok) call('/customers/delete', { key }, 'Deleted.'); });
     }
@@ -3242,8 +3221,7 @@ async function renderProfile(view) {
     ${businessTabs('/profile')}
     <div class="page-head">
       <div>
-        <div class="ds-eyebrow">Brand profile</div>
-        <h1 class="page-title">${escapeHtml(profile.label)}</h1>
+        <h1 class="page-title">Brand profile</h1>
       </div>
     </div>
     <nav class="jump-chips" aria-label="On this page">
@@ -4338,7 +4316,7 @@ async function renderInsights(view) {
   const ranged = !['trends'].includes(tab);
   view.innerHTML = `
     <div class="hero hero-wide">
-      <h1>Insights</h1>
+      <h1>${escapeHtml((INS_TABS.find(([t]) => t === tab) || [])[2] || 'Insights')}</h1>
     </div>
     <div class="ins-tabs filter-tabs" role="tablist" aria-label="Insights">
       ${INS_TABS.map(([t, ic, label]) => `<button type="button" role="tab" class="filter-tab ins-tab${t === tab ? ' active' : ''}" aria-selected="${t === tab}" data-tab="${t}">${icon(ic, 15)}<span>${label}</span></button>`).join('')}
@@ -5138,7 +5116,7 @@ async function renderCanvaDesigns(filename) {
           </div>
         </li>`).join('')}
     </ul>
-    ${items.length ? '<p class="mp-note">It\'s a draft in your Canva: change anything there, then download or share it from Canva. Nothing is posted.</p>' : ''}`;
+    `;
   box.hidden = false;
   box.querySelectorAll('[data-refresh]').forEach((b) => b.addEventListener('click', async () => {
     b.disabled = true;
@@ -5312,7 +5290,7 @@ async function openMakePhoto(card, filename, { onlyIfMade = false } = {}) {
       } catch (err) { showToast(err.message, 'error'); }
     }));
     box.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', async () => {
-      if (!(await confirmDelete({ title: 'Delete this AI photo', confirmLabel: 'Delete photo', description: 'The photo is deleted from Photos & videos for good. Your real product photo stays.' }))) return;
+      if (!(await confirmDelete({ title: 'Delete this photo?' }))) return;
       try {
         await postDashboard(`/media/${encodeURIComponent(b.dataset.del)}/delete`, { clientName: state.activeClient });
         await reload();
@@ -5443,17 +5421,16 @@ function postWordsStep(t) {
   const writing = job && job.startedAt;
   if (!w.needed) return postStepHtml('Words', 'off', '<p>This post is a picture. Its plan is under Picture.</p>');
   if (writing) {
-    return postStepHtml('Words', 'now', `<p class="pw-loading" aria-live="polite">Writing it in your voice<span class="dots"><span>.</span><span>.</span><span>.</span></span> <span class="pw-time" data-started="${writing}"></span></p><p class="post-hint">Up to two minutes. You can leave this page; it is saved to this post.</p>`);
+    return postStepHtml('Words', 'now', `<p class="pw-loading" aria-live="polite">Writing<span class="dots"><span>.</span><span>.</span><span>.</span></span> <span class="pw-time" data-started="${writing}"></span></p>`);
   }
   if (!w.draft) return postStepHtml('Words', 'now', `<p>Not written yet.</p>${postBtn('write', 'Write it', true)}`);
   const editing = w.stage === 'draft' || (state.postEditing || {})[t.id];
   if (editing) {
     return postStepHtml('Words', 'now', `
-      <label class="pw-label" for="pw-${escapeHtml(t.id)}">The words that go out. Change anything.</label>
       <textarea class="pw-editor output-editor" id="pw-${escapeHtml(t.id)}" data-file="${escapeHtml(w.draft)}" rows="7" spellcheck="true" readonly>Loading…</textarea>
       <div class="pw-needs" hidden></div>
       <div class="pw-revise" hidden>
-        <label class="pw-label" for="pwr-${escapeHtml(t.id)}">What should change? A few words is enough.</label>
+        <label class="pw-label" for="pwr-${escapeHtml(t.id)}">What should change?</label>
         <div class="panel-revise-row"><input type="text" class="pw-revise-notes" id="pwr-${escapeHtml(t.id)}" autocomplete="off" placeholder="e.g. shorter, drop the price, more casual">${postBtn('rewrite', 'Rewrite', true)}</div>
       </div>
       <div class="studio-row">${postBtn('use-words', w.stage === 'draft' ? 'Use this' : 'Use the changes', true)}${postBtn('ask-changes', 'Ask for changes')}<button type="button" class="link-btn" data-act="write">Write again</button></div>`)
@@ -5783,7 +5760,7 @@ function renderPostNeeds(card) {
   if (!needs.length) { el.hidden = true; el.innerHTML = ''; return; }
   const key = card.dataset.task;
   el.innerHTML = `
-    <p class="pw-label">Fill in what's missing. It was left blank instead of guessed.</p>
+    <p class="pw-label">Fill in what's missing</p>
     <ul class="need-list">${needs.map((n, i) => `
       <li class="need-row">
         <label class="brief-label" for="pn-${escapeHtml(key)}-${i}">${escapeHtml(n.label.charAt(0).toUpperCase() + n.label.slice(1))}</label>
@@ -6137,8 +6114,7 @@ async function renderHomeWeek(el) {
       <section class="week-card">
         <div class="week-head">
           <div>
-            <div class="ds-eyebrow">${data.upcoming ? 'Next week' : 'This week'}</div>
-            <h2 class="week-title">${escapeHtml(data.label)}</h2>
+            <h2 class="week-title"><span>${data.upcoming ? 'Next week' : 'This week'}</span>: ${escapeHtml(data.label)}</h2>
           </div>
         </div>
         ${learnHtml(data.learn, true)}
@@ -6152,8 +6128,7 @@ async function renderHomeWeek(el) {
       <section class="week-card">
         <div class="week-head">
           <div>
-            <div class="ds-eyebrow">${data.upcoming ? 'Next week' : 'This week'}</div>
-            <h2 class="week-title">${escapeHtml(data.label)}</h2>
+            <h2 class="week-title"><span>${data.upcoming ? 'Next week' : 'This week'}</span>: ${escapeHtml(data.label)}</h2>
           </div>
           <div class="week-progress" aria-label="${finished} of ${plan.tasks.length} ready or done">
             <span><strong>${finished}</strong> of ${plan.tasks.length} ready or done</span>
@@ -6721,8 +6696,7 @@ async function renderHomeAds(el) {
   if (r.source === 'none') {
     el.innerHTML = `
       <section class="ads-home ads-empty">
-        <div><div class="ds-eyebrow">Ads</div><h2 class="week-title">See what your ads earn</h2>
-        <p class="week-intro">Connect your Meta ad account to see spend, sales, leads and which campaigns work. Or switch on Business records with Connected apps in the menu.</p></div>
+        <div><h2 class="week-title">See what your ads earn</h2></div>
         <a class="secondary-btn" href="#/results">Open Results</a>
       </section>`;
     return;
@@ -6731,7 +6705,7 @@ async function renderHomeAds(el) {
   el.innerHTML = `
     <section class="ads-home">
       <div class="ads-home-head">
-        <div><div class="ds-eyebrow">Ads · ${escapeHtml(r.range.label)}</div><h2 class="week-title">How your ads are doing</h2></div>
+        <div><h2 class="week-title">Ads · ${escapeHtml(r.range.label)}</h2></div>
         ${sourceBadge(r.source)}
       </div>
       <div class="kpis">
@@ -6768,7 +6742,7 @@ async function renderResults(view) {
   const controls = (badge) => `
     <button type="button" class="secondary-btn back-btn" id="res-back">← Back</button>
     <div class="hero hero-wide">
-      <h1>Results</h1>
+      <h1>Ad results</h1>
     </div>
     <div class="results-bar">
       <div class="range-pick">
@@ -7532,10 +7506,7 @@ async function renderStudio(view, opts = {}) {
         await reload();
         showToast('Canceled. You were not charged.', 'success');
       } else if (t.dataset.mDel) {
-        const ok = await confirmDelete({
-          title: 'Delete from Photos & videos', confirmLabel: 'Delete it', fields: [{ expect: confirmWord(item.title) }],
-          description: `"${item.title}" is deleted from ${business}'s photos and videos for good.`,
-        });
+        const ok = await confirmDelete({ title: item.kind === 'video' ? 'Delete this video?' : 'Delete this photo?' });
         if (!ok) return;
         await postDashboard(`/media/${item.id}/delete`, { clientName: state.activeClient });
         await reload();

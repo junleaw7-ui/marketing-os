@@ -392,8 +392,8 @@ function scDetail(card, c, check, v, { onChange }) {
   }));
   body.querySelector('[data-remove]').addEventListener('click', async () => {
     const ok = await confirmDelete({
-      title: 'Stop following this competitor', confirmLabel: 'Stop following', fields: [{ expect: confirmWord(c.name) }],
-      description: `${c.name}, its checks and every note you wrote about them are removed. This cannot be undone.`,
+      title: 'Stop following this competitor?', confirmLabel: 'Stop following', fields: [{ expect: confirmWord(c.name) }],
+      warnings: ['Its checks and your notes about it are deleted too.'],
     });
     if (!ok) return;
     try { await postDashboard(`/dash/competitors/${encodeURIComponent(c.id)}/delete`, { clientName: state.activeClient }); m.close(); onChange(); } catch (err) { showToast(err.message, 'error'); }
@@ -468,7 +468,6 @@ async function renderInsTrends(el, reports) {
   el.innerHTML = `
     <section class="tr-hero${job.running ? ' is-working' : ''}">
       <div class="tr-hero-text">
-        <span class="tr-eyebrow">${licon('trending-up', 14)} Trends for ${escapeHtml(biz)}</span>
         <h2>What's trending that you could join</h2>
         <div class="tr-actions">
           ${scGenButton('Find trends for me', 'data-tr-find', { working: job.running, workingLabel: 'Searching' })}

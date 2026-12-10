@@ -253,9 +253,14 @@ saves the brief on the post and opens Posts, where the words are written,
 edited and accepted with **Use this**; **Make the picture** opens Photos &
 videos over the card. Owners see two words for yes: **Use this** for a
 step, **Approve** for anything that goes out. Tool names are not shown on
-posts. Pages below a tab show a breadcrumb trail back to it. Deleting a
-customer, a Shop item, a competitor, a message or a photo asks the owner
-to type its name first (`confirmDelete` in `shell.js`). Charts follow the
+posts. Each page has one title, named as in the menu, with no line under it and no
+label above it; the slim bar names the page only once its title has scrolled
+away. Only the Map and Chart show a breadcrumb trail. Text uses one font and
+one set of sizes (`--fs-*` in `theme.css`); use those, not new sizes.
+Deleting a customer, a Shop item or a competitor asks the owner to type its
+name first; a message or a photo asks only Cancel or Delete (`confirmDelete`
+in `shell.js`). In the Inbox the reply box itself says Drafting…, and short
+tags under it show gaps to fill and Check before sending (opens the warning). Charts follow the
 Component Library's Living Charts (`charts.js`: a light travels along the
 line, hover snaps to the nearest day; bars always rest at their true
 values; reduced motion stops all of it). `layout.css` holds the page

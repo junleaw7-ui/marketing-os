@@ -3,7 +3,7 @@
    Look and feel from Movents (github.com/ZenBen5173/movents): a warm canvas,
    ink text and borders, tomato as the accent, black buttons with a hard
    offset shadow, Instrument Sans headings, the system font for text (as the Component
-   Library does) and Space Mono labels.
+   Library does).
    Motion and components follow the Component Library
    (github.com/ZenBen5173/component-library): icons that draw themselves on
    hover, a sidebar highlight that glides, catalogue cards.
@@ -59,7 +59,15 @@
   --shadow-hard: 3px 3px 0 0 var(--ink);
   --font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-display: "Instrument Sans", ui-sans-serif, system-ui, sans-serif;
-  --mono: "Space Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --mono: var(--font); /* one font for text everywhere */
+  /* The type scale: every page uses these sizes and no others. */
+  --fs-title: clamp(1.75rem, 3vw, 2.25rem);
+  --fs-2xl: 1.6rem;
+  --fs-xl: 1.25rem;
+  --fs-lg: 1rem;
+  --fs-md: 0.92rem;
+  --fs-sm: 0.84rem;
+  --fs-xs: 0.75rem;
   --serif: var(--font-display);
 
   /* ios.css materials become flat paper. */
@@ -122,19 +130,19 @@ a:hover > .licon *, button:hover > .licon *, a:hover > [data-icon] .licon *, but
 
 
 .sr-name { display: flex; align-items: center; gap: 8px; font-weight: 600; color: var(--ink); }
-.sr-desc { margin-left: 0; color: var(--text-secondary); font-size: 0.8rem; }
+.sr-desc { margin-left: 0; color: var(--text-secondary); font-size: var(--fs-sm); }
 .sr-tag {
   flex-shrink: 0;
   padding: 2px 7px;
   border-radius: 5px;
-  font: 700 0.62rem/1.5 var(--mono);
+  font: 700 var(--fs-xs)/1.5 var(--mono);
   letter-spacing: 0.1em;
   text-transform: uppercase;
 }
 .sr-tag-post { background: var(--tomato-soft); color: var(--tomato-ink); }
 .sr-tag-page { background: var(--sky); color: var(--blue-ink); }
 .sr-tag-action { background: var(--mint); color: var(--grass); }
-.sr-group { padding: 8px 12px 4px; font: 700 0.68rem var(--mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--text-tertiary); }
+.sr-group { padding: 8px 12px 4px; font: 700 var(--fs-xs) var(--mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--text-tertiary); }
 .sr-tag-tool { background: var(--mint); color: var(--grass); }
 .sr-tag-shop-item { background: var(--sun-soft); color: var(--amber-ink); }
 .sr-tag-message { background: var(--violet-soft); color: #4a2fc2; }
@@ -188,7 +196,7 @@ a:hover > .licon *, button:hover > .licon *, a:hover > [data-icon] .licon *, but
 }
 .pm-head { display: flex; align-items: center; gap: 10px; padding: 8px 8px 12px; border-bottom: 1px solid var(--border); margin-bottom: 6px; }
 .pm-name { font-family: var(--font-display); font-weight: 700; }
-.pm-sub { font: 400 0.68rem var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-secondary); }
+.pm-sub { font: 400 var(--fs-xs) var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-secondary); }
 .pm-group { display: flex; flex-direction: column; gap: 2px; padding: 4px 0; }
 .pm-group + .pm-group { border-top: 1px solid var(--border); margin-top: 4px; padding-top: 8px; }
 .pm-item {
@@ -201,7 +209,7 @@ a:hover > .licon *, button:hover > .licon *, a:hover > [data-icon] .licon *, but
   border-radius: 8px;
   background: none;
   color: var(--ink);
-  font: 500 0.9rem var(--font);
+  font: 500 var(--fs-md) var(--font);
   text-align: left;
   cursor: pointer;
 }
@@ -235,7 +243,7 @@ a:hover > .licon *, button:hover > .licon *, a:hover > [data-icon] .licon *, but
 .brand-link { display: inline-flex; flex: 1; min-width: 0; align-items: center; gap: 10px; text-decoration: none; }
 .brand-mark { display: block; flex-shrink: 0; border-radius: 8px; transition: transform 500ms var(--ease-spring); }
 .brand-link:hover .brand-mark { transform: rotate(90deg); }
-.brand-name { font-family: var(--font-display); font-weight: 700; font-size: 1.05rem; letter-spacing: -0.02em; color: var(--ink); white-space: nowrap; }
+.brand-name { font-family: var(--font-display); font-weight: 700; font-size: var(--fs-lg); letter-spacing: -0.02em; color: var(--ink); white-space: nowrap; }
 .side-toggle { width: 34px; height: 34px; flex-shrink: 0; }
 .side-toggle:active, .pagebar-toggle:active { transform: scale(0.9); }
 
@@ -251,7 +259,7 @@ a:hover > .licon *, button:hover > .licon *, a:hover > [data-icon] .licon *, but
   border: 1.5px solid var(--border);
   border-radius: 10px;
   color: var(--text-secondary);
-  font: 400 0.86rem var(--font);
+  font: 400 var(--fs-sm) var(--font);
   text-align: left;
   cursor: pointer;
   transition: border-color 160ms ease, box-shadow 160ms ease;
@@ -263,7 +271,7 @@ a:hover > .licon *, button:hover > .licon *, a:hover > [data-icon] .licon *, but
   padding: 2px 6px;
   border: 1px solid var(--border);
   border-radius: 5px;
-  font: 400 0.66rem var(--mono);
+  font: 400 var(--fs-xs) var(--mono);
   color: var(--text-secondary);
   background: var(--canvas);
 }
@@ -286,6 +294,7 @@ a:hover > .licon *, button:hover > .licon *, a:hover > [data-icon] .licon *, but
 
 .side-item {
   position: relative;
+  scroll-margin: 14px 0;
   z-index: 1;
   display: flex;
   align-items: center;
@@ -297,7 +306,7 @@ a:hover > .licon *, button:hover > .licon *, a:hover > [data-icon] .licon *, but
   border-radius: 8px;
   background: none;
   color: color-mix(in srgb, var(--ink) 82%, var(--canvas));
-  font: 500 0.9rem/1.3 var(--font);
+  font: 500 var(--fs-md)/1.3 var(--font);
   text-align: left;
   text-decoration: none;
   cursor: pointer;
@@ -328,7 +337,7 @@ a:hover > .licon *, button:hover > .licon *, a:hover > [data-icon] .licon *, but
 .side-group.is-open .side-sub { grid-template-rows: 1fr; opacity: 1; }
 .side-sub-clip { min-height: 0; overflow: hidden; }
 .side-sub-list { display: flex; flex-direction: column; gap: 1px; margin: 2px 0 4px 18px; padding: 0 4px 3px 9px; border-left: 1px solid var(--border); }
-.side-sub-item { min-height: 32px; padding: 4px 10px; font-size: 0.87rem; }
+.side-sub-item { min-height: 32px; padding: 4px 10px; font-size: var(--fs-md); }
 
 .side-count {
   margin-left: auto;
@@ -347,8 +356,7 @@ a:hover > .licon *, button:hover > .licon *, a:hover > [data-icon] .licon *, but
 
 /* Connected apps, then the business being worked on. Both open upwards. */
 .side-foot { display: flex; flex-direction: column; gap: 2px; padding: 8px 12px 10px; border-top: 1px solid var(--border); }
-.apps-quick, .profile { position: relative; }
-.profile { display: flex; align-items: center; gap: 2px; }
+.apps-quick, .profile { position: relative; display: flex; align-items: center; gap: 6px; }
 .side-foot-row, .side-biz {
   display: flex;
   align-items: center;
@@ -358,7 +366,7 @@ a:hover > .licon *, button:hover > .licon *, a:hover > [data-icon] .licon *, but
   border-radius: 10px;
   background: none;
   color: var(--ink);
-  font: 500 0.88rem var(--font);
+  font: 500 var(--fs-md) var(--font);
   text-align: left;
   cursor: pointer;
   transition: background 160ms ease;
@@ -399,6 +407,8 @@ a:hover > .licon *, button:hover > .licon *, a:hover > [data-icon] .licon *, but
   border-bottom: 1px solid var(--border);
 }
 .pagebar-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 1.02rem var(--font-display); letter-spacing: -0.01em; color: var(--ink); }
+.pagebar-title { opacity: 0; transform: translateY(6px); transition: opacity 180ms ease, transform 180ms var(--ease-out); }
+.pagebar-title.is-on { opacity: 1; transform: none; }
 .pagebar .theme-btn { margin-left: auto; }
 .pagebar-dot { position: absolute; top: 7px; right: 6px; width: 9px; height: 9px; border-radius: 999px; background: var(--tomato); box-shadow: 0 0 0 2px var(--canvas); }
 .pagebar-dot[hidden] { display: none; }
@@ -450,17 +460,17 @@ body.no-sidebar .pagebar-toggle, body.no-sidebar .sidebar { display: none; }
 
 /* ---------- Type ---------- */
 
-.hero h1, .home-title, .page-title {
+.hero h1, .home-title, .page-title, .welcome-head h1, .chart-header-bar h1 {
   font-family: var(--font-display);
   font-weight: 600;
-  font-size: clamp(2rem, 3.4vw, 2.7rem);
+  font-size: var(--fs-title);
   letter-spacing: -0.015em;
   line-height: 1.05;
   color: var(--ink);
 }
 .hero p, .page-sub { color: var(--text-secondary); max-width: 62ch; }
 .ds-eyebrow, .eyebrow {
-  font: 700 0.7rem var(--mono);
+  font: 700 var(--fs-xs) var(--mono);
   letter-spacing: 0.22em;
   text-transform: uppercase;
   color: var(--tomato-ink);
@@ -480,7 +490,7 @@ h2, h3 { font-family: var(--font-display); letter-spacing: -0.015em; }
   border-radius: 10px;
   background: var(--ink);
   color: var(--on-ink);
-  font: 600 0.92rem var(--font);
+  font: 600 var(--fs-md) var(--font);
   box-shadow: 3px 3px 0 0 var(--tomato);
   cursor: pointer;
   transition: transform 140ms ease, box-shadow 140ms ease, opacity 140ms ease;
@@ -498,7 +508,7 @@ h2, h3 { font-family: var(--font-display); letter-spacing: -0.015em; }
   border-radius: 10px;
   background: var(--paper);
   color: var(--ink);
-  font: 600 0.86rem var(--font);
+  font: 600 var(--fs-sm) var(--font);
   box-shadow: 2px 2px 0 0 var(--ink);
   cursor: pointer;
   transition: transform 140ms ease, box-shadow 140ms ease, background 140ms ease;
@@ -506,7 +516,7 @@ h2, h3 { font-family: var(--font-display); letter-spacing: -0.015em; }
 .secondary-btn:hover, .copy-btn:hover, .save-btn:hover { background: var(--canvas); transform: translate(-1px, -1px); box-shadow: 3px 3px 0 0 var(--ink); }
 .secondary-btn:active, .copy-btn:active, .save-btn:active { transform: translate(1px, 1px); box-shadow: 1px 1px 0 0 var(--ink); }
 .ready-btn { background: var(--ink); color: var(--on-ink); }
-.link-btn, .reference-toggle, .post-link, .create-foot a, .week-foot a {
+.link-btn, .reference-toggle, .post-link, .week-foot a {
   color: var(--tomato-ink);
   text-decoration: underline;
   text-underline-offset: 3px;
@@ -514,7 +524,7 @@ h2, h3 { font-family: var(--font-display); letter-spacing: -0.015em; }
 }
 .ghost-btn {
   display: inline-flex; align-items: center; gap: 6px; padding: 8px 10px; border: 0; border-radius: 8px;
-  background: none; color: var(--text-secondary); font: 600 0.86rem var(--font); cursor: pointer;
+  background: none; color: var(--text-secondary); font: 600 var(--fs-sm) var(--font); cursor: pointer;
 }
 .ghost-btn:hover { background: var(--fill); color: var(--ink); }
 
@@ -541,7 +551,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--ink); }
 }
 .empty-state { background: var(--paper); border: 1.5px dashed var(--border); color: var(--text-secondary); }
 .stage-chip, .media-badge, .studio-chip, .src-badge, .verdict, .tier-badge, .post-tone, .ny-flag {
-  font: 700 0.62rem/1.5 var(--mono);
+  font: 700 var(--fs-xs)/1.5 var(--mono);
   letter-spacing: 0.12em;
   text-transform: uppercase;
   border-radius: 5px;
@@ -658,17 +668,53 @@ html.dark {
 html.dark .brand-mark { border-radius: 9px; box-shadow: 0 0 0 1.5px rgba(241, 237, 228, 0.35); }
 html.dark ::selection { background: var(--tomato); color: #fff; }
 
-/* The theme toggle beside Settings: moon and sun swap with a small turn. */
-.theme-ico { display: inline-grid; place-items: center; }
-.theme-ico.is-swap { animation: theme-swap 0.32s cubic-bezier(0.16, 1, 0.3, 1); }
-@keyframes theme-swap { from { opacity: 0; transform: translateY(8px) rotate(-35deg); } }
+/* The light and dark switch: the knob slides from the sun to the moon, and
+   its icon turns as it lands. */
+.theme-switch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+  width: 52px;
+  height: 28px;
+  padding: 0 6px;
+  border: 1.5px solid var(--ink);
+  border-radius: 999px;
+  background: var(--sun);
+  color: #161514;
+  cursor: pointer;
+  transition: background 300ms ease, box-shadow 160ms ease;
+}
+.theme-switch:hover { box-shadow: 2px 2px 0 0 var(--ink); }
+.ts-bg { opacity: 0.55; }
+.ts-knob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  display: grid;
+  place-items: center;
+  width: 21px;
+  height: 21px;
+  border-radius: 999px;
+  background: #fff;
+  color: #161514;
+  box-shadow: 0 0 0 1.5px #161514;
+  transition: transform 340ms var(--ease-spring), width 160ms ease, background 300ms ease, color 300ms ease;
+}
+.theme-switch:active .ts-knob { width: 25px; }
+html.dark .theme-switch { background: #2b2750; color: #cfc8ff; }
+html.dark .ts-knob { transform: translateX(24px); background: #161514; color: #ffd84d; box-shadow: 0 0 0 1.5px #cfc8ff; }
+html.dark .theme-switch:active .ts-knob { transform: translateX(20px); }
+.ts-knob.is-swap .licon { animation: theme-swap 0.36s cubic-bezier(0.16, 1, 0.3, 1); }
+@keyframes theme-swap { from { opacity: 0; transform: rotate(-120deg) scale(0.5); } }
 
 /* The circle wipe: no default cross-fade under it (Component Library). */
 [data-vt-wipe]::view-transition-old(root),
 [data-vt-wipe]::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
 [data-vt-wipe]::view-transition-old(root) { z-index: 0; }
 [data-vt-wipe]::view-transition-new(root) { z-index: 1; }
-@media (prefers-reduced-motion: reduce) { .theme-ico.is-swap { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .ts-knob, .ts-knob.is-swap .licon { animation: none; transition: none; } }
 
 /* overflow-x: hidden on html/body (style.css) makes the page its own scroll
    box, which stops the sidebar from sticking; clip hides the same overflow
@@ -678,3 +724,10 @@ html, body { overflow-x: clip; }
 .hero h1, .page-head .page-title, .home-title { margin-bottom: 14px; }
 .page-head .page-title { margin-bottom: 0; }
 .page-head { margin-bottom: 20px; }
+/* Section titles share one size. */
+.week-title, .post-start-title, .needs-you-title, .ds-title, .onboard-section h2, .settings-card h2, .studio-card h2,
+.studio-lib-head h2, .tr-hero h2, .how-tiers h2, .welcome-demos h2, .start-guide-head h2, .res-h2, .cal-head-t h2 { font-size: var(--fs-xl); }
+.how-links { display: flex; gap: 10px; margin: 22px 0 0; }
+#view h3 { font-size: var(--fs-lg); }
+#view button, #view input, #view select, #view textarea { font-family: var(--font); }
+#view button:not([class]) { font-size: var(--fs-sm); }
