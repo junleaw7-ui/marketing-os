@@ -17,6 +17,7 @@
 //   competitors.json       { competitors: [..], notes: [..] }
 const fs = require('fs');
 const path = require('path');
+const { writeSafe } = require('./safe-write');
 const crypto = require('crypto');
 const R = require('./ranges');
 const SCOUT = require('./scout');
@@ -129,7 +130,7 @@ function createDashboards({ root, clientsDir, inbox, plans, postResults, insight
   function save(business, name, value) {
     const file = fileFor(business, name);
     fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`);
+    writeSafe(file, `${JSON.stringify(value, null, 2)}\n`);
   }
 
   /* ---------- ranges ---------- */

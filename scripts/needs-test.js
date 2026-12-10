@@ -37,6 +37,28 @@ test('recent failed posts come first; old ones are dropped', () => {
   assert.match(r.items[0].detail, /public media host/);
 });
 
+test('each send opens its own post, message or Activity line, never a page that is gone', () => {
+  const items = buildNeeds({ now, postOf: (d) => (d === 'mine.md' ? 'abc123' : ''), paused: true, actions: [
+    { id: 'f1', status: 'failed', summary: 'This week', draft: 'mine.md', createdAt: iso(-5) },
+    { id: 'f2', status: 'failed', summary: 'Old one', draft: 'old.md', createdAt: iso(-6) },
+    { id: 'p1', status: 'pending', action: 'send_reply', summary: 'Reply', createdAt: iso(-1), expiresAt: iso(60) },
+    { id: 's1', status: 'scheduled', summary: 'Later', createdAt: iso(-1) },
+  ] }).items;
+  const href = (text) => items.find((i) => i.title.includes(text)).go.href;
+  assert.strictEqual(href('This week'), '#/posts?open=abc123');
+  assert.strictEqual(href('Old one'), '#/activity?open=f2');
+  assert.strictEqual(href('Reply'), '#/inbox');
+  assert.strictEqual(href('paused'), '#/settings');
+  assert.ok(!/approvals|Outbox/i.test(JSON.stringify(items.map((i) => [i.title, i.sub, i.go]))));
+});
+
+test('a backup that stopped working for 2 days is urgent; a recent one is not', () => {
+  const kinds = (backup) => buildNeeds({ now, backup }).items.map((i) => i.kind);
+  assert.deepStrictEqual(kinds({ error: 'Disk full', last: { at: iso(-72) } }), ['backup']);
+  assert.deepStrictEqual(kinds({ error: 'Disk full', last: { at: iso(-20) } }), []);
+  assert.deepStrictEqual(kinds({ error: '', last: null }), []);
+});
+
 test('AI photos and finished videos needing a check; not uploads, not videos still making', () => {
   const r = buildNeeds({ now, media: [
     { id: 'a', kind: 'photo', source: 'gemini', check: 'pending', file: 'a.png', url: '/media/file/a', title: 'Window table', createdAt: now },

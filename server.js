@@ -30,6 +30,9 @@ const { createTokenExpiry } = require('./token-expiry');
 const { createMedia } = require('./media');
 const MAKECARDS = require('./makecards');
 const { createRuns } = require('./runs');
+const { writeSafe } = require('./safe-write');
+const { createBackups } = require('./backup');
+const { buildActivity } = require('./activity');
 const { createFiles } = require('./files');
 const { createInsights } = require('./insights');
 const { createDashboards, NOTE_SKILLS } = require('./dashboards');
@@ -163,7 +166,7 @@ function readBusinessType(business) {
 function writeBusinessType(business, input) {
   const type = BUSINESS_TYPES.includes(input && input.type) ? input.type : 'shop';
   const value = { type, listed: type === 'company' && Boolean(input && input.listed === true) };
-  fs.writeFileSync(businessTypePath(business), `${JSON.stringify(value, null, 2)}\n`);
+  writeSafe(businessTypePath(business), `${JSON.stringify(value, null, 2)}\n`);
   return value;
 }
 function businessTypeLine(t) {
@@ -351,7 +354,7 @@ function updateDraftFile(filename, fields, body) {
     lines = lines.filter((l) => !l.startsWith(`${key}:`));
     if (value !== null && value !== undefined && value !== false) lines.push(`${key}: ${value}`);
   }
-  fs.writeFileSync(file, `---\n${lines.join('\n')}\n---\n${body === undefined ? rest : body}`);
+  writeSafe(file, `---\n${lines.join('\n')}\n---\n${body === undefined ? rest : body}`);
 }
 
 function listClients() {
@@ -507,6 +510,26 @@ function runClaude(prompt, connectorRun, callback) {
   return runClaudePlain(prompt, null, callback, connectorRun);
 }
 
+// The apps a run opens, told to the owner as it happens ("Searching the web").
+function watchTools(stream, names, step) {
+  let rest = '';
+  stream.on('data', (chunk) => {
+    const lines = (rest + chunk).split('\n');
+    rest = lines.pop();
+    for (const line of lines) {
+      if (!line.includes('"tool_use"')) continue;
+      let msg;
+      try { msg = JSON.parse(line); } catch (err) { continue; }
+      for (const b of (msg.message && msg.message.content) || []) {
+        if (b.type !== 'tool_use') continue;
+        const app = /^mcp__([^_].*?)__/.exec(b.name);
+        if (b.name === 'WebSearch') step('Searching the web');
+        else if (app) step(`Looking in ${names[app[1]] || app[1]}`);
+      }
+    }
+  });
+}
+
 function runClaudePlain(prompt, timeoutMs, callback, connectorRun = null) {
   const args = ['-p', '--model', SETTINGS.model, ...(connectorRun ? connectorRun.args : [])];
   const options = connectorRun
@@ -517,6 +540,7 @@ function runClaudePlain(prompt, timeoutMs, callback, connectorRun = null) {
     args.push(...ONLINE.baseArgs, ...(connectorRun ? [] : ONLINE.runArgs));
     options.env = ONLINE.childEnv();
   }
+  const step = RUNS.stepper();
   let child;
   try {
     child = execFile('claude', args, options, (err, stdout, stderr) => {
@@ -529,6 +553,7 @@ function runClaudePlain(prompt, timeoutMs, callback, connectorRun = null) {
     // A failed spawn fails this one run, never the whole server.
     return setImmediate(() => callback(spawnErr, '', String(spawnErr.message || spawnErr), []));
   }
+  if (connectorRun && child.stdout) watchTools(child.stdout, connectorRun.names, step);
   child.stdin.on('error', () => {}); // the CLI exiting early must not crash the server
   child.stdin.end(prompt);
 }
@@ -564,7 +589,7 @@ app.post('/run-skill', async (req, res) => {
 // memory, and links the draft to any Outbox actions the run prepared and to
 // the weekly-plan task it was started from. done(err, { output, appCalls,
 // filename }); err is { status, error }.
-function runSkill({ skillName, brief, clientName, referenceFile, taskId, referenceNote, adsBlock, files }, done) {
+function runSkill({ skillName, brief, clientName, referenceFile, taskId, referenceNote, adsBlock, files, doing }, done) {
   const startedAt = Date.now();
 
   if (!isValidSkillName(skillName)) {
@@ -628,6 +653,15 @@ function runSkill({ skillName, brief, clientName, referenceFile, taskId, referen
   const connectorRun = CONNECTORS.forRun(skillName, isClientRun ? clientName : '');
   // Files the owner attached to this brief (only this business's own).
   const attached = FILES.forRun(isClientRun ? clientName : '', files);
+  // Shown to the owner while they wait, as each thing is really done.
+  const step = RUNS.stepper();
+  step('Read your brand profile');
+  const lib = LIBRARY.get(isClientRun ? clientName : '');
+  if (['facts', 'products', 'contacts', 'answers'].some((k) => (lib[k] || []).length)) step('Read your Shop and facts');
+  if (memory.selected.length) step('Read your past work');
+  if (attached.names.length) step('Read the files you added');
+  if (adsBlock) step('Read your ad results');
+  step(doing || 'Writing');
   const prompt = [
     `Use the "${skillName}" skill as defined below. Follow its process and`,
     `output format exactly. Reply with the output only — no preamble about`,
@@ -715,7 +749,7 @@ function runSkill({ skillName, brief, clientName, referenceFile, taskId, referen
       files: attached.names,
     });
     const output = applyCharCounts(unwrapFence(unwrapLines(dropNarration(made.text))));
-    fs.writeFileSync(outputPath, frontmatter + output);
+    writeSafe(outputPath, frontmatter + output);
 
     logLine('invocations.log', `${new Date().toISOString()} ${skillName} SUCCESS`);
     appendMemory(memoryPath, skillName, 'success', outputFilename, appsUsed, brief);
@@ -765,6 +799,8 @@ function isKnownBusiness(clientName) {
 // approving is not a tool the model can call: only these HTTP routes,
 // reachable from the dashboard page, can approve.
 const ACTIONS = createActions(ROOT);
+// The online copy keeps its data on the host's own disk.
+const BACKUPS = ONLINE ? null : createBackups({ root: ROOT });
 // Facebook and Instagram posts go out from Marketing OS itself
 // (connectors/meta-post), only after the owner approves each one.
 const SCHEDULER = createPublisher({ root: ROOT, actions: ACTIONS, settings: SETTINGS, labelFor: (name) => businessLabel(name), paused: () => actionsPaused(), isLinked: (b) => CONNECTORS.list(b).some((a) => a.id === 'meta-post' && a.linked) });
@@ -885,14 +921,15 @@ app.get('/actions', async (req, res) => {
 // Activity log for one business, newest first. The root profile is logged
 // as "marketing-os"; lines before 10 Dec 2026 used "pixel-and-co".
 const ROOT_LOG_NAMES = ['marketing-os', 'pixel-and-co'];
-app.get('/actions/log', (req, res) => {
-  const client = typeof req.query.client === 'string' ? req.query.client : '';
+function actionLog(client) {
   let lines = [];
   try { lines = fs.readFileSync(path.join(ROOT, 'logs', 'actions.log'), 'utf8').trim().split('\n'); } catch (err) { /* none yet */ }
-  const entries = lines.map((l) => { try { return JSON.parse(l); } catch (err) { return null; } })
-    .filter((e) => e && (((client ? e.business === client : ROOT_LOG_NAMES.includes(e.business)) || e.business === 'all')))
-    .reverse().slice(0, 100);
-  res.json(entries);
+  return lines.map((l) => { try { return JSON.parse(l); } catch (err) { return null; } })
+    .filter((e) => e && (((client ? e.business === client : ROOT_LOG_NAMES.includes(e.business)) || e.business === 'all')));
+}
+app.get('/actions/log', (req, res) => {
+  const client = typeof req.query.client === 'string' ? req.query.client : '';
+  res.json(actionLog(client).reverse().slice(0, 100));
 });
 
 app.post('/actions/pause', async (req, res) => {
@@ -1286,7 +1323,7 @@ app.put('/profile', (req, res) => {
   // Keep the version being replaced, so one bad save is always recoverable.
   const backupPath = path.join(path.dirname(paths.brandMdPath), 'BRAND.previous.md');
   fs.copyFileSync(paths.brandMdPath, backupPath);
-  fs.writeFileSync(paths.brandMdPath, text + '\n');
+  writeSafe(paths.brandMdPath, text + '\n');
 
   const timestamp = new Date().toISOString().slice(0, 16).replace('T', ' ');
   fs.appendFileSync(paths.memoryPath, `\n## ${timestamp} — brand-profile (edit)\nOwner updated BRAND.md via Edit my profile. Previous version kept as BRAND.previous.md.\n`);
@@ -2343,7 +2380,7 @@ async function fetchMetaInsights(business) {
   const items = await SCHEDULER.readNumbers(business);
   META_INSIGHTS.set(business || '', { at: Date.now(), items, lastFetch: new Date().toISOString() });
   fs.mkdirSync(path.dirname(META_NUMBERS_FILE), { recursive: true });
-  fs.writeFileSync(META_NUMBERS_FILE, JSON.stringify(Object.fromEntries(META_INSIGHTS), null, 2));
+  writeSafe(META_NUMBERS_FILE, JSON.stringify(Object.fromEntries(META_INSIGHTS), null, 2));
   return { items, note: '' };
 }
 
@@ -2373,7 +2410,7 @@ function rememberPosted(business, task) {
   fs.appendFileSync(memoryPath, `\n## ${timestamp} — post (posted)\nOwner ticked as posted${where}: ${oneLine(task.topic, 200)}.\n${task.draft ? `Output: memory/obsidian-vault/output/${task.draft}\n` : ''}`);
 }
 
-// What the last 4 weeks tell the next plan (learn.js): counted from this
+// What past posts tell the next plan (learn.js): counted from this
 // business's posts, their results and its customers' messages. Shown on the
 // Posts page and given to Plan my week as facts to use as given.
 function learnView(business) {
@@ -2397,7 +2434,22 @@ function planView(business) {
   try { items = MEDIA.list(business); } catch (err) { /* no media yet */ }
   const tasks = plan.tasks.map((t) => postView(business, t, sends, actions, items));
   const campaigns = [...new Set(tasks.map((t) => t.campaign).filter(Boolean))];
-  return { week, label, upcoming, plan: { ...plan, tasks, campaigns }, learn };
+  // The day each campaign is for: the owner's own date, else the day of its
+  // last planned or scheduled post.
+  const set = PLANS.campaignDates(business);
+  const campaignDates = {};
+  if (campaigns.length) {
+    const every = PLANS.allTasks(business);
+    for (const c of campaigns) {
+      const days = [
+        ...every.filter((t) => t.campaign === c).map((t) => t.postAt),
+        ...tasks.filter((t) => t.campaign === c).map((t) => t.post.when.scheduledAt),
+      ].map((d) => Date.parse(d || '')).filter(Number.isFinite);
+      const last = days.length ? isoDate(new Date(Math.max(...days))) : '';
+      campaignDates[c] = { date: set[c] || last, own: Boolean(set[c]) };
+    }
+  }
+  return { week, label, upcoming, plan: { ...plan, tasks, campaigns, campaignDates }, learn };
 }
 
 function planBusiness(value) {
@@ -2469,7 +2521,8 @@ app.post('/plan', async (req, res) => {
   const which = upcoming ? 'next week' : 'this week';
   const performance = latestPerformanceDraft(business);
   let learn = null;
-  try { learn = learnView(business); } catch (err) { /* plan without facts */ }
+  try { learn = learnView(business); RUNS.step('Counted how your past posts did'); } catch (err) { /* plan without facts */ }
+  RUNS.step('Checked the dates ahead');
   const brief = [
     `Plan ${which} only: ${label}.`,
     `Posts ${which}: exactly ${posts} post${posts === 1 ? '' : 's'}, so plan exactly ${posts} item${posts === 1 ? '' : 's'}.`,
@@ -2483,6 +2536,7 @@ app.post('/plan', async (req, res) => {
 ${learn.block}` : '');
   runSkill({
     skillName: 'content-strategy-and-bets',
+    doing: 'Planning your posts',
     brief,
     clientName: business,
     referenceFile: performance,
@@ -2528,6 +2582,17 @@ app.patch('/plan/tasks/:id', (req, res) => {
   if (done === true && before && !before.done) {
     try { rememberPosted(business, before); } catch (err) { /* memory note is optional */ }
   }
+  res.json(planView(business));
+});
+
+// The day a campaign is for ('' goes back to its last post's day).
+app.post('/plan/campaign-date', (req, res) => {
+  if (!fromDashboard(req)) return res.status(403).json({ error: 'Only the dashboard can do this.' });
+  const { clientName, campaign, date } = req.body || {};
+  const business = planBusiness(clientName);
+  if (business === null) return res.status(400).json({ error: 'Unknown business.' });
+  const out = PLANS.setCampaignDate(business, oneLine(campaign, 60), typeof date === 'string' ? date : '');
+  if (out.error) return res.status(400).json(out);
   res.json(planView(business));
 });
 
@@ -3261,6 +3326,38 @@ app.post('/canva/make', mediaRoute(async (b, body) => {
 app.get('/canva/designs', mediaRoute((b, body, req) => ({ items: CANVA.list(b, req.query.draft), jobs: CANVA.jobsFor(b, req.query.draft) }), { write: false }));
 app.post('/canva/:id/refresh', mediaRoute((b, body, req) => CANVA.refresh(b, req.params.id)));
 
+// The post of this week a draft belongs to ('' for older ones, which the
+// Posts page does not show).
+function thisWeekPost(business) {
+  const ids = new Set(((PLANS.current(business).plan || {}).tasks || []).map((t) => t.id));
+  const map = PLANS.postsByDraft(business);
+  return (draft) => (map[draft] && ids.has(map[draft].id) ? map[draft].id : '');
+}
+
+// Activity (activity.js): what went out, when, and who approved it.
+app.get('/activity', async (req, res) => {
+  await syncScheduled();
+  const b = planBusiness(req.query.client);
+  if (b === null) return res.status(400).json({ error: 'Unknown business.' });
+  const actions = ACTIONS.list(b);
+  const sentHere = new Set(actions.filter((a) => a.action === 'send_reply').map((a) => a.id));
+  res.json({
+    items: buildActivity({
+      entries: actionLog(b), actions, postOf: thisWeekPost(b),
+      replies: INBOX.list(b).filter((m) => m.repliedAt && !sentHere.has(m.actionId)).map((m) => ({ id: m.id, from: m.from, channel: m.channel, at: m.repliedAt })),
+      posts: PLANS.allTasks(b).filter((t) => t.done && t.doneAt).map((t) => ({ id: t.id, topic: t.topic, platform: t.platform, at: t.doneAt })),
+    }),
+  });
+});
+
+// The daily backup (backup.js): when the last one was made, and one now.
+app.get('/backups', (req, res) => res.json(BACKUPS ? BACKUPS.status() : { off: true }));
+app.post('/backups/run', async (req, res) => {
+  if (!fromDashboard(req)) return res.status(403).json({ error: 'Only the dashboard can do this.' });
+  if (!BACKUPS) return res.status(400).json({ error: 'The online copy is not backed up here.' });
+  try { await BACKUPS.run(); res.json(BACKUPS.status()); } catch (err) { res.status(500).json({ error: `The backup did not work: ${err.message}` }); }
+});
+
 // Needs you (needs.js): what only the owner can do, gathered for Home.
 app.get('/needs', mediaRoute((b) => {
   const meta = CONNECTORS.list(b).find((a) => a.id === 'meta');
@@ -3289,6 +3386,8 @@ app.get('/needs', mediaRoute((b) => {
     tokens: TOKEN_EXPIRY.forApp('meta') || [],
     metaLinked: Boolean(meta && meta.linked),
     paused: actionsPaused(),
+    backup: BACKUPS ? BACKUPS.status() : null,
+    postOf: thisWeekPost(b),
   });
 }, { write: false }));
 app.get('/canva/thumb/:id', (req, res) => {
@@ -3360,7 +3459,18 @@ fs.mkdirSync(OUTPUT_DIR, { recursive: true });
 app.listen(PORT, HOST, () => {
   console.log(`Marketing OS dashboard server running at http://${HOST}:${PORT}`);
   TOKEN_EXPIRY.refresh().catch(() => {}); // token end dates for the Apps page
+  // Sends cut off when Marketing OS last stopped: never tried again by
+  // themselves, the owner is asked to look (Needs you).
+  const stuck = ACTIONS.recover();
+  if (stuck) logLine('errors.log', `[${new Date().toISOString()}] [recover] ${stuck} send(s) were cut off by a stop`);
+  backUp();
 });
+
+/* ---------- Daily backup ---------- */
+function backUp() {
+  if (BACKUPS) BACKUPS.daily().catch((err) => logLine('errors.log', `[${new Date().toISOString()}] [backup] ${err.message}`));
+}
+setInterval(backUp, 3600 * 1000).unref();
 
 /* ---------- Posting at the set time ---------- */
 // Every minute, post the approved Facebook and Instagram posts that are due

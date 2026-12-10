@@ -5,15 +5,15 @@
  * Built after the Component Library: Living Charts (cards that lift, bars
  * with a travelling light that rest at their true values, the turning ring),
  * Spotlight Card (a glow under the pointer) and Data Table (filter tabs,
- * sortable columns, a row that opens for the detail) and Search Bar (one box
- * that opens wide, counts what it found and clears with one press).
+ * sortable columns, a row that opens for the detail) and Search Bar (a box
+ * opens under it: last searches, filters that turn into chips, campaigns).
  */
 (function () {
   const esc = (s) => escapeHtml(String(s == null ? '' : s));
   const KIND = { good: 'v-good', ok: 'v-none', warn: 'v-warn', bad: 'v-bad', wait: 'v-wait', none: 'v-none' };
   const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   // What the table remembers while the dashboard is open.
-  const table = () => (state.adsTable = state.adsTable || { show: 'all', q: '', sort: 'spend', dir: -1, open: '' });
+  const table = () => (state.adsTable = state.adsTable || { show: 'all', q: '', chips: [], sort: 'spend', dir: -1, open: '' });
 
   const FILTERS = [['all', 'All'], ['attention', 'Needs attention'], ['good', 'Working well'], ['rest', 'The rest']];
   const COLS = [
@@ -94,10 +94,43 @@
 
   // Search looks at what a row shows in words: name, goal and check.
   const words = (q) => q.toLowerCase().split(/\s+/).filter(Boolean);
-  const finds = (r, x, q) => {
-    const text = `${x.name} ${r.goalDefs[x.goal].label} ${x.check.label}`.toLowerCase();
-    return words(q).every((w) => text.includes(w));
+  const labelOf = { goal: (r, x) => r.goalDefs[x.goal].label, check: (r, x) => x.check.label };
+  const finds = (r, x, q, chips = table().chips) => {
+    const text = `${x.name} ${labelOf.goal(r, x)} ${x.check.label}`.toLowerCase();
+    return chips.every((c) => labelOf[c.by](r, x) === c.value) && words(q).every((w) => text.includes(w));
   };
+  // The last searches that led somewhere, newest first (this browser only).
+  const RECENT = 'adsSearches';
+  const recents = () => {
+    try { const list = JSON.parse(localStorage.getItem(RECENT) || '[]'); return Array.isArray(list) ? list.filter((x) => typeof x === 'string').slice(0, 4) : []; } catch (e) { return []; }
+  };
+  const remember = (q) => {
+    if (q.length < 2) return;
+    try { localStorage.setItem(RECENT, JSON.stringify([q, ...recents().filter((x) => x.toLowerCase() !== q.toLowerCase())].slice(0, 4))); } catch (e) { /* storage blocked */ }
+  };
+  // The box under the search: what can be picked for these words.
+  function choices(r) {
+    const { q, chips } = table();
+    const left = r.campaigns.filter((x) => finds(r, x, '', chips));
+    const filters = ['goal', 'check'].filter((by) => !chips.some((c) => c.by === by)).flatMap((by) => {
+      const n = new Map();
+      left.forEach((x) => { const v = labelOf[by](r, x); n.set(v, (n.get(v) || 0) + 1); });
+      return [...n].filter(([v, k]) => (k < left.length || q) && words(q).every((w) => v.toLowerCase().includes(w))).map(([value, count]) => ({ type: 'filter', by, value, count }));
+    });
+    const hits = r.campaigns.filter((x) => finds(r, x, q)).sort((a, b) => b.spend - a.spend).slice(0, 6).map((x) => ({ type: 'hit', x }));
+    return [
+      { title: 'Last searches', list: q || chips.length ? [] : recents().map((text) => ({ type: 'recent', text })) },
+      { title: 'Filters', list: filters.slice(0, q ? 3 : 7) },
+      { title: 'Campaigns', list: hits },
+    ].filter((g) => g.list.length);
+  }
+  function optionHtml(r, o, i) {
+    const { q } = table();
+    const open = (body) => `<div class="ar-opt ar-opt-${o.type}" id="ar-opt-${i}" role="option" aria-selected="false" data-i="${i}">${body}</div>`;
+    if (o.type === 'recent') return open(`<i>${licon('history', 16)}</i><span><b>${esc(o.text)}</b></span>${licon('arrow-right', 15, 'ar-opt-go')}`);
+    if (o.type === 'filter') return open(`<i>${licon('list-filter', 15)}</i><span><em>${o.by === 'goal' ? 'Goal' : 'Check'}</em> <b>${marked(o.value, q)}</b></span><small>${o.count}</small>`);
+    return open(`<i>${licon('megaphone', 15)}</i><span><b>${marked(o.x.name, q)}</b><em>${esc(labelOf.goal(r, o.x))}</em></span><small>${RM(o.x.spend)}</small>`);
+  }
   // The text with the searched words marked.
   function marked(text, q) {
     const list = words(q).sort((a, b) => b.length - a.length).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
@@ -122,7 +155,7 @@
     const max = Math.max(1, ...r.campaigns.map((x) => x.spend));
     if (!list.length) {
       const elsewhere = s.show !== 'all' && r.campaigns.filter((x) => finds(r, x, s.q)).length;
-      return `<tr><td colspan="7" class="ar-none"><div>${s.q ? `<p>Nothing found for <b>${esc(s.q)}</b></p><button type="button" class="secondary-btn" data-none="${elsewhere ? 'all' : 'clear'}">${elsewhere ? 'Look in all campaigns' : 'Clear the search'}</button>` : 'No campaigns here.'}</div></td></tr>`;
+      return `<tr><td colspan="7" class="ar-none"><div>${s.q || s.chips.length ? `<p>Nothing found for <b>${esc([...s.chips.map((c) => c.value), s.q].filter(Boolean).join(' · '))}</b></p><button type="button" class="secondary-btn" data-none="${elsewhere ? 'all' : 'clear'}">${elsewhere ? 'Look in all campaigns' : 'Clear the search'}</button>` : 'No campaigns here.'}</div></td></tr>`;
     }
     const fact = (label, v) => `<div><dt>${label}</dt><dd>${v}</dd></div>`;
     return list.map((x, i) => {
@@ -152,6 +185,8 @@
     const s = table();
     const group = groupOf(r);
     const n = (k) => (k === 'all' ? r.campaigns.length : r.campaigns.filter((x) => group(x) === k).length);
+    // Another range may not have this goal or check any more.
+    s.chips = s.chips.filter((c) => r.campaigns.some((x) => labelOf[c.by](r, x) === c.value));
     if (s.show !== 'all' && !n(s.show)) s.show = 'all';
     return `
       <section class="ar-table" id="ar-table">
@@ -159,9 +194,14 @@
           <h2 class="ic-title">Campaigns</h2>
           <div class="ar-tabs" role="group" aria-label="Show">${FILTERS.filter(([k]) => n(k)).map(([k, label]) => `<button type="button" class="ar-tab${s.show === k ? ' on' : ''}" data-show="${k}" aria-pressed="${s.show === k}"><span>${label}</span> <b>${n(k)}</b></button>`).join('')}</div>
           <div class="ar-search" role="search">
-            <label>${licon('search', 17)}<input type="search" data-no-mic enterkeyhint="search" autocomplete="off" spellcheck="false" placeholder="Find a campaign" aria-label="Find a campaign" value="${esc(s.q)}"></label>
-            <span class="ar-found" aria-live="polite"></span>
-            <button type="button" class="ar-clear" aria-label="Clear the search" title="Clear the search">${licon('x', 15)}</button>
+            <div class="ar-box">
+              ${licon('search', 17)}
+              <span class="ar-chips"></span>
+              <input type="search" data-no-mic role="combobox" aria-expanded="false" aria-controls="ar-drop" aria-autocomplete="list" enterkeyhint="search" autocomplete="off" spellcheck="false" placeholder="Find a campaign" aria-label="Find a campaign" value="${esc(s.q)}">
+              <span class="ar-found" aria-live="polite"></span>
+              <button type="button" class="ar-clear" aria-label="Clear the search" title="Clear the search">${licon('x', 15)}</button>
+            </div>
+            <div class="ar-drop" id="ar-drop" role="listbox" aria-label="Find a campaign"></div>
           </div>
           <button type="button" class="icon-btn" id="res-csv" aria-label="Download CSV" title="Download CSV">${licon('download', 18)}</button>
         </div>
@@ -337,13 +377,64 @@
         b.querySelector('b').textContent = n;
         b.classList.toggle('is-none', !n);
       });
-      searchEl.classList.toggle('has-q', Boolean(q));
-      searchEl.querySelector('.ar-found').textContent = q ? `${tb.querySelectorAll('.ar-row').length}` : '';
+      const { chips } = table();
+      const on = Boolean(q || chips.length);
+      searchEl.classList.toggle('has-q', on);
+      searchEl.classList.toggle('has-chips', Boolean(chips.length));
+      searchEl.querySelector('.ar-chips').innerHTML = chips.map((c) => `<span class="ar-chip">${esc(c.value)}<button type="button" data-chip="${c.by}" aria-label="Remove ${esc(c.value)}">${licon('x', 13)}</button></span>`).join('');
+      input.placeholder = chips.length || searchEl.classList.contains('is-open') ? '' : 'Find a campaign';
+      searchEl.querySelector('.ar-found').textContent = on ? `${tb.querySelectorAll('.ar-row').length}` : '';
     };
     const search = (q) => {
       table().q = q.trim();
       if (input.value.trim() !== table().q) input.value = table().q;
       paint();
+      fillDrop();
+    };
+    const clearAll = () => { table().chips = []; search(''); };
+
+    // The box under the search. It only lists what is in this table.
+    const drop = searchEl.querySelector('.ar-drop');
+    let options = [];
+    let at = -1;
+    const mark = (i) => {
+      at = i;
+      drop.querySelectorAll('.ar-opt').forEach((el, k) => {
+        el.classList.toggle('is-at', k === i);
+        el.setAttribute('aria-selected', String(k === i));
+        if (k === i) el.scrollIntoView({ block: 'nearest' });
+      });
+      if (i >= 0) input.setAttribute('aria-activedescendant', `ar-opt-${i}`); else input.removeAttribute('aria-activedescendant');
+    };
+    function fillDrop() {
+      if (!searchEl.classList.contains('is-open')) return;
+      const groups = choices(r);
+      options = groups.flatMap((g) => g.list);
+      let i = 0;
+      drop.innerHTML = groups.map((g) => `<div role="group" aria-label="${g.title}"><p class="ar-drop-t">${g.title}</p>${g.list.map((o) => optionHtml(r, o, i++)).join('')}</div>`).join('') || '<p class="ar-drop-none">Nothing found</p>';
+      mark(-1);
+    }
+    const openDrop = (on) => {
+      if (searchEl.classList.contains('is-open') === on) return;
+      searchEl.classList.toggle('is-open', on);
+      input.setAttribute('aria-expanded', String(on));
+      input.placeholder = on || table().chips.length ? '' : 'Find a campaign';
+      if (on) fillDrop(); else mark(-1);
+    };
+    const pick = (o) => {
+      const s = table();
+      if (o.type === 'recent') { input.value = o.text; search(o.text); return; }
+      if (o.type === 'filter') {
+        s.chips = [...s.chips, { by: o.by, value: o.value }];
+        showOnly('all');
+        search('');
+        return;
+      }
+      remember(s.q);
+      openDrop(false);
+      showOnly('all');
+      toggle(o.x.id, true);
+      tableEl.querySelector(`.ar-row[data-id="${CSS.escape(o.x.id)}"]`).scrollIntoView({ behavior: calm() ? 'auto' : 'smooth', block: 'nearest' });
     };
     const showOnly = (k) => {
       table().show = k;
@@ -361,17 +452,43 @@
       if (btn) btn.focus({ preventScroll: true });
     };
     paint(true);
-    input.addEventListener('input', () => search(input.value));
+    input.addEventListener('input', () => { openDrop(true); search(input.value); });
+    input.addEventListener('focus', () => openDrop(true));
+    input.addEventListener('click', () => openDrop(true));
     input.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && input.value) { e.stopPropagation(); search(''); }
-      // Enter opens the first one found.
-      if (e.key === 'Enter' && table().q) {
-        const first = tableEl.querySelector('.ar-row');
+      const isOpen = searchEl.classList.contains('is-open');
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        if (!isOpen) { openDrop(true); return; }
+        if (options.length) mark(e.key === 'ArrowDown' ? (at + 1) % options.length : (at <= 0 ? options.length : at) - 1);
+      } else if (e.key === 'Enter') {
         e.preventDefault(); // or the key press would also click the row it lands on
-        if (first) toggle(first.dataset.id, true);
+        const first = options.find((o) => o.type === 'hit');
+        if (isOpen && options[at]) pick(options[at]);
+        else if (table().q && first) pick(first);
+      } else if (e.key === 'Escape' && (isOpen || input.value)) {
+        e.stopPropagation();
+        if (isOpen) openDrop(false); else search('');
+      } else if (e.key === 'Backspace' && !input.value && table().chips.length) {
+        table().chips = table().chips.slice(0, -1);
+        search('');
       }
     });
-    searchEl.querySelector('.ar-clear').addEventListener('click', () => { search(''); input.focus(); });
+    // Presses inside the box keep the typing cursor where it is.
+    searchEl.addEventListener('pointerdown', (e) => { if (e.target !== input) e.preventDefault(); });
+    searchEl.addEventListener('mousedown', (e) => { if (e.target !== input) e.preventDefault(); });
+    drop.addEventListener('pointermove', (e) => { const o = e.target.closest('.ar-opt'); if (o && Number(o.dataset.i) !== at && e.pointerType === 'mouse') mark(Number(o.dataset.i)); });
+    drop.addEventListener('click', (e) => { const o = e.target.closest('.ar-opt'); if (o) pick(options[Number(o.dataset.i)]); });
+    searchEl.querySelector('.ar-box').addEventListener('click', (e) => {
+      const off = e.target.closest('[data-chip]');
+      if (off) { table().chips = table().chips.filter((c) => c.by !== off.dataset.chip); search(input.value); } else if (e.target.closest('.ar-clear')) clearAll();
+      input.focus();
+    });
+    searchEl.addEventListener('focusout', (e) => {
+      if (searchEl.contains(e.relatedTarget)) return;
+      if (tableEl.querySelector('.ar-row')) remember(table().q);
+      openDrop(false);
+    });
     tableEl.addEventListener('click', (e) => {
       const s = table();
       const show = e.target.closest('[data-show]');
@@ -379,7 +496,7 @@
       const row = e.target.closest('.ar-row');
       const none = e.target.closest('[data-none]');
       if (none) {
-        if (none.dataset.none === 'all') { showOnly('all'); paint(true); } else search('');
+        if (none.dataset.none === 'all') { showOnly('all'); paint(true); } else clearAll();
         input.focus();
       } else if (show) {
         showOnly(show.dataset.show);
@@ -413,7 +530,7 @@
     bodyEl.addEventListener('click', async (e) => {
       const jump = e.target.closest('[data-jump]');
       if (jump) {
-        search('');
+        clearAll();
         showOnly('all');
         toggle(jump.dataset.jump, true);
         const row = tableEl.querySelector(`.ar-row[data-id="${CSS.escape(jump.dataset.jump)}"]`);

@@ -36,7 +36,7 @@ Using it: `USER_GUIDE.md` (day-to-day) and `docs/OWNER_WALKTHROUGH.md`
   (with their source), products and prices, how to reach us, and standard
   answers, checked once by the owner. Every skill run for the business
   reads them; anything missing is written as `[NEED: ...]`, shown under the
-  draft as a box to fill in, with **Save to library**. The Outbox check
+  draft as a box to fill in, with **Save to library**. The check before sending
   warns about a price the library doesn't hold. It can also be filled from
   a price list (Excel/CSV: the owner picks the heading row and columns,
   each row is checked as new, update or error before import, cells copied
@@ -98,20 +98,32 @@ Using it: `USER_GUIDE.md` (day-to-day) and `docs/OWNER_WALKTHROUGH.md`
   Monitoring, and a **Web page reader** (the official mcp-server-fetch,
   pinned, public pages only) for Competitor Analysis and Landing Page
   Copy, **Gmail** (read the inbox, send approved replies), **WhatsApp
-  messages** (Cloud API webhook in, approved replies out) and **pendpost**
-  (owner-only scheduling of Facebook and Instagram posts). Each skill's box in the dashboard says which apps it uses,
+  messages** (Cloud API webhook in, approved replies out) and **Facebook and
+  Instagram posting** (`connectors/meta-post`, for the owner only). Each skill's box in the dashboard says which apps it uses,
   could use, or that it needs none. Run `npm run validate` after changing `connectors.json`:
   it starts each local app server and fails if any tool it offers isn't
   classified as read, draft, or blocked, if a draft gateway offers anything
   beyond its draft tools, or if a server version isn't pinned
 - Every skill run is a **draft** — the system never publishes, sends, or
   posts anything on its own. When a brief asks to send, a skill can only
-  *prepare* the action: it waits in the **Outbox** with a preview
+  *prepare* the action: it waits on its post or message with a preview
   and a brand check (placeholders, hard-to-prove claims, pressure wording,
   missing opt-out, a weekday that doesn't match its date). Only the
   owner's approval there makes the server send it. Actions expire after
   72 hours, one switch pauses all sending, and every step is logged in
-  `logs/actions.log`. Design reference: pendpost (MIT)
+  `logs/actions.log`. Design reference: pendpost (MIT). **Business →
+  Activity** (`activity.js`) reads that log back: what went out, when, who
+  approved it, what failed and why. If the server stops while something is
+  going out, it is marked failed on the next start and never sent again by
+  itself (`recover` in `actions.js`)
+- Safe saving and a daily backup: data files are written to a temporary file
+  first, then swapped in (`safe-write.js`), and a file found cut off is kept
+  aside. Once a day everything but `.env` is copied outside OneDrive
+  (`backup.js`, `%LOCALAPPDATA%\MarketingOS\backups` or `BACKUP_DIR`),
+  unchanged files stored once, 14 days kept. `npm run restore-backup` lists
+  the days and brings one back
+- Tests: `npm test` runs every `test:*` script, with no internet or model
+  calls, and GitHub runs them on every push (`.github/workflows/tests.yml`)
 - Persistent memory (`MEMORY.md` + an Obsidian vault) so context carries
   across sessions. Each run's entry records a line from its brief. A run's
   prompt gets 15 entries: the 5 most recent plus the older entries most
@@ -142,8 +154,10 @@ Using it: `USER_GUIDE.md` (day-to-day) and `docs/OWNER_WALKTHROUGH.md`
     newsletter, Facebook, company website). Each asks a few labelled
     questions that build the brief, which is saved on the post; the owner
     lands on Posts, where the card writes the words.
-  - **Posts**: this week's posts as cards grouped by campaign
-    (`plans.js`). Each card says **How it goes out** and shows one status
+  - **Posts**: this week's posts as short rows grouped by campaign
+    (`plans.js`); a row opens its post under it, one at a time. A campaign's
+    row shows days to go (the owner's date, else its last post's), how many
+    posts are ready and what the rest wait for. Each row's dots are one status
     ladder: Words → Check → Picture → Post → Scheduled → Out → Results
     (Send instead of Post for WhatsApp and email; no Scheduled for one
     the owner puts up). Results hold views, likes, comments, replies
@@ -154,8 +168,9 @@ Using it: `USER_GUIDE.md` (day-to-day) and `docs/OWNER_WALKTHROUGH.md`
     are not shown on posts. "Plan my week" (top of Posts) runs Content
     Strategy & Bets for one week with the owner's note, the festive dates,
     the latest Performance Mining draft, this month's ad results and what
-    was posted last week, plus **What your last 4 weeks show**
-    (`learn.js`, step D): posts that went out, most and least seen, kinds
+    was posted last week, plus **What your posts show** (`learn.js`, step D),
+    the last 4 weeks and all time (the last 4 weeks win when they disagree):
+    posts that went out, most and least seen, kinds
     of post and platforms compared only with 2+ posts each, and the top
     customer topics, all counted by the server and given to the plan as
     facts to use as given. Each planned post keeps a reason in the
@@ -188,7 +203,7 @@ Using it: `USER_GUIDE.md` (day-to-day) and `docs/OWNER_WALKTHROUGH.md`
     first draft (word-level edit distance, `edits.js`, `npm run
     test:edits`) and Ask for changes counts rewrites; the page shows the
     average share changed and each ready draft's own.
-  - **Inbox** (`inbox.js`, Messages tab, next to Outbox): messages pasted in by the
+  - **Inbox** (`inbox.js`, Messages tab): messages pasted in by the
     owner, or read from Gmail (`connectors/gmail/read.js`: IMAP with an
     App Password, mailbox opened read-only and fetched with BODY.PEEK, so
     nothing is marked read; newsletters and automatic mail skipped;
@@ -201,9 +216,8 @@ Using it: `USER_GUIDE.md` (day-to-day) and `docs/OWNER_WALKTHROUGH.md`
     runs the `reply-and-route` skill with the message as `[EXTERNAL]`
     data: type, urgency, who handles it, and a reply from the business
     library with `[NEED: ...]` gaps. Unanswered messages show in Needs
-    you. Nothing is sent from the Inbox: **Send reply…** on an email only
-    prepares an Outbox item (refused while a `[NEED: ...]` gap is left);
-    after the owner approves it, the server sends it with nodemailer
+    you. **Send** on an email shows the check (refused while a
+    `[NEED: ...]` gap is left); after the owner clicks **Yes, send now**, the server sends it with nodemailer
     through Gmail SMTP (`connectors/gmail/execute.js`), in the same thread.
     A WhatsApp reply goes through the Cloud API
     (`connectors/whatsapp/execute.js`) only within 24 hours of the

@@ -7,6 +7,7 @@
 // Replies go out only through the Outbox, after the owner approves them.
 const fs = require('fs');
 const path = require('path');
+const { writeSafe } = require('./safe-write');
 const crypto = require('crypto');
 
 const MAX_MESSAGES = 300;
@@ -41,7 +42,7 @@ function createInbox({ root, clientsDir }) {
       const i = list.map((m) => m.status).lastIndexOf('done');
       list.splice(i >= 0 ? i : list.length - 1, 1);
     }
-    fs.writeFileSync(file, `${JSON.stringify(list, null, 2)}\n`);
+    writeSafe(file, `${JSON.stringify(list, null, 2)}\n`);
   }
 
   function list(business) {
@@ -93,6 +94,7 @@ function createInbox({ root, clientsDir }) {
     if (!m) throw new Error('Message not found.');
     if (changes.status !== undefined) {
       if (!STATUSES.includes(changes.status)) throw new Error('Unknown status.');
+      if (changes.status === 'replied' && m.status !== 'replied') m.repliedAt = new Date().toISOString();
       m.status = changes.status;
     }
     for (const key of ['draft', 'type', 'urgency', 'handler', 'actionId']) {

@@ -11,6 +11,7 @@
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
+const { writeSafe } = require('./safe-write');
 const express = require('express');
 
 const COOKIE = 'mos_access';
@@ -73,7 +74,7 @@ function createOnline({ env = process.env, root, now = Date.now } = {}) {
     const n = used();
     if (n >= dailyRuns) return false;
     fs.mkdirSync(path.dirname(usageFile), { recursive: true });
-    fs.writeFileSync(usageFile, JSON.stringify({ day: today(), runs: n + 1 }));
+    writeSafe(usageFile, JSON.stringify({ day: today(), runs: n + 1 }));
     return true;
   }
 

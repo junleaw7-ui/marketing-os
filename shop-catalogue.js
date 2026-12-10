@@ -18,6 +18,7 @@
 //    model ever supplies a number here.
 const fs = require('fs');
 const path = require('path');
+const { writeSafe } = require('./safe-write');
 const crypto = require('crypto');
 
 const CHANNELS = {
@@ -177,7 +178,7 @@ function createShop({ root, clientsDir, library }) {
   function write(business, data) {
     const file = fileFor(business);
     fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, `${JSON.stringify(data, null, 2)}\n`);
+    writeSafe(file, `${JSON.stringify(data, null, 2)}\n`);
   }
 
   // The same order line imported twice (the next month's report overlaps)

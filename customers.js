@@ -12,6 +12,7 @@
 // (memory/customers.json, clients/<name>/customers.json; git-ignored).
 const fs = require('fs');
 const path = require('path');
+const { writeSafe } = require('./safe-write');
 
 const MAX = 5000;
 const LIST_SIZE = 256; // WhatsApp Business app: contacts per broadcast list
@@ -78,7 +79,7 @@ function createCustomers({ root, clientsDir }) {
   function write(business, contacts) {
     const file = fileFor(business);
     fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, `${JSON.stringify({ contacts, updatedAt: new Date().toISOString() }, null, 2)}\n`);
+    writeSafe(file, `${JSON.stringify({ contacts, updatedAt: new Date().toISOString() }, null, 2)}\n`);
   }
 
   // Many contacts at once. overwrite: name, tags and agreed of an existing

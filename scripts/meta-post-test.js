@@ -106,6 +106,33 @@ async function setup(opts = {}) {
     check('posted only once', t.meta.calls.filter((c) => c.method === 'POST' && c.path === 'PAGE/photos').length === posts);
   }
 
+  console.log('Marketing OS stops while a post is going out');
+  {
+    const t = await setup();
+    const out = await t.pub.prepare({ business: '', text: 'x', platforms: ['facebook', 'instagram'], postNow: true, media: { name: 'a.png', base64: PNG } });
+    await t.approve(out.action.id);
+    // Facebook has it, then the computer stops before Instagram answers.
+    const real = t.meta.fetchImpl;
+    let midway = null;
+    const halted = createPublisher({
+      root: t.root, actions: t.actions, settings: { meta: { postBusiness: '' } }, labelFor: () => 'AP Hair', paused: () => false, now: t.getClock,
+      fetchImpl: (u, o) => { if (String(u).includes('/IG/media')) { midway = t.actions.read(out.action.id); return new Promise(() => {}); } return real(u, o); },
+    });
+    halted.tick({ id: out.action.id });
+    for (let i = 0; i < 100 && !midway; i += 1) await new Promise((r) => { setTimeout(r, 20); }); // eslint-disable-line no-await-in-loop
+    check('what is already out is saved while the rest goes out', Boolean(midway && midway.payload.sending && midway.payload.posted.facebook));
+    check('it can not be moved or cancelled at that moment', Boolean((await t.pub.cancel(midway)).error) && Boolean((await t.pub.reschedule(midway, new Date(t.getClock() + 3600000).toISOString())).error));
+    t.actions.recover();
+    const posts = () => t.meta.calls.filter((c) => c.method === 'POST' && c.path === 'PAGE/photos').length;
+    const before = posts();
+    await t.tick();
+    check('after a restart it is not posted twice', posts() === before && t.actions.read(out.action.id).status === 'failed');
+    const again = await t.pub.reschedule(t.actions.read(out.action.id), new Date(t.getClock() + 600000).toISOString(), 'owner');
+    t.setClock(t.getClock() + 700000);
+    await t.tick();
+    check('trying again posts only what is missing', again.action && t.actions.read(out.action.id).status === 'published' && t.actions.read(out.action.id).payload.posted.facebook.postId === 'PAGE_POST1');
+  }
+
   console.log('Missing permission and failures');
   {
     const t = await setup({ scopes: ['pages_read_engagement'] });

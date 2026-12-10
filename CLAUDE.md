@@ -139,8 +139,10 @@ or the Inbox message), after a brand check; only then does the server
 (never the model) run that app's executor with tokens from `.env`.
 Actions expire after 72 hours, the pause switch in Settings stops all
 sending and posting at once, and every proposal, decision and result is
-written to `logs/actions.log`. There is no auto-approve and no Outbox
-page. The design follows pendpost (github.com/pendpost/pendpost, MIT),
+written to `logs/actions.log`, which Business → **Activity** (`activity.js`)
+reads back: what went out, when, who approved it. There is no auto-approve
+and no Outbox page. Anything cut off half-way by a stop is marked failed on
+the next start, never sent again by itself. The design follows pendpost (github.com/pendpost/pendpost, MIT),
 except that approving is never a tool the model can call.
 
 Product photos and videos (Create → Photos & videos, `media.js`) are
@@ -237,7 +239,8 @@ only opens an existing page (a post started on Home with its first answer
 filled in, Plan my week, Inbox, Library).
 **Plan my week** also gets the Malaysian festive and sales dates of the
 next 4 weeks (`festive.js`; moon-dated ones marked "date to confirm"),
-and **What your last 4 weeks show** (`learn.js`): facts the server counts
+and **What your posts show** (`learn.js`): facts the server counts, for the
+last 4 weeks and for all time (the last 4 weeks win when they disagree),
 from the business's own posts, their results and its customers' message
 topics, given as facts to use as given. Each planned post carries a
 **Why** in plain words, kept with the plan and not shown on the post; a Why
@@ -256,7 +259,10 @@ results) · Business (incl. More: All tools, Photos & videos, All drafts,
 How it works). A post is made on its own card: Home's **Write my draft**
 saves the brief on the post and opens Posts, where the words are written,
 edited and accepted with **Use this**; **Add a photo** opens Photos &
-videos over the card. Owners see two words for yes: **Use this** for a
+videos over the card. On Posts each post is one short row (app, topic, step
+dots, what it needs) that opens the card under it, one at a time; a
+campaign's row shows days to go (the owner's date, else its last post's),
+how many are ready and what the rest wait for. Owners see two words for yes: **Use this** for a
 step, **Approve** for anything that goes out. Tool names are not shown on
 posts. Each page has one title, named as in the menu, with no line under it and no
 label above it; the slim bar names the page only once its title has scrolled
@@ -294,7 +300,8 @@ Long runs (drafts, rewrites, the week plan, photos, reading a website or
 files, notes, replies) belong to the dashboard, not to the page that
 started them (`public/runs.js`, `runs.js`). The owner can open another
 page, close the panel or refresh: a small list at the bottom right shows
-what is still working and what is ready, with **Open**. The server keeps
+what is still working (with the real step it is on) and what is ready, with
+**Open**. The server keeps
 each answer for 2 hours in memory; only restarting the server stops a run.
 
 The online copy (`online.js`, `docs/ONLINE.md`) is for friends to try: a
@@ -305,6 +312,11 @@ sending, connected apps and videos refused. It starts without the owner's
 customers, posts or photos. The owner's computer is not affected.
 `npm run try` (`scripts/try-online.js`) is the short version: the same mode
 in a separate copy on the owner's computer, through a cloudflared link.
+
+Data files are saved with `writeSafe` (`safe-write.js`), never a plain
+`writeFileSync`. `backup.js` copies everything but `.env` once a day to a
+folder outside OneDrive and keeps 14 days (Settings → Daily backup; `npm run
+restore-backup`). `npm test` runs every test; GitHub runs it on each push.
 
 ## Git workflow
 

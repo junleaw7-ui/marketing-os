@@ -129,4 +129,17 @@ test('setResults: whole numbers only, a link must be https, null clears', () => 
   assert.strictEqual(plans.allTasks('sunrise-cafe').find((x) => x.id === id).results, undefined);
 });
 
+test('a campaign date is kept per business, can be cleared, and bad ones are refused', () => {
+  const { plans } = setup();
+  assert.deepStrictEqual(plans.campaignDates('sunrise-cafe'), {});
+  assert.ok(!plans.setCampaignDate('sunrise-cafe', 'Christmas', '2026-12-25').error);
+  assert.strictEqual(plans.campaignDates('sunrise-cafe').Christmas, '2026-12-25');
+  assert.ok(plans.setCampaignDate('sunrise-cafe', 'Christmas', '25 Dec').error);
+  assert.ok(plans.setCampaignDate('sunrise-cafe', '', '2026-12-25').error);
+  plans.setCampaignDate('sunrise-cafe', '__proto__', '2026-12-25');
+  assert.strictEqual({}.date, undefined);
+  plans.setCampaignDate('sunrise-cafe', 'Christmas', '');
+  assert.strictEqual(plans.campaignDates('sunrise-cafe').Christmas, undefined);
+});
+
 console.log(`\n${passed} passed`);

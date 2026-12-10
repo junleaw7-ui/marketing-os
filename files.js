@@ -11,6 +11,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { writeSafe } = require('./safe-write');
 const zlib = require('zlib');
 const crypto = require('crypto');
 const { execFile } = require('child_process');
@@ -318,7 +319,7 @@ function createFiles({ root, clientsDir, now = () => Date.now(), frameFn = video
       for (const f of fs.readdirSync(dir)) if (f.startsWith(`${id}.`)) fs.rmSync(path.join(dir, f), { force: true });
       return { error: `This file couldn't be read: ${err.message}.` };
     }
-    fs.writeFileSync(metaPath(business, id), JSON.stringify(meta, null, 2));
+    writeSafe(metaPath(business, id), JSON.stringify(meta, null, 2));
     return { file: view(meta) };
   }
 

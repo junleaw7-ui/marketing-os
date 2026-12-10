@@ -10,8 +10,16 @@ const RECENT = 14 * DAY;
 const hoursLeft = (iso, now) => Math.max(0, Math.round((Date.parse(iso) - now) / 3600000));
 const time = (v) => (typeof v === 'number' ? v : Date.parse(v) || 0);
 
-function buildNeeds({ messages = [], actions = [], media = [], designs = [], posts = [], unfinished = null, tokens = [], metaLinked = false, paused = false, now = Date.now() }) {
+function buildNeeds({ messages = [], actions = [], media = [], designs = [], posts = [], unfinished = null, tokens = [], metaLinked = false, paused = false, postOf = () => '', backup = null, now = Date.now() }) {
   const out = [];
+  // Where a send or post is looked at: its post (this week's), the message
+  // it answers, else its line on the Activity page.
+  const placeOf = (a) => {
+    const post = a.draft ? postOf(a.draft) : '';
+    if (post) return { type: 'link', href: `#/posts?open=${post}`, label: 'Open the post' };
+    if (a.action === 'send_reply' && a.status === 'pending') return { type: 'link', href: '#/inbox', label: 'Open Messages' };
+    return { type: 'link', href: `#/activity?open=${a.id}`, label: 'See it' };
+  };
 
   // This week's posts still being made: one line, by what each one needs
   // next (replaces the separate counters that used to sit on Home).
@@ -37,8 +45,8 @@ function buildNeeds({ messages = [], actions = [], media = [], designs = [], pos
     out.push({
       kind: 'outbox', urgent: soonest < 24, at: Math.max(...pending.map((a) => time(a.createdAt))),
       title: `${pending.length} things waiting for your OK`,
-      detail: Number.isFinite(soonest) ? `The first expires in ${soonest < 1 ? 'under an hour' : `${soonest} hour${soonest === 1 ? '' : 's'}`} if you don't decide.` : 'In the Outbox.',
-      go: { type: 'link', href: '#/approvals', label: 'Open Outbox' },
+      detail: Number.isFinite(soonest) ? `The first expires in ${soonest < 1 ? 'under an hour' : `${soonest} hour${soonest === 1 ? '' : 's'}`} if you don't decide.` : 'Nothing goes out until you say yes.',
+      go: { type: 'link', href: '#/activity?show=waiting', label: 'See them' },
     });
   }
   for (const a of actions) {
@@ -47,15 +55,15 @@ function buildNeeds({ messages = [], actions = [], media = [], designs = [], pos
       out.push({
         kind: 'outbox', urgent: h !== null && h < 24, at: time(a.createdAt),
         title: `Waiting for your OK: ${a.summary || 'a message or post'}`,
-        detail: h === null ? 'In the Outbox.' : h < 1 ? 'Expires within the hour.' : `Expires in ${h} hour${h === 1 ? '' : 's'} if you don't decide.`,
-        go: { type: 'link', href: '#/approvals', label: 'Open Outbox' },
+        detail: h === null ? 'It goes out only when you say yes.' : h < 1 ? 'Expires within the hour.' : `Expires in ${h} hour${h === 1 ? '' : 's'} if you don't decide.`,
+        go: placeOf(a),
       });
     } else if (a.status === 'failed' && now - time(a.updatedAt || a.decidedAt || a.createdAt) < RECENT) {
       out.push({
         kind: 'failed', urgent: true, at: time(a.updatedAt || a.decidedAt || a.createdAt),
         title: `Didn't go out: ${a.summary || 'a post'}`,
-        detail: a.result ? String(a.result).slice(0, 160) : 'The Outbox says why and lets you try again.',
-        go: { type: 'link', href: '#/approvals', label: 'See why' },
+        detail: a.result ? String(a.result).slice(0, 160) : 'Open it to see why and try again.',
+        go: { ...placeOf(a), label: 'See why' },
       });
     }
   }
@@ -79,7 +87,17 @@ function buildNeeds({ messages = [], actions = [], media = [], designs = [], pos
       kind: 'paused', urgent: true, at: now,
       title: 'Sending is paused',
       detail: 'Scheduled posts are held until you resume.',
-      go: { type: 'link', href: '#/approvals', label: 'Open Outbox' },
+      go: { type: 'link', href: '#/settings', label: 'Open Settings' },
+    });
+  }
+
+  // The daily backup has not worked for 2 days.
+  if (backup && backup.error && now - time(backup.last && backup.last.at) > 2 * DAY) {
+    out.push({
+      kind: 'backup', urgent: true, at: now,
+      title: 'The daily backup is not working',
+      detail: String(backup.error).slice(0, 160),
+      go: { type: 'link', href: '#/settings', label: 'Open Settings' },
     });
   }
 
@@ -138,7 +156,7 @@ function buildNeeds({ messages = [], actions = [], media = [], designs = [], pos
     }
   }
 
-  const ORDER = { failed: 0, paused: 1, token: 2, outbox: 3, post: 4, week: 5, inbox: 6, check: 7, canva: 8 };
+  const ORDER = { failed: 0, paused: 1, backup: 1, token: 2, outbox: 3, post: 4, week: 5, inbox: 6, check: 7, canva: 8 };
   out.sort((a, b) => (b.urgent - a.urgent) || (ORDER[a.kind] - ORDER[b.kind]) || (b.at - a.at));
   return { total: out.length, items: out.slice(0, MAX) };
 }

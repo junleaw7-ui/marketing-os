@@ -15,6 +15,7 @@
 // for each business. They stay on this machine (.gitignore).
 const fs = require('fs');
 const path = require('path');
+const { writeSafe } = require('./safe-write');
 const crypto = require('crypto');
 
 const MAX_TASKS = 12;
@@ -107,7 +108,7 @@ function createPlans({ root, clientsDir }) {
   function writeAll(business, all) {
     const file = fileFor(business);
     fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, JSON.stringify(all, null, 2) + '\n');
+    writeSafe(file, JSON.stringify(all, null, 2) + '\n');
   }
 
   const newTask = (t) => ({
@@ -183,7 +184,11 @@ function createPlans({ root, clientsDir }) {
     return withPlan(business, (plan) => {
       const task = plan.tasks.find((t) => t.id === id);
       if (!task) return { error: 'Unknown task.' };
-      if (done !== undefined) task.done = Boolean(done);
+      if (done !== undefined) {
+        if (done && !task.done) task.doneAt = new Date().toISOString();
+        if (!done) delete task.doneAt;
+        task.done = Boolean(done);
+      }
       if (media !== undefined) task.media = String(media);
       if (campaign !== undefined) task.campaign = cleanCampaign(campaign);
       if (postAt !== undefined) task.postAt = postAt ? new Date(postAt).toISOString() : '';
@@ -284,7 +289,24 @@ function createPlans({ root, clientsDir }) {
       .flatMap((week) => ((all[week] && all[week].tasks) || []).map((t) => ({ ...t, week })));
   }
 
-  return { current, previous, savePlan, addTask, updateTask, removeTask, linkDraft, postsByDraft, setResults, allTasks };
+  // The day a campaign is for, set by the owner ("12.12 sale" → 12 Dec).
+  // Kept beside the plans because a campaign can run over several weeks.
+  const datesFile = (business) => path.join(path.dirname(fileFor(business)), 'campaign-dates.json');
+  function campaignDates(business) {
+    try { return JSON.parse(fs.readFileSync(datesFile(business), 'utf8')) || {}; } catch (err) { return {}; }
+  }
+  function setCampaignDate(business, name, date) {
+    const campaign = cleanCampaign(name);
+    if (!campaign) return { error: 'Which campaign is it?' };
+    if (date && (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date)))) return { error: 'Pick a date.' };
+    const dates = new Map(Object.entries(campaignDates(business)));
+    if (date) dates.set(campaign, date); else dates.delete(campaign);
+    fs.mkdirSync(path.dirname(datesFile(business)), { recursive: true });
+    writeSafe(datesFile(business), `${JSON.stringify(Object.fromEntries(dates), null, 2)}\n`);
+    return {};
+  }
+
+  return { campaignDates, setCampaignDate, current, previous, savePlan, addTask, updateTask, removeTask, linkDraft, postsByDraft, setResults, allTasks };
 }
 
 module.exports = { createPlans, parsePlanTasks, weekStart, planningWeekStart, weekLabel, isoDate, slotFor, PICTURE_SKILLS };

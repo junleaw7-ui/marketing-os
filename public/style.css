@@ -1915,17 +1915,7 @@ a { color: inherit; text-decoration: none; }
 .week-bar span { display: block; height: 100%; background: var(--success); }
 
 .week-tasks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
-.week-task {
-  display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px;
-  padding: 11px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--background);
-}
-.week-task-body { min-width: 0; }
-.week-task-topic { font-size: var(--fs-md); font-weight: 600; overflow-wrap: anywhere; }
-.week-platform { font-size: var(--fs-xs); font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--accent); margin-right: 4px; }
-.week-task-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 3px; font-size: var(--fs-xs); color: var(--text-secondary); }
-.stage-row-done .week-task-topic, .stage-row-sent .week-task-topic { text-decoration: line-through; text-decoration-color: var(--text-secondary); color: var(--text-secondary); }
 .week-check input { width: 18px; height: 18px; accent-color: var(--success); cursor: pointer; }
-.week-task-actions { display: flex; align-items: center; gap: 6px; }
 .week-btn { width: auto; padding: 7px 14px; font-size: var(--fs-sm); border-radius: 7px; display: inline-block; }
 .week-remove { background: none; border: none; color: var(--text-secondary); font-size: var(--fs-xl); line-height: 1; cursor: pointer; padding: 4px 6px; border-radius: 6px; }
 .week-remove:hover { color: var(--danger); }
@@ -1943,8 +1933,6 @@ a { color: inherit; text-decoration: none; }
 .week-form-row { display: grid; grid-template-columns: minmax(160px, 220px) 1fr; gap: 12px; }
 @media (max-width: 640px) {
   .week-form-row { grid-template-columns: 1fr; }
-  .week-task { grid-template-columns: auto 1fr; }
-  .week-task-actions { grid-column: 1 / -1; justify-content: flex-end; }
 }
 .week-note { margin: 0; font-size: var(--fs-xs); color: var(--text-secondary); }
 .week-empty { margin-top: 14px; }
@@ -2119,16 +2107,11 @@ a { color: inherit; text-decoration: none; }
 .next-chip.next-studio { border-color: var(--accent); font-weight: 600; }
 /* The post's own next step: the main way out of a panel opened from a post. */
 .next-chip.next-post { background: var(--accent-fill); color: var(--text-on-accent); font-weight: 650; margin-right: 6px; }
-.post-card.post-focus { box-shadow: 0 0 0 3px var(--accent-soft), 0 0 0 1px var(--accent); transition: box-shadow 300ms; }
+#view .post-card.post-focus { border-radius: 16px; box-shadow: 0 0 0 3px var(--accent-soft), 0 0 0 1px var(--accent); transition: box-shadow 300ms; }
 
 /* ---------- Post cards (Home): Words · Picture · When · Check ---------- */
 .post-group { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
-.post-group-title { margin: 6px 0 0; font-size: var(--fs-sm); font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--accent); }
-.post-group-title span { font-weight: 500; color: var(--text-secondary); text-transform: none; letter-spacing: 0; margin-left: 6px; }
 .post-card { border: 1px solid var(--border); border-radius: 12px; background: var(--background); overflow: hidden; }
-.post-head { display: grid; grid-template-columns: auto 1fr auto; align-items: start; gap: 12px; padding: 12px 14px; }
-.post-head .week-check { padding-top: 2px; }
-.post-campaign-btn { font-size: var(--fs-xs); }
 .post-campaign-edit { display: flex; gap: 8px; margin-top: 8px; max-width: 360px; }
 .post-campaign-edit input {
   flex: 1; min-width: 0; padding: 7px 10px; border-radius: 7px; border: 1px solid var(--border);
@@ -2623,7 +2606,6 @@ details.ins-report[open] > summary.ic-title { margin-bottom: 8px; }
 
 /* Posted tick on a post card: the box has a visible name. */
 .week-check { display: inline-flex; flex-direction: column; align-items: center; gap: 3px; cursor: pointer; }
-.week-check-text { font-size: 0.68rem; font-weight: 600; color: var(--text-secondary); line-height: 1; }
 
 /* A form error under its field (fieldError in app.js). */
 .field-error { margin: 4px 0 0; font-size: var(--fs-sm); font-weight: 500; color: var(--danger); }

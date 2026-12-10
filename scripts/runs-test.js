@@ -19,6 +19,7 @@ const wait = (ms) => new Promise((r) => { setTimeout(r, ms); });
   app.use(runs.middleware);
   let ran = 0;
   app.post('/slow', (req, res) => { ran += 1; setTimeout(() => res.json({ ok: req.body.n }), 800); });
+  app.post('/steps', async (req, res) => { runs.step('Read your brand profile'); await wait(30); const step = runs.stepper(); step('Writing'); step('Writing'); await wait(400); res.json({ ok: 1 }); });
   app.post('/bad', (req, res) => res.status(400).json({ error: 'No.' }));
   app.post('/crash', () => { throw new Error('boom'); });
   app.use((err, req, res, next) => { res.status(500).send('error page'); }); // eslint-disable-line no-unused-vars
@@ -26,6 +27,15 @@ const wait = (ms) => new Promise((r) => { setTimeout(r, ms); });
   await new Promise((r) => { server.once('listening', r); });
   const base = `http://127.0.0.1:${server.address().port}`;
   const post = (path, id, extra = {}) => fetch(base + path, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(id ? { 'X-Run-Id': id } : {}) }, body: '{"n":7}', ...extra });
+
+  // What a run is doing shows while it works, and only for that run.
+  const s = 'dddddddd-dddd-dddd-dddd-dddddddddddd';
+  const working = post('/steps', s);
+  await until(() => runs.get(s) && (runs.get(s).steps || []).length === 2);
+  assert.deepStrictEqual(runs.get(s), { state: 'running', steps: ['Read your brand profile', 'Writing'] });
+  await working;
+  runs.step('Outside any run');
+  assert.ok(!runs.get(s).steps);
 
   // The page goes away in the middle of a run: it finishes, the answer is kept.
   const a = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';

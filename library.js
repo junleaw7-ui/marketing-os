@@ -16,6 +16,7 @@
 // the owner typed or confirmed it on the dashboard.
 const fs = require('fs');
 const path = require('path');
+const { writeSafe } = require('./safe-write');
 
 // Products: a whole price list can be imported, so up to 300.
 const LIMITS = { facts: 60, products: 300, contacts: 20, answers: 60 };
@@ -83,7 +84,7 @@ function createLibrary({ root, clientsDir }) {
     lib.updatedAt = new Date().toISOString();
     const file = fileFor(business);
     fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, `${JSON.stringify(lib, null, 2)}\n`);
+    writeSafe(file, `${JSON.stringify(lib, null, 2)}\n`);
     return lib;
   }
 

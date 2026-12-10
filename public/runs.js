@@ -65,6 +65,7 @@ const RUNS = (() => {
   // Asks the server for the answer when the page's own request was lost.
   async function follow(run) {
     let lost = 0;
+    run.followed = true;
     while (runs.get(run.key) === run && run.state === 'running') {
       let out = null;
       let gone = false;
@@ -73,6 +74,7 @@ const RUNS = (() => {
         gone = res.status === 404;
         if (!gone) out = await res.json();
         lost = 0;
+        if (out) tookSteps(run, out);
       } catch (e) { lost += 1; }
       if (gone) { settle(run, { error: 'The dashboard was restarted, so this stopped. Please run it again.' }); return; }
       if (lost > 30) { settle(run, { error: 'The dashboard cannot be reached. Check that it is running, then try again.' }); return; }
@@ -84,6 +86,31 @@ const RUNS = (() => {
     const data = body || {};
     if (status >= 400) settle(run, { error: data.error || 'Something went wrong. Please try again.' });
     else settle(run, { data });
+  }
+
+  /* ---- What a run is doing now ----
+   * The server names each step as it starts it (runs.js there): what it read,
+   * a web search, an app it looks in, then the writing. Only real steps. */
+  function stepsHtml(run) {
+    const list = (run && run.steps) || [];
+    const rows = list.map((s, i) => `<li class="${i === list.length - 1 ? 'is-now' : 'is-done'}">${i === list.length - 1 ? '<i></i>' : `<i>${licon('check', 12)}</i>`}<span>${escapeHtml(s)}</span></li>`).join('');
+    return `<ol class="run-steps" data-run-steps="${run ? run.id : ''}" aria-live="polite">${rows}</ol>`;
+  }
+  function tookSteps(run, out) {
+    if (out.state !== 'running' || !Array.isArray(out.steps) || out.steps.length === (run.steps || []).length) return;
+    run.steps = out.steps;
+    document.querySelectorAll(`[data-run-steps="${CSS.escape(run.id)}"]`).forEach((el) => { el.outerHTML = stepsHtml(run); });
+    paint();
+  }
+  async function watch(run) {
+    for (;;) {
+      await new Promise((resolve) => { setTimeout(resolve, 1200); });
+      if (runs.get(run.key) !== run || run.state !== 'running' || run.followed) return;
+      try {
+        const res = await fetch(`/runs/${encodeURIComponent(run.id)}`, { headers: { 'X-Requested-With': 'dashboard' } });
+        if (res.ok && run.state === 'running') tookSteps(run, await res.json());
+      } catch (e) { /* the run's own request says when the server is gone */ }
+    }
   }
 
   // start({ key, label, detail, href, client, url, body, keep, dropOnOpen, meta })
@@ -98,6 +125,7 @@ const RUNS = (() => {
     const view = viewOf(run.key);
     if (view && view.busy) view.busy(run);
     paint();
+    watch(run);
     (async () => {
       let res; let data;
       try {
@@ -166,14 +194,14 @@ const RUNS = (() => {
       });
       document.body.appendChild(el);
     }
-    const sig = JSON.stringify(list.map((r) => [r.key, r.id, r.state, r.client === state.activeClient]));
+    const sig = JSON.stringify(list.map((r) => [r.key, r.id, r.state, r.client === state.activeClient, (r.steps || []).length]));
     if (sig !== drawn) {
       drawn = sig;
       el.hidden = !list.length;
       el.innerHTML = list.map((r) => {
         const who = r.client !== undefined && r.client !== null && r.client !== state.activeClient ? clientLabel(r.client) : '';
         const sub = [who, r.detail].filter(Boolean).join(' · ');
-        const status = r.state === 'running' ? `<span>Working</span> <span class="rd-secs" data-at="${r.startedAt}"></span>`
+        const status = r.state === 'running' ? `<span>${escapeHtml((r.steps || []).slice(-1)[0] || 'Working')}</span> <span class="rd-secs" data-at="${r.startedAt}"></span>`
           : r.state === 'failed' ? `<span>${escapeHtml(r.error)}</span>` : '<span>Ready</span>';
         return `<div class="rd-row is-${r.state}">
           <span class="rd-dot" aria-hidden="true"></span>
@@ -207,5 +235,5 @@ const RUNS = (() => {
     paint();
   });
 
-  return { start, bind, get, running, clear, open };
+  return { start, bind, get, running, clear, open, stepsHtml };
 })();

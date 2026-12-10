@@ -10,6 +10,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { writeSafe } = require('./safe-write');
 const crypto = require('crypto');
 
 const FORMAT_HINTS = {
@@ -108,7 +109,7 @@ function createCanvaMaker({ root, clientsDir, connectors, runClaude, fetchFn = (
   }
   function writeIndex(business, idx) {
     fs.mkdirSync(dirFor(business), { recursive: true });
-    fs.writeFileSync(indexFile(business), JSON.stringify(idx, null, 2));
+    writeSafe(indexFile(business), JSON.stringify(idx, null, 2));
   }
   const view = (i) => ({
     id: i.id, draft: i.draft, card: i.card, title: i.title, format: i.format, pages: i.pages, pageText: i.pageText || [],

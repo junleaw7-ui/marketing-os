@@ -24,6 +24,7 @@
 //   used to judge each item.
 const fs = require('fs');
 const path = require('path');
+const { writeSafe } = require('./safe-write');
 const crypto = require('crypto');
 
 const MAX_SCANS = 8; // kept per competitor
@@ -312,7 +313,7 @@ function createScout({ root, clientsDir }) {
   const save = (business, name, data) => {
     const f = fileOf(business, name);
     fs.mkdirSync(path.dirname(f), { recursive: true });
-    fs.writeFileSync(f, JSON.stringify(data, null, 2));
+    writeSafe(f, JSON.stringify(data, null, 2));
   };
 
   const scans = (b) => { const d = load(b, 'competitor-checks.json', {}); return d && typeof d === 'object' ? d : {}; };

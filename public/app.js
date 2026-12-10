@@ -477,12 +477,12 @@ function currentRoute() {
 const PAGE_NAMES = {
   '/': 'Home', '/posts': 'Posts', '/insights': 'Insights', '/profile': 'Brand profile', '/more': 'More',
   '/create': 'All tools', '/studio': 'Photos & videos', '/results': 'Ad results', '/how': 'How it works',
-  '/map': 'Map', '/chart': 'Chart', '/history': 'All drafts', '/calendar': 'Calendar', '/settings': 'Settings', '/library': 'Brand profile', '/inbox': 'Messages', '/customers': 'Customers', '/shop': 'Shop', '/sales': 'Shop sales',
+  '/map': 'Map', '/chart': 'Chart', '/history': 'All drafts', '/calendar': 'Calendar', '/activity': 'Activity', '/settings': 'Settings', '/library': 'Brand profile', '/inbox': 'Messages', '/customers': 'Customers', '/shop': 'Shop', '/sales': 'Shop sales',
   '/onboard': 'Set up my business', '/welcome': 'Welcome',
 };
 const PAGE_PARENT = {
   '/history': '/posts', '/calendar': '/posts', '/create': '/more', '/studio': '/more', '/results': '/insights', '/how': '/more', '/more': '/profile',
-  '/map': '/how', '/chart': '/how', '/settings': '/profile', '/library': '/profile', '/customers': '/inbox', '/shop': '/profile', '/sales': '/insights',
+  '/map': '/how', '/chart': '/how', '/activity': '/profile', '/settings': '/profile', '/library': '/profile', '/customers': '/inbox', '/shop': '/profile', '/sales': '/insights',
 };
 const NAV_ROUTES = new Set(['/', '/posts', '/inbox', '/insights', '/profile']);
 
@@ -604,9 +604,11 @@ async function router() {
     } else if (route === '/onboard') {
       renderOnboard(view);
     } else if (route === '/approvals') {
-      // The Outbox is gone: sending happens from each message and post.
-      location.hash = '#/inbox';
+      // The old Outbox address, e.g. a bookmark.
+      location.hash = '#/activity';
       return;
+    } else if (route === '/activity') {
+      await renderActivity(view);
     } else if (route === '/shop') {
       await renderShop(view);
     } else if (route === '/sales') {
@@ -2243,6 +2245,10 @@ async function renderSettingsPage(view) {
         <h2>Sending and posting</h2>
         <p>Loading…</p>
       </div>
+      <div class="settings-card" id="settings-backup">
+        <h2>Daily backup</h2>
+        <p>Loading…</p>
+      </div>
       ${(settings.activeTodos || []).length ? `<div class="settings-card">
         <h2>On the to-do list</h2>
         <ul>${settings.activeTodos.map((t) => `<li>${escapeHtml(t)}</li>`).join('')}</ul>
@@ -2268,6 +2274,7 @@ async function renderSettingsPage(view) {
   wireLangPicker();
   renderCommandCenters(document.getElementById('settings-usage'), history, Object.fromEntries(skills.map((s) => [s.skillName, s])));
   renderSendingCard(document.getElementById('settings-sending'));
+  renderBackupCard(document.getElementById('settings-backup'));
 }
 
 // What Marketing OS can send or post for this business, and the one switch
@@ -2297,6 +2304,32 @@ async function renderSendingCard(box) {
       const out = await postDashboard('/actions/pause', { paused: e.target.checked });
       showToast(out.paused ? 'Paused. Nothing will be sent or posted.' : 'Sending is back on.', 'success');
     } catch (err) { e.target.checked = !e.target.checked; showToast(err.message, 'error'); }
+  });
+}
+
+// The daily copy of everything on this computer (backup.js).
+async function renderBackupCard(box) {
+  const st = await fetchJson('/backups').catch(() => null);
+  if (!box || !box.isConnected || !st) return;
+  if (st.off) { box.hidden = true; return; }
+  const size = st.last ? `${(st.last.bytes / 1048576).toFixed(st.last.bytes < 10485760 ? 1 : 0)} MB` : '';
+  box.innerHTML = `
+    <h2>Daily backup</h2>
+    <ul class="send-list">
+      <li class="send-row${st.error ? ' is-off' : ''}">${licon(st.error ? 'circle-alert' : 'circle-check', 16)}<span><b>Last backup:</b> ${st.last ? `${escapeHtml(formatTimestamp(Date.parse(st.last.at)))} · ${st.last.files} files, ${size}` : 'None yet'}</span></li>
+      ${st.error ? `<li class="send-row is-off">${licon('circle-alert', 16)}<span>${escapeHtml(st.error)}</span></li>` : ''}
+      <li class="send-row">${licon('history', 16)}<span><b>Days kept:</b> ${st.count} of ${st.keep}</span></li>
+      <li class="send-row">${licon('folder-open', 16)}<span class="backup-dir">${escapeHtml(st.dir)}</span></li>
+    </ul>
+    <button type="button" class="secondary-btn" id="backup-now">Back up now</button>`;
+  box.querySelector('#backup-now').addEventListener('click', async (e) => {
+    e.target.disabled = true;
+    e.target.textContent = 'Backing up…';
+    try {
+      await postDashboard('/backups/run', {});
+      showToast('Backed up.', 'success');
+    } catch (err) { showToast(err.message, 'error'); }
+    renderBackupCard(box);
   });
 }
 
@@ -3752,11 +3785,10 @@ function bindPanelRun(key) {
       // What's happening, in plain words, and how long it has been going.
       const tick = () => {
         const secs = Math.round((Date.now() - run.startedAt) / 1000);
-        $('panel-loading-text').textContent = secs < 6 ? 'Reading your brand profile and notes'
-          : secs < 60 ? 'Writing your draft'
-            : 'Still writing. You can close this and carry on';
+        $('panel-loading-text').textContent = secs < 60 ? 'Writing your draft' : 'Still writing. You can close this and carry on';
         $('panel-loading-time').textContent = `${secs} s`;
       };
+      $('panel-steps').innerHTML = RUNS.stepsHtml(run);
       tick();
       clearInterval(ticker);
       ticker = setInterval(() => { if (state.panelRunKey === key && RUNS.running(key)) tick(); else clearInterval(ticker); }, 1000);
@@ -3764,6 +3796,7 @@ function bindPanelRun(key) {
     idle: () => {
       clearInterval(ticker);
       $('panel-loading').hidden = true;
+      $('panel-steps').innerHTML = '';
       const runBtn = $('panel-run');
       runBtn.disabled = false;
       runBtn.textContent = 'Run';
@@ -5381,7 +5414,7 @@ function postWordsStep(t) {
   const writing = job && job.startedAt;
   if (!w.needed) return postStepHtml('Words', 'off', '<p>This post is a picture. Its plan is under Picture.</p>');
   if (writing) {
-    return postStepHtml('Words', 'now', `<p class="pw-loading" aria-live="polite">Writing<span class="dots"><span>.</span><span>.</span><span>.</span></span> <span class="pw-time" data-started="${writing}"></span></p>`);
+    return postStepHtml('Words', 'now', `<p class="pw-loading" aria-live="polite">Writing<span class="dots"><span>.</span><span>.</span><span>.</span></span> <span class="pw-time" data-started="${writing}"></span></p>${RUNS.stepsHtml(job)}`);
   }
   if (!w.draft) return postStepHtml('Words', 'now', `<p>Not written yet.</p>${postBtn('write', 'Write it', true)}`);
   const editing = w.stage === 'draft' || (state.postEditing || {})[t.id];
@@ -5552,37 +5585,73 @@ function postRung(t) {
   const picOk = !p.picture.needed || (p.picture.media && p.picture.media.usable);
   return picOk ? 'post' : 'picture';
 }
-function postLadderHtml(t, sched) {
+function postRungs(t, sched) {
   // A post the owner puts up themselves is never Scheduled, and one that
   // needs no picture has no Picture rung.
   const self = !goesOut(t, sched).system && t.stage !== 'scheduled';
-  const ladder = LADDER.filter(([k]) => !(k === 'scheduled' && self) && !(k === 'picture' && !t.post.picture.needed) && !(k === 'check' && !t.post.words.needed && !t.post.check.warnings.length))
+  return LADDER.filter(([k]) => !(k === 'scheduled' && self) && !(k === 'picture' && !t.post.picture.needed) && !(k === 'check' && !t.post.words.needed && !t.post.check.warnings.length))
     .map(([k, l]) => (k === 'post' && isSendPost(t) ? [k, 'Send'] : [k, l]));
+}
+// The ladder as joined dots on the post's row: done, now, still to come.
+function postDotsHtml(t, sched) {
+  const rungs = postRungs(t, sched);
   const now = postRung(t);
-  const at = ladder.findIndex(([k]) => k === now);
-  return `<ol class="post-ladder" aria-label="Where this post is">${ladder.map(([k, label], i) => `<li class="${i < at ? 'is-done' : i === at ? 'is-now' : ''}${k === 'post' ? ' is-gate' : ''}"${i === at ? ' aria-current="step"' : ''}>${escapeHtml(t.stage === 'failed' && k === 'post' ? 'Did not go out' : label)}</li>`).join('')}</ol>`;
+  const at = rungs.findIndex(([k]) => k === now);
+  const bad = t.stage === 'failed';
+  return `<span class="pdots${bad ? ' is-bad' : ''}" role="img" aria-label="Step ${at + 1} of ${rungs.length}: ${escapeHtml(rungs[at] ? rungs[at][1] : '')}">${rungs.map(([, label], i) => `<i class="${i < at ? 'is-done' : i === at ? 'is-now' : ''}"><span>${escapeHtml(label)}</span></i>`).join('')}</span>`;
+}
+// What this post is waiting for, in a few words: [words, tone].
+function postStatus(t) {
+  if (RUNS.running(wordsKey(state.activeClient, t.id))) return ['Writing…', 'busy'];
+  const send = isSendPost(t);
+  if (t.stage === 'failed') return ['Did not go out', 'bad'];
+  if (t.stage === 'scheduled') {
+    const at = t.post.when.scheduledAt;
+    return [at ? new Date(at).toLocaleString('en-MY', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : 'Scheduled', 'set'];
+  }
+  const rung = postRung(t);
+  if (rung === 'out' || rung === 'results') return [send ? 'Sent' : 'Posted', 'good'];
+  if (t.stage === 'waiting') return ['Waiting for your OK', 'todo'];
+  if (rung === 'words') return [t.post.words.draft ? 'Read the words' : 'Write the words', 'todo'];
+  if (rung === 'check') return ['Things to check', 'todo'];
+  if (rung === 'picture') {
+    const pic = t.post.picture;
+    if ((pic.poster && pic.poster.state === 'making') || (pic.media && pic.media.making)) return ['Making the picture', 'busy'];
+    return [pic.media ? 'Check the picture' : 'Add a photo', 'todo'];
+  }
+  return [send ? 'Ready to send' : 'Ready to post', 'ready'];
+}
+// Nothing left to do before it goes out (or it already has).
+const postIsReady = (t) => t.stage !== 'failed' && ['post', 'scheduled', 'out', 'results'].includes(postRung(t));
+
+// The apps a post is for, as brand icon ids.
+function postApps(platform) {
+  const s = String(platform || '').toLowerCase();
+  const ids = ['instagram', 'facebook', 'whatsapp', 'tiktok', 'linkedin', 'youtube', 'xiaohongshu', 'shopee', 'lazada'].filter((k) => s.includes(k));
+  if (/email|newsletter|gmail/.test(s)) ids.push('email');
+  return ids.length ? ids : ['website'];
 }
 
+// A post is one short row; clicking it opens the post under the row, and the
+// one that was open closes.
 function postCardHtml(t, sched) {
+  const open = (state.openPost || {})[state.activeClient] === t.id;
+  const [words, tone] = postStatus(t);
   return `
-    <li class="post-card stage-row-${escapeHtml(t.stage)}" data-task="${escapeHtml(t.id)}">
-      <div class="post-head">
-        <label class="week-check" title="Tick when it's posted">
-          <input type="checkbox" class="week-done" ${t.done ? 'checked' : ''} aria-label="Posted: ${escapeHtml(t.topic)}"> <span class="week-check-text">Posted</span>
-        </label>
-        <div class="week-task-body">
-          <div class="week-task-topic">${t.platform ? `<span class="week-platform">${escapeHtml(t.platform)}</span> ` : ''}${escapeHtml(t.topic)}</div>
-          <div class="week-task-meta">
-            <button type="button" class="link-btn post-campaign-btn" data-act="campaign">${t.campaign ? `Campaign: ${escapeHtml(t.campaign)}` : '+ Campaign'}</button>
-          </div>
-          <div class="post-campaign-edit" hidden>
-            <input type="text" class="post-campaign-input" list="week-campaigns" maxlength="60" value="${escapeHtml(t.campaign || '')}" placeholder="e.g. Christmas brunch" aria-label="Campaign for ${escapeHtml(t.topic)}">
-            <button type="button" class="secondary-btn post-btn" data-act="campaign-save">Save</button>
-          </div>
-        </div>
-        <button type="button" class="week-remove" aria-label="Remove this post" title="Remove">&times;</button>
-      </div>
-      ${postLadderHtml(t, sched)}
+    <li class="post-card stage-row-${escapeHtml(t.stage)}${open ? ' is-open' : ''}" data-task="${escapeHtml(t.id)}">
+      <button type="button" class="post-row" aria-expanded="${open}" aria-controls="post-${escapeHtml(t.id)}">
+        <span class="post-apps">${postApps(t.platform).slice(0, 2).map((a) => brandIcon(a, 26)).join('')}</span>
+        <span class="post-name"><b>${escapeHtml(t.topic)}</b>${t.platform ? `<small>${escapeHtml(t.platform)}</small>` : ''}</span>
+        ${postDotsHtml(t, sched)}
+        <span class="post-state is-${tone}">${escapeHtml(words)}</span>
+        ${licon('chevron-down', 18, 'post-chev')}
+      </button>
+      <div class="post-body" id="post-${escapeHtml(t.id)}">${open ? postBodyHtml(t, sched) : ''}</div>
+    </li>`;
+}
+function postBodyHtml(t, sched) {
+  return `
+    <div class="post-inner">
       <div class="post-split">
         <div class="post-left">
           ${postPreviewHtml(t)}
@@ -5592,9 +5661,48 @@ function postCardHtml(t, sched) {
           <div class="post-steps">
             ${postWordsStep(t)}${postCheckStep(t)}${postWhenStep(t, sched)}${postResultsStep(t)}
           </div>
+          <div class="post-foot">
+            <label class="week-check"><input type="checkbox" class="week-done" ${t.done ? 'checked' : ''} aria-label="Posted: ${escapeHtml(t.topic)}"> <span>Posted</span></label>
+            <button type="button" class="link-btn post-campaign-btn" data-act="campaign">${t.campaign ? 'Change the campaign' : '+ Campaign'}</button>
+            <button type="button" class="link-btn week-remove">Remove this post</button>
+          </div>
+          <div class="post-campaign-edit" hidden>
+            <input type="text" class="post-campaign-input" list="week-campaigns" maxlength="60" value="${escapeHtml(t.campaign || '')}" placeholder="e.g. Christmas brunch" aria-label="Campaign for ${escapeHtml(t.topic)}">
+            <button type="button" class="secondary-btn post-btn" data-act="campaign-save">Save</button>
+          </div>
         </div>
       </div>
-    </li>`;
+    </div>`;
+}
+
+// A campaign's own row: days left, how many posts are ready, and what the
+// rest are waiting for.
+function campaignHeadHtml(name, tasks, day) {
+  const ready = tasks.filter(postIsReady).length;
+  const date = day && day.date ? day.date : '';
+  const today = new Date();
+  const left = date ? Math.round((Date.parse(`${date}T00:00:00Z`) - Date.UTC(today.getFullYear(), today.getMonth(), today.getDate())) / 864e5) : null;
+  const waits = new Map();
+  tasks.forEach((t) => { const [w, tone] = postStatus(t); if (['todo', 'bad'].includes(tone)) waits.set(w, [(waits.get(w) || [0])[0] + 1, tone]); });
+  const days = left === null ? licon('flag', 22)
+    : left > 0 ? `<b>${left}</b><span>${left === 1 ? 'day to go' : 'days to go'}</span>` : `<span>${left === 0 ? 'Today' : 'Ended'}</span>`;
+  return `
+    <header class="camp" data-campaign="${escapeHtml(name)}">
+      <div class="camp-days${left !== null && left >= 0 && left <= 3 && ready < tasks.length ? ' is-soon' : ''}">${days}</div>
+      <div class="camp-main">
+        <div class="camp-top">
+          <h3>${escapeHtml(name)}</h3>
+          <button type="button" class="camp-date" aria-expanded="false">${licon('calendar', 14)} <span>${date ? escapeHtml(new Date(`${date}T00:00:00`).toLocaleDateString('en-MY', { weekday: 'short', day: 'numeric', month: 'short' })) : 'Set the date'}</span></button>
+        </div>
+        <div class="camp-edit" hidden>
+          <input type="date" value="${escapeHtml(date)}" aria-label="Campaign date">
+          <button type="button" class="secondary-btn post-btn" data-camp="save">Save</button>
+          ${day && day.own ? '<button type="button" class="link-btn" data-camp="auto">Use the last post’s date</button>' : ''}
+        </div>
+        <div class="camp-prog"><span class="camp-bar"><i style="width:${Math.round((ready / tasks.length) * 100)}%"></i></span><span><b>${ready}</b> of ${tasks.length} ready</span></div>
+        ${waits.size ? `<ul class="camp-waits">${[...waits].map(([w, [n, tone]]) => `<li class="is-${tone}"><span>${escapeHtml(w)}</span>${n > 1 ? ` <b>${n}</b>` : ''}</li>`).join('')}</ul>` : ''}
+      </div>
+    </header>`;
 }
 
 // Posts grouped by campaign (in the order campaigns first appear), then the
@@ -5602,15 +5710,39 @@ function postCardHtml(t, sched) {
 function postGroupsHtml(plan, sched) {
   const campaigns = plan.campaigns || [];
   const list = (tasks) => `<ul class="week-tasks">${tasks.map((t) => postCardHtml(t, sched)).join('')}</ul>`;
-  if (!campaigns.length) return list(plan.tasks);
+  if (!campaigns.length) return `<div class="post-group">${list(plan.tasks)}</div>`;
   const rest = plan.tasks.filter((t) => !t.campaign);
   return [
     ...campaigns.map((c) => {
       const tasks = plan.tasks.filter((t) => t.campaign === c);
-      return `<div class="post-group"><h3 class="post-group-title">${escapeHtml(c)} <span>${tasks.length} post${tasks.length === 1 ? '' : 's'}</span></h3>${list(tasks)}</div>`;
+      return tasks.length ? `<section class="post-group">${campaignHeadHtml(c, tasks, (plan.campaignDates || {})[c])}${list(tasks)}</section>` : '';
     }),
-    rest.length ? `<div class="post-group"><h3 class="post-group-title">Other posts <span>${rest.length}</span></h3>${list(rest)}</div>` : '',
+    rest.length ? `<section class="post-group"><header class="camp camp-rest"><h3>Other posts</h3></header>${list(rest)}</section>` : '',
   ].join('');
+}
+function wireCampaigns(el, client, rerender) {
+  el.querySelectorAll('.camp[data-campaign]').forEach((head) => {
+    const btn = head.querySelector('.camp-date');
+    const box = head.querySelector('.camp-edit');
+    btn.addEventListener('click', () => {
+      box.hidden = !box.hidden;
+      btn.setAttribute('aria-expanded', String(!box.hidden));
+      if (!box.hidden) box.querySelector('input').focus();
+    });
+    const save = async (date) => {
+      try {
+        await postDashboard('/plan/campaign-date', { clientName: client, campaign: head.dataset.campaign, date });
+        rerender();
+      } catch (err) { showToast(err.message, 'error'); }
+    };
+    box.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-camp]');
+      if (!b) return;
+      const { value } = box.querySelector('input');
+      if (b.dataset.camp === 'save' && !value) { fieldError(box.querySelector('input'), 'Pick a date.'); return; }
+      save(b.dataset.camp === 'save' ? value : '');
+    });
+  });
 }
 
 /* ---------- Words step on the card ---------- */
@@ -5947,66 +6079,96 @@ function wirePostCards(el, plan, client, rerender, sched = {}) {
       if (!btn || !actions[btn.dataset.act]) return;
       try { await actions[btn.dataset.act](); } catch (err) { showToast(err.message || 'Something went wrong.', 'error'); }
     });
-    card.pvTask = t;
-    loadPostWords(card);
-    loadAudience(card, t);
-    const reviseInput = card.querySelector('.pw-revise-notes');
-    if (reviseInput) {
-      reviseInput.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter') { e.preventDefault(); revisePostWords(card, client).catch((err) => showToast(err.message, 'error')); }
+    card.querySelector('.post-row').addEventListener('click', () => {
+      const now = !card.classList.contains('is-open');
+      const top = card.getBoundingClientRect().top;
+      keepUnsavedWords(el);
+      el.querySelectorAll('.post-card.is-open').forEach((x) => setPostOpen(x, false));
+      (state.openPost = state.openPost || {})[client] = now ? t.id : '';
+      if (now) setPostOpen(card, true);
+      // A post closing above must not move the row that was clicked.
+      window.scrollBy({ top: card.getBoundingClientRect().top - Math.max(top, 72), behavior: 'instant' });
+    });
+    // The post is only drawn (and its words only loaded) once it is opened.
+    card.fillPost = () => {
+      card.querySelector('.post-body').innerHTML = postBodyHtml(t, sched);
+      wireBody();
+      tickPostWriting();
+    };
+    const wireBody = () => {
+      card.pvTask = t;
+      loadPostWords(card);
+      loadAudience(card, t);
+      const reviseInput = card.querySelector('.pw-revise-notes');
+      if (reviseInput) {
+        reviseInput.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') { e.preventDefault(); revisePostWords(card, client).catch((err) => showToast(err.message, 'error')); }
+        });
+      }
+      // Post on: saved as soon as the owner picks a date and time.
+      const whenInput = card.querySelector('.post-when-input');
+      if (whenInput) {
+        whenInput.addEventListener('change', async () => {
+          try {
+            await patch(t.id, { postAt: whenInput.value ? new Date(whenInput.value).toISOString() : '' });
+            t.post.when.postAt = whenInput.value ? new Date(whenInput.value).toISOString() : '';
+            // Facebook, Instagram and email go out by themselves once the
+            // owner presses Post; everything else is a reminder in Needs you.
+            const msg = goesOut(t, sched).system ? `Date saved. Press ${isSendPost(t) ? 'Send' : 'Post'} to put it on the calendar.` : 'Date saved. Needs you reminds you on the day.';
+            showToast(whenInput.value ? msg : 'Date taken off.', 'success');
+          } catch (err) { showToast(err.message, 'error'); }
+        });
+      }
+      card.querySelector('.post-campaign-input').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); actions['campaign-save']().catch((err) => showToast(err.message, 'error')); }
       });
-    }
-    // Post on: saved as soon as the owner picks a date and time.
-    const whenInput = card.querySelector('.post-when-input');
-    if (whenInput) {
-      whenInput.addEventListener('change', async () => {
+      card.querySelector('.week-done').addEventListener('change', async (e) => {
         try {
-          await patch(t.id, { postAt: whenInput.value ? new Date(whenInput.value).toISOString() : '' });
-          t.post.when.postAt = whenInput.value ? new Date(whenInput.value).toISOString() : '';
-          // Facebook, Instagram and email go out by themselves once the
-          // owner presses Post; everything else is a reminder in Needs you.
-          const msg = goesOut(t, sched).system ? `Date saved. Press ${isSendPost(t) ? 'Send' : 'Post'} to put it on the calendar.` : 'Date saved. Needs you reminds you on the day.';
-          showToast(whenInput.value ? msg : 'Date taken off.', 'success');
+          await patch(t.id, { done: e.target.checked });
+          rerender();
         } catch (err) { showToast(err.message, 'error'); }
       });
-    }
-    card.querySelector('.post-campaign-input').addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') { e.preventDefault(); actions['campaign-save']().catch((err) => showToast(err.message, 'error')); }
-    });
-    card.querySelector('.week-done').addEventListener('change', async (e) => {
-      try {
-        await patch(t.id, { done: e.target.checked });
-        rerender();
-      } catch (err) { showToast(err.message, 'error'); }
-    });
-    // Remove waits 8 s with an Undo, so a slip of the mouse loses nothing.
-    // The post is only deleted on the server once the Undo has gone.
-    // Meanwhile the post is kept off any redraw of the list (removingPosts).
-    card.querySelector('.week-remove').addEventListener('click', () => {
-      const key = `${client}:${t.id}`;
-      (state.removingPosts = state.removingPosts || new Set()).add(key);
-      card.hidden = true;
-      // Draw the Posts list on screen now, whichever render it came from.
-      const redraw = () => {
-        const live = document.getElementById('posts-week');
-        if (live && currentRoute() === '/posts' && state.activeClient === client) renderHomeWeek(live);
-      };
-      let undone = false;
-      showToast('Post removed. Its drafts stay in All drafts.', '', {
-        label: 'Undo',
-        ms: 8000,
-        onClick: () => { undone = true; state.removingPosts.delete(key); card.hidden = false; redraw(); },
+      // Remove waits 8 s with an Undo, so a slip of the mouse loses nothing.
+      // The post is only deleted on the server once the Undo has gone.
+      // Meanwhile the post is kept off any redraw of the list (removingPosts).
+      card.querySelector('.week-remove').addEventListener('click', () => {
+        const key = `${client}:${t.id}`;
+        (state.removingPosts = state.removingPosts || new Set()).add(key);
+        card.hidden = true;
+        // Draw the Posts list on screen now, whichever render it came from.
+        const redraw = () => {
+          const live = document.getElementById('posts-week');
+          if (live && currentRoute() === '/posts' && state.activeClient === client) renderHomeWeek(live);
+        };
+        let undone = false;
+        showToast('Post removed. Its drafts stay in All drafts.', '', {
+          label: 'Undo',
+          ms: 8000,
+          onClick: () => { undone = true; state.removingPosts.delete(key); card.hidden = false; redraw(); },
+        });
+        setTimeout(async () => {
+          if (undone) return;
+          try {
+            await planFetch(`/plan/tasks/${encodeURIComponent(t.id)}?client=${encodeURIComponent(client)}`, 'DELETE');
+          } catch (err) { showToast(err.message, 'error'); }
+          state.removingPosts.delete(key);
+          redraw();
+        }, 8300);
       });
-      setTimeout(async () => {
-        if (undone) return;
-        try {
-          await planFetch(`/plan/tasks/${encodeURIComponent(t.id)}?client=${encodeURIComponent(client)}`, 'DELETE');
-        } catch (err) { showToast(err.message, 'error'); }
-        state.removingPosts.delete(key);
-        redraw();
-      }, 8300);
-    });
+    };
+    if (card.classList.contains('is-open')) wireBody();
   });
+}
+// Opens or closes one post in place. The panel grows from its row.
+function setPostOpen(card, open) {
+  if (!card || card.classList.contains('is-open') === open) return;
+  const body = card.querySelector('.post-body');
+  card.classList.toggle('is-open', open);
+  card.querySelector('.post-row').setAttribute('aria-expanded', String(open));
+  if (!open) { body.innerHTML = ''; return; }
+  card.fillPost();
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  body.animate([{ height: '0px', opacity: 0 }, { height: `${Math.min(body.scrollHeight, 700)}px`, opacity: 1 }], { duration: 260, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
 }
 
 // A week's plan made by Content Strategy & Bets, or the form to make one.
@@ -6026,18 +6188,18 @@ const POST_KINDS = [
   ['ad-creative', 'Ad'],
 ];
 
-// What the last 4 weeks show (learn.js): counted by the server from this
-// business's posts, results and customer messages. Open before planning,
-// folded once the week has a plan.
+// What past posts show (learn.js): counted by the server from this business's
+// posts, results and customer messages, the last 4 weeks and all time. Open
+// before planning, folded once the week has a plan.
 function learnHtml(learn, open) {
   if (!learn) return '';
   const body = `
-    ${learn.facts.length ? `<ul class="learn-facts">${learn.facts.map((f) => `<li>${escapeHtml(f.text)}</li>`).join('')}</ul>` : ''}
+    ${[['Last 4 weeks', learn.facts], ['All time', learn.all || []]].filter(([, list]) => list.length).map(([title, list]) => `<h4 class="learn-h">${title}</h4><ul class="learn-facts">${list.map((f) => `<li>${escapeHtml(f.text)}</li>`).join('')}</ul>`).join('')}
     ${learn.hint ? '<p class="learn-note">Only a few posts have numbers, so treat these as hints, not rules.</p>' : ''}
     ${learn.empty ? `<p class="learn-note">${escapeHtml(learn.empty)}</p>` : ''}`;
   return open
-    ? `<section class="learn-box"><h3>What your last ${learn.weeks} weeks show</h3>${body}</section>`
-    : `<details class="learn-box"><summary>What your last ${learn.weeks} weeks show</summary>${body}</details>`;
+    ? `<section class="learn-box"><h3>What your posts show</h3>${body}</section>`
+    : `<details class="learn-box"><summary>What your posts show</summary>${body}</details>`;
 }
 
 // Plans, reports and checks: advice to read, not posts. Read-only, newest
@@ -6079,6 +6241,13 @@ async function renderHomeWeek(el) {
   // Words typed on a card but not used yet survive this redraw.
   keepUnsavedWords(el);
   el.dataset.client = client;
+  // Which post is open: the one just asked for, else the one left open. A
+  // plan with one post shows it straight away.
+  const opened = (state.openPost = state.openPost || {});
+  const focusId = state.focusPostId;
+  state.focusPostId = '';
+  if (plan && focusId && plan.tasks.some((t) => t.id === focusId)) opened[client] = focusId;
+  if (plan && opened[client] === undefined && plan.tasks.length === 1) opened[client] = plan.tasks[0].id;
 
   const planForm = (again) => `
     <div class="week-form" id="week-form"${again ? ' hidden' : ''}>
@@ -6093,6 +6262,7 @@ async function renderHomeWeek(el) {
       ${again ? '<p class="week-note">Planning again adds new posts. Posts you already started or ticked as posted are kept.</p>' : ''}
       <button type="button" class="run-btn" id="week-plan-btn">${again ? 'Plan again' : 'Plan my week'}</button>
       <div class="loading-state" id="week-loading" hidden>Planning your week<span class="dots"><span>.</span><span>.</span><span>.</span></span></div>
+      <div id="week-steps"></div>
     </div>`;
 
   if (!plan || !plan.tasks.length) {
@@ -6108,7 +6278,7 @@ async function renderHomeWeek(el) {
         <div id="week-result"></div>
       </section>`;
   } else {
-    const finished = plan.tasks.filter((t) => ['ready', 'sent', 'done'].includes(t.stage)).length;
+    const finished = plan.tasks.filter(postIsReady).length;
     const pct = Math.round((finished / plan.tasks.length) * 100);
     el.innerHTML = `
       <section class="week-card">
@@ -6159,6 +6329,7 @@ async function renderHomeWeek(el) {
     planBtn.disabled = on;
     planBtn.classList.toggle('pulsing', on);
     el.querySelector('#week-loading').hidden = !on;
+    el.querySelector('#week-steps').innerHTML = on ? RUNS.stepsHtml(RUNS.running(planKey)) : '';
   };
   RUNS.bind(planKey, planBtn, {
     busy: (run) => {
@@ -6206,6 +6377,7 @@ async function renderHomeWeek(el) {
     } catch (err) { showToast(err.message, 'error'); }
   });
 
+  wireCampaigns(el, client, rerender);
   wirePostCards(el, plan, client, rerender, sched);
   bindPostWords(el, plan, client, rerender);
   // While Canva makes a poster for a post, look again every 10 seconds.
@@ -6222,11 +6394,10 @@ async function renderHomeWeek(el) {
     state.postsTimer = setTimeout(tick, 10000);
   }
   // Came back from a tool panel's "Next" button: bring that post into view.
-  if (state.focusPostId) {
-    const card = el.querySelector(`.post-card[data-task="${CSS.escape(state.focusPostId)}"]`);
-    state.focusPostId = '';
+  if (focusId) {
+    const card = el.querySelector(`.post-card[data-task="${CSS.escape(focusId)}"]`);
     if (card) {
-      card.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      card.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
       card.classList.add('post-focus');
       setTimeout(() => card.classList.remove('post-focus'), 2400);
     }

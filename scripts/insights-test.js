@@ -33,7 +33,7 @@ function setup({ linked = [] } = {}) {
     list: (b) => (b === 'sunrise-cafe' ? [{ id: 'f1', name: 'sales.xlsx' }] : []),
     sheets: (b, id) => (id === 'f1' ? [{ name: 'Nov', rows: sheetRows }] : null),
   };
-  const connectors = { list: (b) => linked.map((id) => ({ id, linked: true })).concat([{ id: 'meta', linked: false }]) };
+  const connectors = { recordsDir: () => path.join(root, 'connectors', 'sample-data', 'data'), list: (b) => linked.map((id) => ({ id, linked: true })).concat([{ id: 'meta', linked: false }]) };
   let sheetReads = 0;
   const sheets = { readTab: async (s, t) => { sheetReads += 1; return { spreadsheet: s, tab: t || 'Sheet1', rows: sheetRows }; } };
   const ins = createInsights({ root, outputDir, filenameRe: FILENAME_RE, parseOutputFile, decodeCards: MAKECARDS.decodeCards, files, connectors, sheets });

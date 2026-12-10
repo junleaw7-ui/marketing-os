@@ -15,14 +15,13 @@ The menu has five tabs, in the order of your week (on a phone they sit at
 the bottom of the screen):
 
 - **Home**: what needs you, and start a new post
-- **Posts**: this week's posts, each going Words → Picture → When → Ready
-- **Messages**: the **Inbox** (what customers wrote, with replies drafted),
-  the **Outbox** (anything waiting for your OK before the system sends it)
+- **Posts**: this week's posts, each one short row you open to work on it
+- **Messages**: the **Inbox** (what customers wrote, with replies drafted)
   and **Customers** (who may get your WhatsApp broadcasts). The red number
   counts what is waiting.
 - **Insights**: what your numbers, customers and ads are telling you
-- **Business**: your brand profile, business library, settings,
-  and **More** (all 24 tools, Photos & videos, all drafts, How
+- **Business**: your brand profile, Shop, **Activity** (what went out,
+  when, and who approved it), settings, and **More** (all 24 tools, Photos & videos, all drafts, How
   it works)
 
 **Working on** at the top shows which business you are working for. Pick
@@ -61,8 +60,8 @@ the menu at the top.
 Home starts with **Needs you**: the things only you can do, most urgent
 first (marked **Now**), each with one button:
 
-- a post that **didn't go out**, and why (**See why** opens the Outbox)
-- anything **waiting for your OK** in the Outbox, and when it expires
+- a post that **didn't go out**, and why (**See why** opens that post or its line in Activity)
+- anything **waiting for your OK**, and when it expires
 - **sending is paused** while posts are scheduled
 - an AI photo or video that needs your **product check**
   (**Compare and check** opens it right there)
@@ -71,6 +70,7 @@ first (marked **Now**), each with one button:
 - **posts this week to finish**, and what they need next (words, a
   picture, a time or your OK)
 - **messages to answer** in the Inbox
+- the **daily backup**, if it has not worked for 2 days
 
 When nothing needs you, it says so.
 
@@ -89,16 +89,18 @@ can take a few minutes. You don't have to wait on the page. Open another
 page, close the panel or refresh the browser: the work keeps going. A small
 list at the bottom right shows what is still **Working** and what is
 **Ready**. Click **Open** to see the result. Keep the dashboard's server
-running: if you stop it, the work stops too and you start it again.
+running: if you stop it, the work stops too and you start it again. While it
+works you see each real step ("Read your brand profile", "Searching the web",
+"Writing").
 
 ## Posts
 
-Every post is one card. A row at the top of the card shows where it is,
-and **How it goes out** says who sends it. A post pendpost schedules for
-you (Facebook and Instagram) goes **Words → Picture → When → Approve →
-Scheduled → Out → Results**; Approve is the only place it can go out. A
-post you send yourself (WhatsApp, TikTok, LinkedIn and the rest) goes
-**Words → Picture → When → Ready to send → Out → Results**.
+Every post is one short row: the app, what it is about, small dots for the
+steps (hover to read them), and what it needs next. Click a row to open that
+post under it; the one that was open closes. Posts in a campaign sit under
+the campaign's own row: how many **days to go**, how many posts are ready and
+what the rest are waiting for. The date is the last post's; click it to set
+your own.
 
 1. **Words**: written right on the card in your voice. Change anything in
    the box. If something was left blank instead of guessed (a price, your
@@ -111,29 +113,28 @@ post you send yourself (WhatsApp, TikTok, LinkedIn and the rest) goes
    go back to the card.
 3. **Check**: the brand check runs by itself. **Deeper check** is
    optional.
-4. **When**: pick the **Post on** date. With pendpost on (Facebook and
-   Instagram), **Schedule…** shows exactly what goes out, and **Approve and
-   schedule** sends it at that time. Otherwise Needs you reminds you on
-   the day: copy it, post it yourself, then tick the box.
+4. **Post** (**Send** on WhatsApp and email): choose **Now** or **At a
+   time**. Facebook, Instagram and email go out by themselves after you read
+   the check and approve. For other apps the words are copied and the app
+   opens; **At a time** reminds you on the day.
 5. **Results**: once it's out, the views, likes and comments (from Meta,
    or typed by you), plus **Replies** and **Orders or enquiries**. A
    WhatsApp broadcast or email counts **Sent to**, replies and orders. A
    post with no numbers shows "no numbers yet".
 
-**WhatsApp broadcast**: on a WhatsApp post, open **Who gets it: your
-broadcast lists**, pick **Send to** (everyone who agreed, or one group)
-and **Download as phone contacts** for each list of up to 256 people. On
-your phone, save the contacts, then in WhatsApp Business tap ⋮ → **New
-broadcast**, pick that list's people and paste the words. Click **I sent
-it to all ...** when done.
+**WhatsApp broadcast**: on a WhatsApp post, pick **Who gets it** (everyone
+who agreed, or one group), click **Send** and follow the three steps: save
+the contacts on your phone, send the words to a new broadcast list in the
+WhatsApp Business app, then say it is sent.
 
 **Plan my week** (at the top of Posts) makes a short list of posts for
-the time you have. First it shows **What your last 4 weeks show**:
-how many planned posts went out, which were seen most and least, how
-kinds of post and platforms compare (only when there are at least two
-posts of each), and what customers wrote about most. These are counted
-from your own posts and messages, never made up. With only a few posts,
-they say they are hints. The plan builds on them. **+ Add a post** adds your own (a photo post, a
+the time you have. First it shows **What your posts show**, in two
+parts: **Last 4 weeks** (how many went out, most and least seen, what
+customers wrote about most, what changed lately) and **All time** (your best
+posts ever, with the month). Kinds of post and platforms are compared only
+when there are at least two posts of each. All of it is counted from your own
+posts and messages, never made up. When the two parts disagree, the plan
+follows the last 4 weeks. **+ Add a post** adds your own (a photo post, a
 short video, a carousel, a WhatsApp broadcast, a picture-only post or an
 ad). Ticking a post as posted is remembered, so later drafts know what
 already went out.
@@ -357,10 +358,10 @@ newest first, with its stage:
 
 - **Draft**: written, not finished yet
 - **Ready**: you clicked Use this
-- **Waiting for your OK**: it's in the Outbox
-- **Scheduled**: approved, and pendpost will post it at its time
-- **Sent**: it went out (pendpost published it, or a message was sent)
-- **Failed to post**: pendpost couldn't post it; the Outbox says why
+- **Waiting for your OK**: prepared, not sent
+- **Scheduled**: approved, and goes out at its time
+- **Sent**: it went out
+- **Failed to post**: it did not go out; the post says why
 
 Filter by stage or by pipeline stage, click a draft to read it, and use
 **Request Changes**, **Use this as is**, or **Move back to draft**.
@@ -373,36 +374,20 @@ each ready draft shows its own share and how many times you asked for
 changes. The lower the number, the closer the first draft was to what
 you wanted.
 
-## Scheduling a post (Facebook and Instagram)
+## Posting to Facebook and Instagram
 
-If pendpost is switched on for your business (Business → Connected
-apps), a **Schedule…** button appears on drafts that are ready, both
-in the skill box and in All drafts, and on the post card.
+Once your Page is connected (Business → Settings says if it is):
 
-1. Check the **text to post**. It's taken from the draft's caption and
-   hashtags; change anything you like, or tick the alternative first
-   line.
-2. Pick **Facebook**, **Instagram**, or both, and the **date and time**.
-3. Add the **photo or video** (photos up to 4 MB, videos up to 50 MB,
-   posted as a Reel), and a short description of the photo if you like.
-4. Click **Check**. You see exactly what will go out, whether pendpost
-   is ready to post it, and the brand check. If something is wrong, click
-   **Back to edit**: nothing has been scheduled.
-5. Click **Schedule it**. That's the only confirm. pendpost posts it at
-   that time.
+1. Open the post and click **Post**, with **Now** or **At a time**.
+2. Check the exact text, the photo or video and the apps. If something is
+   wrong, go back: nothing has been posted.
+3. Approve. That is the only confirm. Marketing OS posts it now or at that
+   time.
 
-Your scheduled posts are listed in the Outbox under **Scheduled**, where
-you can **Change time** or **Cancel post** until they go out. Each time you
-open the Outbox, Posts or All drafts, the dashboard asks pendpost what happened,
-and the post moves to **Published** or **Failed** (with the reason, and a
-**Try again at a new time** button).
-
-The badge at the top of the Outbox says whether pendpost is **MOCK** (a
-practice run: nothing goes live) or **LIVE** (posts for real). In LIVE
-mode only AP Hair can schedule; other businesses can schedule in
-mock mode. Instagram photos need a public media host set once in
-pendpost's own Settings. Use pendpost's own page only to connect your
-accounts. Approve posts here, so the brand check and the log always apply.
+Scheduled posts are on **Posts → Calendar**, with **Change the time** and
+**Cancel it**. If one does not go out, the post says why and lets you try
+again at a new time. If Marketing OS was closed in the middle of posting, it
+never posts twice by itself: look on the app first, then try again.
 
 ## The Inbox
 
@@ -415,8 +400,8 @@ and how urgent. If your library had no answer, a box says **Your library
 has no answer for: ...**: type it once and click **Save to library**, then
 **Draft again**.
 
-**How it goes out** under each reply tells you what happens next. An email
-or a recent WhatsApp: **Send reply…** puts it in the Outbox for your OK. A
+Under each reply, **Send** sends an email or a recent WhatsApp after you read
+it and click **Yes, send now**. A
 pasted message: **Copy reply**, send it yourself, then click **Done, I
 replied myself**. Done messages move to **Done** at the bottom; **Open
 again** brings one back.
@@ -433,22 +418,26 @@ did. Only people who agreed get a broadcast. Anyone who replies **STOP**
 import never takes them off it. The list stays on this computer; nothing
 is sent to it from the dashboard.
 
-## The Outbox
+## Activity (Business → Activity)
 
-Some skills can prepare a WhatsApp message through a connected app.
-These are never sent on their own. They wait in the **Outbox** under
-**Waiting for your OK**, showing exactly what will go out, plus a brand
-check that flags things like an unfilled placeholder, a hard-to-prove
-claim, or a weekday that doesn't match its date. Nothing goes out until
-you click **Approve**, then **Yes, send it now**. Anything you don't
-approve within 72 hours expires. Each item links to the draft it came
-from.
+Everything that went out or tried to, newest first: posts, emails, replies
+and broadcasts, with the time and who approved it. **Waiting**, **Did not go
+out** and **Stopped** show only those. Click a line to read the exact words
+that went out, each step, and open the post.
 
-**Pause all sending** stops everything at once: no approvals, and
-pendpost holds any scheduled posts until you resume.
+Nothing goes out until you approve it. Anything you don't approve within 72
+hours runs out by itself. **Pause all sending** in Settings stops everything
+at once, scheduled posts too.
 
-Posts you copy and post yourself never go through the Outbox, so they
-count as Ready, not Sent.
+## The daily backup
+
+Once a day Marketing OS copies your posts, customers, messages, photos and
+settings to a folder on this computer, outside OneDrive, and keeps the last
+14 days. **Business → Settings → Daily backup** shows the last one and has
+**Back up now**. Your passwords and keys (`.env`) are not in it. To bring a
+day back, close Marketing OS and run `npm run restore-backup` in its folder:
+it lists the days, then `npm run restore-backup -- 2026-12-10` puts that day
+back and keeps a copy of what it replaces.
 
 ## My business
 
@@ -470,7 +459,7 @@ count as Ready, not Sent.
   is not set up yet switches itself back off and says so. Once it's on, skills like
   Performance Mining read your numbers themselves, and each draft shows
   a "Data used" line. Apps can only read or save drafts inside the app.
-  Sending always goes through the Outbox. **Business records** reads
+  Nothing is sent without your approval. **Business records** reads
   the tables kept on this computer for the business. **Needs you** on Home tells you 14 days
   before your Page or Ads token ends, and again once it no longer works,
   so you can make a new one in time.

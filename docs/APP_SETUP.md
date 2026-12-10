@@ -75,7 +75,7 @@ App id: `gmail`
 1. Turn on 2-Step Verification for the Gmail account, then create an App Password (Google Account → Security → App passwords).
 2. Add GMAIL_USER (the address) and GMAIL_APP_PASSWORD (the 16 letters) to .env and restart the dashboard.
 3. Switch Gmail on for the business the address belongs to. Its Inbox then shows emails from the last 7 days (not newsletters or automatic mail). Nothing in Gmail is marked read, moved or deleted.
-4. Replies go out only after you approve them in the Outbox.
+4. Replies go out only after you click **Send** and **Yes, send now**.
 
 ## WhatsApp messages
 

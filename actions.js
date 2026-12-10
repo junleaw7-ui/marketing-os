@@ -11,6 +11,7 @@
 // a preview, or the log: executors read them from .env when they run.
 const fs = require('fs');
 const path = require('path');
+const { writeSafe } = require('./safe-write');
 const crypto = require('crypto');
 
 const EXPIRE_HOURS = 72;
@@ -39,7 +40,7 @@ function createActions(root) {
     try { return JSON.parse(fs.readFileSync(fileFor(id), 'utf8')); } catch (err) { return null; }
   }
 
-  function write(action) { ensureDir(); fs.writeFileSync(fileFor(action.id), JSON.stringify(action, null, 2) + '\n'); }
+  function write(action) { ensureDir(); writeSafe(fileFor(action.id), JSON.stringify(action, null, 2) + '\n'); }
 
   // Called by a connector gateway (source "skill") or by the dashboard server
   // when the owner prepares a send themselves (source "owner", e.g. the
@@ -162,7 +163,29 @@ function createActions(root) {
     }
   }
 
-  return { propose, list, read, decide, linkDraft, update };
+  // On start: anything that was going out when Marketing OS stopped. Nobody
+  // knows if it arrived, so it is never tried again by itself: it is marked
+  // as not finished and the owner is asked to look first.
+  const LOOK = { gmail: 'your Gmail Sent folder', whatsapp: 'WhatsApp', 'meta-post': 'your Facebook and Instagram' };
+  function recover() {
+    const stuck = list().filter((a) => a.status === 'running' || (a.status === 'scheduled' && a.payload && a.payload.sending));
+    for (const item of stuck) {
+      if (item.payload && item.payload.sending) {
+        const { sending, ...payload } = item.payload;
+        item.payload = payload;
+        item.payloadHash = hash(payload);
+      }
+      const out = Object.keys((item.payload && item.payload.posted) || {});
+      item.status = 'failed';
+      item.result = `Marketing OS stopped while this was going out${out.length ? ` (it did go out on ${out.join(' and ')})` : ''}. Look at ${LOOK[item.connector] || 'the app'} first: send it again only if it is not there.`;
+      item.updatedAt = new Date().toISOString();
+      write(item);
+      log('failed', item, { by: 'Marketing OS', result: item.result });
+    }
+    return stuck.length;
+  }
+
+  return { propose, list, read, decide, linkDraft, update, recover };
 }
 
 module.exports = { createActions, EXPIRE_HOURS };

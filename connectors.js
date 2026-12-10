@@ -12,6 +12,7 @@
 //   that business, so one account's data never reaches another business.
 const fs = require('fs');
 const path = require('path');
+const { writeSafe } = require('./safe-write');
 const { execFileSync } = require('child_process');
 
 function createConnectors(root) {
@@ -49,7 +50,7 @@ function createConnectors(root) {
   }
 
   function writeState(state) {
-    fs.writeFileSync(statePath, JSON.stringify(state, null, 2) + '\n');
+    writeSafe(statePath, JSON.stringify(state, null, 2) + '\n');
   }
 
   function commandExists(cmd) {

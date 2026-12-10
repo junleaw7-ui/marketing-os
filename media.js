@@ -26,6 +26,7 @@
 //   canceled), download the result before Higgsfield deletes it (7 days).
 const fs = require('fs');
 const path = require('path');
+const { writeSafe } = require('./safe-write');
 const crypto = require('crypto');
 
 const GEMINI_BASE = 'https://generativelanguage.googleapis.com';
@@ -298,9 +299,7 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
   }
   function writeIndex(business, idx) {
     fs.mkdirSync(dirFor(business), { recursive: true });
-    const tmp = indexFile(business) + '.tmp';
-    fs.writeFileSync(tmp, JSON.stringify(idx, null, 2));
-    fs.renameSync(tmp, indexFile(business));
+    writeSafe(indexFile(business), JSON.stringify(idx, null, 2));
   }
   function update(business, id, fields) {
     const idx = readIndex(business);
@@ -334,7 +333,7 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
     const u = usage();
     u[kind] = (u[kind] || 0) + n;
     fs.mkdirSync(path.dirname(usageFile), { recursive: true });
-    fs.writeFileSync(usageFile, JSON.stringify(u));
+    writeSafe(usageFile, JSON.stringify(u));
   }
 
   function view(item) {

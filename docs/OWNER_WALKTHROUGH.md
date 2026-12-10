@@ -293,15 +293,15 @@ The video card writes a **script**. Then:
 
 ### Plan my week (Posts)
 
-1. On **Posts**, read **What your last 4 weeks show**: how many planned
-   posts went out, the most and least seen, how kinds of post and platforms
-   compare (only with two or more posts each), and what customers wrote
-   about most. All counted from your own posts and messages; with few posts
+1. On **Posts**, read **What your posts show**: the last 4 weeks (how many
+   went out, the most and least seen, what customers wrote about most) and
+   all time (your best posts ever). Kinds of post and platforms are compared
+   only with two or more posts each. All counted from your own posts and messages; with few posts
    it says these are hints, not rules.
 2. Fill in **How many posts this week?** and **Anything happening that
    week?** (closures, launches).
-3. Click **Plan my week** (up to two minutes). Each planned post is a card
-   with a **Write it** button. **+ Add a post** adds
+3. Click **Plan my week** (up to two minutes). Each planned post is a short
+   row: click it to open the post, then **Write it**. **+ Add a post** adds
    your own (photo post, short video, carousel, WhatsApp broadcast,
    picture only, ad); **Plan again** adds more and keeps what you did.
 4. Plans, reports and checks are under **Advice and plans** at the bottom.
@@ -310,7 +310,7 @@ The video card writes a **script**. Then:
 
 1. Home → **Share some news** or **Promote an offer**, pick **WhatsApp**,
    then **Write my draft**.
-2. On the post card, under **Who gets it**, pick **Everyone** or a group.
+2. On the open post, under **Who gets it**, pick **Everyone** or a group.
    Only people who agreed to updates are counted.
 3. Press **Send** and follow the three steps: save that group's contacts on
    your phone, **Copy and open WhatsApp** and send it to a new broadcast in
@@ -666,7 +666,6 @@ this draft** chips that open the natural next tool with this draft attached.
 | "Canva is not switched on for this business" | **Connected apps** in the menu, switch on **Canva**. |
 | "Canva may still have made it" | Look in your Canva's recent designs before trying again, so you don't get two. The dashboard also searches for it and lists it if found. |
 | Canva design has no preview | Open it once in Canva, then **Refresh preview**. |
-| "Instagram needs a public image URL" | Set a public media host once in pendpost's Settings, or schedule to Facebook. |
 | "Today's limit of 40 AI photos is reached" | It resets tomorrow (or change `media.dailyImages` in settings.json). |
 | A Meta token "stopped working" | Make a new token (README, Meta setup) and update .env. |
 | A chart says "The attached file ... is no longer here" | Attach the sheet again and run the tool again. |

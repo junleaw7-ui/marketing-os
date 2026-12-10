@@ -162,7 +162,11 @@ function createPublisher({ root, actions, settings, labelFor, paused = () => fal
   // Owner closed the form without approving, or rejected it.
   async function discard(item) { dropMedia(item); }
 
+  // Already on its way to Meta: too late to stop or move.
+  const leaving = (item) => (item.status === 'scheduled' && item.payload && item.payload.sending ? { error: 'It is going out right now. Look at it in a minute.', status: 409 } : null);
+
   async function cancel(item, by) {
+    if (leaving(item)) return leaving(item);
     const out = actions.update(item.id, 'cancelled', { by, event: 'cancelled', result: 'Cancelled by the owner. Nothing more will be posted.' });
     if (!out.error) dropMedia(item);
     return out;
@@ -171,6 +175,7 @@ function createPublisher({ root, actions, settings, labelFor, paused = () => fal
   // A new time; also how a failed post is tried again (platforms already
   // posted are not posted twice).
   async function reschedule(item, scheduledAt, by) {
+    if (leaving(item)) return leaving(item);
     const when = Date.parse(scheduledAt);
     if (!Number.isFinite(when) || when < now() + NOW_WINDOW_MS) return { error: 'Pick a time at least 2 minutes from now.' };
     if (when > now() + MAX_AHEAD_MS) return { error: 'Pick a time within the next 90 days.' };
@@ -196,8 +201,12 @@ function createPublisher({ root, actions, settings, labelFor, paused = () => fal
     if (buf && sha(buf) !== p.mediaHash) errors.push('The photo or video changed after you approved it, so nothing was posted.');
     if (!errors.length) {
       const g = graphFor(creds);
+      // Noted before the first call and after each platform: if Marketing OS
+      // stops half-way, the post is never sent again by itself (recover).
+      const sending = new Date(now()).toISOString();
       for (const platform of p.platforms) {
         if (done[platform]) continue;
+        actions.update(item.id, 'scheduled', { by: 'Marketing OS', event: 'posting', payload: { ...p, posted: { ...done }, sending } });
         try {
           // eslint-disable-next-line no-await-in-loop
           if (platform === 'facebook') done.facebook = p.isVideo ? await g.facebookVideo(creds.pageId, file, p.caption) : await g.facebookPhoto(creds.pageId, file, p.caption);

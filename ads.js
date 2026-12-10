@@ -16,6 +16,7 @@
 //   memory/ads-settings.json (root profile, AP Hair) or clients/<name>/ads-settings.json.
 const fs = require('fs');
 const path = require('path');
+const { writeSafe } = require('./safe-write');
 const crypto = require('crypto');
 
 const GOALS = {
@@ -414,7 +415,7 @@ function createAds({ root, clientsDir, settings, connectors, adsFetch, sample })
   function writeSettings(business, s) {
     const f = fileFor(business);
     fs.mkdirSync(path.dirname(f), { recursive: true });
-    fs.writeFileSync(f, JSON.stringify(s, null, 2) + '\n');
+    writeSafe(f, JSON.stringify(s, null, 2) + '\n');
   }
 
   function saveTargets(business, { monthlyBudget, roas, costPer }) {

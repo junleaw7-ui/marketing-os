@@ -1,4 +1,4 @@
-// Step D: what the last 4 weeks tell the next plan (learn.js), the "Why"
+// Step D: what past posts (all time and the last 4 weeks) tell the next plan (learn.js), the "Why"
 // on planned posts (plans.js) and the "posts to finish" line in Needs you.
 // No server, no model.
 // Run: npm run test:learn
@@ -29,7 +29,7 @@ test('no posts and no messages: no facts, an empty-state line, only the Why requ
   assert.ok(/No posts or customer messages/.test(out.empty));
 });
 
-test('only weeks before the planned week, and at most 4 of them, count', () => {
+test('the last 4 weeks stay apart from older posts, and this week never counts', () => {
   const tasks = [
     task('a', '2026-11-30', 'caption-writing', 'Instagram', 'Old week in window'),
     task('b', '2026-11-02', 'caption-writing', 'Instagram', 'Too old'),
@@ -39,6 +39,26 @@ test('only weeks before the planned week, and at most 4 of them, count', () => {
   assert.ok(out.facts.find((f) => f.key === 'posted').text.startsWith('1 of 1'));
   assert.ok(/Old week in window/.test(out.facts.find((f) => f.key === 'best').text));
   assert.ok(!JSON.stringify(out.facts).includes('9,999'));
+  // The older one is in the all-time part, with its month.
+  assert.ok(/“Too old” on Instagram, 9,999 views \(Nov 2026\)/.test(out.all.find((f) => f.key === 'all-best').text));
+  assert.ok(!JSON.stringify([out.facts, out.all]).includes('5,000'));
+  assert.ok(/follow the last 4 weeks/.test(out.block) && /festive season/.test(out.block));
+});
+
+test('no older posts: the all-time part stays out, nothing is said twice', () => {
+  const out = learnFacts({ tasks: [task('a', '2026-11-30', 'caption-writing', 'Instagram', 'Promo')], results: [res('a', true, 320)], planningWeek: '2026-12-07' });
+  assert.deepStrictEqual(out.all, []);
+  assert.ok(!/All posts so far/.test(out.block));
+});
+
+test('a kind of post that does much better or worse lately is named, from 2+ posts a side', () => {
+  const old = ['o1', 'o2'].map((id) => task(id, '2026-09-07', 'caption-writing', 'Instagram', id));
+  const now = ['n1', 'n2'].map((id) => task(id, '2026-11-30', 'caption-writing', 'Instagram', id));
+  const results = [res('o1', true, 1000), res('o2', true, 1000), res('n1', true, 200), res('n2', true, 400)];
+  const out = learnFacts({ tasks: [...old, ...now], results, planningWeek: '2026-12-07' });
+  assert.ok(/photo posts average 300 views now, 1,000 before/.test(out.facts.find((f) => f.key === 'changed').text));
+  const same = learnFacts({ tasks: [...old, ...now], results: [res('o1', true, 300), res('o2', true, 300), res('n1', true, 310), res('n2', true, 320)], planningWeek: '2026-12-07' });
+  assert.ok(!same.facts.some((f) => f.key === 'changed'));
 });
 
 test('a post with no numbers is "no numbers yet", never 0, and few posts are hints', () => {

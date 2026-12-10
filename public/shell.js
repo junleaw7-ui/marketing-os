@@ -51,6 +51,7 @@ const MENU = [
       { href: '#/profile', label: 'Brand profile', on: (r) => r === '/profile' || r === '/library' },
       { href: '#/shop', label: 'Shop', on: (r) => r === '/shop' },
       { href: '#/studio', label: 'Photos & videos', on: (r) => r === '/studio' },
+      { href: '#/activity', label: 'Activity', on: (r) => r === '/activity' },
       { href: '#/create', label: 'All tools', on: (r) => r === '/create' },
       { href: '#/how', label: 'How it works', on: (r) => ['/how', '/map', '/chart', '/more'].includes(r) },
       { href: '#/settings', label: 'Settings', on: (r) => r === '/settings' },

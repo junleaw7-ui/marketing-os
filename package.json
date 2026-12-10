@@ -6,6 +6,9 @@
   "scripts": {
     "start": "node server.js",
     "try": "node scripts/try-online.js",
+    "test": "node scripts/test-all.js",
+    "restore-backup": "node scripts/restore-backup.js",
+    "test:safety": "node scripts/safety-test.js",
     "validate": "node scripts/validate-connectors.js",
     "test:memory": "node scripts/memory-retrieval-test.js",
     "test:ads": "node scripts/ads-test.js",
