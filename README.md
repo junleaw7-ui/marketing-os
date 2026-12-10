@@ -144,9 +144,9 @@ Using it: `USER_GUIDE.md` (day-to-day) and `docs/OWNER_WALKTHROUGH.md`
     lands on Posts, where the card writes the words.
   - **Posts**: this week's posts as cards grouped by campaign
     (`plans.js`). Each card says **How it goes out** and shows one status
-    ladder: Words → Picture → When → Approve → Scheduled → Out → Results
-    for a pendpost post, or … → When → Ready to send → Out → Results for
-    one the owner sends. Results hold views, likes, comments, replies
+    ladder: Words → Check → Picture → Post → Scheduled → Out → Results
+    (Send instead of Post for WhatsApp and email; no Scheduled for one
+    the owner puts up). Results hold views, likes, comments, replies
     and orders (`results.js`). Its steps are inline:
     the words are written, edited, gap-filled (`[NEED: ...]` → library),
     rewritten and accepted with **Use this** on the card; **Make the

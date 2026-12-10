@@ -5,7 +5,8 @@
  * Built after the Component Library: Living Charts (cards that lift, bars
  * with a travelling light that rest at their true values, the turning ring),
  * Spotlight Card (a glow under the pointer) and Data Table (filter tabs,
- * search, sortable columns, a row that opens for the detail).
+ * sortable columns, a row that opens for the detail) and Search Bar (one box
+ * that opens wide, counts what it found and clears with one press).
  */
 (function () {
   const esc = (s) => escapeHtml(String(s == null ? '' : s));
@@ -91,13 +92,26 @@
     return (x) => g[x.id] || 'rest';
   }
 
+  // Search looks at what a row shows in words: name, goal and check.
+  const words = (q) => q.toLowerCase().split(/\s+/).filter(Boolean);
+  const finds = (r, x, q) => {
+    const text = `${x.name} ${r.goalDefs[x.goal].label} ${x.check.label}`.toLowerCase();
+    return words(q).every((w) => text.includes(w));
+  };
+  // The text with the searched words marked.
+  function marked(text, q) {
+    const list = words(q).sort((a, b) => b.length - a.length).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+    if (!list.length) return esc(text);
+    return String(text).split(new RegExp(`(${list.join('|')})`, 'gi')).map((part, i) => (i % 2 ? `<mark>${esc(part)}</mark>` : esc(part))).join('');
+  }
+
   function rowsHtml(r, approveHtml) {
     const s = table();
     const group = groupOf(r);
     const key = COLS.find(([k]) => k === s.sort)[2];
     const empty = (v) => v === null || v === undefined || v === '';
     const list = r.campaigns
-      .filter((x) => (s.show === 'all' || group(x) === s.show) && (!s.q || x.name.toLowerCase().includes(s.q.toLowerCase())))
+      .filter((x) => (s.show === 'all' || group(x) === s.show) && finds(r, x, s.q))
       // Campaigns with no number for this column always go last.
       .sort((a, b) => {
         const x = key(a);
@@ -106,20 +120,23 @@
         return (x < y ? -1 : x > y ? 1 : 0) * s.dir;
       });
     const max = Math.max(1, ...r.campaigns.map((x) => x.spend));
-    if (!list.length) return '<tr><td colspan="7" class="ar-none">No campaigns here.</td></tr>';
+    if (!list.length) {
+      const elsewhere = s.show !== 'all' && r.campaigns.filter((x) => finds(r, x, s.q)).length;
+      return `<tr><td colspan="7" class="ar-none"><div>${s.q ? `<p>Nothing found for <b>${esc(s.q)}</b></p><button type="button" class="secondary-btn" data-none="${elsewhere ? 'all' : 'clear'}">${elsewhere ? 'Look in all campaigns' : 'Clear the search'}</button>` : 'No campaigns here.'}</div></td></tr>`;
+    }
     const fact = (label, v) => `<div><dt>${label}</dt><dd>${v}</dd></div>`;
     return list.map((x, i) => {
       const open = s.open === x.id;
       const good = r.recommendations.good.find((g) => g.id === x.id);
       return `
         <tr class="ar-row${open ? ' is-open' : ''}" data-id="${esc(x.id)}" style="--i:${i}">
-          <td><button type="button" class="ar-name" aria-expanded="${open}">${licon('chevron-right', 16)}<span>${esc(x.name)}<small>${esc(r.goalDefs[x.goal].label)}</small></span></button></td>
+          <td><button type="button" class="ar-name" aria-expanded="${open}">${licon('chevron-right', 16)}<span>${marked(x.name, s.q)}<small>${marked(r.goalDefs[x.goal].label, s.q)}</small></span></button></td>
           <td class="num"><b>${RM(x.spend)}</b><span class="ar-mini"><i style="width:${((x.spend / max) * 100).toFixed(1)}%"></i></span></td>
           <td class="num">${x.goal === 'views' ? `${NUM(x.reach)}<small>reached</small>` : NUM(x.results)}</td>
           <td class="num">${x.costPerResult == null ? '–' : RM(x.costPerResult)}</td>
           <td class="num">${PCT(x.ctr)}</td>
           <td class="num">${x.goal === 'sales' ? (x.roas ?? '–') : '–'}</td>
-          <td><span class="verdict ${KIND[x.check.status]}">${esc(x.check.label)}</span></td>
+          <td><span class="verdict ${KIND[x.check.status]}">${marked(x.check.label, s.q)}</span></td>
         </tr>
         <tr class="ar-more"${open ? '' : ' hidden'}><td colspan="7"><div class="ar-detail">
           <p>${esc(x.check.why)}</p>
@@ -141,7 +158,11 @@
         <div class="ar-tools">
           <h2 class="ic-title">Campaigns</h2>
           <div class="ar-tabs" role="group" aria-label="Show">${FILTERS.filter(([k]) => n(k)).map(([k, label]) => `<button type="button" class="ar-tab${s.show === k ? ' on' : ''}" data-show="${k}" aria-pressed="${s.show === k}"><span>${label}</span> <b>${n(k)}</b></button>`).join('')}</div>
-          <label class="ar-search">${licon('search', 16)}<input type="search" placeholder="Find a campaign" aria-label="Find a campaign" value="${esc(s.q)}"></label>
+          <div class="ar-search" role="search">
+            <label>${licon('search', 17)}<input type="search" data-no-mic enterkeyhint="search" autocomplete="off" spellcheck="false" placeholder="Find a campaign" aria-label="Find a campaign" value="${esc(s.q)}"></label>
+            <span class="ar-found" aria-live="polite"></span>
+            <button type="button" class="ar-clear" aria-label="Clear the search" title="Clear the search">${licon('x', 15)}</button>
+          </div>
           <button type="button" class="icon-btn" id="res-csv" aria-label="Download CSV" title="Download CSV">${licon('download', 18)}</button>
         </div>
         <div class="table-scroll" tabindex="0" role="region" aria-label="Campaigns">
@@ -300,10 +321,29 @@
     if (!r.campaigns.length) return;
 
     const tableEl = view.querySelector('#ar-table');
+    const searchEl = tableEl.querySelector('.ar-search');
+    const input = searchEl.querySelector('input');
     const paint = (animate) => {
       const tb = tableEl.querySelector('tbody');
       tb.classList.toggle('is-in', Boolean(animate));
       tb.innerHTML = rowsHtml(r, approveHtml);
+      // The tabs count what the search found; the box says how many are listed.
+      const { q } = table();
+      const group = groupOf(r);
+      const hits = r.campaigns.filter((x) => finds(r, x, q));
+      tableEl.querySelectorAll('[data-show]').forEach((b) => {
+        const k = b.dataset.show;
+        const n = k === 'all' ? hits.length : hits.filter((x) => group(x) === k).length;
+        b.querySelector('b').textContent = n;
+        b.classList.toggle('is-none', !n);
+      });
+      searchEl.classList.toggle('has-q', Boolean(q));
+      searchEl.querySelector('.ar-found').textContent = q ? `${tb.querySelectorAll('.ar-row').length}` : '';
+    };
+    const search = (q) => {
+      table().q = q.trim();
+      if (input.value.trim() !== table().q) input.value = table().q;
+      paint();
     };
     const showOnly = (k) => {
       table().show = k;
@@ -321,13 +361,27 @@
       if (btn) btn.focus({ preventScroll: true });
     };
     paint(true);
-    tableEl.querySelector('.ar-search input').addEventListener('input', (e) => { table().q = e.target.value.trim(); paint(); });
+    input.addEventListener('input', () => search(input.value));
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && input.value) { e.stopPropagation(); search(''); }
+      // Enter opens the first one found.
+      if (e.key === 'Enter' && table().q) {
+        const first = tableEl.querySelector('.ar-row');
+        e.preventDefault(); // or the key press would also click the row it lands on
+        if (first) toggle(first.dataset.id, true);
+      }
+    });
+    searchEl.querySelector('.ar-clear').addEventListener('click', () => { search(''); input.focus(); });
     tableEl.addEventListener('click', (e) => {
       const s = table();
       const show = e.target.closest('[data-show]');
       const sort = e.target.closest('[data-sort]');
       const row = e.target.closest('.ar-row');
-      if (show) {
+      const none = e.target.closest('[data-none]');
+      if (none) {
+        if (none.dataset.none === 'all') { showOnly('all'); paint(true); } else search('');
+        input.focus();
+      } else if (show) {
         showOnly(show.dataset.show);
         paint(true);
       } else if (sort) {
@@ -359,8 +413,7 @@
     bodyEl.addEventListener('click', async (e) => {
       const jump = e.target.closest('[data-jump]');
       if (jump) {
-        table().q = '';
-        tableEl.querySelector('.ar-search input').value = '';
+        search('');
         showOnly('all');
         toggle(jump.dataset.jump, true);
         const row = tableEl.querySelector(`.ar-row[data-id="${CSS.escape(jump.dataset.jump)}"]`);

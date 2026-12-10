@@ -155,8 +155,8 @@ days before a Meta token ends, and again once it has ended.
 > Only what you type or attach goes into the post. The assistant never makes
 > up prices, dates or results.
 
-Each post card shows where it is in one row: **Words → Picture → When →
-Approve → Scheduled → Out → Results**. The blue step is the one to do now.
+Each post card shows where it is in one row: **Words → Check → Picture →
+Post → Scheduled → Out → Results**. The coloured step is the one to do now.
 
 ### Step B. Finish the words (on the post card)
 
@@ -211,7 +211,7 @@ What happens next depends on where it goes:
   open the app, post it there, then click **Yes, it is posted**. At a time
   puts it on the calendar and **Needs you** reminds you.
 
-### Step E. The last check (Posts → Check step)
+### Step E. The check (Posts → Check, step 2 on the post)
 
 The brand check runs by itself and runs again before anything is sent.
 **Deeper check** opens Final Publish Approval for a full read-through: risky

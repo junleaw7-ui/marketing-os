@@ -5470,14 +5470,19 @@ function postWhenStep(t, sched) {
   return postStepHtml(name, tone, `${failed}${send ? `<div class="au" data-channel="${/whatsapp/i.test(t.platform) ? 'whatsapp' : 'email'}"></div>` : ''}${controls}${advice}`);
 }
 
+// Step 2, between the words and the Post button. It turns Done only once the
+// words are accepted, so the steps always read top to bottom.
+const isOut = (t) => t.done || ['sent', 'done', 'scheduled'].includes(t.stage);
 function postCheckStep(t) {
   const c = t.post.check;
-  const deeper = c.deeper ? draftLink(c.deeper, 'See the deeper check') : (t.post.words.draft ? '<button type="button" class="link-btn" data-act="deeper">Deeper check</button>' : '');
+  if (!t.post.words.needed && !c.warnings.length) return '';
+  const deeper = c.deeper ? draftLink(c.deeper, 'See the deeper check') : (t.post.words.draft && t.post.words.stage !== 'draft' ? '<button type="button" class="link-btn" data-act="deeper">Deeper check</button>' : '');
   if (!c.ran && !c.warnings.length) return postStepHtml('Check', 'wait', '');
-  if (c.warnings.length) {
-    return postStepHtml('Check', 'now', `<p>${c.warnings.length} thing${c.warnings.length === 1 ? '' : 's'} to look at:</p><ul class="post-warnings">${c.warnings.map((w) => `<li>${escapeHtml(w)}</li>`).join('')}</ul>${deeper}`);
+  const accepted = !t.post.words.needed || t.post.words.stage !== 'draft';
+  if (c.warnings.length && !isOut(t)) {
+    return postStepHtml('Check', accepted ? 'now' : 'wait', `<p>${c.warnings.length} thing${c.warnings.length === 1 ? '' : 's'} to look at:</p><ul class="post-warnings">${c.warnings.map((w) => `<li>${escapeHtml(w)}</li>`).join('')}</ul>${deeper}`);
   }
-  return postStepHtml('Check', 'done', deeper);
+  return postStepHtml('Check', accepted ? 'done' : 'wait', deeper);
 }
 
 // Results: once a post is out, how many people saw it. From Meta for posts
@@ -5535,7 +5540,7 @@ function postResultsStep(t) {
 
 // One status ladder for every post. The Post rung is the only place anything
 // can leave the business.
-const LADDER = [['words', 'Words'], ['picture', 'Picture'], ['post', 'Post'], ['scheduled', 'Scheduled'], ['out', 'Out'], ['results', 'Results']];
+const LADDER = [['words', 'Words'], ['check', 'Check'], ['picture', 'Picture'], ['post', 'Post'], ['scheduled', 'Scheduled'], ['out', 'Out'], ['results', 'Results']];
 function postRung(t) {
   const p = t.post;
   if (t.done || t.stage === 'sent' || t.stage === 'done') return p.results && p.results.results ? 'results' : 'out';
@@ -5543,6 +5548,7 @@ function postRung(t) {
   if (t.stage === 'waiting' || t.stage === 'failed') return 'post';
   const wordsOk = !p.words.needed || p.words.stage === 'ready';
   if (!wordsOk) return 'words';
+  if (p.check.warnings.length) return 'check';
   const picOk = !p.picture.needed || (p.picture.media && p.picture.media.usable);
   return picOk ? 'post' : 'picture';
 }
@@ -5550,7 +5556,7 @@ function postLadderHtml(t, sched) {
   // A post the owner puts up themselves is never Scheduled, and one that
   // needs no picture has no Picture rung.
   const self = !goesOut(t, sched).system && t.stage !== 'scheduled';
-  const ladder = LADDER.filter(([k]) => !(k === 'scheduled' && self) && !(k === 'picture' && !t.post.picture.needed))
+  const ladder = LADDER.filter(([k]) => !(k === 'scheduled' && self) && !(k === 'picture' && !t.post.picture.needed) && !(k === 'check' && !t.post.words.needed && !t.post.check.warnings.length))
     .map(([k, l]) => (k === 'post' && isSendPost(t) ? [k, 'Send'] : [k, l]));
   const now = postRung(t);
   const at = ladder.findIndex(([k]) => k === now);
@@ -5584,7 +5590,7 @@ function postCardHtml(t, sched) {
         </div>
         <div class="post-right">
           <div class="post-steps">
-            ${postWordsStep(t)}${postWhenStep(t, sched)}${postCheckStep(t)}${postResultsStep(t)}
+            ${postWordsStep(t)}${postCheckStep(t)}${postWhenStep(t, sched)}${postResultsStep(t)}
           </div>
         </div>
       </div>

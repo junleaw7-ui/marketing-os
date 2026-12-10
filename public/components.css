@@ -1503,9 +1503,25 @@ html.dark .ib-copy.is-copied { color: #3ddc97; }
 .ar-tab b { font-weight: 500; opacity: 0.7; margin-left: 3px; }
 .ar-tab:hover { background: var(--fill); color: var(--ink); }
 .ar-tab.on { background: var(--ink); color: var(--on-ink); }
-.ar-search { display: flex; align-items: center; gap: 8px; margin-left: auto; padding: 0 12px; min-height: 36px; border: 1.5px solid var(--border); border-radius: 10px; background: var(--paper); color: var(--text-secondary); }
-.ar-search:focus-within { border-color: var(--ink); }
-#view .ar-search input { width: 160px; min-height: 0; border: 0; outline: 0; background: none; color: var(--ink); font: 400 var(--fs-sm) var(--font); box-shadow: none; padding: 0; }
+.ar-tab.is-none:not(.on) { opacity: 0.5; }
+/* Follows the Component Library's Search Bar: opens wide when used, counts
+   what it found, clears with one press. */
+.ar-search { display: flex; align-items: center; gap: 8px; margin-left: auto; width: 240px; padding: 0 6px 0 0; min-height: 42px; border: 1.5px solid var(--border); border-radius: 999px; background: var(--paper); color: var(--text-secondary); transition: width 260ms var(--ease-out), border-color 160ms ease, box-shadow 160ms ease; }
+.ar-search:hover { border-color: var(--text-secondary); }
+.ar-search:focus-within, .ar-search.has-q { width: 320px; border-color: var(--ink); color: var(--ink); }
+.ar-search:focus-within { box-shadow: 2px 2px 0 0 var(--ink); }
+.ar-search label { display: flex; flex: 1; align-items: center; gap: 9px; min-width: 0; min-height: 39px; margin: 0; padding-left: 14px; cursor: text; }
+.ar-search label .licon { flex: none; transition: transform 260ms var(--ease-out); }
+.ar-search:focus-within label .licon { transform: rotate(-12deg) scale(1.08); }
+#view .ar-search input { flex: 1; width: 100%; min-width: 0; min-height: 0; border: 0; outline: 0; background: none; color: var(--ink); font: 400 var(--fs-md) var(--font); box-shadow: none; padding: 0; }
+.ar-found { flex: none; min-width: 24px; padding: 2px 7px; border-radius: 999px; background: var(--fill); color: var(--ink); font: 600 var(--fs-xs) var(--font); text-align: center; font-variant-numeric: tabular-nums; }
+.ar-clear { display: grid; place-items: center; flex: none; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 999px; background: none; color: var(--text-secondary); cursor: pointer; transition: background 140ms ease, color 140ms ease; }
+.ar-clear:hover { background: var(--fill); color: var(--ink); }
+.ar-search:not(.has-q) .ar-found, .ar-search:not(.has-q) .ar-clear { display: none; }
+.ar-table mark { padding: 0 1px; border-radius: 3px; background: color-mix(in srgb, var(--accent) 28%, transparent); color: inherit; }
+.ar-search input::-webkit-search-cancel-button { display: none; }
+.ar-none p { margin: 0 0 10px; }
+.ar-none div { position: sticky; left: 28px; width: fit-content; margin: 0 auto; }
 .ar-table table { width: 100%; min-width: 800px; border-collapse: collapse; font-size: var(--fs-sm); }
 .ar-table th { padding: 0; text-align: left; border-block: 1px solid var(--border); background: var(--canvas); text-transform: none; letter-spacing: 0; }
 .ar-table th button { display: inline-flex; align-items: center; gap: 4px; width: 100%; min-height: 38px; padding: 0 12px; border: 0; background: none; color: var(--text-secondary); font: 600 var(--fs-xs) var(--font); cursor: pointer; }
@@ -1541,13 +1557,15 @@ html.dark .ib-copy.is-copied { color: #3ddc97; }
 .ar-table td.ar-none { text-align: center; color: var(--text-secondary); padding: 28px; }
 @media (max-width: 767px) {
   .ar-tabs { order: 2; width: 100%; }
-  .ar-search { order: 3; flex: 1; margin-left: 0; }
-  #view .ar-search input { width: 100%; }
+  .ar-search, .ar-search:focus-within, .ar-search.has-q { order: 3; flex: 1; width: auto; margin-left: 0; min-height: 44px; }
+  #view .ar-search input { font-size: 16px; }
+  .ar-clear { width: 36px; height: 36px; }
+  .ar-none div { margin: 0; }
   #res-csv { order: 3; }
   .ar-tab, .au-chip { min-height: 40px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .po-mode::before, .au-tick, .ar-name .licon, .po-go .licon { transition: none; }
+  .po-mode::before, .au-tick, .ar-search, .ar-search label .licon, .ar-name .licon, .po-go .licon { transition: none; }
   .au:empty, .au-faces i, .ar-card, .ar-next, .ar-track .lv-fill, .ar-table tbody.is-in .ar-row, .ar-detail { animation: none; }
   .ar-card:hover { transform: none; }
 }
