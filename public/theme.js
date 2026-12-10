@@ -1,8 +1,8 @@
 /* ---------- Light and dark theme ----------
  * From the Component Library's theme toggle (src/lib/theme-wipe.ts): the new
  * theme is revealed as a circle growing out of the button, with the View
- * Transitions API, 0.5 s on the library's expressive curve. It is a switch:
- * the knob slides between sun and moon, and its icon turns as it lands. Browsers without View Transitions, and reduced
+ * Transitions API, 0.5 s on the library's expressive curve. The moon and sun
+ * swap with a small turn. Browsers without View Transitions, and reduced
  * motion, just switch. The choice is kept in this browser.
  */
 (function () {
@@ -13,8 +13,8 @@
   function paintButton(btn) {
     const dark = isDark();
     const ico = btn.querySelector('.theme-ico');
-    ico.innerHTML = licon(dark ? 'moon' : 'sun', 13);
-    btn.setAttribute('aria-checked', String(dark));
+    ico.innerHTML = licon(dark ? 'sun' : 'moon', 18);
+    btn.setAttribute('aria-label', dark ? 'Light theme' : 'Dark theme');
     ico.classList.remove('is-swap');
     void ico.offsetWidth;
     ico.classList.add('is-swap');

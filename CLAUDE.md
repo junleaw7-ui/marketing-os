@@ -155,8 +155,9 @@ simple idea and click Write the prompt: the server asks Claude for the
 scene (photo) or movement (video) text only, which the owner edits before
 clicking Make; the product-keeping rules are still added by `media.js`.
 The `image-generation` skill writes that same prompt (no long photo plan),
-and a post's Picture step has one **Make the picture** button that opens
-Photos & videos with the post's idea filled in.
+and the empty photo area in a post's preview (**Add a photo**, only on posts
+that need one) opens Photos & videos with the post's idea filled in. There is
+no Picture box on the card; once an AI picture is there, its check is.
 
 The same New picture form has a second button, **Make in Canva**, for a
 business with Canva switched on. A small "What should Canva make?" choice
@@ -172,9 +173,13 @@ Each Canva result is "needs check" until the owner confirms its words,
 prices and pictures; its card has **Edit in Canva** and **Get the latest
 from Canva** to bring edits back.
 
-Each post has a **Post on** date the owner picks. Facebook and Instagram
-posts go out by Schedule… (or Post now), email posts by Send…; anything
-else gets a reminder in Needs you on the day. Posts → **Calendar**
+Each post has one button, **Post** (**Send** on WhatsApp and email), with
+**Now** or **At a time** (`public/post-send.js`). Facebook, Instagram and
+email go out from the server after one check and one approval, now or when
+the time comes (email: `email-posts.js`, which leaves out anyone who said STOP
+since). WhatsApp is a guided send (contacts, words, sent) and other apps open
+with the words copied; At a time is a reminder in Needs you for those.
+WhatsApp and email posts ask **Who gets it**: everyone who agreed, or one group. Posts → **Calendar**
 (`calendar.js`, `GET /calendar`) shows every post on its day (scheduled
 time, else Post on date), coloured by where it is, with Month / Week /
 Agenda views, festive dates, Add on a day, dragging an unscheduled post to
@@ -250,7 +255,7 @@ Posts (incl. Calendar) · Messages (Inbox, Customers) · Insights (incl. Ad
 results) · Business (incl. More: All tools, Photos & videos, All drafts,
 How it works). A post is made on its own card: Home's **Write my draft**
 saves the brief on the post and opens Posts, where the words are written,
-edited and accepted with **Use this**; **Make the picture** opens Photos &
+edited and accepted with **Use this**; **Add a photo** opens Photos &
 videos over the card. Owners see two words for yes: **Use this** for a
 step, **Approve** for anything that goes out. Tool names are not shown on
 posts. Each page has one title, named as in the menu, with no line under it and no
@@ -259,8 +264,11 @@ away. Only the Map and Chart show a breadcrumb trail. Text uses one font and
 one set of sizes (`--fs-*` in `theme.css`); use those, not new sizes.
 Deleting a customer, a Shop item or a competitor asks the owner to type its
 name first; a message or a photo asks only Cancel or Delete (`confirmDelete`
-in `shell.js`). In the Inbox the reply box itself says Drafting…, and short
-tags under it show gaps to fill and Check before sending (opens the warning). Charts follow the
+in `shell.js`). In the Inbox the reply box itself says Drafting…, and a short
+tag under it counts the gaps to fill. **Send** goes out from here for Gmail and
+the linked WhatsApp number (after the check and "Yes, send now"); for other
+messages it copies the reply, opens that app and marks it sent, with an undo.
+Copy is only an icon in the box. Ad results is `public/ads-view.js`. Charts follow the
 Component Library's Living Charts (`charts.js`: a light travels along the
 line, hover snaps to the nearest day; bars always rest at their true
 values; reduced motion stops all of it). `layout.css` holds the page
@@ -268,9 +276,8 @@ widths, breakpoints (640/768/1024/1280) and the menu, which slides over the
 page below 1024 px.
 
 Posting to Facebook and Instagram is done by Marketing OS itself
-(`connectors/meta-post`), for the owner, never by skills: Schedule… on a
-Ready post lets the owner pick the exact text, photo and time (or Post
-now), the Check step asks Meta what the Page token may do, and one confirm
+(`connectors/meta-post`), for the owner, never by skills: Post on a
+post lets the owner pick the exact text, photo and time (or Now), the Check step asks Meta what the Page token may do, and one confirm
 approves it. The server posts due posts every minute (never while paused;
 a post more than 6 hours late is marked failed) through the Graph API:
 Facebook photo or video, and Instagram from Meta's own copy of the file.

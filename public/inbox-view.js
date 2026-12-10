@@ -5,12 +5,13 @@
  * and Messenger direct messages, LinkedIn. ?app= shows one app only; All
  * groups them by app.
  *
- * Send: for Gmail and WhatsApp messages read from the app, the owner checks
- * the exact text, ticks the brand check (and sign-off for a company) and
- * clicks "Yes, send now". That click is the approval: the server records it
- * (actions.js, logs/actions.log), honours the pause switch, and runs the
- * app's executor. Messages pasted in can only be copied and sent from the
- * app itself, then marked Sent.
+ * Send: a message read from Gmail or from the linked WhatsApp number is
+ * answered from here. The owner checks the exact text, ticks the brand check
+ * (and sign-off for a company) and clicks "Yes, send now". That click is the
+ * approval: the server records it (actions.js, logs/actions.log), honours
+ * the pause switch, and runs the app's executor. For any other message Send
+ * copies the reply, opens that app and marks the message as sent (with an
+ * Undo); the owner presses send there.
  */
 (function () {
   const APPS = {
@@ -25,7 +26,22 @@
   const OPEN_APP = {
     whatsapp: 'https://web.whatsapp.com/', instagram: 'https://www.instagram.com/direct/inbox/',
     facebook: 'https://www.messenger.com/', linkedin: 'https://www.linkedin.com/messaging/', gmail: 'https://mail.google.com/',
+    other: '',
   };
+  const DAY_MS = 24 * 3600 * 1000;
+  // The page that opens with the reply already in it where the app allows
+  // it (WhatsApp, Gmail); elsewhere the owner pastes it.
+  function openUrl(m, app, text) {
+    if (app === 'whatsapp') return `https://wa.me/${/^\d{8,15}$/.test(m.replyTo || '') ? m.replyTo : ''}?text=${encodeURIComponent(text)}`;
+    if (app === 'gmail') {
+      const su = m.subject ? (/^re:/i.test(m.subject) ? m.subject : `Re: ${m.subject}`) : '';
+      return `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(m.replyTo || '')}&su=${encodeURIComponent(su)}&body=${encodeURIComponent(text)}`;
+    }
+    if (/shopee/i.test(m.channel || '')) return 'https://seller.shopee.com.my/';
+    if (/lazada/i.test(m.channel || '')) return 'https://sellercenter.lazada.com.my/';
+    if (/tiktok/i.test(m.channel || '')) return 'https://www.tiktok.com/messages';
+    return OPEN_APP[app] || '';
+  }
 
   function appOf(m) {
     const ch = `${m.channel || ''} ${m.source || ''}`.toLowerCase();
@@ -37,6 +53,8 @@
     return 'other';
   }
   const canSend = (m) => ['gmail', 'whatsapp'].includes(m.source) && Boolean(m.replyTo);
+  // WhatsApp takes a reply from here only within 24 hours of their message.
+  const sendsHere = (m) => canSend(m) && (m.source !== 'whatsapp' || Date.now() - Date.parse(m.receivedAt) < DAY_MS);
   // Draft · Waiting · Sent, in the words owners use.
   function statusOf(m) {
     if (m.status === 'replied' || (m.status === 'done' && m.draft)) return { key: 'sent', label: 'Sent' };
@@ -90,12 +108,14 @@
   function openHtml(m, app) {
     const ask = m.type ? `<div class="ib-route">${licon('sparkles', 14)}<span class="inbox-chip">${esc(m.type)}</span>${m.urgency ? `<span class="inbox-chip u-${esc(m.urgency)}">${esc(m.urgency === 'high' ? 'Urgent' : m.urgency === 'low' ? 'Low priority' : 'Normal')}</span>` : ''}${m.handler ? `<span class="inbox-handler">${esc(m.handler)}</span>` : ''}</div>` : '';
     const st = statusOf(m);
-    const sendable = canSend(m) && !['waiting', 'sent', 'done'].includes(st.key);
-    const sendLabel = sendable ? 'Send' : 'Copy';
+    const sendable = !['sent', 'done'].includes(st.key) && !(st.key === 'waiting' && sendsHere(m));
     const composer = `
       <div class="ib-compose">
-        <textarea class="inbox-reply-text ib-reply" rows="3" placeholder="${m.draft ? 'Loading the drafted reply…' : 'Write a reply, or click Draft a reply'}" aria-label="Reply to ${esc(m.from || 'them')}"></textarea>
-        <button type="button" class="ib-send ${sendable ? 'inbox-send' : 'inbox-copy'}" aria-label="${sendLabel}">${sendable ? licon('send-horizontal', 18) : licon('copy', 18)}<span>${sendLabel}</span></button>
+        <div class="ib-field">
+          <textarea class="inbox-reply-text ib-reply" rows="3" placeholder="${m.draft ? 'Loading the drafted reply…' : 'Write a reply, or click Draft a reply'}" aria-label="Reply to ${esc(m.from || 'them')}"></textarea>
+          <button type="button" class="ib-copy" aria-label="Copy the reply" title="Copy">${licon('copy', 16)}</button>
+        </div>
+        ${sendable ? `<button type="button" class="ib-send inbox-send">${licon('send-horizontal', 18)}<span>Send</span></button>` : ''}
       </div>`;
     const confirm = `
       <div class="ib-confirm" hidden>
@@ -108,12 +128,10 @@
     const tools = `
       <div class="ib-tools">
         <button type="button" class="chip-btn inbox-draft">${licon('wand-sparkles', 14)} ${m.draft ? 'Draft again' : 'Draft a reply'}</button>
-        ${!canSend(m) && OPEN_APP[app] ? `<a class="chip-btn" href="${OPEN_APP[app]}" target="_blank" rel="noopener">${licon('external-link', 14)} Open ${esc(APPS[app].name)}</a>` : ''}
-        ${st.key === 'done' || st.key === 'sent' ? `<button type="button" class="chip-btn inbox-reopen">${licon('undo-2', 14)} Open again</button>` : `<button type="button" class="chip-btn inbox-done">${licon('check', 14)} ${canSend(m) ? 'Done' : 'Mark sent'}</button>`}
+        ${st.key === 'done' || st.key === 'sent' ? `<button type="button" class="chip-btn inbox-reopen">${licon('undo-2', 14)} Open again</button>` : canSend(m) ? `<button type="button" class="chip-btn inbox-done">${licon('check', 14)} Done</button>` : ''}
         <button type="button" class="chip-btn ib-del inbox-delete">${licon('trash-2', 14)} Delete</button>
       </div>
       <div class="ib-tags" hidden></div>
-      <p class="inbox-note" hidden></p>
       <div class="inbox-learn" hidden>
         <p class="inbox-learn-q"></p>
         <div class="inbox-learn-row">
@@ -204,7 +222,6 @@
         ta.value = '';
         ta.placeholder = 'Drafting…';
         el.querySelector('.ib-tags').hidden = true;
-        el.querySelector('.inbox-note').hidden = true;
       } else {
         ta.value = ta.dataset.kept || '';
         ta.placeholder = ta.dataset.hint || '';
@@ -218,9 +235,8 @@
       if (!reply) { ta.placeholder = 'Write a reply, or click Draft again'; return; }
       ta.value = reply;
       paintOut(el);
-      const watch = noteFromDraft(draftBody, 'Watch out');
       const missing = noteFromDraft(draftBody, 'Save to library');
-      paintTags(el, watch && !/^none/i.test(watch) ? watch : '');
+      paintTags(el);
       const learn = el.querySelector('.inbox-learn');
       if (missing && !/^none/i.test(missing)) {
         learn.hidden = false;
@@ -228,16 +244,13 @@
         learn.dataset.question = missing;
       }
     };
-    // Short tags under the reply: how many gaps are left (click goes to the
-    // next one), and a warning that opens to the full note.
-    const paintTags = (el, watch) => {
+    // A short tag under the reply: how many gaps are left (click goes to the
+    // next one).
+    const paintTags = (el) => {
       const tags = el.querySelector('.ib-tags');
-      const note = el.querySelector('.inbox-note');
       const ta = el.querySelector('.ib-reply');
-      if (watch !== undefined) { note.textContent = watch; note.hidden = true; }
       const gaps = needsInText(ta.value).length;
-      const open = !note.hidden;
-      tags.innerHTML = `${gaps ? `<button type="button" class="ib-tag" data-gap>${licon('pencil', 13)}<span>${gaps === 1 ? '1 gap to fill' : `${gaps} gaps to fill`}</span></button>` : ''}${note.textContent ? `<button type="button" class="ib-tag is-warn" data-watch aria-expanded="${open}">${licon('circle-alert', 13)}<span>Check before sending</span><span class="ib-tag-chev">${licon('chevron-down', 13)}</span></button>` : ''}`;
+      tags.innerHTML = `${gaps ? `<button type="button" class="ib-tag" data-gap>${licon('pencil', 13)}<span>${gaps === 1 ? '1 gap to fill' : `${gaps} gaps to fill`}</span></button>` : ''}`;
       tags.hidden = !tags.innerHTML;
     };
     const tagClick = (el, e) => {
@@ -247,10 +260,6 @@
         if (at < 0) return;
         ta.focus();
         ta.setSelectionRange(at, ta.value.indexOf(']', at) + 1);
-      } else if (e.target.closest('[data-watch]')) {
-        const note = el.querySelector('.inbox-note');
-        note.hidden = !note.hidden;
-        e.target.closest('[data-watch]').setAttribute('aria-expanded', String(!note.hidden));
       }
     };
     // The reply as an outgoing bubble in chat apps, following the box.
@@ -293,14 +302,41 @@
         fail: (err) => { row.open = true; showToast(err.message || 'Could not draft a reply.', 'error'); },
       });
 
-      const copyBtn = el.querySelector('.inbox-copy');
-      if (copyBtn) copyBtn.addEventListener('click', (e) => {
+      // The copy icon turns into a tick for a moment.
+      const copyBtn = el.querySelector('.ib-copy');
+      copyBtn.addEventListener('click', () => {
         const v = el.querySelector('.ib-reply').value.trim();
         if (!v) { showToast('Write or draft a reply first.', 'error'); return; }
-        copyText(v, e.currentTarget);
+        copyText(v);
+        copyBtn.innerHTML = licon('check', 16);
+        copyBtn.classList.add('is-copied');
+        setTimeout(() => { copyBtn.innerHTML = licon('copy', 16); copyBtn.classList.remove('is-copied'); }, 1600);
       });
 
-      // Send: prepared on the server, then sent on the owner's "Yes".
+      // Send in the app itself: the reply is copied, the app opens, and the
+      // message counts as sent. Undo if it did not go.
+      const sendInApp = async (text) => {
+        const app = appOf(m);
+        const url = openUrl(m, app, text);
+        copyText(text);
+        if (url) window.open(url, '_blank', 'noopener');
+        const was = m.status;
+        try {
+          await postDashboard(`/inbox/${encodeURIComponent(id)}/status`, { clientName: client, status: 'replied' });
+          const name = app === 'other' ? (m.channel || 'the app') : APPS[app].name;
+          showToast(app === 'whatsapp' || app === 'gmail' ? `${name} is open with your reply. Press send there.` : `Reply copied. Paste it in ${name} and press send.`, 'success', {
+            label: 'Not sent',
+            ms: 12000,
+            onClick: async () => {
+              try { await postDashboard(`/inbox/${encodeURIComponent(id)}/status`, { clientName: client, status: was }); } catch (err) { showToast(err.message, 'error'); }
+              if (currentRoute() === '/inbox') rerender({ skipGmail: true, open: id });
+            },
+          });
+          rerender({ skipGmail: true });
+        } catch (err) { showToast(err.message, 'error'); }
+      };
+
+      // Send from here: prepared on the server, then sent on the owner's "Yes".
       const sendBtn = el.querySelector('.inbox-send');
       const box = el.querySelector('.ib-confirm');
       let pending = null;
@@ -308,6 +344,7 @@
         const text = el.querySelector('.ib-reply').value.trim();
         if (!text) { showToast('Write or draft a reply first.', 'error'); return; }
         if (needsInText(text).length) { showToast('Fill in every gap in [brackets] first.', 'error'); return; }
+        if (!sendsHere(m)) { sendInApp(text); return; }
         sendBtn.disabled = true;
         try {
           const out = await postDashboard(`/inbox/${encodeURIComponent(id)}/send`, { clientName: client, text });
@@ -366,7 +403,7 @@
         } catch (err) { showToast(err.message, 'error'); learnBtn.disabled = false; }
       });
       const doneBtn = el.querySelector('.inbox-done');
-      if (doneBtn) doneBtn.addEventListener('click', () => setStatus('done', canSend(m) ? 'Moved to Done.' : 'Marked as sent.'));
+      if (doneBtn) doneBtn.addEventListener('click', () => setStatus('done', 'Moved to Done.'));
       const reopen = el.querySelector('.inbox-reopen');
       if (reopen) reopen.addEventListener('click', () => setStatus('new', 'Opened again.'));
       el.querySelector('.inbox-delete').addEventListener('click', async () => {

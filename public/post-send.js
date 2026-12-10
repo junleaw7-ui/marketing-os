@@ -1,0 +1,228 @@
+/* ---------- Post and Send on a post card ----------
+ * One button on every post (postWhenStep in app.js draws it). What it does
+ * depends on where the post goes:
+ * - Facebook and Instagram with the business's own Page: one last check
+ *   (exact words, photo, Meta, brand check), then posted now or put on the
+ *   calendar, where the server posts it at its time (openScheduleForm).
+ * - Email with Gmail on: the same, to the group picked on the card.
+ * - WhatsApp broadcast: WhatsApp lets only its own app send to a broadcast
+ *   list, so Send walks the owner through it: contacts, words, sent.
+ * - Anything else (LinkedIn, TikTok, a Page not connected yet): the words
+ *   are copied and the app opens. At a time is a reminder in Needs you.
+ *
+ * The group picker follows the Component Library's Tag Select (chips that
+ * fill when picked) and Animated Number (the count rolls to its new value).
+ */
+(function () {
+  const esc = (s) => escapeHtml(String(s == null ? '' : s));
+  const LIST_SIZE = 256; // WhatsApp's own limit for one broadcast list
+  const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const people = (n) => `${NUM(n)} ${n === 1 ? 'person' : 'people'}`;
+
+  /* ---- Words only, without the tool's notes around them ---- */
+  // A broadcast or email draft starts with what it is and ends with who it
+  // suits and what to check. None of that may go out.
+  function broadcastText(body) {
+    const lines = postableText(body).text.split('\n');
+    const end = lines.findIndex((l) => /^\s*\**\s*(Send to|Check before (sending|posting))\s*\**\s*:/i.test(l));
+    const kept = end < 0 ? lines : lines.slice(0, end);
+    return kept.filter((l, i) => !(i < 6 && /^\s*[#*]*\s*(WhatsApp Broadcast|Email Newsletter)\b.*[—–-]/i.test(l))
+      && !(i < 8 && /^\s*\**\s*(Language|Subject(?: line)?|Preview text)\s*\**\s*:/i.test(l))
+      && !/^\s*```/.test(l)).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  }
+
+  /* ---- Who gets it ---- */
+  const cache = {};
+  function customersOf(client) {
+    const hit = cache[client];
+    if (hit && Date.now() - hit.at < 15000) return hit.data;
+    const data = fetchJson(`/customers?client=${encodeURIComponent(client)}`);
+    cache[client] = { at: Date.now(), data };
+    data.catch(() => { delete cache[client]; });
+    return data;
+  }
+  // Same rule as the server (customers.js canGet).
+  const canGet = (c, channel) => c.agreed === 'yes' && !c.stopped && Boolean(channel === 'email' ? c.email : c.phone);
+  const pickedTag = (t) => (state.postTag || {})[t.id] || '';
+
+  function rollTo(el, to) {
+    const from = Number(el.dataset.n || 0);
+    el.dataset.n = to;
+    if (reduced() || from === to) { el.textContent = NUM(to); return; }
+    const t0 = performance.now();
+    const step = (now) => {
+      if (Number(el.dataset.n) !== to) return; // another group was picked
+      const k = Math.min(1, (now - t0) / 420);
+      el.textContent = NUM(Math.round(from + (to - from) * (1 - (1 - k) ** 3)));
+      if (k < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+
+  const hue = (s) => [...String(s || '')].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
+  function facesHtml(list) {
+    const shown = list.slice(0, 6);
+    return `${shown.map((c, i) => `<i style="--h:${hue(c.name)};--i:${i}" title="${esc(c.name)}">${esc(initials(c.name || '?'))}</i>`).join('')}${list.length > shown.length ? `<i class="au-more" style="--i:${shown.length}">+${NUM(list.length - shown.length)}</i>` : ''}`;
+  }
+
+  async function loadAudience(card, t) {
+    const box = card.querySelector('.au');
+    if (!box) return;
+    const client = state.activeClient;
+    const channel = box.dataset.channel;
+    let contacts;
+    try { ({ contacts } = await customersOf(client)); } catch (err) { box.textContent = err.message; return; }
+    if (!box.isConnected) return;
+    if (!contacts.length) { box.innerHTML = '<a class="au-empty" href="#/customers">Import your customers</a>'; return; }
+    const inGroup = (tag) => contacts.filter((c) => !tag || (c.tags || []).includes(tag));
+    const can = (tag) => inGroup(tag).filter((c) => canGet(c, channel));
+    if (!can('').length) { box.innerHTML = '<a class="au-empty" href="#/customers">Mark who agreed to updates</a>'; return; }
+    const tags = [...new Set(contacts.flatMap((c) => c.tags || []))].map((tag) => ({ tag, n: can(tag).length })).filter((x) => x.n).sort((a, b) => b.n - a.n);
+    if (!tags.some((x) => x.tag === pickedTag(t))) (state.postTag = state.postTag || {})[t.id] = '';
+    const chip = (tag, label, n) => `<button type="button" class="au-chip" data-tag="${esc(tag)}" aria-pressed="false"><span class="au-tick">${licon('check', 13)}</span><span>${esc(label)}</span><b>${NUM(n)}</b></button>`;
+    box.innerHTML = `
+      <div class="au-top"><div class="au-count"><b data-n="0">0</b><span></span></div><div class="au-faces" aria-hidden="true"></div></div>
+      <div class="au-groups" role="group" aria-label="Send to">${chip('', 'Everyone', can('').length)}${tags.map((x) => chip(x.tag, x.tag, x.n)).join('')}</div>
+      <p class="au-left"></p>`;
+    const paint = () => {
+      const tag = pickedTag(t);
+      const list = can(tag);
+      const all = inGroup(tag);
+      const stopped = all.filter((c) => c.stopped).length;
+      const other = all.length - list.length - stopped;
+      rollTo(box.querySelector('.au-count b'), list.length);
+      box.querySelector('.au-count span').textContent = list.length === 1 ? 'person' : 'people';
+      box.querySelector('.au-faces').innerHTML = facesHtml(list);
+      box.querySelector('.au-left').textContent = [other ? `${NUM(other)} not agreed yet` : '', stopped ? `${NUM(stopped)} said STOP` : ''].filter(Boolean).join(' · ');
+      box.querySelectorAll('.au-chip').forEach((b) => { const on = b.dataset.tag === tag; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+    };
+    box.querySelector('.au-groups').addEventListener('click', (e) => {
+      const b = e.target.closest('.au-chip');
+      if (!b) return;
+      (state.postTag = state.postTag || {})[t.id] = b.dataset.tag;
+      paint();
+    });
+    paint();
+  }
+
+  /* ---- The button ---- */
+  const APP_PAGES = [
+    [/linkedin/i, 'LinkedIn', 'https://www.linkedin.com/feed/'], [/tiktok/i, 'TikTok', 'https://www.tiktok.com/upload'],
+    [/xiaohongshu|rednote|小红书/i, 'Xiaohongshu', 'https://creator.xiaohongshu.com/'], [/shopee/i, 'Shopee', 'https://seller.shopee.com.my/'],
+    [/lazada/i, 'Lazada', 'https://sellercenter.lazada.com.my/'], [/instagram/i, 'Instagram', 'https://www.instagram.com/'],
+    [/facebook/i, 'Facebook', 'https://www.facebook.com/'], [/youtube/i, 'YouTube', 'https://studio.youtube.com/'],
+    [/email|newsletter/i, 'Gmail', 'https://mail.google.com/mail/?view=cm&fs=1'],
+  ];
+
+  async function sendPost({ t, at, sched, client, done }) {
+    const draft = t.post.words.needed ? t.post.words.draft : '';
+    const body = draft ? (await fetchJson(`/history/${encodeURIComponent(draft)}`)).content : '';
+    const go = goesOut(t, sched);
+    const m = t.post.picture.media;
+    if (m && !m.usable && !m.making) { showToast('Check the picture first: compare it with your real product.', 'error'); return; }
+    if (go.kind === 'meta') {
+      await openScheduleForm(draft, body, { mediaId: m && m.usable ? m.id : '', platform: t.platform, postAt: at, now: !at, auto: true });
+      return;
+    }
+    if (go.kind === 'email') {
+      openEmailSendForm(draft, body, { topic: t.topic, email: sched.email || {}, tag: pickedTag(t), at, auto: true, done });
+      return;
+    }
+    if (at) {
+      await planFetch(`/plan/tasks/${encodeURIComponent(t.id)}`, 'PATCH', { clientName: client, postAt: at });
+      showToast('On the calendar. You get a reminder when it is time.', 'success', { label: 'See the calendar', ms: 6000, onClick: () => { location.hash = '#/calendar'; } });
+      return;
+    }
+    const text = broadcastText(body);
+    if (needsInText(text).some((n) => /^NEED/i.test([...n.raws][0].slice(1)))) { showToast('Fill in what is missing in the words first.', 'error'); return; }
+    if (/whatsapp/i.test(t.platform || '')) await openBroadcastSend({ t, text, client, done });
+    else openHandoff({ t, text, client, done, reason: /facebook|instagram/i.test(t.platform || '') ? sched.reason : /email|newsletter/i.test(t.platform || '') ? (sched.email || {}).reason : '' });
+  }
+
+  const pictureOf = (t) => { const m = t.post.picture.media; return m && m.usable && m.url ? m : null; };
+  const pictureLink = (t) => { const m = pictureOf(t); return m ? `<a class="secondary-btn" href="${esc(m.url)}?${mediaQ()}&download=1" download>${licon('download', 16)} Save the ${m.kind === 'video' ? 'video' : 'picture'}</a>` : ''; };
+  const warningsHtml = (t) => (t.post.check.warnings.length ? `<ul class="sched-results">${t.post.check.warnings.map((w) => `<li class="warn">! ${esc(w)}</li>`).join('')}</ul>` : '');
+  // A step ticks itself once it has been done.
+  const tickStep = (el) => el.closest('li').classList.add('is-done');
+  async function markOut(t, client, results) {
+    await planFetch(`/plan/tasks/${encodeURIComponent(t.id)}`, 'PATCH', { clientName: client, done: true });
+    if (results) await postDashboard(`/plan/tasks/${encodeURIComponent(t.id)}/results`, { clientName: client, results });
+  }
+
+  /* ---- WhatsApp: guided send ---- */
+  async function openBroadcastSend({ t, text, client, done }) {
+    const tag = pickedTag(t);
+    const { contacts } = await customersOf(client);
+    const list = contacts.filter((c) => canGet(c, 'whatsapp') && (!tag || (c.tags || []).includes(tag)));
+    if (!list.length) { showToast('Nobody in this group has agreed to updates on WhatsApp yet.', 'error'); return; }
+    const lists = Array.from({ length: Math.ceil(list.length / LIST_SIZE) }, (_, i) => list.slice(i * LIST_SIZE, (i + 1) * LIST_SIZE).length);
+    const m = pictureOf(t);
+    const mdl = openModal({
+      title: `Send to ${tag || 'everyone'}`, size: 'lg',
+      html: `
+        <div class="bs">
+          <div class="bs-chat"><div class="pv-wa-bubble">${m ? (m.kind === 'video' ? `<video class="pv-media pv-wa-pic" src="${esc(m.url)}?${mediaQ()}" muted playsinline preload="metadata"></video>` : `<img class="pv-media pv-wa-pic" src="${esc(m.url)}?${mediaQ()}" alt="">`) : ''}<div class="pv-wa-text">${esc(text).replace(/\*([^*\n]+)\*/g, '<b>$1</b>').replace(/\n/g, '<br>')}</div><span class="pv-wa-meta">${licon('check-check', 14)}</span></div></div>
+          <div class="bs-side">
+            <div class="au-top"><div class="au-count"><b>${NUM(list.length)}</b><span>${list.length === 1 ? 'person' : 'people'}</span></div><div class="au-faces" aria-hidden="true">${facesHtml(list)}</div></div>
+            ${warningsHtml(t)}
+            <ol class="bs-steps">
+              <li><b>Save the contacts on your phone</b><div class="bs-acts">${lists.map((n, i) => `<a class="secondary-btn" data-bs="vcf" href="/customers/lists/${i + 1}.vcf?client=${encodeURIComponent(client)}&tag=${encodeURIComponent(tag)}" download>${licon('download', 16)} ${lists.length > 1 ? `List ${i + 1}: ${people(n)}` : 'Save contacts'}</a>`).join('')}</div></li>
+              <li><b>Send it in WhatsApp</b><small>WhatsApp Business: ⋮ → New broadcast, pick these people, paste.</small><div class="bs-acts"><button type="button" class="run-btn" data-bs="open">${brandIcon('whatsapp', 18)} Copy and open WhatsApp</button>${pictureLink(t)}</div></li>
+              <li><b>Sent?</b><div class="bs-acts"><button type="button" class="secondary-btn" data-bs="sent">${licon('check-check', 16)} Yes, sent to ${people(list.length)}</button></div></li>
+            </ol>
+          </div>
+        </div>`,
+    });
+    mdl.body.addEventListener('click', async (e) => {
+      const b = e.target.closest('[data-bs]');
+      if (!b) return;
+      if (b.dataset.bs === 'vcf') tickStep(b);
+      if (b.dataset.bs === 'open') {
+        copyText(text);
+        window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
+        tickStep(b);
+      }
+      if (b.dataset.bs === 'sent') {
+        b.disabled = true;
+        try {
+          await markOut(t, client, { views: list.length });
+          showToast(`Noted: sent to ${people(list.length)}.`, 'success');
+          mdl.close();
+          done();
+        } catch (err) { b.disabled = false; showToast(err.message, 'error'); }
+      }
+    });
+  }
+
+  /* ---- Apps Marketing OS can't post to ---- */
+  function openHandoff({ t, text, client, done, reason }) {
+    const [, name, url] = APP_PAGES.find(([re]) => re.test(t.platform || '')) || [null, t.platform || 'the app', ''];
+    const mdl = openModal({
+      title: `Post on ${name}`, size: 'md',
+      html: `
+        ${reason ? `<p class="post-bad">${esc(reason)}</p>` : ''}
+        ${warningsHtml(t)}
+        ${text ? `<pre class="approval-preview">${esc(text)}</pre>` : ''}
+        <ol class="bs-steps">
+          ${pictureLink(t) ? `<li><b>Save the picture</b><div class="bs-acts">${pictureLink(t)}</div></li>` : ''}
+          <li><b>Post it on ${esc(name)}</b><div class="bs-acts"><button type="button" class="run-btn" data-ho="open">${licon(url ? 'external-link' : 'copy', 16)} ${text ? (url ? `Copy and open ${esc(name)}` : 'Copy the words') : `Open ${esc(name)}`}</button></div></li>
+          <li><b>Posted?</b><div class="bs-acts"><button type="button" class="secondary-btn" data-ho="done">${licon('check', 16)} Yes, it is posted</button></div></li>
+        </ol>`,
+    });
+    mdl.body.querySelectorAll('a[download]').forEach((a) => a.addEventListener('click', () => tickStep(a)));
+    mdl.body.querySelector('[data-ho="open"]').addEventListener('click', (e) => {
+      if (text) copyText(text);
+      if (url) window.open(url, '_blank', 'noopener');
+      tickStep(e.currentTarget);
+    });
+    mdl.body.querySelector('[data-ho="done"]').addEventListener('click', async (e) => {
+      const b = e.currentTarget;
+      b.disabled = true;
+      try { await markOut(t, client); showToast('Noted as posted.', 'success'); mdl.close(); done(); } catch (err) { b.disabled = false; showToast(err.message, 'error'); }
+    });
+  }
+
+  window.broadcastText = broadcastText;
+  window.loadAudience = loadAudience;
+  window.sendPost = sendPost;
+})();

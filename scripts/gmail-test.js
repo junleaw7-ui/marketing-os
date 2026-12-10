@@ -58,5 +58,67 @@ const mail = (address, h) => ({ from: { value: [{ address }] }, headers: headers
     await assert.rejects(gmail.run({ action: 'delete_all', payload: {} }), /can't run/);
   });
 
+  // Email posts with a time (email-posts.js), in a throwaway folder.
+  const fs = require('fs');
+  const os = require('os');
+  const path = require('path');
+  const { createActions } = require('../actions');
+  const { createEmailPosts } = require('../email-posts');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'mos-email-'));
+  const acts = createActions(root);
+  let clock = Date.parse('2026-12-11T01:00:00Z');
+  let paused = false;
+  let allowed = ['a@b.com', 'c@d.com'];
+  const went = [];
+  const posts = createEmailPosts({ actions: acts, now: () => clock, paused: () => paused, allowed: () => allowed, run: async (a) => { went.push(a.payload.to); return `Email sent to ${a.payload.to.length}.`; } });
+  const at = '2026-12-11T03:00:00.000Z';
+  const plan = async (scheduledAt) => {
+    const a = acts.propose({ business: 'x', connector: 'gmail', action: 'send_email_post', preview: 'p', payload: { to: ['a@b.com', 'c@d.com'], subject: 's', text: 't', ...(scheduledAt ? { scheduledAt } : {}) } });
+    return (await acts.decide(a.id, 'approve', posts.approved, 'owner')).action;
+  };
+
+  await test('an email post with a time waits, and goes out once when it is due', async () => {
+    const a = await plan(at);
+    assert.strictEqual(a.status, 'scheduled');
+    await posts.tick();
+    assert.strictEqual(went.length, 0);
+    clock = Date.parse(at) + 1000;
+    paused = true; await posts.tick(); assert.strictEqual(went.length, 0);
+    paused = false; await posts.tick(); await posts.tick();
+    assert.deepStrictEqual(went, [['a@b.com', 'c@d.com']]);
+    assert.strictEqual(acts.read(a.id).status, 'published');
+  });
+
+  await test('an email post without a time goes out on approval', async () => {
+    went.length = 0;
+    assert.strictEqual((await plan()).status, 'done');
+    assert.strictEqual(went.length, 1);
+  });
+
+  await test('someone who said STOP after the approval is left out', async () => {
+    went.length = 0;
+    clock = Date.parse('2026-12-11T01:00:00Z');
+    const a = await plan(at);
+    allowed = ['c@d.com'];
+    clock = Date.parse(at) + 1000;
+    await posts.tick();
+    assert.deepStrictEqual(went, [['c@d.com']]);
+    assert.strictEqual(acts.read(a.id).status, 'published');
+  });
+
+  await test('a late email post is not sent; it can be moved or cancelled', async () => {
+    went.length = 0;
+    clock = Date.parse('2026-12-11T01:00:00Z');
+    const a = await plan(at);
+    clock = Date.parse(at) + 7 * 3600 * 1000;
+    await posts.tick();
+    assert.strictEqual(went.length, 0);
+    assert.strictEqual(acts.read(a.id).status, 'failed');
+    assert.ok(posts.reschedule(acts.read(a.id), '2026-12-11T01:00:00Z', 'owner').error);
+    assert.strictEqual(posts.reschedule(acts.read(a.id), '2026-12-12T01:00:00Z', 'owner').action.status, 'scheduled');
+    assert.strictEqual(posts.cancel(acts.read(a.id), 'owner').action.status, 'cancelled');
+    fs.rmSync(root, { recursive: true, force: true });
+  });
+
   console.log(`\n${passed} passed`);
 })();

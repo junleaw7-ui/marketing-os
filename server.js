@@ -22,6 +22,7 @@ const { createInbox, replyBrief, parseReply } = require('./inbox');
 const { readRecent: readGmail } = require('./connectors/gmail/read');
 const WHATSAPP_HOOK = require('./connectors/whatsapp/webhook');
 const { createPublisher } = require('./connectors/meta-post/publisher');
+const EMAIL_POSTS = require('./email-posts');
 const RESULTS = require('./results');
 const { createAds } = require('./ads');
 const adsFetch = require('./connectors/meta-gateway/ads-fetch');
@@ -768,6 +769,16 @@ const ACTIONS = createActions(ROOT);
 // (connectors/meta-post), only after the owner approves each one.
 const SCHEDULER = createPublisher({ root: ROOT, actions: ACTIONS, settings: SETTINGS, labelFor: (name) => businessLabel(name), paused: () => actionsPaused(), isLinked: (b) => CONNECTORS.list(b).some((a) => a.id === 'meta-post' && a.linked) });
 const POSTS_CONNECTOR = SCHEDULER.CONNECTOR;
+// Email posts with a time (email-posts.js): the same wait, for Gmail.
+const EMAIL_SCHEDULER = EMAIL_POSTS.createEmailPosts({
+  actions: ACTIONS,
+  run: (a) => executorFor('gmail').run(a),
+  allowed: (b) => CUSTOMERS.broadcastLists(b, { channel: 'email' }).lists.flat().map((c) => c.email),
+  ready: (b) => emailPostStatus(b).ready,
+  paused: () => actionsPaused(),
+});
+// What can wait for its time, and who moves or cancels it.
+const schedulerFor = (item) => (!item ? null : item.connector === POSTS_CONNECTOR ? SCHEDULER : EMAIL_POSTS.isEmailPost(item) ? EMAIL_SCHEDULER : null);
 const ADS = createAds({
   root: ROOT, clientsDir: CLIENTS_DIR, settings: SETTINGS, connectors: CONNECTORS, adsFetch,
   sample: JSON.parse(fs.readFileSync(path.join(ROOT, 'connectors', 'sample-data', 'ads-sample.json'), 'utf8')),
@@ -858,8 +869,9 @@ function connectorName(id) {
   }
 }
 
-// Posts whatever is due (Facebook, Instagram). Never fails a page.
+// Posts whatever is due (Facebook, Instagram, email). Never fails a page.
 async function syncScheduled() {
+  EMAIL_SCHEDULER.tick().catch((err) => logLine('errors.log', `[${new Date().toISOString()}] [email post] ${err.message}`));
   try { await SCHEDULER.tick(); } catch (err) { logLine('errors.log', `[${new Date().toISOString()}] [posting] ${err.message}`); }
 }
 
@@ -945,12 +957,19 @@ app.post('/email-post/prepare', mediaRoute((business, body) => {
     if (!m || (m[1] || '') !== business || !fs.existsSync(draftPath(body.draft))) return { error: 'That draft is not one of this business\'s drafts.' };
     draft = body.draft;
   }
+  // Now, or at a time the owner picked (checked again when it goes).
+  let at = '';
+  if (body.scheduledAt) {
+    const t = EMAIL_SCHEDULER.checkTime(body.scheduledAt);
+    if (t.error) return t;
+    at = t.iso;
+  }
   const to = people.lists[0].map((c) => c.email);
   const action = ACTIONS.propose({
     business, skill: '', connector: 'gmail', action: 'send_email_post', source: 'owner', draft,
-    summary: `Email to ${to.length} customer${to.length === 1 ? '' : 's'}${tag ? ` (${tag})` : ''}`,
-    preview: [`From: ${st.from}`, `To: ${to.length} customer${to.length === 1 ? '' : 's'} who agreed to updates${tag ? `, group "${tag}"` : ''} (one email each)`, `Subject: ${subject}`, '', text, /reply stop|unsubscribe/i.test(text) ? '' : '\nReply STOP to stop getting these emails.'].join('\n').trim(),
-    payload: { to, subject, text },
+    summary: `Email to ${to.length} customer${to.length === 1 ? '' : 's'}${tag ? ` (${tag})` : ''}${at ? `, ${EMAIL_POSTS.localTime(at)}` : ', now'}`,
+    preview: [`From: ${st.from}`, `To: ${to.length} customer${to.length === 1 ? '' : 's'} who agreed to updates${tag ? `, group "${tag}"` : ''} (one email each)`, `When: ${at ? EMAIL_POSTS.localTime(at) : 'now, as soon as you approve'}`, `Subject: ${subject}`, '', text, /reply stop|unsubscribe/i.test(text) ? '' : '\nReply STOP to stop getting these emails.'].join('\n').trim(),
+    payload: { to, subject, text, ...(at ? { scheduledAt: at } : {}) },
   });
   return { action: actionView(action), left: people.left };
 }));
@@ -980,10 +999,10 @@ app.post('/actions/:id/cancel', async (req, res) => {
   if (!fromDashboard(req)) return res.status(403).json({ error: 'Only the dashboard can cancel.' });
   if (!(req.body && req.body.confirm === true)) return res.status(400).json({ error: 'Confirm first.' });
   const item = ACTIONS.read(req.params.id);
-  if (!item || item.connector !== POSTS_CONNECTOR) return res.status(404).json({ error: 'Scheduled post not found.' });
+  if (!schedulerFor(item)) return res.status(404).json({ error: 'Scheduled post not found.' });
   if (!['scheduled', 'failed'].includes(item.status)) return res.status(409).json({ error: `This post is ${item.status}; it can't be cancelled.` });
   try {
-    const out = await SCHEDULER.cancel(item, APPROVER);
+    const out = await schedulerFor(item).cancel(item, APPROVER);
     if (out.error) return res.status(out.status || 400).json({ error: out.error });
     res.json({ action: actionView(out.action) });
   } catch (err) { res.status(502).json({ error: err.message }); }
@@ -995,10 +1014,10 @@ app.post('/actions/:id/reschedule', async (req, res) => {
   if (confirm !== true) return res.status(400).json({ error: 'Confirm first.' });
   if (actionsPaused()) return res.status(423).json({ error: 'Sending is paused. Switch it back on in Settings first.' });
   const item = ACTIONS.read(req.params.id);
-  if (!item || item.connector !== POSTS_CONNECTOR) return res.status(404).json({ error: 'Scheduled post not found.' });
+  if (!schedulerFor(item)) return res.status(404).json({ error: 'Scheduled post not found.' });
   if (!['scheduled', 'failed'].includes(item.status)) return res.status(409).json({ error: `This post is ${item.status}; its time can't be changed.` });
   try {
-    const out = await SCHEDULER.reschedule(item, scheduledAt, APPROVER);
+    const out = await schedulerFor(item).reschedule(item, scheduledAt, APPROVER);
     if (out.error) return res.status(out.status || 400).json({ error: out.error });
     res.json({ action: actionView(out.action) });
   } catch (err) { res.status(502).json({ error: err.message }); }
@@ -1021,7 +1040,7 @@ app.post('/actions/:id/decide', async (req, res) => {
     if (!executor || !executor.actions.includes(item.action)) return res.status(400).json({ error: `No executor for ${item.connector} / ${item.action}.` });
   }
   const by = decision === 'approve' && signedOff === true && signOffText(item.business || '') ? `${APPROVER}, signed off` : APPROVER;
-  const out = await ACTIONS.decide(req.params.id, decision, (a) => executor.run(a), by);
+  const out = await ACTIONS.decide(req.params.id, decision, (a) => (EMAIL_POSTS.isEmailPost(a) ? EMAIL_SCHEDULER.approved(a) : executor.run(a)), by);
   if (out.error) return res.status(out.status || 400).json({ error: out.error });
   // A rejected post's saved photo is removed. An approved post that is due
   // now (Post now) goes out at once, so the answer says what happened.
@@ -1381,7 +1400,7 @@ app.post('/inbox/:id/send', (req, res) => {
   if (text.length > (m.source === 'whatsapp' ? 4096 : 8000)) return res.status(400).json({ error: 'The reply is too long.' });
   if (/\[NEED:/i.test(text)) return res.status(400).json({ error: 'Fill in every [NEED: ...] gap first.' });
   if (m.source === 'whatsapp') {
-    if (Date.now() - Date.parse(m.receivedAt) > 24 * 3600 * 1000) return res.status(400).json({ error: 'More than 24 hours since their message: WhatsApp only allows a reply from WhatsApp itself now. Copy the reply instead.' });
+    if (Date.now() - Date.parse(m.receivedAt) > 24 * 3600 * 1000) return res.status(400).json({ error: 'More than 24 hours since their message: WhatsApp only allows a reply from WhatsApp itself now.' });
     const action = ACTIONS.propose({
       business,
       skill: 'reply-and-route',

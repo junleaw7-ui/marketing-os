@@ -20,7 +20,7 @@
     const n = max / p;
     return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10) * p;
   };
-  const fmt = (v, money) => (v === null || v === undefined ? '–' : money ? `RM ${Number(v).toLocaleString('en-MY', { maximumFractionDigits: 2 })}` : Number(v).toLocaleString('en-MY'));
+  const fmt = (v, money) => (v === null || v === undefined ? '–' : money ? `RM ${Number(v).toLocaleString('en-MY', { minimumFractionDigits: Number.isInteger(Number(v)) ? 0 : 2, maximumFractionDigits: 2 })}` : Number(v).toLocaleString('en-MY'));
   let uid = 0;
   const nextId = (p) => `${p}${uid += 1}`;
 

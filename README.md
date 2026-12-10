@@ -29,8 +29,8 @@ Using it: `USER_GUIDE.md` (day-to-day) and `docs/OWNER_WALKTHROUGH.md`
 - **Kind of business** (`business.json` per business): shop or company,
   and listed on Bursa Malaysia or not. Skills get one line on who the
   readers are; a listed company's drafts never carry price-sensitive news
-  the brief doesn't say was announced. For a company, the Outbox and
-  Schedule… ask for a sign-off tick, and the server refuses approval
+  the brief doesn't say was announced. For a company, the last
+  check asks for a sign-off tick, and the server refuses approval
   without it.
 - **My business → Business library** (`library.js`): facts we can say
   (with their source), products and prices, how to reach us, and standard
@@ -208,16 +208,15 @@ Using it: `USER_GUIDE.md` (day-to-day) and `docs/OWNER_WALKTHROUGH.md`
     A WhatsApp reply goes through the Cloud API
     (`connectors/whatsapp/execute.js`) only within 24 hours of the
     customer's last message, as WhatsApp requires; after that the owner
-    copies it into WhatsApp. A pasted message is closed with **Done, I
-    replied myself**; a missing answer can be saved to the library from
-    the card.
-  - **Outbox**: sends waiting for the owner's OK (above), and scheduled
-    posts. **Schedule…** on a Ready draft lets the owner pick the text,
-    Facebook/Instagram, time and photo; the server (no model) creates the
-    post in pendpost, checks it, and one confirm approves it. The Outbox
-    follows it to Published or Failed (synced from pendpost on page load),
-    with Cancel and Change time. LIVE posting is for AP Hair only; demo
-    businesses use mock mode (`connectors/pendpost/schedule.js`).
+    copies it into WhatsApp. For any other message **Send** copies the
+    reply, opens that app and marks the message as sent, with an undo; a
+    missing answer can be saved to the library from the card.
+  - **Post / Send** on every post card (`public/post-send.js`): Now or At
+    a time. Facebook and Instagram go out from the server
+    (`connectors/meta-post`) and email from the business's Gmail, now or at
+    the picked time (`email-posts.js`), after one check and one approval;
+    people who said STOP since are left out. WhatsApp broadcasts are a
+    guided send, and other apps open with the words copied.
   - **My business**: brand profile, business library, settings. Connected apps are
     switched on with Connected apps in the menu.
   A search bar in the nav finds any skill by name.

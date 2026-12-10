@@ -66,7 +66,7 @@ App id: `meta-post`
 1. In Meta for Developers (Graph API Explorer), pick your app and your Page, and make a Page access token with pages_manage_posts, pages_read_engagement, read_insights, instagram_basic, instagram_content_publish and instagram_manage_insights.
 2. Add META_PAGE_ID, META_PAGE_ACCESS_TOKEN and (for Instagram) META_IG_USER_ID to .env and restart Marketing OS. These belong to the business in settings.json meta.postBusiness ("" = AP Hair).
 3. Another business uses its own Page: the same names ending in _<BUSINESS>, e.g. META_PAGE_ID_IDEX_PROFESSIONAL. A business without its own Page cannot post.
-4. On a post that is ready, press Schedule…, pick the time (or Post now) and the photo, then approve. Marketing OS must be running at the post time; the pause switch in Settings stops all posting at once.
+4. On a post whose words are ready, pick **Now** or **At a time**, press **Post**, read the check, then click **Post now** or **Schedule it**. Marketing OS must be running at the post time; the pause switch in Settings stops all posting at once.
 
 ## Gmail
 
@@ -81,10 +81,24 @@ App id: `gmail`
 
 App id: `whatsapp`
 
-1. In your Meta app, add the WhatsApp product and its test number (WhatsApp → API setup). Copy the access token and the phone number ID.
-2. Add WHATSAPP_TOKEN, WHATSAPP_PHONE_NUMBER_ID, WHATSAPP_APP_SECRET (App settings → Basic) and WHATSAPP_VERIFY_TOKEN (any phrase you make up) to .env, and restart the dashboard.
-3. Meta must reach this computer: run a secure tunnel such as Cloudflare Tunnel (cloudflared tunnel --url http://localhost:3000) and, in WhatsApp → Configuration, set the callback URL to the tunnel address + /webhooks/whatsapp with your verify phrase. Subscribe to the messages field.
-4. Switch WhatsApp messages on for the one business that owns the number. Replies go out only after you approve them in the Outbox.
+With this on, WhatsApp messages from customers arrive in the Inbox and **Send** replies to them straight from here. Without it, Send copies the reply and opens WhatsApp for you.
+
+You need a phone number that is **not** used in the WhatsApp or WhatsApp Business app. Meta gives each app a free test number, which is enough to try it (it can message up to 5 numbers you add).
+
+1. At developers.facebook.com open your Meta app (or **Create app**, type Business) and add the **WhatsApp** product. Pick or create your Meta Business account when asked.
+2. In **WhatsApp → API setup**, copy the **Phone number ID** of the test number, and add your own phone under **To** so you can test. For your real number, click **Add phone number** there and confirm it with the code Meta sends.
+3. Make a token that does not end: business.facebook.com → **Settings → System users → Add**, give it your app and your WhatsApp account, then **Generate token** with `whatsapp_business_messaging` and `whatsapp_business_management`. (The token shown in API setup ends after about a day.)
+4. Copy the **App secret** from **App settings → Basic** in your Meta app.
+5. Add these four lines to .env, then restart Marketing OS:
+   - `WHATSAPP_TOKEN=` the token from step 3
+   - `WHATSAPP_PHONE_NUMBER_ID=` the ID from step 2
+   - `WHATSAPP_APP_SECRET=` the secret from step 4
+   - `WHATSAPP_VERIFY_TOKEN=` any phrase you make up
+6. Let Meta reach this computer: run `cloudflared tunnel --url http://localhost:3000` and keep it open. In **WhatsApp → Configuration**, set the callback URL to the address it prints plus `/webhooks/whatsapp`, with your phrase from step 5, then subscribe to **messages**. The free address changes each time the tunnel restarts, so set it again then.
+7. In **Connected apps**, switch **WhatsApp messages** on for the one business that owns the number.
+8. Test: message the number from your phone. It shows in the Inbox. Write a reply, press **Send**, then **Yes, send now**.
+
+WhatsApp's own rules: a reply from here works within 24 hours of the customer's last message. After that Send opens WhatsApp with the reply ready instead. Sending to a broadcast list needs message templates that Meta approves and a fee for each message, so broadcasts stay a guided send (Posts → Who gets it).
 
 ## Email newsletters (Brevo)
 

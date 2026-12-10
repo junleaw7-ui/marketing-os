@@ -668,53 +668,17 @@ html.dark {
 html.dark .brand-mark { border-radius: 9px; box-shadow: 0 0 0 1.5px rgba(241, 237, 228, 0.35); }
 html.dark ::selection { background: var(--tomato); color: #fff; }
 
-/* The light and dark switch: the knob slides from the sun to the moon, and
-   its icon turns as it lands. */
-.theme-switch {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-shrink: 0;
-  width: 52px;
-  height: 28px;
-  padding: 0 6px;
-  border: 1.5px solid var(--ink);
-  border-radius: 999px;
-  background: var(--sun);
-  color: #161514;
-  cursor: pointer;
-  transition: background 300ms ease, box-shadow 160ms ease;
-}
-.theme-switch:hover { box-shadow: 2px 2px 0 0 var(--ink); }
-.ts-bg { opacity: 0.55; }
-.ts-knob {
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  display: grid;
-  place-items: center;
-  width: 21px;
-  height: 21px;
-  border-radius: 999px;
-  background: #fff;
-  color: #161514;
-  box-shadow: 0 0 0 1.5px #161514;
-  transition: transform 340ms var(--ease-spring), width 160ms ease, background 300ms ease, color 300ms ease;
-}
-.theme-switch:active .ts-knob { width: 25px; }
-html.dark .theme-switch { background: #2b2750; color: #cfc8ff; }
-html.dark .ts-knob { transform: translateX(24px); background: #161514; color: #ffd84d; box-shadow: 0 0 0 1.5px #cfc8ff; }
-html.dark .theme-switch:active .ts-knob { transform: translateX(20px); }
-.ts-knob.is-swap .licon { animation: theme-swap 0.36s cubic-bezier(0.16, 1, 0.3, 1); }
-@keyframes theme-swap { from { opacity: 0; transform: rotate(-120deg) scale(0.5); } }
+/* The moon and sun swap with a small turn. */
+.theme-ico { display: inline-grid; place-items: center; }
+.theme-ico.is-swap { animation: theme-swap 0.32s cubic-bezier(0.16, 1, 0.3, 1); }
+@keyframes theme-swap { from { opacity: 0; transform: translateY(8px) rotate(-35deg); } }
 
 /* The circle wipe: no default cross-fade under it (Component Library). */
 [data-vt-wipe]::view-transition-old(root),
 [data-vt-wipe]::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
 [data-vt-wipe]::view-transition-old(root) { z-index: 0; }
 [data-vt-wipe]::view-transition-new(root) { z-index: 1; }
-@media (prefers-reduced-motion: reduce) { .ts-knob, .ts-knob.is-swap .licon { animation: none; transition: none; } }
+@media (prefers-reduced-motion: reduce) { .theme-ico.is-swap { animation: none; } }
 
 /* overflow-x: hidden on html/body (style.css) makes the page its own scroll
    box, which stops the sidebar from sticking; clip hides the same overflow

@@ -216,7 +216,7 @@
     const s = statusOf(p);
     const out = p.out;
     const when = p.at ? new Date(p.at).toLocaleString('en-MY', { weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' }) : 'No day yet';
-    const canMove = out && out.connector === 'meta-post' && ['scheduled', 'failed'].includes(out.status);
+    const canMove = out && (out.connector === 'meta-post' || out.scheduledAt) && ['scheduled', 'failed'].includes(out.status);
     const m = openModal({
       eyebrow: STATUS[s].label,
       title: p.topic,
@@ -302,10 +302,10 @@
     });
   }
 
-  // Send… on an email post: subject, words and who gets it (the customers
+  // Send on an email post: subject, words and who gets it (the customers
   // who agreed to updates, or one group), then the brand check and one OK.
-  function openEmailSendForm(draft, body, { topic = '', email = {}, done } = {}) {
-    const { text } = postableText(body);
+  function openEmailSendForm(draft, body, { topic = '', email = {}, tag = '', at = '', auto = false, done } = {}) {
+    const text = broadcastText(body);
     const subjectLine = (String(body || '').match(/^\s*\**\s*Subject(?: line)?\s*\**\s*:\s*(.+)$/im) || [])[1] || topic;
     const cleanText = text.replace(/^\s*\**\s*Subject(?: line)?\s*\**\s*:.*$/im, '').trim();
     let actionId = '';
@@ -325,9 +325,11 @@
           <label class="brief-label">Subject<input class="brief-input" id="em-subject" maxlength="200" value="${escapeHtml(subjectLine.trim())}"></label>
           <label class="brief-label">Email<textarea class="brief-input" id="em-text" rows="10">${escapeHtml(cleanText)}</textarea></label>
           <label class="brief-label">Send to
-            <select id="em-tag"><option value="">Everyone who agreed (${email.count || 0})</option>${(email.tags || []).map((t) => `<option value="${escapeHtml(t.tag)}">Group: ${escapeHtml(t.tag)} (${t.count})</option>`).join('')}</select>
+            <select id="em-tag"><option value="">Everyone (${email.count || 0})</option>${(email.tags || []).map((t) => `<option value="${escapeHtml(t.tag)}"${t.tag === tag ? ' selected' : ''}>${escapeHtml(t.tag)} (${t.count})</option>`).join('')}</select>
           </label>
-          <p class="post-hint">One email each, so nobody sees the other addresses. A “Reply STOP” line is added if the email has none; a STOP reply puts them on the do-not-send list.</p>
+          <label class="brief-label">When
+            <input type="datetime-local" id="em-when" value="${at ? escapeHtml(toLocalInput(Date.parse(at))) : ''}" aria-label="When (empty: now)">
+          </label>
           <div class="cal-detail-actions"><button type="button" class="run-btn" id="em-check">${licon('shield-check', 16)} Check</button></div>
         </div>
         <div id="em-confirm" hidden></div>`,
@@ -337,7 +339,7 @@
       const btn = $('#em-check');
       btn.disabled = true;
       try {
-        const out = await postDashboard('/email-post/prepare', { clientName: state.activeClient, draft: draft || '', subject: $('#em-subject').value, text: $('#em-text').value, tag: $('#em-tag').value });
+        const out = await postDashboard('/email-post/prepare', { clientName: state.activeClient, draft: draft || '', subject: $('#em-subject').value, text: $('#em-text').value, tag: $('#em-tag').value, scheduledAt: $('#em-when').value ? new Date($('#em-when').value).toISOString() : '' });
         actionId = out.action.id;
         const a = out.action;
         const warnings = a.warnings || [];
@@ -351,7 +353,7 @@
           <pre class="approval-preview">${escapeHtml(a.preview || '')}</pre>
           ${warnings.length ? '<label class="approval-ack"><input type="checkbox" id="em-ack"> I\'ve read the brand check and still want to send this.</label>' : ''}
           ${a.signOff ? `<label class="approval-ack signoff-ack"><input type="checkbox" id="em-sign"> ${escapeHtml(a.signOff)}</label>` : ''}
-          <div class="cal-detail-actions"><button type="button" class="confirm-btn" id="em-go">${licon('send', 16)} Approve and send</button><button type="button" class="secondary-btn" id="em-back">Back to edit</button></div>`;
+          <div class="cal-detail-actions"><button type="button" class="confirm-btn" id="em-go">${licon('send', 16)} ${$('#em-when').value ? 'Schedule it' : 'Send now'}</button><button type="button" class="secondary-btn" id="em-back">Back to edit</button></div>`;
         $('#em-back').addEventListener('click', async () => { await discard(); box.hidden = true; $('#em-edit').hidden = false; });
         $('#em-go').addEventListener('click', async () => {
           const ack = $('#em-ack');
@@ -365,14 +367,17 @@
             m.close();
             state.history = null;
             if (res.action.status === 'done') showToast(res.action.result || 'Sent.', 'success');
+            else if (res.action.status === 'scheduled') showToast('Scheduled. It goes out at its time.', 'success', { label: 'See the calendar', ms: 6000, onClick: () => { location.hash = '#/calendar'; } });
             else showToast(`Not sent: ${res.action.result || res.action.status}`, 'error');
             if (done) done();
           } catch (err) { $('#em-go').disabled = false; showToast(err.message, 'error'); }
         });
       } catch (err) {
         showToast(err.message, 'error');
-      } finally { btn.disabled = false; }
+      } finally { btn.disabled = false; m.box && m.box.classList.remove('is-auto'); }
     });
+    // From a post with its words, group and time picked: straight to the check.
+    if (auto && $('#em-subject').value.trim() && cleanText) $('#em-check').click();
   }
 
   window.renderCalendar = renderCalendar;

@@ -1838,7 +1838,7 @@ async function renderHistory(view) {
           ${h.status === 'ready'
             ? `<button type="button" class="secondary-btn hi-unready-btn" data-filename="${escapeHtml(h.filename)}">Move back to draft</button>`
             : `<button type="button" class="secondary-btn hi-ready-btn" data-filename="${escapeHtml(h.filename)}">Use this as is</button>`}
-          ${sched.linked && h.status === 'ready' && !['waiting', 'scheduled', 'sent'].includes(h.stage) ? `<button type="button" class="secondary-btn hi-schedule-btn" data-filename="${escapeHtml(h.filename)}">Schedule…</button>` : ''}
+          ${sched.linked && h.status === 'ready' && !['waiting', 'scheduled', 'sent'].includes(h.stage) ? `<button type="button" class="secondary-btn hi-schedule-btn" data-filename="${escapeHtml(h.filename)}">Post…</button>` : ''}
           ${STUDIO_SKILLS.has(h.skillName) ? `<button type="button" class="secondary-btn hi-studio-btn" data-filename="${escapeHtml(h.filename)}">Make this in Photos &amp; videos</button>` : ''}
           ${h.stage === 'waiting' ? '<a class="hi-outbox-link" href="#/posts">Waiting for your OK on its post →</a>' : ''}
           ${h.stage === 'scheduled' ? '<a class="hi-outbox-link" href="#/calendar">Scheduled: see the calendar →</a>' : ''}
@@ -2992,46 +2992,6 @@ function postDashboard(url, body) {
 function messageTabs(active) {
   const tabs = [['/inbox', 'Inbox'], ['/customers', 'Customers']];
   return `<nav class="sub-tabs" aria-label="Messages">${tabs.map(([route, label]) => `<a href="#${route}" class="sub-tab${route === active ? ' active' : ''}">${escapeHtml(label)}</a>`).join('')}</nav>`;
-}
-
-// WhatsApp post: who may get it, split into broadcast lists of 256 to save
-// on the phone as contacts files. Loaded when the owner opens it.
-document.addEventListener('toggle', (e) => {
-  const d = e.target;
-  if (!(d instanceof HTMLElement) || !d.classList.contains('post-bcast') || !d.open) return;
-  loadBroadcastLists(d, '');
-}, true);
-async function loadBroadcastLists(d, tag) {
-  const box = d.querySelector('.post-bcast-body');
-  const client = state.activeClient;
-  const taskId = (d.closest('[data-task]') || {}).dataset ? d.closest('[data-task]').dataset.task : '';
-  let r;
-  let sm;
-  try {
-    [r, { summary: sm }] = await Promise.all([fetchJson(`/customers/lists?client=${encodeURIComponent(client)}&tag=${encodeURIComponent(tag)}`), fetchJson(`/customers?client=${encodeURIComponent(client)}`)]);
-  } catch (err) { box.textContent = err.message; return; }
-  if (!sm.total) {
-    box.innerHTML = '<p>No customer list yet. <a href="#/customers">Import your customers</a> (Excel or CSV) and mark who agreed to updates. Then this splits them into broadcast lists for you.</p>';
-    return;
-  }
-  box.innerHTML = `
-    ${sm.tags.length ? `<label class="brief-label">Send to <select class="bc-tag"><option value="">Everyone who agreed</option>${sm.tags.map((t) => `<option value="${escapeHtml(t.tag)}"${t.tag === tag ? ' selected' : ''}>Group: ${escapeHtml(t.tag)}</option>`).join('')}</select></label>` : ''}
-    <p><b>${r.count}</b> ${r.count === 1 ? 'customer' : 'customers'} can get it${r.left.notAgreed || r.left.stopped ? ` (left out: ${r.left.notAgreed} not agreed yet, ${r.left.stopped} said STOP)` : ''}.</p>
-    ${r.lists.length ? `
-      <ol class="bc-lists">${r.lists.map((l) => `<li><b>List ${l.n}</b>: ${l.size} ${l.size === 1 ? 'person' : 'people'} (${escapeHtml(l.names.join(', '))}${l.size > l.names.length ? ', …' : ''})
-        <a class="link-btn" href="/customers/lists/${l.n}.vcf?client=${encodeURIComponent(client)}&tag=${encodeURIComponent(tag)}" download>Download as phone contacts</a></li>`).join('')}</ol>
-      <p class="post-hint">On your phone: open each file to save the contacts, then in WhatsApp Business tap ⋮ → New broadcast and pick that list's people. Broadcasts only reach people who saved your number too.</p>
-      ${taskId ? `<button type="button" class="secondary-btn bc-sent">I sent it to all ${r.count}</button>` : ''}` : '<p class="post-hint"><a href="#/customers">Mark who agreed to updates</a> first.</p>'}`;
-  const sel = box.querySelector('.bc-tag');
-  if (sel) sel.addEventListener('change', () => loadBroadcastLists(d, sel.value));
-  const sent = box.querySelector('.bc-sent');
-  if (sent) sent.addEventListener('click', async () => {
-    try {
-      await postDashboard(`/plan/tasks/${encodeURIComponent(taskId)}/results`, { clientName: client, results: { views: r.count } });
-      showToast(`Noted: sent to ${r.count}. Tick the post when it is out, and add replies and orders later.`, 'success');
-      sent.disabled = true;
-    } catch (err) { showToast(err.message, 'error'); }
-  });
 }
 
 /* ---------- Customers: who may get a broadcast (customers.js) ---------- */
@@ -5390,8 +5350,8 @@ function planFetch(url, method, body) {
 
 /* ---------- Post cards (Home) ---------- */
 // Each planned task is one post with four steps: Words (the skill drafts
-// it), Picture (a brief, then Photos & videos on the owner's click), When
-// (Schedule… or post it yourself) and Check (the brand check, plus an
+// it), Picture (added in the preview, made in Photos & videos), Post (or
+// Who gets it: now or at a time) and Check (the brand check, plus an
 // optional deeper check by Final Publish Approval). Nothing here sends or
 // makes anything by itself: every button opens a skill, a page or a form.
 
@@ -5442,34 +5402,18 @@ function postWordsStep(t) {
   return postStepHtml('Words', 'done', `<p class="pw-preview" data-file="${escapeHtml(w.draft)}">…</p>${canChange ? '<button type="button" class="link-btn" data-act="edit-words">Change the words</button>' : ''}`);
 }
 
+// Only shown once there is a picture: the empty photo area in the preview is
+// where one is added. An AI picture still has to be checked here first.
 function postPictureStep(t) {
   const pic = t.post.picture;
   const m = pic.media;
-  const poster = pic.poster;
-  const thumb = m && m.url ? (m.kind === 'video'
-    ? `<video class="post-thumb" src="${escapeHtml(mediaSrc(m))}" muted playsinline preload="metadata"></video>`
-    : `<img class="post-thumb" src="${escapeHtml(mediaSrc(m))}" alt="${escapeHtml(m.title)}" loading="lazy">`) : '';
-  const canvaLinks = m && m.source === 'canva'
+  if ((pic.poster && pic.poster.state === 'making') || (m && m.making) || !m) return '';
+  const canvaLinks = m.source === 'canva'
     ? `${m.editUrl ? `<a class="post-link" href="${escapeHtml(m.editUrl)}" target="_blank" rel="noopener">Open in Canva</a>` : ''}<button type="button" class="link-btn" data-act="canva-refresh" data-media="${escapeHtml(m.id)}">Get the latest from Canva</button>`
     : '';
-  if (poster && poster.state === 'making') return postStepHtml('Picture', 'wait', `<p>Canva is making the picture for this post and bringing it back here. This takes a few minutes; you can leave this page.</p>`);
-  if (m && m.making) return postStepHtml('Picture', 'wait', '<p>Your video is being made. It shows here when it is ready.</p>');
-  if (m && m.usable) {
-    const what = m.source === 'upload' ? 'Your own photo.' : m.source === 'canva' ? 'Canva poster, checked by you.' : `AI ${m.kind}, checked by you.`;
-    return postStepHtml('Picture', 'done', `${thumb}<p>${what}</p>${postBtn('make-picture', 'Change')}${canvaLinks}`);
-  }
-  if (m) {
-    return m.source === 'canva'
-      ? postStepHtml('Picture', 'now', `${thumb}<p>Check every word, price and picture on it before using it.</p>${postBtn('check-media', 'Check it', true)}${canvaLinks}`)
-      : postStepHtml('Picture', 'now', `${thumb}<p>Compare it with your real product before using it.</p>${postBtn('studio', 'Compare and check', true)}`);
-  }
-  const failed = poster && poster.state === 'failed' ? `<p class="post-hint">${escapeHtml(poster.error || 'Canva could not make the poster.')}</p>` : '';
-  const choices = postBtn('make-picture', 'Make the picture', true);
-  if (pic.draft) {
-    return postStepHtml('Picture', 'now', `<p>The picture prompt is written.</p>${postBtn('studio-brief', 'Make it in Photos & videos', true)}${draftLink(pic.draft, 'Open prompt')}${failed}`);
-  }
-  if (!pic.needed) return postStepHtml('Picture', 'off', `<p>Not needed for this post.</p><button type="button" class="link-btn" data-act="make-picture">Add one anyway</button>`);
-  return postStepHtml('Picture', 'now', `<p>No picture yet.</p>${failed}${choices}`);
+  const main = m.usable ? postBtn('make-picture', 'Change')
+    : m.source === 'canva' ? postBtn('check-media', 'Check it', true) : postBtn('studio', 'Compare and check', true);
+  return `<div class="post-pic-step">${main}${canvaLinks}</div>`;
 }
 
 // How a post leaves the business: Marketing OS posts or sends it after the
@@ -5482,36 +5426,48 @@ function goesOut(t, sched) {
   return { system: false };
 }
 
-// When: the owner picks the date and time. Facebook and Instagram go out
-// by Schedule… (or Post now), email by Send…; anything else is a reminder
-// in Needs you on the day.
+// WhatsApp and email posts go to people on the customer list, so their step
+// asks who gets it; everything else is posted on a page or profile.
+const isSendPost = (t) => /whatsapp|email|newsletter/i.test(t.platform || '');
+// Now, or at a time: what the owner picked, else a time still ahead.
+function postMode(t) {
+  const kept = (state.postMode || {})[t.id];
+  if (kept) return kept;
+  return Date.parse(t.post.when.postAt || '') > Date.now() ? 'later' : 'now';
+}
+
+// Post (or Send): one button. Now goes out after one last check; At a time
+// puts it on the calendar, and the server sends it when the time comes.
+// Apps Marketing OS can't post to open with the words ready instead.
 function postWhenStep(t, sched) {
   const stage = t.post.words.needed ? t.post.words.stage : (t.post.picture.media && t.post.picture.media.usable ? 'ready' : 'todo');
   const advice = t.post.when.draft ? draftLink(t.post.when.draft, 'See time advice') : '';
-  const picker = `<label class="post-when"><span>Post on</span><input type="datetime-local" class="post-when-input" value="${t.post.when.postAt ? escapeHtml(toLocalInput(Date.parse(t.post.when.postAt))) : ''}" aria-label="Post on: ${escapeHtml(t.topic)}"></label>`;
   const out = t.post.when.out;
   const fmt = (iso) => new Date(iso).toLocaleString('en-MY', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
   const links = out && out.links && out.links.length ? `<p>${out.links.map((u) => `<a class="post-link" href="${escapeHtml(u)}" target="_blank" rel="noopener">${/instagram/.test(u) ? 'Open on Instagram' : 'Open on Facebook'}</a>`).join(' ')}</p>` : '';
-  const go = goesOut(t, sched);
-  if (t.done) return postStepHtml('When', 'done', '<p>You ticked it as posted.</p>');
-  if (stage === 'sent') return postStepHtml('When', 'done', `<p>${out && out.connector === 'gmail' ? escapeHtml(out.result || 'Sent.') : 'Posted.'}</p>${links}`);
+  const send = isSendPost(t);
+  const verb = send ? 'Send' : 'Post';
+  const name = send ? 'Who gets it' : 'Post';
+  if (t.done) return postStepHtml(verb, 'done', `<p>${send ? 'Sent.' : 'Posted.'}</p>`);
+  if (stage === 'sent') return postStepHtml(verb, 'done', `<p>${out && out.connector === 'gmail' ? escapeHtml(out.result || 'Sent.') : 'Posted.'}</p>${links}`);
   if (stage === 'scheduled') {
     const at = t.post.when.scheduledAt ? fmt(t.post.when.scheduledAt) : '';
-    return postStepHtml('When', 'done', `<p>Scheduled${at ? ` for ${escapeHtml(at)}` : ''}.</p><div class="studio-row">${out ? `<button type="button" class="link-btn" data-act="out-move" data-id="${escapeHtml(out.id)}">Change the time</button><button type="button" class="link-btn" data-act="out-cancel" data-id="${escapeHtml(out.id)}">Cancel it</button>` : ''}<a class="post-link" href="#/calendar">See the calendar</a></div>`);
+    return postStepHtml(verb, 'done', `<p>Scheduled${at ? ` for ${escapeHtml(at)}` : ''}.</p><div class="studio-row">${out ? `<button type="button" class="link-btn" data-act="out-move" data-id="${escapeHtml(out.id)}">Change the time</button><button type="button" class="link-btn" data-act="out-cancel" data-id="${escapeHtml(out.id)}">Cancel it</button>` : ''}<a class="post-link" href="#/calendar">See the calendar</a></div>`);
   }
-  if (stage === 'waiting') return postStepHtml('When', 'now', `<p>Waiting for your OK.</p>${go.kind === 'email' ? postBtn('email-send', 'Send…', true) : go.system ? postBtn('schedule', 'Schedule…', true) : ''}`);
-  if (stage === 'failed') {
-    return postStepHtml('When', 'now', `<p>It did not go out.</p>${out && out.result ? `<p class="post-hint">${escapeHtml(out.result)}</p>` : ''}${links}${out && out.connector === 'meta-post' ? `<button type="button" class="secondary-btn post-btn" data-act="out-move" data-id="${escapeHtml(out.id)}">Try again at a new time</button>` : go.kind === 'email' ? postBtn('email-send', 'Send again…', true) : ''}`);
+  const failed = stage === 'failed' ? `<p class="post-bad">It did not go out.${out && out.result ? ` ${escapeHtml(out.result)}` : ''}</p>${links}` : '';
+  if (failed && out && out.scheduledAt) {
+    return postStepHtml(verb, 'now', `${failed}<button type="button" class="run-btn post-btn" data-act="out-move" data-id="${escapeHtml(out.id)}">Try again at a new time</button>`);
   }
-  if (stage === 'ready' && t.post.words.needed) {
-    if (go.kind === 'meta') return postStepHtml('When', 'now', `${picker}${postBtn('schedule', 'Schedule…', true)}${advice}`);
-    if (go.kind === 'email') return postStepHtml('When', 'now', `${picker}<p>Sends to ${sched.email.count} customer${sched.email.count === 1 ? '' : 's'} who agreed to updates.</p>${postBtn('email-send', 'Send…', true)}${advice}`);
-    const why = /facebook|instagram/i.test(t.platform || '') && sched.reason ? `<p class="post-hint">${escapeHtml(sched.reason)}</p>`
-      : /email|newsletter/i.test(t.platform || '') && sched.email && sched.email.reason ? `<p class="post-hint">${escapeHtml(sched.email.reason)}</p>` : '';
-    return postStepHtml('When', 'now', `${picker}${why}${advice}`);
-  }
-  if (stage === 'ready') return postStepHtml('When', 'now', picker);
-  return postStepHtml('When', 'wait', `${picker}${advice}`);
+  const mode = postMode(t);
+  const tab = (key, label) => `<button type="button" class="po-tab${mode === key ? ' on' : ''}" data-act="mode-${key}" aria-pressed="${mode === key}">${label}</button>`;
+  const controls = `
+    <div class="po is-${mode}">
+      <div class="po-mode" role="group" aria-label="When">${tab('now', 'Now')}${tab('later', 'At a time')}</div>
+      <label class="post-when"><input type="datetime-local" class="post-when-input" value="${t.post.when.postAt ? escapeHtml(toLocalInput(Date.parse(t.post.when.postAt))) : ''}" aria-label="Post on: ${escapeHtml(t.topic)}"></label>
+      <button type="button" class="run-btn po-go" data-act="post">${licon(send ? 'send-horizontal' : 'send', 16)} <span>${verb}</span></button>
+    </div>`;
+  const tone = ['ready', 'waiting', 'failed'].includes(stage) ? 'now' : 'wait';
+  return postStepHtml(name, tone, `${failed}${send ? `<div class="au" data-channel="${/whatsapp/i.test(t.platform) ? 'whatsapp' : 'email'}"></div>` : ''}${controls}${advice}`);
 }
 
 function postCheckStep(t) {
@@ -5577,28 +5533,28 @@ function postResultsStep(t) {
   return postStepHtml('Results', 'now', `${intro}<button type="button" class="${res.postedHere ? 'link-btn' : 'secondary-btn post-btn'}" data-act="results">${res.postedHere ? 'Type them myself' : 'Add the numbers'}</button>${form}`);
 }
 
-// One status ladder for every post. The Approve rung is the only place
-// anything can leave the business (Schedule… or Send… on the post).
-const LADDER = [['words', 'Words'], ['picture', 'Picture'], ['when', 'When'], ['approve', 'Approve'], ['scheduled', 'Scheduled'], ['out', 'Out'], ['results', 'Results']];
+// One status ladder for every post. The Post rung is the only place anything
+// can leave the business.
+const LADDER = [['words', 'Words'], ['picture', 'Picture'], ['post', 'Post'], ['scheduled', 'Scheduled'], ['out', 'Out'], ['results', 'Results']];
 function postRung(t) {
   const p = t.post;
   if (t.done || t.stage === 'sent' || t.stage === 'done') return p.results && p.results.results ? 'results' : 'out';
   if (t.stage === 'scheduled') return 'scheduled';
-  if (t.stage === 'waiting' || t.stage === 'failed') return 'approve';
+  if (t.stage === 'waiting' || t.stage === 'failed') return 'post';
   const wordsOk = !p.words.needed || p.words.stage === 'ready';
   if (!wordsOk) return 'words';
   const picOk = !p.picture.needed || (p.picture.media && p.picture.media.usable);
-  if (!picOk) return 'picture';
-  return p.when.postAt ? 'approve' : 'when';
+  return picOk ? 'post' : 'picture';
 }
 function postLadderHtml(t, sched) {
-  // A post the owner sends themselves never passes Approve or Scheduled:
-  // its gate is "Ready", and the owner ticks it once it is out.
-  const self = !goesOut(t, sched).system && !['waiting', 'scheduled', 'failed'].includes(t.stage);
-  const ladder = self ? LADDER.filter(([k]) => k !== 'scheduled').map(([k, l]) => (k === 'approve' ? [k, 'Ready to send'] : [k, l])) : LADDER;
+  // A post the owner puts up themselves is never Scheduled, and one that
+  // needs no picture has no Picture rung.
+  const self = !goesOut(t, sched).system && t.stage !== 'scheduled';
+  const ladder = LADDER.filter(([k]) => !(k === 'scheduled' && self) && !(k === 'picture' && !t.post.picture.needed))
+    .map(([k, l]) => (k === 'post' && isSendPost(t) ? [k, 'Send'] : [k, l]));
   const now = postRung(t);
   const at = ladder.findIndex(([k]) => k === now);
-  return `<ol class="post-ladder" aria-label="Where this post is">${ladder.map(([k, label], i) => `<li class="${i < at ? 'is-done' : i === at ? 'is-now' : ''}${k === 'approve' ? ' is-gate' : ''}"${i === at ? ' aria-current="step"' : ''}>${escapeHtml(t.stage === 'failed' && k === 'approve' ? 'Did not go out' : t.stage === 'waiting' && k === 'approve' ? 'Waiting for your OK' : label)}</li>`).join('')}</ol>`;
+  return `<ol class="post-ladder" aria-label="Where this post is">${ladder.map(([k, label], i) => `<li class="${i < at ? 'is-done' : i === at ? 'is-now' : ''}${k === 'post' ? ' is-gate' : ''}"${i === at ? ' aria-current="step"' : ''}>${escapeHtml(t.stage === 'failed' && k === 'post' ? 'Did not go out' : label)}</li>`).join('')}</ol>`;
 }
 
 function postCardHtml(t, sched) {
@@ -5624,13 +5580,12 @@ function postCardHtml(t, sched) {
       <div class="post-split">
         <div class="post-left">
           ${postPreviewHtml(t)}
-          <div class="post-pic-step">${postPictureStep(t)}</div>
+          ${postPictureStep(t)}
         </div>
         <div class="post-right">
           <div class="post-steps">
             ${postWordsStep(t)}${postWhenStep(t, sched)}${postCheckStep(t)}${postResultsStep(t)}
           </div>
-          ${/whatsapp/i.test(t.platform || '') ? '<details class="post-bcast"><summary>Who gets it: your broadcast lists</summary><div class="post-bcast-body">Loading…</div></details>' : ''}
         </div>
       </div>
     </li>`;
@@ -5731,7 +5686,7 @@ async function loadPostWords(card) {
   const post = split ? split.post : String(data.content || '');
   paintPostPreview(card, post.trim());
   if (target.classList.contains('pw-preview')) {
-    const text = post.trim();
+    const text = isSendPost(card.pvTask) ? broadcastText(post) : post.trim();
     target.textContent = text.length > 220 ? `${text.slice(0, 217)}…` : text;
     return;
   }
@@ -5863,8 +5818,22 @@ async function usePostWords(card, t, rerender) {
   card.pwOriginal = editor.value; // used: nothing unsaved left on this card
   state.history = null;
   state.focusPostId = t.id;
-  showToast(data.learned ? 'Saved. Your changes will shape later drafts. Next: the picture.' : 'Saved. Next: the picture.', 'success');
+  const next = t.post.picture.needed && !(t.post.picture.media && t.post.picture.media.usable) ? 'the picture' : isSendPost(t) ? 'send it' : 'post it';
+  showToast(`${data.learned ? 'Saved. Your changes will shape later drafts.' : 'Saved.'} Next: ${next}.`, 'success');
   rerender();
+}
+
+// Now or At a time, switched on the card without drawing it again.
+function setPostMode(card, t, mode) {
+  (state.postMode = state.postMode || {})[t.id] = mode;
+  const box = card.querySelector('.po');
+  box.classList.toggle('is-now', mode === 'now');
+  box.classList.toggle('is-later', mode === 'later');
+  box.querySelectorAll('.po-tab').forEach((b) => {
+    const on = b.dataset.act === `mode-${mode}`;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-pressed', String(on));
+  });
 }
 
 function wirePostCards(el, plan, client, rerender, sched = {}) {
@@ -5921,15 +5890,24 @@ function wirePostCards(el, plan, client, rerender, sched = {}) {
         const data = await fetchJson(`/history/${encodeURIComponent(file)}`);
         openStudioFrom({ text: data.content, skillName: skillOfDraft(file), draft: file, taskId: t.id, postTopic: t.topic, sheet: rerender });
       },
-      schedule: async () => {
-        const data = await fetchJson(`/history/${encodeURIComponent(wordsDraft)}`);
-        const m = t.post.picture.media;
-        openScheduleForm(wordsDraft, data.content, { mediaId: m && m.usable ? m.id : '', platform: t.platform, postAt: t.post.when.postAt });
-      },
-      // Email posts: sent from the business's Gmail after the owner's OK.
-      'email-send': async () => {
-        const data = await fetchJson(`/history/${encodeURIComponent(wordsDraft)}`);
-        openEmailSendForm(wordsDraft, data.content, { topic: t.topic, email: sched.email || {}, done: rerender });
+      'mode-now': () => setPostMode(card, t, 'now'),
+      'mode-later': () => setPostMode(card, t, 'later'),
+      post: async () => {
+        const stage = t.post.words.stage;
+        if (t.post.words.needed && !['ready', 'waiting', 'failed'].includes(stage)) {
+          showToast(t.post.words.draft ? 'Click Use this on the words first.' : 'Write the words first.', 'error');
+          return;
+        }
+        let at = '';
+        if (postMode(t) === 'later') {
+          const input = card.querySelector('.post-when-input');
+          if (!input.value) { showToast('Pick a date and time.', 'error'); return; }
+          if (Date.parse(input.value) < Date.now() + 2 * 60 * 1000) { showToast('That time has passed. Pick a later one, or choose Now.', 'error'); return; }
+          at = new Date(input.value).toISOString();
+        }
+        const btn = card.querySelector('.po-go');
+        btn.disabled = true;
+        try { await sendPost({ t, at, sched, client, card, done: rerender }); } finally { btn.disabled = false; }
       },
       // A scheduled post: a new time (also how a failed one is tried again), or cancel.
       'out-move': () => openMoveScheduled(t.post.when.out, rerender),
@@ -5965,6 +5943,7 @@ function wirePostCards(el, plan, client, rerender, sched = {}) {
     });
     card.pvTask = t;
     loadPostWords(card);
+    loadAudience(card, t);
     const reviseInput = card.querySelector('.pw-revise-notes');
     if (reviseInput) {
       reviseInput.addEventListener('keydown', (e) => {
@@ -5977,9 +5956,10 @@ function wirePostCards(el, plan, client, rerender, sched = {}) {
       whenInput.addEventListener('change', async () => {
         try {
           await patch(t.id, { postAt: whenInput.value ? new Date(whenInput.value).toISOString() : '' });
-          // Facebook, Instagram and email that Marketing OS sends go out by
-          // Schedule… or Send…; everything else gets a reminder in Needs you.
-          const msg = goesOut(t, sched).system ? 'Date saved. Schedule it once the words and picture are ready.' : 'Date saved. Needs you reminds you on the day.';
+          t.post.when.postAt = whenInput.value ? new Date(whenInput.value).toISOString() : '';
+          // Facebook, Instagram and email go out by themselves once the
+          // owner presses Post; everything else is a reminder in Needs you.
+          const msg = goesOut(t, sched).system ? `Date saved. Press ${isSendPost(t) ? 'Send' : 'Post'} to put it on the calendar.` : 'Date saved. Needs you reminds you on the day.';
           showToast(whenInput.value ? msg : 'Date taken off.', 'success');
         } catch (err) { showToast(err.message, 'error'); }
       });
@@ -6137,7 +6117,6 @@ async function renderHomeWeek(el) {
         </div>
         ${learnHtml(data.learn, false)}
         ${postGroupsHtml(plan, sched)}
-        ${plan.review ? `<p class="week-review"><strong>At the end of the week:</strong> ${escapeHtml(plan.review.replace(/^\s*at the end of the week[,:]?\s*/i, ''))}</p>` : ''}
         <div class="week-foot">
           ${plan.planDraft ? `<a href="#/history?open=${encodeURIComponent(plan.planDraft)}">See the full plan</a>` : ''}
           <button type="button" class="link-btn" id="week-add-toggle">+ Add a post</button>
@@ -6437,7 +6416,7 @@ async function openScheduleForm(draftFile, body, opts = {}) {
   const old = document.getElementById('sched-modal');
   if (old) old.remove();
   const wrap = document.createElement('div');
-  wrap.className = 'sched-modal';
+  wrap.className = `sched-modal${opts.now ? ' is-now' : ''}`;
   wrap.id = 'sched-modal';
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "this computer's time";
   const tomorrow9 = new Date();
@@ -6466,8 +6445,8 @@ async function openScheduleForm(draftFile, body, opts = {}) {
           </div>
           <div class="brief-label">When
             <div class="sched-checks">
-              <label><input type="radio" name="sched-mode" value="later" checked> At a time</label>
-              <label><input type="radio" name="sched-mode" value="now"> Post now</label>
+              <label><input type="radio" name="sched-mode" value="later"${opts.now ? '' : ' checked'}> At a time</label>
+              <label><input type="radio" name="sched-mode" value="now"${opts.now ? ' checked' : ''}> Now</label>
             </div>
             <input type="datetime-local" id="sched-when" value="${escapeHtml(toLocalInput(startAt))}" aria-label="Date and time (${escapeHtml(tz)})">
           </div>
@@ -6490,7 +6469,7 @@ async function openScheduleForm(draftFile, body, opts = {}) {
     <div class="sched-backdrop"></div>
     <div class="sched-box" role="dialog" aria-modal="true" aria-labelledby="sched-title">
       <div class="sched-head">
-        <h3 id="sched-title">Schedule this post</h3>
+        <h3 id="sched-title">Post this</h3>
         <button type="button" class="ref-modal-close" id="sched-close" aria-label="Close">&times;</button>
       </div>
       ${modeLine}
@@ -6522,7 +6501,7 @@ async function openScheduleForm(draftFile, body, opts = {}) {
   textEl.addEventListener('input', count);
   count();
   wrap.querySelectorAll('input[name="sched-mode"]').forEach((r) => r.addEventListener('change', () => {
-    wrap.querySelector('#sched-when').hidden = r.value === 'now' && r.checked;
+    wrap.classList.toggle('is-now', r.value === 'now' && r.checked);
   }));
   const altBox = wrap.querySelector('#sched-use-alt');
   if (altBox) {
@@ -6569,8 +6548,15 @@ async function openScheduleForm(draftFile, body, opts = {}) {
     } finally {
       checkBtn.disabled = false;
       loading.hidden = true;
+      wrap.classList.remove('is-auto');
     }
   });
+  // From a post that has its words, photo and time: straight to the check.
+  const lib = wrap.querySelector('#sched-library');
+  if (opts.auto && textEl.value.trim() && opts.mediaId && lib && lib.value === opts.mediaId) {
+    wrap.classList.add('is-auto');
+    checkBtn.click();
+  }
 
   function renderCheck(out) {
     const a = out.action;
@@ -6588,10 +6574,10 @@ async function openScheduleForm(draftFile, body, opts = {}) {
       <div class="approval-preview-label">Exactly what will go out</div>
       <pre class="approval-preview">${escapeHtml(a.preview || '')}</pre>
       ${blockers.length ? '<p class="sched-note">Fix these first, or go back and untick the app that can\'t be posted to yet. How to make a Page token with the right permissions: docs/APP_SETUP.md, under Facebook and Instagram posting.</p>' : ''}
-      ${!blockers.length && warnings.length ? "<label class=\"approval-ack\"><input type=\"checkbox\" id=\"sched-ack\"> I've read the brand check and still want to schedule this.</label>" : ''}
+      ${!blockers.length && warnings.length ? "<label class=\"approval-ack\"><input type=\"checkbox\" id=\"sched-ack\"> I've read the brand check and still want to post this.</label>" : ''}
       ${!blockers.length && a.signOff ? `<label class="approval-ack signoff-ack"><input type="checkbox" id="sched-signoff"> ${escapeHtml(a.signOff)}</label>` : ''}
       <div class="approval-actions">
-        ${blockers.length ? '' : `<button type="button" class="confirm-btn" id="sched-go">${a.summary && / now$/.test(a.summary) ? 'Approve and post now' : 'Approve and schedule'}</button>`}
+        ${blockers.length ? '' : `<button type="button" class="confirm-btn" id="sched-go">${a.summary && / now$/.test(a.summary) ? 'Post now' : 'Schedule it'}</button>`}
         <button type="button" class="secondary-btn" id="sched-back">Back to edit</button>
       </div>`;
     checkEl.querySelector('#sched-back').addEventListener('click', async () => {
@@ -6620,7 +6606,8 @@ async function openScheduleForm(draftFile, body, opts = {}) {
           router();
           throw new Error(res.action.result || 'It was not posted.');
         }
-        showToast(st2 === 'published' ? (res.action.result || 'Posted.') : 'Scheduled. It goes out at its time; see it on the calendar.', 'success');
+        if (st2 === 'published') showToast(res.action.result || 'Posted.', 'success');
+        else showToast('Scheduled. It goes out at its time.', 'success', { label: 'See the calendar', ms: 6000, onClick: () => { location.hash = '#/calendar'; } });
         wrap.remove();
         release();
         state.history = null;
@@ -6727,228 +6714,7 @@ function campaignsCsv(r) {
   return [head, ...lines].map((row) => row.map(cell).join(',')).join('\r\n');
 }
 
-async function renderResults(view) {
-  const q = resultsQuery();
-  let r = null;
-  const business = clientLabel(state.activeClient);
-  const today = toLocalInput(Date.now()).slice(0, 10);
-  const tab = (p, label) => `<button type="button" class="filter-tab${q.period === p ? ' active' : ''}" data-p="${p}">${label}</button>`;
-  const dates = (prefix, since, until, hidden) => `
-    <div class="range-dates" id="${prefix}-dates"${hidden ? ' hidden' : ''}>
-      <label>From <input type="date" id="${prefix}-since" max="${today}" value="${escapeHtml(since || '')}"></label>
-      <label>To <input type="date" id="${prefix}-until" max="${today}" value="${escapeHtml(until || '')}"></label>
-      <button type="button" class="secondary-btn" id="${prefix}-apply">Apply</button>
-    </div>`;
-  const controls = (badge) => `
-    <button type="button" class="secondary-btn back-btn" id="res-back">← Back</button>
-    <div class="hero hero-wide">
-      <h1>Ad results</h1>
-    </div>
-    <div class="results-bar">
-      <div class="range-pick">
-        <div class="filter-tabs" id="res-period">
-          ${tab('this_month', 'This month')}${tab('last_month', 'Last month')}${tab('this_quarter', 'This quarter')}${tab('last_quarter', 'Last quarter')}${tab('custom', 'Custom range')}
-        </div>
-        ${dates('rg', q.since, q.until, q.period !== 'custom')}
-      </div>
-      <div class="range-pick">
-        <label class="range-compare">Compare with
-          <select id="res-compare">
-            <option value="previous"${q.compare === 'previous' ? ' selected' : ''}>Previous period</option>
-            <option value="custom"${q.compare === 'custom' ? ' selected' : ''}>Custom range</option>
-            <option value="none"${q.compare === 'none' ? ' selected' : ''}>No comparison</option>
-          </select>
-        </label>
-        ${dates('cp', q.cSince, q.cUntil, q.compare !== 'custom')}
-      </div>
-      ${badge || ''}
-    </div>`;
-
-  // Custom ranges wait for Apply; presets load straight away.
-  const needsDates = (q.period === 'custom' && !(q.since && q.until)) || (q.compare === 'custom' && !(q.cSince && q.cUntil));
-  view.innerHTML = `${controls()}<div class="empty-state">${needsDates ? 'Pick the dates, then Apply.' : 'Loading ad results...'}</div>`;
-  bindControls();
-  if (needsDates) return;
-
-  try { r = await loadAdResults(q); } catch (err) {
-    view.innerHTML = `${controls()}<div class="empty-state">${escapeHtml(err.message)}</div>`;
-    bindControls();
-    return;
-  }
-
-  if (r.source === 'none') {
-    view.innerHTML = `${controls()}
-      <div class="empty-state">
-        <p><b>No ad account connected for ${escapeHtml(business)}.</b></p>
-        <p>AP Hair: add <code>META_AD_ACCOUNT_ID</code> and <code>META_ADS_ACCESS_TOKEN</code> (with <code>ads_read</code> only) to .env, and switch Meta on in <button type="button" class="link-btn" data-open-apps>Connected apps</button>. Or switch on <b>Business records</b> there to use the ad results kept on this computer.</p>
-      </div>`;
-    bindControls();
-    return;
-  }
-
-  const t = r.totals, c = r.compareTotals;
-  const goals = r.goalDefs;
-  const was = (k) => (c ? c[k] : undefined);
-  const s = r.settings;
-
-  const top = `
-    <div class="kpis res-kpis res-top">
-      ${kpiCard({ label: 'Total Ads Spend', value: t.spend, before: was('spend'), fmt: RM, better: '', sub: `${t.campaigns} campaign${t.campaigns === 1 ? '' : 's'}`, cls: 'kpi-big' })}
-      ${kpiCard({
-        label: 'Total Sales', value: t.totalSales, before: was('totalSales'), fmt: RM, better: 'up', cls: 'kpi-big',
-        sub: `${t.roas == null ? 'ROAS – (no ad spend in this range)' : `ROAS ${t.roas} (RM ${t.roas} of sales for each RM 1 spent)`}<br>${RM(t.trackedRevenue)} Meta tracked on your website${t.enteredSales ? ` + ${RM(t.enteredSales)} you entered` : ''}`,
-      })}
-    </div>`;
-
-  const leadNote = t.leadCampaigns ? `from ${t.leadCampaigns} lead and chat campaign${t.leadCampaigns === 1 ? '' : 's'}` : 'no lead or chat campaigns in this range';
-  const leads = `
-    <h2 class="res-h2">Leads</h2>
-    <div class="kpis res-leads">
-      ${kpiCard({ label: 'Total Leads', value: t.leads, before: was('leads'), fmt: NUM, better: 'up', sub: 'Form leads and chats started' })}
-      ${kpiCard({ label: 'Total Cost', value: t.leadCost, before: was('leadCost'), fmt: RM, better: '', sub: `Spend ${leadNote}` })}
-      ${kpiCard({ label: 'Cost per Lead (CPL)', value: t.cpl, before: was('cpl'), fmt: RM, better: 'down', sub: 'Total Cost ÷ Total Leads' })}
-      ${kpiCard({ label: 'CTR', value: t.ctr, before: was('ctr'), fmt: PCT, better: 'up', sub: 'Clicks ÷ times shown, all campaigns' })}
-    </div>`;
-
-  const rows = r.campaigns.map((x) => `
-    <tr>
-      <td>${escapeHtml(x.name)}</td>
-      <td>${escapeHtml(goals[x.goal].label)}</td>
-      <td class="num">${RM(x.spend)}</td>
-      <td class="num">${x.goal === 'views' ? `${NUM(x.reach)} reached` : NUM(x.results)}</td>
-      <td class="num">${x.costPerResult == null ? '–' : RM(x.costPerResult)}</td>
-      <td class="num">${PCT(x.ctr)}</td>
-      <td class="num">${x.goal === 'sales' ? (x.roas ?? '–') : '–'}</td>
-      <td><span class="verdict ${VERDICT_CLASS[x.check.status]}" title="${escapeHtml(x.check.why)}">${escapeHtml(x.check.label)}</span></td>
-    </tr>`).join('');
-
-  // Approve (working campaigns only): opens the campaign in Facebook Ads
-  // Manager and copies its name; the owner clicks Duplicate there, which keeps
-  // the same budget, audience and placements. The dashboard never writes to Meta.
-  const approvedAt = Object.fromEntries((s.approved || []).map((a) => [a.id, a.at]));
-  const approveHtml = (x) => {
-    if (x.status !== 'good') return '';
-    const when = approvedAt[x.id];
-    return `
-      <div class="rec-approve">
-        <button type="button" class="run-btn approve-btn" data-approve="${escapeHtml(x.id)}" data-name="${escapeHtml(x.campaign)}">${when ? 'Open again in Ads Manager' : 'Approve and copy in Ads Manager'}</button>
-        ${when ? `<span class="muted-note">Approved ${escapeHtml(new Date(when).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }))}</span>` : ''}
-        <ol class="approve-steps" hidden>
-          <li>Ads Manager opened in a new tab${r.source === 'meta' ? ' with this campaign selected' : ''}. Its name is copied: paste it in the search box if you can't see it.</li>
-          <li>Tick the campaign and click <b>Duplicate</b>. Keep it as a whole campaign: the copy keeps the same budget, audience, ads and Facebook/Instagram placements.</li>
-          <li>Check it, then <b>Publish</b>. The copy starts spending only when you publish it.</li>
-        </ol>
-      </div>`;
-  };
-  const recItem = (x) => `
-    <li class="rec ${VERDICT_CLASS[x.status]}">
-      <div class="rec-head"><b>${escapeHtml(x.campaign)}</b></div>
-      <div><span class="verdict ${VERDICT_CLASS[x.status]}">${escapeHtml(x.label)}</span> ${escapeHtml(x.why)}</div>
-      <div class="rec-todo">${escapeHtml(x.todo)}</div>
-      ${x.flags.map((f) => `<div class="rec-flag">${escapeHtml(f.text)} <button type="button" class="link-btn" data-open-skill="ad-creative">Write a new ad</button></div>`).join('')}
-      ${approveHtml(x)}
-    </li>`;
-  const rec = r.recommendations;
-  const recs = `
-    <h2 class="res-h2">Recommendations</h2>
-    <div class="rec-cols">
-      <section><h3 class="rec-title v-good">Working well (${rec.good.length})</h3>
-        <ul class="recs">${rec.good.map(recItem).join('') || '<li class="rec v-none">None stands out yet.</li>'}</ul></section>
-      <section><h3 class="rec-title v-bad">Needs attention (${rec.attention.length})</h3>
-        <ul class="recs">${rec.attention.map(recItem).join('') || '<li class="rec v-none">Nothing needs your attention.</li>'}</ul></section>
-    </div>
-    ${rec.ok.length ? `<details class="res-more"><summary>About average (${rec.ok.length})</summary><ul class="recs">${rec.ok.map(recItem).join('')}</ul></details>` : ''}
-    ${rec.wait.length ? `<details class="res-more"><summary>Too early to judge (${rec.wait.length})</summary><ul class="recs">${rec.wait.map(recItem).join('')}</ul></details>` : ''}
-    <details class="res-rules"><summary>How campaigns are judged</summary>
-      <ul>
-        <li>Each campaign is compared with your <b>other campaigns with the same goal</b> in this range (cost per order, click, chat, lead or 1,000 reached; ROAS for sales). If it's the only one, with the same goal in the compare range.</li>
-        <li><b>Working well</b>: at most ${Math.round(r.rules.better * 100)}% of their cost (or that much better ROAS). <b>Costing more than the rest</b>: ${Math.round(r.rules.worse * 100)}% of their cost or more.</li>
-        <li><b>Losing money</b>: a sales campaign whose tracked sales are less than its spend (ROAS below 1).</li>
-        <li><b>No results</b>: RM ${r.rules.noResultSpend} spent with nothing to show. <b>Too early to judge</b>: fewer than ${r.rules.minResults} results.</li>
-        <li><b>Tiring</b>: the average person has seen it more than ${r.rules.tiringFrequency} times. <b>Few clicks</b>: CTR below ${Math.round(r.rules.lowCtr * 100)}% of your account's CTR, after ${NUM(r.rules.minImpressions)} views.</li>
-      </ul>
-    </details>
-    <div class="res-next">
-      <a class="run-btn" href="#/posts?plan=1">Plan my week from these results</a>
-    </div>`;
-
-  view.innerHTML = `${controls(sourceBadge(r.source))}
-    ${top}
-    ${leads}
-    <div class="res-h2-row"><h2 class="res-h2">Campaigns</h2><button type="button" class="secondary-btn" id="res-csv">Download CSV</button></div>
-    <div class="table-scroll res-table" tabindex="0" role="region" aria-label="Campaigns">
-      <table>
-        <thead><tr><th>Campaign</th><th>Goal</th><th class="num">Spend</th><th class="num">Results</th><th class="num">Cost / result</th><th class="num">CTR</th><th class="num">ROAS</th><th>Check</th></tr></thead>
-        <tbody>${rows || '<tr><td colspan="8">No campaigns in this range.</td></tr>'}</tbody>
-      </table>
-    </div>
-    ${recs}`;
-
-  bindControls();
-  view.querySelectorAll('[data-approve]').forEach((btn) => btn.addEventListener('click', async () => {
-    const id = btn.dataset.approve;
-    // Open the tab first, while it still counts as the owner's click (pop-up blockers).
-    const url = r.adAccountId
-      ? `https://adsmanager.facebook.com/adsmanager/manage/campaigns?act=${encodeURIComponent(r.adAccountId)}&selected_campaign_ids=${encodeURIComponent(id)}`
-      : 'https://adsmanager.facebook.com/adsmanager/manage/campaigns';
-    window.open(url, '_blank', 'noopener');
-    btn.closest('.rec-approve').querySelector('.approve-steps').hidden = false;
-    try { await navigator.clipboard.writeText(btn.dataset.name); } catch (err) { /* the steps still say what to search */ }
-    if (r.source !== 'meta') showToast('Ads Manager is open: find this campaign there to duplicate it.', 'info');
-    try {
-      const res = await fetch('/ads/approve', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ clientName: state.activeClient, campaignId: id, name: btn.dataset.name }) });
-      if (!res.ok) throw new Error((await res.json()).error || 'Could not save.');
-      btn.textContent = 'Open again in Ads Manager';
-    } catch (err) { showToast(err.message, 'error'); }
-  }));
-  document.getElementById('res-csv').addEventListener('click', () => {
-    const blob = new Blob([`﻿${campaignsCsv(r)}`], { type: 'text/csv;charset=utf-8' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `ad-campaigns-${r.range.since}-to-${r.range.until}.csv`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  });
-  function bindControls() {
-    // Back to the page Results was opened from (Home or More), else Home.
-    // Not the browser's back: date changes add history entries, so that
-    // would only step through old ranges.
-    const back = view.querySelector('#res-back');
-    if (back) {
-      const trail = state.trail || [];
-      const from = trail.length > 1 ? trail[trail.length - 2] : '/';
-      back.addEventListener('click', () => { location.hash = `#${from}`; });
-    }
-    view.querySelectorAll('#res-period .filter-tab').forEach((btn) => btn.addEventListener('click', () => {
-      q.period = btn.dataset.p;
-      if (q.period === 'custom') {
-        // Start from the range on screen, so the owner only adjusts it.
-        if (!q.since && r && r.range) { q.since = r.range.since; q.until = r.range.until; }
-      }
-      renderResults(view);
-    }));
-    const apply = (prefix, a, b) => {
-      const btn = document.getElementById(`${prefix}-apply`);
-      if (!btn) return;
-      btn.addEventListener('click', () => {
-        const since = document.getElementById(`${prefix}-since`).value;
-        const until = document.getElementById(`${prefix}-until`).value;
-        if (!since || !until) { showToast('Pick both dates.', 'error'); return; }
-        if (since > until) { showToast('The start date is after the end date.', 'error'); return; }
-        q[a] = since; q[b] = until;
-        renderResults(view);
-      });
-    };
-    apply('rg', 'since', 'until');
-    apply('cp', 'cSince', 'cUntil');
-    const cmp = document.getElementById('res-compare');
-    cmp.addEventListener('change', () => {
-      q.compare = cmp.value;
-      if (q.compare === 'custom' && !q.cSince && r && r.compare) { q.cSince = r.compare.since; q.cUntil = r.compare.until; }
-      renderResults(view);
-    });
-  }
-}
+// The Ad results page itself is in ads-view.js.
 
 /* ---------- Photos & videos (Gemini photos, Higgsfield videos) ---------- */
 // The owner uploads a real product photo; the server asks Gemini for new

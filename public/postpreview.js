@@ -37,7 +37,10 @@
         ? `<video class="${cls}" src="${esc(src)}" muted playsinline loop preload="metadata"></video>`
         : `<img class="${cls}" src="${esc(src)}" alt="">`;
     }
-    return `<button type="button" class="${cls} pv-nopic" data-act="make-picture">${licon('image-plus', 30)}<span>Make the picture</span></button>`;
+    const pic = (t.post && t.post.picture) || {};
+    if ((m && m.making) || (pic.poster && pic.poster.state === 'making')) return `<div class="${cls} pv-nopic is-making">${licon('image-plus', 30)}<span>Making it…</span></div>`;
+    if (!pic.needed) return '';
+    return `<button type="button" class="${cls} pv-nopic" data-act="${pic.draft ? 'studio-brief' : 'make-picture'}">${licon('image-plus', 30)}<span>Add a photo</span></button>`;
   }
 
   function frame(kind, t, text, platform) {
@@ -45,6 +48,8 @@
     const handle = handleOf(name);
     const av = `<span class="pv-av">${esc(initialsOf(name))}</span>`;
     const empty = '<span class="pv-empty">The words show here once they are written.</span>';
+    // A broadcast draft's own notes are not part of the message.
+    if (kind === 'whatsapp' && text) text = broadcastText(text);
     const body = text ? richText(text) : empty;
     if (kind === 'instagram') {
       return `
