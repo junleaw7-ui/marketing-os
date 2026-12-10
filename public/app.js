@@ -470,68 +470,33 @@ function currentRoute() {
   return hash.split('?')[0];
 }
 
-// Back button on every page reached by a click. It goes back to the page the
-// owner came from; opened directly (a link, a refresh), it goes to the page
-// this one sits under. The five nav pages show it only when reached through a
-// link on another page (e.g. Home's "3 posts in progress"), not from the nav.
+// Back button on a page reached by a link on another page: it goes back to
+// where the owner came from. Pages opened from the menu, and pages the
+// breadcrumbs already link to, need none.
 const PAGE_NAMES = {
   '/': 'Home', '/posts': 'Posts', '/insights': 'Insights', '/profile': 'Brand profile', '/more': 'More',
   '/create': 'All tools', '/studio': 'Photos & videos', '/results': 'Ad results', '/how': 'How it works',
   '/map': 'Map', '/chart': 'Chart', '/history': 'All drafts', '/calendar': 'Calendar', '/activity': 'Activity', '/settings': 'Settings', '/library': 'Brand profile', '/inbox': 'Messages', '/customers': 'Customers', '/shop': 'Shop', '/sales': 'Shop sales',
   '/onboard': 'Set up my business', '/welcome': 'Welcome',
 };
-const PAGE_PARENT = {
-  '/history': '/posts', '/calendar': '/posts', '/create': '/more', '/studio': '/more', '/results': '/insights', '/how': '/more', '/more': '/profile',
-  '/map': '/how', '/chart': '/how', '/activity': '/profile', '/settings': '/profile', '/library': '/profile', '/customers': '/inbox', '/shop': '/profile', '/sales': '/insights',
-};
-const NAV_ROUTES = new Set(['/', '/posts', '/inbox', '/insights', '/profile']);
-
-// Breadcrumbs (Component Library's Breadcrumbs): where a page sits, from its
-// tab down. The crumbs stagger in and their separators slide in with them.
-const CRUMB_ROOTS = { '/': 'Home', '/posts': 'Posts', '/inbox': 'Messages', '/insights': 'Insights', '/profile': 'Business' };
-function crumbTrail(route) {
-  const trail = [route];
-  let at = route === '/onboard' ? '/profile' : PAGE_PARENT[route];
-  while (at && trail.length < 6) { trail.unshift(at); at = PAGE_PARENT[at]; }
-  return trail;
-}
-// The links up to a page. The page itself is its title, so it is not repeated.
-function breadcrumbsHtml(trail) {
-  return `<nav class="crumbs" aria-label="Breadcrumb"><ol>${trail.slice(0, -1).map((r, i) => {
-    const label = i === 0 && CRUMB_ROOTS[r] ? CRUMB_ROOTS[r] : PAGE_NAMES[r];
-    const sep = i ? `<span class="crumb-sep" aria-hidden="true">${licon('chevron-right', 14)}</span>` : '';
-    return `<li style="--i:${i}">${sep}<a class="crumb" href="#${r}">${escapeHtml(label)}</a></li>`;
-  }).join('')}</ol></nav>`;
-}
-
 function addBackButton(view, route, prev, viaNav) {
   if (route === '/welcome') return;
-  // Every page under a tab shows its trail; the tabs themselves need none.
-  const trail = !NAV_ROUTES.has(route) && state.businessChosen ? crumbTrail(route) : null;
+  // The breadcrumbs (shell.js) already link to every page above this one.
+  const trail = crumbsOf(route);
   let target = '';
   // The page has its own Back (Results, Set up my business), or it was
   // opened from the menu: no Back button.
   if (!view.querySelector('.back-btn, .own-back') && !viaNav) {
     target = prev && prev !== route && prev !== '/welcome' && PAGE_NAMES[prev] ? prev : '';
-    if (NAV_ROUTES.has(route)) {
-      // Just created a business (or arrived from Welcome): Home is the start,
-      // going back to the finished setup form makes no sense.
-      if (route === '/' && (target === '/welcome' || target === '/onboard')) target = '';
-    } else if (!target) {
-      target = trail ? '' : route === '/onboard' ? '/welcome' : PAGE_PARENT[route] || '/';
-    } else if (trail && trail.includes(target)) {
-      target = ''; // the trail already links there
-    }
+    // Just created a business (or arrived from Welcome): Home is the start,
+    // going back to the finished setup form makes no sense.
+    if (route === '/' && target === '/onboard') target = '';
+    if (!target && route === '/onboard' && !trail.length) target = '/welcome';
+    if (trail.some((c) => c.href === `#${target}`)) target = '';
   }
-  // The menu already shows where its own pages sit.
-  const crumbs = trail && ['/map', '/chart'].includes(route) ? trail : null;
-  if (!target && !crumbs) return;
-  view.insertAdjacentHTML('afterbegin', `
-    <div class="page-back-row">
-      ${target ? `<button type="button" class="page-back" id="page-back">${icon('chevron-left', 16)}<span>Back to ${escapeHtml(PAGE_NAMES[target])}</span></button>` : ''}
-      ${crumbs ? breadcrumbsHtml(crumbs) : ''}
-    </div>`);
   if (!target) return;
+  document.getElementById('crumbbar').hidden = false;
+  document.getElementById('crumbbar').insertAdjacentHTML('beforeend', `<button type="button" class="page-back" id="page-back">${icon('chevron-left', 16)}<span>Back to ${escapeHtml(PAGE_NAMES[target])}</span></button>`);
   document.getElementById('page-back').addEventListener('click', () => {
     if (target === prev && history.length > 1) history.back();
     else { state.trail = []; location.hash = `#${target}`; } // up to the parent: a new trail
@@ -563,6 +528,8 @@ async function router() {
     location.hash = '#/welcome';
     return;
   }
+  const oldBack = document.getElementById('page-back');
+  if (oldBack) oldBack.remove();
   renderSidebar(route); // at once, so the menu answers the click
   const old = document.getElementById('view');
   const view = old.cloneNode(false);
@@ -5675,53 +5642,82 @@ function postBodyHtml(t, sched) {
     </div>`;
 }
 
-// A campaign's own row: days left, how many posts are ready, and what the
-// rest are waiting for.
-function campaignHeadHtml(name, tasks, day) {
-  const ready = tasks.filter(postIsReady).length;
-  const date = day && day.date ? day.date : '';
+// Whole days from today to a date (YYYY-MM-DD); null without one.
+function daysUntil(date) {
+  if (!date) return null;
   const today = new Date();
-  const left = date ? Math.round((Date.parse(`${date}T00:00:00Z`) - Date.UTC(today.getFullYear(), today.getMonth(), today.getDate())) / 864e5) : null;
-  const waits = new Map();
-  tasks.forEach((t) => { const [w, tone] = postStatus(t); if (['todo', 'bad'].includes(tone)) waits.set(w, [(waits.get(w) || [0])[0] + 1, tone]); });
-  const days = left === null ? licon('flag', 22)
-    : left > 0 ? `<b>${left}</b><span>${left === 1 ? 'day to go' : 'days to go'}</span>` : `<span>${left === 0 ? 'Today' : 'Ended'}</span>`;
+  return Math.round((Date.parse(`${date}T00:00:00Z`) - Date.UTC(today.getFullYear(), today.getMonth(), today.getDate())) / 864e5);
+}
+const dayLabel = (date) => new Date(`${date}T00:00:00`).toLocaleDateString('en-MY', { weekday: 'short', day: 'numeric', month: 'short' });
+
+// Campaigns still to come, soonest first, at the top of Posts: days left, how
+// many posts are ready, and what the rest are waiting for. Clicking one goes
+// to its posts. A campaign that has passed is not counted down here.
+function campaignCardsHtml(plan) {
+  const coming = (plan.campaigns || []).map((name) => {
+    const { date = '' } = (plan.campaignDates || {})[name] || {};
+    return { name, date, left: daysUntil(date), tasks: plan.tasks.filter((t) => t.campaign === name) };
+  }).filter((c) => c.left !== null && c.left >= 0 && c.tasks.length).sort((a, b) => a.left - b.left);
+  if (!coming.length) return '';
+  return `<div class="camps">${coming.map(({ name, date, left, tasks }, i) => {
+    const ready = tasks.filter(postIsReady).length;
+    const waits = new Map();
+    tasks.forEach((t) => { const [w, tone] = postStatus(t); if (['todo', 'bad'].includes(tone)) waits.set(w, [(waits.get(w) || [0])[0] + 1, tone]); });
+    return `
+      <button type="button" class="camp" data-jump-campaign="${escapeHtml(name)}" style="--i:${i}">
+        <span class="camp-days${left <= 3 && ready < tasks.length ? ' is-soon' : ''}">${left ? `<b>${left}</b><span>${left === 1 ? 'day to go' : 'days to go'}</span>` : '<span>Today</span>'}</span>
+        <span class="camp-main">
+          <span class="camp-top"><b class="camp-name">${escapeHtml(name)}</b><span class="camp-day">${licon('calendar', 14)} <span>${escapeHtml(dayLabel(date))}</span></span></span>
+          <span class="camp-prog"><span class="camp-bar"><i style="width:${Math.round((ready / tasks.length) * 100)}%"></i></span><span><b>${ready}</b> of ${tasks.length} ready</span></span>
+          ${waits.size ? `<span class="camp-waits">${[...waits].map(([w, [n, tone]]) => `<span class="is-${tone}"><span>${escapeHtml(w)}</span>${n > 1 ? ` <b>${n}</b>` : ''}</span>`).join('')}</span>` : ''}
+        </span>
+      </button>`;
+  }).join('')}</div>`;
+}
+
+// The name over a campaign's posts, with its date to set or change. Once the
+// date has passed only the calendar button stays, to correct a wrong date.
+function campaignHeadHtml(name, day) {
+  const date = day && day.date ? day.date : '';
+  const past = date && daysUntil(date) < 0;
   return `
-    <header class="camp" data-campaign="${escapeHtml(name)}">
-      <div class="camp-days${left !== null && left >= 0 && left <= 3 && ready < tasks.length ? ' is-soon' : ''}">${days}</div>
-      <div class="camp-main">
-        <div class="camp-top">
-          <h3>${escapeHtml(name)}</h3>
-          <button type="button" class="camp-date" aria-expanded="false">${licon('calendar', 14)} <span>${date ? escapeHtml(new Date(`${date}T00:00:00`).toLocaleDateString('en-MY', { weekday: 'short', day: 'numeric', month: 'short' })) : 'Set the date'}</span></button>
-        </div>
-        <div class="camp-edit" hidden>
-          <input type="date" value="${escapeHtml(date)}" aria-label="Campaign date">
-          <button type="button" class="secondary-btn post-btn" data-camp="save">Save</button>
-          ${day && day.own ? '<button type="button" class="link-btn" data-camp="auto">Use the last post’s date</button>' : ''}
-        </div>
-        <div class="camp-prog"><span class="camp-bar"><i style="width:${Math.round((ready / tasks.length) * 100)}%"></i></span><span><b>${ready}</b> of ${tasks.length} ready</span></div>
-        ${waits.size ? `<ul class="camp-waits">${[...waits].map(([w, [n, tone]]) => `<li class="is-${tone}"><span>${escapeHtml(w)}</span>${n > 1 ? ` <b>${n}</b>` : ''}</li>`).join('')}</ul>` : ''}
+    <header class="camp-head" data-campaign="${escapeHtml(name)}">
+      <h3>${escapeHtml(name)}</h3>
+      <button type="button" class="camp-date" aria-expanded="false"${past ? ' aria-label="Campaign date" title="Campaign date"' : ''}>${licon('calendar', 14)}${past ? '' : ` <span>${date ? escapeHtml(dayLabel(date)) : 'Set the date'}</span>`}</button>
+      <div class="camp-edit" hidden>
+        <input type="date" value="${escapeHtml(date)}" aria-label="Campaign date">
+        <button type="button" class="secondary-btn post-btn" data-camp="save">Save</button>
+        ${day && day.own ? '<button type="button" class="link-btn" data-camp="auto">Use the last post’s date</button>' : ''}
       </div>
     </header>`;
 }
 
-// Posts grouped by campaign (in the order campaigns first appear), then the
-// rest.
+// Posts grouped by campaign: the soonest first, then campaigns without a date,
+// then posts in no campaign, then campaigns that have passed.
 function postGroupsHtml(plan, sched) {
   const campaigns = plan.campaigns || [];
   const list = (tasks) => `<ul class="week-tasks">${tasks.map((t) => postCardHtml(t, sched)).join('')}</ul>`;
   if (!campaigns.length) return `<div class="post-group">${list(plan.tasks)}</div>`;
-  const rest = plan.tasks.filter((t) => !t.campaign);
-  return [
-    ...campaigns.map((c) => {
-      const tasks = plan.tasks.filter((t) => t.campaign === c);
-      return tasks.length ? `<section class="post-group">${campaignHeadHtml(c, tasks, (plan.campaignDates || {})[c])}${list(tasks)}</section>` : '';
-    }),
-    rest.length ? `<section class="post-group"><header class="camp camp-rest"><h3>Other posts</h3></header>${list(rest)}</section>` : '',
-  ].join('');
+  const order = (left) => (left === null ? 1e6 : left < 0 ? 3e6 - left : left);
+  const groups = campaigns.map((c) => {
+    const day = (plan.campaignDates || {})[c];
+    return { at: order(daysUntil(day && day.date)), tasks: plan.tasks.filter((t) => t.campaign === c), head: campaignHeadHtml(c, day) };
+  });
+  groups.push({ at: 2e6, tasks: plan.tasks.filter((t) => !t.campaign), head: '<header class="camp-head"><h3>Other posts</h3></header>' });
+  return groups.filter((g) => g.tasks.length).sort((a, b) => a.at - b.at)
+    .map((g) => `<section class="post-group">${g.head}${list(g.tasks)}</section>`).join('');
 }
 function wireCampaigns(el, client, rerender) {
-  el.querySelectorAll('.camp[data-campaign]').forEach((head) => {
+  el.querySelectorAll('[data-jump-campaign]').forEach((b) => b.addEventListener('click', () => {
+    const head = el.querySelector(`.camp-head[data-campaign="${CSS.escape(b.dataset.jumpCampaign)}"]`);
+    if (!head) return;
+    head.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    const group = head.closest('.post-group');
+    group.classList.remove('is-found');
+    void group.offsetWidth;
+    group.classList.add('is-found');
+  }));
+  el.querySelectorAll('.camp-head[data-campaign]').forEach((head) => {
     const btn = head.querySelector('.camp-date');
     const box = head.querySelector('.camp-edit');
     btn.addEventListener('click', () => {
@@ -6291,6 +6287,7 @@ async function renderHomeWeek(el) {
             <span class="week-bar"><span style="width:${pct}%"></span></span>
           </div>
         </div>
+        ${campaignCardsHtml(plan)}
         ${learnHtml(data.learn, false)}
         ${postGroupsHtml(plan, sched)}
         <div class="week-foot">

@@ -260,13 +260,16 @@ How it works). A post is made on its own card: Home's **Write my draft**
 saves the brief on the post and opens Posts, where the words are written,
 edited and accepted with **Use this**; **Add a photo** opens Photos &
 videos over the card. On Posts each post is one short row (app, topic, step
-dots, what it needs) that opens the card under it, one at a time; a
-campaign's row shows days to go (the owner's date, else its last post's),
-how many are ready and what the rest wait for. Owners see two words for yes: **Use this** for a
+dots, what it needs) that opens the card under it, one at a time; campaigns
+still to come are cards at the top, soonest first: days to go (the owner's
+date, else its last post's), how many are ready and what the rest wait for.
+Passed campaigns have no card and their posts come last. Owners see two words for yes: **Use this** for a
 step, **Approve** for anything that goes out. Tool names are not shown on
 posts. Each page has one title, named as in the menu, with no line under it and no
 label above it; the slim bar names the page only once its title has scrolled
-away. Only the Map and Chart show a breadcrumb trail. Text uses one font and
+away. Every page but Home has
+breadcrumbs above its title (Home › menu group › page, read from the menu in
+`shell.js`). Text uses one font and
 one set of sizes (`--fs-*` in `theme.css`); use those, not new sizes.
 Deleting a customer, a Shop item or a competitor asks the owner to type its
 name first; a message or a photo asks only Cancel or Delete (`confirmDelete`

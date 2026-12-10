@@ -873,7 +873,12 @@ html.dark .cal-fest { color: #ffb7a3; background: #45221a; }
 /* ---------- Breadcrumbs (Component Library's Breadcrumbs) ----------
  * The trail staggers in from the left on every page, and each separator
  * slides in with its crumb instead of sitting still. */
-.page-back-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.crumbbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; width: 100%; max-width: 1180px; min-height: 28px; margin: 0 auto; padding: 22px 40px 0; box-sizing: border-box; }
+.crumbbar[hidden] { display: none; }
+.crumbbar .page-back { margin-left: auto; }
+.crumbbar:not([hidden]) + #view { padding-top: 14px; }
+@media (max-width: 767px) { .crumbbar { padding: 12px 18px 0; } .crumbbar:not([hidden]) + #view { padding-top: 10px; } }
+.crumb-at.is-page { color: var(--ink); }
 .crumbs ol { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; font-size: var(--fs-sm); color: var(--text-secondary); }
 .crumbs li { display: inline-flex; align-items: center; gap: 6px; animation: crumb-in 0.42s cubic-bezier(0.34, 1.3, 0.64, 1) both; animation-delay: calc(var(--i, 0) * 40ms); }
 .crumb-sep { display: inline-flex; color: var(--text-tertiary); animation: crumb-sep 0.5s cubic-bezier(0.34, 1.3, 0.64, 1) both; animation-delay: calc(var(--i, 0) * 40ms + 60ms); }
@@ -1598,9 +1603,16 @@ html.dark .ib-copy.is-copied { color: #3ddc97; }
    Rows follow the Component Library's Data Table (a row opens in place);
    the joined dots follow its Stepper. */
 .post-group { margin-bottom: 18px; gap: 0; }
-.camp { display: flex; align-items: center; gap: 16px; padding: 14px 4px 12px; }
-.camp h3 { margin: 0; font: 700 var(--fs-lg) var(--font); letter-spacing: -0.01em; overflow-wrap: anywhere; }
-.camp-rest { padding-bottom: 8px; }
+.post-group.is-found .camp-head h3 { animation: camp-found 1.6s var(--ease-out); }
+@keyframes camp-found { 0%, 45% { color: var(--accent); } }
+.camps { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 12px; margin: 4px 0 14px; }
+#view .camp { display: flex; align-items: center; gap: 16px; padding: 12px 16px 12px 12px; border: 1px solid var(--border); border-radius: 18px; background: var(--paper); color: var(--ink); font: 400 var(--fs-md) var(--font); text-align: left; cursor: pointer; animation: lv-rise 0.4s var(--ease-out) both; animation-delay: calc(var(--i) * 50ms); transition: border-color 160ms ease, box-shadow 200ms ease, translate 200ms var(--ease-out); }
+#view .camp:hover { border-color: var(--ink); box-shadow: 0 10px 22px -16px rgb(0 0 0 / 0.5); translate: 0 -2px; }
+.camp-name { font: 700 var(--fs-lg) var(--font); letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.camp-day { display: inline-flex; align-items: center; gap: 5px; color: var(--text-secondary); font-size: var(--fs-sm); }
+.camp-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 14px 4px 8px; scroll-margin-top: 64px; }
+.camp-head h3 { margin: 0; font: 700 var(--fs-lg) var(--font); letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.camp-head .camp-edit { width: 100%; }
 .camp-days { display: flex; flex-direction: column; align-items: center; justify-content: center; flex: none; width: 76px; min-height: 76px; border-radius: 16px; background: var(--fill); color: var(--ink); text-align: center; }
 .camp-days b { font: 800 var(--fs-2xl, 28px)/1 var(--font); font-variant-numeric: tabular-nums; }
 .camp-days span { margin-top: 3px; color: var(--text-secondary); font-size: var(--fs-xs); font-weight: 600; line-height: 1.2; }
@@ -1619,9 +1631,9 @@ html.dark .ib-copy.is-copied { color: #3ddc97; }
 .camp-bar i { display: block; height: 100%; border-radius: 999px; background: var(--success); transform-origin: left; animation: camp-fill 0.7s var(--ease-out); }
 @keyframes camp-fill { from { transform: scaleX(0); } }
 .camp-waits { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.camp-waits li { padding: 3px 10px; border-radius: 999px; background: var(--fill); color: var(--ink); font-size: var(--fs-xs); font-weight: 600; }
-.camp-waits li b { color: var(--text-secondary); }
-.camp-waits li.is-bad { color: var(--danger); }
+.camp-waits > span { padding: 3px 10px; border-radius: 999px; background: var(--fill); color: var(--ink); font-size: var(--fs-xs); font-weight: 600; }
+.camp-waits > span b { color: var(--text-secondary); }
+.camp-waits > span.is-bad { color: var(--danger); }
 
 .week-tasks { gap: 0; overflow-anchor: none; }
 #view .post-card { border: 0; border-top: 1px solid var(--border); border-radius: 0; background: none; box-shadow: none; overflow: visible; scroll-margin-top: 72px; }
@@ -1716,7 +1728,7 @@ html.dark .ib-copy.is-copied { color: #3ddc97; }
   .post-state { grid-column: 2 / 4; grid-row: 2; justify-self: start; }
   .pdots { grid-column: 2 / 4; grid-row: 3; padding: 6px 0 2px; }
   .post-row:hover .pdots:not(:hover) .is-now > span { opacity: 0; }
-  .camp { align-items: flex-start; gap: 12px; }
+  #view .camp { align-items: flex-start; gap: 12px; }
   .camp-days { width: 66px; min-height: 66px; }
   .camp-date { min-height: 40px; }
   .post-split { padding: 12px; }
@@ -1729,6 +1741,6 @@ html.dark .ib-copy.is-copied { color: #3ddc97; }
   .act-detail { padding: 4px 14px 16px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .camp-bar i, .post-state.is-busy::before, .run-steps li, .run-steps .is-now i, .act-list.is-in .act-row, .act-detail { animation: none; }
+  #view .camp, .post-group.is-found .camp-head h3, .camp-bar i, .post-state.is-busy::before, .run-steps li, .run-steps .is-now i, .act-list.is-in .act-row, .act-detail { animation: none; }
   .post-chev, .pdots i > span { transition: none; }
 }

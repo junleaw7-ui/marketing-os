@@ -97,10 +97,12 @@ works you see each real step ("Read your brand profile", "Searching the web",
 
 Every post is one short row: the app, what it is about, small dots for the
 steps (hover to read them), and what it needs next. Click a row to open that
-post under it; the one that was open closes. Posts in a campaign sit under
-the campaign's own row: how many **days to go**, how many posts are ready and
-what the rest are waiting for. The date is the last post's; click it to set
-your own.
+post under it; the one that was open closes. Campaigns still to
+come are cards at the top, soonest first: how many **days to go**, how many
+posts are ready and what the rest are waiting for. Click a card to go to its
+posts. The date is the last post's; click the date beside the campaign's name
+to set your own. Campaigns that have passed have no card, and their posts are
+at the bottom.
 
 1. **Words**: written right on the card in your voice. Change anything in
    the box. If something was left blank instead of guessed (a price, your

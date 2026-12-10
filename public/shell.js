@@ -113,6 +113,52 @@ function paintPagebar() {
 }
 window.addEventListener('scroll', paintPagebar, { passive: true });
 
+// Is this menu row the page on screen?
+function menuIsOn(it, route) {
+  const params = new URLSearchParams(location.hash.split('?')[1] || '');
+  if (it.tab) return route === '/insights' && (params.get('tab') || state.insTab || 'numbers') === it.tab;
+  return Boolean(it.on && it.on(route, params));
+}
+
+/* ---- Breadcrumbs (Component Library's Breadcrumbs) ----
+ * Home › the menu group › the page, read from the menu above so both always
+ * say the same. The crumbs stagger in, each separator sliding in with its
+ * crumb, and only when the trail changes. The last one is the page itself. */
+const GROUP_PAGE = { posts: '#/posts', messages: '#/inbox', insights: '#/insights?tab=numbers', business: '#/profile' };
+function crumbsOf(route) {
+  if (!state.businessChosen || route === '/' || route === '/welcome') return [];
+  const list = [{ label: 'Home', href: '#/' }];
+  const group = route === '/onboard' ? MENU.find((g) => g.id === 'business') : MENU.find((g) => g.items && g.items.some((it) => menuIsOn(it, route)));
+  if (!group) return [...list, { label: PAGE_NAMES[route] || '' }];
+  const item = group.items.find((it) => menuIsOn(it, route));
+  const home = GROUP_PAGE[group.id];
+  list.push({ label: group.label, href: item && item.href === home ? '' : home });
+  if (['/map', '/chart', '/more', '/onboard'].includes(route)) {
+    if (item && route !== '/more') list.push({ label: item.label, href: item.href });
+    list.push({ label: PAGE_NAMES[route] });
+  } else if (!['#/posts', '#/inbox'].includes(item.href)) list.push({ label: item.label });
+  return list;
+}
+function paintCrumbs(route) {
+  const bar = document.getElementById('crumbbar');
+  const list = crumbsOf(route);
+  const sig = JSON.stringify(list);
+  if (bar.dataset.trail !== sig) {
+    bar.dataset.trail = sig;
+    const old = bar.querySelector('.crumbs');
+    if (old) old.remove();
+    if (list.length) {
+      bar.insertAdjacentHTML('afterbegin', `<nav class="crumbs" aria-label="Breadcrumb"><ol>${list.map((c, i) => {
+        const last = i === list.length - 1;
+        const sep = i ? `<span class="crumb-sep" aria-hidden="true">${licon('chevron-right', 14)}</span>` : '';
+        const label = escapeHtml(c.label);
+        return `<li style="--i:${i}">${sep}${!last && c.href ? `<a class="crumb" href="${c.href}">${label}</a>` : `<span class="crumb-at${last ? ' is-page' : ''}"${last ? ' aria-current="page"' : ''}>${label}</span>`}</li>`;
+      }).join('')}</ol></nav>`);
+    }
+  }
+  bar.hidden = !bar.firstElementChild;
+}
+
 let menuPage = '';
 function renderSidebar(route) {
   const nav = document.getElementById('side-nav');
@@ -120,14 +166,11 @@ function renderSidebar(route) {
   const bare = route === '/welcome' || !state.businessChosen;
   document.body.classList.toggle('no-sidebar', bare);
   paintPagebar();
+  paintCrumbs(route);
   syncMenu();
   if (bare) return;
   if (!nav.firstChild) buildMenu(nav);
-  const params = new URLSearchParams(location.hash.split('?')[1] || '');
-  const isOn = (it) => {
-    if (it.tab) return route === '/insights' && (params.get('tab') || state.insTab || 'numbers') === it.tab;
-    return Boolean(it.on && it.on(route, params));
-  };
+  const isOn = (it) => menuIsOn(it, route);
   let now = '';
   MENU.forEach((g) => {
     if (!g.items) { if (isOn(g)) now = g.id; return; }
