@@ -106,6 +106,9 @@ const RUNS = (() => {
           headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'dashboard', 'X-Run-Id': run.id },
           body: JSON.stringify(body || {}),
         });
+        // The online copy's link gives up after 2 minutes; the server goes on,
+        // so ask it for the real answer.
+        if (res.status === 502 || res.status === 504) { follow(run); return; }
         data = await res.json();
       } catch (e) { follow(run); return; }
       finish(run, res.status, data);

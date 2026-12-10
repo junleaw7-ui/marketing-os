@@ -1,6 +1,9 @@
 # Secrets
 .env
 
+# Vercel build output
+.vercel/
+
 # Dependencies
 node_modules/
 

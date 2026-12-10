@@ -281,6 +281,13 @@ page, close the panel or refresh: a small list at the bottom right shows
 what is still working and what is ready, with **Open**. The server keeps
 each answer for 2 hours in memory; only restarting the server stops a run.
 
+The online copy (`online.js`, `docs/ONLINE.md`) is for friends to try: a
+Vercel link that passes every page on to an always-on server (Railway,
+`Dockerfile`), both updated from GitHub. It runs only with `ONLINE=1` on
+the host: an access code first, Claude runs capped per day, and posting,
+sending, connected apps and videos refused. It starts without the owner's
+customers, posts or photos. The owner's computer is not affected.
+
 ## Git workflow
 
 After completing any meaningful unit of work — a new skill, a config

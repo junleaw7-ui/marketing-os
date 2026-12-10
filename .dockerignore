@@ -1,0 +1,24 @@
+.git
+.claude
+.vscode
+.vercel
+.env
+.env.*
+node_modules
+**/node_modules
+*.docx
+*.pdf
+logbook
+cp2_report
+evaluation
+# The online copy starts empty: no customers, photos, drafts or run history
+MEMORY.md
+BRAND.previous.md
+clients
+actions
+logs
+memory/*
+!memory/active-todos.md
+!memory/business.json
+connectors.local.json
+connectors/sample-data/data/demo-outbox.txt

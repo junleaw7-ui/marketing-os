@@ -40,6 +40,7 @@ const { createSheetsReader } = require('./sheets-read');
 const { createCanvaMaker } = require('./canva');
 const { buildNeeds } = require('./needs');
 const { words: countWords, wordEdits, editShare } = require('./edits');
+const { createOnline } = require('./online');
 const TOKEN_EXPIRY = createTokenExpiry();
 
 const ROOT = __dirname;
@@ -51,7 +52,9 @@ const CONNECTOR_TIMEOUT_MS = SETTINGS.execution.connectorTimeoutMs || TIMEOUT_MS
 // Reading a whole website or several files takes 2 to 4 minutes; the owner
 // can leave the page meanwhile.
 const READ_TIMEOUT_MS = SETTINGS.execution.readTimeoutMs || 480000;
-const HOST = SETTINGS.server.host;
+// The online copy (ONLINE=1 on the host only): access code, caps, no posting.
+const ONLINE = createOnline({ root: ROOT });
+const HOST = ONLINE ? '0.0.0.0' : SETTINGS.server.host;
 // PORT in the environment lets a second copy run for testing.
 const PORT = Number(process.env.PORT) || 3000;
 // "retrieval" (recent + relevant older entries) or "tail" (last N, the CP1
@@ -59,6 +62,7 @@ const PORT = Number(process.env.PORT) || 3000;
 const MEMORY_SETTINGS = { mode: 'retrieval', budget: 15, recent: 5, ...(SETTINGS.memory || {}) };
 
 const app = express();
+if (ONLINE) app.use(ONLINE.router);
 // The Schedule form sends a photo or video as base64 (up to 50 MB of video).
 app.use('/schedule/prepare', express.json({ limit: '75mb' }));
 // Photos & videos: a product photo up to 7 MB, sent as base64.
@@ -507,6 +511,11 @@ function runClaudePlain(prompt, timeoutMs, callback, connectorRun = null) {
   const options = connectorRun
     ? { cwd: ROOT, timeout: connectorRun.timeoutMs || CONNECTOR_TIMEOUT_MS, env: connectorRun.env, maxBuffer: 20 * 1024 * 1024 }
     : { cwd: ROOT, timeout: timeoutMs || TIMEOUT_MS, maxBuffer: 20 * 1024 * 1024 };
+  if (ONLINE) {
+    if (!ONLINE.takeRun()) return setImmediate(() => callback(new Error('Daily limit of Claude runs reached.'), '', '', []));
+    if (!connectorRun) args.push(...ONLINE.runArgs);
+    options.env = ONLINE.childEnv();
+  }
   let child;
   try {
     child = execFile('claude', args, options, (err, stdout, stderr) => {
@@ -772,7 +781,7 @@ function actionsPaused() { return fs.existsSync(PAUSE_FILE); }
 function fromDashboard(req) {
   const origin = req.get('origin') || '';
   return req.get('x-requested-with') === 'dashboard'
-    && [`http://localhost:${PORT}`, `http://127.0.0.1:${PORT}`].includes(origin);
+    && (ONLINE ? ONLINE.origins : [`http://localhost:${PORT}`, `http://127.0.0.1:${PORT}`]).includes(origin);
 }
 
 function executorFor(connectorId) {
