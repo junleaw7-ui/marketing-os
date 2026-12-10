@@ -152,6 +152,7 @@
     const client = state.activeClient;
     const only = new URLSearchParams(location.hash.split('?')[1] || '').get('app') || '';
     const { messages, gmail, gmailReady } = await fetchJson(`/inbox?client=${encodeURIComponent(client)}`);
+    refreshApprovalsCount(); // the menu's counts follow the list
     const shown = messages.filter((m) => !only || appOf(m) === only);
     const byApp = ORDER.map((a) => ({ app: a, list: shown.filter((m) => appOf(m) === a) })).filter((g) => g.list.length || g.app === only);
     const openCount = shown.filter((m) => !['done', 'replied'].includes(m.status)).length;
