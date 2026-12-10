@@ -78,7 +78,7 @@ Using it: `USER_GUIDE.md` (day-to-day) and `docs/OWNER_WALKTHROUGH.md`
   daily limit is reached, and the video price (from Higgsfield's estimate
   endpoint) is shown before spending.
   Code in `media.js`; tested against fake APIs with `npm run test:media`
-- **Connected apps**, the plug button in the top bar (via MCP): skills such as performance-mining
+- **Connected apps**, at the bottom of the menu (via MCP): skills such as performance-mining
   and content-strategy-and-bets can read a business's real data and save
   drafts in its apps. Each app is switched on per business. Only read and
   draft tools are allowed (`--allowedTools`); publish, send, and share tools
@@ -123,9 +123,9 @@ Using it: `USER_GUIDE.md` (day-to-day) and `docs/OWNER_WALKTHROUGH.md`
   matching misses facts that a brief only paraphrases (e.g. "masterclass"
   for "workshop")
 - A dashboard built around one post at a time, so a non-technical owner
-  never touches a terminal. Nav: Home · Posts · Messages · Insights ·
-  Business (a bottom tab bar on a phone), with a visible "Working on"
-  business chip and a search over this week's posts, pages and tools. Two
+  never touches a terminal. Nav: one menu on the left (Home · Posts · Messages ·
+  Insights · Business) that hides with a button and slides over the page on
+  a phone, with the business being worked on at the bottom and a search over this week's posts, pages and tools. Two
   words mean yes: **Use this** (a step inside a post) and **Approve**
   (anything that goes out). A language picker (Welcome screen and
   Business → Settings) changes the dashboard's own words between
@@ -219,7 +219,7 @@ Using it: `USER_GUIDE.md` (day-to-day) and `docs/OWNER_WALKTHROUGH.md`
     with Cancel and Change time. LIVE posting is for AP Hair only; demo
     businesses use mock mode (`connectors/pendpost/schedule.js`).
   - **My business**: brand profile, business library, settings. Connected apps are
-    switched on with the plug button in the top bar.
+    switched on with Connected apps in the menu.
   A search bar in the nav finds any skill by name.
 
 ## Local setup

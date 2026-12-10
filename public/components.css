@@ -1334,15 +1334,10 @@ a.sc-chip:hover { color: var(--text-primary); }
 .rd-x { flex: none; width: 30px; height: 30px; font-size: 1.1rem; }
 @keyframes rdSpin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .rd-row.is-running .rd-dot { animation: none; } }
-/* Above the bottom tab bar on a phone. */
-@media (max-width: 720px) { .runs-dock { left: 12px; right: 12px; bottom: 88px; width: auto; } }
+@media (max-width: 720px) { .runs-dock { left: 12px; right: 12px; bottom: 12px; width: auto; } }
 
 /* ---------- Connected apps: one small row per app ---------- */
-.apps-quick { position: relative; }
-.apps-menu { width: 350px; max-height: calc(100vh - var(--topbar-h, 60px) - 24px); overflow-y: auto; }
 .apps-menu-note { margin: 0; padding: 10px; font-size: 0.88rem; color: var(--text-secondary); }
-#apps-btn[aria-expanded="true"] { background: var(--paper); border-color: var(--ink); color: var(--ink); box-shadow: 2px 2px 0 0 var(--ink); }
-#apps-btn[aria-expanded="true"]::after { display: none; }
 .app-row {
   display: flex;
   align-items: center;
@@ -1382,14 +1377,6 @@ a.sc-chip:hover { color: var(--text-primary); }
 .app-row input[type="checkbox"]:checked { background: var(--success); }
 .app-row input[type="checkbox"]:checked::before { transform: translateX(16px); }
 .app-row input[type="checkbox"]:disabled { opacity: 0.5; cursor: progress; }
-@media (max-width: 640px) {
-  .apps-menu { position: fixed; top: calc(var(--topbar-h, 60px) + 6px); left: 10px; right: 10px; width: auto; }
-}
 @media (prefers-reduced-motion: reduce) {
   .app-row input[type="checkbox"], .app-row input[type="checkbox"]::before { transition: none; }
-}
-/* A blurred bar traps position: fixed children, which put the phone tab bar
-   over the top bar's buttons instead of at the bottom of the screen. */
-@media (max-width: 720px) {
-  .topnav.topbar { -webkit-backdrop-filter: none; backdrop-filter: none; }
 }

@@ -13,52 +13,64 @@
 <link rel="stylesheet" href="theme.css">
 <link rel="stylesheet" href="components.css">
 <link rel="stylesheet" href="layout.css">
-<script>try{var t=localStorage.getItem("theme");if(t==="dark"||(!t&&matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.classList.add("dark")}catch(e){}</script>
+<script>try{var t=localStorage.getItem("theme");if(t==="dark"||(!t&&matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.classList.add("dark");if(localStorage.getItem("menuHidden")==="1")document.documentElement.classList.add("menu-hidden")}catch(e){}</script>
 <meta name="theme-color" content="#f7f5ef">
 </head>
 <body>
 
 <div class="app-shell">
-  <header class="topnav topbar">
-    <div class="topnav-inner">
-      <a href="#/" class="logo brand-link" aria-label="Marketing OS, home">
-        <img src="logo.svg" alt="" width="30" height="30" class="brand-mark">
-        <span class="brand-name">Marketing OS</span>
-      </a>
-      <nav class="nav-links tabnav" id="nav-links" aria-label="Main">
-        <span class="nav-pill" id="nav-pill" aria-hidden="true"></span>
-        <a href="#/" data-route="/" aria-label="Home" class="tip"><span data-icon="house"></span></a>
-        <a href="#/posts" data-route="/posts" aria-label="Posts" class="tip"><span data-icon="images"></span></a>
-        <a href="#/inbox" data-route="/inbox" aria-label="Messages" class="tip"><span data-icon="message-circle"></span><span class="nav-count" id="approvals-count" hidden></span></a>
-        <a href="#/insights" data-route="/insights" aria-label="Insights" class="tip"><span data-icon="chart-column"></span></a>
-        <a href="#/profile" data-route="/profile" aria-label="Business" class="tip"><span data-icon="store"></span></a>
-      </nav>
-      <div class="nav-search">
-        <span data-icon="search" data-size="16"></span>
-        <input type="text" id="global-search" placeholder="Search" aria-label="Search posts, pages, shop items and tools" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="search-results" aria-autocomplete="list" data-no-mic>
-        <kbd class="search-kbd" aria-hidden="true">Ctrl K</kbd>
-        <div class="search-results" id="search-results" role="listbox" hidden></div>
-      </div>
-      <div class="topbar-end">
-        <div class="apps-quick">
-          <button type="button" class="icon-btn tip" id="apps-btn" aria-label="Connected apps" aria-haspopup="dialog" aria-expanded="false" aria-controls="apps-menu"><span data-icon="plug"></span></button>
-          <div class="profile-menu apps-menu" id="apps-menu" role="dialog" aria-label="Connected apps" hidden></div>
-        </div>
-        <button type="button" class="icon-btn tip theme-btn" id="theme-toggle" aria-label="Dark theme"><span class="theme-ico" data-icon="moon"></span></button>
-        <a href="#/settings" class="icon-btn tip" aria-label="Settings" id="settings-link"><span data-icon="settings"></span></a>
-        <div class="profile">
-          <button type="button" class="avatar-btn" id="profile-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="profile-menu" aria-label="Profile">
-            <span class="avatar" id="profile-avatar"><span data-icon="circle-user-round"></span></span>
-          </button>
-          <div class="profile-menu" id="profile-menu" role="menu" hidden></div>
-        </div>
-      </div>
-    </div>
-  </header>
-
   <div class="frame">
-    <aside class="sidebar" id="sidebar" aria-label="Pages in this section"></aside>
-    <main id="view"></main>
+    <aside class="sidebar" id="sidebar" aria-label="Menu">
+      <div class="side-inner">
+        <div class="side-top">
+          <a href="#/" class="brand-link" aria-label="Marketing OS, home">
+            <img src="logo.svg" alt="" width="30" height="30" class="brand-mark">
+            <span class="brand-name">Marketing OS</span>
+          </a>
+          <button type="button" class="icon-btn side-toggle" data-toggle-menu aria-label="Hide menu" aria-controls="sidebar"><span data-icon="panel-left" data-size="18"></span></button>
+        </div>
+        <button type="button" class="side-search" id="search-open" aria-haspopup="dialog">
+          <span data-icon="search" data-size="15"></span><span class="side-search-label">Search</span><kbd class="search-kbd" aria-hidden="true">Ctrl K</kbd>
+        </button>
+        <nav class="side-nav" id="side-nav" aria-label="Main"></nav>
+        <div class="side-foot">
+          <div class="apps-quick">
+            <button type="button" class="side-foot-row" id="apps-btn" aria-haspopup="dialog" aria-expanded="false" aria-controls="apps-menu"><span data-icon="plug" data-size="18"></span><span>Connected apps</span></button>
+            <div class="profile-menu apps-menu" id="apps-menu" role="dialog" aria-label="Connected apps" hidden></div>
+          </div>
+          <div class="profile">
+            <button type="button" class="side-biz" id="profile-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="profile-menu" aria-label="Profile">
+              <span class="avatar" id="profile-avatar"><span data-icon="circle-user-round"></span></span>
+              <span class="side-biz-name" id="profile-name" data-no-i18n></span>
+            </button>
+            <button type="button" class="icon-btn theme-btn" aria-label="Dark theme"><span class="theme-ico" data-icon="moon"></span></button>
+            <div class="profile-menu" id="profile-menu" role="menu" hidden></div>
+          </div>
+        </div>
+      </div>
+    </aside>
+    <div class="side-scrim" id="side-scrim" aria-hidden="true"></div>
+    <div class="page-col">
+      <header class="pagebar">
+        <button type="button" class="icon-btn pagebar-toggle" data-toggle-menu aria-label="Show menu" aria-controls="sidebar"><span data-icon="panel-left" data-size="20"></span><span class="pagebar-dot" id="pagebar-dot" hidden></span></button>
+        <img src="logo.svg" alt="" width="26" height="26" class="brand-mark">
+        <span class="pagebar-title" id="pagebar-title">Marketing OS</span>
+        <button type="button" class="icon-btn theme-btn" aria-label="Dark theme"><span class="theme-ico" data-icon="moon"></span></button>
+      </header>
+      <main id="view"></main>
+    </div>
+  </div>
+</div>
+
+<div class="search-dialog" id="search-dialog" hidden>
+  <div class="search-backdrop" id="search-backdrop"></div>
+  <div class="search-box" id="search-box" role="dialog" aria-modal="true" aria-label="Search">
+    <div class="search-field">
+      <span data-icon="search" data-size="18"></span>
+      <input type="text" id="global-search" placeholder="Search" aria-label="Search posts, pages, shop items and tools" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="search-results" aria-autocomplete="list" data-no-mic>
+      <kbd class="search-kbd" aria-hidden="true">Esc</kbd>
+    </div>
+    <div class="search-results" id="search-results" role="listbox" hidden></div>
   </div>
 </div>
 

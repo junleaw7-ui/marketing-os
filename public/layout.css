@@ -2,15 +2,15 @@
    Layout & Responsive (Component Library, design/layout-responsive)
    Loaded last, so these rules win over the older per-page ones.
 
-   Breakpoints   sm 640  · md 768 (sidebars start appearing) · lg 1024 (the
+   Breakpoints   sm 640  · md 768 (two columns start) · lg 1024 (the
                  full app shell) · xl 1280 (the design target) · 2xl 1536
                  (cap content; don't keep stretching)
    Widths        --w-form 448px forms and dialogs · --w-read 768px reading
                  · --w-app 1152px app pages and dashboards
    Rules         1. Reflow, don't shrink: a 4-column row becomes 2, then 1.
                  2. Cap the measure: body text stops at about 65 characters.
-                 3. Sidebars collapse, then hide: icon-only at md, off the
-                    side below it, never a squeezed rail.
+                 3. The menu is all or nothing: beside the page from lg up,
+                    sliding over it below, never a squeezed rail.
                  4. Tables scroll, not wrap, with the first column frozen.
                  5. Touch targets grow to 44px below md.
    Card grids use container queries on the page area, so they reflow to the
@@ -47,23 +47,32 @@
 .ins-body, .cd-desc, .onboard-hint, .ic-sub, .ic-note, .brand-card p, .brand-card li,
 .hero p, .empty-big p, .ins-report-meta { max-width: var(--measure); }
 
-/* ---------- 3. Sidebars collapse, then hide ---------- */
-/* md to lg: the sidebar keeps its place as an icon-only rail; each item's
-   name is its tooltip. Below md, theme.css moves it into a strip. */
-@media (min-width: 768px) and (max-width: 1023px) {
-  :root { --side-w: 68px; }
-  .sidebar { padding: 14px 10px 10px; align-items: center; }
-  .side-head, .side-biz-name, .side-biz .licon { display: none; }
-  .side-list { align-items: center; }
-  .side-item { width: var(--touch); height: var(--touch); padding: 0; justify-content: center; }
-  .side-label {
-    position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden;
-    clip: rect(0 0 0 0); white-space: nowrap; border: 0;
-  }
-  .side-count { position: absolute; top: -4px; right: -6px; margin: 0; min-width: 18px; font-size: 0.66rem; }
-  .side-foot { padding: 8px 0 0; }
-  .side-biz { padding: 4px; justify-content: center; }
+/* ---------- 3. The menu is beside the page, or over it ---------- */
+/* lg and up: beside the page, or hidden by its button (Ctrl B). Hidden, it
+   keeps its inner width and slides out while the page takes the room. */
+@media (min-width: 1024px) {
+  html.menu-hidden { --topbar-h: 56px; }
+  html.menu-hidden .sidebar { width: 0; border-right-color: transparent; visibility: hidden; transition: width 280ms var(--ease-out), border-color 280ms ease, visibility 0s 280ms; }
+  html.menu-hidden .pagebar { display: flex; animation: bar-in 280ms var(--ease-out) both; }
 }
+@keyframes bar-in { from { opacity: 0; transform: translateY(-8px); } }
+/* Below lg: the slim bar stays, and the menu slides over a dimmed page. */
+@media (max-width: 1023px) {
+  :root { --topbar-h: 56px; --side-w: min(288px, 86vw); }
+  .pagebar { display: flex; }
+  .sidebar {
+    position: fixed; left: 0; z-index: 72; transform: translateX(-105%); visibility: hidden;
+    transition: transform 300ms var(--ease-out), visibility 0s 300ms;
+  }
+  body.menu-open .sidebar { transform: none; visibility: visible; box-shadow: 0 0 40px rgba(0, 0, 0, 0.35); transition: transform 300ms var(--ease-out), visibility 0s; }
+  .side-scrim { display: block; position: fixed; inset: 0; z-index: 70; background: var(--scrim); opacity: 0; pointer-events: none; transition: opacity 220ms ease; }
+  body.menu-open .side-scrim { opacity: 1; pointer-events: auto; }
+  body.menu-open { overflow: hidden; }
+  .search-kbd { display: none; }
+}
+/* Nothing to choose from yet (Welcome): the bar with the name only. */
+body.no-sidebar { --topbar-h: 56px; }
+body.no-sidebar .pagebar { display: flex; }
 
 /* ---------- 4. Tables scroll, not wrap ---------- */
 .ic-table-wrap, .lib-rows-wrap, .cat-table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
@@ -81,8 +90,7 @@
 
 /* ---------- 5. Touch targets grow ---------- */
 @media (max-width: 767px) {
-  .run-btn, .secondary-btn, .chip-btn, .filter-tab, .sub-tab, .icon-btn, .page-back,
-  .side-item, .seg-btn, .app-pick-btn, .cd-go, .view-tabs button { min-height: var(--touch); }
+  .run-btn, .secondary-btn, .chip-btn, .filter-tab, .sub-tab, .icon-btn, .page-back, .side-item, .side-foot-row, .side-search, .seg-btn, .app-pick-btn, .cd-go, .view-tabs button { min-height: var(--touch); }
   .icon-btn { min-width: var(--touch); }
   .crumb { display: inline-flex; align-items: center; min-height: 36px; }
   .read-tick input, .about-list input[type="checkbox"], .kind-option input { width: 20px; height: 20px; }

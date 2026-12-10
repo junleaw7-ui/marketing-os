@@ -1,141 +1,239 @@
-/* ---------- App shell: sidebar, profile menu, shortcuts ----------
- * The top bar holds the five sections as icons (Home, Posts, Messages,
- * Insights, Business), search, Settings and the profile. The sidebar lists
- * the pages of the section that is open, like Movents' project rail; on a
- * phone it becomes a row of chips under the top bar. The profile is the
- * business being worked on: its menu switches business or adds one.
+/* ---------- App shell: the menu, search, profile, shortcuts ----------
+ * Follows the Component Library's Sidebar 3.0: one menu holds everything.
+ * Name and hide button on top, then search, then the groups (Posts, Messages,
+ * Insights, Business) that open to their pages, then Connected apps and the
+ * business being worked on. On a wide screen (1024px and up) the menu hides
+ * completely, and a slim bar with the page name takes its place; below that
+ * it slides over the page. Shown or hidden, and which groups are open, are
+ * kept in this browser.
  */
 
-// Each section's pages: [href, lucide icon, label, matches(route, params)].
-// `brand` instead of an icon shows that app's own logo.
-const SIDEBAR = {
-  '/': {
-    title: 'Home',
+// A page: { href, label, on(route, params) } or, on Insights, { tab }.
+// `count` is the app whose open messages the row counts.
+const MENU = [
+  { id: 'home', icon: 'house', label: 'Home', href: '#/', on: (r) => r === '/' },
+  { id: 'new', icon: 'circle-plus', label: 'New post', newPost: true },
+  {
+    id: 'posts', icon: 'images', label: 'Posts', open: true,
     items: [
-      { href: '#/', icon: 'house', label: 'Home', on: (r) => r === '/' },
-      { newPost: true, icon: 'circle-plus', label: 'New post' },
-      { href: '#/posts?plan=1', icon: 'calendar-days', label: 'Plan my week' },
-      { href: '#/create', icon: 'wand-sparkles', label: 'All tools', on: (r) => r === '/create' },
+      { href: '#/posts', label: 'This week', on: (r) => r === '/posts' },
+      { href: '#/posts?plan=1', label: 'Plan my week' },
+      { href: '#/calendar', label: 'Calendar', on: (r) => r === '/calendar' },
+      { href: '#/history', label: 'All drafts', on: (r) => r === '/history' },
     ],
   },
-  '/posts': {
-    title: 'Posts',
+  {
+    id: 'messages', icon: 'message-circle', label: 'Messages', open: true, count: 'all',
     items: [
-      { newPost: true, icon: 'circle-plus', label: 'New post' },
-      { href: '#/posts', icon: 'layout-grid', label: 'This week', on: (r) => r === '/posts' },
-      { href: '#/calendar', icon: 'calendar', label: 'Calendar', on: (r) => r === '/calendar' },
-      { href: '#/studio', icon: 'image', label: 'Photos & videos', on: (r) => r === '/studio' },
-      { href: '#/history', icon: 'history', label: 'All drafts', on: (r) => r === '/history' },
+      { href: '#/inbox', label: 'All messages', count: 'all', on: (r, p) => r === '/inbox' && !p.get('app') },
+      { href: '#/inbox?app=whatsapp', label: 'WhatsApp', count: 'whatsapp', on: (r, p) => r === '/inbox' && p.get('app') === 'whatsapp' },
+      { href: '#/inbox?app=gmail', label: 'Gmail', count: 'gmail', on: (r, p) => r === '/inbox' && p.get('app') === 'gmail' },
+      { href: '#/inbox?app=instagram', label: 'Instagram', count: 'instagram', on: (r, p) => r === '/inbox' && p.get('app') === 'instagram' },
+      { href: '#/inbox?app=facebook', label: 'Facebook', count: 'facebook', on: (r, p) => r === '/inbox' && p.get('app') === 'facebook' },
+      { href: '#/customers', label: 'Customers', on: (r) => r === '/customers' },
     ],
   },
-  '/inbox': {
-    title: 'Messages',
+  {
+    id: 'insights', icon: 'chart-column', label: 'Insights',
     items: [
-      { href: '#/inbox', icon: 'inbox', label: 'All messages', on: (r, p) => r === '/inbox' && !p.get('app') },
-      { href: '#/inbox?app=whatsapp', brand: 'whatsapp', label: 'WhatsApp', on: (r, p) => r === '/inbox' && p.get('app') === 'whatsapp' },
-      { href: '#/inbox?app=gmail', brand: 'gmail', label: 'Gmail', on: (r, p) => r === '/inbox' && p.get('app') === 'gmail' },
-      { href: '#/inbox?app=instagram', brand: 'instagram', label: 'Instagram', on: (r, p) => r === '/inbox' && p.get('app') === 'instagram' },
-      { href: '#/inbox?app=facebook', brand: 'messenger', label: 'Facebook', on: (r, p) => r === '/inbox' && p.get('app') === 'facebook' },
-      { href: '#/customers', icon: 'users-round', label: 'Customers', on: (r) => r === '/customers' },
+      { href: '#/insights?tab=numbers', label: 'Numbers', tab: 'numbers' },
+      { href: '#/insights?tab=customers', label: 'Customers', tab: 'customers' },
+      { href: '#/insights?tab=competitors', label: 'Competitors', tab: 'competitors' },
+      { href: '#/insights?tab=campaigns', label: 'Post campaigns', tab: 'campaigns' },
+      { href: '#/insights?tab=trends', label: 'Trends', tab: 'trends' },
+      { href: '#/sales', label: 'Shop sales', on: (r) => r === '/sales' },
+      { href: '#/results', label: 'Ad results', on: (r) => r === '/results' },
     ],
   },
-  '/insights': {
-    title: 'Insights',
+  {
+    id: 'business', icon: 'store', label: 'Business',
     items: [
-      { href: '#/insights?tab=numbers', icon: 'chart-line', label: 'Numbers', tab: 'numbers' },
-      { href: '#/insights?tab=customers', icon: 'users-round', label: 'Customers', tab: 'customers' },
-      { href: '#/insights?tab=competitors', icon: 'eye', label: 'Competitors', tab: 'competitors' },
-      { href: '#/insights?tab=campaigns', icon: 'megaphone', label: 'Post campaigns', tab: 'campaigns' },
-      { href: '#/insights?tab=trends', icon: 'trending-up', label: 'Trends', tab: 'trends' },
-      { href: '#/sales', icon: 'shopping-bag', label: 'Shop sales', on: (r) => r === '/sales' },
-      { href: '#/results', icon: 'target', label: 'Ad results', on: (r) => r === '/results' },
+      { href: '#/profile', label: 'Brand profile', on: (r) => r === '/profile' || r === '/library' },
+      { href: '#/shop', label: 'Shop', on: (r) => r === '/shop' },
+      { href: '#/studio', label: 'Photos & videos', on: (r) => r === '/studio' },
+      { href: '#/create', label: 'All tools', on: (r) => r === '/create' },
+      { href: '#/how', label: 'How it works', on: (r) => ['/how', '/map', '/chart', '/more'].includes(r) },
+      { href: '#/settings', label: 'Settings', on: (r) => r === '/settings' },
     ],
   },
-  '/profile': {
-    title: 'Business',
-    items: [
-      { href: '#/profile', icon: 'palette', label: 'Brand profile', on: (r) => r === '/profile' || r === '/library' },
-      { href: '#/shop', icon: 'store', label: 'Shop', on: (r) => r === '/shop' },
-      { href: '#/studio', icon: 'image', label: 'Photos & videos', on: (r) => r === '/studio' },
-      { href: '#/create', icon: 'wand-sparkles', label: 'All tools', on: (r) => r === '/create' },
-      { href: '#/how', icon: 'workflow', label: 'How it works', on: (r) => ['/how', '/map', '/chart', '/more'].includes(r) },
-      { href: '#/settings', icon: 'settings', label: 'Settings', on: (r) => r === '/settings' },
-    ],
-  },
+];
+
+const menuStore = {
+  get(key) { try { return localStorage.getItem(key); } catch (err) { return null; } },
+  set(key, value) { try { localStorage.setItem(key, value); } catch (err) { /* storage blocked */ } },
 };
 
-// The section a page belongs to (the same groups the top bar lights up).
-function sectionOf(route) {
-  const groups = typeof NAV_GROUPS === 'object' ? NAV_GROUPS : {};
-  return Object.keys(groups).find((k) => groups[k].includes(route)) || '/';
+function openGroups() {
+  try { return JSON.parse(menuStore.get('menuGroups') || '{}') || {}; } catch (err) { return {}; }
 }
 
+const badgeHtml = (key) => (key ? `<span class="side-count" data-count="${key}" hidden></span>` : '');
+
+// Drawn once; after that only the open page, the groups and the counts change.
+function buildMenu(nav) {
+  const kept = openGroups();
+  const groupHtml = (g, i) => {
+    const label = `<span class="side-label">${escapeHtml(g.label)}</span>`;
+    const at = `style="--i:${i}"`;
+    if (g.newPost) return `<div class="side-group" ${at}><button type="button" class="side-item side-new" data-new-post>${licon(g.icon, 18)}${label}</button></div>`;
+    if (!g.items) return `<div class="side-group" ${at}><a href="${g.href}" class="side-item" data-page="${g.id}">${licon(g.icon, 18)}${label}</a></div>`;
+    const open = g.id in kept ? Boolean(kept[g.id]) : Boolean(g.open);
+    return `<div class="side-group has-items${open ? ' is-open' : ''}" data-group="${g.id}" ${at}>
+      <button type="button" class="side-item side-head" aria-expanded="${open}" aria-controls="side-sub-${g.id}">${licon(g.icon, 18)}${label}${badgeHtml(g.count)}<span class="side-chev">${licon('chevron-right', 15)}</span></button>
+      <div class="side-sub" id="side-sub-${g.id}"${open ? '' : ' inert'}><div class="side-sub-clip"><div class="side-sub-list">
+        ${g.items.map((it, n) => `<a href="${it.href}" class="side-item side-sub-item" data-page="${g.id}:${n}"><span class="side-label">${escapeHtml(it.label)}</span>${badgeHtml(it.count)}</a>`).join('')}
+      </div></div></div>
+    </div>`;
+  };
+  nav.innerHTML = `<div class="side-list"><span class="side-glide" aria-hidden="true"></span>${MENU.map(groupHtml).join('')}</div>`;
+  nav.querySelectorAll('.side-head').forEach((b) => b.addEventListener('click', () => {
+    const group = b.closest('.side-group');
+    setGroup(group, !group.classList.contains('is-open'), true);
+  }));
+  wireSideGlide(nav);
+}
+
+function setGroup(group, open, keep) {
+  group.classList.toggle('is-open', open);
+  group.querySelector('.side-head').setAttribute('aria-expanded', String(open));
+  group.querySelector('.side-sub').inert = !open;
+  if (keep) menuStore.set('menuGroups', JSON.stringify({ ...openGroups(), [group.dataset.group]: open }));
+}
+
+let menuPage = '';
 function renderSidebar(route) {
-  const el = document.getElementById('sidebar');
-  if (!el) return;
-  if (route === '/welcome' || route === '/onboard' || !state.businessChosen) {
-    el.hidden = true;
-    document.body.classList.add('no-sidebar');
-    return;
-  }
-  el.hidden = false;
-  document.body.classList.remove('no-sidebar');
+  const nav = document.getElementById('side-nav');
+  if (!nav) return;
+  const bare = route === '/welcome' || !state.businessChosen;
+  document.body.classList.toggle('no-sidebar', bare);
+  document.getElementById('pagebar-title').textContent = bare ? 'Marketing OS' : (PAGE_NAMES[route] || 'Marketing OS');
+  syncMenu();
+  if (bare) return;
+  if (!nav.firstChild) buildMenu(nav);
   const params = new URLSearchParams(location.hash.split('?')[1] || '');
-  const section = SIDEBAR[sectionOf(route)] || SIDEBAR['/'];
   const isOn = (it) => {
     if (it.tab) return route === '/insights' && (params.get('tab') || state.insTab || 'numbers') === it.tab;
-    if (it.on) return it.on(route, params);
-    return false;
+    return Boolean(it.on && it.on(route, params));
   };
-  const glyph = (it) => (it.brand ? brandIcon(it.brand, 18) : licon(it.icon, 18));
-  el.innerHTML = `
-    <div class="side-head">${escapeHtml(section.title)}</div>
-    <nav class="side-list" aria-label="${escapeHtml(section.title)}">
-      <span class="side-glide" aria-hidden="true"></span>
-      ${section.items.map((it) => (it.newPost
-        ? `<button type="button" class="side-item side-new" data-new-post title="${escapeHtml(it.label)}">${glyph(it)}<span class="side-label">${escapeHtml(it.label)}</span></button>`
-        : `<a href="${it.href}" class="side-item${isOn(it) ? ' active' : ''}"${isOn(it) ? ' aria-current="page"' : ''} title="${escapeHtml(it.label)}">${glyph(it)}<span class="side-label">${escapeHtml(it.label)}</span>${it.brand ? `<span class="side-count" data-app-count="${it.brand === 'messenger' ? 'facebook' : it.brand}" hidden></span>` : ''}</a>`)).join('')}
-    </nav>
-    <div class="side-foot">
-      <button type="button" class="side-biz" data-open-profile>
-        <span class="avatar avatar-sm">${escapeHtml(initials(clientLabel(state.activeClient)))}</span>
-        <span class="side-biz-name">${escapeHtml(clientLabel(state.activeClient))}</span>
-        ${licon('chevron-down', 14)}
-      </button>
-    </div>`;
-  wireSideGlide(el);
-  if (sectionOf(route) === '/inbox') paintAppCounts();
-}
-
-// Sidebar 2.0: the hover highlight glides from item to item instead of
-// cutting in and out.
-function wireSideGlide(el) {
-  const list = el.querySelector('.side-list');
-  const glide = el.querySelector('.side-glide');
-  const moveTo = (item) => {
-    if (!item) { glide.style.opacity = '0'; return; }
-    glide.style.opacity = '1';
-    glide.style.height = `${item.offsetHeight}px`;
-    glide.style.transform = `translateY(${item.offsetTop}px)`;
-  };
-  list.addEventListener('pointerover', (e) => moveTo(e.target.closest('.side-item')));
-  list.addEventListener('pointerleave', () => moveTo(null));
-}
-
-// How many open messages each app has, on its sidebar row.
-async function paintAppCounts() {
-  let items = [];
-  try { items = (await fetchJson(`/inbox?client=${encodeURIComponent(state.activeClient)}`)).items || []; } catch (err) { return; }
-  const counts = {};
-  items.filter((m) => m.status !== 'done').forEach((m) => {
-    const id = inboxAppId(m);
-    counts[id] = (counts[id] || 0) + 1;
+  let now = '';
+  MENU.forEach((g) => {
+    if (!g.items) { if (isOn(g)) now = g.id; return; }
+    const n = g.items.findIndex(isOn);
+    if (n >= 0) now = `${g.id}:${n}`;
   });
-  document.querySelectorAll('[data-app-count]').forEach((el) => {
-    const n = counts[el.dataset.appCount] || 0;
-    el.textContent = n;
+  nav.querySelectorAll('[data-page]').forEach((a) => {
+    const on = a.dataset.page === now;
+    a.classList.toggle('active', on);
+    if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+  });
+  nav.querySelectorAll('[data-group]').forEach((g) => g.classList.toggle('has-active', now.startsWith(`${g.dataset.group}:`)));
+  // A page opened from elsewhere shows where it sits. A group closed by hand
+  // stays closed until another page is opened.
+  if (now && now !== menuPage) {
+    const group = nav.querySelector(`[data-group="${now.split(':')[0]}"]`);
+    if (group && !group.classList.contains('is-open')) setGroup(group, true);
+    const row = nav.querySelector('.side-item.active');
+    if (row) setTimeout(() => row.scrollIntoView({ block: 'nearest' }), 260); // once its group is open
+  }
+  menuPage = now;
+}
+
+// One hover highlight glides from row to row. Coming from outside the menu it
+// appears on the row instead of flying in from the last one.
+function wireSideGlide(nav) {
+  const list = nav.querySelector('.side-list');
+  const glide = nav.querySelector('.side-glide');
+  let shown = false;
+  list.addEventListener('pointerover', (e) => {
+    const row = e.target.closest('.side-item');
+    if (!row || e.pointerType === 'touch') return;
+    const r = row.getBoundingClientRect();
+    const h = list.getBoundingClientRect();
+    if (!shown) glide.classList.add('is-jump');
+    glide.style.width = `${r.width}px`;
+    glide.style.height = `${r.height}px`;
+    glide.style.transform = `translate(${r.left - h.left}px, ${r.top - h.top}px)`;
+    if (!shown) { void glide.offsetWidth; glide.classList.remove('is-jump'); }
+    glide.style.opacity = '1';
+    shown = true;
+  });
+  list.addEventListener('pointerleave', () => { shown = false; glide.style.opacity = '0'; });
+}
+
+// counts: { all, whatsapp, gmail, instagram, facebook }. A badge pops when
+// its number changes.
+function paintMenuCounts(counts) {
+  document.querySelectorAll('#side-nav [data-count]').forEach((el) => {
+    const n = counts[el.dataset.count] || 0;
+    if (el.textContent !== String(n)) {
+      el.textContent = n;
+      el.classList.remove('is-pop');
+      void el.offsetWidth;
+      el.classList.add('is-pop');
+    }
     el.hidden = !n;
   });
+  document.getElementById('pagebar-dot').hidden = !counts.all;
+}
+
+/* ---------- Show or hide the menu ---------- */
+
+const wideScreen = window.matchMedia('(min-width: 1024px)');
+let releaseMenu = null;
+const menuShown = () => (wideScreen.matches
+  ? !document.documentElement.classList.contains('menu-hidden')
+  : document.body.classList.contains('menu-open'));
+
+// Hidden means out of reach too, for Tab and for a screen reader.
+function syncMenu() {
+  const shown = menuShown() && !document.body.classList.contains('no-sidebar');
+  document.getElementById('sidebar').inert = !shown;
+  document.querySelectorAll('[data-toggle-menu]').forEach((b) => {
+    const label = shown ? 'Hide menu' : 'Show menu';
+    if (b.dataset.says !== label) { b.dataset.says = label; b.setAttribute('aria-label', label); }
+    b.setAttribute('aria-expanded', String(shown));
+  });
+}
+
+function setMenu(show, focus) {
+  if (show === menuShown()) return;
+  closeProfileMenu();
+  closeAppsMenu();
+  if (wideScreen.matches) {
+    document.documentElement.classList.toggle('menu-hidden', !show);
+    menuStore.set('menuHidden', show ? '0' : '1');
+    syncMenu();
+    // The button just used is gone: go on from the one that took its place.
+    if (focus) document.querySelector(show ? '.side-toggle' : '.pagebar-toggle').focus({ preventScroll: true });
+    return;
+  }
+  document.body.classList.toggle('menu-open', show);
+  syncMenu();
+  if (show) releaseMenu = trapDialog(document.getElementById('sidebar'), { onEscape: () => setMenu(false) });
+  else if (releaseMenu) { releaseMenu(); releaseMenu = null; }
+}
+
+/* ---------- Search (Component Library's Search Modal) ---------- */
+
+let releaseSearch = null;
+function openSearch() {
+  const dialog = document.getElementById('search-dialog');
+  if (!dialog.hidden || document.body.classList.contains('no-sidebar')) return;
+  if (!wideScreen.matches) setMenu(false);
+  dialog.hidden = false;
+  releaseSearch = trapDialog(document.getElementById('search-box'), { onEscape: closeSearch });
+}
+function closeSearch() {
+  const dialog = document.getElementById('search-dialog');
+  if (dialog.hidden) return;
+  dialog.hidden = true;
+  hideSearchResults();
+  // On the Map and Chart the typed word keeps filtering the page.
+  if (!['/map', '/chart'].includes(currentRoute())) {
+    document.getElementById('global-search').value = '';
+    state.globalSearch = '';
+  }
+  if (releaseSearch) { releaseSearch(); releaseSearch = null; }
 }
 
 // The app a customer message came through: whatsapp, gmail, instagram,
@@ -165,6 +263,7 @@ function renderProfileMenu(clients) {
   avatar.innerHTML = label ? escapeHtml(initials(label)) : licon('circle-user-round', 20);
   avatar.classList.toggle('avatar-empty', !label);
   btn.setAttribute('aria-label', label ? `Profile: ${label}` : 'Profile');
+  document.getElementById('profile-name').textContent = label;
   const all = [{ name: '', label: clientLabel('') }, ...clients];
   menu.innerHTML = `
     ${label ? `<div class="pm-head"><span class="avatar">${escapeHtml(initials(label))}</span><div><div class="pm-name">${escapeHtml(label)}</div><div class="pm-sub">Working on this business</div></div></div>` : ''}
@@ -187,6 +286,7 @@ function renderProfileMenu(clients) {
 let releaseProfileMenu = null;
 function openProfileMenu() {
   const menu = document.getElementById('profile-menu');
+  setMenu(true);
   menu.hidden = false;
   document.getElementById('profile-btn').setAttribute('aria-expanded', 'true');
   releaseProfileMenu = trapDialog(menu, { onEscape: closeProfileMenu });
@@ -206,6 +306,7 @@ async function openAppsMenu() {
   const menu = document.getElementById('apps-menu');
   const client = state.activeClient;
   closeProfileMenu();
+  setMenu(true);
   menu.innerHTML = '<p class="apps-menu-note">Loading apps...</p>';
   menu.hidden = false;
   document.getElementById('apps-btn').setAttribute('aria-expanded', 'true');
@@ -252,10 +353,33 @@ document.addEventListener('DOMContentLoaded', () => {
   document.addEventListener('keydown', (e) => {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
       e.preventDefault();
-      document.getElementById('global-search').focus();
+      openSearch();
+    }
+    // Ctrl B / Cmd B: show or hide the menu.
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'b' && !e.target.isContentEditable) {
+      if (document.body.classList.contains('no-sidebar') || document.querySelector('.mos-modal')) return;
+      e.preventDefault();
+      setMenu(!menuShown());
     }
   });
-  if (/Mac|iPhone|iPad/.test(navigator.platform || '')) document.querySelector('.search-kbd').textContent = '⌘ K';
+  const mac = /Mac|iPhone|iPad/.test(navigator.platform || '');
+  if (mac) document.querySelector('.side-search .search-kbd').textContent = '⌘ K';
+  document.querySelectorAll('[data-toggle-menu]').forEach((b) => {
+    b.title = mac ? '⌘ B' : 'Ctrl B';
+    b.addEventListener('click', () => setMenu(!menuShown(), true));
+  });
+  document.getElementById('side-scrim').addEventListener('click', () => setMenu(false));
+  // On a phone the menu goes away once something in it is picked.
+  document.getElementById('sidebar').addEventListener('click', (e) => {
+    if (!wideScreen.matches && e.target.closest('a[href], [data-new-post], [data-biz]')) setMenu(false);
+  });
+  wideScreen.addEventListener('change', () => {
+    document.body.classList.remove('menu-open');
+    if (releaseMenu) { releaseMenu(); releaseMenu = null; }
+    syncMenu();
+  });
+  document.getElementById('search-open').addEventListener('click', openSearch);
+  document.getElementById('search-backdrop').addEventListener('click', closeSearch);
 });
 
 /* ---------- Confirm delete (Component Library's Confirm Delete) ----------

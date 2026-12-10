@@ -925,7 +925,7 @@ function emailPostStatus(business) {
   return {
     ready, from: ready ? process.env.GMAIL_USER : '', count: sum.email,
     tags: sum.tags.map((t) => ({ tag: t.tag, count: CUSTOMERS.broadcastLists(business, { tag: t.tag, channel: 'email' }).count })).filter((t) => t.count),
-    reason: ready ? '' : 'Switch Gmail on for this business with the plug button in the top bar to send email posts from here.',
+    reason: ready ? '' : 'Switch Gmail on for this business with Connected apps in the menu to send email posts from here.',
   };
 }
 
@@ -1344,7 +1344,7 @@ const gmailChecked = {};
 app.post('/inbox/check-gmail', async (req, res) => {
   const business = inboxBusiness(req, res);
   if (business === null) return;
-  if (!gmailOn(business)) return res.status(400).json({ error: 'Switch Gmail on for this business first, with the plug button in the top bar.' });
+  if (!gmailOn(business)) return res.status(400).json({ error: 'Switch Gmail on for this business first, with Connected apps in the menu.' });
   // At most once a minute per business: Gmail limits how often it can be asked.
   if (Date.now() - (gmailChecked[business] || 0) < 60 * 1000) return res.json({ added: 0, skipped: true });
   gmailChecked[business] = Date.now();
@@ -3083,7 +3083,7 @@ function igReader(business) {
 }
 async function readInstagram(business, username) {
   const creds = igReader(business);
-  if (!creds || !creds.igUserId) return { error: 'Instagram numbers need a connected Facebook Page with an Instagram account (switch on Facebook and Instagram posting with the plug button in the top bar).' };
+  if (!creds || !creds.igUserId) return { error: 'Instagram numbers need a connected Facebook Page with an Instagram account (switch on Facebook and Instagram posting with Connected apps in the menu).' };
   const fields = `business_discovery.username(${username}){username,name,biography,followers_count,media_count,profile_picture_url,media.limit(20){caption,like_count,comments_count,timestamp,permalink,media_type}}`;
   const url = `https://graph.facebook.com/${process.env.META_GRAPH_VERSION || 'v23.0'}/${creds.igUserId}?fields=${encodeURIComponent(fields)}&access_token=${encodeURIComponent(creds.token)}`;
   let data;

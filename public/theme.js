@@ -43,12 +43,12 @@
   }
 
   document.addEventListener('DOMContentLoaded', () => {
-    const btn = document.getElementById('theme-toggle');
-    if (!btn) return;
-    paintButton(btn);
-    btn.addEventListener('click', () => {
+    // One in the menu, one in the bar shown while the menu is hidden.
+    const btns = [...document.querySelectorAll('.theme-btn')];
+    btns.forEach(paintButton);
+    btns.forEach((btn) => btn.addEventListener('click', () => {
       const next = !isDark();
-      wipe(btn, () => { setTheme(next); paintButton(btn); });
-    });
+      wipe(btn, () => { setTheme(next); btns.forEach(paintButton); });
+    }));
   });
 })();

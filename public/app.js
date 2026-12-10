@@ -121,8 +121,8 @@ async function loadClients() {
   return state.clients;
 }
 
-// The business being worked on is the signed-in profile: the avatar in the
-// top bar (shell.js) shows it and switches it.
+// The business being worked on is the signed-in profile: the row at the
+// bottom of the menu (shell.js) shows it and switches it.
 async function renderBusinessSelect() {
   let clients = [];
   try { clients = await loadClients(); } catch (e) { clients = []; }
@@ -145,7 +145,7 @@ function switchBusiness(name) {
   refreshApprovalsCount();
 }
 
-/* ---------- Global search (persistent nav bar, filters Map/Chart) ---------- */
+/* ---------- Global search (opened from the menu or Ctrl K, filters Map/Chart) ---------- */
 
 function applyGlobalSearch() {
   const term = state.globalSearch.trim().toLowerCase();
@@ -259,8 +259,7 @@ function pickSearchResult(item) {
   input.value = '';
   state.globalSearch = '';
   applyGlobalSearch();
-  hideSearchResults();
-  input.blur();
+  closeSearch();
   if (item.dataset.action === 'new-post') openNewPost();
   else if (item.dataset.href) location.hash = item.dataset.href;
   else openSkillPanel(item.dataset.skill);
@@ -343,8 +342,6 @@ function showToast(message, type, action) {
   setTimeout(leave, (action && action.ms) || 3000);
 }
 
-// The glass pill behind the active nav item slides to it, like an iOS
-// segmented control. Hidden when the nav is the stacked mobile menu.
 // A form error shown under its field and read out, not only in a toast.
 // It goes as soon as the field is changed.
 function fieldError(input, msg) {
@@ -365,21 +362,6 @@ function fieldError(input, msg) {
   const clear = () => { p.remove(); input.removeAttribute('aria-invalid'); input.removeAttribute('aria-describedby'); };
   input.addEventListener(input.type === 'checkbox' ? 'change' : 'input', clear, { once: true });
 }
-
-function moveNavPill() {
-  const pill = document.getElementById('nav-pill');
-  const nav = document.getElementById('nav-links');
-  if (!pill || !nav) return;
-  const active = nav.querySelector('a.active');
-  if (!active || active.offsetParent === null || getComputedStyle(nav).flexDirection === 'column') {
-    pill.style.opacity = '0';
-    return;
-  }
-  pill.style.opacity = '1';
-  pill.style.width = `${active.offsetWidth}px`;
-  pill.style.transform = `translateX(${active.offsetLeft}px)`;
-}
-window.addEventListener('resize', moveNavPill);
 
 // Every pop-up behaves the same for keyboard and screen-reader users: focus
 // moves into it, Tab stays inside, Escape closes the top one, and focus goes
@@ -491,17 +473,6 @@ function currentRoute() {
   return hash.split('?')[0];
 }
 
-// Five nav items, in the order of an owner's week (Home, Posts, Messages,
-// Insights, Business); the pages under each one. The tools, Photos & videos
-// and How it works sit under Business › More.
-const NAV_GROUPS = {
-  '/': ['/'],
-  '/posts': ['/posts', '/calendar', '/history'],
-  '/inbox': ['/inbox', '/customers'],
-  '/insights': ['/insights', '/results', '/sales'],
-  '/profile': ['/profile', '/library', '/shop', '/settings', '/onboard', '/more', '/create', '/studio', '/how', '/map', '/chart'],
-};
-
 // Back button on every page reached by a click. It goes back to the page the
 // owner came from; opened directly (a link, a refresh), it goes to the page
 // this one sits under. The five nav pages show it only when reached through a
@@ -541,7 +512,7 @@ function addBackButton(view, route, prev, viaNav) {
   const trail = !NAV_ROUTES.has(route) && state.businessChosen ? crumbTrail(route) : null;
   let target = '';
   // The page has its own Back (Results, Set up my business), or it was
-  // opened from the top bar or sidebar: no Back button.
+  // opened from the menu: no Back button.
   if (!view.querySelector('.back-btn, .own-back') && !viaNav) {
     target = prev && prev !== route && prev !== '/welcome' && PAGE_NAMES[prev] ? prev : '';
     if (NAV_ROUTES.has(route)) {
@@ -592,11 +563,7 @@ async function router() {
     location.hash = '#/welcome';
     return;
   }
-  document.body.classList.toggle('no-business', !state.businessChosen);
-  document.querySelectorAll('.nav-links a').forEach((a) => {
-    a.classList.toggle('active', (NAV_GROUPS[a.getAttribute('data-route')] || []).includes(route));
-  });
-  moveNavPill();
+  renderSidebar(route); // at once, so the menu answers the click
   const old = document.getElementById('view');
   const view = old.cloneNode(false);
   old.replaceWith(view);
@@ -666,13 +633,12 @@ async function router() {
   view.classList.remove('ios-enter');
   void view.offsetWidth;
   view.classList.add('ios-enter');
-  moveNavPill();
 }
 
 window.addEventListener('hashchange', router);
 document.addEventListener('DOMContentLoaded', () => {
-  // A page opened from the top menu, the sidebar (or the logo) needs no Back button.
-  document.querySelectorAll('.topnav, .sidebar').forEach((bar) => bar.addEventListener('click', (e) => {
+  // A page opened from the menu (or the logo) needs no Back button.
+  document.querySelectorAll('.sidebar').forEach((bar) => bar.addEventListener('click', (e) => {
     if (!e.target.closest('a[href^="#/"]')) return;
     state.viaNav = true;
     // Clicking the page already open changes nothing: forget it again.
@@ -740,7 +706,6 @@ document.addEventListener('DOMContentLoaded', () => {
   globalSearch.addEventListener('focus', renderSearchResults);
   // Clicking it again after the list was closed (Escape) opens it again.
   globalSearch.addEventListener('click', () => { if (resultsEl.hidden) renderSearchResults(); });
-  globalSearch.addEventListener('blur', () => setTimeout(hideSearchResults, 150));
   globalSearch.addEventListener('keydown', (e) => {
     const items = [...resultsEl.querySelectorAll('.search-result')];
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
@@ -755,8 +720,6 @@ document.addEventListener('DOMContentLoaded', () => {
         e.preventDefault();
         pickSearchResult(items[Math.max(0, state.searchIndex)]);
       }
-    } else if (e.key === 'Escape') {
-      hideSearchResults();
     }
   });
   // mousedown, so the pick happens before the input loses focus.
@@ -2962,7 +2925,7 @@ const APP_BADGE = {
   whatsapp: 'whatsapp', 'email-brevo': 'email', 'whatsapp-business': 'whatsapp',
 };
 
-// The plug menu in the top bar (shell.js): one row per app, with its badge,
+// The Connected apps menu (shell.js): one row per app, with its badge,
 // name and on/off switch.
 function appRowsHtml(apps) {
   return `<div class="app-rows">${apps.map((a) => `
@@ -3013,21 +2976,22 @@ const ACTION_STATUS = {
   rejected: 'Rejected', expired: 'Expired',
 };
 
+// The menu's counts: messages still to answer, in all and per app, plus
+// items waiting for an OK.
 async function refreshApprovalsCount() {
-  const el = document.getElementById('approvals-count');
-  if (!el) return;
-  // Messages tab: messages still to answer plus Outbox items waiting for an OK.
+  const business = state.activeClient;
   try {
-    const client = encodeURIComponent(state.activeClient);
+    const client = encodeURIComponent(business);
     const [data, inbox] = await Promise.all([
       fetchJson(`/actions?client=${client}`),
       fetchJson(`/inbox?client=${client}`).catch(() => ({ messages: [] })),
     ]);
-    const n = data.actions.filter((a) => a.status === 'pending').length
-      + (inbox.messages || []).filter((m) => m.status === 'new' || m.status === 'drafted').length;
-    el.textContent = n;
-    el.hidden = !n;
-  } catch (err) { el.hidden = true; }
+    if (business !== state.activeClient) return; // switched meanwhile
+    const open = (inbox.messages || []).filter((m) => m.status === 'new' || m.status === 'drafted');
+    const counts = { all: data.actions.filter((a) => a.status === 'pending').length + open.length };
+    open.forEach((m) => { const id = inboxAppId(m); counts[id] = (counts[id] || 0) + 1; });
+    paintMenuCounts(counts);
+  } catch (err) { paintMenuCounts({}); }
 }
 
 function postDashboard(url, body) {
@@ -3679,7 +3643,7 @@ async function openSkillPanel(skillName, opts = {}) {
       appsEl.innerHTML = `<span class="app-skills-label">Uses your apps</span>${using.map((a) => `<span class="app-skill">${escapeHtml(a.name)} · ${escapeHtml(accessLabel(a.skills[skill.skillName]))}</span>`).join('')}`;
       appsEl.hidden = false;
     }
-    if (canUse.length) parts.push(`Can also read ${names(canUse)}: switch ${canUse.length > 1 ? 'them' : 'it'} on for ${escapeHtml(business)} with the plug button in the top bar.`);
+    if (canUse.length) parts.push(`Can also read ${names(canUse)}: switch ${canUse.length > 1 ? 'them' : 'it'} on for ${escapeHtml(business)} with Connected apps in the menu.`);
     if (later.length) parts.push(`Coming later: ${names(later)}.`);
     if (!forSkill.length) parts.push('No app needed: it works from what you type.');
     else if (!using.length) parts.push('Works from what you type until then.');
@@ -4634,7 +4598,7 @@ function bindInsSheets(el, reload) {
       c.googleSheets ? '<option value="google-sheets">Google Sheets</option>' : '',
     ].join('');
     appSel.innerHTML = opts ? `<option value="">Pick…</option>${opts}` : '<option value="">Nothing to pick yet</option>';
-    if (!opts) cols.hidden = false, cols.innerHTML = '<p class="ic-note">Attach a sales sheet (Excel or CSV) with Add file on any brief, or switch on Google Sheets or Business records with the plug button in the top bar.</p>';
+    if (!opts) cols.hidden = false, cols.innerHTML = '<p class="ic-note">Attach a sales sheet (Excel or CSV) with Add file on any brief, or switch on Google Sheets or Business records with Connected apps in the menu.</p>';
   }).catch(() => {});
   appSel.addEventListener('change', () => {
     const a = appSel.value;
@@ -6758,7 +6722,7 @@ async function renderHomeAds(el) {
     el.innerHTML = `
       <section class="ads-home ads-empty">
         <div><div class="ds-eyebrow">Ads</div><h2 class="week-title">See what your ads earn</h2>
-        <p class="week-intro">Connect your Meta ad account to see spend, sales, leads and which campaigns work. Or switch on Business records with the plug button in the top bar.</p></div>
+        <p class="week-intro">Connect your Meta ad account to see spend, sales, leads and which campaigns work. Or switch on Business records with Connected apps in the menu.</p></div>
         <a class="secondary-btn" href="#/results">Open Results</a>
       </section>`;
     return;
@@ -7270,7 +7234,7 @@ async function renderStudio(view, opts = {}) {
           <button type="button" class="run-btn" id="st-make"></button>
           <button type="button" class="run-btn studio-canva-btn" id="st-canva"${st.canva && st.canva.ready ? '' : ' disabled'}>Make in Canva</button>
         </div>
-        ${st.canva && st.canva.ready ? '' : `<p class="studio-hint">Canva is ${st.canva && st.canva.setUp ? 'not switched on for this business' : 'not set up'}: switch it on with the plug button in the top bar to make Canva designs here.</p>`}
+        ${st.canva && st.canva.ready ? '' : `<p class="studio-hint">Canva is ${st.canva && st.canva.setUp ? 'not switched on for this business' : 'not set up'}: switch it on with Connected apps in the menu to make Canva designs here.</p>`}
         <div class="loading-state" id="st-make-loading" hidden>Gemini is making your photos (about 10–30 seconds; you can leave this page)${DOTS}</div>
         <div class="loading-state" id="st-canva-loading" hidden>Canva is making it and bringing it back here (usually 1–3 minutes; you can leave this page)${DOTS}</div>
       </section>

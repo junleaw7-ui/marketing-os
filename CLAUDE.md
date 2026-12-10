@@ -122,8 +122,8 @@ under `clients/` hold test data. This agent does not handle
 accounting, HR, or operations tasks, for AP Hair or any other business.
 
 Skills can use connected apps through MCP (`connectors.json`,
-`connectors.js`). An app is switched on per business with the plug button in
-the top bar (a small menu: icon, name, on/off switch; there is no apps
+`connectors.js`). An app is switched on per business with **Connected apps** at the
+bottom of the menu (a small list: icon, name, on/off switch; there is no apps
 page, and set-up steps are in `docs/APP_SETUP.md`), and only then feeds that business's runs. Connected apps may
 only read data and save drafts inside the app (e.g. a calendar row marked
 for owner review). Publish, send, share, overwrite, and spend tools are
@@ -241,7 +241,11 @@ Pages carry no explanation lines: no text under a title saying what the
 page does or how it works (How it works is the one page for that). Errors,
 reasons a post can't go out, empty states and the AI photo check stay.
 
-The dashboard has five tabs: Home (Needs you, then the post starts) ·
+One menu on the left holds every page (`shell.js`, after the Component
+Library's Sidebar 3.0): search (Ctrl K), Home, New post, then groups that
+open to their pages, then Connected apps and the business being worked on.
+Its button or Ctrl B hides it completely, and a slim bar with the page name
+takes its place. The dashboard has five tabs: Home (Needs you, then the post starts) ·
 Posts (incl. Calendar) · Messages (Inbox, Customers) · Insights (incl. Ad
 results) · Business (incl. More: All tools, Photos & videos, All drafts,
 How it works). A post is made on its own card: Home's **Write my draft**
@@ -255,8 +259,8 @@ to type its name first (`confirmDelete` in `shell.js`). Charts follow the
 Component Library's Living Charts (`charts.js`: a light travels along the
 line, hover snaps to the nearest day; bars always rest at their true
 values; reduced motion stops all of it). `layout.css` holds the page
-widths, breakpoints (640/768/1024/1280) and the icon-only sidebar from
-768 to 1023 px.
+widths, breakpoints (640/768/1024/1280) and the menu, which slides over the
+page below 1024 px.
 
 Posting to Facebook and Instagram is done by Marketing OS itself
 (`connectors/meta-post`), for the owner, never by skills: Schedule… on a

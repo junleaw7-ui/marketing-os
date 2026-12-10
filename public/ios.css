@@ -65,56 +65,7 @@ h1, h2, h3, h4 { font-family: var(--font-display); letter-spacing: -0.018em; }
 
 * { scrollbar-width: thin; scrollbar-color: var(--fill-strong) transparent; }
 
-/* ---------- Floating glass navigation bar ---------- */
-
-.topnav {
-  background: transparent;
-  backdrop-filter: none;
-  border-bottom: 0;
-  padding: 10px 16px 0;
-  pointer-events: none;
-}
-
-/* The glass sits on a pseudo-element: a backdrop-filter on the bar itself
-   would trap the fixed mobile tab bar inside it. */
-.topnav-inner {
-  position: relative;
-  isolation: isolate;
-  pointer-events: auto;
-  max-width: 1240px;
-  padding: 7px 8px 7px 20px;
-  gap: 12px;
-  border-radius: 999px;
-}
-.topnav-inner::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  border-radius: inherit;
-  background: var(--glass);
-  -webkit-backdrop-filter: var(--glass-blur);
-  backdrop-filter: var(--glass-blur);
-  border: 0.5px solid var(--glass-edge);
-  box-shadow: var(--glass-shadow), var(--glass-highlight);
-}
-
-.logo {
-  font-family: var(--font-display);
-  font-size: 1.12rem;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-}
-.logo span { color: var(--accent); }
-
-.nav-search {
-  background: var(--fill);
-  border: 0;
-  padding: 8px 14px;
-  transition: background 250ms var(--ease-out), box-shadow 250ms var(--ease-out);
-}
-.nav-search:focus-within { background: var(--surface); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 30%, transparent); }
-.nav-search input[type="text"] { background: none; border: 0; padding: 0; box-shadow: none; font-size: 0.86rem; }
+/* ---------- Glass pop-ups ---------- */
 
 .search-results, .map-node-tooltip {
   background: var(--glass-strong);
@@ -133,53 +84,6 @@ h1, h2, h3, h4 { font-family: var(--font-display); letter-spacing: -0.018em; }
   background-color: var(--fill);
   padding: 8px 34px 8px 14px;
 }
-
-/* Tab-bar style links with a sliding glass "lens" behind the active one. */
-.nav-links {
-  position: relative;
-  background: var(--fill);
-  border: 0;
-  padding: 3px;
-  gap: 0;
-}
-.nav-links a {
-  position: relative;
-  z-index: 1;
-  padding: 7px 18px;
-  font-weight: 600;
-  color: var(--text-primary);
-  transition: color 300ms var(--ease-out), transform 300ms var(--ease-spring);
-}
-.nav-links a:hover { color: var(--text-primary); }
-.nav-links a:active { transform: scale(0.94); }
-.nav-links a.active { background: none; color: var(--accent); font-weight: 700; }
-.nav-pill {
-  position: absolute;
-  z-index: 0;
-  top: 3px;
-  bottom: 3px;
-  left: 0;
-  width: 0;
-  opacity: 0;
-  border-radius: 999px;
-  background: var(--nav-lens);
-  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.12), 0 1px 2px rgba(0, 0, 0, 0.06), var(--glass-highlight);
-  transition: transform 520ms var(--ease-spring), width 520ms var(--ease-spring), opacity 200ms ease;
-  pointer-events: none;
-}
-
-/* Notification badge: iOS red. */
-/* Full tab names on wide screens; short ones in the phone tab bar. */
-.nav-short { display: none; }
-/* Six tabs (Insights added): labels never wrap; on mid-size screens the
-   short "Business" label and tighter spacing keep the bar on one line. */
-.nav-links a { white-space: nowrap; }
-@media (max-width: 1400px) {
-  .nav-links a { padding: 7px 12px; }
-  .nav-long { display: none; }
-  .nav-short { display: inline; }
-}
-.nav-count { background: var(--danger); color: #fff; font-weight: 600; font-variant-numeric: tabular-nums; }
 
 /* ---------- Page entrance ---------- */
 
@@ -593,46 +497,9 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 .res-table table, .activity-table { border-collapse: separate; border-spacing: 0; }
 .res-table th, .activity-table th { text-transform: uppercase; font-size: 0.7rem; color: var(--text-secondary); }
 
-/* ---------- Mobile: floating glass tab bar at the bottom ---------- */
+/* ---------- Mobile ---------- */
 
 @media (max-width: 720px) {
-  .topnav { padding: 8px 10px 0; }
-  .topnav-inner { padding: 6px 6px 6px 16px; }
-  .hamburger { display: none; }
-
-  .nav-links,
-  .nav-links.open {
-    position: fixed;
-    top: auto;
-    left: 12px;
-    right: 12px;
-    bottom: max(12px, env(safe-area-inset-bottom, 0px));
-    display: flex;
-    flex-direction: row;
-    justify-content: space-between;
-    padding: 4px;
-    border-radius: 999px;
-    background: var(--glass);
-    -webkit-backdrop-filter: var(--glass-blur);
-    backdrop-filter: var(--glass-blur);
-    border: 0.5px solid var(--glass-edge);
-    box-shadow: var(--glass-shadow), var(--glass-highlight);
-    z-index: 40;
-  }
-  .nav-links a,
-  .nav-links.open a {
-    flex: 1 1 0;
-    min-width: 0;
-    padding: 10px 4px;
-    text-align: center;
-    font-size: 0.74rem;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .nav-pill { top: 4px; bottom: 4px; }
-  .nav-long { display: none; }
-  .nav-short { display: inline; }
   #view { padding-bottom: 110px; }
   .toast-container { top: 8px; }
   .skill-panel { padding: 30px 18px 22px; border-radius: 26px; }
@@ -655,8 +522,6 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 @media (max-width: 720px) {
   .biz-prefix { font-size: 0.7rem; }
   /* The Messages count sits on the tab's corner so five tabs fit a phone. */
-  .nav-links a { position: relative; }
-  .nav-links .nav-count { position: absolute; top: 2px; right: 4px; min-width: 16px; line-height: 16px; padding: 0 4px; margin: 0; font-size: 0.62rem; }
 }
 
 /* ---------- Post card: status ladder, words on the card, picture sheet (5 Dec 2026) ---------- */
@@ -699,6 +564,5 @@ body.sheet-open { overflow: hidden; }
 .biz-switch select { flex: 1 1 auto; min-width: 0; }
 @media (max-width: 720px) {
   /* Phone: the business gets its own row under the logo, name in full. */
-  .topnav-inner { flex-wrap: wrap; row-gap: 6px; }
   .business-switch.biz-switch { order: 5; flex: 1 1 100%; }
 }

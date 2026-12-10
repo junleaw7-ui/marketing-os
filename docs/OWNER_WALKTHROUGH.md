@@ -15,17 +15,21 @@ confirm it.**
 1. On the computer that runs it, open a terminal in the project folder and
    type `npm start`.
 2. Open **<http://127.0.0.1:3000>** in your browser.
-3. Top bar, left to right:
-   - **Search posts, pages and tools...**: type part of a post, a page or a
+3. The menu on the left, top to bottom (on a phone or tablet, tap the
+   button at the top left to open it):
+   - **Search** (or Ctrl K): type part of a post, a page or a
      tool's name (for example "carousel") to open it.
-   - **Working on**: which business you are working on. Everything you
-     see and make belongs to that business only. On a phone it has its own
-     row under the logo.
-   - **Home · Posts · Messages · Insights · Business**: the five tabs (at
-     the bottom of the screen on a phone). Messages holds the Inbox
-     (messages in), the Outbox (what the system sends after your OK) and
-     Customers (who may get your broadcasts); All tools, Photos & videos, All drafts and How it works are
-     under **Business → More**; Ad results are under **Insights**.
+   - **Home** and **New post**.
+   - **Posts · Messages · Insights · Business**: click one to open or close
+     its list of pages. A number beside Messages is how many are waiting.
+     All drafts is under **Posts**; Customers (who may get your broadcasts)
+     under **Messages**; Ad results under **Insights**; Photos & videos, All
+     tools, How it works and Settings under **Business**.
+   - **Connected apps**: switch each app on or off.
+   - **Your business**, at the bottom: which business you are working on.
+     Click it to switch. Everything you see and make belongs to that
+     business only. The moon beside it turns on the dark theme.
+   - The button beside the name (or Ctrl B) hides the menu for more room.
 
 **Language**: English, Bahasa Melayu or 中文 for the buttons and help text.
 Pick it on the **Welcome** screen, or later in **Business → Settings**.
@@ -112,7 +116,7 @@ your library?**):
 
 ## 2. Switch on the apps you want (once per business)
 
-Click the plug button in the top bar, on any page. Each app has an on/off switch. An app only works for the business it
+Click **Connected apps** in the menu, on any page. Each app has an on/off switch. An app only works for the business it
 is switched on for.
 
 | App | What it gives the tools | Switch it on when |
@@ -268,7 +272,7 @@ prices, a supplier, an investor or a reporter.
    brings it back.
 
 **Emails come in by themselves** once Gmail is switched on for the business
-(the plug button in the top bar → **Gmail**): every 15
+(**Connected apps** in the menu → **Gmail**): every 15
 minutes while the dashboard is open, when you open the Inbox, or when you
 click **Check Gmail now**. It shows
 emails people wrote in the last 7 days (not newsletters or automatic
@@ -361,11 +365,11 @@ who saved your number.
    preview picture only after you open the design once: click **Refresh
    preview** afterwards.
 4. Needs Canva switched on for your business (section 2). If not, the box
-   says so: use the plug button in the top bar.
+   says so: use **Connected apps** in the menu.
 
 ### Insights: what your numbers and customers say
 
-1. Click **Insights** in the top bar. Pick a tab: **Numbers**,
+1. Click **Insights** in the menu. Pick a page: **Numbers**,
    **Customers**, **Competitors**, **Post campaigns** or **Trends**.
 2. Pick the range (**Last 7 days**, **Last 30 days**, **This month**, **Last
    month**, **This quarter** or **Custom range**) and **Compare with**
@@ -667,14 +671,14 @@ this draft** chips that open the natural next tool with this draft attached.
 |---|---|
 | "This took longer than ... minutes" | Click **Try again**; a shorter request is usually quicker. Your request is kept. |
 | A file "couldn't be read" / "Old Word files (.doc)" | Save it as .docx / .xlsx / PDF and add it again. |
-| "Canva is not switched on for this business" | Plug button in the top bar, switch on **Canva**. |
+| "Canva is not switched on for this business" | **Connected apps** in the menu, switch on **Canva**. |
 | "Canva may still have made it" | Look in your Canva's recent designs before trying again, so you don't get two. The dashboard also searches for it and lists it if found. |
 | Canva design has no preview | Open it once in Canva, then **Refresh preview**. |
 | "Instagram needs a public image URL" | Set a public media host once in pendpost's Settings, or schedule to Facebook. |
 | "Today's limit of 40 AI photos is reached" | It resets tomorrow (or change `media.dailyImages` in settings.json). |
 | A Meta token "stopped working" | Make a new token (README, Meta setup) and update .env. |
 | A chart says "The attached file ... is no longer here" | Attach the sheet again and run the tool again. |
-| No emails in the Inbox | Plug button in the top bar, switch on **Gmail**, then **Check Gmail now**. Only emails from the last 7 days show. |
+| No emails in the Inbox | **Connected apps** in the menu, switch on **Gmail**, then **Check Gmail now**. Only emails from the last 7 days show. |
 | "That address is not a public website" | Type your shop's public web address (`www.yourshop.com.my`). Addresses on this computer or your office network are never read. |
 | "Nothing on those pages could be used" | Try the address of your About or Products page, or **Import a price list** instead. |
 | "Nobody here can get a broadcast yet" | Your customers are **Not asked yet**. Ask them, then set **Updates** to **Agreed** on **Messages → Customers**. |
