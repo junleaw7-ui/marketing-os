@@ -285,8 +285,9 @@ each answer for 2 hours in memory; only restarting the server stops a run.
 
 After completing any meaningful unit of work — a new skill, a config
 change, a server update, a dashboard change — commit it to Git with a
-clean, descriptive commit message and push to GitHub immediately. Never
-leave work uncommitted at the end of a session. Format:
+clean, descriptive commit message. Never leave work uncommitted at the
+end of a session. Do not push to GitHub until the owner says to ("push
+github"); one yes covers that push only. Format:
 "[type]: [what was done]"
 Examples:
 "feat: add whatsapp-blast-writer skill"
