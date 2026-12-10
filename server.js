@@ -54,7 +54,7 @@ const CONNECTOR_TIMEOUT_MS = SETTINGS.execution.connectorTimeoutMs || TIMEOUT_MS
 const READ_TIMEOUT_MS = SETTINGS.execution.readTimeoutMs || 480000;
 // The online copy (ONLINE=1 on the host only): access code, caps, no posting.
 const ONLINE = createOnline({ root: ROOT });
-const HOST = ONLINE ? '0.0.0.0' : SETTINGS.server.host;
+const HOST = ONLINE ? (process.env.ONLINE_HOST || '0.0.0.0') : SETTINGS.server.host;
 // PORT in the environment lets a second copy run for testing.
 const PORT = Number(process.env.PORT) || 3000;
 // "retrieval" (recent + relevant older entries) or "tail" (last N, the CP1
@@ -513,7 +513,7 @@ function runClaudePlain(prompt, timeoutMs, callback, connectorRun = null) {
     : { cwd: ROOT, timeout: timeoutMs || TIMEOUT_MS, maxBuffer: 20 * 1024 * 1024 };
   if (ONLINE) {
     if (!ONLINE.takeRun()) return setImmediate(() => callback(new Error('Daily limit of Claude runs reached.'), '', '', []));
-    if (!connectorRun) args.push(...ONLINE.runArgs);
+    args.push(...ONLINE.baseArgs, ...(connectorRun ? [] : ONLINE.runArgs));
     options.env = ONLINE.childEnv();
   }
   let child;

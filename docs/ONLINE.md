@@ -12,6 +12,14 @@ with no customers, posts, photos or run history. Everyone with the code
 shares one copy and sees each other's work. Posting, sending, connected
 apps and videos are switched off there (`online.js`).
 
+## Short try from your own computer
+
+No Railway, Vercel or GitHub push needed. Run `npm run try`: it prints a
+link and an access code. Keep the window open and the computer awake;
+Ctrl+C closes the link. The link and code are new each time. It runs a
+separate copy without your customers, posts or photos, and uses this
+computer's Claude sign-in (at most 30 runs a day) and your Gemini key.
+
 ## You need
 
 - A Claude API key with credit: https://platform.claude.com

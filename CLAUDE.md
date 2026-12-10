@@ -287,6 +287,8 @@ Vercel link that passes every page on to an always-on server (Railway,
 the host: an access code first, Claude runs capped per day, and posting,
 sending, connected apps and videos refused. It starts without the owner's
 customers, posts or photos. The owner's computer is not affected.
+`npm run try` (`scripts/try-online.js`) is the short version: the same mode
+in a separate copy on the owner's computer, through a cloudflared link.
 
 ## Git workflow
 

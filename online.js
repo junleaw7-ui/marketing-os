@@ -108,9 +108,11 @@ function createOnline({ env = process.env, root, now = Date.now } = {}) {
   });
 
   const childEnv = () => Object.fromEntries(Object.entries(env).filter(([k]) => CHILD_ENV.test(k)));
+  // Leave out the computer owner's own Claude settings, rules and plugins.
+  const baseArgs = ['--setting-sources', 'project'];
   // Read only, plus the disk where attached files are kept.
   const runArgs = ['--tools', 'Read', '--strict-mcp-config', '--no-session-persistence', ...(env.DATA_DIR ? ['--add-dir', env.DATA_DIR] : [])];
-  return { router, origins, takeRun, childEnv, runArgs, used };
+  return { router, origins, takeRun, childEnv, baseArgs, runArgs, used };
 }
 
 module.exports = { createOnline };

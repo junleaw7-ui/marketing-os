@@ -8,6 +8,7 @@ const { execFileSync } = require('child_process');
 const express = require('express');
 const { createOnline } = require('../online');
 const { linkData } = require('./online-start');
+const { appFiles } = require('./try-online');
 
 (async () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mos-online-'));
@@ -71,6 +72,11 @@ const { linkData } = require('./online-start');
   linkData(two, data, { files: {} });
   linkData(two, data, { files: {} });
   assert.strictEqual(fs.readFileSync(path.join(two, 'memory', 'library.json'), 'utf8'), 'mine');
+
+  // A try from the owner's computer copies no private records.
+  const copied = appFiles(path.join(__dirname, '..'));
+  assert(copied.includes('server.js') && copied.includes('BRAND.md'));
+  assert.deepStrictEqual(copied.filter((f) => /^(MEMORY|logs\/|clients\/|actions\/|\.env|memory\/(?!active-todos|business))/.test(f)), []);
 
   // Vercel: needs the server address, then passes everything on.
   const build = (backend) => execFileSync(process.execPath, [path.join(__dirname, 'vercel-build.js')], { cwd: tmp, env: { ...process.env, BACKEND_URL: backend }, stdio: 'pipe' });
