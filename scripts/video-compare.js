@@ -3,6 +3,8 @@
 // One start picture, 5 seconds, 720p, one clip per case, made one at a time.
 //   node scripts/video-compare.js          writes the prompt, asks for the prices (no cost)
 //   node scripts/video-compare.js --go     also makes the 4 clips (about US$2)
+//   add --person        the second study: an idea that asks for a woman who is not
+//                       in the photo, few words against the written prompt, both Kling 4.0
 // --dir=<folder> uses the prompt already written there. A clip that was
 // submitted is never submitted again: a second run picks it up by its request id.
 const { execFile } = require('child_process');
@@ -14,19 +16,24 @@ const { buildAsk, readReply } = require('../media-prompts');
 
 const ROOT = path.join(__dirname, '..');
 const BASE = 'https://api.higgsfield.ai';
-const MAX_USD = 2.2;
+const PERSON = process.argv.includes('--person');
+const MAX_USD = PERSON ? 1.3 : 2.2;
 const SECONDS = 5;
 const MOTION = 'push';
-const IDEA = 'cosy salon, soft light';
+const IDEA = PERSON ? 'I want my product to be promote by a smooth hair woman' : 'cosy salon, soft light';
 const START = path.join(ROOT, 'evaluation', 'results', 'prompt-compare-2026-12-11T13-26-33', 'shampoo-salon__A');
-const CASES = [
+const KLING = 'kling-video/v4.0/image-to-video';
+const CASES = PERSON ? [
+  { id: 'kling-4.0__few-words', model: KLING, written: false },
+  { id: 'kling-4.0__written', model: KLING, written: true },
+] : [
   { id: 'kling-4.0__written', model: 'kling-video/v4.0/image-to-video', written: true },
   { id: 'wan-3.0-prime__written', model: 'alibaba/wan-3.0-prime/image-to-video', written: true },
   { id: 'wan-3.0__written', model: 'alibaba/wan-3.0/image-to-video', written: true },
   { id: 'wan-3.0-prime__few-words', model: 'alibaba/wan-3.0-prime/image-to-video', written: false },
 ];
 // Written before any clip was made. Each is yes or no, against the start picture.
-const CHECKS = ['Brand and product name stay correct to the last frame', 'Pack shape and colours stay the same', 'The product stays still', 'The camera moves as asked (slow push-in)', 'Something in the surroundings moves gently', 'Nothing new or odd appears', 'No added words or logos', 'The clip has sound'];
+const CHECKS = PERSON ? ['A woman with smooth hair is in the clip', 'She presents the product (points to it, holds it or shows it)', 'She comes in smoothly, with no jump or cut', 'Her face, hair and hands look natural', 'Only one woman, and she stays the same person', 'The front label is never covered', 'Brand and product name stay correct to the last frame', 'Pack shape and colours stay the same', 'The product stays where it stands', 'No added words or logos', 'She does not talk', 'The clip has sound'] : ['Brand and product name stay correct to the last frame', 'Pack shape and colours stay the same', 'The product stays still', 'The camera moves as asked (slow push-in)', 'Something in the surroundings moves gently', 'Nothing new or odd appears', 'No added words or logos', 'The clip has sound'];
 
 function secret(name) {
   for (const f of ['.env.local', '.env']) {
@@ -73,7 +80,7 @@ async function prepare(out, startFile) {
   fs.mkdirSync(out, { recursive: true });
   return {
     idea: IDEA, motion: MOTION, seconds: SECONDS, start: path.relative(ROOT, startFile), checks: CHECKS, written, writeMs: Date.now() - t0,
-    cases: CASES.map((c) => ({ ...c, prompt: c.written ? buildWrittenVideoPrompt(MOTION, written, true) : buildVideoPrompt(MOTION, IDEA, true) })),
+    cases: CASES.map((c) => ({ ...c, prompt: c.written ? buildWrittenVideoPrompt(MOTION, written, true, IDEA) : buildVideoPrompt(MOTION, IDEA, true) })),
   };
 }
 
@@ -120,11 +127,12 @@ async function main() {
   const given = process.argv.find((a) => a.startsWith('--dir='));
   const startFile = ['.jpg', '.png', '.webp'].map((e) => START + e).find((f) => fs.existsSync(f));
   if (!startFile) throw new Error('The start picture is missing: run scripts/prompt-compare.js --go first.');
-  const out = given ? path.resolve(given.slice(6)) : path.join(ROOT, 'evaluation', 'results', `video-compare-${new Date().toISOString().slice(0, 19).replace(/:/g, '-')}`);
+  const out = given ? path.resolve(given.slice(6)) : path.join(ROOT, 'evaluation', 'results', `video-${PERSON ? 'person' : 'compare'}-${new Date().toISOString().slice(0, 19).replace(/:/g, '-')}`);
   const file = path.join(out, 'runs.json');
   const run = given ? JSON.parse(fs.readFileSync(file, 'utf8')) : await prepare(out, startFile);
   const save = () => fs.writeFileSync(file, JSON.stringify(run, null, 2));
   save();
+  if (given && run.idea !== IDEA) throw new Error('That folder is from the other study: add or leave out --person.');
   console.log(`Written (${(run.writeMs / 1000).toFixed(1)} s): ${run.written}\n`);
 
   let total = 0;

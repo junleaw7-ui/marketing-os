@@ -100,6 +100,22 @@ tagline, name and size correct (270 s); Wan 3.0 Prime (83 s) and Wan 3.0
 (323 s) zoomed in until the bottle was cut off and changed letters on
 the label. The API has no shape field: the clip follows the photo.
 
+**A person in the clip (11 Dec 2026):** a video may show one person, but
+only when the owner's idea asks for one (`asksForPerson` in
+`media-prompts.js`); otherwise the rule stays "no people". The photo can't
+show them, so the written prompt describes them in full: look, clothes, the
+side they come from, where they stop, one small gesture and how they end.
+`scripts/video-compare.js --person` made the same idea ("I want my product
+to be promote by a smooth hair woman") from the few words and from the
+written prompt, both Kling 4.0 at 5 seconds (US$1.26). Each passed 10 of 11
+checks: with few words she only strokes her hair; with the written prompt
+she presents the product, but her fingertips touch the label's edge and her
+face leaves the picture at the end. The ending rule was changed after that
+and has not been tried. One clip each, so this is not proof.
+Read for this: Kling's image-to-video guide,
+https://github.com/Yuyyxz/kling-prompt-engineering (MIT) and
+https://github.com/tryvinci/vinci (MIT). No code was copied.
+
 ## Safety and cost
 
 - Only the dashboard (same origin, `X-Requested-With: dashboard`) can

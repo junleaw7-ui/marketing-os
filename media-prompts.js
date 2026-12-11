@@ -11,11 +11,18 @@
 //   camera and the light named. Alibaba's guide: photo to video = motion + camera.
 // - ComfyUI-Wan-Prompt-Lint (MIT): words that spoil a clip (growing steam,
 //   "no ..." in the scene, a second camera move).
+// - For someone the idea asks for who is not in the photo (Kling's image-to-video
+//   guide; Yuyyxz/kling-prompt-engineering and tryvinci/vinci, both MIT): the
+//   photo can't show them, so the words must say who, from where and to where.
 // The rules are written here in our own words; no code was copied.
 // media.js still adds the keep-the-product rules after this text.
 
-const MAX = { photo: 700, video: 450 };
+const MAX = { photo: 700, video: 450, videoPerson: 750 };
 const MIN = 30;
+
+// Does the owner's idea ask for a person in the clip? "no people" does not.
+const PERSON = /\b(wom[ae]n|m[ae]n|girls?|boys?|lad(?:y|ies)|guys?|persons?|people|someone|models?|customers?|(?:hair)?stylists?|hairdressers?|barbers?|mothers?|mums?|moms?|fathers?|dads?|couples?|famil(?:y|ies)|child(?:ren)?|kids?|hands?|perempuan|wanita|gadis|lelaki|orang)\b|[女男人]/i;
+const asksForPerson = (idea) => PERSON.test(String(idea || '').replace(/\b(no|without|tanpa)\s+(any\s+)?\w+/gi, ' '));
 
 const tidy = (t) => String(t || '').replace(/\s+/g, ' ').trim();
 
@@ -23,6 +30,7 @@ const tidy = (t) => String(t || '').replace(/\s+/g, ' ').trim();
 // kind of photo, or the camera movement the owner picked.
 function buildAsk({ kind, count = 1, idea = '', label = '', look = '', open = false, photoPath = '', aspect = '', post = '', brand = '', festive = '' }) {
   const photo = kind === 'photo';
+  const person = !photo && asksForPerson(idea);
   return [
     photo
       ? `Write ${count === 1 ? 'the scene' : `${count} scenes`} for an AI product photo. An image model gets the owner's real product photo and places that product, unchanged, in your scene.`
@@ -46,8 +54,14 @@ function buildAsk({ kind, count = 1, idea = '', label = '', look = '', open = fa
       count > 1 ? `- All ${count} scenes follow the same idea but must look clearly different: change the light, the props or background, and where the product stands in the frame. Do not repeat a sentence.` : '',
       festive ? `- ${festive}` : '',
     ] : [
-      '- Movement only: one or two gentle things that move in the surroundings, and how slowly. Do not describe what is already visible and still. 20 to 50 words.',
-      '- The product does not move. Only name things that are in the photo, or light and shadow; nothing new enters the picture.',
+      ...(person ? [
+        '- The owner wants a person who may not be in the photo. The video model can only know them from your words, so describe one person fully: age group, hair, plain clothes, and a natural look that suits a customer in Malaysia. Keep every detail the idea gives. 50 to 90 words in all.',
+        '- Then tell one simple action in order, small enough for 5 seconds: the side they come in from, where they stop (beside or behind the product, a little away from it), one small gesture that presents the product, such as an open hand that stops just short of it, and how they end: holding that pose until the last moment, with their whole face still in view. They do not step back, stand up or leave. Pick the side with free space in the photo.',
+        '- The person stays beside or behind the product, so its front label is in full view from start to end. They smile with lips closed and look at the product or towards the viewer. The product stays where it stands.',
+      ] : [
+        '- Movement only: one or two gentle things that move in the surroundings, and how slowly. Do not describe what is already visible and still. 20 to 50 words.',
+        "- The product does not move. Only name things that are in the photo, light and shadow, or something the owner's idea asks for. If that is not in the photo, say what it looks like, where it comes in and where it stops, beside or behind the product.",
+      ]),
       '- Say what does happen, never what does not (no "no", "without" or "does not").',
       '- Avoid steam, smoke, mist or dust that rises or spreads, because it keeps growing through the clip. If the idea asks for it, call it faint and steady.',
     ]),
@@ -72,12 +86,13 @@ const BAD_VIDEO = [
 ];
 function checkPrompt(text, kind, idea = '') {
   const bad = kind === 'video' ? [...BAD_ANY, ...BAD_VIDEO] : BAD_ANY;
+  const max = kind === 'video' && asksForPerson(idea) ? MAX.videoPerson : MAX[kind];
   const kept = [];
   // Split on a full stop before a capital, so "f/2.8" and "1.5 m" stay whole.
   for (const s of tidy(text).split(/(?<=[.!?])\s+(?=[A-Z])/)) {
     // Something the owner asked for in their own words is not taken out.
     if (bad.some((re) => re.test(s) && !re.test(idea))) continue;
-    if ([...kept, s].join(' ').length > MAX[kind]) break;
+    if ([...kept, s].join(' ').length > max) break;
     kept.push(s);
   }
   const out = kept.join(' ');
@@ -96,4 +111,4 @@ function readReply(stdout, { kind, count = 1, idea = '' }) {
   return list.length ? Array.from({ length: count }, (_, i) => list[i % list.length]) : [];
 }
 
-module.exports = { buildAsk, checkPrompt, readReply, MAX };
+module.exports = { buildAsk, checkPrompt, readReply, asksForPerson, MAX };

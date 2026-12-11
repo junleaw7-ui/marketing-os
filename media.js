@@ -27,6 +27,7 @@
 const fs = require('fs');
 const path = require('path');
 const { writeSafe } = require('./safe-write');
+const { asksForPerson } = require('./media-prompts');
 const crypto = require('crypto');
 
 const GEMINI_BASE = 'https://generativelanguage.googleapis.com';
@@ -103,6 +104,9 @@ const MOTIONS = {
 // For models that make sound: background sound only, never words.
 const VIDEO_SOUND = 'Sound: soft, natural background sound that fits the scene (room tone, gentle ambience, light everyday sounds). No talking, voice-over, singing or lyrics.';
 const KEEP_PRODUCT_VIDEO = 'The product itself stays still and unchanged the whole time: the same shape, colours, label, logo and printed text. No new objects in front of it, no people, no text or captions on screen. Realistic, calm motion.';
+// Only when the owner's own idea asks for a person (asksForPerson).
+const KEEP_PRODUCT_VIDEO_PERSON = KEEP_PRODUCT_VIDEO.replace('no people,', 'only the one person asked for, who stays beside or behind it and never covers the label,');
+const keepVideo = (idea) => (asksForPerson(idea) ? KEEP_PRODUCT_VIDEO_PERSON : KEEP_PRODUCT_VIDEO);
 
 // What each Higgsfield image-to-video model takes (docs.higgsfield.ai and
 // open.higgsfield.ai, read 29 Nov 2026). maxSecs is the longest single
@@ -233,13 +237,13 @@ function buildWrittenImagePrompt(presetId, written) {
   ].join(' ');
 }
 
-function buildWrittenVideoPrompt(motionId, written, sound) {
-  return [MOTIONS[motionId].prompt, written, KEEP_PRODUCT_VIDEO, sound ? VIDEO_SOUND : ''].filter(Boolean).join(' ');
+function buildWrittenVideoPrompt(motionId, written, sound, idea = '') {
+  return [MOTIONS[motionId].prompt, written, keepVideo(idea), sound ? VIDEO_SOUND : ''].filter(Boolean).join(' ');
 }
 
 function buildVideoPrompt(motionId, note, sound) {
   const extra = clean(note, 300);
-  return [MOTIONS[motionId].prompt, extra ? `Scene: ${extra}.` : '', KEEP_PRODUCT_VIDEO, sound ? VIDEO_SOUND : ''].filter(Boolean).join(' ');
+  return [MOTIONS[motionId].prompt, extra ? `Scene: ${extra}.` : '', keepVideo(extra), sound ? VIDEO_SOUND : ''].filter(Boolean).join(' ');
 }
 
 // What Gemini sent back: the image, or the reason there is none.
@@ -675,7 +679,7 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
     addUsage('videos', 1);
     addUsage('videoSeconds', v.total);
     const written = await write(business, s, { kind: 'video', idea: clean(body.note, 300), count: 1, label: MOTIONS[body.motion].label, look: MOTIONS[body.motion].prompt, postId: body.postId });
-    if (written.length) v.prompt = buildWrittenVideoPrompt(body.motion, written[0], v.opts.sound);
+    if (written.length) v.prompt = buildWrittenVideoPrompt(body.motion, written[0], v.opts.sound, clean(body.note, 300));
 
     let first;
     try {
