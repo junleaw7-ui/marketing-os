@@ -135,6 +135,14 @@ tasks they asked for that no skill covers.
 | 13 | 21–25 Dec | Analysis and report writing |
 | 14 | 28 Dec | Submission |
 
+## Progress
+
+- 11 Dec 2026: Study A, 60 of 60 drafts produced with no failed run. Waiting for two raters.
+- 11 Dec 2026: Study C live, 20 of 20 runs. The needed fact reached the prompt in 8 of 10 retrieval runs and 0 of 10 tail runs. Waiting for raters to mark the drafts and the retrieved entries.
+- Raters use one offline page: `node scripts/rating-pack.js <study-a folder> --c <study-c folder>`.
+
+The drafts, key and rating page stay in `evaluation/results/` on the researcher's laptop (not in Git).
+
 ## Pre-evaluation fix (to report)
 
 Smoke test, 23 Nov: in S4 the structured draft described what the kaya
