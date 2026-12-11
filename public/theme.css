@@ -516,7 +516,7 @@ h2, h3 { font-family: var(--font-display); letter-spacing: -0.015em; }
 .secondary-btn:hover, .copy-btn:hover, .save-btn:hover { background: var(--canvas); transform: translate(-1px, -1px); box-shadow: 3px 3px 0 0 var(--ink); }
 .secondary-btn:active, .copy-btn:active, .save-btn:active { transform: translate(1px, 1px); box-shadow: 1px 1px 0 0 var(--ink); }
 .ready-btn { background: var(--ink); color: var(--on-ink); }
-.link-btn, .reference-toggle, .post-link, .week-foot a {
+.link-btn, .reference-toggle, .post-link {
   color: var(--tomato-ink);
   text-decoration: underline;
   text-underline-offset: 3px;
@@ -543,7 +543,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--ink); }
 /* ---------- Cards and chips ---------- */
 
 .week-card, .settings-card, .onboard-section, .studio-card, .res-card, .start-guide,
-.ads-home, .stat-tile, .quick-card, .goal-card, .approval-card, .picker-card, .media-card {
+.ads-home, .stat-tile, .quick-card, .goal-card, .approval-card, .picker-card {
   background: var(--paper);
   border: 1px solid var(--border);
   border-radius: var(--r-card);
@@ -690,7 +690,7 @@ html, body { overflow-x: clip; }
 .page-head { margin-bottom: 20px; }
 /* Section titles share one size. */
 .week-title, .post-start-title, .needs-you-title, .ds-title, .onboard-section h2, .settings-card h2, .studio-card h2,
-.studio-lib-head h2, .tr-hero h2, .how-tiers h2, .welcome-demos h2, .start-guide-head h2, .res-h2, .cal-head-t h2 { font-size: var(--fs-xl); }
+.tr-hero h2, .how-tiers h2, .welcome-demos h2, .start-guide-head h2, .res-h2, .cal-head-t h2 { font-size: var(--fs-xl); }
 .how-links { display: flex; gap: 10px; margin: 22px 0 0; }
 #view h3 { font-size: var(--fs-lg); }
 #view button, #view input, #view select, #view textarea { font-family: var(--font); }

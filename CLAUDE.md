@@ -152,13 +152,15 @@ and Higgsfield turns a photo into a short clip. No skill gets these
 tools. Every AI photo or video stays "needs check" until the owner
 confirms the product looks the same as the real one; only then can it be
 scheduled or animated. Image Generation's rule still holds: the product
-itself is never invented, only the scene around it. The owner can type a
-simple idea and click Write the prompt: the server asks Claude for the
-scene (photo) or movement (video) text only, which the owner edits before
-clicking Make; the product-keeping rules are still added by `media.js`.
-The `image-generation` skill writes that same prompt (no long photo plan),
+itself is never invented, only the scene around it. The owner types one
+idea in a few words and clicks Make (no prompt step); the product-keeping
+rules are added by `media.js`. What is made shows on the left of its own
+step inside an Instagram or Facebook frame (`appFrameHtml` in
+`postpreview.js`), with the controls on the right, its check under it and
+small pictures of earlier ones; there is no list at the bottom of the page.
+The `image-generation` skill writes a prompt for that idea box,
 and the empty photo area in a post's preview (**Add a photo**, only on posts
-that need one) opens Photos & videos with the post's idea filled in. There is
+that need one) opens Photos & videos for that post. There is
 no Picture box on the card; once an AI picture is there, its check is.
 Canva is retired (11 Dec 2026, `status: "retired"` in `connectors.json`): it is
 not listed, can't be switched on and no run or button uses it.
@@ -248,10 +250,10 @@ How it works). A post is made on its own card: Home's **Write my draft**
 saves the brief on the post and opens Posts, where the words are written,
 edited and accepted with **Use this**; **Add a photo** opens Photos &
 videos over the card. On Posts each post is one short row (app, topic, step
-dots, what it needs) that opens the card under it, one at a time; campaigns
-still to come are cards at the top, soonest first: days to go (the owner's
-date, else its last post's), how many are ready and what the rest wait for.
-Passed campaigns have no card and their posts come last. Owners see two words for yes: **Use this** for a
+dots, what it needs) that opens the card under it, one at a time.
+They are one list, the soonest campaign's posts first and passed campaigns'
+last, with no campaign cards or headings. **Plan again** sits beside **New
+post** and opens over a blurred page.  Owners see two words for yes: **Use this** for a
 step, **Approve** for anything that goes out. Tool names are not shown on
 posts. Each page has one title, named as in the menu, with no line under it and no
 label above it; the slim bar names the page only once its title has scrolled

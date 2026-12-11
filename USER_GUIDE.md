@@ -96,12 +96,9 @@ works you see each real step ("Read your brand profile", "Searching the web",
 
 Every post is one short row: the app, what it is about, small dots for the
 steps (hover to read them), and what it needs next. Click a row to open that
-post under it; the one that was open closes. Campaigns still to
-come are cards at the top, soonest first: how many **days to go**, how many
-posts are ready and what the rest are waiting for. Click a card to go to its
-posts. The date is the last post's; click the date beside the campaign's name
-to set your own. Campaigns that have passed have no card, and their posts are
-at the bottom.
+post under it; the one that was open closes. Posts of the
+soonest campaign come first; those of campaigns that have passed are at the
+bottom.
 
 1. **Words**: written right on the card in your voice. Change anything in
    the box. If something was left blank instead of guessed (a price, your
@@ -135,9 +132,9 @@ customers wrote about most, what changed lately) and **All time** (your best
 posts ever, with the month). Kinds of post and platforms are compared only
 when there are at least two posts of each. All of it is counted from your own
 posts and messages, never made up. When the two parts disagree, the plan
-follows the last 4 weeks. **+ Add a post** adds your own (a photo post, a
-short video, a carousel, a WhatsApp broadcast, a picture-only post or an
-ad). Ticking a post as posted is remembered, so later drafts know what
+follows the last 4 weeks. **Plan again**, beside **New post** at the
+top, opens the same form over the page and adds more posts. **New post**
+adds one of your own. Ticking a post as posted is remembered, so later drafts know what
 already went out.
 
 **Advice and plans** (folded under the posts) lists plans, reports and
@@ -270,11 +267,14 @@ file to remove it.
 
 1. **Upload a photo** of your real product (JPG, PNG or WebP, up to
    7 MB). Good light, the whole product in view, nothing covering the
-   label.
+   label. **Change photo** picks another one you added before; **Delete**
+   removes it.
 2. **New photo**: pick a kind (clean shop photo, in a real setting,
    festive season, flat lay, space for text, or describe it yourself),
-   add the setting if you like, pick the size and how many, then **Make**.
-   Gemini puts your product in the new scene in about 10 to 30 seconds.
+   add your idea in a few words, pick the size and how many, then **Make**.
+   Gemini puts your product in the new scene in about 10 to 30 seconds. The
+   new picture shows on the left, the way Instagram or Facebook would show
+   it; small pictures under it switch to the others you made.
 3. **Video**: pick how the camera moves and the shape (same shape as
    the photo, tall 9:16 for Reels and TikTok, square, wide...), then
    **Check the price**. Videos are 15 seconds with sound, made with Wan

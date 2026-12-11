@@ -1080,7 +1080,10 @@ async function renderPosts(view) {
       <div>
         <h1 class="home-title">Posts</h1>
       </div>
-      <button type="button" class="run-btn home-create" data-new-post>${licon('plus', 18)} New post</button>
+      <div class="posts-acts">
+        <button type="button" class="secondary-btn" id="plan-again" hidden>Plan again</button>
+        <button type="button" class="run-btn home-create" data-new-post>${licon('plus', 18)} New post</button>
+      </div>
     </div>
     <div id="posts-week"><div class="empty-state">Loading...</div></div>
     <div id="posts-advice"></div>`;
@@ -1096,12 +1099,9 @@ async function renderPosts(view) {
     if (t && !t.post.words.draft) writePostWords(t, state.activeClient, () => renderHomeWeek(el), pending ? pending.files : []);
   }
   if (wantsPlan) {
-    const form = el.querySelector('#week-form');
-    if (form) {
-      form.hidden = false;
-      const hours = form.querySelector('#week-hours');
-      if (hours) hours.focus();
-    }
+    const again = document.getElementById('plan-again');
+    const hours = el.querySelector('#week-hours');
+    if (hours) hours.focus(); else if (again && !again.hidden) again.click();
   }
 }
 
@@ -5554,97 +5554,20 @@ function daysUntil(date) {
   const today = new Date();
   return Math.round((Date.parse(`${date}T00:00:00Z`) - Date.UTC(today.getFullYear(), today.getMonth(), today.getDate())) / 864e5);
 }
-const dayLabel = (date) => new Date(`${date}T00:00:00`).toLocaleDateString('en-MY', { weekday: 'short', day: 'numeric', month: 'short' });
 
-// Campaigns still to come, soonest first, at the top of Posts: days left, how
-// many posts are ready, and what the rest are waiting for. Clicking one goes
-// to its posts. A campaign that has passed is not counted down here.
-function campaignCardsHtml(plan) {
-  const coming = (plan.campaigns || []).map((name) => {
-    const { date = '' } = (plan.campaignDates || {})[name] || {};
-    return { name, date, left: daysUntil(date), tasks: plan.tasks.filter((t) => t.campaign === name) };
-  }).filter((c) => c.left !== null && c.left >= 0 && c.tasks.length).sort((a, b) => a.left - b.left);
-  if (!coming.length) return '';
-  return `<div class="camps">${coming.map(({ name, date, left, tasks }, i) => {
-    const ready = tasks.filter(postIsReady).length;
-    const waits = new Map();
-    tasks.forEach((t) => { const [w, tone] = postStatus(t); if (['todo', 'bad'].includes(tone)) waits.set(w, [(waits.get(w) || [0])[0] + 1, tone]); });
-    return `
-      <button type="button" class="camp" data-jump-campaign="${escapeHtml(name)}" style="--i:${i}">
-        <span class="camp-days${left <= 3 && ready < tasks.length ? ' is-soon' : ''}">${left ? `<b>${left}</b><span>${left === 1 ? 'day to go' : 'days to go'}</span>` : '<span>Today</span>'}</span>
-        <span class="camp-main">
-          <span class="camp-top"><b class="camp-name">${escapeHtml(name)}</b><span class="camp-day">${licon('calendar', 14)} <span>${escapeHtml(dayLabel(date))}</span></span></span>
-          <span class="camp-prog"><span class="camp-bar"><i style="width:${Math.round((ready / tasks.length) * 100)}%"></i></span><span><b>${ready}</b> of ${tasks.length} ready</span></span>
-          ${waits.size ? `<span class="camp-waits">${[...waits].map(([w, [n, tone]]) => `<span class="is-${tone}"><span>${escapeHtml(w)}</span>${n > 1 ? ` <b>${n}</b>` : ''}</span>`).join('')}</span>` : ''}
-        </span>
-      </button>`;
-  }).join('')}</div>`;
-}
-
-// The name over a campaign's posts, with its date to set or change. Once the
-// date has passed only the calendar button stays, to correct a wrong date.
-function campaignHeadHtml(name, day) {
-  const date = day && day.date ? day.date : '';
-  const past = date && daysUntil(date) < 0;
-  return `
-    <header class="camp-head" data-campaign="${escapeHtml(name)}">
-      <h3>${escapeHtml(name)}</h3>
-      <button type="button" class="camp-date" aria-expanded="false"${past ? ' aria-label="Campaign date" title="Campaign date"' : ''}>${licon('calendar', 14)}${past ? '' : ` <span>${date ? escapeHtml(dayLabel(date)) : 'Set the date'}</span>`}</button>
-      <div class="camp-edit" hidden>
-        <input type="date" value="${escapeHtml(date)}" aria-label="Campaign date">
-        <button type="button" class="secondary-btn post-btn" data-camp="save">Save</button>
-        ${day && day.own ? '<button type="button" class="link-btn" data-camp="auto">Use the last post’s date</button>' : ''}
-      </div>
-    </header>`;
-}
-
-// Posts grouped by campaign: the soonest first, then campaigns without a date,
-// then posts in no campaign, then campaigns that have passed.
-function postGroupsHtml(plan, sched) {
+// Posts in one list: those of the soonest campaign first, then campaigns
+// without a date, then posts in no campaign, then campaigns that have passed.
+function postListHtml(plan, sched) {
+  const at = (t) => {
+    if (!t.campaign) return 2e6;
+    const day = (plan.campaignDates || {})[t.campaign];
+    const left = daysUntil(day && day.date);
+    return left === null ? 1e6 : left < 0 ? 3e6 - left : left;
+  };
   const campaigns = plan.campaigns || [];
-  const list = (tasks) => `<ul class="week-tasks">${tasks.map((t) => postCardHtml(t, sched)).join('')}</ul>`;
-  if (!campaigns.length) return `<div class="post-group">${list(plan.tasks)}</div>`;
-  const order = (left) => (left === null ? 1e6 : left < 0 ? 3e6 - left : left);
-  const groups = campaigns.map((c) => {
-    const day = (plan.campaignDates || {})[c];
-    return { at: order(daysUntil(day && day.date)), tasks: plan.tasks.filter((t) => t.campaign === c), head: campaignHeadHtml(c, day) };
-  });
-  groups.push({ at: 2e6, tasks: plan.tasks.filter((t) => !t.campaign), head: '<header class="camp-head"><h3>Other posts</h3></header>' });
-  return groups.filter((g) => g.tasks.length).sort((a, b) => a.at - b.at)
-    .map((g) => `<section class="post-group">${g.head}${list(g.tasks)}</section>`).join('');
-}
-function wireCampaigns(el, client, rerender) {
-  el.querySelectorAll('[data-jump-campaign]').forEach((b) => b.addEventListener('click', () => {
-    const head = el.querySelector(`.camp-head[data-campaign="${CSS.escape(b.dataset.jumpCampaign)}"]`);
-    if (!head) return;
-    head.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-    const group = head.closest('.post-group');
-    group.classList.remove('is-found');
-    void group.offsetWidth;
-    group.classList.add('is-found');
-  }));
-  el.querySelectorAll('.camp-head[data-campaign]').forEach((head) => {
-    const btn = head.querySelector('.camp-date');
-    const box = head.querySelector('.camp-edit');
-    btn.addEventListener('click', () => {
-      box.hidden = !box.hidden;
-      btn.setAttribute('aria-expanded', String(!box.hidden));
-      if (!box.hidden) box.querySelector('input').focus();
-    });
-    const save = async (date) => {
-      try {
-        await postDashboard('/plan/campaign-date', { clientName: client, campaign: head.dataset.campaign, date });
-        rerender();
-      } catch (err) { showToast(err.message, 'error'); }
-    };
-    box.addEventListener('click', (e) => {
-      const b = e.target.closest('[data-camp]');
-      if (!b) return;
-      const { value } = box.querySelector('input');
-      if (b.dataset.camp === 'save' && !value) { fieldError(box.querySelector('input'), 'Pick a date.'); return; }
-      save(b.dataset.camp === 'save' ? value : '');
-    });
-  });
+  const tasks = plan.tasks.map((t) => ({ t, at: at(t), c: campaigns.indexOf(t.campaign) }))
+    .sort((a, b) => a.at - b.at || a.c - b.c).map((x) => x.t);
+  return `<ul class="week-tasks">${tasks.map((t) => postCardHtml(t, sched)).join('')}</ul>`;
 }
 
 /* ---------- Words step on the card ---------- */
@@ -5886,11 +5809,11 @@ function wirePostCards(el, plan, client, rerender, sched = {}) {
     const wordsDraft = t.post.words.draft;
     const actions = {
       draft: () => openSkillPanel(t.skill, { brief, ...fromPost }),
-      // Photos & videos with "Your idea" filled in from this post: the owner
-      // picks the product photo, clicks Write the prompt, then Make.
+      // Photos & videos over this post: the owner picks the product photo,
+      // types an idea, then clicks Make.
       'make-picture': () => {
         const tall = /stor(y|ies)|reel|tiktok/i.test(t.platform || '');
-        state.studioHandoff = { client, taskId: t.id, postTopic: t.topic, skillName: '', draft: '', idea: t.topic, ...(tall ? { aspect: '9:16' } : {}) };
+        state.studioHandoff = { client, taskId: t.id, postTopic: t.topic, skillName: '', draft: '', ...(tall ? { aspect: '9:16' } : {}) };
         openStudioSheet(rerender);
       },
       write: () => writePostWords(t, client, rerender),
@@ -6079,17 +6002,6 @@ function setPostOpen(card, open) {
 // The week plan and its post cards (Words, Picture, When, Check), shown on
 // the Posts page (off Home since 29 Nov 2026, Posts page since 30 Nov).
 // Saved plans stay in Drafts.
-// Add a post on the Posts page: the kind of post, in an owner's words (the
-// tool behind each stays hidden).
-const POST_KINDS = [
-  ['caption-writing', 'Photo post'],
-  ['script-writing', 'Short video'],
-  ['carousel-production', 'Carousel'],
-  ['newsletter-and-broadcast', 'WhatsApp broadcast or newsletter'],
-  ['image-generation', 'Picture only, no words'],
-  ['ad-creative', 'Ad'],
-];
-
 // What past posts show (learn.js): counted by the server from this business's
 // posts, results and customer messages, the last 4 weeks and all time. Open
 // before planning, folded once the week has a plan.
@@ -6124,6 +6036,58 @@ async function renderPostsAdvice(el) {
 }
 const oneLineText = (v, max) => { const t = String(v || '').replace(/\s+/g, ' ').trim(); return t.length > max ? `${t.slice(0, max - 1)}…` : t; };
 
+// The form that plans the week (Content Strategy & Bets, in the background).
+const planRunKey = (client) => `${client}|plan`;
+function planFormHtml(plan, again) {
+  return `
+    <div class="week-form" id="week-form">
+      <div class="week-form-row">
+        <label class="brief-label week-hours">How many posts this week?
+          <input type="number" id="week-hours" min="1" max="14" step="1" value="${escapeHtml(String((plan && plan.posts) || 3))}">
+        </label>
+        <label class="brief-label week-notes">Anything happening that week? (optional)
+          <input type="text" id="week-notes" autocomplete="off" placeholder="e.g. new Christmas brunch set from 1 Dec, closed 25 Dec" value="${escapeHtml((plan && plan.notes) || '')}">
+        </label>
+      </div>
+      ${again ? '<p class="week-note">Planning again adds new posts. Posts you already started or ticked as posted are kept.</p>' : ''}
+      <button type="button" class="run-btn" id="week-plan-btn">${again ? 'Plan again' : 'Plan my week'}</button>
+      <div class="loading-state" id="week-loading" hidden>Planning your week<span class="dots"><span>.</span><span>.</span><span>.</span></span></div>
+      <div id="week-steps"></div>
+    </div>`;
+}
+function wirePlanForm(root, client) {
+  root.querySelector('#week-plan-btn').addEventListener('click', () => {
+    const posts = Number(root.querySelector('#week-hours').value);
+    const notes = root.querySelector('#week-notes').value.trim();
+    RUNS.start({
+      key: planRunKey(client), label: 'Planning your week', detail: notes.slice(0, 60), href: '#/posts', client,
+      url: '/plan', body: { clientName: client, posts, notes }, meta: { posts, notes },
+    });
+  });
+}
+// Shows the run in the form, or the form ready again when there is none.
+function planFormBusy(root, run) {
+  const btn = root.querySelector('#week-plan-btn');
+  btn.disabled = Boolean(run);
+  btn.classList.toggle('pulsing', Boolean(run));
+  root.querySelector('#week-loading').hidden = !run;
+  root.querySelector('#week-steps').innerHTML = run ? RUNS.stepsHtml(run) : '';
+  if (!run) return;
+  root.querySelector('#week-hours').value = run.meta.posts;
+  root.querySelector('#week-notes').value = run.meta.notes;
+}
+function openPlanAgain(client, plan) {
+  if (state.planModal) return;
+  const m = openModal({
+    title: 'Plan again', size: 'lg', html: `${planFormHtml(plan, true)}<div id="week-result"></div>`,
+    onClose: () => { state.planModal = null; },
+  });
+  state.planModal = m;
+  wirePlanForm(m.body, client);
+  const run = RUNS.running(planRunKey(client));
+  if (run) planFormBusy(m.body, run);
+}
+
 async function renderHomeWeek(el) {
   const client = state.activeClient;
   let data;
@@ -6134,7 +6098,7 @@ async function renderHomeWeek(el) {
     return;
   }
   if (client !== state.activeClient) return;
-  const [skills, sched] = await Promise.all([loadSkills().catch(() => []), loadScheduleStatus()]);
+  const sched = await loadScheduleStatus();
   if (client !== state.activeClient) return;
   const plan = data.plan;
   // A post being removed (its Undo still showing) stays off the list, so a
@@ -6151,22 +6115,6 @@ async function renderHomeWeek(el) {
   if (plan && focusId && plan.tasks.some((t) => t.id === focusId)) opened[client] = focusId;
   if (plan && opened[client] === undefined && plan.tasks.length === 1) opened[client] = plan.tasks[0].id;
 
-  const planForm = (again) => `
-    <div class="week-form" id="week-form"${again ? ' hidden' : ''}>
-      <div class="week-form-row">
-        <label class="brief-label week-hours">How many posts this week?
-          <input type="number" id="week-hours" min="1" max="14" step="1" value="${escapeHtml(String((plan && plan.posts) || 3))}">
-        </label>
-        <label class="brief-label week-notes">Anything happening that week? (optional)
-          <input type="text" id="week-notes" autocomplete="off" placeholder="e.g. new Christmas brunch set from 1 Dec, closed 25 Dec" value="${escapeHtml((plan && plan.notes) || '')}">
-        </label>
-      </div>
-      ${again ? '<p class="week-note">Planning again adds new posts. Posts you already started or ticked as posted are kept.</p>' : ''}
-      <button type="button" class="run-btn" id="week-plan-btn">${again ? 'Plan again' : 'Plan my week'}</button>
-      <div class="loading-state" id="week-loading" hidden>Planning your week<span class="dots"><span>.</span><span>.</span><span>.</span></span></div>
-      <div id="week-steps"></div>
-    </div>`;
-
   if (!plan || !plan.tasks.length) {
     el.innerHTML = `
       <section class="week-card">
@@ -6176,7 +6124,7 @@ async function renderHomeWeek(el) {
           </div>
         </div>
         ${learnHtml(data.learn, true)}
-        ${planForm(false)}
+        ${planFormHtml(plan, false)}
         <div id="week-result"></div>
       </section>`;
   } else {
@@ -6193,94 +6141,50 @@ async function renderHomeWeek(el) {
             <span class="week-bar"><span style="width:${pct}%"></span></span>
           </div>
         </div>
-        ${campaignCardsHtml(plan)}
         ${learnHtml(data.learn, false)}
-        ${postGroupsHtml(plan, sched)}
-        <div class="week-foot">
-          ${plan.planDraft ? `<a href="#/history?open=${encodeURIComponent(plan.planDraft)}">See the full plan</a>` : ''}
-          <button type="button" class="link-btn" id="week-add-toggle">+ Add a post</button>
-          <button type="button" class="link-btn" id="week-again-toggle">Plan again</button>
-        </div>
-        <div class="week-add" id="week-add" hidden>
-          <label class="brief-label">What kind of post?
-            <select id="week-add-skill">${POST_KINDS.filter(([k]) => skills.some((s) => s.skillName === k)).map(([k, label]) => `<option value="${escapeHtml(k)}">${escapeHtml(label)}</option>`).join('')}</select>
-          </label>
-          <label class="brief-label">Platform (optional)<input type="text" id="week-add-platform" autocomplete="off" placeholder="e.g. Instagram"></label>
-          <label class="brief-label">What it's about<input type="text" id="week-add-topic" autocomplete="off" placeholder="e.g. weekend opening hours"></label>
-          <label class="brief-label">Campaign (optional)<input type="text" id="week-add-campaign" autocomplete="off" list="week-campaigns" maxlength="60" placeholder="e.g. Christmas brunch"></label>
-          <button type="button" class="run-btn" id="week-add-btn">Add post</button>
-        </div>
-        ${planForm(true)}
-        <div id="week-result"></div>
+        ${postListHtml(plan, sched)}
         <datalist id="week-campaigns">${(plan.campaigns || []).map((c) => `<option value="${escapeHtml(c)}"></option>`).join('')}</datalist>
       </section>`;
   }
 
   const rerender = () => renderHomeWeek(el);
 
-  const planBtn = el.querySelector('#week-plan-btn');
-  const planKey = `${client}|plan`;
-  planBtn.addEventListener('click', () => {
-    const posts = Number(el.querySelector('#week-hours').value);
-    const notes = el.querySelector('#week-notes').value.trim();
-    RUNS.start({
-      key: planKey, label: 'Planning your week', detail: notes.slice(0, 60), href: '#/posts', client,
-      url: '/plan', body: { clientName: client, posts, notes }, meta: { posts, notes },
-    });
-  });
-  const planBusy = (on) => {
-    planBtn.disabled = on;
-    planBtn.classList.toggle('pulsing', on);
-    el.querySelector('#week-loading').hidden = !on;
-    el.querySelector('#week-steps').innerHTML = on ? RUNS.stepsHtml(RUNS.running(planKey)) : '';
+  // The first plan has its form on the page; after that Plan again (beside
+  // New post) opens it over the page. Closing it never stops the planning.
+  const hasPlan = Boolean(plan && plan.tasks.length);
+  const againBtn = document.getElementById('plan-again');
+  const form = () => (hasPlan ? state.planModal && state.planModal.body : el);
+  if (againBtn) {
+    againBtn.hidden = !hasPlan;
+    againBtn.onclick = () => openPlanAgain(client, plan);
+  }
+  if (!hasPlan) wirePlanForm(el, client);
+  const planBusy = (run) => {
+    if (againBtn) againBtn.textContent = run ? 'Planning…' : 'Plan again';
+    if (form()) planFormBusy(form(), run);
   };
-  RUNS.bind(planKey, planBtn, {
-    busy: (run) => {
-      el.querySelector('#week-form').hidden = false;
-      el.querySelector('#week-hours').value = run.meta.posts;
-      el.querySelector('#week-notes').value = run.meta.notes;
-      planBusy(true);
-    },
-    idle: () => planBusy(false),
+  RUNS.bind(planRunKey(client), () => el.isConnected && el.dataset.client === client && state.activeClient === client, {
+    busy: planBusy,
+    idle: () => planBusy(null),
     done: (out, { late }) => {
       if (!out.found) {
-        el.querySelector('#week-result').innerHTML = `
+        if (hasPlan) openPlanAgain(client, plan);
+        form().querySelector('#week-result').innerHTML = `
           <div class="week-empty">
             <p>The plan has no posts yet, usually because it needs more details. Here's what it said:</p>
             <pre class="output-text">${escapeHtml(out.output || '')}</pre>
           </div>`;
         return;
       }
+      if (state.planModal) state.planModal.close();
       showToast(`Planned ${out.found} post${out.found === 1 ? '' : 's'} for this week.`, 'success');
       if (!late) rerender();
     },
     fail: (err) => showToast(err.message, 'error'),
   });
 
-  if (!plan || !plan.tasks.length) return;
+  if (!hasPlan) return;
 
-  el.querySelector('#week-again-toggle').addEventListener('click', () => {
-    const form = el.querySelector('#week-form');
-    form.hidden = !form.hidden;
-  });
-  el.querySelector('#week-add-toggle').addEventListener('click', () => {
-    const box = el.querySelector('#week-add');
-    box.hidden = !box.hidden;
-  });
-  el.querySelector('#week-add-btn').addEventListener('click', async () => {
-    try {
-      await planFetch('/plan/tasks', 'POST', {
-        clientName: client,
-        skill: el.querySelector('#week-add-skill').value,
-        platform: el.querySelector('#week-add-platform').value,
-        topic: el.querySelector('#week-add-topic').value,
-        campaign: el.querySelector('#week-add-campaign').value,
-      });
-      rerender();
-    } catch (err) { showToast(err.message, 'error'); }
-  });
-
-  wireCampaigns(el, client, rerender);
   wirePostCards(el, plan, client, rerender, sched);
   bindPostWords(el, plan, client, rerender);
   // While Canva makes a poster for a post, look again every 10 seconds.
@@ -6820,11 +6724,8 @@ function mediaBadge(i) {
   return i.check === 'ok' ? `<span class="media-badge ok">${what} · checked</span>` : `<span class="media-badge pending">${what} · needs your check</span>`;
 }
 
-function mediaCardHtml(i, selId, forPost) {
-  let media;
-  if (!i.file) media = `<div class="media-thumb media-empty">${mediaMaking(i) ? 'Usually a few minutes. You can leave this page.' : escapeHtml(i.error || '')}</div>`;
-  else if (i.kind === 'video') media = `<video class="media-thumb" src="${escapeHtml(mediaSrc(i))}" controls muted playsinline preload="metadata"></video>`;
-  else media = `<img class="media-thumb" src="${escapeHtml(mediaSrc(i))}" alt="${escapeHtml(i.title)}" loading="lazy">`;
+// What the owner can do with one AI photo or video, under its preview.
+function mediaActionsHtml(i, forPost) {
   const btns = [];
   const canva = i.source === 'canva';
   if (i.source !== 'upload' && i.file) btns.push(`<button type="button" class="${i.check === 'ok' ? 'secondary-btn' : 'run-btn'}" data-m-check="${i.id}">${canva && i.canvaKind !== 'ai-product' ? (i.check === 'ok' ? 'Look again' : 'Check it') : (i.check === 'ok' ? 'Compare' : 'Compare and check')}</button>`);
@@ -6835,17 +6736,9 @@ function mediaCardHtml(i, selId, forPost) {
   if (i.kind === 'video' && i.status === 'queued') btns.push(`<button type="button" class="secondary-btn" data-m-cancel="${i.id}">Cancel</button>`);
   if (i.file) btns.push(`<a class="secondary-btn" href="${escapeHtml(mediaSrc(i, true))}" download>Download</a>`);
   if (!mediaMaking(i)) btns.push(`<button type="button" class="media-del" data-m-del="${i.id}">Delete</button>`);
-  return `
-    <article class="media-card${i.id === selId ? ' selected' : ''}">
-      ${media}
-      <div class="media-meta">
-        ${mediaBadge(i)}
-        <div class="media-title">${escapeHtml(i.title)}</div>
-        <div class="media-date">${escapeHtml(formatTimestamp(i.createdAt))}${i.aspect ? ` · ${escapeHtml(i.aspect)}` : ''}</div>
-        ${i.file && i.error ? `<div class="media-error">${escapeHtml(i.error)}</div>` : ''}
-        <div class="media-actions">${btns.join('')}</div>
-      </div>
-    </article>`;
+  return `${mediaBadge(i)}
+    ${i.error ? `<div class="media-error">${escapeHtml(i.error)}</div>` : ''}
+    <div class="media-actions">${btns.join('')}</div>`;
 }
 
 const VIDEO_SHAPES = {
@@ -6971,7 +6864,6 @@ async function renderStudio(view, opts = {}) {
   const tabsHtml = opts.sheet ? '' : createTabs('/studio');
   view.innerHTML = `${tabsHtml}<div class="empty-state">Loading...</div>`;
   const [st, data] = await Promise.all([fetchJson(`/media/status?${mediaQ()}`), fetchJson(`/media?${mediaQ()}`)]);
-  const business = clientLabel(state.activeClient);
   state.studioSel = state.studioSel || {};
   let items = data.items;
   const pick = () => {
@@ -7010,22 +6902,22 @@ async function renderStudio(view, opts = {}) {
     <div class="studio-grid">
       <section class="studio-card">
         <h2><span class="studio-step">1</span> Your product photo</h2>
+        <div class="studio-source">
         <div id="st-selected"></div>
         <label class="studio-drop">
           <input type="file" id="st-file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp">
           <span><b>Upload a product photo</b><br><small>JPG, PNG or WebP, up to 7 MB</small></span>
         </label>
+        </div>
       </section>
       <section class="studio-card">
         <h2><span class="studio-step">2</span> New picture</h2>
+        <div class="studio-split">
+        <div class="studio-show" id="st-show-photo"></div>
+        <div class="studio-form">
         <div class="studio-chips" role="radiogroup" aria-label="Kind of photo">${radio('st-preset', Object.entries(st.presets).map(([id, p]) => [id, p.label]))}</div>
-        <label class="brief-label" for="st-idea">Your idea, in a few words
-          <textarea class="brief-input" id="st-idea" rows="2" maxlength="500" placeholder='e.g. "on a cafe table by a sunny window, cosy morning feel"'></textarea>
-        </label>
-        <div class="studio-row"><button type="button" class="secondary-btn" id="st-idea-go">Write the prompt</button></div>
-        <div class="loading-state" id="st-idea-loading" hidden>Writing the prompt${DOTS}</div>
-        <label class="brief-label" for="st-scene">Prompt <span id="st-scene-need"></span>
-          <textarea class="brief-input" id="st-scene" rows="3" maxlength="400"></textarea>
+        <label class="brief-label" for="st-scene">Your idea, in a few words <span id="st-scene-need"></span>
+          <textarea class="brief-input" id="st-scene" rows="4" maxlength="400"></textarea>
         </label>
         ${useCanva ? `<div class="studio-row">
           <label class="brief-label">Headline (Canva)
@@ -7059,9 +6951,14 @@ async function renderStudio(view, opts = {}) {
         ${!useCanva || st.canva.ready ? '' : `<p class="studio-hint">Canva is ${st.canva.setUp ? 'not switched on for this business' : 'not set up'}: switch it on with Connected apps in the menu to make Canva designs here.</p>`}
         <div class="loading-state" id="st-make-loading" hidden>Gemini is making your photos (about 10–30 seconds; you can leave this page)${DOTS}</div>
         ${useCanva ? `<div class="loading-state" id="st-canva-loading" hidden>Canva is making it and bringing it back here (usually 1–3 minutes; you can leave this page)${DOTS}</div>` : ''}
+        </div>
+        </div>
       </section>
       <section class="studio-card">
         <h2><span class="studio-step">3</span> Video</h2>
+        <div class="studio-split">
+        <div class="studio-show" id="st-show-video"></div>
+        <div class="studio-form">
         <div class="studio-chips" role="radiogroup" aria-label="Camera movement">${radio('st-motion', Object.entries(st.motions))}</div>
         <div class="studio-row">
           <label class="brief-label">Length
@@ -7073,30 +6970,20 @@ async function renderStudio(view, opts = {}) {
         </div>
         ${vModel.sound && !vModel.alwaysSound ? '<label class="media-confirm studio-sound"><input type="checkbox" id="st-vsound"> With sound (made by the model, included in the price)</label>' : ''}
         <p class="studio-hint" id="st-dur-hint"></p>
-        <label class="brief-label" for="st-videa">Your idea, in a few words (optional)
-          <textarea class="brief-input" id="st-videa" rows="2" maxlength="500" placeholder='e.g. "steam rising from the cup, morning light moving across the table"'></textarea>
-        </label>
-        <div class="studio-row"><button type="button" class="secondary-btn" id="st-videa-go">Write the prompt</button></div>
-        <div class="loading-state" id="st-videa-loading" hidden>Writing the prompt${DOTS}</div>
-        <label class="brief-label" for="st-vnote">Prompt (optional)
-          <textarea class="brief-input" id="st-vnote" rows="3" maxlength="300"></textarea>
+        <label class="brief-label" for="st-vnote">Your idea, in a few words (optional)
+          <textarea class="brief-input" id="st-vnote" rows="3" maxlength="300" placeholder='e.g. "steam rising from the cup, morning light moving across the table"'></textarea>
         </label>
         <button type="button" class="run-btn" id="st-video">Check the price</button>
         <div id="st-video-confirm" hidden></div>
+        </div>
+        </div>
       </section>
-    </div>
-    <div class="studio-lib-head">
-      <h2>${escapeHtml(business)}'s photos and videos</h2>
-      <span class="studio-lib-count" id="st-lib-count"></span>
-    </div>
-    <div class="media-grid" id="st-lib"></div>`;
+    </div>`;
 
-  const libEl = view.querySelector('#st-lib');
   // What is being made here is for this post or draft (or the page itself).
   const client = state.activeClient;
   const forWhat = hand ? hand.taskId || hand.draft || '' : '';
   const photosKey = `${client}|photos|${forWhat}`;
-  const promptKey = (kind) => `${client}|prompt-${kind}|${forWhat}`;
   const runFor = { client, href: opts.sheet ? '#/posts' : '#/studio', detail: (hand && hand.postTopic) || '', meta: { postId: (opts.sheet && hand && hand.taskId) || '' } };
   const selEl = view.querySelector('#st-selected');
   const makeBtn = view.querySelector('#st-make');
@@ -7123,7 +7010,6 @@ async function renderStudio(view, opts = {}) {
     setSelect('#st-vshape', hand.aspect);
     setRadio('st-motion', hand.motion);
     if (hand.note) view.querySelector('#st-vnote').value = hand.note;
-    if (hand.idea) { view.querySelector('#st-idea').value = hand.idea; view.querySelector('#st-videa').value = hand.idea; }
     if (useCanva && hand.headline) view.querySelector('#st-headline').value = hand.headline;
     if (useCanva && hand.line) view.querySelector('#st-line').value = hand.line;
     const clearBtn = view.querySelector('#st-hand-clear');
@@ -7132,14 +7018,52 @@ async function renderStudio(view, opts = {}) {
     if (backBtn && opts.onClose) backBtn.addEventListener('click', () => opts.onClose());
   }
 
+  // Left of the controls: the newest photo or video inside the app it is for,
+  // small pictures of the others to switch to, and what to do with it.
+  const postCard = hand && hand.taskId ? document.querySelector(`.post-card[data-task="${CSS.escape(hand.taskId)}"]`) : null;
+  const shown = { photo: { id: '', app: 'instagram' }, video: { id: '', app: 'instagram' } };
+  function paintShow(kind) {
+    const now = shown[kind];
+    const made = items.filter((i) => i.source !== 'upload' && (i.kind === 'video') === (kind === 'video'))
+      .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+    const cur = made.find((i) => i.id === now.id) || (hand && hand.taskId ? made.find((i) => i.postId === hand.taskId) : made[0]) || null;
+    const making = kind === 'photo' ? Boolean(RUNS.running(photosKey)) : Boolean(cur && mediaMaking(cur));
+    const shape = (!making && cur && cur.aspect) || view.querySelector(kind === 'photo' ? '#st-aspect' : '#st-vshape').value;
+    const picture = making ? { poster: { state: 'making' } }
+      : cur && cur.file ? { media: { url: cur.url, kind: cur.kind } }
+        : { hint: cur ? 'Not made' : kind === 'photo' ? 'Your new picture shows here' : 'Your new video shows here' };
+    const app = now.app === 'instagram' && shape === '9:16' ? 'vertical' : now.app;
+    const html = `
+      <div class="pv-tabs" role="group" aria-label="See it in">${[['instagram', 'Instagram'], ['facebook', 'Facebook']].map(([id, label]) => `<button type="button" class="pv-tab${now.app === id ? ' on' : ''}" data-show-app="${id}" aria-pressed="${now.app === id}">${brandIcon(id, 18)}<span>${label}</span></button>`).join('')}</div>
+      <div class="pv-stage">${appFrameHtml(app, { post: { picture } }, (postCard && postCard.pvText) || '', 'Instagram')}</div>
+      ${made.length > 1 ? `<div class="studio-strip">${made.map((i) => `<button type="button" class="studio-thumb${i === cur ? ' on' : ''}" data-show-id="${escapeHtml(i.id)}" aria-pressed="${i === cur}" aria-label="${escapeHtml(i.title)}" title="${escapeHtml(i.title)}">${i.file && i.kind !== 'video' ? `<img src="${escapeHtml(mediaSrc(i))}" alt="" loading="lazy">` : licon(i.kind === 'video' ? 'video' : 'image-plus', 20)}</button>`).join('')}</div>` : ''}
+      ${cur && !(making && kind === 'photo') ? mediaActionsHtml(cur, Boolean(hand && hand.taskId)) : ''}`;
+    // Drawn again only when something changed, so a playing video goes on.
+    const box = view.querySelector(`#st-show-${kind}`);
+    if (now.html === html) return;
+    now.html = html;
+    box.innerHTML = html;
+    const video = box.querySelector('video');
+    if (video) video.controls = true;
+  }
+  view.querySelectorAll('.studio-show').forEach((box) => box.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-show-app], [data-show-id]');
+    if (!b) return;
+    const kind = box.id === 'st-show-video' ? 'video' : 'photo';
+    if (b.dataset.showApp) shown[kind].app = b.dataset.showApp; else shown[kind].id = b.dataset.showId;
+    paintShow(kind);
+  }));
+  view.querySelector('#st-aspect').addEventListener('change', () => paintShow('photo'));
+  view.querySelector('#st-vshape').addEventListener('change', () => paintShow('video'));
+
   function paint() {
     const sel = pick();
     const choices = items.filter((i) => mediaUsable(i) && i.source !== 'canva' && i.kind !== 'video');
     selEl.innerHTML = sel
-      ? `<div class="studio-selected"><img src="${escapeHtml(mediaSrc(sel))}" alt="${escapeHtml(sel.title)}"><div><div class="media-title">${escapeHtml(sel.title)}</div>${mediaBadge(sel)}${choices.length > 1 ? `<label class="studio-change"><span>Change photo</span><select id="st-sel-change">${choices.map((c) => `<option value="${escapeHtml(c.id)}"${c.id === sel.id ? ' selected' : ''}>${escapeHtml(c.title)}</option>`).join('')}</select></label>` : ''}</div></div>`
+      ? `<div class="studio-selected"><img src="${escapeHtml(mediaSrc(sel))}" alt="${escapeHtml(sel.title)}"><div><div class="media-title">${escapeHtml(sel.title)}</div>${mediaBadge(sel)}${choices.length > 1 ? `<label class="studio-change"><span>Change photo</span><select id="st-sel-change">${choices.map((c) => `<option value="${escapeHtml(c.id)}"${c.id === sel.id ? ' selected' : ''}>${escapeHtml(c.title)}</option>`).join('')}</select></label>` : ''}${sel.source === 'upload' ? `<div class="media-actions">${hand && hand.taskId ? `<button type="button" class="secondary-btn" data-m-post="${sel.id}">Add to this post</button>` : ''}<button type="button" class="media-del" data-m-del="${sel.id}">Delete</button></div>` : ''}</div></div>`
       : '';
-    libEl.innerHTML = items.length ? items.map((i) => mediaCardHtml(i, sel && sel.id, Boolean(hand && hand.taskId))).join('') : '<div class="empty-state">Nothing here yet. Upload a product photo to start.</div>';
-    view.querySelector('#st-lib-count').textContent = items.length ? `${items.length} item${items.length === 1 ? '' : 's'} · kept on this computer, only for ${business}` : '';
+    paintShow('photo');
+    paintShow('video');
     const changeEl = selEl.querySelector('#st-sel-change');
     if (changeEl) changeEl.addEventListener('change', () => { state.studioSel[state.activeClient] = changeEl.value; resetVideo(); paint(); });
     makeBtn.disabled = !sel || !st.gemini.ready || photoLimit() || Boolean(RUNS.running(photosKey));
@@ -7166,7 +7090,7 @@ async function renderStudio(view, opts = {}) {
     if (!items.some(mediaMaking)) return;
     const client = state.activeClient;
     state.studioTimer = setTimeout(() => {
-      if (state.activeClient === client && document.body.contains(libEl)) reload().catch(() => watch());
+      if (state.activeClient === client && document.body.contains(selEl)) reload().catch(() => watch());
     }, 8000);
   }
   const resetVideo = () => { confirmEl.hidden = true; videoBtn.hidden = false; };
@@ -7174,39 +7098,6 @@ async function renderStudio(view, opts = {}) {
   view.querySelectorAll('input[name="st-preset"]').forEach((r) => r.addEventListener('change', paintPreset));
   view.querySelector('#st-count').addEventListener('change', paintPreset);
   view.querySelectorAll('input[name="st-motion"], #st-dur, #st-vnote').forEach((el) => el.addEventListener('change', resetVideo));
-
-  // Your idea → Write the prompt: Claude writes the scene (photo) or the
-  // movement (video) into the Prompt box, which the owner can still edit.
-  const wirePromptWriter = (kind, ideaSel, goSel, loadingSel, targetEl) => {
-    const go = view.querySelector(goSel);
-    go.addEventListener('click', () => {
-      const idea = view.querySelector(ideaSel).value.trim();
-      if (!idea) { showToast('Describe your idea first, in a few words.', 'error'); view.querySelector(ideaSel).focus(); return; }
-      RUNS.start({
-        ...runFor, key: promptKey(kind), label: kind === 'photo' ? 'Writing a picture prompt' : 'Writing a video prompt', keep: true,
-        url: '/media/prompt', body: { clientName: client, kind, idea, preset: preset(), motion: motion(), sourceId: (pick() || {}).id },
-        meta: { ...runFor.meta, idea },
-      });
-    });
-    RUNS.bind(promptKey(kind), go, {
-      busy: (run) => { view.querySelector(ideaSel).value = run.meta.idea; go.disabled = true; view.querySelector(loadingSel).hidden = false; },
-      idle: () => { go.disabled = false; view.querySelector(loadingSel).hidden = true; },
-      done: (out, { late, run }) => {
-        targetEl.value = out.prompt;
-        if (kind === 'photo' && useCanva) {
-          if (out.headline !== undefined) view.querySelector('#st-headline').value = out.headline;
-          if (out.line !== undefined) view.querySelector('#st-line').value = out.line;
-        }
-        if (late) { view.querySelector(ideaSel).value = run.meta.idea; return; }
-        targetEl.dispatchEvent(new Event('change'));
-        targetEl.focus();
-        showToast('Prompt written. Check it, change anything you like, then make it.', 'success');
-      },
-      fail: (err) => showToast(err.message, 'error'),
-    });
-  };
-  wirePromptWriter('photo', '#st-idea', '#st-idea-go', '#st-idea-loading', sceneEl);
-  wirePromptWriter('video', '#st-videa', '#st-videa-go', '#st-videa-loading', view.querySelector('#st-vnote'));
 
   // Make in Canva: runs on the server in the background (1–3 minutes). The
   // page asks every 6 seconds until the job is gone (done) or failed.
@@ -7226,7 +7117,7 @@ async function renderStudio(view, opts = {}) {
         canvaBtn.disabled = false;
         if (job && job.state === 'failed') { showToast(job.error || 'Canva could not make it.', 'error'); return; }
         await reload();
-        showToast('Made in Canva: it is below. Check it, or click Edit in Canva to change it.', 'success');
+        showToast('Made in Canva. Check it, or click Edit in Canva to change it.', 'success');
       } catch (err) { watchCanva(); }
     }, 6000);
   };
@@ -7278,11 +7169,12 @@ async function renderStudio(view, opts = {}) {
     });
   });
   RUNS.bind(photosKey, makeBtn, {
-    busy: () => { makeBtn.disabled = true; view.querySelector('#st-make-loading').hidden = false; },
+    busy: () => { makeBtn.disabled = true; view.querySelector('#st-make-loading').hidden = false; paintShow('photo'); },
     idle: () => { view.querySelector('#st-make-loading').hidden = true; paint(); },
     done: async (out) => {
+      if (out.items.length) shown.photo.id = out.items[0].id;
       await reload().catch(() => {});
-      if (out.items.length) showToast(`${out.items.length} new photo${out.items.length === 1 ? '' : 's'} below. Compare and check each one before using it.`, 'success');
+      if (out.items.length) showToast(`${out.items.length} new photo${out.items.length === 1 ? '' : 's'}. Compare and check each one before using it.`, 'success');
       if (out.errors && out.errors.length) showToast(out.errors[0], 'error');
     },
     fail: (err) => showToast(err.message, 'error'),
@@ -7319,15 +7211,16 @@ async function renderStudio(view, opts = {}) {
         try {
           await postDashboard('/media/video', videoBody());
           resetVideo();
+          shown.video.id = '';
           await reload();
-          showToast('Video started. It will appear below when it is ready.', 'success');
+          showToast('Video started. It shows here when it is ready.', 'success');
         } catch (err) { showToast(err.message, 'error'); ev.target.disabled = false; }
       });
     } catch (err) { showToast(err.message, 'error'); }
     finally { videoBtn.disabled = !pick() || !st.higgsfield.ready || videoLimit(); }
   });
 
-  libEl.addEventListener('click', async (e) => {
+  const onMediaAction = async (e) => {
     const t = e.target.closest('[data-m-check], [data-m-cancel], [data-m-del], [data-m-post], [data-m-refresh]');
     if (!t) return;
     const item = items.find((i) => i.id === (t.dataset.mCheck || t.dataset.mCancel || t.dataset.mDel || t.dataset.mPost || t.dataset.mRefresh));
@@ -7339,7 +7232,7 @@ async function renderStudio(view, opts = {}) {
         try {
           await postDashboard(`/media/${item.id}/canva-refresh`, { clientName: state.activeClient });
           await reload();
-          showToast('The latest version is below. Check it again before using it.', 'success');
+          showToast('This is the latest version. Check it again before using it.', 'success');
         } finally { t.disabled = false; t.textContent = 'Get the latest from Canva'; }
         return;
       }
@@ -7360,7 +7253,8 @@ async function renderStudio(view, opts = {}) {
         await reload();
       }
     } catch (err) { showToast(err.message, 'error'); }
-  });
+  };
+  view.querySelector('.studio-grid').addEventListener('click', onMediaAction);
 
   paintPreset();
   paint();

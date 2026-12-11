@@ -176,18 +176,19 @@ Post → Scheduled → Out → Results**. The coloured step is the one to do now
 Only posts that need a picture show an empty photo area.
 
 1. Click **Add a photo** in the preview. **Picture for this post** opens over the
-   card, with the post's idea filled in.
+   card.
 2. Under **1. Your product photo**, upload a clear photo of your real
    product (good light, whole product in view, label not covered), or pick
    one you uploaded before.
-3. Under **2. New picture**, check the idea, click **Write the prompt**,
-   change anything, then click **Make** (about 10 to 30 seconds).
+3. Under **2. New picture**, type your idea in a few words, then click
+   **Make** (about 10 to 30 seconds). The new picture shows on the left, the
+   way Instagram or Facebook would show it.
 4. Each AI result shows **Needs your check**. Click **Compare and check**:
    your real photo and the AI photo side by side. Tick **The product looks
    the same as my real one** only if it does, then **Save**. If not,
    **Delete** it and make another.
 5. What you make here is added to the post. Already have the picture?
-   Click **Add to this post** on it. Close the sheet (**×** or **Back to
+   Pick it with **Change photo** and click **Add to this post**. Close the sheet (**×** or **Back to
    this post**) to see the card again.
 
 ### Step D. Post it (the Post step)
@@ -298,9 +299,9 @@ The video card writes a **script**. Then:
 2. Fill in **How many posts this week?** and **Anything happening that
    week?** (closures, launches).
 3. Click **Plan my week** (up to two minutes). Each planned post is a short
-   row: click it to open the post, then **Write it**. **+ Add a post** adds
-   your own (photo post, short video, carousel, WhatsApp broadcast,
-   picture only, ad); **Plan again** adds more and keeps what you did.
+   row: click it to open the post, then **Write it**. **New post**
+   at the top adds your own; **Plan again** beside it adds more and keeps
+   what you did.
 4. Plans, reports and checks are under **Advice and plans** at the bottom.
 
 ### A WhatsApp broadcast or email newsletter

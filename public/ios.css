@@ -125,7 +125,7 @@ h1, h2, h3, h4 { font-family: var(--font-display); letter-spacing: -0.018em; }
 
 .stat-tile, .quick-card, .settings-card, .onboard-section, .approval-card,
 .goal-card, .studio-card, .res-card, .week-card, .post-card, .ads-home, .start-guide,
-.picker-card, .chart-stage-card, .chart-row-label, .approval-pause, .rec, .media-card {
+.picker-card, .chart-stage-card, .chart-row-label, .approval-pause, .rec {
   border-radius: var(--r-card);
   box-shadow: var(--shadow);
 }
@@ -135,10 +135,10 @@ h1, h2, h3, h4 { font-family: var(--font-display); letter-spacing: -0.018em; }
   border-radius: var(--r-row);
 }
 .empty-state { border-radius: var(--r-card); border-style: solid; background: var(--surface); }
-.media-thumb, .studio-selected img, .post-thumb { border-radius: 14px; }
+.studio-selected img, .post-thumb { border-radius: 14px; }
 
 /* Hover feedback is a gentle springy lift; press squeezes like iOS. */
-.quick-card, .recent-item, .history-item, .needs-card, .chart-job-card, .picker-card, .goal-skill, .media-card {
+.quick-card, .recent-item, .history-item, .needs-card, .chart-job-card, .picker-card, .goal-skill {
   transition: transform 420ms var(--ease-spring), box-shadow 300ms var(--ease-out), background 200ms ease, border-color 200ms ease;
 }
 .quick-card:active, .recent-item:active, .history-item:not(.expanded):active, .needs-card:active,
@@ -194,7 +194,7 @@ h1, h2, h3, h4 { font-family: var(--font-display); letter-spacing: -0.018em; }
   transition-duration: 120ms;
 }
 
-.link-btn, .reference-toggle, .post-link, .week-foot a { color: var(--accent); }
+.link-btn, .reference-toggle, .post-link { color: var(--accent); }
 
 /* ---------- Chips and badges: tinted capsules ---------- */
 

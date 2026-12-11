@@ -153,11 +153,9 @@ Using it: `USER_GUIDE.md` (day-to-day) and `docs/OWNER_WALKTHROUGH.md`
     newsletter, Facebook, company website). Each asks a few labelled
     questions that build the brief, which is saved on the post; the owner
     lands on Posts, where the card writes the words.
-  - **Posts**: this week's posts as short rows grouped by campaign
-    (`plans.js`); a row opens its post under it, one at a time. Campaigns
-    still to come are cards at the top, soonest first: days to go (the
-    owner's date, else its last post's), how many posts are ready and what
-    the rest wait for. Passed campaigns have no card. Each row's dots are one status
+  - **Posts**: this week's posts as short rows (`plans.js`),
+    the soonest campaign's posts first; a row opens its post under it, one at
+    a time. Each row's dots are one status
     ladder: Words → Check → Picture → Post → Scheduled → Out → Results
     (Send instead of Post for WhatsApp and email; no Scheduled for one
     the owner puts up). Results hold views, likes, comments, replies
