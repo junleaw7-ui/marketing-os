@@ -151,7 +151,13 @@ are frozen from the first Study A run.**
 - Small n: 6 scenarios, 3–5 owners. Findings are descriptive or formative, not general.
 - Blinding is partial, because skill outputs have a recognisable structure.
 - Both conditions use the same model (claude-sonnet-5-5). It replaced claude-sonnet-4-6 on 11 Dec 2026, before any Study A run, because Study E2 found it cheaper, faster and with fewer rule breaks. Results may differ on other models.
-- Structured runs start in the project folder, so the CLI also loads the
+- Study A runs in a separate copy of the project with app links off and
+  `CLEAN_RUNS=1` (added 11 Dec 2026 before any Study A run). A test run
+  showed the researcher's own Claude rules leaking into a baseline draft
+  ("nothing has been pushed"), so neither condition now loads personal
+  rules, notes or online apps. The same test showed raters needed the
+  business library's checked facts, so briefs.md lists them.
+- Before that change, structured runs started in the project folder, so the CLI also loaded the
   root CLAUDE.md. For Sunrise Cafe runs, that root file is extra context
   beside the cafe's own CLAUDE.md. It is reported, not changed, during
   the freeze.

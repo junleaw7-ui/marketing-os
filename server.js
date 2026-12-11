@@ -540,6 +540,13 @@ function runClaudePlain(prompt, timeoutMs, callback, connectorRun = null) {
     args.push(...ONLINE.baseArgs, ...(connectorRun ? [] : ONLINE.runArgs));
     options.env = ONLINE.childEnv();
   }
+  // CLEAN_RUNS=1 (evaluation only, scripts/eval-run.js uses the same): the run
+  // sees the prompt built here and nothing from this computer's own Claude
+  // set-up (personal CLAUDE.md, Claude's notes, online apps).
+  if (process.env.CLEAN_RUNS === '1') {
+    args.push('--setting-sources', 'project', '--settings', '{"claudeMdExcludes":["**/.claude/CLAUDE.md"]}', ...(connectorRun ? [] : ['--strict-mcp-config']));
+    options.env = { ...(options.env || process.env), CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1' };
+  }
   const step = RUNS.stepper();
   let child;
   try {

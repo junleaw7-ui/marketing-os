@@ -17,6 +17,11 @@
 //   node scripts/eval-run.js [--dry] [--only S1,S4] [--runs 1]
 //   node scripts/eval-run.js --owner --participant P1 --business <folder> --skill caption-writing --brief "..."
 //
+// Neither condition may see this computer's own Claude set-up (personal rules,
+// notes, online apps), so start the dashboard with CLEAN_RUNS=1. App links must
+// be off for the businesses used. Running it from a separate copy of the
+// project (EVAL_SERVER) keeps the owner's data untouched.
+//
 // Don't use the dashboard while this runs: MEMORY.md is restored after each run.
 
 const fs = require('fs');
@@ -75,7 +80,9 @@ function runBaseline(prompt) {
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'eval-baseline-'));
   const started = Date.now();
   return new Promise((resolve) => {
-    const child = execFile('claude', ['-p', prompt, '--model', SETTINGS.model], { cwd, timeout: TIMEOUT_MS, maxBuffer: 10 * 1024 * 1024 }, (err, stdout) => {
+    const args = ['-p', prompt, '--model', SETTINGS.model, '--setting-sources', 'project', '--settings', '{"claudeMdExcludes":["**/.claude/CLAUDE.md"]}', '--strict-mcp-config'];
+    const env = { ...process.env, CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1' };
+    const child = execFile('claude', args, { cwd, env, timeout: TIMEOUT_MS, maxBuffer: 10 * 1024 * 1024 }, (err, stdout) => {
       fs.rmSync(cwd, { recursive: true, force: true });
       resolve({ ok: !err, text: (stdout || '').trim(), ms: Date.now() - started, error: err ? String(err.message).slice(0, 200) : '' });
     });
