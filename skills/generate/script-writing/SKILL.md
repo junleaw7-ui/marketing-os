@@ -45,7 +45,10 @@ If the topic or hook is missing, ask for it instead of guessing.
      first (0-3 s), quick overview, the steps, result and call to action
 3. Open with a three-part hook in the first second: a visual (what's on
    screen), the spoken hook, and the same idea as on-screen text. Never
-   build up slowly to the point.
+   build up slowly to the point. When the brief says "Open with this hook"
+   and gives a line in quotes (the owner picked it under Pick a topic), say
+   that line word for word and write the rest of the script to deliver what
+   it promises.
 4. For a how-it's-made or tutorial video, use only the steps, ingredients,
    and methods the brief gives. If the brief doesn't list them, write
    `[STEP — owner to fill in]` in those beats rather than inventing a

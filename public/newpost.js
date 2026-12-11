@@ -125,6 +125,12 @@
             <input type="text" id="np-other" class="np-input" value="${escapeHtml(st.other)}" placeholder="${escapeHtml((s.fields.find((f) => f.id === 'what') || {}).placeholder || '')}" autocomplete="off">
           </section>` : ''}
 
+          ${s.id === 'video' ? `
+          <section class="np-sec">
+            <h3>${num()} Pick a topic <small>Optional</small></h3>
+            <div class="vt" id="np-topics"></div>
+          </section>` : ''}
+
           ${has('deal') ? `
           <section class="np-sec">
             <h3>${num()} Price or deal <small>Only what you pick goes in the post</small></h3>
@@ -215,6 +221,7 @@
         paint();
       });
       $('#np-back').addEventListener('click', () => { product = null; stepOne(); });
+      const topics = s.id === 'video' ? mountTopics($('#np-topics'), client, () => values(), () => m.close()) : null;
 
       // Files go up straight away and go with the draft (files.js).
       const listEl = $('#np-file-list');
@@ -297,9 +304,11 @@
           for (const g of appGroups()) {
             const platform = g.apps.join(', ');
             const pv = { ...v, platform: g.apps.length > 1 ? g.apps.join(' and ') : g.apps[0] };
-            const brief = [...s.brief(pv), v.extraFacts].filter(Boolean).join(' ');
+            const picked = topics && topics.picked();
+            const brief = [...s.brief(pv), v.extraFacts, picked && picked.brief].filter(Boolean).join(' ');
+            const topic = picked ? `${v.what}: ${picked.title}` : v.what;
             // eslint-disable-next-line no-await-in-loop
-            const out = await planFetch('/plan/tasks', 'POST', { clientName: client, skill: g.skill, topic: v.what.slice(0, 200), platform, campaign: '', brief });
+            const out = await planFetch('/plan/tasks', 'POST', { clientName: client, skill: g.skill, topic: topic.slice(0, 200), platform, campaign: '', brief });
             const tasks = (out.plan && out.plan.tasks) || [];
             const made = tasks[tasks.length - 1];
             if (!firstTask) firstTask = made;
@@ -317,6 +326,107 @@
       });
       paint();
     }
+  }
+
+  /* ---------- Pick a topic (Make a short video) ----------
+   * Three topics for the product, from the brand, a competitor and a trend
+   * (video-ideas.js on the server, from what is already saved), each with
+   * three opening lines of different kinds. Picking is optional: the topic
+   * and the hook go into the brief, the script follows them and the video's
+   * first line is that hook. Cards follow the Component Library's Spotlight
+   * Card (a glow that follows the pointer, the border lights up), light
+   * theme, with a staggered entrance.
+   */
+  const ANGLE = {
+    brand: ['From your brand', 'badge-check'], competitor: ['From a competitor', 'store'], trend: ['From a trend', 'trending-up'],
+  };
+  const HOOK = { question: 'Question', relatable: 'Everyday moment', callout: 'Calls out who it is for', curiosity: 'Makes them curious', howto: 'How-to', list: 'Quick tips' };
+  const hostOf = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return ''; } };
+  const ago = (d) => (d === 0 ? 'today' : d === 1 ? 'yesterday' : `${d} days ago`);
+
+  function mountTopics(box, client, values, closeModal) {
+    const key = `${client}|video-ideas`;
+    let data = null; let list = []; let pick = null; // { t, h }
+    let first = true;
+
+    const staleHtml = () => {
+      if (!data) return '';
+      const rows = [['trends', 'trend finds', 'Find trends'], ['competitors', 'competitor checks', 'Check competitors']].map(([k, what, go]) => {
+        const d = data[k];
+        if (!d.stale) return '';
+        return `<li>${licon('clock', 14)} ${d.count ? `Your ${what} are from ${ago(d.days)}.` : `No ${what} yet.`} <a href="#/insights?tab=${k}" data-leave>${go} first</a></li>`;
+      }).join('');
+      return rows ? `<ul class="vt-stale">${rows}</ul>` : '';
+    };
+    const cardsHtml = () => list.map((t, i) => {
+      const [label, ic] = ANGLE[t.angle] || ANGLE.brand;
+      const on = pick && pick.t === i;
+      return `
+        <div class="vt-card${on ? ' is-on' : ''}${first ? ' is-new' : ''}" data-topic="${i}" style="--i:${i}">
+          <span class="vt-glow" aria-hidden="true"></span>
+          <span class="vt-angle vt-${escapeHtml(t.angle)}">${licon(ic, 14)} ${escapeHtml(label)}</span>
+          <b class="vt-title">${escapeHtml(t.title)}</b>
+          <small class="vt-why">${escapeHtml(t.why)}</small>
+          ${t.source ? `<a class="vt-src" href="${escapeHtml(t.source)}" target="_blank" rel="noopener noreferrer">${licon('external-link', 12)} ${escapeHtml(hostOf(t.source))}</a>` : ''}
+          <div class="vt-hooks" role="radiogroup" aria-label="Opening line for ${escapeHtml(t.title)}">
+            ${t.hooks.map((h, j) => `
+              <button type="button" class="vt-hook${on && pick.h === j ? ' is-on' : ''}" role="radio" aria-checked="${on && pick.h === j}" data-hook="${i}.${j}">
+                <span>${escapeHtml(HOOK[h.kind] || h.kind)}</span>${escapeHtml(h.line)}
+              </button>`).join('')}
+          </div>
+        </div>`;
+    }).join('');
+
+    function paint() {
+      const busy = Boolean(RUNS.running(key));
+      box.innerHTML = `
+        ${list.length ? `<div class="vt-grid">${cardsHtml()}</div>` : ''}
+        ${staleHtml()}
+        <div class="vt-foot">
+          <button type="button" class="secondary-btn" id="vt-go"${busy ? ' disabled' : ''}>${busy ? `${licon('loader', 16)} Reading your brand, trends and competitors${DOTS}` : `${licon('sparkles', 16)} ${list.length ? 'Suggest other topics' : 'Suggest topics'}`}</button>
+          ${pick ? '<button type="button" class="ghost-btn" id="vt-clear">No topic</button>' : ''}
+        </div>`;
+      first = false;
+    }
+
+    box.addEventListener('pointermove', (e) => {
+      const c = e.target.closest('.vt-card');
+      if (!c) return;
+      const r = c.getBoundingClientRect();
+      c.style.setProperty('--mx', `${e.clientX - r.left}px`);
+      c.style.setProperty('--my', `${e.clientY - r.top}px`);
+    });
+    box.addEventListener('click', (e) => {
+      if (e.target.closest('[data-leave]')) { closeModal(); return; }
+      if (e.target.closest('#vt-clear')) { pick = null; paint(); return; }
+      if (e.target.closest('#vt-go')) { suggest(); return; }
+      const hb = e.target.closest('[data-hook]');
+      if (hb) { const [t, h] = hb.dataset.hook.split('.').map(Number); pick = { t, h }; paint(); return; }
+      const card = e.target.closest('[data-topic]');
+      if (card && !e.target.closest('a')) { pick = { t: Number(card.dataset.topic), h: 0 }; paint(); }
+    });
+
+    function suggest() {
+      const v = values();
+      if (!v.what) { const el = document.getElementById('np-other'); if (el) fieldError(el, 'Pick an item or type what it is first.'); return; }
+      RUNS.start({ client, key, label: 'Suggesting video topics', detail: v.what.slice(0, 60), href: '#/?start=video', url: '/video-ideas', body: { clientName: client, product: v.what, about: v.extraFacts || '' } });
+    }
+    RUNS.bind(key, box, {
+      busy: () => paint(),
+      idle: () => paint(),
+      done: (out) => { list = out.topics || []; data = out.data || data; pick = null; first = true; paint(); },
+      fail: (err) => { paint(); showToast(err.message, 'error'); },
+    });
+    fetchJson(`/video-ideas/data?client=${encodeURIComponent(client)}`).then((r) => { data = r.data; if (document.body.contains(box)) paint(); }).catch(() => {});
+    paint();
+
+    return {
+      picked() {
+        if (!pick) return null;
+        const t = list[pick.t]; const h = t && t.hooks[pick.h];
+        return t && h ? { title: t.title, brief: h.brief } : null;
+      },
+    };
   }
 
   window.openNewPost = openNewPost;

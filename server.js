@@ -14,6 +14,7 @@ const { learnFacts } = require('./learn');
 const { createLibrary } = require('./library');
 const LIBIMPORT = require('./library-import');
 const SCOUT = require('./scout');
+const VIDEO_IDEAS = require('./video-ideas');
 const SHOPLIB = require('./shop-catalogue');
 const BIZREAD = require('./business-read');
 const { libraryGaps } = require('./library-gaps');
@@ -2874,7 +2875,7 @@ function writeMediaPrompts(business, { kind, idea, count, aspect, label, look, o
   try { brand = profile ? fs.readFileSync(profile.brandMdPath, 'utf8').slice(0, 4000) : ''; } catch { /* no brand profile: write without it */ }
   const task = postId ? PLANS.allTasks(business).find((t) => t.id === postId) : null;
   const next = festive && !idea ? festiveUpcoming(new Date(), 60).find((d) => !/online sale/i.test(d.name)) : null;
-  const post = task ? `${task.platform ? `${task.platform}: ` : ''}${task.topic}` : '';
+  const post = task ? `${task.platform ? `${task.platform}: ` : ''}${task.topic}${kind === 'videoplan' && task.brief ? `. Brief: ${task.brief.slice(0, 800)}` : ''}` : '';
   const ask = kind === 'videoplan'
     ? MEDIA_PROMPTS.buildPlanAsk({ idea, title, photoPath, post, brand, avoid: Array.isArray(avoid) ? avoid : [] })
     : MEDIA_PROMPTS.buildAsk({
@@ -3288,6 +3289,29 @@ app.post('/scout/trends/find', mediaRoute((b) => {
   return startScoutJob(key, 'trend-find', (step) => findTrends(b, step));
 }));
 app.get('/scout/trends', mediaRoute((b) => ({ runs: SCOUT_STORE.runs(b), job: jobView(scoutKey(b, 'trends')) }), { write: false }));
+
+// Video topics (video-ideas.js): 3 topics with hooks for one product, from
+// the brand and what is already saved (trend finds, competitor checks).
+// Nothing is searched here; GET tells the page how old the saved finds are.
+app.get('/video-ideas/data', mediaRoute((b) => ({ data: VIDEO_IDEAS.savedFinds(SCOUT_STORE, b).data }), { write: false }));
+app.post('/video-ideas', mediaRoute((b, body) => {
+  const product = typeof body.product === 'string' ? body.product.trim().slice(0, 120) : '';
+  if (!product) return { error: 'Pick a product or type what the video is about first.' };
+  const about = typeof body.about === 'string' ? body.about.slice(0, 300) : '';
+  const finds = VIDEO_IDEAS.savedFinds(SCOUT_STORE, b);
+  RUNS.step('Reading your brand, trends and competitors');
+  const ask = VIDEO_IDEAS.buildIdeasAsk({ product, about, brand: brandOf(b), finds, today: todayIso() });
+  const startedAt = Date.now();
+  return new Promise((resolve) => {
+    runClaude(ask, { timeoutMs: MEDIA_PROMPT_MS }, (err, stdout) => {
+      const topics = err ? [] : VIDEO_IDEAS.readIdeas(stdout, finds);
+      const at = new Date().toISOString();
+      logLine('timing.log', `${at} video-ideas ${Date.now() - startedAt}ms`);
+      logLine('invocations.log', `${at} video-ideas ${b || 'marketing-os'} ${topics.length ? 'SUCCESS' : 'FAIL'}`);
+      resolve(topics.length ? { topics: topics.map((t) => ({ ...t, hooks: t.hooks.map((h) => ({ ...h, brief: VIDEO_IDEAS.briefFor({ title: t.title, why: t.why, hook: h.line }) })) })), data: finds.data } : { error: 'No topics could be suggested this time. Try again, or type your own topic.' });
+    });
+  });
+}));
 
 // Write the note: the tab's skill explains the numbers on screen (only
 // those). Saved like any draft, so it also shows under Past reports.

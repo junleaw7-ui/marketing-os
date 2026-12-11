@@ -1871,3 +1871,39 @@ fieldset > .bo-money { margin-top: 10px; }
   .vm.is-first .vm-tier, .vm-made, .vp-confirm { animation: none; }
   .vm-tier:hover { transform: none; }
 }
+
+/* ---------- Pick a topic (newpost.js, Make a short video) ----------
+ * Cards follow the Component Library's Spotlight Card, light theme: a soft
+ * glow follows the pointer and the border lights up; they rise in one after
+ * another. Hooks are radio chips inside the card. */
+.vt { display: flex; flex-direction: column; gap: 10px; }
+.vt-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.vt-card { position: relative; overflow: hidden; display: flex; flex-direction: column; gap: 6px; padding: 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; cursor: pointer; transition: border-color 0.3s, box-shadow 0.25s, transform 0.25s var(--ease-out); }
+.vt-card.is-new { animation: lv-rise 0.45s var(--ease-out) both; animation-delay: calc(var(--i, 0) * 80ms); }
+.vt-card:hover { border-color: color-mix(in srgb, var(--ink) 25%, var(--border)); transform: translateY(-2px); box-shadow: 0 14px 30px -18px rgba(20, 20, 30, 0.28); }
+.vt-glow { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 0.3s; background: radial-gradient(260px circle at var(--mx, 50%) var(--my, 50%), color-mix(in srgb, var(--violet) 14%, transparent), transparent 70%); }
+.vt-card:hover .vt-glow { opacity: 1; }
+.vt-card > :not(.vt-glow) { position: relative; }
+.vt-card.is-on { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
+.vt-angle { align-self: flex-start; display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border-radius: 999px; font-size: var(--fs-xs); font-weight: 600; background: var(--fill); }
+.vt-brand { background: var(--mint); }
+.vt-competitor { background: var(--sky); }
+.vt-trend { background: var(--sun-soft); }
+.vt-title { font-size: var(--fs-md); line-height: 1.3; }
+.vt-why { color: var(--text-secondary); font-size: var(--fs-xs); line-height: 1.45; }
+.vt-src { align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; font-size: var(--fs-xs); color: var(--text-secondary); }
+.vt-hooks { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
+.vt-hook { display: flex; flex-direction: column; gap: 2px; text-align: left; padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); font: inherit; font-size: var(--fs-sm); line-height: 1.35; color: var(--text-primary); cursor: pointer; transition: border-color 0.2s, background 0.2s; }
+.vt-hook span { font-size: var(--fs-xs); font-weight: 600; color: var(--text-secondary); }
+.vt-hook:hover { border-color: color-mix(in srgb, var(--ink) 30%, var(--border)); }
+.vt-hook.is-on { border-color: var(--ink); background: var(--fill); }
+.vt-hook:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.vt-stale { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: var(--fs-xs); color: var(--text-secondary); }
+.vt-stale li { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.vt-foot { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+@media (max-width: 768px) { .vt-grid { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) {
+  .vt-card.is-new { animation: none; }
+  .vt-card:hover { transform: none; }
+  .vt-glow { display: none; }
+}

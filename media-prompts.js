@@ -127,6 +127,7 @@ function buildPlanAsk({ idea = '', title = '', photoPath = '', post = '', brand 
     '- hook: stops the scroll in the first second. Name the viewer\'s problem or moment, or ask a short question they would answer yes to.',
     '- show: what the product is, or one simple way to use it. Only facts written on the label in the photo, in the owner\'s idea, in the post or in the brand guide.',
     '- ask: one clear next step, the way the brand guide says customers buy or get in touch (for example WhatsApp or the shop). No price unless the idea gives one.',
+    !avoid.length ? '- When the post says "Open with this hook" and gives a line in quotes, use that line as the hook word for word.' : '',
     avoid.length ? `- The hook must be clearly different from these, already tried: ${avoid.map((a) => `"${a}"`).join(', ')}.` : '',
     '',
     'Rules:',

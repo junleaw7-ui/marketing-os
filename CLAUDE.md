@@ -184,6 +184,18 @@ those lines; **Try another opening** remakes only the Hook; **Add video B as a
 test post** copies the post (`testOf`), and What to do next compares the two
 only after the same number of days (`nextsteps.js`). The older shot-by-shot
 routes (`/media/clip`, `/media/join`) are still there.
+New post → Make a short video has **Pick a topic** (12 Dec 2026,
+`video-ideas.js`, `POST /video-ideas`, `mountTopics` in `public/newpost.js`):
+on the owner's click Claude suggests up to 3 topics for the product, from the
+brand, a competitor and a trend, using only what is saved (the last trend
+finds and competitor checks; nothing is searched, and the page offers Find
+trends / Check competitors first when they are over 7 days old or missing).
+Each topic has 3 hooks of different kinds (question, everyday moment, calls
+out who it is for, curious, how-to, quick tips; no result, fear or authority
+hooks). The server drops a hook that is too long, promises or names a
+competitor, and a competitor or trend topic whose link is not in the saved
+finds. The picked topic and hook go into the brief; `script-writing` and the
+video's Hook line use that hook word for word. Picking is optional.
 Canva is retired (11 Dec 2026, `status: "retired"` in `connectors.json`): it is
 not listed, can't be switched on and no run or button uses it.
 
@@ -372,7 +384,7 @@ a draft's prompt.
 **Start it**
 1. Follow "Local setup" in `README.md`. Claude Code must be installed and
    signed in, because drafts run through its `claude` command.
-2. Run `npm test`. All 29 suites should pass.
+2. Run `npm test`. All 30 suites should pass.
 3. Run `npm start` and open http://127.0.0.1:3000. Restart after changing
    `server.js` or `.env`.
 4. Read `docs/OWNER_WALKTHROUGH.md` to learn the screens, and

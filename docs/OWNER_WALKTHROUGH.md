@@ -278,24 +278,29 @@ off") are never followed.
 ### Share some news / Make a short video (Home)
 
 Same as Step A with **Share some news** (new hours, a closure, a new item,
-an event) or **Make a short video**. The video card writes a **script**.
-Then:
+an event) or **Make a short video**, which writes a **script** and then a
+15-second video:
 
-1. Open **Photos & videos** for the post and pick your real product photo in
+1. In **Make a short video**, pick the product, then under **Pick a topic**
+   click **Suggest topics**: three ideas, from your brand, a competitor and a
+   trend, each with three opening lines. Tap the line you like (or skip it),
+   then **Write my draft**: the script starts with that line. If your trend or
+   competitor checks are old, the page offers to check again first.
+2. Open **Photos & videos** for the post and pick your real product photo in
    step 1. In the video step pick **15-second video**.
-2. Type what the video is about in a few words (or nothing), and pick one:
+3. Type what the video is about in a few words (or nothing), and pick one:
    **Moving photos** (free: slow zooms over your own photos, your product
    exactly as it is), **AI opening** (about US$0.63: the first 5 seconds move
    with AI) or **All AI** (about US$1.89). Click **Make my video**; a paid
    choice asks once more with the price.
-3. You get one 15-second video in three parts: a question or problem, what
+4. You get one 15-second video in three parts: a question or problem, what
    the product is, and what to do next. A voice says each line and the words
    show on screen. Under it you see whether the voice said every line
    exactly; if not, it quotes what it said.
-4. To change the words, open **Write the words myself** (at most 11 words a
+5. To change the words, open **Write the words myself** (at most 11 words a
    line) and click **Make again with these words**. Only the changed lines
    are recorded again; the pictures stay. It is free.
-5. **Compare and check** the video against your real product before using
+6. **Compare and check** the video against your real product before using
    it. **Try another opening** makes only a new first part; **Add video B as
    a test post** puts it on a copy of the post. Post both; Insights compares
    them only after the same number of days.
