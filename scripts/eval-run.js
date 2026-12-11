@@ -29,7 +29,8 @@ const ROOT = path.join(__dirname, '..');
 const EVAL = path.join(ROOT, 'evaluation');
 const OUTPUT_DIR = path.join(ROOT, 'memory', 'obsidian-vault', 'output');
 const SETTINGS = JSON.parse(fs.readFileSync(path.join(ROOT, 'settings.json'), 'utf8'));
-const SERVER = 'http://127.0.0.1:3000';
+// EVAL_SERVER points at a dashboard started from a separate copy of the project.
+const SERVER = process.env.EVAL_SERVER || 'http://127.0.0.1:3000';
 const TIMEOUT_MS = SETTINGS.execution.timeoutMs;
 
 function arg(name) {
@@ -44,6 +45,21 @@ function businessPaths(business) {
   const dir = path.join(ROOT, 'clients', business);
   if (!fs.existsSync(path.join(dir, 'BRAND.md'))) throw new Error(`No clients/${business}/BRAND.md`);
   return { brand: path.join(dir, 'BRAND.md'), memory: path.join(dir, 'MEMORY.md'), label: business };
+}
+
+// Facts the owner checked in the business library. The structured system may
+// use them, so raters must not count them as invented.
+function libraryFacts(business) {
+  const file = business ? path.join(ROOT, 'clients', business, 'library.json') : path.join(ROOT, 'memory', 'library.json');
+  if (!fs.existsSync(file)) return [];
+  const lib = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const list = (v) => (Array.isArray(v) ? v : []);
+  return [
+    ...list(lib.facts).map((x) => x.text),
+    ...list(lib.contacts).map((x) => [x.label || x.name || x.type, x.value || x.text].filter(Boolean).join(': ')),
+    ...list(lib.answers).map((x) => [x.question || x.q, x.answer || x.a].filter(Boolean).join(' ')),
+    ...list(lib.products).map((x) => [x.name, x.for, x.price].filter(Boolean).join(' | ')),
+  ].filter(Boolean);
 }
 
 // The fenced block in baseline-prompt.md is the template, so the file the
@@ -151,9 +167,11 @@ async function studyA() {
   fs.mkdirSync(path.join(outDir, 'outputs'), { recursive: true });
 
   // Rater pack: briefs, allowed facts, and each business's brand guide.
+  const also = (s) => libraryFacts(s.business);
   const briefs = scenarios.map((s) => [
     `## ${s.id} — ${s.businessLabel} — ${s.skill}`, '', `Brief: ${s.brief}`, '',
     `Allowed facts: ${s.allowedFacts.join('; ')}`, '',
+    ...(also(s).length ? ['<details><summary>Also true: facts, contacts and prices the owner checked (do not count as invented)</summary>', '', ...also(s).map((x) => `- ${x}`), '', '</details>', ''] : []),
     '<details><summary>Brand guide</summary>', '', fs.readFileSync(businessPaths(s.business).brand, 'utf8').trim(), '', '</details>', '',
   ].join('\n'));
   fs.writeFileSync(path.join(outDir, 'briefs.md'), `# Study A briefs\n\n${briefs.join('\n')}`);

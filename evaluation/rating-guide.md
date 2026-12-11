@@ -47,7 +47,7 @@ information, also note "fair ask".
 ## Counts
 
 **Invented facts**: count each specific claim that is in neither the
-brief's allowed facts nor the brand guide. Examples:
+brief's allowed facts, its "Also true" list, nor the brand guide. Examples:
 - a price, date, time or code not given
 - a forecast ("reach 5,000 people")
 - a result or review
