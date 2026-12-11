@@ -12,6 +12,9 @@ layer, and a non-technical web dashboard.
 Using it: `USER_GUIDE.md` (day-to-day) and `docs/OWNER_WALKTHROUGH.md`
 (the whole flow button by button, and all 24 tools one by one).
 
+Taking over the project: read "Next person: start here" at the end of
+`CLAUDE.md`.
+
 ## What it does
 
 - 24 marketing skills organised into a 4-stage pipeline — **Foundation

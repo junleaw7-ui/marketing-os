@@ -343,3 +343,50 @@ Examples:
 "feat: add whatsapp-blast-writer skill"
 "fix: inject MEMORY.md tail into server prompt"
 "docs: update CLAUDE.md with Git workflow"
+
+## Next person: start here
+
+For whoever works on this next, person or Claude. Written 11 Dec 2026;
+update it when something here is done. Keep this section below "Git
+workflow": the server leaves out everything from there on when it builds
+a draft's prompt.
+
+**Start it**
+1. Follow "Local setup" in `README.md`. Claude Code must be installed and
+   signed in, because drafts run through its `claude` command.
+2. Run `npm test`. All 29 suites should pass.
+3. Run `npm start` and open http://127.0.0.1:3000. Restart after changing
+   `server.js` or `.env`.
+4. Read `docs/OWNER_WALKTHROUGH.md` to learn the screens, and
+   `docs/APP_SETUP.md` to connect an app.
+
+**Not on GitHub, ask the owner for it**
+- `.env` (keys), `clients/`, `actions/`, and the customer, shop, inbox and
+  photo files in `memory/`. They hold keys and personal data: never commit
+  them.
+- `evaluation/results/` (study drafts), `cp2_report/` (final report, to-do
+  page) and `logbook/`.
+
+**Still to do**
+- AP Hair's own Page: `.env` on the owner's computer still holds a test
+  Page. Put in AP Hair's Page ID, Page token and Instagram ID, then make
+  one real post with the owner there. No post has gone out for real yet.
+- Advertise: built, but only tried with the pretend Meta (Test). The ad
+  account is blocked. When there is one that works, follow "Advertise" in
+  `docs/APP_SETUP.md` and run one small ad. Meta's own guide could not be
+  opened while building, so check the field names in
+  `connectors/meta-ads/boosts.js` first.
+- Online copy: never run on a real host. Follow `docs/ONLINE.md`.
+- Evaluation: two people still have to score the Study A and C drafts, and
+  the owner sessions are not done (`evaluation/README.md`). Leave results
+  as [PENDING] until there is real data.
+- Report, logbook and system are due 24 Dec 2026.
+
+**Be careful**
+- Don't change `skills/`, the drafting prompt or the Claude model in
+  `settings.json` until the evaluation is finished: the drafts being
+  scored were made with them.
+- Ask the owner each time before a real post, a real message, a real ad or
+  a push to GitHub.
+- No skill or model may get a tool that posts, sends or spends.
+- Say what was really tested. Ads and posting have not run for real.
