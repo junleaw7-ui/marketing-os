@@ -160,20 +160,8 @@ The `image-generation` skill writes that same prompt (no long photo plan),
 and the empty photo area in a post's preview (**Add a photo**, only on posts
 that need one) opens Photos & videos with the post's idea filled in. There is
 no Picture box on the card; once an AI picture is there, its check is.
-
-The same New picture form has a second button, **Make in Canva**, for a
-business with Canva switched on. A small "What should Canva make?" choice
-picks one of four: a design with the owner's real photo placed as is, a
-design with words only, a Canva AI picture with no product, or a Canva AI
-picture that redraws the product (compared with the real photo, like
-Gemini). Write the prompt also fills the Headline and Short line, and the
-brand kit is used if the account has one. The server uploads the photo,
-makes the design and exports page 1 as a PNG (`create-upload-url`,
-`generate-image`, `get-generate-image-job`, `export-design` are
-`serverTools` in `connectors.json`: still blocked for every skill run).
-Each Canva result is "needs check" until the owner confirms its words,
-prices and pictures; its card has **Edit in Canva** and **Get the latest
-from Canva** to bring edits back.
+Canva is retired (11 Dec 2026, `status: "retired"` in `connectors.json`): it is
+not listed, can't be switched on and no run or button uses it.
 
 Each post has one button, **Post** (**Send** on WhatsApp and email), with
 **Now** or **At a time** (`public/post-send.js`). Facebook, Instagram and

@@ -37,15 +37,6 @@ App id: `meta`
 4. In .env, set META_PAGE_ID and META_PAGE_ACCESS_TOKEN. For ad results, also set META_AD_ACCOUNT_ID (the number after act_) and META_ADS_ACCESS_TOKEN (the long-lived user token).
 5. Restart the dashboard, then run the check at the top of this page.
 
-## Canva
-
-App id: `canva`
-
-1. In a terminal in this project folder, run: claude mcp add --transport http canva https://mcp.canva.com/mcp
-2. Run claude, type /mcp, choose canva, and sign in to Canva in the browser window that opens.
-3. Restart the dashboard, then run the check at the top of this page. It also reports any new Canva tool this system has not classified yet.
-4. Brand templates and brand kits need Canva Pro or above; the other tools work on all plans.
-
 ## Web search
 
 App id: `web-search`

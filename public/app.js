@@ -242,7 +242,7 @@ const SEARCH_PAGES = [
   ['#/inbox', 'Messages', 'WhatsApp, Gmail, Instagram and Facebook messages, with drafted replies'],
   ['#/posts', 'Plan this week', 'Plan the posts for the week'],
   ['#/calendar', 'Calendar', 'Every post on its day: planned, scheduled and posted'],
-  ['#/studio', 'Photos & videos', 'Product photos, AI photos and videos, Canva'],
+  ['#/studio', 'Photos & videos', 'Product photos, AI photos and videos'],
   ['#/results', 'Ad results', 'Facebook and Instagram ads'],
   ['#/profile', 'Brand profile', 'How your business sounds, facts, contacts and standard answers'],
   ['#/shop', 'Shop', 'Your products and prices, from files and screenshots'],
@@ -4849,13 +4849,9 @@ async function loadPostCampaigns(el, fresh) {
 // What a skill asked the system to make from its draft, checked by the
 // server against a fixed catalog. Each card is a button: the server makes it
 // only when the owner clicks. Charts, tables and calendar rows belong on the
-// Insights page; photos, videos and Canva designs stay with the draft.
+// Insights page; photos and videos stay with the draft.
 const MAKE_PRESETS = { clean: 'Clean shop photo', lifestyle: 'In a real setting', festive: 'Festive season', flatlay: 'Flat lay', banner: 'Space for text', custom: 'Your own setting' };
 const MAKE_MOTIONS = { push: 'Slow zoom in', orbit: 'Turn around it', ambient: 'Still camera, gentle movement' };
-const MAKE_CANVA = {
-  instagram_post: 'Instagram post', instagram_carousel: 'Instagram carousel', story: 'Story', presentation: 'Presentation',
-  document: 'Document', youtube_thumbnail: 'YouTube thumbnail', facebook_post: 'Facebook post', shop_product_image: 'Shop product image',
-};
 const MAKE_APPS = { 'google-sheets': 'Google Sheets', meta: 'Meta (Facebook and Instagram)', 'sample-data': 'Business records', file: 'Attached file' };
 
 function makeCardView(c) {
@@ -4872,12 +4868,8 @@ function makeCardView(c) {
         detail: [MAKE_MOTIONS[c.motion] || c.motion, c.aspect, c.note].filter(Boolean).join(' · '),
         button: 'Make video', note: 'You see the price before anything is made.',
       };
-    case 'canva_design':
-      return {
-        icon: 'layers', title: `Canva ${MAKE_CANVA[c.format] || c.format}: ${c.title}`,
-        detail: `${c.pages.length} ${c.pages.length === 1 ? 'page' : 'pages'}${c.uses_product_photo ? ' · leaves space for your product photo' : ''}`,
-        button: 'Make in Canva', note: 'A new design in your own Canva, with this draft\'s text. Takes about 1 to 2 minutes.',
-      };
+    case 'canva_design': // retired: older drafts may still carry one
+      return null;
     case 'chart':
     case 'table': {
       const src = c.source || {};
@@ -4998,10 +4990,8 @@ function renderMakeCards(skillName, filename) {
           ${v.disabled ? `<span class="make-soon">${escapeHtml(v.disabled)}</span>` : ''}
         </li>`).join('')}
     </ul>
-    <div class="make-photo" id="make-photo" hidden></div>
-    <div class="make-canva" id="make-canva" hidden></div>`;
+    <div class="make-photo" id="make-photo" hidden></div>`;
   el.hidden = false;
-  if (cards.some((c) => c.type === 'canva_design')) renderCanvaDesigns(filename);
   // Photos already made for this draft open the maker straight away.
   const photoCard = cards.find((c) => c.type === 'photo');
   if (photoCard) openMakePhoto(photoCard, filename, { onlyIfMade: true });
@@ -5017,95 +5007,11 @@ function renderMakeCards(skillName, filename) {
         openMakePhoto(card, filename);
         return;
       }
-      if (card && card.type === 'canva_design') {
-        makeInCanva(btn, filename, Number(btn.dataset.make));
-        return;
-      }
       if (card && card.type === 'video') {
         openStudioFrom({ text: panelFullText(), skillName, draft: filename, taskId: panelTaskId(), postTopic: state.panelTaskTopic || '', card });
       }
     });
   });
-}
-
-/* ---------- Make in Canva, under the draft ---------- */
-
-// One click makes a new design in the owner's Canva (canva.js); the designs
-// made from this draft are listed with their preview and an Open in Canva link.
-// The design is made as a background job on the server; while one is
-// running, this asks again every 5 seconds. A failure stays shown here
-// (not a passing toast) until the owner tries again.
-let canvaPoll = null;
-async function renderCanvaDesigns(filename) {
-  const box = document.getElementById('make-canva');
-  if (!box) return;
-  let items = [];
-  let jobs = [];
-  try { ({ items, jobs = [] } = await fetchJson(`/canva/designs?${mediaQ()}&draft=${encodeURIComponent(filename)}`)); } catch (err) { return; }
-  if (panelDraft.filename !== filename || !document.body.contains(box)) return;
-  const making = jobs.filter((j) => j.state === 'making');
-  const failed = jobs.filter((j) => j.state === 'failed');
-  document.querySelectorAll('.make-btn').forEach((b) => {
-    const card = panelDraft.make[Number(b.dataset.make)];
-    if (!card || card.type !== 'canva_design') return;
-    const busy = making.some((j) => j.index === Number(b.dataset.make));
-    b.disabled = busy;
-    b.textContent = busy ? 'Making…' : 'Make in Canva';
-  });
-  clearTimeout(canvaPoll);
-  if (making.length) canvaPoll = setTimeout(() => { if (panelDraft.filename === filename) renderCanvaDesigns(filename); }, 5000);
-  if (box.dataset.wasMaking && !making.length && !failed.length && items.length) showToast(items[items.length - 1].thumb ? 'Your Canva design is ready below.' : 'Your Canva design is ready. Open it in Canva to see it.', 'success');
-  box.dataset.wasMaking = making.length ? '1' : '';
-  if (!items.length && !making.length && !failed.length) { box.hidden = true; box.innerHTML = ''; return; }
-  const mins = (j) => Math.max(0, Math.round((Date.now() - j.startedAt) / 60000));
-  box.innerHTML = `
-    <p class="mp-step">Canva designs from this draft</p>
-    ${making.map((j) => `<p class="mc-making" role="status">Making the design in your Canva… usually 1 to 3 minutes${mins(j) ? ` (${mins(j)} min so far)` : ''}. You can keep editing the text or close this box.</p>`).join('')}
-    ${failed.map((j) => `<p class="ic-error" role="alert">${escapeHtml(j.error)}</p>`).join('')}
-    <ul class="mp-grid">
-      ${items.map((d, n) => `
-        <li class="mp-item">
-          ${d.thumb
-            ? `<img src="${escapeHtml(`${d.thumb}&${mediaQ()}`)}" alt="Design ${n + 1}: ${escapeHtml(d.title)}">`
-            : `<div class="mc-nothumb">${icon('layers', 26)}<span>Canva draws the preview after you open the design once.</span>
-                ${d.pageText.length ? `<ol class="mc-pages">${d.pageText.map((t) => `<li>${escapeHtml(t)}</li>`).join('')}</ol>` : ''}</div>`}
-          <div class="mp-item-head"><b>Design ${n + 1}</b><span class="mp-cost">${d.pages} ${d.pages === 1 ? 'page' : 'pages'}</span></div>
-          <div class="mp-actions">
-            <a class="run-btn" href="${escapeHtml(d.editUrl)}" target="_blank" rel="noopener noreferrer">Open in Canva</a>
-            ${d.thumb ? '' : `<button type="button" class="secondary-btn" data-refresh="${escapeHtml(d.id)}">Refresh preview</button>`}
-          </div>
-        </li>`).join('')}
-    </ul>
-    `;
-  box.hidden = false;
-  box.querySelectorAll('[data-refresh]').forEach((b) => b.addEventListener('click', async () => {
-    b.disabled = true;
-    b.textContent = 'Asking Canva…';
-    try {
-      const out = await postDashboard(`/canva/${encodeURIComponent(b.dataset.refresh)}/refresh`, { clientName: state.activeClient });
-      showToast(out.ready ? 'Preview updated.' : 'Canva has no preview yet. Open the design in Canva once, then try again.', out.ready ? 'success' : 'error');
-    } catch (err) { showToast(err.message, 'error'); }
-    if (panelDraft.filename === filename) renderCanvaDesigns(filename);
-  }));
-}
-
-async function makeInCanva(btn, filename, index) {
-  const box = document.getElementById('make-canva');
-  btn.disabled = true;
-  btn.textContent = 'Making…';
-  try {
-    await postDashboard('/canva/make', { clientName: state.activeClient, draft: filename, i: index });
-  } catch (err) {
-    // e.g. Canva not switched on for this business: keep the reason in view.
-    btn.disabled = false;
-    btn.textContent = 'Make in Canva';
-    if (box) {
-      box.hidden = false;
-      box.innerHTML = `<p class="mp-step">Canva designs from this draft</p><p class="ic-error" role="alert">${escapeHtml(err.message)}</p>`;
-    }
-    return;
-  }
-  renderCanvaDesigns(filename);
 }
 
 /* ---------- Make photo, under the draft ---------- */
@@ -7072,6 +6978,8 @@ async function renderStudio(view, opts = {}) {
     const chosen = items.find((i) => i.id === state.studioSel[state.activeClient]);
     return chosen && mediaUsable(chosen) && chosen.source !== 'canva' ? chosen : items.find((i) => i.source === 'upload') || null;
   };
+  // Canva is retired (connectors.json): its controls show only if it returns.
+  const useCanva = Boolean(st.canva && st.canva.offered);
   const vModel = st.higgsfield.models[0] || {};
   const hand = state.studioHandoff && state.studioHandoff.client === state.activeClient ? state.studioHandoff : null;
   const handBanner = hand ? `
@@ -7119,14 +7027,14 @@ async function renderStudio(view, opts = {}) {
         <label class="brief-label" for="st-scene">Prompt <span id="st-scene-need"></span>
           <textarea class="brief-input" id="st-scene" rows="3" maxlength="400"></textarea>
         </label>
-        <div class="studio-row">
+        ${useCanva ? `<div class="studio-row">
           <label class="brief-label">Headline (Canva)
             <input type="text" class="brief-input" id="st-headline" maxlength="120" placeholder="A few words on the design">
           </label>
           <label class="brief-label">Short line (Canva, optional)
             <input type="text" class="brief-input" id="st-line" maxlength="300" placeholder="A date, price or what to do">
           </label>
-        </div>
+        </div>` : ''}
         <div class="studio-row">
           <label class="brief-label">Size
             <select id="st-aspect">${Object.entries(st.aspects).map(([v, l]) => `<option value="${escapeHtml(v)}">${escapeHtml(l)}</option>`).join('')}</select>
@@ -7135,7 +7043,7 @@ async function renderStudio(view, opts = {}) {
             <select id="st-count">${[1, 2, 3, 4].map((n) => `<option value="${n}"${n === 2 ? ' selected' : ''}>${n}</option>`).join('')}</select>
           </label>
         </div>
-        <fieldset class="studio-canva-modes"${st.canva && st.canva.ready ? '' : ' disabled'}>
+        ${useCanva ? `<fieldset class="studio-canva-modes"${st.canva.ready ? '' : ' disabled'}>
           <legend class="brief-label">What should Canva make?</legend>
           ${[
             ['photo-design', 'Design with my photo'],
@@ -7143,14 +7051,14 @@ async function renderStudio(view, opts = {}) {
             ['ai', 'AI picture, no product (uses Canva AI credits)'],
             ['ai-product', 'AI picture of my product'],
           ].map(([v, l], n) => `<label class="studio-mode"><input type="radio" name="st-canva-mode" value="${v}"${n === 0 ? ' checked' : ''}><span><b>${escapeHtml(l)}</b></span></label>`).join('')}
-        </fieldset>
+        </fieldset>` : ''}
         <div class="studio-make-row">
           <button type="button" class="run-btn" id="st-make"></button>
-          <button type="button" class="run-btn studio-canva-btn" id="st-canva"${st.canva && st.canva.ready ? '' : ' disabled'}>Make in Canva</button>
+          ${useCanva ? `<button type="button" class="run-btn studio-canva-btn" id="st-canva"${st.canva.ready ? '' : ' disabled'}>Make in Canva</button>` : ''}
         </div>
-        ${st.canva && st.canva.ready ? '' : `<p class="studio-hint">Canva is ${st.canva && st.canva.setUp ? 'not switched on for this business' : 'not set up'}: switch it on with Connected apps in the menu to make Canva designs here.</p>`}
+        ${!useCanva || st.canva.ready ? '' : `<p class="studio-hint">Canva is ${st.canva.setUp ? 'not switched on for this business' : 'not set up'}: switch it on with Connected apps in the menu to make Canva designs here.</p>`}
         <div class="loading-state" id="st-make-loading" hidden>Gemini is making your photos (about 10–30 seconds; you can leave this page)${DOTS}</div>
-        <div class="loading-state" id="st-canva-loading" hidden>Canva is making it and bringing it back here (usually 1–3 minutes; you can leave this page)${DOTS}</div>
+        ${useCanva ? `<div class="loading-state" id="st-canva-loading" hidden>Canva is making it and bringing it back here (usually 1–3 minutes; you can leave this page)${DOTS}</div>` : ''}
       </section>
       <section class="studio-card">
         <h2><span class="studio-step">3</span> Video</h2>
@@ -7216,8 +7124,8 @@ async function renderStudio(view, opts = {}) {
     setRadio('st-motion', hand.motion);
     if (hand.note) view.querySelector('#st-vnote').value = hand.note;
     if (hand.idea) { view.querySelector('#st-idea').value = hand.idea; view.querySelector('#st-videa').value = hand.idea; }
-    if (hand.headline) view.querySelector('#st-headline').value = hand.headline;
-    if (hand.line) view.querySelector('#st-line').value = hand.line;
+    if (useCanva && hand.headline) view.querySelector('#st-headline').value = hand.headline;
+    if (useCanva && hand.line) view.querySelector('#st-line').value = hand.line;
     const clearBtn = view.querySelector('#st-hand-clear');
     if (clearBtn) clearBtn.addEventListener('click', () => { state.studioHandoff = null; router(); });
     const backBtn = view.querySelector('#st-hand-back');
@@ -7285,7 +7193,7 @@ async function renderStudio(view, opts = {}) {
       idle: () => { go.disabled = false; view.querySelector(loadingSel).hidden = true; },
       done: (out, { late, run }) => {
         targetEl.value = out.prompt;
-        if (kind === 'photo') {
+        if (kind === 'photo' && useCanva) {
           if (out.headline !== undefined) view.querySelector('#st-headline').value = out.headline;
           if (out.line !== undefined) view.querySelector('#st-line').value = out.line;
         }
@@ -7322,7 +7230,7 @@ async function renderStudio(view, opts = {}) {
       } catch (err) { watchCanva(); }
     }, 6000);
   };
-  canvaBtn.addEventListener('click', async () => {
+  if (canvaBtn) canvaBtn.addEventListener('click', async () => {
     const mode = (view.querySelector('input[name="st-canva-mode"]:checked') || {}).value;
     if ((mode === 'photo-design' || mode === 'ai-product') && !pick()) { showToast('Pick or upload your product photo in step 1 first.', 'error'); return; }
     canvaBtn.disabled = true;
@@ -7337,7 +7245,7 @@ async function renderStudio(view, opts = {}) {
     } catch (err) { canvaBtn.disabled = false; showToast(err.message, 'error'); }
   });
   // Came back while Canva is still making one: keep watching.
-  if (st.canva && st.canva.ready) {
+  if (useCanva && st.canva.ready) {
     fetchJson(canvaJobsUrl()).then(({ jobs }) => {
       if (jobs[0] && jobs[0].state === 'making') { canvaBtn.disabled = true; canvaLoading.hidden = false; watchCanva(); }
     }).catch(() => {});

@@ -160,13 +160,11 @@ test('errors: app off, run failed, model reported failure', async () => {
   assert.match((await setup({ reply: { error: 'Canva is down' } }).maker.make('', { card, draft: 'd-1.md', index: 0 })).error, /Canva is down/);
 });
 
-test('forTools allows only the three Canva tools and removes the rest', () => {
+test('Canva is retired: not listed, refused, and its tools stay blocked', () => {
   const connectors = createConnectors(path.join(__dirname, '..'));
-  const off = connectors.forTools('canva', 'nobody-here', ['create-design']);
-  assert.match(off.error, /not switched on|not set up/);
-  assert.match(connectors.forTools('canva', '', ['edit-design']).error || '', /Not an allowed|not switched on|not set up/);
-  assert.match(connectors.forTools('canva', '', ['upload-asset-from-url']).error || '', /Not an allowed|not switched on|not set up/);
-  // Build the args with linking ignored, to check the tool lists.
+  assert.ok(!connectors.list('').some((a) => a.id === 'canva'));
+  assert.match(connectors.forTools('canva', '', ['create-design']).error, /no longer used/);
+  assert.match(connectors.setLinked('canva', '', true).error, /no longer used/);
   const entry = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'connectors.json'), 'utf8'));
   const canva = (entry.connectors || entry).canva;
   for (const t of ['create-design', 'get-create-design-async-job', 'read-design']) {

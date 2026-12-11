@@ -2,7 +2,7 @@
 // after its text. The model never makes anything itself. It ends its draft
 // with one ```make block of JSON; the server checks every card against this
 // catalog, keeps the ones that pass, and drops the rest with a reason. The
-// owner then presses a button (Make photo, Make in Canva, ...) and the
+// owner then presses a button (Make photo, Make video, ...) and the
 // server, never the model, does the work.
 //
 // The pattern follows json-render (github.com/vercel-labs/json-render) and
@@ -148,6 +148,7 @@ const CATALOG = {
   },
   canva_design: {
     label: 'Canva design',
+    retired: true, // not offered since 11 Dec 2026; kept so older drafts still read
     where: 'draft',
     skills: ['carousel-production', 'thumbnail-and-cover-design', 'deck-production', 'lead-magnet-builds'],
     about: 'A new Canva design made when the owner clicks Make in Canva. Page text comes only from this draft.',
@@ -184,7 +185,7 @@ const CATALOG = {
 };
 
 function typesFor(skillName) {
-  return Object.keys(CATALOG).filter((t) => CATALOG[t].skills.includes(skillName));
+  return Object.keys(CATALOG).filter((t) => !CATALOG[t].retired && CATALOG[t].skills.includes(skillName));
 }
 
 // Checks one card. Returns { card } or { error }.

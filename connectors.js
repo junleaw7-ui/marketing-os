@@ -65,8 +65,10 @@ function createConnectors(root) {
     return commandCache[cmd];
   }
 
-  // 'coming-next' | 'needs-setup' | 'ready', plus what's missing.
+  // 'retired' | 'coming-next' | 'needs-setup' | 'ready', plus what's missing.
+  // Retired: no longer used. Not listed, can't be switched on, feeds no run.
   function status(entry) {
+    if (entry.status === 'retired') return { state: 'retired', missing: [] };
     if (entry.status === 'coming-next') return { state: 'coming-next', missing: [] };
     const missing = [];
     for (const name of entry.requiredEnv || []) {
@@ -86,7 +88,7 @@ function createConnectors(root) {
 
   function list(clientName) {
     const state = readState();
-    return Object.entries(catalog()).map(([id, entry]) => {
+    return Object.entries(catalog()).filter(([, entry]) => entry.status !== 'retired').map(([id, entry]) => {
       const { state: appState, missing } = status(entry);
       return {
         id,
@@ -109,6 +111,7 @@ function createConnectors(root) {
     const entry = catalog()[id];
     if (!entry) return { error: 'Unknown app.' };
     const { state: appState } = status(entry);
+    if (appState === 'retired') return { error: `${entry.name} is no longer used.` };
     if (appState === 'coming-next') return { error: `${entry.name} is not available yet.` };
     if (appState !== 'ready') return { error: `${entry.name} is not set up on this computer yet. The steps are in docs/APP_SETUP.md.` };
     const state = readState();
@@ -228,6 +231,7 @@ function createConnectors(root) {
   function forTools(appId, clientName, tools) {
     const entry = catalog()[appId];
     if (!entry || !entry.mcp) return { error: 'Unknown app.' };
+    if (status(entry).state === 'retired') return { error: `${entry.name} is no longer used.` };
     if (status(entry).state !== 'ready') return { error: `${entry.name} is not set up yet.` };
     if (!isLinked(readState(), appId, clientName)) return { error: `${entry.name} is not switched on for this business. Switch it on with the plug button in the top bar.` };
     const known = new Set([...(entry.readTools || []), ...(entry.draftTools || [])]);

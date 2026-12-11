@@ -2861,7 +2861,7 @@ function writeMediaPrompt(business, { kind, idea, preset, motion, sourceId } = {
   const prompt = [
     ...(skillRules ? [`--- SKILL DEFINITION (image-generation) ---`, skillRules, `--- END SKILL DEFINITION ---`, `Use its Prompt rules here, but reply only in the JSON form below, with no make card.`, ``] : []),
     kind === 'photo'
-      ? `Write the setting for an AI product photo. An image model will place the owner's real product, unchanged, into this setting. The same prompt may set the look of a Canva design or a Canva AI picture.`
+      ? `Write the setting for an AI product photo. An image model will place the owner's real product, unchanged, into this setting.`
       : `Write what moves in a short AI video made from one product photo. The camera movement is already chosen: "${motionLabel}".`,
     kind === 'photo' ? `Kind of photo: ${presetInfo.label} (${presetInfo.hint}).` : '',
     usablePhoto ? `The product photo is at ${usablePhoto}. Open it with the Read tool only to see what the product is and what would suit it.` : '',
@@ -2932,7 +2932,7 @@ function mediaRoute(handler, { write = true } = {}) {
 // Canva: ready (set up and switched on for this business) for Make in Canva.
 app.get('/media/status', mediaRoute((b) => {
   const canva = CONNECTORS.list(b).find((x) => x.id === 'canva');
-  return { ...MEDIA.status(), canva: { ready: Boolean(canva && canva.linked), setUp: Boolean(canva && canva.status === 'ready') } };
+  return { ...MEDIA.status(), canva: { offered: Boolean(canva), ready: Boolean(canva && canva.linked), setUp: Boolean(canva && canva.status === 'ready') } };
 }, { write: false }));
 app.get('/media', mediaRoute((b) => ({ items: MEDIA.list(b) }), { write: false }));
 app.get('/media/file/:id', (req, res) => {
@@ -3372,7 +3372,7 @@ app.get('/needs', mediaRoute((b) => {
     messages: INBOX.list(b),
     actions: ACTIONS.list(b),
     media: MEDIA.list(b),
-    designs: CANVA.list(b),
+    designs: CONNECTORS.list(b).some((x) => x.id === 'canva') ? CANVA.list(b) : [],
     posts: (() => {
       const actions = ACTIONS.list(b);
       return ((PLANS.current(b).plan || {}).tasks || []).filter((t) => t.postAt).map((t) => ({

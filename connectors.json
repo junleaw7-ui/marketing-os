@@ -180,7 +180,8 @@
   "canva": {
     "name": "Canva",
     "summary": "Look up your designs, brand templates, and brand kit, and turn image, cover, carousel, and deck briefs into new Canva designs for you to edit.",
-    "status": "available",
+    "status": "retired",
+    "_retired": "Not used since 11 Dec 2026: photos are made with Gemini. A retired app is not listed, cannot be switched on and never feeds a run.",
     "mcp": {
       "type": "http",
       "url": "https://mcp.canva.com/mcp"

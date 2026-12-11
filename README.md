@@ -92,8 +92,7 @@ Using it: `USER_GUIDE.md` (day-to-day) and `docs/OWNER_WALKTHROUGH.md`
   only its read tools; drafts go through `connectors/sheets-draft-gateway/`,
   which can only append one row, marked "Draft - owner to review", to a
   sheet inside the owner's shared folder (the vendor's own add/update tools
-  can insert at the top or overwrite cells, so they are blocked), **Canva**
-  (read, and new designs as drafts), and **Web search** (Claude's built-in
+  can insert at the top or overwrite cells, so they are blocked), and **Web search** (Claude's built-in
   WebSearch, read only, no key) for Competitor Analysis and Trend
   Monitoring, and a **Web page reader** (the official mcp-server-fetch,
   pinned, public pages only) for Competitor Analysis and Landing Page

@@ -78,7 +78,7 @@ const PRESETS = {
   },
   banner: {
     label: 'Space for text',
-    hint: 'Product to one side, empty space to add words in Canva.',
+    hint: 'Product to one side, empty space to add words later.',
     scene: 'product photo with the product on the right third of the frame and a clean, uncluttered area on the left for a headline to be added later, soft light, simple background',
   },
   custom: {

@@ -123,7 +123,6 @@ is switched on for.
 |---|---|---|
 | **Google Sheets** | Reads your content calendar, customer questions and weekly numbers; can add calendar rows marked "Draft - owner to review" | You keep a calendar or numbers in a sheet |
 | **Meta (Facebook and Instagram)** | Reads your Page and Instagram posts, insights and ad results | You want real numbers in Insights and Ad results |
-| **Canva** | Lets **Make in Canva** create new designs in your own Canva (never edits existing ones) | You want carousels, covers, decks or guides made for you |
 | **Facebook and Instagram posting** | Lets **Post** put your posts on your own Page and Instagram, now or at a time | You want posts to go out from here |
 | **Web search / Web page** | Lets competitor and trend tools check the web | You want the assistant to look things up |
 | **Business records** | Tables kept on this computer: post results, customer questions, the content calendar | You keep your records in the dashboard instead of a sheet |
@@ -182,8 +181,7 @@ Only posts that need a picture show an empty photo area.
    product (good light, whole product in view, label not covered), or pick
    one you uploaded before.
 3. Under **2. New picture**, check the idea, click **Write the prompt**,
-   change anything, then click **Make** (about 10 to 30 seconds). Or use
-   **Make in Canva** for a design with words or a price.
+   change anything, then click **Make** (about 10 to 30 seconds).
 4. Each AI result shows **Needs your check**. Click **Compare and check**:
    your real photo and the AI photo side by side. Tick **The product looks
    the same as my real one** only if it does, then **Save**. If not,
@@ -230,8 +228,7 @@ claims, wrong dates, off-brand lines. It suggests fixes; you decide.
 **Now**), each with one button: a post that didn't go out (**See why**),
 anything waiting for your OK, this week's posts still to
 finish and what they need (**Open Posts**), messages to answer (**Open
-Inbox**), an AI photo to check (**Compare and check**), a Canva design to
-finish (**Open in Canva**), a Meta token ending (**Settings**). When
+Inbox**), an AI photo to check (**Compare and check**), a Meta token ending (**Settings**). When
 it says **Nothing needs you right now**, you are done.
 
 ---
@@ -341,21 +338,6 @@ Only people who agreed get a broadcast. Anyone who replies **STOP** (or
 import never takes them off it. The list stays on your computer and the
 dashboard never sends to it. WhatsApp only delivers a broadcast to people
 who saved your number.
-
-### Make it in Canva (carousels, covers, decks, free guides)
-
-1. Run **Carousel Production**, **Thumbnail And Cover Design**, **Deck
-   Production** or **Lead Magnet Builds** (see section 5).
-2. Under the draft, **Make from this draft → Canva [type]: [title]**, click
-   **Make in Canva**. It runs in the background, usually 1 to 3 minutes; you
-   can close the box.
-3. The design appears under **Canva designs from this draft** as **Design
-   1** with each page's text. Click **Open in Canva** to add your photos and
-   finish the look, then download or share it from Canva. Canva draws the
-   preview picture only after you open the design once: click **Refresh
-   preview** afterwards.
-4. Needs Canva switched on for your business (section 2). If not, the box
-   says so: use **Connected apps** in the menu.
 
 ### Insights: what your numbers and customers say
 
@@ -523,7 +505,7 @@ this draft** chips that open the natural next tool with this draft attached.
 - *Type*: the topic and number of slides. Example: "Instagram carousel: 4
   drinks to start your morning, using our kopi, teh tarik, matcha latte and
   iced lemon tea."
-- *You get*: slide-by-slide text, then **Make in Canva** for the design.
+- *You get*: slide-by-slide text to copy into your own design app.
 
 **10. Image Generation** (human-assisted)
 - *Where*: **Posts → Picture → Plan the picture**, or All tools → Plan a
@@ -532,15 +514,14 @@ this draft** chips that open the natural next tool with this draft attached.
   customers we're closed on 25 Dec and open again on 26 Dec. Christmas feel."
 - *Attach*: a photo of your real product.
 - *You get*: a phone-photo plan and an AI scene, then **Make photo** (Step C).
-  The product is never invented; only the scene around it is new. Add words
-  and prices in Canva.
+  The product is never invented; only the scene around it is new.
 
 **11. Thumbnail And Cover Design** (human-assisted)
 - *Where*: under an image or video draft, or All tools → Plan a photo or
   design.
 - *Type*: which cover. Example: "Shopee main product photo for our Mother's
   Day carnation bouquet. No text on the image."
-- *You get*: a design brief at the right size, then **Make in Canva**.
+- *You get*: a design brief at the right size.
 
 **12. Script Writing** (fully autonomous)
 - *Where*: **Home → Make a short video**, or All tools → Make a short video.
@@ -599,7 +580,7 @@ this draft** chips that open the natural next tool with this draft attached.
   at a Subang mall for a booth at their Mother's Day weekend market. We sell
   bouquets from RM89."
 - *You get*: slide-by-slide headline, three points and speaker notes, with
-  [NEED: ...] for missing proof, then **Make in Canva** for the deck.
+  [NEED: ...] for missing proof.
 
 **19. Sponsor Relationships** (human-led)
 - *Where*: All tools → Work with partners.
@@ -644,7 +625,7 @@ this draft** chips that open the natural next tool with this draft attached.
   coming to our cafe: opening hours Sat-Sun 8am-3pm, high chairs available,
   groups of 8+ WhatsApp ahead."
 - *You get*: the guide or checklist, the message that sends it and one
-  follow-up, then **Make in Canva** for the printable version.
+  follow-up.
 
 **24. Reply and Route** (human-assisted)
 - *Where*: **Messages → Inbox** (or **Home → Answer a customer / Handle an
@@ -663,9 +644,6 @@ this draft** chips that open the natural next tool with this draft attached.
 |---|---|
 | "This took longer than ... minutes" | Click **Try again**; a shorter request is usually quicker. Your request is kept. |
 | A file "couldn't be read" / "Old Word files (.doc)" | Save it as .docx / .xlsx / PDF and add it again. |
-| "Canva is not switched on for this business" | **Connected apps** in the menu, switch on **Canva**. |
-| "Canva may still have made it" | Look in your Canva's recent designs before trying again, so you don't get two. The dashboard also searches for it and lists it if found. |
-| Canva design has no preview | Open it once in Canva, then **Refresh preview**. |
 | "Today's limit of 40 AI photos is reached" | It resets tomorrow (or change `media.dailyImages` in settings.json). |
 | A Meta token "stopped working" | Make a new token (README, Meta setup) and update .env. |
 | A chart says "The attached file ... is no longer here" | Attach the sheet again and run the tool again. |

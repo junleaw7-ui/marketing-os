@@ -38,7 +38,7 @@ GPU. It stays the fallback if hosted output changes products too often.
    US$0.034 each at 1K): presets Clean shop photo, In a real setting,
    Festive season, Flat lay, Space for text, Describe it yourself; sizes
    1:1, 4:5, 9:16, 16:9; 1 to 4 at a time. The prompt never asks for
-   words, prices or logos on the picture (added in Canva afterwards).
+   words, prices or logos on the picture.
 3. **Video** (Higgsfield **MAGI-2** only, `sand/magi-2/image-to-video`:
    1080p, US$0.08/s with audio included; fields from its API reference:
    `image_url`, `prompt`, `duration` 4-30, `resolution` "1080p",

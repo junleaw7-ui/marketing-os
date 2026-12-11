@@ -65,7 +65,6 @@ first (marked **Now**), each with one button:
 - **sending is paused** while posts are scheduled
 - an AI photo or video that needs your **product check**
   (**Compare and check** opens it right there)
-- a **Canva design to finish** (**Open in Canva**)
 - a **Meta token** that has stopped working or ends soon
 - **posts this week to finish**, and what they need next (words, a
   picture, a time or your OK)
@@ -307,7 +306,7 @@ one** only if it does; otherwise delete it and make another. Only your
 own photos and checked ones can be used when you schedule a post (**Or
 one from Photos & videos** in the Schedule form) or turned into a video.
 
-Words and prices are never put on the picture: add them in Canva. Your
+Words and prices are never put on the picture. Your
 photos stay on this computer, in your business's own folder, and are
 only sent to Google or Higgsfield when you click Make.
 
@@ -331,17 +330,6 @@ make from it, each with its own button. Nothing is made until you click.
 videos above); **Make video** opens Photos & videos with the settings
 already filled in. **Show on Insights** opens the chart, table or planned
 posts on the Insights page.
-
-**Make in Canva** (on carousel, cover, deck and lead-magnet drafts) makes a
-new design in your own Canva with exactly the draft's text, one page per
-slide. It takes about 1 to 2 minutes and needs Canva switched on for your
-business (**Connected apps** at the bottom of the menu). It only creates new designs: it
-never changes, shares or deletes anything already in your Canva. Each
-design is listed under the draft with **Open in Canva**. Canva draws the
-preview picture only after you've opened the design once, so until then
-you see the text on each page; click **Refresh preview** after opening
-it. Add your own photos and finish the look in Canva, then download or
-share it from there.
 
 Under a new draft, **Next, using this draft** suggests what usually
 comes next. For example, after a caption it suggests a carousel or a

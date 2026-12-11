@@ -93,7 +93,11 @@ test('calendar rows need real dates', () => {
   assert.match(bad.error, /date/);
 });
 
-test('canva card: pages and format checked', () => {
+test('canva card is retired: never offered to a skill', () => {
+  for (const s of ['carousel-production', 'thumbnail-and-cover-design', 'deck-production', 'lead-magnet-builds']) {
+    assert.ok(!M.typesFor(s).includes('canva_design'));
+    assert.ok(!/canva/i.test(M.promptBlock(s)));
+  }
   const ok = M.checkCard({ type: 'canva_design', title: 'Raya menu', format: 'instagram_carousel', pages: [{ heading: 'Slide 1', text: 'Nasi lemak set RM12' }], uses_product_photo: false }, 'carousel-production');
   assert.ok(ok.card);
   const bad = M.checkCard({ type: 'canva_design', title: 'x', format: 'billboard', pages: [{ text: 'a' }] }, 'carousel-production');
