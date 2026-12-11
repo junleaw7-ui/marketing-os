@@ -293,6 +293,22 @@ customers who agreed to updates, one email each, with a STOP line
 (`send_email_post`). WhatsApp broadcasts and other apps are still posted
 by the owner. No skill gets any posting tool.
 
+A post that is already out on Facebook or Instagram can be **advertised**
+(`connectors/meta-ads`, `public/boost-view.js`): Advertise on its card, or
+**Advertise a post** on Insights → Ad results, which lists the posts on the
+business's own Page and Instagram. The owner sets how much, how many days
+and who sees it, checks it once and approves (`actions.js`); the server
+makes everything switched off, reads the budget and end date back from
+Meta and only then switches it on. It is a total budget with an end date
+kept at Meta. Settings → **Ads** holds the limits (first RM100 an ad,
+RM200 a month, never empty) and **Test** or **Real**. Test is the start: a
+pretend Meta on this computer, no money, and zero spent and reached. Real
+needs the business's own ad account and its own key
+(`META_ADS_MANAGE_TOKEN`). Marketing OS may stop an ad by itself (past its
+budget, the pause switch, a stop half-way) but never starts one, starts it
+again or raises a budget. No skill or model gets any of this. Not yet run
+with a real ad account.
+
 Long runs (drafts, rewrites, the week plan, photos, reading a website or
 files, notes, replies) belong to the dashboard, not to the page that
 started them (`public/runs.js`, `runs.js`). The owner can open another

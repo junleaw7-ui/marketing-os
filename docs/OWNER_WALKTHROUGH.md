@@ -385,6 +385,14 @@ who saved your number.
    short note on what the numbers on screen mean. It is also kept under
    **Past reports** at the bottom, with older write-ups and their charts.
 
+### Advertise a post
+
+Press **Advertise** on a post that is out, or **Advertise a post** on
+**Insights → Ad results**. Pick the post, how much, how many days and who
+sees it. **Check**, then **Approve**. The ad stops by itself on its last day,
+and **Stop** works at any time. Ads start in **Test**, where no money is
+spent; **Settings → Ads** has your limits and the switch to **Real**.
+
 ### Ad results
 
 **Insights → Ad results**. Pick dates and a period to **Compare with**. The
@@ -393,8 +401,8 @@ the money went. **What to do next** lists the ads to fix and the ones to
 keep. Under **Campaigns**, click a row to see why it was judged that way,
 click a column to sort, or search by name. **Approve and copy in Ads
 Manager** (on ads that work well) opens Facebook Ads Manager with that
-campaign selected; you duplicate and publish it there. The dashboard never
-changes your ads. The download icon saves the table as a CSV file.
+campaign selected; you duplicate and publish it there. This page never
+changes those campaigns. The download icon saves the table as a CSV file.
 
 ### Find, finish or reuse any draft
 

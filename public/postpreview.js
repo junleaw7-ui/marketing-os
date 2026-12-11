@@ -32,7 +32,8 @@
   function mediaHtml(t, cls) {
     const m = t.post && t.post.picture && t.post.picture.media;
     if (m && m.url && !m.making) {
-      const src = `${m.url}?${mediaQ()}`;
+      // A picture from Facebook or Instagram keeps its own address.
+      const src = /^https?:/.test(m.url) ? m.url : `${m.url}?${mediaQ()}`;
       return m.kind === 'video'
         ? `<video class="${cls}" src="${esc(src)}" muted playsinline loop preload="metadata"></video>`
         : `<img class="${cls}" src="${esc(src)}" alt="">`;

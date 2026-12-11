@@ -1711,3 +1711,122 @@ html.dark .ib-copy.is-copied { color: #3ddc97; }
   .post-state.is-busy::before, .run-steps li, .run-steps .is-now i, .act-list.is-in .act-row, .act-detail { animation: none; }
   .post-chev, .pdots i > span { transition: none; }
 }
+
+/* ---------- Advertise (boost-view.js) ----------
+ * After the Component Library's Stepper – Horizontal, Animated Number, Tag
+ * Select and Spotlight Card. */
+.bo { margin: 0 0 22px; }
+.bo:empty { min-height: 44px; }
+.bo-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+.bo-head h2 { margin: 0; }
+#view .bo-head .run-btn, #view .bo-acts .secondary-btn, #view .bo-open { width: auto; display: inline-flex; align-items: center; gap: 7px; }
+.bo-list { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 12px; }
+.bo-card { display: grid; grid-template-columns: 84px minmax(0, 1fr) auto; gap: 16px; align-items: center; padding: 16px; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; transition: box-shadow 0.25s, transform 0.25s, border-color 0.25s; }
+.bo-card:hover { box-shadow: 0 14px 30px -18px rgba(20, 20, 30, 0.28); transform: translateY(-2px); }
+.bo-list.is-in .bo-card { animation: lv-rise 0.5s var(--ease-out) both; animation-delay: calc(var(--i) * 60ms); }
+.bo-thumb { width: 84px; height: 84px; border-radius: 12px; object-fit: cover; background: var(--fill); }
+.bo-thumb.is-none { display: grid; place-items: center; color: var(--text-secondary); }
+.bo-main { min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+.bo-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.bo-top b { font-size: var(--fs-md); overflow-wrap: anywhere; }
+.bo-test { display: inline-flex; align-self: flex-start; padding: 3px 10px; border-radius: 999px; background: var(--sun-soft); color: var(--amber-ink); font-size: var(--fs-xs); font-weight: 600; }
+.bo-acts { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
+.bo-acts .is-sure { background: var(--ink); color: var(--on-ink); }
+.bo-note { margin: 0; font-size: var(--fs-sm); color: var(--text-secondary); overflow-wrap: anywhere; }
+.bo-note.is-bad { color: var(--danger); }
+.bo-facts { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: var(--fs-sm); color: var(--text-secondary); }
+.bo-facts b { color: var(--ink); font-variant-numeric: tabular-nums; }
+.bo-spent { height: 8px; border-radius: 999px; background: var(--fill-strong); overflow: hidden; }
+.bo-spent span { display: block; height: 100%; border-radius: inherit; background: var(--series-1); transition: width 420ms var(--ease-out), background 200ms ease; }
+
+/* Stepper: the line fills to the step that is done, its tick scales in. */
+.bo-steps { list-style: none; margin: 0; padding: 0; display: flex; max-width: 560px; }
+.bo-steps li { position: relative; flex: 1; display: flex; flex-direction: column; align-items: center; gap: 5px; text-align: center; font-size: var(--fs-xs); color: var(--text-secondary); }
+.bo-steps i { position: relative; z-index: 1; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--surface); border: 1.5px solid var(--border); font: 600 var(--fs-xs) var(--font); font-variant-numeric: tabular-nums; }
+.bo-steps li:not(:first-child)::before, .bo-steps li:not(:first-child)::after { content: ""; position: absolute; top: 12px; right: calc(50% + 13px); width: calc(100% - 26px); height: 2px; background: var(--border); }
+.bo-steps li:not(:first-child)::after { background: var(--success); transform: scaleX(0); transform-origin: left; }
+.bo-steps li.is-done::after, .bo-steps li.is-now::after { transform: scaleX(1); animation: bo-fill 420ms var(--ease-out) backwards; animation-delay: calc(var(--i) * 140ms); }
+.bo-steps .is-done i { background: var(--success); border-color: var(--success); color: #fff; }
+.bo-steps .is-done svg { animation: bo-tick 320ms var(--ease-spring) backwards; animation-delay: calc(var(--i) * 140ms); }
+.bo-steps .is-now { color: var(--ink); font-weight: 600; }
+.bo-steps .is-now i { background: var(--ink); border-color: var(--ink); color: var(--on-ink); transform: scale(1.1); }
+.bo-steps.is-stopped .is-now i { background: var(--sun); border-color: var(--sun); color: #161514; }
+.bo-steps:is(.is-rejected, .is-failed, .is-unsure) .is-now i { background: var(--danger); border-color: var(--danger); color: #fff; }
+@keyframes bo-fill { from { transform: scaleX(0); } }
+@keyframes bo-tick { from { transform: scale(0); } }
+
+/* Picking a post. */
+.bo-wait { min-height: 220px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; color: var(--text-secondary); }
+.bo-posts { list-style: none; margin: 0; padding: 4px 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; }
+.bo-posts li { animation: lv-rise 0.45s var(--ease-out) both; animation-delay: calc(var(--i) * 35ms); }
+.bo-post { position: relative; width: 100%; height: 100%; display: flex; flex-direction: column; gap: 4px; padding: 8px 8px 10px; text-align: left; border: 1.5px solid var(--border); border-radius: 14px; background: var(--paper); color: var(--ink); font: 400 var(--fs-sm)/1.35 var(--font); cursor: pointer; transition: transform 200ms var(--ease-out), border-color 200ms ease, box-shadow 200ms ease; }
+.bo-post .bo-thumb { width: 100%; height: auto; aspect-ratio: 1; margin-bottom: 4px; }
+.bo-post b { font-weight: 600; overflow-wrap: anywhere; }
+.bo-post small { color: var(--text-secondary); font-size: var(--fs-xs); }
+.bo-post-app { position: absolute; top: 14px; left: 14px; display: inline-flex; border-radius: 6px; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25); }
+.bo-post:hover:not(:disabled) { transform: translateY(-3px); border-color: var(--ink); box-shadow: var(--shadow-hard); }
+.bo-post:disabled { cursor: not-allowed; }
+.bo-post:disabled .bo-thumb, .bo-post:disabled b { opacity: 0.45; }
+
+/* Setting it up and checking it. */
+.bo-set { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+.bo-left .pv-stage { max-height: 520px; overflow: auto; }
+.bo-right { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.bo-right fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.bo-right legend { padding: 0; margin-bottom: 8px; font-size: var(--fs-sm); font-weight: 600; }
+.bo-sum { display: flex; flex-direction: column; gap: 6px; }
+.bo-total { font: 700 var(--fs-title)/1 var(--font-display); letter-spacing: -0.02em; color: var(--ink); font-variant-numeric: tabular-nums; }
+.bo-per { font-size: var(--fs-sm); color: var(--text-secondary); }
+.bo-per b { color: var(--ink); font-weight: 600; }
+.roll { display: inline-flex; line-height: 1; white-space: pre; }
+.roll i { font-style: normal; display: inline-block; }
+.roll .is-digit { height: 1em; overflow: hidden; }
+.roll .is-digit > span { display: flex; flex-direction: column; transform: translateY(calc(var(--d, 0) * -1em)); transition: transform 520ms var(--ease-out); }
+.roll .is-digit b { display: block; height: 1em; font-weight: inherit; }
+.bo-money { display: inline-flex; align-items: center; gap: 8px; }
+.bo-money[hidden], .bo-near[hidden] { display: none; }
+fieldset > .bo-money { margin-top: 10px; }
+.bo-money input { width: 110px; }
+.bo-money input, .bo-place { min-height: 40px; padding: 0 12px; border: 1.5px solid var(--border); border-radius: 10px; background: var(--paper); color: var(--ink); font: 400 var(--fs-md) var(--font); }
+.bo-money input:focus-visible, .bo-place:focus-visible { border-color: var(--ink); outline: 2px solid var(--blue); outline-offset: 1px; }
+.bo-near { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+.bo-place { width: 100%; }
+.bo-month { display: flex; flex-direction: column; gap: 6px; }
+.bo-month small { font-size: var(--fs-sm); color: var(--text-secondary); }
+.bo-month small b { color: var(--ink); }
+.bo-month.is-over .bo-spent span { background: var(--danger); }
+.bo-foot { display: flex; align-items: center; justify-content: flex-end; gap: 10px 18px; flex-wrap: wrap; }
+.bo-foot .run-btn { width: auto; min-width: 116px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
+.bo-check { list-style: none; margin: 0; padding: 0; }
+.bo-check li { display: grid; grid-template-columns: 22px minmax(0, 0.8fr) minmax(0, 1fr); gap: 10px; align-items: start; padding: 12px 0; border-bottom: 1px solid var(--border); font-size: var(--fs-md); }
+.bo-check svg { color: var(--text-secondary); }
+.bo-check b { overflow-wrap: anywhere; }
+.bo-made { display: flex; flex-direction: column; align-items: center; gap: 20px; padding: 16px 0 4px; text-align: center; animation: lv-rise 0.5s var(--ease-out) both; }
+.bo-made .bo-steps { width: 100%; }
+.bo-made .bo-test { align-self: center; }
+.bo-made p { margin: 0; }
+.bo-made .bo-thumb { width: 120px; height: 120px; }
+
+/* Settings → Ads. */
+.bo-mode .seg-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.bo-sure { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.bo-sure[hidden] { display: none; }
+#view .bo-sure .run-btn { width: auto; }
+.bo-limits { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px; margin-top: 14px; }
+.bo-limits label { display: flex; flex-direction: column; gap: 6px; font-size: var(--fs-sm); font-weight: 600; }
+#view .bo-limits .secondary-btn { width: auto; min-height: 40px; }
+
+@media (max-width: 767px) {
+  .bo-set { grid-template-columns: 1fr; }
+  .bo-left .pv-stage { max-height: 260px; }
+  .bo-card { grid-template-columns: 56px minmax(0, 1fr); gap: 12px; }
+  .bo-card .bo-thumb { width: 56px; height: 56px; align-self: start; }
+  .bo-acts { grid-column: 1 / -1; flex-direction: row; flex-wrap: wrap; }
+  #view .bo-acts .secondary-btn { min-height: 44px; }
+  .bo-money input, .bo-place { font-size: 16px; min-height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bo-list.is-in .bo-card, .bo-posts li, .bo-made, .bo-steps li::after, .bo-steps svg { animation: none !important; }
+  .roll .is-digit > span, .bo-spent span, .bo-card, .bo-post { transition: none; }
+  .bo-card:hover, .bo-post:hover:not(:disabled) { transform: none; }
+}

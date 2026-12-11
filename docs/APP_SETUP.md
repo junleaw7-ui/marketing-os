@@ -59,6 +59,20 @@ App id: `meta-post`
 3. Another business uses its own Page: the same names ending in _<BUSINESS>, e.g. META_PAGE_ID_IDEX_PROFESSIONAL. A business without its own Page cannot post.
 4. On a post whose words are ready, pick **Now** or **At a time**, press **Post**, read the check, then click **Post now** or **Schedule it**. Marketing OS must be running at the post time; the pause switch in Settings stops all posting at once.
 
+## Advertise
+
+Pays Meta to show a post that is already out to more people. It starts in **Test**: the same steps, no money, nothing reaches Meta. For Test only the Facebook and Instagram posting set-up above is needed.
+
+For real ads:
+
+1. In Meta Business Suite, use an ad account that pays in ringgit (MYR), has a payment method and can advertise your Page. Also set a spending limit on the ad account there: it holds even if something here goes wrong.
+2. Make a key for that ad account with ads_management and pages_read_engagement (Meta may also ask for pages_manage_ads). It is a separate key on purpose: META_ADS_ACCESS_TOKEN only reads.
+3. Add META_AD_ACCOUNT_ID and META_ADS_MANAGE_TOKEN to .env and restart Marketing OS. They belong to the business in settings.json ads.liveBusiness ("" = AP Hair); another business uses the same names ending in _<BUSINESS>.
+4. In Settings → Ads, set the most for one ad and for a month, then choose **Real**.
+5. Make one small ad first and look at it in Ads Manager: the amount, the end date and the Stop button.
+
+Meta does not allow a post made by an app that is still in development mode to be used as an ad. Use a post put up from the phone, or switch the app to live first.
+
 ## Gmail
 
 App id: `gmail`

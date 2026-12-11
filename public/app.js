@@ -2212,6 +2212,10 @@ async function renderSettingsPage(view) {
         <h2>Sending and posting</h2>
         <p>Loading…</p>
       </div>
+      <div class="settings-card" id="settings-ads">
+        <h2>Ads</h2>
+        <p>Loading…</p>
+      </div>
       <div class="settings-card" id="settings-backup">
         <h2>Daily backup</h2>
         <p>Loading…</p>
@@ -2241,6 +2245,7 @@ async function renderSettingsPage(view) {
   wireLangPicker();
   renderCommandCenters(document.getElementById('settings-usage'), history, Object.fromEntries(skills.map((s) => [s.skillName, s])));
   renderSendingCard(document.getElementById('settings-sending'));
+  renderAdsCard(document.getElementById('settings-ads'));
   renderBackupCard(document.getElementById('settings-backup'));
 }
 
@@ -2269,7 +2274,8 @@ async function renderSendingCard(box) {
   box.querySelector('#send-pause').addEventListener('change', async (e) => {
     try {
       const out = await postDashboard('/actions/pause', { paused: e.target.checked });
-      showToast(out.paused ? 'Paused. Nothing will be sent or posted.' : 'Sending is back on.', 'success');
+      if (out.ads && out.ads.failed) showToast('Paused, but an ad could not be stopped. Stop it in Ads Manager now.', 'error');
+      else showToast(out.paused ? 'Paused. Nothing will be sent or posted.' : 'Sending is back on.', 'success');
     } catch (err) { e.target.checked = !e.target.checked; showToast(err.message, 'error'); }
   });
 }
@@ -5353,9 +5359,11 @@ function postWhenStep(t, sched) {
   const links = out && out.links && out.links.length ? `<p>${out.links.map((u) => `<a class="post-link" href="${escapeHtml(u)}" target="_blank" rel="noopener">${/instagram/.test(u) ? 'Open on Instagram' : 'Open on Facebook'}</a>`).join(' ')}</p>` : '';
   const send = isSendPost(t);
   const verb = send ? 'Send' : 'Post';
+  // Once it is out on Facebook or Instagram it can be advertised.
+  const boost = !send && /facebook|instagram/i.test(t.platform || '') ? `<button type="button" class="secondary-btn post-btn bo-open" data-act="advertise">${licon('megaphone', 15)} <span>Advertise</span></button>` : '';
   const name = send ? 'Who gets it' : 'Post';
-  if (t.done) return postStepHtml(verb, 'done', `<p>${send ? 'Sent.' : 'Posted.'}</p>`);
-  if (stage === 'sent') return postStepHtml(verb, 'done', `<p>${out && out.connector === 'gmail' ? escapeHtml(out.result || 'Sent.') : 'Posted.'}</p>${links}`);
+  if (t.done) return postStepHtml(verb, 'done', `<p>${send ? 'Sent.' : 'Posted.'}</p>${links}${boost}`);
+  if (stage === 'sent') return postStepHtml(verb, 'done', `<p>${out && out.connector === 'gmail' ? escapeHtml(out.result || 'Sent.') : 'Posted.'}</p>${links}${boost}`);
   if (stage === 'scheduled') {
     const at = t.post.when.scheduledAt ? fmt(t.post.when.scheduledAt) : '';
     return postStepHtml(verb, 'done', `<p>Scheduled${at ? ` for ${escapeHtml(at)}` : ''}.</p><div class="studio-row">${out ? `<button type="button" class="link-btn" data-act="out-move" data-id="${escapeHtml(out.id)}">Change the time</button><button type="button" class="link-btn" data-act="out-cancel" data-id="${escapeHtml(out.id)}">Cancel it</button>` : ''}<a class="post-link" href="#/calendar">See the calendar</a></div>`);
@@ -5875,6 +5883,8 @@ function wirePostCards(el, plan, client, rerender, sched = {}) {
       // A scheduled post: a new time (also how a failed one is tried again), or cancel.
       'out-move': () => openMoveScheduled(t.post.when.out, rerender),
       'out-cancel': () => cancelScheduled(t.post.when.out, rerender),
+      // Pay to show this post to more people (boost-view.js).
+      advertise: () => openAdvertise({ links: (t.post.when.out && t.post.when.out.links) || [], draft: wordsDraft || '' }),
       campaign: () => {
         const box = card.querySelector('.post-campaign-edit');
         box.hidden = !box.hidden;

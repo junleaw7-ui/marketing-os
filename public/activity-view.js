@@ -18,7 +18,9 @@
   const STEP = {
     proposed: 'Prepared', approved: 'Approved', scheduled: 'Put on the calendar', rescheduled: 'Time changed', posting: 'Going out', sending: 'Going out',
     published: 'Posted', done: 'Sent', failed: 'Did not go out', cancelled: 'Cancelled', rejected: 'Not approved', expired: 'Ran out of time',
+    'ad stopped': 'Ad stopped', 'ad continued': 'Ad continued', 'ad rejected': 'Meta did not allow it', 'ad finished': 'Ad finished',
   };
+  const isAd = (x) => /^(Test ad|Ad): /.test(x.title); // boosts.js names them
   const time = (at) => new Date(at).toLocaleTimeString('en-MY', { hour: 'numeric', minute: '2-digit' });
   const full = (at) => new Date(at).toLocaleString('en-MY', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
   const dayKey = (at) => toLocalInput(Date.parse(at)).slice(0, 10);
@@ -37,7 +39,7 @@
   };
 
   function detailHtml(x) {
-    const step = (s) => `<li><b>${esc(STEP[s.event] || s.event)}</b><span>${esc(full(s.at))}</span>${s.event === 'approved' && s.by ? `<em>${esc(who(s.by))}</em>` : ''}</li>`;
+    const step = (s) => `<li><b>${esc(s.event === 'done' && isAd(x) ? 'Ad made' : STEP[s.event] || s.event)}</b><span>${esc(full(s.at))}</span>${s.event === 'approved' && s.by ? `<em>${esc(who(s.by))}</em>` : ''}</li>`;
     const go = [
       ...x.links.map((u) => `<a class="secondary-btn" href="${esc(u)}" target="_blank" rel="noopener">${/instagram/.test(u) ? 'Open on Instagram' : 'Open on Facebook'}</a>`),
       x.post ? `<a class="secondary-btn" href="#/posts?open=${encodeURIComponent(x.post)}">Open the post</a>` : '',
@@ -80,7 +82,7 @@
     const list = view.querySelector('.act-list');
 
     const rowHtml = (x, i) => {
-      const [label, tone] = STATUS[x.status] || [x.status, 'off'];
+      const [label, tone] = x.status === 'done' && isAd(x) ? ['Ad made', 'good'] : STATUS[x.status] || [x.status, 'off'];
       const isOpen = x.id === open;
       const more = Boolean(x.preview || x.result || x.steps.length || x.links.length || x.post || x.message);
       const by = x.approvedBy ? `<small><span>Approved by</span> <span>${esc(who(x.approvedBy))}</span></small>` : x.apps.length && x.kind === 'hand' ? `<small>${esc(x.apps.join(', '))}</small>` : '';

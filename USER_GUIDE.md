@@ -199,6 +199,21 @@ page shows both, with the **Map** (by stage) and the **Chart** (by who
 does the work). In a tool's box, **How this tool works** shows its
 maturity ladder.
 
+## Advertise a post
+
+Pay Meta to show a post that is already out to more people.
+
+1. On a posted Facebook or Instagram post, press **Advertise**. Or go to
+   **Insights → Ad results → Advertise a post** and pick any post on your
+   Page or Instagram, also one you put up from your phone.
+2. Choose how much, how many days and who sees it (all of Malaysia, or
+   near a place). Press **Check**, then **Approve**.
+3. **Your ads** shows where each one is: Approved, Meta checks it, Running,
+   Finished. **Stop** works at any time.
+
+It starts in **Test**: no money is spent. **Settings → Ads** has the most you
+can spend on one ad and in a month, and the switch to **Real**.
+
 ## Your ad results
 
 **Insights → Ad results** opens the Results page for your Facebook and

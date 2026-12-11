@@ -151,7 +151,10 @@ function createGraph({ token, fetchImpl = globalThis.fetch, wait = (ms) => new P
     return metrics;
   }
 
-  return { permissions, facebookPhoto, facebookVideo, instagram, facebookNumbers, instagramNumbers };
+  // Any read: the list of posts that can be advertised (meta-ads).
+  const read = (p, query) => call('GET', p, { query });
+
+  return { read, permissions, facebookPhoto, facebookVideo, instagram, facebookNumbers, instagramNumbers };
 }
 
 module.exports = { createGraph };

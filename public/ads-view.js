@@ -242,6 +242,7 @@
       </div>`;
     const controls = (badge) => `
       <div class="hero hero-wide"><h1>Ad results</h1></div>
+      <section class="bo" id="my-ads"></section>
       <div class="results-bar">
         <div class="range-pick">
           <div class="filter-tabs" id="res-period">
@@ -263,6 +264,7 @@
       </div>`;
 
     function bindControls() {
+      mountAds(view);
       view.querySelectorAll('#res-period .filter-tab').forEach((btn) => btn.addEventListener('click', () => {
         q.period = btn.dataset.p;
         // Start from the range on screen, so the owner only adjusts it.

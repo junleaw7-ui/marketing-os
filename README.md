@@ -178,6 +178,13 @@ Using it: `USER_GUIDE.md` (day-to-day) and `docs/OWNER_WALKTHROUGH.md`
     **How it works** (the four pipeline stages, the three maturity tiers,
     the **Map** and the **Chart**). The skill panel shows its skill name
     and tier; the maturity ladder is under "How this tool works".
+  - **Advertise** (a posted post, or Insights → Ad results): shows a
+    published Facebook or Instagram post to more people for a set total and
+    number of days. One approval, limits per ad and per month, everything
+    made switched off and read back from Meta before it starts, stopped by
+    the pause switch. Test mode (a pretend Meta, no money) is the default;
+    real ads need the owner's ad account and have not been run yet
+    (`connectors/meta-ads`, `npm run test:boosts`)
   - **Results** (Insights → Ad results): analysis for any date
     range (this or last month or quarter, or custom), compared with the
     previous period or a range the owner picks, ending with "Plan my week

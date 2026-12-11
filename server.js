@@ -22,6 +22,7 @@ const { createInbox, replyBrief, parseReply } = require('./inbox');
 const { readRecent: readGmail } = require('./connectors/gmail/read');
 const WHATSAPP_HOOK = require('./connectors/whatsapp/webhook');
 const { createPublisher } = require('./connectors/meta-post/publisher');
+const { createBoosts } = require('./connectors/meta-ads/boosts');
 const EMAIL_POSTS = require('./email-posts');
 const RESULTS = require('./results');
 const { createAds } = require('./ads');
@@ -827,6 +828,12 @@ const ADS = createAds({
   root: ROOT, clientsDir: CLIENTS_DIR, settings: SETTINGS, connectors: CONNECTORS, adsFetch,
   sample: JSON.parse(fs.readFileSync(path.join(ROOT, 'connectors', 'sample-data', 'ads-sample.json'), 'utf8')),
 });
+// Advertise (connectors/meta-ads): pays Meta to show a published post to more
+// people, only after the owner approves the money. Test mode until switched.
+const BOOSTS = createBoosts({
+  root: ROOT, clientsDir: CLIENTS_DIR, settings: SETTINGS, actions: ACTIONS, scheduler: SCHEDULER,
+  labelFor: (name) => businessLabel(name), paused: () => actionsPaused(), log: (m) => logLine('errors.log', `[${new Date().toISOString()}] [advertise] ${m}`),
+});
 const PAUSE_FILE = path.join(ROOT, 'actions', 'PAUSED');
 const APPROVER = 'owner (dashboard)';
 
@@ -949,7 +956,11 @@ app.post('/actions/pause', async (req, res) => {
   // Scheduled posts wait while paused (the publisher checks the switch);
   // on resume, anything now due goes out.
   if (!paused) syncScheduled();
-  res.json({ paused });
+  // Ads already running are at Meta, so they are stopped there too. Each
+  // stays stopped until the owner continues it.
+  let ads = { stopped: 0, failed: 0 };
+  if (paused) { try { ads = await BOOSTS.pauseAll(APPROVER); } catch (err) { ads.failed = 1; logLine('errors.log', `[${new Date().toISOString()}] [advertise] ${err.message}`); } }
+  res.json({ paused, ads });
 });
 
 /* ---------- Posting to Facebook and Instagram (owner only, no model) ---------- */
@@ -1080,12 +1091,12 @@ app.post('/actions/:id/decide', async (req, res) => {
     if (signOffText(item.business || '') && signedOff !== true) return res.status(409).json({ error: 'Tick the sign-off box first.' });
   }
   let executor = null;
-  if (decision === 'approve') {
+  if (decision === 'approve' && !BOOSTS.isBoost(item)) {
     executor = executorFor(item.connector);
     if (!executor || !executor.actions.includes(item.action)) return res.status(400).json({ error: `No executor for ${item.connector} / ${item.action}.` });
   }
   const by = decision === 'approve' && signedOff === true && signOffText(item.business || '') ? `${APPROVER}, signed off` : APPROVER;
-  const out = await ACTIONS.decide(req.params.id, decision, (a) => (EMAIL_POSTS.isEmailPost(a) ? EMAIL_SCHEDULER.approved(a) : executor.run(a)), by);
+  const out = await ACTIONS.decide(req.params.id, decision, (a) => (BOOSTS.isBoost(a) ? BOOSTS.run(a) : EMAIL_POSTS.isEmailPost(a) ? EMAIL_SCHEDULER.approved(a) : executor.run(a)), by);
   if (out.error) return res.status(out.status || 400).json({ error: out.error });
   // A rejected post's saved photo is removed. An approved post that is due
   // now (Post now) goes out at once, so the answer says what happened.
@@ -2874,6 +2885,18 @@ function mediaRoute(handler, { write = true } = {}) {
   };
 }
 
+/* ---------- Advertise: a published post shown to more people (owner only, no model) ---------- */
+app.get('/boosts', mediaRoute(async (b) => { await BOOSTS.sync(); return { status: BOOSTS.status(b), ads: BOOSTS.list(b) }; }, { write: false }));
+app.get('/boosts/posts', mediaRoute((b) => BOOSTS.posts(b), { write: false }));
+// The Check step: saves a waiting action. Nothing is made at Meta yet.
+app.post('/boosts/prepare', mediaRoute(async (b, body) => {
+  const out = await BOOSTS.prepare(b, body);
+  return out.error ? out : { ...out, action: actionView(out.action) };
+}));
+app.put('/boosts/limits', mediaRoute((b, body) => BOOSTS.saveLimits(b, body)));
+app.post('/boosts/:id/stop', mediaRoute((b, body, req) => BOOSTS.stop(b, req.params.id, APPROVER)));
+app.post('/boosts/:id/resume', mediaRoute((b, body, req) => (body.confirm === true ? BOOSTS.resume(b, req.params.id, APPROVER) : { error: 'Confirm first.' })));
+
 // Canva: ready (set up and switched on for this business) for Make in Canva.
 app.get('/media/status', mediaRoute((b) => {
   const canva = CONNECTORS.list(b).find((x) => x.id === 'canva');
@@ -3414,6 +3437,7 @@ app.listen(PORT, HOST, () => {
   // themselves, the owner is asked to look (Needs you).
   const stuck = ACTIONS.recover();
   if (stuck) logLine('errors.log', `[${new Date().toISOString()}] [recover] ${stuck} send(s) were cut off by a stop`);
+  BOOSTS.recover().catch((err) => logLine('errors.log', `[${new Date().toISOString()}] [advertise] ${err.message}`));
   backUp();
 });
 
@@ -3427,3 +3451,5 @@ setInterval(backUp, 3600 * 1000).unref();
 // Every minute, post the approved Facebook and Instagram posts that are due
 // (never while sending is paused).
 setInterval(() => { syncScheduled(); }, 60 * 1000).unref();
+// What Meta says about the ads that are running, and the budget check.
+setInterval(() => { BOOSTS.sync().catch((err) => logLine('errors.log', `[${new Date().toISOString()}] [advertise] ${err.message}`)); }, 10 * 60 * 1000).unref();

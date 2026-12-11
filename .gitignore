@@ -43,6 +43,9 @@ clients/*/weekly-plans.json
 # Ad targets, budget and sales the owner entered: per machine, like drafts
 memory/ads-settings.json
 
+# Advertise: limits per ad and month, Test or Real (the ads are in actions/)
+memory/ad-limits.json
+
 # Business library (facts, prices, contacts the owner entered): per machine
 memory/library.json
 memory/inbox.json

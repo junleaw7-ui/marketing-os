@@ -89,6 +89,13 @@ function createActions(root) {
     return { action: item };
   }
 
+  // A later step of something already approved (an ad the owner stopped):
+  // one more line in the log, the action itself is unchanged.
+  function note(id, event, { by, result } = {}) {
+    const item = read(id);
+    if (item) log(event, item, { by: by || 'Marketing OS', result });
+  }
+
   function expireIfDue(item) {
     if (item.status === 'pending' && Date.parse(item.expiresAt) < Date.now()) {
       item.status = 'expired';
@@ -166,7 +173,7 @@ function createActions(root) {
   // On start: anything that was going out when Marketing OS stopped. Nobody
   // knows if it arrived, so it is never tried again by itself: it is marked
   // as not finished and the owner is asked to look first.
-  const LOOK = { gmail: 'your Gmail Sent folder', whatsapp: 'WhatsApp', 'meta-post': 'your Facebook and Instagram' };
+  const LOOK = { gmail: 'your Gmail Sent folder', whatsapp: 'WhatsApp', 'meta-post': 'your Facebook and Instagram', 'meta-ads': 'Ads Manager' };
   function recover() {
     const stuck = list().filter((a) => a.status === 'running' || (a.status === 'scheduled' && a.payload && a.payload.sending));
     for (const item of stuck) {
@@ -185,7 +192,7 @@ function createActions(root) {
     return stuck.length;
   }
 
-  return { propose, list, read, decide, linkDraft, update, recover };
+  return { propose, list, read, decide, linkDraft, update, note, recover };
 }
 
 module.exports = { createActions, EXPIRE_HOURS };
