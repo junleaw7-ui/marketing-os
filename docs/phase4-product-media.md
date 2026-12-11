@@ -34,7 +34,7 @@ GPU. It stays the fallback if hosted output changes products too often.
    saved in `memory/media/` (AP Hair) or `clients/<business>/media/`
    with an index in `media.json`. Gitignored; businesses never see each
    other's files.
-2. **New photo** (Gemini, default `gemini-nano-banana-2.1`, about
+2. **New photo** (Gemini, default `gemini-nano-banana-3`, about
    US$0.034 each at 1K): presets Clean shop photo, In a real setting,
    Festive season, Flat lay, Space for text, Describe it yourself; sizes
    1:1, 4:5, 9:16, 16:9; 1 to 4 at a time. The prompt never asks for

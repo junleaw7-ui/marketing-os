@@ -260,7 +260,7 @@ const ffmpegTools = {
 
 function createMedia({ root, clientsDir, settings = {}, env = process.env, fetchFn = (...a) => fetch(...a), now = () => Date.now(), pollMs = 6000, logFn, videoTools = ffmpegTools } = {}) {
   const cfg = {
-    imageModel: 'gemini-nano-banana-2.1',
+    imageModel: 'gemini-nano-banana-3',
     imagePriceUsd: 0.034,
     videoModel: 'alibaba/wan-3.0-prime/image-to-video',
     videoChoices: ['alibaba/wan-3.0-prime/image-to-video'],

@@ -61,7 +61,7 @@ Using it: `USER_GUIDE.md` (day-to-day) and `docs/OWNER_WALKTHROUGH.md`
   Nothing is saved until the owner clicks Save; the replaced version is
   kept as `BRAND.previous.md`
 - **Create → Photos & videos**: the owner uploads a real product photo;
-  Gemini (`gemini-nano-banana-2.1`) puts that same product in a new scene
+  Gemini (`gemini-nano-banana-3`) puts that same product in a new scene
   (clean shop photo, real setting, festive, flat lay, space for text) and
   Higgsfield turns a photo into a 15-second video with sound using Wan
   3.0 Prime (720p, about US$1.58 a video; `generate_audio` always on,

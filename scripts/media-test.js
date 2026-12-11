@@ -129,7 +129,7 @@ async function pollUntilDone(m, id, max = 100) {
     const out = await m.generateImages('', { sourceId: item.id, preset: 'festive', scene: 'Hari Raya open house table', aspect: '4:5', count: 2 });
     assert.strictEqual(out.items.length, 2);
     const call = apis.calls[0];
-    assert.strictEqual(call.url, 'https://generativelanguage.googleapis.com/v1beta/models/gemini-nano-banana-2.1:generateContent');
+    assert.strictEqual(call.url, 'https://generativelanguage.googleapis.com/v1beta/models/gemini-nano-banana-3:generateContent');
     assert.strictEqual(call.headers['x-goog-api-key'], 'g-key');
     const body = JSON.parse(call.body);
     const [text, img] = body.contents[0].parts;

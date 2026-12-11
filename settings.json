@@ -50,7 +50,7 @@
     "note": "Which business the real Meta ad account (META_AD_ACCOUNT_ID) belongs to: \"\" = the root profile, AP Hair. Other businesses see the ad results kept in their Business records when that app is on for them, never this account."
   },
   "media": {
-    "imageModel": "gemini-nano-banana-2.1",
+    "imageModel": "gemini-nano-banana-3",
     "imagePriceUsd": 0.034,
     "videoModel": "alibaba/wan-3.0-prime/image-to-video",
     "dailyImages": 40,
