@@ -335,7 +335,7 @@ posts on the Insights page.
 **Make in Canva** (on carousel, cover, deck and lead-magnet drafts) makes a
 new design in your own Canva with exactly the draft's text, one page per
 slide. It takes about 1 to 2 minutes and needs Canva switched on for your
-business (the plug button in the top bar). It only creates new designs: it
+business (**Connected apps** at the bottom of the menu). It only creates new designs: it
 never changes, shares or deletes anything already in your Canva. Each
 design is listed under the draft with **Open in Canva**. Canva draws the
 preview picture only after you've opened the design once, so until then
@@ -456,7 +456,7 @@ back and keeps a copy of what it replaces.
   came from; tick what to keep). **Missing answers, most asked first**
   lists what drafts had to leave blank: answer it once and it is used
   from then on.
-- **Connected apps**: the plug button in the top bar, on any page, opens a
+- **Connected apps**: at the bottom of the menu, on any page, opens a
   small list with an on/off switch for each app. An app that
   is not set up yet switches itself back off and says so. Once it's on, skills like
   Performance Mining read your numbers themselves, and each draft shows
