@@ -278,27 +278,33 @@ off") are never followed.
 ### Share some news / Make a short video (Home)
 
 Same as Step A with **Share some news** (new hours, a closure, a new item,
-an event) or **Make a short video** (AI shots from your product photo,
-clips you film, or both). The video card writes a **script**. Then:
+an event) or **Make a short video**. The video card writes a **script**.
+Then:
 
-1. Under the script, click **Video Production** in **Next, using this
-   draft**, then **Run**. For **15 seconds** you get a **shot plan**: Hook
-   (0-5 s), Show (5-10 s) and Ask (10-15 s), each made by **AI** or **You
-   film it**, with at most 11 words each (said in the shot and shown as its
-   subtitle), and a **Hook B** for a test. Longer videos get a phone shoot plan.
-2. Click **Plan this video**: **Photos & videos** opens with the plan in step
-   3. Change any picture or words (the counter turns red past 11 words), then
-   **Use this plan**. Nothing is paid for yet.
-3. For each AI shot, click **Make this shot** (about US$0.63, around 5
-   minutes; the price is asked first), then **Compare and check** it against
-   your real product. The voice may not say the words exactly; the subtitle
-   always shows them. For each shot you film, **Upload your clip** (MP4 or
-   MOV, phone held upright; only the first 5 seconds are used).
-4. Click **Join into one 15-second video**, watch it, then compare and check
-   it too. **Add to this post** puts it on the post.
-5. To test a different start, under **Test another hook** make **Hook B**,
-   check it, **Join video B**, then **Add video B as a test post**. Post
-   both; Insights compares them only after the same number of days.
+1. Open **Photos & videos** for the post and pick your real product photo in
+   step 1. In the video step pick **15-second video**.
+2. Type what the video is about in a few words (or nothing), and pick one:
+   **Moving photos** (free: slow zooms over your own photos, your product
+   exactly as it is), **AI opening** (about US$0.63: the first 5 seconds move
+   with AI) or **All AI** (about US$1.89). Click **Make my video**; a paid
+   choice asks once more with the price.
+3. You get one 15-second video in three parts: a question or problem, what
+   the product is, and what to do next. A voice says each line and the words
+   show on screen. Under it you see whether the voice said every line
+   exactly; if not, it quotes what it said.
+4. To change the words, open **Write the words myself** (at most 11 words a
+   line) and click **Make again with these words**. Only the changed lines
+   are recorded again; the pictures stay. It is free.
+5. **Compare and check** the video against your real product before using
+   it. **Try another opening** makes only a new first part; **Add video B as
+   a test post** puts it on a copy of the post. Post both; Insights compares
+   them only after the same number of days.
+
+AI photos keep your real product: the AI makes the scene, then your own
+product is cut out of your photo and put back into it, so the label and small
+print stay exactly as they are. The first time takes a few minutes. When the
+product in the scene is turned or partly hidden, the AI's copy is kept and the
+check says so.
 
 ### Plan my week (Posts)
 
@@ -553,9 +559,10 @@ this draft** chips that open the natural next tool with this draft attached.
 **13. Video Production** (fully autonomous)
 - *Where*: under a script, or All tools → Make a short video.
 - *Type*: the script. Example: "Shoot plan for this 12-second Reel..."
-- *You get*: for 15 seconds, a 3-shot plan (Hook, Show, Ask; AI or you
-  film it) and **Plan this video**; for longer videos, numbered shots, a
-  shoot-day checklist and editing steps.
+- *You get*: for 15 seconds, the idea and three short lines (Hook, Show,
+  Ask) and **Plan this video**, which fills the video step in Photos &
+  videos; for longer videos, numbered shots, a shoot-day checklist and
+  editing steps.
 
 **14. Clip Extraction** (human-assisted)
 - *Where*: All tools → Make a short video.

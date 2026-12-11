@@ -2851,7 +2851,11 @@ app.delete('/ads/sales/:id', (req, res) => {
 // The server calls Gemini and Higgsfield only when the owner clicks on the
 // dashboard; no skill or model has these tools. Results are drafts kept in
 // the business's own media folder (media.js).
-const MEDIA = createMedia({ root: ROOT, clientsDir: CLIENTS_DIR, settings: SETTINGS, writePrompts: writeMediaPrompts, step: (label) => RUNS.step(label) });
+const CUTOUT = require('./cutout');
+const MEDIA = createMedia({
+  root: ROOT, clientsDir: CLIENTS_DIR, settings: SETTINGS, writePrompts: writeMediaPrompts, step: (label) => RUNS.step(label),
+  cutTools: { cutOut: (inFile, outFile) => CUTOUT.cutOutInWorker(inFile, outFile), paste: CUTOUT.pasteInto },
+});
 MEDIA.resume(['', ...listClients()]);
 
 function mediaBusiness(value) {
@@ -2863,22 +2867,24 @@ function mediaBusiness(value) {
 // looks at the product photo, the owner's few words, the post and the brand.
 // Throws when it can't, and media.js then uses the owner's own words.
 const MEDIA_PROMPT_MS = 75 * 1000;
-function writeMediaPrompts(business, { kind, idea, count, aspect, label, look, open, festive, photoPath, postId }) {
-  RUNS.step('Looking at your product photo');
+function writeMediaPrompts(business, { kind, idea, count, aspect, label, look, open, festive, photoPath, postId, title, avoid }) {
+  RUNS.step(kind === 'videoplan' ? 'Writing the words' : 'Looking at your product photo');
   const profile = resolveProfilePaths(business);
   let brand = '';
   try { brand = profile ? fs.readFileSync(profile.brandMdPath, 'utf8').slice(0, 4000) : ''; } catch { /* no brand profile: write without it */ }
   const task = postId ? PLANS.allTasks(business).find((t) => t.id === postId) : null;
   const next = festive && !idea ? festiveUpcoming(new Date(), 60).find((d) => !/online sale/i.test(d.name)) : null;
-  const ask = MEDIA_PROMPTS.buildAsk({
-    kind, idea, count, aspect, label, look, open, photoPath, brand,
-    post: task ? `${task.platform ? `${task.platform}: ` : ''}${task.topic}` : '',
-    festive: next ? `The next festive day is ${next.name}: use it unless the post is about another one.` : '',
-  });
+  const post = task ? `${task.platform ? `${task.platform}: ` : ''}${task.topic}` : '';
+  const ask = kind === 'videoplan'
+    ? MEDIA_PROMPTS.buildPlanAsk({ idea, title, photoPath, post, brand, avoid: Array.isArray(avoid) ? avoid : [] })
+    : MEDIA_PROMPTS.buildAsk({
+      kind, idea, count, aspect, label, look, open, photoPath, brand, post,
+      festive: next ? `The next festive day is ${next.name}: use it unless the post is about another one.` : '',
+    });
   const startedAt = Date.now();
   return new Promise((resolve, reject) => {
     runClaude(ask, { timeoutMs: MEDIA_PROMPT_MS }, (err, stdout) => {
-      const list = err ? [] : MEDIA_PROMPTS.readReply(stdout, { kind, count, idea });
+      const list = err ? [] : kind === 'videoplan' ? MEDIA_PROMPTS.readPlan(stdout) : MEDIA_PROMPTS.readReply(stdout, { kind, count, idea });
       const at = new Date().toISOString();
       logLine('timing.log', `${at} media-prompt ${kind} ${Date.now() - startedAt}ms`);
       logLine('invocations.log', `${at} media-prompt ${kind} ${business || 'marketing-os'} ${list.length ? 'SUCCESS' : 'FAIL'}`);
@@ -2942,6 +2948,10 @@ app.post('/media/video', mediaRoute((b, body) => MEDIA.startVideo(b, body)));
 // model and no paid service is called.
 app.post('/media/clip', mediaRoute((b, body) => MEDIA.addClip(b, body)));
 app.post('/media/join', mediaRoute((b, body) => MEDIA.joinShots(b, body)));
+// One idea, one 15-second video: words, voice, shots and joining, behind one
+// click. Only its AI shots cost money; the price is asked for first.
+app.post('/media/make-video/estimate', mediaRoute((b, body) => MEDIA.estimateMake(b, body)));
+app.post('/media/make-video', mediaRoute((b, body) => MEDIA.makeVideo(b, body)));
 app.post('/media/:id/check', mediaRoute((b, body, req) => MEDIA.setCheck(b, req.params.id, Boolean(body.ok))));
 app.post('/media/:id/cancel', mediaRoute((b, body, req) => MEDIA.cancelVideo(b, req.params.id)));
 app.post('/media/:id/delete', mediaRoute((b, body, req) => MEDIA.remove(b, req.params.id)));

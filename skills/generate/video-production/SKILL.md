@@ -1,8 +1,8 @@
 ---
 name: video-production
-summary: Turns a video script into a shot plan: a 15-second video in 3 shots made by AI or filmed by you, or a phone shoot plan for longer videos.
+summary: Turns a video script into a 15-second video plan (3 lines the system turns into a finished video from your product photos), or a phone shoot plan for longer videos.
 example: Shoot plan for this 12-second Reel. Script: 0-3s show the bouquet, voiceover 'Guess the price?'; 3-8s close-ups of the carnations; 8-12s text on screen 'RM89, WhatsApp to order'. One phone on a tripod, me plus one helper, at the shop at noon.
-description: Turns a finished short-video script into a plan for a Malaysian SME. A 15-second video becomes a shot plan of 3 five-second shots (Hook, Show, Ask), each made by AI from the owner's checked product photo or filmed by the owner, with the words said and shown in each, which the system joins into one video. Longer videos get a phone shoot plan — numbered shots with framing, length and sound, a shoot-day checklist and simple editing steps (vertical 9:16, captions). Use after script-writing.
+description: Turns a finished short-video script into a plan for a Malaysian SME. A 15-second video becomes a plan of 3 five-second shots (Hook, Show, Ask) with one line each; the system makes them from the owner's product photos, records a voice that says the lines exactly, burns them in as subtitles and joins the shots into one video. Longer videos get a phone shoot plan — numbered shots with framing, length and sound, a shoot-day checklist and simple editing steps (vertical 9:16, captions). Use after script-writing.
 tier: fully-autonomous
 stage: generate
 buildsOn: script-writing
@@ -18,9 +18,10 @@ owner wants a plan for making it with what they have: a product photo for
 AI shots, one phone, and one or two people.
 
 - **15 seconds** (or "short", "AI video", or no length given for a
-  product video): write a **Shot plan** (below). The system makes the AI
-  shots, the owner films the rest, and the server joins them into one
-  video with the words burned in.
+  product video): write a **Shot plan** (below). The owner clicks Make on
+  Photos & videos and the system does the rest: the shots from the owner's
+  product photos (slow moving photos, or an AI clip for the opening), a
+  voice that says the lines exactly, the subtitles, and joining.
 - **Longer than 15 seconds**: write a **Shoot plan** for filming on the
   phone (further below).
 
@@ -48,31 +49,21 @@ A shot plan is 3 shots of 5 seconds, always in this order:
    order on Shopee) — only a step the brief or BRAND.md gives.
 
 For each shot:
-- **Made by**: `AI` (made from the owner's checked product photo; the
-  product stays exactly as in the photo, only the camera and the light
-  move) or `You film it` (anything AI can't show truthfully: hands using
-  the product, hair before and after, the shop, people). Never plan an AI
-  shot of the product being used, opened, poured or applied, and never one
-  with people: AI can only move the camera around the real photo.
-- **Picture**: what is on screen, in one plain sentence.
-- **Camera** (AI shots only): exactly one of "Slow zoom in", "Turn around
-  it", "Still camera, gentle movement".
-- **Words**: what is said in that shot, also shown as its subtitle. At
-  most 11 words, because that is what fits in 5 seconds spoken at an easy
-  pace. For an AI shot the video's own voice says them; for a shot the
-  owner films, the owner says them while filming (or leaves the shot
-  silent and the subtitle carries them).
+- **Picture**: which of the owner's product photos suits it, in one plain
+  sentence. The system only moves over real or checked photos (a slow zoom
+  or pan, or an AI clip where the camera and light move): it never shows
+  the product being used, opened or poured, and never shows people.
+- **Words**: what the voice says in that shot, also shown as its
+  subtitle. At most 11 words, because that is what fits in 5 seconds
+  spoken at an easy pace. A text-to-speech voice says them exactly, so
+  write them to be heard: one plain sentence, no symbols or hashtags.
 
 Then add:
 - **Hook B**: a second Hook line, different in angle, at most 11 words.
   It is for a test where only the Hook changes and Show and Ask stay the
   same, so one test answers one question.
-- **Before you film**: only for owner shots — phone vertical, 5 seconds or
-  a little more, good light; film only people who agreed to be in it; no
-  music the business does not have the right to use.
-- **Check after making**: every AI shot is compared with the real
-  product before it is used (label, colours, shape). The voice may not say
-  the words exactly; the subtitle always shows them.
+- **Check after making**: the owner watches the video and compares it with
+  the real product before it is used (label, colours, shape).
 
 Use only details in the brief, the script, BRAND.md or the library. No
 claim the product can't stand behind (no "cures", no "guaranteed", no
@@ -115,26 +106,25 @@ Anything missing is written as `[NEED: ...]`.
 ```
 Shot Plan — [video topic]   Length: 15 seconds (3 shots of 5 seconds)   Format: vertical 9:16
 
-1. Hook (0–5 s) — Made by: [AI / You film it] — Camera: [move, AI only]
+1. Hook (0–5 s)
    Picture: [...]
    Words: "[at most 11 words]"
-2. Show (5–10 s) — Made by: [...] — Camera: [...]
+2. Show (5–10 s)
    Picture: [...]
    Words: "[...]"
-3. Ask (10–15 s) — Made by: [...] — Camera: [...]
+3. Ask (10–15 s)
    Picture: [...]
    Words: "[...]"
 
 Hook B (for a test that changes only the hook): "[at most 11 words]"
 
-Before you film: [only for owner shots]
 Check after making: [one line]
 ```
 
 End with the `video_plan` make card (see MAKE CARDS): the same 3 shots,
-`maker` "ai" or "owner", `motion` for AI shots ("push" = Slow zoom in,
-"orbit" = Turn around it, "ambient" = Still camera, gentle movement), the
-same words, and `hook_b`. Leave the card out when you are asking for
+each with `maker` "ai", `motion` ("push" for the Hook, "orbit" for Show,
+"ambient" for Ask), its picture and the same words, plus `hook_b`. The
+card's title becomes the video's idea and its words fill the three lines. Leave the card out when you are asking for
 missing inputs.
 
 ## Output format: shoot plan
@@ -159,27 +149,26 @@ Animate a photo: [camera move] — [what moves in the scene] — or "Not needed"
 ## Example: shot plan
 
 **Input:** Script for a 15-second TikTok about IDEX Ginseng Active
-Shampoo 400ml, for an oily scalp. The owner has the product photo and
-will film one shot.
+Shampoo 400ml, for an oily scalp. The owner has the product photo and a
+checked salon photo of it.
 
 **Output:**
 ```
 Shot Plan — Ginseng Active Shampoo   Length: 15 seconds (3 shots of 5 seconds)   Format: vertical 9:16
 
-1. Hook (0–5 s) — Made by: AI — Camera: Slow zoom in
+1. Hook (0–5 s)
    Picture: the bottle on a wooden salon counter, soft light
    Words: "Scalp feels oily again by lunchtime?"
-2. Show (5–10 s) — Made by: You film it
-   Picture: your hand pumping the shampoo into the other palm
+2. Show (5–10 s)
+   Picture: the real product photo, label in full view
    Words: "Ginseng Active Shampoo, for a fresh-feeling scalp."
-3. Ask (10–15 s) — Made by: AI — Camera: Still camera, gentle movement
-   Picture: the bottle close up, light moving across the label
+3. Ask (10–15 s)
+   Picture: the bottle close up on the counter
    Words: "WhatsApp us to order yours."
 
 Hook B (for a test that changes only the hook): "Washing your hair every day and still oily?"
 
-Before you film: phone vertical, film 6 seconds by a window, hands only.
-Check after making: compare both AI shots with your real bottle; the subtitle shows the words even if the voice says them differently.
+Check after making: watch it once and compare the bottle with your real one.
 ```
 
 ## Maturity ladder

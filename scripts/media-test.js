@@ -32,6 +32,7 @@ function fakeApis() {
     hfStatus: ['queued', 'in_progress', 'completed'],
     statusUrl: null, // set to override the status URL Higgsfield sends back
     magi: 'ok', // 'unavailable': MAGI-2 answers 403 model_unavailable
+    refuse: null, // a reply body: every new clip is refused with 403 and this body
     estimate: { usd: '0.31' },
     requests: 0,
   };
@@ -45,6 +46,7 @@ function fakeApis() {
     if (url.startsWith(`${HF}/estimate/sand/magi-2`) && s.magi === 'unavailable') return reply(403, { detail: 'model_unavailable' });
     if (url.startsWith(`${HF}/estimate/`)) return reply(200, s.estimate);
     if (url === `${HF}/sand/magi-2/image-to-video` && s.magi === 'unavailable') return reply(403, { detail: 'model_unavailable' });
+    if (s.refuse && /\/image-to-video$/.test(url)) return reply(403, s.refuse);
     if (url === `${HF}/kling-video/v4.0/image-to-video` || url === `${HF}/bytedance/seedance-2.5/image-to-video` || url === `${HF}/sand/magi-2/image-to-video` || url === `${HF}/kling-video/v2.6/pro/image-to-video` || url === `${HF}/minimax/h3-highspeed/image-to-video` || url === `${HF}/alibaba/wan-3.0-prime/image-to-video`) {
       const n = ++s.requests;
       return reply(200, { status: 'queued', request_id: `req-${n}`, status_url: s.statusUrl || `${HF}/requests/req-${n}/status`, cancel_url: `${HF}/requests/req-${n}/cancel` });
@@ -76,10 +78,43 @@ function fakeVideoTools() {
     t.shots.push({ from: path.basename(inFile), ...opts });
     fs.writeFileSync(out, Buffer.concat([MP4, Buffer.from(`[${opts.subtitle || ''}]`)]));
   };
+  // A moving photo, and a photo cut to 9:16 for an AI clip.
+  t.stills = [];
+  t.still = async (photo, out, opts) => { t.stills.push({ from: path.basename(photo), ...opts }); fs.writeFileSync(out, Buffer.concat([MP4, Buffer.from(`still:${path.basename(photo)}`)])); };
+  t.portrait = async (photo, out) => { fs.writeFileSync(out, JPG); };
   return t;
 }
 
-function setup({ env = { GEMINI_API_KEY: 'g-key', HIGGSFIELD_API_KEY_ID: 'id', HIGGSFIELD_API_KEY_SECRET: 'secret' }, media = {} } = {}) {
+// Stands in for cutout.js: the cut-out and the paste write small files.
+function fakeCutTools() {
+  const c = { cuts: [], pastes: [], skip: '' };
+  c.cutOut = async (inFile, outFile) => { c.cuts.push(path.basename(inFile)); fs.writeFileSync(outFile, PNG); return { w: 720, h: 720, box: { x0: 279, y0: 100, x1: 408, y1: 558 }, how: 'model' }; };
+  c.paste = async (o) => { c.pastes.push(o); if (c.skip) return { skip: c.skip }; fs.writeFileSync(o.outFile, JPG); return { ok: true }; };
+  return c;
+}
+
+// Gemini as the video maker uses it: pictures, the product finder, speech,
+// and listening back to the speech (it hears what was last said, or `heard`).
+function geminiAll(apis, { box = [142, 386, 800, 569], heard = null } = {}) {
+  let said = '';
+  const text = (t) => reply(200, { candidates: [{ content: { parts: [{ text: t }] } }] });
+  apis.gemini = (url, opts) => {
+    const body = JSON.parse(opts.body);
+    if (url.includes('-tts:')) {
+      said = body.contents[0].parts[0].text;
+      return reply(200, { candidates: [{ content: { parts: [{ inlineData: { mimeType: 'audio/L16;codec=pcm;rate=24000', data: Buffer.alloc(4800).toString('base64') } }] } }] });
+    }
+    if (url.includes('gemini-flash-latest')) {
+      const ask = body.contents[0].parts.find((x) => x.text).text;
+      if (/words spoken/.test(ask)) return text(typeof heard === 'function' ? heard(said) : heard === null ? said : heard);
+      return text(JSON.stringify(box ? [{ box_2d: box, label: 'product' }] : []));
+    }
+    return reply(200, { candidates: [{ content: { parts: [{ inlineData: { mimeType: 'image/png', data: PNG.toString('base64') } }] }, finishReason: 'STOP' }] });
+  };
+}
+const PLAN = { hook: 'Scalp feels oily again by lunchtime?', show: 'Ginseng Active Shampoo, for oily scalps.', ask: 'WhatsApp us to order yours.', hookMove: 'Soft morning light drifts slowly across the counter behind the product.' };
+
+function setup({ env = { GEMINI_API_KEY: 'g-key', HIGGSFIELD_API_KEY_ID: 'id', HIGGSFIELD_API_KEY_SECRET: 'secret' }, media = {}, extra = {} } = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'media-test-'));
   const clientsDir = path.join(root, 'clients');
   fs.mkdirSync(path.join(clientsDir, 'bloom-retail'), { recursive: true });
@@ -89,7 +124,7 @@ function setup({ env = { GEMINI_API_KEY: 'g-key', HIGGSFIELD_API_KEY_ID: 'id', H
   const logs = [];
   // Most tests use Seedance 2.5 and every length, to cover parts and joining;
   // the real default (Kling 4.0, 5 s) has its own tests.
-  const m = createMedia({ root, clientsDir, settings: { media: { videoModel: 'bytedance/seedance-2.5/image-to-video', videoLengths: [5, 10, 30, 60, 120, 180], ...media } }, env, fetchFn: apis.fetchFn, now: () => t, pollMs: 60000, logFn: (l) => logs.push(l), videoTools: tools });
+  const m = createMedia({ root, clientsDir, settings: { media: { videoModel: 'bytedance/seedance-2.5/image-to-video', videoLengths: [5, 10, 30, 60, 120, 180], ...media } }, env, fetchFn: apis.fetchFn, now: () => t, pollMs: 60000, logFn: (l) => logs.push(l), videoTools: tools, ...extra });
   return { m, apis, tools, root, clientsDir, logs, advance: (ms) => { t += ms; } };
 }
 
@@ -682,6 +717,207 @@ async function pollUntilDone(m, id, max = 100) {
     assert.match(r.error, /could not be joined \(disk full\)\. Nothing was charged/);
     assert.strictEqual(m.list('').filter((i) => i.source === 'joined').length, 0);
     assert.ok(!fs.readdirSync(path.join(root, 'memory', 'media')).some((f) => f.endsWith('-parts')));
+  });
+
+
+  /* ---------- The real product in AI photos ---------- */
+  await test('real product: the owner\'s photo is cut out once and put over each AI photo', async () => {
+    const cut = fakeCutTools();
+    const { m, apis, root } = setup({ extra: { cutTools: cut } });
+    geminiAll(apis);
+    const up = m.addUpload('', { name: 'Shampoo', base64: PNG.toString('base64') }).item;
+    const r = await m.generateImages('', { sourceId: up.id, preset: 'lifestyle', aspect: '1:1', count: 2, scene: 'bathroom shelf' });
+    assert.strictEqual(r.items.length, 2);
+    for (const it of r.items) {
+      assert.strictEqual(it.realProduct, true);
+      assert.strictEqual(it.file, `${it.id}-real.jpg`);
+      assert.ok(it.aiFile && fs.existsSync(path.join(root, 'memory', 'media', it.aiFile)), 'the AI picture is kept too');
+      assert.strictEqual(it.check, 'pending', 'still checked by the owner');
+    }
+    assert.deepStrictEqual(cut.cuts, [up.file], `one cut-out for the photo, started at upload: ${JSON.stringify(cut.cuts)} ${up.file}`);
+    assert.deepStrictEqual(cut.pastes[0].box, [142, 386, 800, 569]);
+    assert.deepStrictEqual(cut.pastes[0].cutBox, { x0: 279, y0: 100, x1: 408, y1: 558 });
+    // A checked AI photo as the start uses the same cut-out of the real photo.
+    m.setCheck('', r.items[0].id, true);
+    await m.generateImages('', { sourceId: r.items[0].id, preset: 'clean', aspect: '1:1', count: 1 });
+    assert.strictEqual(cut.cuts.length, 1);
+    // Deleting the AI photo removes both of its files.
+    m.remove('', r.items[1].id);
+    assert.ok(!fs.existsSync(path.join(root, 'memory', 'media', r.items[1].aiFile)));
+  });
+
+  await test('real product: kept as the AI copy, with a reason, when it can\'t be placed', async () => {
+    const cut = fakeCutTools();
+    const { m, apis } = setup({ extra: { cutTools: cut } });
+    geminiAll(apis, { box: null });
+    const up = m.addUpload('', { name: 'Shampoo', base64: PNG.toString('base64') }).item;
+    let it = (await m.generateImages('', { sourceId: up.id, preset: 'clean', aspect: '1:1', count: 1 })).items[0];
+    assert.strictEqual(it.realProduct, false);
+    assert.match(it.realNote, /could not be found/);
+    assert.ok(!it.aiFile);
+    geminiAll(apis);
+    cut.skip = 'the product in the new photo is turned or partly hidden, so the real one would not fit';
+    it = (await m.generateImages('', { sourceId: up.id, preset: 'clean', aspect: '1:1', count: 1 })).items[0];
+    assert.strictEqual(it.realProduct, false);
+    assert.match(it.realNote, /^The product in the new photo is turned/);
+  });
+
+  await test('real product: off in the online copy', async () => {
+    const cut = fakeCutTools();
+    const { m, apis } = setup({ env: { GEMINI_API_KEY: 'g', ONLINE: '1' }, extra: { cutTools: cut } });
+    geminiAll(apis);
+    const up = m.addUpload('', { name: 'Shampoo', base64: PNG.toString('base64') }).item;
+    const it = (await m.generateImages('', { sourceId: up.id, preset: 'clean', aspect: '1:1', count: 1 })).items[0];
+    assert.strictEqual(it.realProduct, undefined);
+    assert.strictEqual(cut.cuts.length, 0);
+  });
+
+  /* ---------- One idea, one video ---------- */
+  const maker = (opts = {}) => {
+    const asks = [];
+    const plan = opts.plan === undefined ? PLAN : opts.plan;
+    const ctx = setup({ media: KLING_ONLY, extra: { writePrompts: async (b, ask) => { asks.push(ask); if (!plan) throw new Error('no reply'); return [typeof plan === 'function' ? plan(ask) : plan]; }, pollMs: 1 } });
+    geminiAll(ctx.apis, opts);
+    const up = ctx.m.addUpload('', { name: 'Ginseng Active Shampoo', base64: PNG.toString('base64') }).item;
+    return { ...ctx, asks, up };
+  };
+
+  await test('make video: an AI photo whose product the model drew is not used in a video', async () => {
+    const { m, tools, up } = maker();
+    // An AI photo made before the real product was put back, then checked.
+    const old = (await m.generateImages('', { sourceId: up.id, preset: 'clean', aspect: '1:1', count: 1 })).items[0];
+    m.setCheck('', old.id, true);
+    const r = await m.makeVideo('', { sourceId: up.id, motion: 'photos' });
+    assert.ok(r.item, r.error);
+    assert.ok(tools.stills.every((x) => x.from === up.file), JSON.stringify(tools.stills));
+  });
+
+  await test('make video: moving photos, words written, voice says them, nothing paid', async () => {
+    const { m, apis, tools, asks, up, root } = maker();
+    assert.deepStrictEqual(m.estimateMake('', { motion: 'photos' }), { aiShots: 0, usd: 0, model: 'Kling 4.0 (720p, with sound)', seconds: 15 });
+    const r = await m.makeVideo('', { sourceId: up.id, idea: 'oily scalp after work', motion: 'photos' });
+    assert.ok(r.item, r.error);
+    assert.strictEqual(r.item.source, 'made');
+    assert.strictEqual(r.item.seconds, 15);
+    assert.deepStrictEqual(r.item.lines, { hook: PLAN.hook, show: PLAN.show, ask: PLAN.ask });
+    assert.strictEqual(r.item.check, 'pending');
+    assert.deepStrictEqual(r.item.voice.map((v) => v.ok), [true, true, true]);
+    assert.strictEqual(asks[0].kind, 'videoplan');
+    assert.strictEqual(asks[0].idea, 'oily scalp after work');
+    assert.deepStrictEqual(tools.stills.map((x) => x.move), ['push', 'rise', 'pull']);
+    assert.deepStrictEqual(tools.shots.map((x) => x.subtitle), [PLAN.hook, PLAN.show, PLAN.ask]);
+    assert.ok(tools.shots.every((x) => /\.wav$/.test(x.voice)), 'each shot gets its voice');
+    assert.strictEqual(apis.calls.filter((c) => c.url.startsWith(HF)).length, 0, 'no Higgsfield call');
+    // Only the words go to the speech model, never an instruction.
+    const tts = apis.calls.filter((c) => c.url.includes('-tts:')).map((c) => JSON.parse(c.body).contents[0].parts[0].text);
+    assert.deepStrictEqual(tts, [PLAN.hook, PLAN.show, PLAN.ask]);
+    // The shots are kept for remakes; the voice files are real WAVs.
+    const shots = path.join(root, 'memory', 'media', `${r.item.id}-shots`);
+    assert.ok(fs.existsSync(path.join(shots, 'hook.mp4')));
+    assert.strictEqual(fs.readFileSync(path.join(shots, 'hook.wav')).slice(0, 4).toString(), 'RIFF');
+  });
+
+  await test('make video: AI opening is one Kling clip, priced first, with no speech asked of it', async () => {
+    const { m, apis, tools, up } = maker();
+    assert.strictEqual(m.estimateMake('', { motion: 'opening' }).usd, 0.63);
+    assert.strictEqual(m.estimateMake('', { motion: 'all' }).usd, 1.89);
+    const r = await m.makeVideo('', { sourceId: up.id, idea: 'oily scalp', motion: 'opening' });
+    assert.ok(r.item, r.error);
+    const kling = apis.calls.filter((c) => c.url === `${HF}/kling-video/v4.0/image-to-video`);
+    assert.strictEqual(kling.length, 1);
+    const prompt = JSON.parse(kling[0].body).prompt;
+    assert.match(prompt, /Soft morning light drifts/);
+    assert.doesNotMatch(prompt, /says exactly/);
+    assert.match(prompt, /No talking, voice-over/);
+    assert.deepStrictEqual(r.item.shots.map((x) => x.ai), [true, false, false]);
+    assert.deepStrictEqual(tools.stills.map((x) => x.move), ['rise', 'pull']);
+    assert.strictEqual(m.status().used.videos, 1);
+  });
+
+  await test('make video: a voice that says other words is made again once, then flagged', async () => {
+    let n = 0;
+    const { m, up } = maker({ heard: (said) => (said === PLAN.ask ? (n++ === 0 ? 'WhatsApp storage or yours' : said) : said) });
+    let r = await m.makeVideo('', { sourceId: up.id, motion: 'photos' });
+    assert.deepStrictEqual(r.item.voice.map((v) => v.ok), [true, true, true], 'the second try said it right');
+    const bad = maker({ heard: (said) => (said === PLAN.ask ? 'WhatsApp storage or yours' : said) });
+    r = await bad.m.makeVideo('', { sourceId: bad.up.id, motion: 'photos' });
+    assert.strictEqual(r.item.voice[2].ok, false);
+    assert.strictEqual(r.item.voice[2].heard, 'WhatsApp storage or yours');
+  });
+
+  await test('make video: new words reuse every shot; a new opening remakes only the hook', async () => {
+    const { m, tools, asks, up, apis } = maker({ plan: (ask) => (ask.avoid && ask.avoid.length ? { ...PLAN, hook: 'Washing daily and still oily by noon?' } : PLAN) });
+    const a = (await m.makeVideo('', { sourceId: up.id, idea: 'oily scalp', motion: 'opening' })).item;
+    const klingBefore = apis.calls.filter((c) => c.url.endsWith('/image-to-video')).length;
+    const stillsBefore = tools.stills.length;
+    const w = await m.makeVideo('', { from: a.id, lines: { ask: 'Message us on WhatsApp today.' } });
+    assert.ok(w.item, w.error);
+    assert.strictEqual(w.item.lines.ask, 'Message us on WhatsApp today.');
+    assert.strictEqual(w.item.lines.hook, PLAN.hook);
+    assert.strictEqual(w.item.variantOf, a.id);
+    assert.strictEqual(w.item.changed, 'words');
+    assert.strictEqual(tools.stills.length, stillsBefore, 'no shot made again');
+    const said = apis.calls.filter((c) => c.url.includes('-tts:')).map((c) => JSON.parse(c.body).contents[0].parts[0].text);
+    assert.deepStrictEqual(said.slice(3), ['Message us on WhatsApp today.'], 'only the changed line is recorded again');
+    assert.strictEqual(apis.calls.filter((c) => c.url.endsWith('/image-to-video')).length, klingBefore, 'nothing paid');
+    assert.strictEqual(m.estimateMake('', { from: a.id, change: 'words' }).usd, 0);
+    assert.strictEqual(m.estimateMake('', { from: a.id, change: 'hook' }).usd, 0.63);
+    const h = await m.makeVideo('', { from: a.id, change: 'hook' });
+    assert.ok(h.item, h.error);
+    assert.deepStrictEqual(asks[asks.length - 1].avoid, [PLAN.hook]);
+    assert.strictEqual(h.item.lines.hook, 'Washing daily and still oily by noon?');
+    assert.strictEqual(h.item.lines.show, PLAN.show);
+    assert.strictEqual(h.item.changed, 'hook');
+    assert.deepStrictEqual(h.item.tried, [PLAN.hook]);
+    assert.strictEqual(apis.calls.filter((c) => c.url.endsWith('/image-to-video')).length, klingBefore + 1, 'one new AI clip');
+  });
+
+  await test('make video: a refused AI shot gives Higgsfield\'s reason and leaves nothing behind', async () => {
+    const { m, apis, up, root, tools } = maker();
+    apis.refuse = { detail: 'not_enough_credits' };
+    const slow = tools.still;
+    tools.still = async (...a) => { await new Promise((r) => setTimeout(r, 20)); return slow(...a); };
+    const r = await m.makeVideo('', { sourceId: up.id, motion: 'opening' });
+    assert.match(r.error, /not enough balance/);
+    assert.ok(!fs.readdirSync(path.join(root, 'memory', 'media')).some((f) => f.endsWith('-shots')));
+    assert.strictEqual(m.status().used.videos, 0, 'a refused clip is not counted');
+  });
+
+  await test('make video: bad words or no words stop it before anything is paid', async () => {
+    const { m, up, apis } = maker({ plan: null });
+    let r = await m.makeVideo('', { sourceId: up.id, motion: 'opening' });
+    assert.match(r.error, /could not be written this time\. Nothing was paid for/);
+    r = await m.makeVideo('', { sourceId: up.id, motion: 'opening', lines: { hook: 'one two three four five six seven eight nine ten eleven twelve', show: 'a', ask: 'b' } });
+    assert.match(r.error, /at most 11 words each/);
+    assert.strictEqual(apis.calls.filter((c) => c.url.startsWith(HF)).length, 0);
+    assert.strictEqual(m.status().used.videos, 0);
+    assert.match((await m.makeVideo('', { from: 'aaaaaaaaaaaa' })).error, /gone/);
+  });
+
+  await test('video words: the writer\'s reply is checked line by line', async () => {
+    const { readPlan, buildPlanAsk } = require('../media-prompts');
+    assert.deepStrictEqual(readPlan(JSON.stringify(PLAN))[0].hook, PLAN.hook);
+    assert.deepStrictEqual(readPlan(JSON.stringify({ ...PLAN, show: 'Cures hair fall for good.' })), []);
+    assert.deepStrictEqual(readPlan(JSON.stringify({ ...PLAN, ask: 'Only RM29 today, WhatsApp us.' })), []);
+    assert.deepStrictEqual(readPlan(JSON.stringify({ ...PLAN, hook: 'one two three four five six seven eight nine ten eleven twelve' })), []);
+    assert.deepStrictEqual(readPlan(JSON.stringify({ ...PLAN, show: 'Clean scalp in 7 days.' })), []);
+    assert.strictEqual(readPlan(JSON.stringify({ ...PLAN, hookMove: 'The camera zooms in.' }))[0].hookMove, '');
+    const ask = buildPlanAsk({ idea: 'oily scalp', title: 'Shampoo', avoid: ['Old hook?'] });
+    assert.match(ask, /clearly different from these, already tried: "Old hook\?"/);
+    assert.match(ask, /never more than 11/);
+  });
+
+  await test('cut-out: only the biggest shape is kept, so a logo in a corner is dropped', async () => {
+    const { keepMain } = require('../cutout');
+    const w = 40; const h = 40;
+    const a = new Uint8Array(w * h);
+    for (let y = 10; y < 38; y++) for (let x = 15; x < 25; x++) a[y * w + x] = 255; // the bottle
+    for (let y = 6; y < 10; y++) for (let x = 18; x < 21; x++) a[y * w + x] = 255; // its pump, apart
+    for (let y = 1; y < 5; y++) for (let x = 1; x < 8; x++) a[y * w + x] = 255; // a logo
+    const r = keepMain(a, w, h);
+    assert.deepStrictEqual(r.box, { x0: 15, y0: 6, x1: 24, y1: 37 });
+    assert.strictEqual(r.alpha[2 * w + 3], 0, 'logo dropped');
+    assert.strictEqual(r.alpha[7 * w + 19], 255, 'pump kept');
   });
 
   await test('subtitles wrap at about 22 letters, at most 4 lines', async () => {

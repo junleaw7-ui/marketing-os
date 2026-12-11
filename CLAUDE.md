@@ -166,19 +166,24 @@ The `image-generation` skill writes an idea for that box,
 and the empty photo area in a post's preview (**Add a photo**, only on posts
 that need one) opens Photos & videos for that post. There is
 no Picture box on the card; once an AI picture is there, its check is.
-A short video can also be a **shot plan** (12 Dec 2026, `public/video-plan.js`,
-`media.js`): 15 seconds in 3 shots of 5 seconds, Hook, Show, Ask. The
-`video-production` skill writes it with a `video_plan` make card (at most 11
-words a shot, checked by `makecards.js`); each shot is an AI clip from a checked
-photo, whose line Kling 4.0 says with its own sound (the exact words are not
-guaranteed), or a clip the owner filmed (`POST /media/clip`). The owner approves
-the plan (**Use this plan**) before any shot is paid for, each AI shot shows its
-price first, and **Join** (`POST /media/join`, ffmpeg) makes every shot 1080x1920
-and 5 seconds, burns in its words and joins them; the joined video is "needs
-check" too. **Test another hook** makes only a new Hook shot and joins it with
-the same Show and Ask; **Add video B as a test post** copies the post
-(`testOf`), and What to do next compares the two only after the same number of
-days (`nextsteps.js`), plus keep / change / pause cards for videos.
+AI photos keep the real product (12 Dec 2026, `cutout.js`): the product is cut
+out of the owner's photo once (BiRefNet_lite through `onnxruntime-node`, in a
+low-priority child process; the 224 MB model is downloaded on first use to
+`~/.marketing-os/models`, outside the repo and OneDrive), Gemini finds the
+product in the new scene and the real cut-out is pasted over it. When the
+product there is turned or partly hidden, the AI's copy is kept with a reason
+for the check. Videos only use uploads or photos with the real product back.
+A short video is **one idea, one video** (12 Dec 2026, `public/video-plan.js`,
+`makeVideo` in `media.js`, `POST /media/make-video`): the owner types an idea
+and picks Moving photos (free zooms), AI opening (one Kling 4.0 clip) or All AI
+(three). Claude writes three lines, Hook, Show, Ask, at most 11 words each
+(`buildPlanAsk`/`readPlan` in `media-prompts.js`); Gemini TTS says the exact
+words, a listen-back checks them, ffmpeg burns them in and joins 15 s at
+1080x1920. The made video is "needs check". Changing the words re-records only
+those lines; **Try another opening** remakes only the Hook; **Add video B as a
+test post** copies the post (`testOf`), and What to do next compares the two
+only after the same number of days (`nextsteps.js`). The older shot-by-shot
+routes (`/media/clip`, `/media/join`) are still there.
 Canva is retired (11 Dec 2026, `status: "retired"` in `connectors.json`): it is
 not listed, can't be switched on and no run or button uses it.
 
@@ -393,6 +398,9 @@ a draft's prompt.
 - Evaluation: two people still have to score the Study A and C drafts, and
   the owner sessions are not done (`evaluation/README.md`). Leave results
   as [PENDING] until there is real data.
+- Videos: the free Moving photos video was tested for real (Study E7 v2);
+  the paid AI opening was not, because Higgsfield had too little credit
+  (it answered `not_enough_credits`, nothing was charged).
 - Report, logbook and system are due 24 Dec 2026.
 
 **Be careful**

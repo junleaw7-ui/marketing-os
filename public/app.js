@@ -6979,7 +6979,7 @@ async function renderStudio(view, opts = {}) {
         <div class="studio-split">
         <div class="studio-show" id="st-show-video"></div>
         <div class="studio-form">
-        ${st.shots ? `<div class="studio-chips vp-mode" role="radiogroup" aria-label="Kind of video">${radio('st-vmode', [['plan', `${st.shots.secs * 3}-second video, 3 shots`], ['one', 'One clip']])}</div>
+        ${st.shots ? `<div class="studio-chips vp-mode" role="radiogroup" aria-label="Kind of video">${radio('st-vmode', [['plan', `${st.shots.secs * 3}-second video`], ['one', 'One clip']])}</div>
         <div id="st-vplan"></div>` : ''}
         <div id="st-vone">
         <div class="studio-chips" role="radiogroup" aria-label="Camera movement">${radio('st-motion', Object.entries(st.motions))}</div>
@@ -7280,8 +7280,8 @@ async function renderStudio(view, opts = {}) {
   };
   view.querySelector('.studio-grid').addEventListener('click', onMediaAction);
 
-  // The 15-second video in 3 shots (video-plan.js). It opens first when a
-  // draft brought a video plan, or when no single-clip settings came with it.
+  // One idea, one 15-second video (video-plan.js). It opens first unless a
+  // draft brought single-clip settings.
   let plan = null;
   const planBox = view.querySelector('#st-vplan');
   if (planBox) {
@@ -7294,7 +7294,8 @@ async function renderStudio(view, opts = {}) {
     plan = VideoPlan.mount(planBox, {
       client, forWhat: forWhat || 'studio', card: hand && hand.videoPlan, postId: (hand && hand.taskId) || '',
       items: () => items, photo: pick, reload, madeFor, runFor, rateUsd: vModel.rateUsd || null,
-      canMake: () => st.higgsfield.ready && !videoLimit(),
+      canMake: () => st.gemini.ready,
+      aiReady: () => st.higgsfield.ready && !videoLimit(),
       showVideo: (id) => { shown.video.id = id; paintShow('video'); },
       compare: (item) => openMediaCompare(item, items, reload),
     });
@@ -7345,6 +7346,7 @@ function openMediaCompare(item, items, onDone) {
         <figure>${real ? show(real) : '<div class="media-empty">Your original photo was deleted.</div>'}<figcaption>Your real photo</figcaption></figure>
         <figure>${show(item)}<figcaption>${item.kind === 'video' ? 'AI video' : 'AI photo'}: ${escapeHtml(item.title)}</figcaption></figure>
       </div>
+      ${item.realProduct ? '<p class="studio-note">Your real product was cut out of your photo and put into this scene. Check its size and place, and that nothing of the AI\'s copy shows around its edges.</p>' : item.realNote ? `<p class="vp-warn">${escapeHtml(item.realNote)}</p>` : ''}
       <p class="studio-note">Look closely at the shape, colours, label, logo and any printed words. Customers must get exactly what the picture shows. If anything changed, delete it and make another.</p>
       <label class="media-confirm"><input type="checkbox" id="mc-ok"${item.check === 'ok' ? ' checked' : ''}> The product looks the same as my real one</label>
       <div class="studio-row"><button type="button" class="run-btn" id="mc-save">Save</button></div>

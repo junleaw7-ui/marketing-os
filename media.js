@@ -130,6 +130,7 @@ const MAX_SPOKEN_WORDS = 11;
 const MAX_SUBTITLE = 90;
 const SUBTITLE_Y = 0.15; // top of the subtitle box, as a share of the height
 const MAX_CLIP_BYTES = 40 * 1024 * 1024;
+const FIND_PRODUCT = 'Find the main product for sale in this photo, with its cap, pump or lid. Return JSON: [{"box_2d": [ymin, xmin, ymax, xmax], "label": "product"}] with coordinates from 0 to 1000. One box, the product only.';
 const wordCount = (s) => String(s || '').trim().split(/\s+/).filter(Boolean).length;
 const cleanLine = (s) => String(s || '').replace(/["“”]/g, '').replace(/\s+/g, ' ').trim();
 const speechSound = (line) => `Sound: one calm, friendly voice-over in clear English says exactly these words, once, at an easy pace: "${line}". No other talking, no singing, no music with lyrics; soft background sound only.`;
@@ -330,6 +331,12 @@ const SUBTITLE_FONTS = ['C:/Windows/Fonts/arialbd.ttf', 'C:/Windows/Fonts/segoeu
 const subtitleFont = () => SUBTITLE_FONTS.find((f) => fs.existsSync(f)) || '';
 
 // Breaks a subtitle into lines of about 22 letters (drawtext doesn't wrap).
+// Seconds from "ffmpeg -i" output (Duration: 00:00:04.09).
+function durationOf(info) {
+  const m = /Duration: (\d+):(\d+):([\d.]+)/.exec(String(info || ''));
+  return m ? Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3]) : 0;
+}
+
 function wrapSubtitle(text, width = 22) {
   const lines = [];
   for (const word of cleanLine(text).split(' ').filter(Boolean)) {
@@ -366,7 +373,7 @@ const ffmpegTools = {
   // subtitle burned in above where the apps put their buttons. Every shot
   // comes out the same, so the shots can then be joined without
   // re-encoding.
-  async shot(inFile, out, { secs = SHOT_SECS, subtitle = '' } = {}) {
+  async shot(inFile, out, { secs = SHOT_SECS, subtitle = '', voice = '' } = {}) {
     const info = await ffmpegInfo(inFile);
     if (!/Stream #.*Video:/.test(info)) throw new Error('that file has no video in it');
     const audio = /Stream #.*Audio:/.test(info);
@@ -381,20 +388,49 @@ const ffmpegTools = {
       // try, Study E7) the box hid the product name on the AI shots.
       vf += `,drawtext=${font ? `fontfile='${esc(font)}':` : ''}textfile='${esc(textFile)}':fontsize=68:fontcolor=white:text_align=C:line_spacing=12:box=1:boxcolor=black@0.55:boxborderw=24:x=(w-text_w)/2:y=h*${SUBTITLE_Y}`;
     }
-    const args = ['-i', inFile];
-    if (!audio) args.push('-f', 'lavfi', '-t', String(secs), '-i', 'anullsrc=r=48000:cl=stereo');
-    const af = audio ? ';[0:a]aresample=48000,apad[a]' : '';
+    const args = ['-i', inFile, '-f', 'lavfi', '-t', String(secs), '-i', 'anullsrc=r=48000:cl=stereo'];
+    // The clip's own sound (or silence) under the voice-over: turned down
+    // to a background bed when there is a voice.
+    const bedVol = voice ? 0.3 : 1;
+    let af = `;[${audio ? '0:a' : '1:a'}]aresample=48000,aformat=channel_layouts=stereo,volume=${bedVol},apad[bed]`;
+    if (voice) {
+      args.push('-i', voice);
+      // The voice starts a quarter second in; a long one is sped up a little
+      // (never more than 1.3 times) so it ends before the shot does.
+      const vs = durationOf(await ffmpegInfo(voice));
+      const room = secs - 0.5;
+      const tempo = vs > room ? `atempo=${Math.min(1.3, vs / room).toFixed(3)},` : '';
+      af += `;[2:a]aresample=48000,aformat=channel_layouts=stereo,${tempo}adelay=250|250,apad[vo];[bed][vo]amix=inputs=2:duration=first:normalize=0[a]`;
+    } else {
+      af = af.replace('[bed]', '[a]');
+    }
     try {
-      await runFfmpeg([...args, '-filter_complex', `${vf}[v]${af}`, '-map', '[v]', '-map', audio ? '[a]' : '1:a', '-t', String(secs),
+      await runFfmpeg([...args, '-filter_complex', `${vf}[v]${af}`, '-map', '[v]', '-map', '[a]', '-t', String(secs),
         '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-pix_fmt', 'yuv420p', '-r', '30',
         '-c:a', 'aac', '-ar', '48000', '-ac', '2', '-b:a', '128k', '-movflags', '+faststart', out]);
     } finally {
       fs.rmSync(textFile, { force: true });
     }
   },
+  // A moving photo, free and with the real product as it is: a slow zoom or
+  // pan over the photo, 1080x1920, `secs` seconds, silent (MoneyPrinterTurbo
+  // and Pixelle-Video do the same with still pictures).
+  async still(photo, out, { secs = SHOT_SECS, move = 'push' } = {}) {
+    const frames = Math.round(secs * 30);
+    const z = { push: `1+0.10*on/${frames}`, pull: `1.10-0.10*on/${frames}`, rise: '1.08' }[move] || '1';
+    const y = move === 'rise' ? `(ih-ih/zoom)*(1-on/${frames})` : 'ih/2-(ih/zoom/2)';
+    await runFfmpeg(['-loop', '1', '-i', photo, '-f', 'lavfi', '-t', String(secs), '-i', 'anullsrc=r=48000:cl=stereo',
+      '-filter_complex', `[0:v]scale=2160:3840:force_original_aspect_ratio=increase,crop=2160:3840,zoompan=z='${z}':x='iw/2-(iw/zoom/2)':y='${y}':d=${frames}:s=1080x1920:fps=30,setsar=1[v]`,
+      '-map', '[v]', '-map', '1:a', '-t', String(secs), '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-pix_fmt', 'yuv420p', '-r', '30',
+      '-c:a', 'aac', '-ar', '48000', '-ac', '2', '-movflags', '+faststart', out]);
+  },
+  // A photo cut to 9:16 around its middle, for an AI clip that becomes a shot.
+  async portrait(photo, out) {
+    await runFfmpeg(['-i', photo, '-vf', "crop='min(iw,ih*9/16)':'min(ih,iw*16/9)',scale=-2:1920", '-frames:v', '1', '-q:v', '2', out]);
+  },
 };
 
-function createMedia({ root, clientsDir, settings = {}, env = process.env, fetchFn = (...a) => fetch(...a), now = () => Date.now(), pollMs = 6000, logFn, videoTools = ffmpegTools, writePrompts = null, step = () => {} } = {}) {
+function createMedia({ root, clientsDir, settings = {}, env = process.env, fetchFn = (...a) => fetch(...a), now = () => Date.now(), pollMs = 6000, logFn, videoTools = ffmpegTools, writePrompts = null, step = () => {}, cutTools = null } = {}) {
   const cfg = {
     imageModel: 'gemini-nano-banana-3',
     imagePriceUsd: 0.034,
@@ -405,6 +441,10 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
     dailyVideos: 6,
     dailyVideoSeconds: 600,
     videoTimeoutMin: 30,
+    visionModel: 'gemini-flash-latest',
+    voiceModel: 'gemini-3.8-flash-tts',
+    voice: 'Kore',
+    keepRealProduct: true,
     ...(settings.media || {}),
   };
   const videoChoices = [...new Set([cfg.videoModel, ...(cfg.videoChoices || [])])].filter((m) => VIDEO_MODELS[m]);
@@ -454,6 +494,76 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
     const file = `${id}.${ext}`;
     fs.writeFileSync(path.join(dirFor(business), file), buf);
     return { id, file };
+  }
+
+  /* ---------- The real product in AI photos (cutout.js) ---------- */
+  // The owner's photo is cut out once (in a worker, minutes on a laptop),
+  // starting as soon as it is uploaded. Each AI photo then gets the real
+  // product put back over the one the image model drew. Off in the online
+  // copy and when media.keepRealProduct is false.
+  const keepReal = Boolean(cutTools) && cfg.keepRealProduct !== false && env.ONLINE !== '1';
+  const cutJobs = new Map();
+  const realOf = (business, src) => (src.source === 'upload' ? src : getItem(business, src.rootId));
+  const cutReady = (business, real) => Boolean(real && real.cutout && real.cutBox && fs.existsSync(path.join(dirFor(business), real.cutout)));
+  function ensureCutout(business, given) {
+    const real = given && (getItem(business, given.id) || given); // the saved record, which knows a finished cut-out
+    if (!keepReal || !real || real.source !== 'upload' || !real.file) return Promise.resolve(null);
+    if (cutReady(business, real)) return Promise.resolve({ file: real.cutout, box: real.cutBox });
+    const key = `${business}/${real.id}`;
+    if (!cutJobs.has(key)) {
+      const out = `${real.id}-cut.png`;
+      const started = now();
+      const job = cutTools.cutOut(path.join(dirFor(business), real.file), path.join(dirFor(business), out))
+        .then((r) => {
+          update(business, real.id, { cutout: out, cutBox: r.box });
+          log(`[cutout] ${business || 'marketing-os'} ${real.id} ${r.how} in ${Math.round((now() - started) / 1000)} s`);
+          return { file: out, box: r.box };
+        })
+        .catch((err) => { log(`[cutout] ${business || 'marketing-os'} ${real.id} failed: ${err.message}`); return null; })
+        .finally(() => cutJobs.delete(key));
+      cutJobs.set(key, job);
+    }
+    return cutJobs.get(key);
+  }
+
+  // Where the product is in a picture: [ymin, xmin, ymax, xmax] from 0 to
+  // 1000 (Gemini's own box format), the biggest one found, or null.
+  async function findProduct(buf, mime) {
+    const res = await fetchFn(`${geminiBase}/v1beta/models/${encodeURIComponent(cfg.visionModel)}:generateContent`, {
+      method: 'POST', headers: { 'x-goog-api-key': geminiKey(), 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ parts: [{ inlineData: { mimeType: mime, data: buf.toString('base64') } }, { text: FIND_PRODUCT }] }],
+        generationConfig: { responseMimeType: 'application/json' },
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) return null;
+    const text = ((((data.candidates || [])[0] || {}).content || {}).parts || []).map((x) => x.text || '').join('');
+    let list;
+    try { list = JSON.parse(text); } catch { return null; }
+    const boxes = (Array.isArray(list) ? list : [list]).map((e) => e && (e.box_2d || e.box))
+      .filter((b) => Array.isArray(b) && b.length === 4 && b.every((n) => Number.isFinite(n) && n >= 0 && n <= 1000) && b[2] > b[0] && b[3] > b[1]);
+    if (!boxes.length) return null;
+    return boxes.reduce((a, b) => ((b[2] - b[0]) * (b[3] - b[1]) > (a[2] - a[0]) * (a[3] - a[1]) ? b : a));
+  }
+
+  // Puts the real product over the drawn one in a saved AI photo. The
+  // model's own picture is kept as aiFile. Returns the fields to save.
+  async function putRealBack(business, src, item) {
+    const cut = await ensureCutout(business, realOf(business, src));
+    if (!cut) return { realProduct: false, realNote: 'Your product could not be cut out of your photo, so this is the AI\'s copy of it.' };
+    const dir = dirFor(business);
+    const aiFile = item.file;
+    const buf = fs.readFileSync(path.join(dir, aiFile));
+    const box = await findProduct(buf, (sniffImage(buf) || {}).mime || 'image/png').catch(() => null);
+    if (!box) return { realProduct: false, realNote: 'The product could not be found in this photo, so this is the AI\'s copy of it.' };
+    const file = `${item.id}-real.jpg`;
+    const r = await cutTools.paste({ sceneFile: path.join(dir, aiFile), cutoutFile: path.join(dir, cut.file), cutBox: cut.box, box, outFile: path.join(dir, file) });
+    if (!r || r.skip) {
+      fs.rmSync(path.join(dir, file), { force: true });
+      return { realProduct: false, realNote: `${(r && r.skip) || 'It could not be placed'}. This is the AI's copy of it.`.replace(/^./, (c) => c.toUpperCase()) };
+    }
+    return { realProduct: true, file, aiFile, productBox: box };
   }
 
   // Shared daily limits (all businesses), so a stuck button can't run up a bill.
@@ -526,6 +636,7 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
     idx.items.push(item);
     writeIndex(business, idx);
     log(`[upload] ${business || 'marketing-os'} ${id} ${buf.length} bytes`);
+    ensureCutout(business, item); // ready by the time the owner asks for a photo
     return { item: view(item) };
   }
 
@@ -644,7 +755,18 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
     }
     if (made.length) writeIndex(business, idx);
     if (made.length < n) addUsage('images', made.length - n); // failed ones don't count
-    return { items: made.map(view), errors: [...new Set(errors)] };
+    let out = made;
+    if (keepReal && made.length) {
+      const real = realOf(business, s.src);
+      step(cutReady(business, getItem(business, real && real.id)) ? 'Putting your real product into the photos' : 'Cutting your product out of your photo (the first time takes a few minutes)');
+      out = [];
+      for (const item of made) {
+        const fields = await putRealBack(business, s.src, item).catch((err) => ({ realProduct: false, realNote: `Your real product could not be put in (${err.message}). This is the AI's copy of it.` }));
+        log(`[real] ${business || 'marketing-os'} ${item.id} ${fields.realProduct ? 'real product put back' : `kept the AI copy: ${fields.realNote}`}`);
+        out.push(update(business, item.id, fields) || item);
+      }
+    }
+    return { items: out.map(view), errors: [...new Set(errors)] };
   }
 
   function setCheck(business, id, ok) {
@@ -664,8 +786,9 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
     const idx = readIndex(business);
     idx.items = idx.items.filter((i) => i.id !== id);
     writeIndex(business, idx);
-    if (item.file) fs.rmSync(path.join(dirFor(business), item.file), { force: true });
+    for (const f of [item.file, item.aiFile, item.cutout]) if (f) fs.rmSync(path.join(dirFor(business), f), { force: true });
     fs.rmSync(path.join(dirFor(business), `${id}-parts`), { recursive: true, force: true });
+    fs.rmSync(path.join(dirFor(business), `${id}-shots`), { recursive: true, force: true });
     log(`[delete] ${business || 'marketing-os'} ${id}`);
     return { ok: true };
   }
@@ -1041,6 +1164,265 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
     return { item: view(item) };
   }
 
+  /* ---------- One idea, one video (12 Dec 2026) ---------- */
+  // The owner types one idea; the rest happens here, as in Pixelle-Video
+  // (Apache-2.0), MoneyPrinterTurbo (MIT) and the TikTok Shop video agent
+  // (MartinW-CS/tiktok-aigc-video-agent): the words are written behind the
+  // scenes, a text-to-speech voice says them exactly (the video model's own
+  // voice got them wrong, Study E7), the subtitles are burned in by ffmpeg,
+  // and the three 5-second shots (Hook, Show, Ask) are joined. A shot is a
+  // moving photo (free, the real product as it is) or an AI clip (Kling).
+  const ROLES = ['hook', 'show', 'ask'];
+  const MAKE_MODES = { photos: [], opening: ['hook'], all: ROLES }; // which shots are AI clips
+  const STILL_MOVES = { hook: 'push', show: 'rise', ask: 'pull' };
+  const CLIP_MOVES = { hook: 'push', show: 'orbit', ask: 'ambient' };
+  const shotsDir = (business, id) => path.join(dirFor(business), `${id}-shots`);
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const plainWords = (t) => String(t || '').toLowerCase().replace(/[’']/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+
+  // Gemini's speech comes as 16-bit PCM (24 kHz, one channel) or as a WAV.
+  function wavOf(buf, mime = '') {
+    if (buf.slice(0, 4).toString() === 'RIFF') return buf;
+    const rate = Number((/rate=(\d+)/.exec(mime) || [])[1]) || 24000;
+    const h = Buffer.alloc(44);
+    h.write('RIFF', 0); h.writeUInt32LE(36 + buf.length, 4); h.write('WAVE', 8); h.write('fmt ', 12);
+    h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20); h.writeUInt16LE(1, 22); h.writeUInt32LE(rate, 24);
+    h.writeUInt32LE(rate * 2, 28); h.writeUInt16LE(2, 32); h.writeUInt16LE(16, 34); h.write('data', 36); h.writeUInt32LE(buf.length, 40);
+    return Buffer.concat([h, buf]);
+  }
+
+  async function gemini(model, body) {
+    const res = await fetchFn(`${geminiBase}/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+      method: 'POST', headers: { 'x-goog-api-key': geminiKey(), 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(res.status === 429 ? 'Gemini is busy or the quota is used up. Wait a minute and try again.' : `Gemini said: ${(data.error && data.error.message) || `HTTP ${res.status}`}`);
+    return (((data.candidates || [])[0] || {}).content || {}).parts || [];
+  }
+
+  // What a voice line really says, written down by another model.
+  async function listen(wav) {
+    const parts = await gemini(cfg.visionModel, { contents: [{ parts: [{ inlineData: { mimeType: 'audio/wav', data: wav.toString('base64') } }, { text: 'Write exactly the words spoken, nothing else.' }] }] });
+    return parts.map((x) => x.text || '').join(' ').trim();
+  }
+
+  // The voice for one line. Only the words go to the speech model: any
+  // instruction sent with them is read out too (tried on 12 Dec 2026). The
+  // line is listened to and made again once if the words differ.
+  async function speak(line, out) {
+    let heard = '';
+    for (let tries = 1; tries <= 2; tries += 1) {
+      const parts = await gemini(cfg.voiceModel, {
+        contents: [{ parts: [{ text: line }] }],
+        generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: cfg.voice } } } },
+      });
+      const audio = (parts.find((x) => x.inlineData) || {}).inlineData;
+      if (!audio || !audio.data) throw new Error('the voice came back empty');
+      const wav = wavOf(Buffer.from(audio.data, 'base64'), audio.mimeType);
+      fs.writeFileSync(out, wav);
+      heard = await listen(wav).catch(() => '');
+      if (!heard) return { ok: null, heard: '' };
+      if (plainWords(heard) === plainWords(line)) return { ok: true, heard, tries };
+    }
+    return { ok: false, heard };
+  }
+
+  // The three lines, each at most MAX_SPOKEN_WORDS words; null if any is bad.
+  function checkLines(lines) {
+    if (!lines || typeof lines !== 'object') return null;
+    const out = {};
+    for (const r of ROLES) {
+      const c = checkSpeech(lines[r]);
+      if (c.error || !c.line) return null;
+      out[r] = c.line;
+    }
+    return out;
+  }
+
+  // Photos for the three shots: the one picked first, then checked AI photos
+  // of the same product that carry the real product, then the owner's own
+  // photo. An AI photo whose product the image model drew is left out (its
+  // small print is the model's, Study E7). Fewer than three: used in turn.
+  const realEnough = (i) => i.source === 'upload' || i.realProduct === true;
+  function pickPhotos(business, src) {
+    const root = src.rootId || src.id;
+    const others = readIndex(business).items
+      .filter((i) => i.kind === 'photo' && i.file && i.source !== 'canva' && i.id !== src.id && i.preset !== 'banner'
+        && (i.check === 'real' || i.check === 'ok') && (i.id === root || i.rootId === root) && realEnough(i))
+      .sort((a, b) => (Number(a.source === 'upload') - Number(b.source === 'upload')) || b.createdAt - a.createdAt);
+    const list = [src, ...others];
+    return ROLES.map((r, k) => list[k % list.length]);
+  }
+
+  // One AI shot: the photo cut to 9:16, one Kling clip of SHOT_SECS seconds
+  // with its own background sound (no talking), saved as `raw`.
+  async function aiShot(business, pic, role, raw, { idea, move }) {
+    const dir = dirFor(business);
+    const tall = `${raw}.jpg`;
+    await videoTools.portrait(path.join(dir, pic.file), tall);
+    const buf = fs.readFileSync(tall);
+    fs.rmSync(tall, { force: true });
+    const m = VIDEO_MODELS[cfg.videoModel];
+    const sound = Boolean(m.alwaysSound || m.sound);
+    const prompt = move ? buildWrittenVideoPrompt(CLIP_MOVES[role], move, sound, idea, '') : buildVideoPrompt(CLIP_MOVES[role], idea, sound, '');
+    addUsage('videos', 1);
+    addUsage('videoSeconds', SHOT_SECS);
+    let part;
+    try {
+      part = await submitPart(cfg.videoModel, buf, 'image/jpeg', prompt, SHOT_SECS, { aspect: m.aspects ? '9:16' : undefined, sound });
+    } catch (err) {
+      addUsage('videos', -1);
+      addUsage('videoSeconds', -SHOT_SECS);
+      throw err;
+    }
+    log(`[make-video] ${business || 'marketing-os'} ${role} clip submitted request=${part.requestId} from ${pic.id}`);
+    const until = now() + cfg.videoTimeoutMin * 60000;
+    for (;;) {
+      await wait(pollMs);
+      if (now() > until) throw new Error(`the AI ${SHOTS[role]} shot was not ready after ${cfg.videoTimeoutMin} minutes (request ${part.requestId})`);
+      const res = await fetchFn(part.statusUrl, { headers: hfHeaders() }).catch(() => null);
+      const data = res && res.ok ? await res.json().catch(() => ({})) : {};
+      if (data.status === 'completed') {
+        const url = data.video && data.video.url;
+        if (!url || !/^https:\/\//.test(url)) throw new Error('Higgsfield finished but sent no video link');
+        const vid = await fetchFn(url);
+        const clip = Buffer.from(await vid.arrayBuffer());
+        if (!vid.ok || !isMp4(clip)) throw new Error('the AI shot could not be downloaded');
+        fs.writeFileSync(raw, clip);
+        fetchFn(`${hfBase}/requests/${encodeURIComponent(part.requestId)}`, { method: 'DELETE', headers: hfHeaders() }).catch(() => {});
+        return { photoId: pic.id, ai: true, model: cfg.videoModel, prompt, requestId: part.requestId };
+      }
+      if (['failed', 'nsfw', 'canceled'].includes(data.status)) {
+        addUsage('videos', -1);
+        addUsage('videoSeconds', -SHOT_SECS);
+        throw new Error(data.status === 'nsfw' ? NSFW_MSG : `Higgsfield could not make the ${SHOTS[role]} shot. You were not charged for it.`);
+      }
+    }
+  }
+
+  // What a video will cost: only its AI shots are paid for.
+  function makePlan(business, body = {}) {
+    const base = body.from ? getItem(business, body.from) : null;
+    if (body.from && (!base || base.source !== 'made')) return { error: 'The video this is from is gone.' };
+    const mode = MAKE_MODES[body.motion] ? body.motion : (base ? base.motion : 'opening');
+    const change = base ? (body.change === 'hook' ? 'hook' : 'words') : '';
+    const fresh = base ? (change === 'hook' ? ['hook'] : []) : ROLES;
+    const ai = fresh.filter((r) => MAKE_MODES[mode].includes(r));
+    const m = VIDEO_MODELS[cfg.videoModel];
+    const usd = ai.length && m && m.rateUsd ? Math.round(ai.length * m.rateUsd * SHOT_SECS * 100) / 100 : 0;
+    return { base, mode, change, fresh, ai, usd, model: m ? m.label : cfg.videoModel };
+  }
+  function estimateMake(business, body = {}) {
+    const p = makePlan(business, body);
+    if (p.error) return p;
+    return { aiShots: p.ai.length, usd: p.usd, model: p.model, seconds: SHOT_SECS * ROLES.length };
+  }
+
+  async function makeVideo(business, body = {}) {
+    const p = makePlan(business, body);
+    if (p.error) return p;
+    const { base, mode, change, fresh, ai } = p;
+    if (!geminiKey()) return { error: 'Gemini is not set up (it records the voice): add GEMINI_API_KEY to .env and restart the dashboard.' };
+    if (ai.length && !hfKey()) return { error: 'Higgsfield is not set up for AI shots: add HF_CREDENTIALS to .env.local and restart, or choose Moving photos.' };
+    const s = usableSource(business, base ? base.parentId : body.sourceId);
+    if (s.error) return s;
+    const u = usage();
+    if (ai.length && u.videos + ai.length > cfg.dailyVideos) return { error: `Today's limit of ${cfg.dailyVideos} AI clips is reached. It resets tomorrow, or choose Moving photos.` };
+    if (ai.length && (u.videoSeconds || 0) + ai.length * SHOT_SECS > cfg.dailyVideoSeconds) return { error: `This would go over today's limit of ${cfg.dailyVideoSeconds} seconds of AI video. It resets tomorrow, or choose Moving photos.` };
+    const idea = clean(base ? base.idea : body.idea, 300);
+    const postId = String(body.postId || (base && base.postId) || '');
+
+    // The words: the owner's own, or written behind the scenes.
+    let lines = null;
+    let hookMove = '';
+    if (body.lines) {
+      lines = checkLines({ ...(base ? base.lines : {}), ...body.lines });
+      if (!lines) return { error: `Each shot needs its words, at most ${MAX_SPOKEN_WORDS} words each.` };
+    } else if (change === 'words') {
+      return { error: 'Change the words first.' };
+    } else {
+      step('Writing the words');
+      const avoid = base ? [base.lines.hook, ...(base.tried || [])] : [];
+      // A reply with a line over the limit is asked for once more.
+      let plan = null;
+      let checked = null;
+      for (let tries = 0; tries < 2 && !checked; tries += 1) {
+        [plan] = await write(business, s, { kind: 'videoplan', idea, title: s.src.title, postId, avoid });
+        checked = plan && checkLines(plan);
+      }
+      if (!checked) return { error: 'The words could not be written this time. Nothing was paid for. Try again, or type your own three lines.' };
+      lines = change === 'hook' ? { ...base.lines, hook: checked.hook } : checked;
+      hookMove = clean(plan.hookMove, 450);
+    }
+
+    const pics = pickPhotos(business, s.src);
+    const id = newId();
+    const dir = dirFor(business);
+    const work = shotsDir(business, id);
+    fs.mkdirSync(work, { recursive: true });
+    let made;
+    const voice = {};
+    try {
+      for (const r of ROLES.filter((x) => !fresh.includes(x))) fs.copyFileSync(path.join(shotsDir(business, base.id), `${r}.mp4`), path.join(work, `${r}.mp4`));
+      step(ai.length ? `Making the AI ${ai.length === 1 ? 'opening' : 'shots'} (about 4 minutes)` : 'Making the shots');
+      // Every shot is let finish before an error is reported, so no file is
+      // still being written when the half-made video is cleared away.
+      const settled = await Promise.allSettled(fresh.map(async (r) => {
+        const pic = pics[ROLES.indexOf(r)];
+        const raw = path.join(work, `${r}.mp4`);
+        if (ai.includes(r)) return { role: r, ...(await aiShot(business, pic, r, raw, { idea, move: r === 'hook' ? hookMove : '' })) };
+        await videoTools.still(path.join(dir, pic.file), raw, { secs: SHOT_SECS, move: STILL_MOVES[r] });
+        return { role: r, photoId: pic.id, ai: false };
+      }));
+      const failed = settled.find((x) => x.status === 'rejected');
+      if (failed) throw failed.reason;
+      made = settled.map((x) => x.value);
+      step('Recording the voice');
+      for (const r of ROLES) {
+        // A line that did not change keeps the voice it already had.
+        const old = base && base.lines[r] === lines[r] && (base.voice || []).find((x) => x.role === r);
+        const oldWav = base && path.join(shotsDir(business, base.id), `${r}.wav`);
+        if (old && old.ok !== false && fs.existsSync(oldWav)) { fs.copyFileSync(oldWav, path.join(work, `${r}.wav`)); voice[r] = { ok: old.ok, heard: old.heard }; } else voice[r] = await speak(lines[r], path.join(work, `${r}.wav`));
+      }
+      step('Putting the video together');
+      const ready = [];
+      for (const r of ROLES) {
+        const out = path.join(work, `${r}-final.mp4`);
+        await videoTools.shot(path.join(work, `${r}.mp4`), out, { secs: SHOT_SECS, subtitle: lines[r], voice: path.join(work, `${r}.wav`) });
+        ready.push(out);
+      }
+      await videoTools.join(ready, path.join(dir, `${id}.mp4`));
+      for (const f of ready) fs.rmSync(f, { force: true });
+    } catch (err) {
+      // OneDrive can hold a new file for a moment: try a few times, and never
+      // let the clean-up hide the real reason.
+      try { fs.rmSync(work, { recursive: true, force: true, maxRetries: 5, retryDelay: 400 }); } catch (e) { log(`[make-video] ${id} could not clear ${path.basename(work)}: ${e.message}`); }
+      try { fs.rmSync(path.join(dir, `${id}.mp4`), { force: true, maxRetries: 5, retryDelay: 400 }); } catch (e) { /* cleared on the next delete */ }
+      log(`[make-video] ${business || 'marketing-os'} ${id} failed: ${err.message}`);
+      return { error: `The video could not be made: ${err.message}` };
+    }
+    const shots = ROLES.map((r) => {
+      const fresh1 = made.find((m) => m.role === r);
+      const old = base && base.shots.find((x) => x.role === r);
+      const { role, ...rest } = fresh1 || old || { role: r };
+      return { role: r, ...rest };
+    });
+    const item = {
+      id, kind: 'video', source: 'made', file: `${id}.mp4`, status: 'done', aspect: '9:16', seconds: SHOT_SECS * ROLES.length,
+      title: clean(idea, 80) || lines.hook, idea, lines, motion: mode, shots,
+      voice: ROLES.map((r) => ({ role: r, ok: voice[r].ok, heard: voice[r].heard })),
+      parentId: s.src.id, rootId: s.src.rootId || s.src.id,
+      ...(base ? { variantOf: base.id, changed: change } : {}),
+      ...(base && change === 'hook' ? { tried: [...(base.tried || []), base.lines.hook] } : {}),
+      check: 'pending', createdAt: now(), ...origin({ draft: body.draft || (base && base.draft), postId }),
+    };
+    const idx = readIndex(business);
+    idx.items.push(item);
+    writeIndex(business, idx);
+    log(`[make-video] ${business || 'marketing-os'} ${id} ${mode} ai=${ai.join(',') || '-'}${base ? ` from ${base.id} (${change})` : ''} voice=${item.voice.map((v) => v.ok).join(',')}`);
+    return { item: view(item) };
+  }
+
   // After a restart, keep checking videos that were still being made.
   function resume(businesses) {
     for (const b of businesses) {
@@ -1050,7 +1432,7 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
     }
   }
 
-  return { status, list, fileOf, addUpload, addCanva, canvaSource, setCanvaMedia, generateImages, setCheck, remove, estimateVideo, startVideo, cancelVideo, pollOnce, resume, addClip, joinShots, isId: (id) => ID_RE.test(String(id)) };
+  return { status, list, fileOf, addUpload, addCanva, canvaSource, setCanvaMedia, generateImages, setCheck, remove, estimateVideo, startVideo, cancelVideo, pollOnce, resume, addClip, joinShots, makeVideo, estimateMake, isId: (id) => ID_RE.test(String(id)) };
 }
 
 module.exports = { createMedia, ffmpegTools, priceFrom, planParts, LENGTHS, buildImagePrompt, buildWrittenImagePrompt, buildVideoPrompt, buildWrittenVideoPrompt, readGeminiImage, sniffImage, wrapSubtitle, checkSpeech, PRESETS, MOTIONS, VIDEO_MODELS, SHOTS, SHOT_SECS, MAX_SPOKEN_WORDS };
