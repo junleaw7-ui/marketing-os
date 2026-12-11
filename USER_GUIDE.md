@@ -278,10 +278,10 @@ file to remove it.
    up to a minute. The
    new picture shows on the left, the way Instagram or Facebook would show
    it; small pictures under it switch to the others you made.
-3. **Video**: pick how the camera moves and the shape (same shape as
-   the photo, tall 9:16 for Reels and TikTok, square, wide...), then
-   **Check the price**. Videos are 15 seconds with sound, made with Wan
-   3.0 Prime (about US$1.58 each). The sound is soft background sound
+3. **Video**: pick how the camera moves, then **Check the price**. Videos
+   are 5 seconds with sound, made with Kling 4.0 (about US$0.63 each), in
+   the same shape as the photo: for Reels and TikTok, start from a tall
+   9:16 photo. The sound is soft background sound
    that fits the scene, never talking or music with words. You see what Higgsfield
    will charge before you click **Make the video**. It usually takes a
    few minutes; you can leave the page.

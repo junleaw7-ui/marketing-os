@@ -63,10 +63,9 @@ Using it: `USER_GUIDE.md` (day-to-day) and `docs/OWNER_WALKTHROUGH.md`
 - **Create → Photos & videos**: the owner uploads a real product photo;
   Gemini (`gemini-nano-banana-3`) puts that same product in a new scene
   (clean shop photo, real setting, festive, flat lay, space for text) and
-  Higgsfield turns a photo into a 15-second video with sound using Wan
-  3.0 Prime (720p, about US$1.58 a video; `generate_audio` always on,
-  background sound only, no talking; shape "same as the photo" or 9:16
-  to 16:9). Lengths and model are set in `settings.json`
+  Higgsfield turns a photo into a 5-second video with sound using Kling
+  4.0 (720p, about US$0.63 a video; background sound only, no talking;
+  same shape as the photo). Chosen with `scripts/video-compare.js`. Lengths and model are set in `settings.json`
   → `media`; lengths longer than a model's longest clip are made in
   parts joined with ffmpeg (`ffmpeg-static`; its install script must be
   allowed by npm). The server calls both only on the owner's click; no skill gets

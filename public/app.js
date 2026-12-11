@@ -6965,7 +6965,7 @@ async function renderStudio(view, opts = {}) {
           <label class="brief-label">Length
             <select id="st-dur">${Object.entries(st.lengths).map(([v, l]) => `<option value="${escapeHtml(v)}">${escapeHtml(l)}</option>`).join('')}</select>
           </label>
-          <label class="brief-label">Shape
+          <label class="brief-label"${(vModel.aspects || []).length ? '' : ' hidden'}>Shape
             <select id="st-vshape">${(vModel.aspects || []).map((a) => `<option value="${escapeHtml(a)}">${escapeHtml(VIDEO_SHAPES[a] || a)}</option>`).join('')}</select>
           </label>
         </div>
@@ -7029,7 +7029,7 @@ async function renderStudio(view, opts = {}) {
       .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
     const cur = made.find((i) => i.id === now.id) || (hand && hand.taskId ? made.find((i) => i.postId === hand.taskId) : made[0]) || null;
     const making = kind === 'photo' ? Boolean(RUNS.running(photosKey)) : Boolean(cur && mediaMaking(cur));
-    const shape = (!making && cur && cur.aspect) || view.querySelector(kind === 'photo' ? '#st-aspect' : '#st-vshape').value;
+    const shape = (!making && cur && cur.aspect) || view.querySelector(kind === 'photo' ? '#st-aspect' : '#st-vshape').value || (pick() || {}).aspect;
     const picture = making ? { poster: { state: 'making' } }
       : cur && cur.file ? { media: { url: cur.url, kind: cur.kind } }
         : { hint: cur ? 'Not made' : kind === 'photo' ? 'Your new picture shows here' : 'Your new video shows here' };

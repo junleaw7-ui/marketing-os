@@ -284,9 +284,9 @@ The video card writes a **script**. Then:
 1. Under the script, click **Video Production** in **Next, using this
    draft**, then **Run**: a numbered shoot plan for your phone.
 2. Film it yourself, or under the shoot plan click **Make video** to turn a
-   *checked* photo into a 15-second clip: **Photos & videos** opens with the
+   *checked* photo into a 5-second clip: **Photos & videos** opens with the
    camera move filled in. Pick the photo, click **Check the price**, then
-   **Make the video** (about US$1.58, a few minutes). Check it the same way
+   **Make the video** (about US$0.63, around 5 minutes). Check it the same way
    as photos.
 
 ### Plan my week (Posts)

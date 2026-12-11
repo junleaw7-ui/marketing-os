@@ -2056,6 +2056,7 @@ a { color: inherit; text-decoration: none; }
 .studio-hint { margin: 0; font-size: var(--fs-sm); color: var(--text-secondary); }
 .studio-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
 .studio-row .brief-label { flex: 1 1 110px; }
+.studio-row .brief-label[hidden] { display: none; }
 .studio-row .brief-label:first-child { flex-grow: 2; }
 .studio-row select, .studio-card select { width: 100%; margin-top: 6px; padding: 8px 10px; border-radius: 8px; background: var(--background); color: var(--text-primary); border: 1px solid var(--border); font: inherit; }
 .studio-drop { position: relative; display: block; border: 1px dashed var(--border); border-radius: 12px; padding: 18px; text-align: center; cursor: pointer; color: var(--text-secondary); transition: border-color 0.15s, background 0.15s; }

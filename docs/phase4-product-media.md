@@ -92,6 +92,14 @@ image-to-video model in the account with sound: PixVerse V6 (US$0.90/15 s)
 and Wan 3.0 (US
 .13) were cheaper; the user picked Wan 3.0 Prime.
 
+**Update 11 Dec 2026:** videos now use **Kling 4.0**
+(`kling-video/v4.0/image-to-video`) at 5 seconds, 720p, about US$0.63.
+`scripts/video-compare.js` made one 5-second clip each from the same
+picture: Kling 4.0 kept the whole bottle in frame and the brand line,
+tagline, name and size correct (270 s); Wan 3.0 Prime (83 s) and Wan 3.0
+(323 s) zoomed in until the bottle was cut off and changed letters on
+the label. The API has no shape field: the clip follows the photo.
+
 ## Safety and cost
 
 - Only the dashboard (same origin, `X-Requested-With: dashboard`) can

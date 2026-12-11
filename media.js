@@ -98,7 +98,7 @@ const KEEP_PRODUCT = 'The product must stay exactly as it is in the photo: the s
 const MOTIONS = {
   push: { label: 'Slow zoom in', prompt: 'Slow, smooth camera push-in towards the product.' },
   orbit: { label: 'Turn around it', prompt: 'Slow, smooth camera arc around the product, about a quarter turn, keeping it centred.' },
-  ambient: { label: 'Still camera, gentle movement', prompt: 'The camera stays still. Only the surroundings move gently: soft light changes, a little steam, leaves or background bokeh.' },
+  ambient: { label: 'Still camera, gentle movement', prompt: 'The camera stays still. Only the surroundings move gently: soft light changes, leaves or background bokeh.' },
 };
 // For models that make sound: background sound only, never words.
 const VIDEO_SOUND = 'Sound: soft, natural background sound that fits the scene (room tone, gentle ambience, light everyday sounds). No talking, voice-over, singing or lyrics.';
@@ -145,6 +145,24 @@ const VIDEO_MODELS = {
     label: 'MAGI-2 (1080p)', maxSecs: 30, resolution: '1080p', rateUsd: 0.08,
     aspects: ['9:16', '1:1', '3:4', '4:3', '16:9', '21:9'], sound: true,
     build: (o) => ({ image_url: o.imageUrl, prompt: o.prompt, duration: o.duration, resolution: '1080p', aspect_ratio: o.aspect || '9:16', generate_audio: Boolean(o.sound) }),
+  },
+  // Wan 3.0 (standard), from open.higgsfield.ai/models/alibaba/wan-3.0/
+  // image-to-video/api-reference (read 11 Dec 2026): the same fields as Prime.
+  // 480p US$0.0375/s, 720p US$0.075/s, 1080p US$0.15/s.
+  'alibaba/wan-3.0/image-to-video': {
+    label: 'Wan 3.0 (720p, with sound)', maxSecs: 30, resolution: '720p', rateUsd: 0.075,
+    aspects: ['adaptive', '9:16', '1:1', '3:4', '4:3', '16:9'], sound: true, alwaysSound: true,
+    build: (o) => ({ image_url: o.imageUrl, prompt: o.prompt, duration: o.duration, resolution: '720p', aspect_ratio: o.aspect || 'adaptive', generate_audio: true }),
+  },
+  // Kling 4.0, from open.higgsfield.ai/models/kling-video/v4.0/image-to-video/
+  // api-reference (read 11 Dec 2026): image_url (required), prompt, image_urls,
+  // end_image_url, duration 3-30 (default 10), resolution 720p or 1080p. No
+  // shape field (the clip follows the photo) and no sound field is listed, but
+  // clips come with sound (scripts/video-compare.js, 11 Dec 2026).
+  // 720p US$0.1257/s, 1080p US$0.1879/s.
+  'kling-video/v4.0/image-to-video': {
+    label: 'Kling 4.0 (720p, with sound)', maxSecs: 30, resolution: '720p', rateUsd: 0.1257, sound: true, alwaysSound: true,
+    build: (o) => ({ image_url: o.imageUrl, prompt: o.prompt, duration: o.duration, resolution: '720p' }),
   },
   'bytedance/seedance-2.5/image-to-video': { label: 'Seedance 2.5 (720p)', maxSecs: 30, resolution: '720p', rateUsd: 0.2647, build: (o) => ({ image_url: o.imageUrl, prompt: o.prompt, duration: o.duration, resolution: '720p', generate_audio: false }) },
   'bytedance/seedance-2.0/image-to-video': { label: 'Seedance 2.0 (720p)', maxSecs: 15, resolution: '720p', build: (o) => ({ image_url: o.imageUrl, prompt: o.prompt, duration: o.duration, resolution: '720p', generate_audio: false }) },
@@ -280,9 +298,9 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
   const cfg = {
     imageModel: 'gemini-nano-banana-3',
     imagePriceUsd: 0.034,
-    videoModel: 'alibaba/wan-3.0-prime/image-to-video',
-    videoChoices: ['alibaba/wan-3.0-prime/image-to-video'],
-    videoLengths: [15],
+    videoModel: 'kling-video/v4.0/image-to-video',
+    videoChoices: ['kling-video/v4.0/image-to-video'],
+    videoLengths: [5],
     dailyImages: 40,
     dailyVideos: 6,
     dailyVideoSeconds: 600,
@@ -290,7 +308,7 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
     ...(settings.media || {}),
   };
   const videoChoices = [...new Set([cfg.videoModel, ...(cfg.videoChoices || [])])].filter((m) => VIDEO_MODELS[m]);
-  const videoLengths = (cfg.videoLengths || [15]).map(Number).filter((n) => Number.isInteger(n) && n > 0);
+  const videoLengths = (cfg.videoLengths || [5]).map(Number).filter((n) => Number.isInteger(n) && n > 0);
   const geminiBase = (env.GEMINI_API_BASE || GEMINI_BASE).replace(/\/$/, '');
   const hfBase = (env.HIGGSFIELD_API_BASE || HIGGSFIELD_BASE).replace(/\/$/, '');
   const hfOrigin = new URL(hfBase).origin;
@@ -672,7 +690,7 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
     const item = {
       id, kind: 'video', source: 'higgsfield', file: '', parentId: s.src.id, rootId: s.src.rootId || s.src.id,
       title: `${MOTIONS[body.motion].label}, ${lengthLabel(v.total)}`, motion: body.motion, scene: clean(body.note, 300),
-      seconds: v.total, model: v.id, modelLabel: v.m.label, prompt: v.prompt, written: Boolean(written.length), aspect: v.opts.aspect, sound: v.opts.sound,
+      seconds: v.total, model: v.id, modelLabel: v.m.label, prompt: v.prompt, written: Boolean(written.length), aspect: v.opts.aspect || s.src.aspect, sound: v.opts.sound,
       status: first.status, current: 0,
       parts: v.parts.map((secs, n) => (n === 0 ? { secs, ...first } : { secs, status: 'waiting' })),
       check: 'pending', createdAt: now(),

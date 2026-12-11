@@ -45,7 +45,7 @@ function fakeApis() {
     if (url.startsWith(`${HF}/estimate/sand/magi-2`) && s.magi === 'unavailable') return reply(403, { detail: 'model_unavailable' });
     if (url.startsWith(`${HF}/estimate/`)) return reply(200, s.estimate);
     if (url === `${HF}/sand/magi-2/image-to-video` && s.magi === 'unavailable') return reply(403, { detail: 'model_unavailable' });
-    if (url === `${HF}/bytedance/seedance-2.5/image-to-video` || url === `${HF}/sand/magi-2/image-to-video` || url === `${HF}/kling-video/v2.6/pro/image-to-video` || url === `${HF}/minimax/h3-highspeed/image-to-video` || url === `${HF}/alibaba/wan-3.0-prime/image-to-video`) {
+    if (url === `${HF}/kling-video/v4.0/image-to-video` || url === `${HF}/bytedance/seedance-2.5/image-to-video` || url === `${HF}/sand/magi-2/image-to-video` || url === `${HF}/kling-video/v2.6/pro/image-to-video` || url === `${HF}/minimax/h3-highspeed/image-to-video` || url === `${HF}/alibaba/wan-3.0-prime/image-to-video`) {
       const n = ++s.requests;
       return reply(200, { status: 'queued', request_id: `req-${n}`, status_url: s.statusUrl || `${HF}/requests/req-${n}/status`, cancel_url: `${HF}/requests/req-${n}/cancel` });
     }
@@ -81,7 +81,7 @@ function setup({ env = { GEMINI_API_KEY: 'g-key', HIGGSFIELD_API_KEY_ID: 'id', H
   let t = Date.parse('2026-11-29T03:00:00Z');
   const logs = [];
   // Most tests use Seedance 2.5 and every length, to cover parts and joining;
-  // the real default (MiniMax H3 Highspeed, 15 s) has its own tests.
+  // the real default (Kling 4.0, 5 s) has its own tests.
   const m = createMedia({ root, clientsDir, settings: { media: { videoModel: 'bytedance/seedance-2.5/image-to-video', videoLengths: [5, 10, 30, 60, 120, 180], ...media } }, env, fetchFn: apis.fetchFn, now: () => t, pollMs: 60000, logFn: (l) => logs.push(l), videoTools: tools });
   return { m, apis, tools, root, clientsDir, logs, advance: (ms) => { t += ms; } };
 }
@@ -403,13 +403,19 @@ async function pollUntilDone(m, id, max = 100) {
     assert.deepStrictEqual([last.aspect_ratio, last.generate_audio], ['9:16', false]);
   });
 
-  await test('default: Wan 3.0 Prime, 15 seconds only, sound always on, one request with its documented fields', async () => {
+  await test('default: Kling 4.0, 5 seconds only, with sound and the shape of the photo; Wan 3.0 Prime and MiniMax still send their documented fields', async () => {
     const plain = createMedia({ root: fs.mkdtempSync(path.join(os.tmpdir(), 'media-test-')), clientsDir: os.tmpdir(), env: { HF_CREDENTIALS: 'a:b' }, logFn: () => {} });
-    assert.strictEqual(plain.status().higgsfield.model, 'alibaba/wan-3.0-prime/image-to-video');
-    assert.deepStrictEqual(plain.status().lengths, { 15: '15 seconds' });
-    assert.deepStrictEqual(plain.status().higgsfield.models.map((x) => x.id), ['alibaba/wan-3.0-prime/image-to-video']);
+    assert.strictEqual(plain.status().higgsfield.model, 'kling-video/v4.0/image-to-video');
+    assert.deepStrictEqual(plain.status().lengths, { 5: '5 seconds' });
+    assert.deepStrictEqual(plain.status().higgsfield.models.map((x) => x.id), ['kling-video/v4.0/image-to-video']);
     assert.deepStrictEqual([plain.status().higgsfield.models[0].sound, plain.status().higgsfield.models[0].alwaysSound], [true, true]);
-    assert.deepStrictEqual(plain.status().higgsfield.models[0].aspects, ['adaptive', '9:16', '1:1', '3:4', '4:3', '16:9']);
+    const k = setup({ media: { videoModel: 'kling-video/v4.0/image-to-video', videoChoices: ['kling-video/v4.0/image-to-video'], videoLengths: [5] } });
+    const start = k.m.addUpload('', { base64: PNG.toString('base64') }).item;
+    await k.m.startVideo('', { sourceId: start.id, motion: 'push', duration: 5, aspect: '' });
+    const kb = JSON.parse(k.apis.calls.find((c) => c.url === `${HF}/kling-video/v4.0/image-to-video`).body);
+    assert.deepStrictEqual(Object.keys(kb).sort(), ['duration', 'image_url', 'prompt', 'resolution']);
+    assert.deepStrictEqual([kb.duration, kb.resolution], [5, '720p']);
+    assert.match(kb.prompt, /No talking, voice-over/);
 
     const w = setup({ media: { videoModel: 'alibaba/wan-3.0-prime/image-to-video', videoChoices: ['alibaba/wan-3.0-prime/image-to-video'], videoLengths: [15] } });
     const photo = w.m.addUpload('', { base64: PNG.toString('base64') }).item;
@@ -463,7 +469,7 @@ async function pollUntilDone(m, id, max = 100) {
   const SCENE = (n) => `The product stands on pale oak boards beside a folded linen towel, number ${'one two three four'.split(' ')[n]}. Soft window light falls from the left at eye level through an 85mm lens.`;
   const withWriter = (writePrompts) => {
     const s = setup();
-    const m = createMedia({ root: s.root, clientsDir: s.clientsDir, settings: { media: { videoLengths: [15] } }, env: { GEMINI_API_KEY: 'g', HF_CREDENTIALS: 'a:b' }, fetchFn: s.apis.fetchFn, logFn: (l) => s.logs.push(l), writePrompts });
+    const m = createMedia({ root: s.root, clientsDir: s.clientsDir, settings: { media: { videoLengths: [5] } }, env: { GEMINI_API_KEY: 'g', HF_CREDENTIALS: 'a:b' }, fetchFn: s.apis.fetchFn, logFn: (l) => s.logs.push(l), writePrompts });
     return { ...s, m, photo: m.addUpload('', { base64: PNG.toString('base64') }).item };
   };
   const sentText = (apis) => apis.calls.filter((c) => c.url.includes(':generateContent')).map((c) => JSON.parse(c.body).contents[0].parts[0].text);
@@ -507,9 +513,9 @@ async function pollUntilDone(m, id, max = 100) {
 
   await test('video: the written movement is sent with the chosen camera move and the product rules', async () => {
     const { m, apis, photo } = withWriter(async () => ['Soft window light moves slowly across the shelf while the leaves behind sway a little.']);
-    const out = await m.startVideo('', { sourceId: photo.id, motion: 'push', note: 'morning', duration: 15 });
+    const out = await m.startVideo('', { sourceId: photo.id, motion: 'push', note: 'morning', duration: 5 });
     assert.ok(out.item, out.error);
-    const sent = JSON.parse(apis.calls.find((c) => c.url.endsWith('/alibaba/wan-3.0-prime/image-to-video') && !c.url.includes('/estimate/')).body).prompt;
+    const sent = JSON.parse(apis.calls.find((c) => c.url.endsWith('/kling-video/v4.0/image-to-video') && !c.url.includes('/estimate/')).body).prompt;
     assert.match(sent, /^Slow, smooth camera push-in.*leaves behind sway.*stays still and unchanged/);
   });
 
