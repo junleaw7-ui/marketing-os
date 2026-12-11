@@ -128,6 +128,7 @@ const SHOT_SECS = 5;
 const SHOTS = { hook: 'Hook', show: 'Show', ask: 'Ask' };
 const MAX_SPOKEN_WORDS = 11;
 const MAX_SUBTITLE = 90;
+const SUBTITLE_Y = 0.15; // top of the subtitle box, as a share of the height
 const MAX_CLIP_BYTES = 40 * 1024 * 1024;
 const wordCount = (s) => String(s || '').trim().split(/\s+/).filter(Boolean).length;
 const cleanLine = (s) => String(s || '').replace(/["“”]/g, '').replace(/\s+/g, ' ').trim();
@@ -375,7 +376,10 @@ const ffmpegTools = {
       fs.writeFileSync(textFile, wrapSubtitle(subtitle));
       const font = subtitleFont();
       const esc = (p) => p.replace(/\\/g, '/').replace(/:/g, '\\:').replace(/'/g, "\\'");
-      vf += `,drawtext=${font ? `fontfile='${esc(font)}':` : ''}textfile='${esc(textFile)}':fontsize=68:fontcolor=white:text_align=C:line_spacing=12:box=1:boxcolor=black@0.55:boxborderw=24:x=(w-text_w)/2:y=h*0.68`;
+      // Just under the top 14% that Reels covers with its own header, and
+      // above the middle where the product's label sits: at 68% (first
+      // try, Study E7) the box hid the product name on the AI shots.
+      vf += `,drawtext=${font ? `fontfile='${esc(font)}':` : ''}textfile='${esc(textFile)}':fontsize=68:fontcolor=white:text_align=C:line_spacing=12:box=1:boxcolor=black@0.55:boxborderw=24:x=(w-text_w)/2:y=h*${SUBTITLE_Y}`;
     }
     const args = ['-i', inFile];
     if (!audio) args.push('-f', 'lavfi', '-t', String(secs), '-i', 'anullsrc=r=48000:cl=stereo');
