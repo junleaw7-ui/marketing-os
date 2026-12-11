@@ -180,8 +180,8 @@ Only posts that need a picture show an empty photo area.
 2. Under **1. Your product photo**, upload a clear photo of your real
    product (good light, whole product in view, label not covered), or pick
    one you uploaded before.
-3. Under **2. New picture**, type your idea in a few words, then click
-   **Make** (about 10 to 30 seconds). The new picture shows on the left, the
+3. Under **2. New picture**, type your idea in a few words (or leave it
+   empty), then click **Make** (up to a minute). The new picture shows on the left, the
    way Instagram or Facebook would show it.
 4. Each AI result shows **Needs your check**. Click **Compare and check**:
    your real photo and the AI photo side by side. Tick **The product looks

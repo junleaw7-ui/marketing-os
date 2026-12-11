@@ -53,6 +53,8 @@ const ASPECTS = {
 };
 
 // Each preset is one scene type. The scene the owner types is added to it.
+// open: the written prompt (media-prompts.js) sets the whole look; the others
+// keep their fixed background or layout as well.
 const PRESETS = {
   clean: {
     label: 'Clean shop photo',
@@ -63,13 +65,14 @@ const PRESETS = {
     label: 'In a real setting',
     hint: 'The product where people would use it.',
     scene: 'photorealistic lifestyle photo of the product placed naturally where it would really be used, soft natural daylight, shallow depth of field so the product stays the focus',
-    needsScene: false,
+    open: true,
   },
   festive: {
     label: 'Festive season',
     hint: 'Hari Raya, Chinese New Year, Deepavali, Christmas... say which.',
     scene: 'photorealistic festive product photo with tasteful, culturally accurate seasonal decorations around the product, warm inviting light, decorations kept behind or beside the product, never covering it',
     needsScene: true,
+    open: true,
   },
   flatlay: {
     label: 'Flat lay',
@@ -86,6 +89,7 @@ const PRESETS = {
     hint: 'Write the setting you want below.',
     scene: 'photorealistic product photo',
     needsScene: true,
+    open: true,
   },
 };
 
@@ -201,6 +205,20 @@ function buildImagePrompt(presetId, scene) {
   ].filter(Boolean).join(' ');
 }
 
+// The same, from a prompt written by media-prompts.js (already checked).
+function buildWrittenImagePrompt(presetId, written) {
+  const p = PRESETS[presetId];
+  return [
+    `Using the provided photo of the product, create a new ${p.open ? 'photorealistic photo of it in this scene' : p.scene}.`,
+    written,
+    KEEP_PRODUCT,
+  ].join(' ');
+}
+
+function buildWrittenVideoPrompt(motionId, written, sound) {
+  return [MOTIONS[motionId].prompt, written, KEEP_PRODUCT_VIDEO, sound ? VIDEO_SOUND : ''].filter(Boolean).join(' ');
+}
+
 function buildVideoPrompt(motionId, note, sound) {
   const extra = clean(note, 300);
   return [MOTIONS[motionId].prompt, extra ? `Scene: ${extra}.` : '', KEEP_PRODUCT_VIDEO, sound ? VIDEO_SOUND : ''].filter(Boolean).join(' ');
@@ -258,7 +276,7 @@ const ffmpegTools = {
   },
 };
 
-function createMedia({ root, clientsDir, settings = {}, env = process.env, fetchFn = (...a) => fetch(...a), now = () => Date.now(), pollMs = 6000, logFn, videoTools = ffmpegTools } = {}) {
+function createMedia({ root, clientsDir, settings = {}, env = process.env, fetchFn = (...a) => fetch(...a), now = () => Date.now(), pollMs = 6000, logFn, videoTools = ffmpegTools, writePrompts = null, step = () => {} } = {}) {
   const cfg = {
     imageModel: 'gemini-nano-banana-3',
     imagePriceUsd: 0.034,
@@ -437,10 +455,22 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
     return { src, buf, type: sniffImage(buf) };
   }
 
+  // The better prompt for what is about to be made (media-prompts.js), or []
+  // to use the owner's own words: Make never stops because of it.
+  async function write(business, s, ask) {
+    if (!writePrompts) return [];
+    try {
+      const list = await writePrompts(business, { ...ask, photoPath: path.join(dirFor(business), s.src.file) });
+      return Array.isArray(list) ? list : [];
+    } catch (err) {
+      log(`[prompt] ${business || 'marketing-os'} ${ask.kind} not written, using the owner's words: ${err.message}`);
+      return [];
+    }
+  }
+
   async function generateImages(business, { sourceId, preset, scene, aspect, count, draft, postId } = {}) {
     if (!geminiKey()) return { error: 'Gemini is not set up: add GEMINI_API_KEY to .env and restart the dashboard.' };
     if (!PRESETS[preset]) return { error: 'Pick a kind of photo.' };
-    if (PRESETS[preset].needsScene && !clean(scene, 400)) return { error: 'Describe the setting for this kind of photo.' };
     if (!ASPECTS[aspect]) return { error: 'Pick a size.' };
     const n = Math.min(4, Math.max(1, Number(count) || 1));
     const u = usage();
@@ -448,16 +478,23 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
     const s = usableSource(business, sourceId);
     if (s.error) return s;
 
-    const prompt = buildImagePrompt(preset, scene);
-    const body = {
+    addUsage('images', n); // counted when asked, so retries during a failure still stop at the limit
+    const idea = clean(scene, 400);
+    const written = await write(business, s, { kind: 'photo', idea, count: n, aspect, label: PRESETS[preset].label, look: PRESETS[preset].scene, open: Boolean(PRESETS[preset].open), festive: preset === 'festive', postId });
+    if (!written.length && PRESETS[preset].needsScene && !idea) {
+      addUsage('images', -n);
+      return { error: 'Type a few words about the setting for this kind of photo, then try again.' };
+    }
+    const prompts = Array.from({ length: n }, (_, i) => (written.length ? buildWrittenImagePrompt(preset, written[i]) : buildImagePrompt(preset, idea)));
+    const bodyFor = (prompt) => ({
       contents: [{ role: 'user', parts: [{ text: prompt }, { inlineData: { mimeType: s.type.mime, data: s.buf.toString('base64') } }] }],
       generationConfig: { responseModalities: ['TEXT', 'IMAGE'], imageConfig: { aspectRatio: aspect } },
-    };
+    });
     const url = `${geminiBase}/v1beta/models/${encodeURIComponent(cfg.imageModel)}:generateContent`;
-    addUsage('images', n); // counted when asked, so retries during a failure still stop at the limit
+    step('Making your photos');
 
-    const one = async () => {
-      const res = await fetchFn(url, { method: 'POST', headers: { 'x-goog-api-key': geminiKey(), 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const one = async (prompt) => {
+      const res = await fetchFn(url, { method: 'POST', headers: { 'x-goog-api-key': geminiKey(), 'Content-Type': 'application/json' }, body: JSON.stringify(bodyFor(prompt)) });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         const msg = (data.error && data.error.message) || `HTTP ${res.status}`;
@@ -465,12 +502,12 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
       }
       return readGeminiImage(data);
     };
-    const results = await Promise.all(Array.from({ length: n }, () => one().catch((err) => ({ error: `Couldn't reach Gemini: ${err.message}` }))));
+    const results = await Promise.all(prompts.map((p) => one(p).catch((err) => ({ error: `Couldn't reach Gemini: ${err.message}` }))));
 
     const made = [];
     const errors = [];
     const idx = readIndex(business);
-    for (const r of results) {
+    for (const [k, r] of results.entries()) {
       if (r.error) { errors.push(r.error); log(`[image] ${business || 'marketing-os'} from ${sourceId} failed: ${r.reason || ''} ${r.error}`); continue; }
       const buf = Buffer.from(r.base64, 'base64');
       const type = sniffImage(buf);
@@ -478,8 +515,8 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
       const { id, file } = saveFile(business, type.ext, buf);
       const item = {
         id, kind: 'photo', source: 'gemini', file, parentId: s.src.id, rootId: s.src.rootId || s.src.id,
-        title: `${PRESETS[preset].label}${clean(scene, 60) ? `: ${clean(scene, 60)}` : ''}`,
-        preset, scene: clean(scene, 400), aspect, model: cfg.imageModel, prompt, check: 'pending', createdAt: now(),
+        title: `${PRESETS[preset].label}${idea ? `: ${clean(idea, 60)}` : ''}`,
+        preset, scene: idea, aspect, model: cfg.imageModel, prompt: prompts[k], written: Boolean(written.length), check: 'pending', createdAt: now(),
         ...origin({ draft, postId }),
       };
       idx.items.push(item);
@@ -616,20 +653,26 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
     if (u.videos + 1 > cfg.dailyVideos) return { error: `Today's limit of ${cfg.dailyVideos} videos is reached. It resets tomorrow, or change media.dailyVideos in settings.json.` };
     if ((u.videoSeconds || 0) + v.total > cfg.dailyVideoSeconds) return { error: `This would go over today's limit of ${cfg.dailyVideoSeconds} seconds of video (${u.videoSeconds || 0} used). It resets tomorrow, or change media.dailyVideoSeconds in settings.json.` };
 
+    // Counted before the prompt is written, so a second click can't pass the limit.
+    addUsage('videos', 1);
+    addUsage('videoSeconds', v.total);
+    const written = await write(business, s, { kind: 'video', idea: clean(body.note, 300), count: 1, label: MOTIONS[body.motion].label, look: MOTIONS[body.motion].prompt, postId: body.postId });
+    if (written.length) v.prompt = buildWrittenVideoPrompt(body.motion, written[0], v.opts.sound);
+
     let first;
     try {
       first = await submitPart(v.id, s.buf, s.type.mime, v.prompt, v.parts[0], v.opts);
     } catch (err) {
       log(`[video] ${business || 'marketing-os'} from ${s.src.id} failed to start: ${err.message}`);
+      addUsage('videos', -1);
+      addUsage('videoSeconds', -v.total);
       return { error: err.message };
     }
-    addUsage('videos', 1);
-    addUsage('videoSeconds', v.total);
     const id = newId();
     const item = {
       id, kind: 'video', source: 'higgsfield', file: '', parentId: s.src.id, rootId: s.src.rootId || s.src.id,
       title: `${MOTIONS[body.motion].label}, ${lengthLabel(v.total)}`, motion: body.motion, scene: clean(body.note, 300),
-      seconds: v.total, model: v.id, modelLabel: v.m.label, prompt: v.prompt, aspect: v.opts.aspect, sound: v.opts.sound,
+      seconds: v.total, model: v.id, modelLabel: v.m.label, prompt: v.prompt, written: Boolean(written.length), aspect: v.opts.aspect, sound: v.opts.sound,
       status: first.status, current: 0,
       parts: v.parts.map((secs, n) => (n === 0 ? { secs, ...first } : { secs, status: 'waiting' })),
       check: 'pending', createdAt: now(),
@@ -784,4 +827,4 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
   return { status, list, fileOf, addUpload, addCanva, canvaSource, setCanvaMedia, generateImages, setCheck, remove, estimateVideo, startVideo, cancelVideo, pollOnce, resume, isId: (id) => ID_RE.test(String(id)) };
 }
 
-module.exports = { createMedia, ffmpegTools, priceFrom, planParts, LENGTHS, buildImagePrompt, buildVideoPrompt, readGeminiImage, sniffImage, PRESETS, MOTIONS, VIDEO_MODELS };
+module.exports = { createMedia, ffmpegTools, priceFrom, planParts, LENGTHS, buildImagePrompt, buildWrittenImagePrompt, buildVideoPrompt, buildWrittenVideoPrompt, readGeminiImage, sniffImage, PRESETS, MOTIONS, VIDEO_MODELS };

@@ -271,8 +271,11 @@ file to remove it.
    removes it.
 2. **New photo**: pick a kind (clean shop photo, in a real setting,
    festive season, flat lay, space for text, or describe it yourself),
-   add your idea in a few words, pick the size and how many, then **Make**.
-   Gemini puts your product in the new scene in about 10 to 30 seconds. The
+   add your idea in a few words in any language, pick the size and how many,
+   then **Make**. The system turns your words into a full picture brief by
+   itself; leave the box empty and it thinks of a scene that suits the
+   product. Each photo follows the same idea with a different look. It takes
+   up to a minute. The
    new picture shows on the left, the way Instagram or Facebook would show
    it; small pictures under it switch to the others you made.
 3. **Video**: pick how the camera moves and the shape (same shape as

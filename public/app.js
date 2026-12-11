@@ -6753,12 +6753,12 @@ const VIDEO_SHAPES = {
 };
 
 const STUDIO_PLACEHOLDERS = {
-  clean: 'Optional, e.g. "slight reflection on the surface"',
-  lifestyle: 'Optional, e.g. "on a wooden coffee shop table with a cup of coffee beside it"',
+  clean: 'e.g. "slight reflection on the surface"',
+  lifestyle: 'e.g. "on a wooden coffee shop table with a cup of coffee beside it"',
   festive: 'e.g. "festive open house table with green and gold decorations"',
-  flatlay: 'Optional, e.g. "on light marble with a few green leaves and cookies"',
-  banner: 'Optional, e.g. "soft pastel pink background"',
-  custom: 'Describe the setting, e.g. "on a shelf in a bright, modern pharmacy"',
+  flatlay: 'e.g. "on light marble with a few green leaves and cookies"',
+  banner: 'e.g. "soft pastel pink background"',
+  custom: 'e.g. "on a shelf in a bright, modern pharmacy"',
 };
 
 /* ---------- A skill's brief → Photos & videos ---------- */
@@ -6916,7 +6916,7 @@ async function renderStudio(view, opts = {}) {
         <div class="studio-show" id="st-show-photo"></div>
         <div class="studio-form">
         <div class="studio-chips" role="radiogroup" aria-label="Kind of photo">${radio('st-preset', Object.entries(st.presets).map(([id, p]) => [id, p.label]))}</div>
-        <label class="brief-label" for="st-scene">Your idea, in a few words <span id="st-scene-need"></span>
+        <label class="brief-label" for="st-scene">Your idea, in a few words (optional)
           <textarea class="brief-input" id="st-scene" rows="4" maxlength="400"></textarea>
         </label>
         ${useCanva ? `<div class="studio-row">
@@ -6949,7 +6949,8 @@ async function renderStudio(view, opts = {}) {
           ${useCanva ? `<button type="button" class="run-btn studio-canva-btn" id="st-canva"${st.canva.ready ? '' : ' disabled'}>Make in Canva</button>` : ''}
         </div>
         ${!useCanva || st.canva.ready ? '' : `<p class="studio-hint">Canva is ${st.canva.setUp ? 'not switched on for this business' : 'not set up'}: switch it on with Connected apps in the menu to make Canva designs here.</p>`}
-        <div class="loading-state" id="st-make-loading" hidden>Gemini is making your photos (about 10–30 seconds; you can leave this page)${DOTS}</div>
+        <div class="loading-state" id="st-make-loading" hidden>Making your photos (up to a minute; you can leave this page)${DOTS}</div>
+        <div id="st-make-steps"></div>
         ${useCanva ? `<div class="loading-state" id="st-canva-loading" hidden>Canva is making it and bringing it back here (usually 1–3 minutes; you can leave this page)${DOTS}</div>` : ''}
         </div>
         </div>
@@ -6971,7 +6972,7 @@ async function renderStudio(view, opts = {}) {
         ${vModel.sound && !vModel.alwaysSound ? '<label class="media-confirm studio-sound"><input type="checkbox" id="st-vsound"> With sound (made by the model, included in the price)</label>' : ''}
         <p class="studio-hint" id="st-dur-hint"></p>
         <label class="brief-label" for="st-vnote">Your idea, in a few words (optional)
-          <textarea class="brief-input" id="st-vnote" rows="3" maxlength="300" placeholder='e.g. "steam rising from the cup, morning light moving across the table"'></textarea>
+          <textarea class="brief-input" id="st-vnote" rows="3" maxlength="300" placeholder='e.g. "morning light moving slowly across the shelf, leaves swaying a little"'></textarea>
         </label>
         <button type="button" class="run-btn" id="st-video">Check the price</button>
         <div id="st-video-confirm" hidden></div>
@@ -7072,7 +7073,6 @@ async function renderStudio(view, opts = {}) {
   }
   function paintPreset() {
     const p = st.presets[preset()];
-    view.querySelector('#st-scene-need').textContent = p.needsScene ? '(needed)' : '(optional)';
     sceneEl.placeholder = STUDIO_PLACEHOLDERS[preset()] || '';
     const n = Number(view.querySelector('#st-count').value);
     makeBtn.textContent = `Make ${n} photo${n === 1 ? '' : 's'} with Gemini (about ${usd(n * st.gemini.priceUsd)})`;
@@ -7169,8 +7169,8 @@ async function renderStudio(view, opts = {}) {
     });
   });
   RUNS.bind(photosKey, makeBtn, {
-    busy: () => { makeBtn.disabled = true; view.querySelector('#st-make-loading').hidden = false; paintShow('photo'); },
-    idle: () => { view.querySelector('#st-make-loading').hidden = true; paint(); },
+    busy: (run) => { makeBtn.disabled = true; view.querySelector('#st-make-loading').hidden = false; view.querySelector('#st-make-steps').innerHTML = RUNS.stepsHtml(run); paintShow('photo'); },
+    idle: () => { view.querySelector('#st-make-loading').hidden = true; view.querySelector('#st-make-steps').innerHTML = ''; paint(); },
     done: async (out) => {
       if (out.items.length) shown.photo.id = out.items[0].id;
       await reload().catch(() => {});
@@ -7208,13 +7208,14 @@ async function renderStudio(view, opts = {}) {
       confirmEl.querySelector('#st-video-back').addEventListener('click', resetVideo);
       confirmEl.querySelector('#st-video-go').addEventListener('click', async (ev) => {
         ev.target.disabled = true;
+        ev.target.textContent = 'Starting your video…';
         try {
           await postDashboard('/media/video', videoBody());
           resetVideo();
           shown.video.id = '';
           await reload();
           showToast('Video started. It shows here when it is ready.', 'success');
-        } catch (err) { showToast(err.message, 'error'); ev.target.disabled = false; }
+        } catch (err) { showToast(err.message, 'error'); ev.target.disabled = false; ev.target.textContent = 'Make the video'; }
       });
     } catch (err) { showToast(err.message, 'error'); }
     finally { videoBtn.disabled = !pick() || !st.higgsfield.ready || videoLimit(); }

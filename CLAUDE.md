@@ -153,12 +153,16 @@ tools. Every AI photo or video stays "needs check" until the owner
 confirms the product looks the same as the real one; only then can it be
 scheduled or animated. Image Generation's rule still holds: the product
 itself is never invented, only the scene around it. The owner types one
-idea in a few words and clicks Make (no prompt step); the product-keeping
-rules are added by `media.js`. What is made shows on the left of its own
+idea in a few words (or none) and clicks Make. Behind it the server asks
+Claude for the real prompt (`media-prompts.js`, never shown): it looks at the
+product photo, the idea, the post and `BRAND.md`, writes a scene for each
+photo (same idea, different looks) or the movement for a video, drops
+sentences that would spoil the result, and `media.js` adds the
+product-keeping rules. If that fails, the owner's own words are used. What is made shows on the left of its own
 step inside an Instagram or Facebook frame (`appFrameHtml` in
 `postpreview.js`), with the controls on the right, its check under it and
 small pictures of earlier ones; there is no list at the bottom of the page.
-The `image-generation` skill writes a prompt for that idea box,
+The `image-generation` skill writes an idea for that box,
 and the empty photo area in a post's preview (**Add a photo**, only on posts
 that need one) opens Photos & videos for that post. There is
 no Picture box on the card; once an AI picture is there, its check is.
