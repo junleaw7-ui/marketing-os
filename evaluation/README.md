@@ -158,6 +158,7 @@ are frozen from the first Study A run.**
 
 - Small n: 6 scenarios, 3–5 owners. Findings are descriptive or formative, not general.
 - Blinding is partial, because skill outputs have a recognisable structure.
+- Image models (Study E3) are a separate small check: `node scripts/image-compare.js --go` makes 9 paid pictures (3 product photos, 3 Google models). Run once on 11 Dec 2026 (US$0.66); Nano Banana 2.1 stays.
 - Both conditions use the same model (claude-sonnet-5-5). It replaced claude-sonnet-4-6 on 11 Dec 2026, before any Study A run, because Study E2 found it cheaper, faster and with fewer rule breaks. Results may differ on other models.
 - Study A runs in a separate copy of the project with app links off and
   `CLEAN_RUNS=1` (added 11 Dec 2026 before any Study A run). A test run
