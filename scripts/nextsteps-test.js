@@ -144,4 +144,39 @@ test('unknown tab or an error view gives nothing', () => {
   assert.deepStrictEqual(nextSteps('numbers', { error: 'x' }), { headline: '', next: [] });
 });
 
+test('hook test: compared only after the same number of days, and called a clue, not a rule', () => {
+  const post = (id, views, postedAt, at, extra = {}) => ({ id, topic: 'Ginseng shampoo', campaign: '', postedAt, results: views === null ? null : { views, at }, ...extra });
+  const cards = (posts) => nextSteps('campaigns', campaignsView([], posts)).next.filter((c) => c.key.startsWith('test-'));
+  const a = (views, at = '2026-12-05T10:00:00Z') => post('aaaa1111', views, '2026-12-01T10:00:00Z', at);
+  const b = (views, at = '2026-12-06T10:00:00Z', posted = '2026-12-02T10:00:00Z') => post('bbbb2222', views, posted, at, { testOf: 'aaaa1111', test: 'hook' });
+
+  let c = cards([a(400), b(null)]);
+  assert.strictEqual(c[0].kind, 'wait');
+  assert.match(c[0].why, /Add the views for both posts/);
+  c = cards([a(400, '2026-12-02T10:00:00Z'), b(900)]); // A read after 1 day
+  assert.match(c[0].why, /after the same number of days.*now 1 and 4 days/);
+  c = cards([a(400), b(900, '2026-12-08T10:00:00Z')]); // 4 days against 6
+  assert.match(c[0].why, /within a day of each other/);
+  c = cards([a(400), b(900)]);
+  assert.strictEqual(c[0].kind, 'keep');
+  assert.strictEqual(c[0].title, 'The new hook did better');
+  assert.match(c[0].why, /400 views with the first hook, 900 with the new one, after about 4 days\. One test is a clue, not a rule/);
+  c = cards([a(900), b(400)]);
+  assert.strictEqual(c[0].title, 'The first hook did better');
+  c = cards([a(500), b(600)]);
+  assert.strictEqual(c[0].kind, 'wait');
+  assert.match(c[0].title, /No clear winner yet: Hook test: Ginseng/);
+  for (const card of [c[0]]) for (const n of (card.why.match(/\d[\d,]*/g) || [])) assert.ok(['500', '600'].includes(n), `no new number: ${n}`);
+});
+
+test('videos: keep, change the hook, or pause, from posts with views only', () => {
+  const p = (video, views, i) => ({ id: `p${i}`, topic: 't', campaign: '', video, results: { views, at: '' } });
+  const keyOf = (posts) => nextSteps('campaigns', campaignsView([], posts)).next.map((c) => c.key).find((k) => k.startsWith('video')) || '';
+  assert.strictEqual(keyOf([p(true, 900, 1), p(true, 900, 2), p(false, 300, 3), p(false, 300, 4)]), 'video-keep');
+  assert.strictEqual(keyOf([p(true, 200, 1), p(true, 200, 2), p(false, 600, 3), p(false, 600, 4)]), 'video-adjust');
+  assert.strictEqual(keyOf([1, 2, 3, 4].map((i) => p(true, 200, i)).concat([p(false, 600, 5), p(false, 600, 6)])), 'video-pause');
+  assert.strictEqual(keyOf([p(true, 500, 1), p(true, 500, 2), p(false, 600, 3), p(false, 600, 4)]), '', 'close: no video card');
+  assert.strictEqual(keyOf([p(true, 900, 1), p(false, 300, 3), p(false, 300, 4)]), '', 'one video is not enough');
+});
+
 console.log(`\n${passed} passed`);

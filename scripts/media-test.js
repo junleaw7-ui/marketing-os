@@ -5,7 +5,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { buildAsk, checkPrompt, readReply, asksForPerson } = require('../media-prompts');
-const { createMedia, buildImagePrompt, buildVideoPrompt, buildWrittenVideoPrompt, readGeminiImage, priceFrom, planParts } = require('../media');
+const { createMedia, buildImagePrompt, buildVideoPrompt, buildWrittenVideoPrompt, readGeminiImage, priceFrom, planParts, wrapSubtitle, checkSpeech } = require('../media');
 
 const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(40, 1)]);
 const JPG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(40, 2)]);
@@ -69,6 +69,13 @@ function fakeVideoTools() {
   const t = { frames: [], joins: [] };
   t.lastFrame = async (file) => { t.frames.push(path.basename(file)); return Buffer.concat([JPG, Buffer.from(path.basename(file))]); };
   t.join = async (files, out) => { t.joins.push(files.map((f) => path.basename(f))); fs.writeFileSync(out, Buffer.concat(files.map((f) => fs.readFileSync(f)))); };
+  // One shot of a shot plan: the file names what went in and its subtitle.
+  t.shots = [];
+  t.shot = async (inFile, out, opts) => {
+    if (t.shotFails) throw new Error(t.shotFails);
+    t.shots.push({ from: path.basename(inFile), ...opts });
+    fs.writeFileSync(out, Buffer.concat([MP4, Buffer.from(`[${opts.subtitle || ''}]`)]));
+  };
   return t;
 }
 
@@ -564,6 +571,122 @@ async function pollUntilDone(m, id, max = 100) {
 
   await test('prompt never asks for text on the picture', async () => {
     assert.match(buildImagePrompt('clean', ''), /Do not add any words, letters, prices, logos or watermarks/);
+  });
+
+  /* ---------- Shot plans ---------- */
+  const KLING_ONLY = { videoModel: 'kling-video/v4.0/image-to-video', videoChoices: ['kling-video/v4.0/image-to-video'], videoLengths: [5] };
+  async function aiShot(m, apis, photoId, shot, speech) {
+    const r = await m.startVideo('', { sourceId: photoId, motion: 'push', shot, speech, note: 'soft light' });
+    assert.ok(!r.error, r.error);
+    const done = await pollUntilDone(m, r.item.id);
+    assert.strictEqual(done.status, 'done');
+    return done;
+  }
+
+  await test('shot plan: an AI shot says its line through the model sound, 5 seconds, at most 11 words', async () => {
+    const { m, apis } = setup({ media: KLING_ONLY });
+    const photo = m.addUpload('', { name: 'shampoo', base64: PNG.toString('base64') }).item;
+    const tooLong = await m.startVideo('', { sourceId: photo.id, motion: 'push', shot: 'hook', speech: 'one two three four five six seven eight nine ten eleven twelve' });
+    assert.match(tooLong.error, /at most 11 spoken words.*has 12/);
+    assert.match((await m.startVideo('', { sourceId: photo.id, motion: 'push', shot: 'intro' })).error, /Unknown shot/);
+    const v = await aiShot(m, apis, photo.id, 'hook', 'Dry, frizzy ends after "every" wash?');
+    assert.strictEqual(v.shot, 'hook');
+    assert.strictEqual(v.speech, 'Dry, frizzy ends after every wash?');
+    assert.strictEqual(v.seconds, 5);
+    assert.strictEqual(v.title, 'Hook shot: Dry, frizzy ends after every wash?');
+    const body = JSON.parse(apis.calls.find((c) => c.url === `${HF}/kling-video/v4.0/image-to-video`).body);
+    assert.strictEqual(body.duration, 5);
+    assert.match(body.prompt, /voice-over in clear English says exactly these words, once.*"Dry, frizzy ends after every wash\?"/);
+    assert.doesNotMatch(body.prompt, /No talking/);
+    assert.match(body.prompt, /no people, no text or captions on screen/);
+    // Without a line, the old rule stays: background sound, no talking.
+    assert.match(buildVideoPrompt('push', '', true), /No talking/);
+    assert.strictEqual(checkSpeech('').line, '');
+  });
+
+  await test('shot plan: a model without sound refuses spoken words', async () => {
+    const { m } = setup({ media: { videoModel: 'kling-video/v3.0/std/image-to-video', videoChoices: [], videoLengths: [5] } });
+    const photo = m.addUpload('', { name: 'p', base64: PNG.toString('base64') }).item;
+    assert.match((await m.startVideo('', { sourceId: photo.id, motion: 'push', shot: 'ask', speech: 'WhatsApp us to order' })).error, /makes no sound/);
+  });
+
+  await test('owner clip: an MP4 is brought to one 5-second shot and needs no check; other files are refused', async () => {
+    const { m, tools, root } = setup({ media: KLING_ONLY });
+    assert.match((await m.addClip('', { name: 'x', base64: PNG.toString('base64') })).error, /MP4 or MOV/);
+    assert.match((await m.addClip('', { name: 'x', base64: MP4.toString('base64'), shot: 'middle' })).error, /Unknown shot/);
+    const r = await m.addClip('', { name: 'pump', base64: MP4.toString('base64'), shot: 'show', postId: 'abcdef12' });
+    assert.ok(!r.error, r.error);
+    assert.strictEqual(r.item.kind, 'video');
+    assert.strictEqual(r.item.check, 'real');
+    assert.strictEqual(r.item.shot, 'show');
+    assert.strictEqual(r.item.postId, 'abcdef12');
+    assert.deepStrictEqual(tools.shots.map((s) => [s.secs, s.subtitle || '']), [[5, '']]);
+    const dir = path.join(root, 'memory', 'media');
+    assert.ok(fs.existsSync(path.join(dir, `${r.item.id}.mp4`)));
+    assert.ok(!fs.readdirSync(dir).some((f) => f.endsWith('.upload')), 'the raw upload is removed');
+    tools.shotFails = 'no video stream';
+    assert.match((await m.addClip('', { name: 'bad', base64: MP4.toString('base64') })).error, /could not be read \(no video stream\)/);
+  });
+
+  await test('join: AI shots must be checked; shots get their words burned in and are joined; result needs a check', async () => {
+    const { m, apis, tools, root } = setup({ media: KLING_ONLY });
+    const photo = m.addUpload('', { name: 'shampoo', base64: PNG.toString('base64') }).item;
+    const hook = await aiShot(m, apis, photo.id, 'hook', 'Dry ends after every wash?');
+    const ask = await aiShot(m, apis, photo.id, 'ask', 'WhatsApp us to order');
+    const show = (await m.addClip('', { name: 'pump', base64: MP4.toString('base64'), shot: 'show' })).item;
+    const shots = [
+      { mediaId: hook.id, subtitle: 'Dry ends after every wash?', shot: 'hook' },
+      { mediaId: show.id, subtitle: 'Two pumps, wet hair', shot: 'show' },
+      { mediaId: ask.id, subtitle: 'WhatsApp us to order', shot: 'ask' },
+    ];
+    assert.match((await m.joinShots('', { shots })).error, /Shot 1: check that AI clip first/);
+    m.setCheck('', hook.id, true);
+    m.setCheck('', ask.id, true);
+    assert.match((await m.joinShots('', { shots: shots.slice(0, 1) })).error, /2 to 4 shots/);
+    assert.match((await m.joinShots('', { shots: [shots[0], { mediaId: photo.id }] })).error, /Shot 2: pick a clip/);
+    tools.shots.length = 0;
+    const r = await m.joinShots('', { shots, title: 'Ginseng shampoo, 15 s', postId: 'abcdef12' });
+    assert.ok(!r.error, r.error);
+    const v = r.item;
+    assert.strictEqual(v.source, 'joined');
+    assert.strictEqual(v.seconds, 15);
+    assert.strictEqual(v.aspect, '9:16');
+    assert.strictEqual(v.check, 'pending');
+    assert.strictEqual(v.rootId, photo.id, 'compared with the real photo');
+    assert.deepStrictEqual(tools.shots.map((s) => s.subtitle), ['Dry ends after every wash?', 'Two pumps, wet hair', 'WhatsApp us to order']);
+    assert.deepStrictEqual(tools.joins[tools.joins.length - 1], ['shot1.mp4', 'shot2.mp4', 'shot3.mp4']);
+    assert.deepStrictEqual(v.shots.map((s) => [s.shot, s.ai]), [['hook', true], ['show', false], ['ask', true]]);
+    const dir = path.join(root, 'memory', 'media');
+    assert.match(fs.readFileSync(path.join(dir, `${v.id}.mp4`)).toString('latin1'), /\[Dry ends after every wash\?\].*\[Two pumps, wet hair\].*\[WhatsApp us to order\]/);
+    assert.ok(!fs.existsSync(path.join(dir, `${v.id}-parts`)));
+    assert.match((await m.joinShots('', { shots: [shots[0], { mediaId: v.id }] })).error, /Shot 2: pick a clip/, 'a joined video is not a shot');
+
+    // Hook test: a new Hook shot only, Show and Ask reused.
+    const hookB = await aiShot(m, apis, photo.id, 'hook', 'Is your shampoo drying your ends?');
+    m.setCheck('', hookB.id, true);
+    const requestsBefore = apis.requests;
+    const b = await m.joinShots('', { shots: [{ ...shots[0], mediaId: hookB.id, subtitle: 'Is your shampoo drying your ends?' }, shots[1], shots[2]], variantOf: v.id, changed: 'hook' });
+    assert.ok(!b.error, b.error);
+    assert.strictEqual(b.item.variantOf, v.id);
+    assert.strictEqual(b.item.changed, 'hook');
+    assert.strictEqual(apis.requests, requestsBefore, 'joining makes no new clip');
+    assert.match((await m.joinShots('', { shots, variantOf: photo.id })).error, /is a test of is gone/);
+  });
+
+  await test('join: a failed ffmpeg step leaves no half-made video', async () => {
+    const { m, tools, root } = setup({ media: KLING_ONLY });
+    const a = (await m.addClip('', { name: 'a', base64: MP4.toString('base64') })).item;
+    const b = (await m.addClip('', { name: 'b', base64: MP4.toString('base64') })).item;
+    tools.shotFails = 'disk full';
+    const r = await m.joinShots('', { shots: [{ mediaId: a.id }, { mediaId: b.id }] });
+    assert.match(r.error, /could not be joined \(disk full\)\. Nothing was charged/);
+    assert.strictEqual(m.list('').filter((i) => i.source === 'joined').length, 0);
+    assert.ok(!fs.readdirSync(path.join(root, 'memory', 'media')).some((f) => f.endsWith('-parts')));
+  });
+
+  await test('subtitles wrap at about 22 letters, at most 4 lines', async () => {
+    assert.strictEqual(wrapSubtitle('Dry, frizzy ends after every single wash?'), 'Dry, frizzy ends after\nevery single wash?');
+    assert.strictEqual(wrapSubtitle('a b c d e f g h i j k l m n o p q r s t u v w x y z '.repeat(6)).split('\n').length, 4);
   });
 
   console.log(`\n${passed} passed${process.exitCode ? ', some FAILED' : ''}`);

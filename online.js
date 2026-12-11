@@ -22,7 +22,7 @@ const CHILD_ENV = /^(PATH|HOME|USER|SHELL|LANG|LC_[A-Z]+|TZ|TMPDIR|TEMP|TMP|TERM
 const OFF = [
   /^\/connectors\/./i, /^\/webhooks\//i, /^\/schedule\/prepare/i, /^\/email-post\//i,
   /^\/actions\/[^/]+\/(decide|reschedule)/i, /^\/inbox\/[^/]+\/send/i, /^\/inbox\/check-gmail/i,
-  /^\/canva\//i, /^\/media\/canva/i, /^\/media\/video/i, /^\/boosts/i,
+  /^\/canva\//i, /^\/media\/canva/i, /^\/media\/video/i, /^\/media\/clip/i, /^\/media\/join/i, /^\/boosts/i,
 ];
 
 const page = (message) => `<!DOCTYPE html>

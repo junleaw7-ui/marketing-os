@@ -108,6 +108,41 @@ const KEEP_PRODUCT_VIDEO = 'The product itself stays still and unchanged the who
 const KEEP_PRODUCT_VIDEO_PERSON = KEEP_PRODUCT_VIDEO.replace('no people,', 'only the one person asked for, who stays beside or behind it and never covers the label,');
 const keepVideo = (idea) => (asksForPerson(idea) ? KEEP_PRODUCT_VIDEO_PERSON : KEEP_PRODUCT_VIDEO);
 
+// Shot plans (12 Dec 2026): a short video is 3 shots of 5 seconds, Hook,
+// Show and Ask, each an AI clip from a checked photo or a clip the owner
+// filmed, joined into one 15-second 9:16 video with the words of each shot
+// burned in. Designs taken from open-source video pipelines:
+// - rishidandu/cutagent (MIT): a fixed role per scene (Hook, Reveal, Proof,
+//   CTA; ours are 3), and a word budget tied to the scene's length, at most
+//   11 words for 5 seconds, so a line can be spoken in time. Captions drawn
+//   with ffmpeg's drawtext.
+// - ruilisi/LingtiStudio and HKUDS/ViMax (MIT): the plan is approved before
+//   anything is paid for, and one shot can be made again on its own.
+// - harry0703/MoneyPrinterTurbo (MIT): every clip is brought to 1080x1920
+//   before joining; a new version reuses the parts that did not change (a
+//   hook test makes only a new Hook shot).
+// The AI shot's line is spoken by the video model itself (Kling 4.0 makes
+// sound), so its exact words and timing are not guaranteed: the subtitle
+// always shows the planned words, and the owner checks the result.
+const SHOT_SECS = 5;
+const SHOTS = { hook: 'Hook', show: 'Show', ask: 'Ask' };
+const MAX_SPOKEN_WORDS = 11;
+const MAX_SUBTITLE = 90;
+const MAX_CLIP_BYTES = 40 * 1024 * 1024;
+const wordCount = (s) => String(s || '').trim().split(/\s+/).filter(Boolean).length;
+const cleanLine = (s) => String(s || '').replace(/["“”]/g, '').replace(/\s+/g, ' ').trim();
+const speechSound = (line) => `Sound: one calm, friendly voice-over in clear English says exactly these words, once, at an easy pace: "${line}". No other talking, no singing, no music with lyrics; soft background sound only.`;
+const soundLine = (sound, speech) => (speech ? speechSound(speech) : sound ? VIDEO_SOUND : '');
+
+// A shot's spoken line: at most MAX_SPOKEN_WORDS words. Returns { line } or { error }.
+function checkSpeech(v) {
+  const line = cleanLine(v);
+  if (!line) return { line: '' };
+  if (line.length > MAX_SUBTITLE) return { error: `Keep the words for a shot under ${MAX_SUBTITLE} letters.` };
+  if (wordCount(line) > MAX_SPOKEN_WORDS) return { error: `A 5-second shot fits at most ${MAX_SPOKEN_WORDS} spoken words. This line has ${wordCount(line)}: make it shorter.` };
+  return { line };
+}
+
 // What each Higgsfield image-to-video model takes (docs.higgsfield.ai and
 // open.higgsfield.ai, read 29 Nov 2026). maxSecs is the longest single
 // clip; longer videos are made in parts of maxSecs (see LENGTHS).
@@ -237,13 +272,15 @@ function buildWrittenImagePrompt(presetId, written) {
   ].join(' ');
 }
 
-function buildWrittenVideoPrompt(motionId, written, sound, idea = '') {
-  return [MOTIONS[motionId].prompt, written, keepVideo(idea), sound ? VIDEO_SOUND : ''].filter(Boolean).join(' ');
+// speech: the shot's spoken line (shot plans); it replaces the
+// background-sound-only rule.
+function buildWrittenVideoPrompt(motionId, written, sound, idea = '', speech = '') {
+  return [MOTIONS[motionId].prompt, written, keepVideo(idea), soundLine(sound, speech)].filter(Boolean).join(' ');
 }
 
-function buildVideoPrompt(motionId, note, sound) {
+function buildVideoPrompt(motionId, note, sound, speech = '') {
   const extra = clean(note, 300);
-  return [MOTIONS[motionId].prompt, extra ? `Scene: ${extra}.` : '', keepVideo(extra), sound ? VIDEO_SOUND : ''].filter(Boolean).join(' ');
+  return [MOTIONS[motionId].prompt, extra ? `Scene: ${extra}.` : '', keepVideo(extra), soundLine(sound, speech)].filter(Boolean).join(' ');
 }
 
 // What Gemini sent back: the image, or the reason there is none.
@@ -276,6 +313,32 @@ function runFfmpeg(args) {
   });
 }
 
+// What ffmpeg says about a file's streams (there is no ffprobe in
+// ffmpeg-static): "ffmpeg -i file" lists them, then stops with an error.
+function ffmpegInfo(file) {
+  const { execFile } = require('child_process');
+  const bin = require('ffmpeg-static');
+  return new Promise((resolve) => {
+    execFile(bin, ['-hide_banner', '-i', file], { windowsHide: true, timeout: 60000 }, (err, stdout, stderr) => resolve(String(stderr || '')));
+  });
+}
+
+// A bold font for subtitles that every computer has; without one, ffmpeg's
+// own default (fontconfig) is used.
+const SUBTITLE_FONTS = ['C:/Windows/Fonts/arialbd.ttf', 'C:/Windows/Fonts/segoeuib.ttf', '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', '/System/Library/Fonts/Supplemental/Arial Bold.ttf'];
+const subtitleFont = () => SUBTITLE_FONTS.find((f) => fs.existsSync(f)) || '';
+
+// Breaks a subtitle into lines of about 22 letters (drawtext doesn't wrap).
+function wrapSubtitle(text, width = 22) {
+  const lines = [];
+  for (const word of cleanLine(text).split(' ').filter(Boolean)) {
+    const last = lines[lines.length - 1];
+    if (last !== undefined && (last + ' ' + word).length <= width) lines[lines.length - 1] = `${last} ${word}`;
+    else lines.push(word);
+  }
+  return lines.slice(0, 4).join('\n');
+}
+
 const ffmpegTools = {
   async lastFrame(videoFile) {
     const out = `${videoFile}.last.jpg`;
@@ -294,6 +357,35 @@ const ffmpegTools = {
       await runFfmpeg(['-f', 'concat', '-safe', '0', '-i', list, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-c:a', 'aac', '-movflags', '+faststart', out]);
     } finally {
       fs.rmSync(list, { force: true });
+    }
+  },
+  // One shot of a shot plan: 1080x1920 (filled and cropped, never
+  // stretched), 30 fps, exactly `secs` seconds (a short clip holds its last
+  // frame), stereo AAC sound (silence if the clip has none), and the
+  // subtitle burned in above where the apps put their buttons. Every shot
+  // comes out the same, so the shots can then be joined without
+  // re-encoding.
+  async shot(inFile, out, { secs = SHOT_SECS, subtitle = '' } = {}) {
+    const info = await ffmpegInfo(inFile);
+    if (!/Stream #.*Video:/.test(info)) throw new Error('that file has no video in it');
+    const audio = /Stream #.*Audio:/.test(info);
+    let vf = `[0:v]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,fps=30,tpad=stop_mode=clone:stop_duration=${secs},setsar=1`;
+    const textFile = `${out}.txt`;
+    if (subtitle) {
+      fs.writeFileSync(textFile, wrapSubtitle(subtitle));
+      const font = subtitleFont();
+      const esc = (p) => p.replace(/\\/g, '/').replace(/:/g, '\\:').replace(/'/g, "\\'");
+      vf += `,drawtext=${font ? `fontfile='${esc(font)}':` : ''}textfile='${esc(textFile)}':fontsize=68:fontcolor=white:text_align=C:line_spacing=12:box=1:boxcolor=black@0.55:boxborderw=24:x=(w-text_w)/2:y=h*0.68`;
+    }
+    const args = ['-i', inFile];
+    if (!audio) args.push('-f', 'lavfi', '-t', String(secs), '-i', 'anullsrc=r=48000:cl=stereo');
+    const af = audio ? ';[0:a]aresample=48000,apad[a]' : '';
+    try {
+      await runFfmpeg([...args, '-filter_complex', `${vf}[v]${af}`, '-map', '[v]', '-map', audio ? '[a]' : '1:a', '-t', String(secs),
+        '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-pix_fmt', 'yuv420p', '-r', '30',
+        '-c:a', 'aac', '-ar', '48000', '-ac', '2', '-b:a', '128k', '-movflags', '+faststart', out]);
+    } finally {
+      fs.rmSync(textFile, { force: true });
     }
   },
 };
@@ -401,6 +493,7 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
       presets: Object.fromEntries(Object.entries(PRESETS).map(([id, p]) => [id, { label: p.label, hint: p.hint, needsScene: Boolean(p.needsScene) }])),
       aspects: ASPECTS,
       motions: Object.fromEntries(Object.entries(MOTIONS).map(([id, m]) => [id, m.label])),
+      shots: { roles: SHOTS, secs: SHOT_SECS, maxWords: MAX_SPOKEN_WORDS },
     };
   }
 
@@ -583,17 +676,24 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
   const MODEL_UNAVAILABLE = (label) => `Higgsfield hasn't unlocked ${label} for your account yet (it answers "model_unavailable"). Your API key and balance work; MAGI-2 is enabled by Higgsfield sales. Ask them to switch it on for your API key (Contact sales on open.higgsfield.ai, or support@higgsfield.ai).`;
   const CONTINUE = ' Continue smoothly from this frame, with the same product, light and scene.';
 
-  function videoRequest({ motion, note, duration, model, aspect, sound } = {}) {
+  // shot: hook | show | ask for one shot of a shot plan (always SHOT_SECS
+  // seconds); speech: its spoken line, said by the model's own sound.
+  function videoRequest({ motion, note, duration, model, aspect, sound, shot, speech } = {}) {
     if (!MOTIONS[motion]) return { error: 'Pick how the camera moves.' };
     const id = model || cfg.videoModel;
     if (!VIDEO_MODELS[id]) return { error: `Video model "${id}" is not one this system knows. Use one of: ${Object.keys(VIDEO_MODELS).join(', ')}.` };
     if (model && !videoChoices.includes(model)) return { error: 'Pick one of the video models on the page.' };
-    const total = Number(duration);
-    if (!videoLengths.includes(total)) return { error: 'Pick a length.' };
+    if (shot !== undefined && shot !== '' && !SHOTS[shot]) return { error: 'Unknown shot.' };
+    const total = shot ? SHOT_SECS : Number(duration);
+    if (!shot && !videoLengths.includes(total)) return { error: 'Pick a length.' };
     const m = VIDEO_MODELS[id];
     if (m.aspects && aspect !== undefined && !m.aspects.includes(aspect)) return { error: 'Pick a video shape.' };
     const opts = { aspect: m.aspects ? (aspect || m.aspects[0]) : undefined, sound: Boolean(m.alwaysSound || (m.sound && sound)) };
-    return { id, m, total, opts, parts: planParts(id, total), prompt: buildVideoPrompt(motion, note, opts.sound) };
+    const said = checkSpeech(speech);
+    if (said.error) return said;
+    if (said.line && !opts.sound) return { error: `${m.label} makes no sound, so it can't say the words. Leave the words out, or use a model with sound.` };
+    if (said.line && total > m.maxSecs) return { error: 'Spoken words work only in one clip, not a video made in parts.' };
+    return { id, m, total, opts, shot: shot || '', speech: said.line, parts: planParts(id, total), prompt: buildVideoPrompt(motion, note, opts.sound, said.line) };
   }
 
   // Price for this exact request, from Higgsfield's own estimate endpoint
@@ -679,7 +779,7 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
     addUsage('videos', 1);
     addUsage('videoSeconds', v.total);
     const written = await write(business, s, { kind: 'video', idea: clean(body.note, 300), count: 1, label: MOTIONS[body.motion].label, look: MOTIONS[body.motion].prompt, postId: body.postId });
-    if (written.length) v.prompt = buildWrittenVideoPrompt(body.motion, written[0], v.opts.sound, clean(body.note, 300));
+    if (written.length) v.prompt = buildWrittenVideoPrompt(body.motion, written[0], v.opts.sound, clean(body.note, 300), v.speech);
 
     let first;
     try {
@@ -693,7 +793,8 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
     const id = newId();
     const item = {
       id, kind: 'video', source: 'higgsfield', file: '', parentId: s.src.id, rootId: s.src.rootId || s.src.id,
-      title: `${MOTIONS[body.motion].label}, ${lengthLabel(v.total)}`, motion: body.motion, scene: clean(body.note, 300),
+      title: v.shot ? `${SHOTS[v.shot]} shot${v.speech ? `: ${v.speech}` : ''}` : `${MOTIONS[body.motion].label}, ${lengthLabel(v.total)}`, motion: body.motion, scene: clean(body.note, 300),
+      ...(v.shot ? { shot: v.shot } : {}), ...(v.speech ? { speech: v.speech } : {}),
       seconds: v.total, model: v.id, modelLabel: v.m.label, prompt: v.prompt, written: Boolean(written.length), aspect: v.opts.aspect || s.src.aspect, sound: v.opts.sound,
       status: first.status, current: 0,
       parts: v.parts.map((secs, n) => (n === 0 ? { secs, ...first } : { secs, status: 'waiting' })),
@@ -837,6 +938,105 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
     return { error: 'Higgsfield has already started this part, so it can no longer be canceled.' };
   }
 
+  /* ---------- Shot plans: the owner's own clips and joining ---------- */
+
+  // A clip the owner filmed for one shot (MP4 or MOV from a phone). Kept as
+  // the shot it is for: 1080x1920, SHOT_SECS seconds (the start of the
+  // clip), its own sound. It is the owner's real footage, so it needs no check.
+  async function addClip(business, { name, base64, shot, postId, draft } = {}) {
+    if (typeof base64 !== 'string' || !base64) return { error: 'Choose a video clip first.' };
+    if (shot !== undefined && shot !== '' && !SHOTS[shot]) return { error: 'Unknown shot.' };
+    const buf = Buffer.from(base64, 'base64');
+    if (buf.length > MAX_CLIP_BYTES) return { error: `That clip is over ${MAX_CLIP_BYTES / 1024 / 1024} MB. Film a shorter one (5 seconds is enough), or send it at a smaller size.` };
+    if (!isMp4(buf)) return { error: 'Use an MP4 or MOV video from your phone.' };
+    const id = newId();
+    const dir = dirFor(business);
+    fs.mkdirSync(dir, { recursive: true });
+    const raw = path.join(dir, `${id}.upload`);
+    const file = `${id}.mp4`;
+    fs.writeFileSync(raw, buf);
+    step('Getting your clip ready');
+    try {
+      await videoTools.shot(raw, path.join(dir, file), { secs: SHOT_SECS });
+    } catch (err) {
+      fs.rmSync(path.join(dir, file), { force: true });
+      log(`[clip] ${business || 'marketing-os'} ${id} could not be read: ${err.message}`);
+      return { error: `That clip could not be read (${err.message}). Try another, or export it from your phone as MP4.` };
+    } finally {
+      fs.rmSync(raw, { force: true });
+    }
+    const item = {
+      id, kind: 'video', source: 'upload', file, title: clean(name, 80) || `${SHOTS[shot] || 'My'} clip`, seconds: SHOT_SECS, aspect: '9:16',
+      status: 'done', check: 'real', createdAt: now(), ...(shot ? { shot } : {}), ...origin({ draft, postId }),
+    };
+    const idx = readIndex(business);
+    idx.items.push(item);
+    writeIndex(business, idx);
+    log(`[clip] ${business || 'marketing-os'} ${id} ${buf.length} bytes shot=${shot || '-'}`);
+    return { item: view(item) };
+  }
+
+  // Joins the shots of a plan into one video: each shot brought to the same
+  // size and length with its words burned in, then put end to end. An AI
+  // shot must be checked first; the joined video starts as "needs check"
+  // too, like every AI video. variantOf/changed: a test version of another
+  // joined video that differs in one shot only (a hook test).
+  async function joinShots(business, { shots, title, postId, draft, variantOf, changed } = {}) {
+    if (!Array.isArray(shots) || shots.length < 2 || shots.length > 4) return { error: 'A video needs 2 to 4 shots.' };
+    const parts = [];
+    for (const [n, s] of shots.entries()) {
+      const item = getItem(business, s && s.mediaId);
+      const at = `Shot ${n + 1}`;
+      if (!item || item.kind !== 'video' || item.source === 'joined') return { error: `${at}: pick a clip for it first.` };
+      if (item.status !== 'done' || !item.file) return { error: `${at} is not ready yet.` };
+      if (item.check !== 'real' && item.check !== 'ok') return { error: `${at}: check that AI clip first: tick "The product looks the same as my real one".` };
+      const sub = cleanLine(s.subtitle);
+      if (sub.length > MAX_SUBTITLE) return { error: `${at}: keep the words under ${MAX_SUBTITLE} letters.` };
+      parts.push({ item, subtitle: sub, shot: SHOTS[s.shot] ? s.shot : item.shot || '' });
+    }
+    const base = variantOf ? getItem(business, variantOf) : null;
+    if (variantOf && (!base || base.source !== 'joined')) return { error: 'The video this is a test of is gone.' };
+    if (changed !== undefined && changed !== '' && !SHOTS[changed]) return { error: 'Unknown shot.' };
+
+    const id = newId();
+    const dir = dirFor(business);
+    const work = path.join(dir, `${id}-parts`);
+    fs.mkdirSync(work, { recursive: true });
+    const file = `${id}.mp4`;
+    try {
+      const ready = [];
+      for (const [n, p] of parts.entries()) {
+        step(`Getting shot ${n + 1} of ${parts.length} ready`);
+        const out = path.join(work, `shot${n + 1}.mp4`);
+        await videoTools.shot(path.join(dir, p.item.file), out, { secs: SHOT_SECS, subtitle: p.subtitle });
+        ready.push(out);
+      }
+      step('Joining the shots');
+      await videoTools.join(ready, path.join(dir, file));
+    } catch (err) {
+      fs.rmSync(path.join(dir, file), { force: true });
+      log(`[join] ${business || 'marketing-os'} ${id} failed: ${err.message}`);
+      return { error: `The shots could not be joined (${err.message}). Nothing was charged; try again.` };
+    } finally {
+      fs.rmSync(work, { recursive: true, force: true });
+    }
+    // The real photo to compare with: the first AI shot's.
+    const ai = parts.find((p) => p.item.source !== 'upload');
+    const item = {
+      id, kind: 'video', source: 'joined', file, status: 'done', aspect: '9:16', seconds: SHOT_SECS * parts.length,
+      title: clean(title, 80) || `${parts.length * SHOT_SECS}-second video`,
+      shots: parts.map((p) => ({ mediaId: p.item.id, subtitle: p.subtitle, shot: p.shot, ai: p.item.source !== 'upload' })),
+      ...(ai ? { parentId: ai.item.parentId, rootId: ai.item.rootId } : {}),
+      ...(base ? { variantOf: base.id, changed: changed || '' } : {}),
+      check: 'pending', createdAt: now(), ...origin({ draft, postId }),
+    };
+    const idx = readIndex(business);
+    idx.items.push(item);
+    writeIndex(business, idx);
+    log(`[join] ${business || 'marketing-os'} ${id} ${parts.length} shots${base ? ` variant of ${base.id} (${changed || '-'} changed)` : ''}`);
+    return { item: view(item) };
+  }
+
   // After a restart, keep checking videos that were still being made.
   function resume(businesses) {
     for (const b of businesses) {
@@ -846,7 +1046,7 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
     }
   }
 
-  return { status, list, fileOf, addUpload, addCanva, canvaSource, setCanvaMedia, generateImages, setCheck, remove, estimateVideo, startVideo, cancelVideo, pollOnce, resume, isId: (id) => ID_RE.test(String(id)) };
+  return { status, list, fileOf, addUpload, addCanva, canvaSource, setCanvaMedia, generateImages, setCheck, remove, estimateVideo, startVideo, cancelVideo, pollOnce, resume, addClip, joinShots, isId: (id) => ID_RE.test(String(id)) };
 }
 
-module.exports = { createMedia, ffmpegTools, priceFrom, planParts, LENGTHS, buildImagePrompt, buildWrittenImagePrompt, buildVideoPrompt, buildWrittenVideoPrompt, readGeminiImage, sniffImage, PRESETS, MOTIONS, VIDEO_MODELS };
+module.exports = { createMedia, ffmpegTools, priceFrom, planParts, LENGTHS, buildImagePrompt, buildWrittenImagePrompt, buildVideoPrompt, buildWrittenVideoPrompt, readGeminiImage, sniffImage, wrapSubtitle, checkSpeech, PRESETS, MOTIONS, VIDEO_MODELS, SHOTS, SHOT_SECS, MAX_SPOKEN_WORDS };

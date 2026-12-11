@@ -43,7 +43,7 @@ const { appFiles } = require('./try-online');
 
   assert.strictEqual((await post('/run-skill', { cookie })).status, 200);
   assert.strictEqual((await post('/run-skill', { cookie, origin: 'https://other.example' })).status, 403);
-  for (const p of ['/schedule/prepare', '/email-post/prepare', '/actions/abc/decide', '/inbox/a/send', '/canva/make', '/media/video', '/Schedule/Prepare', '/webhooks/whatsapp']) {
+  for (const p of ['/schedule/prepare', '/email-post/prepare', '/actions/abc/decide', '/inbox/a/send', '/canva/make', '/media/video', '/media/clip', '/media/join', '/Schedule/Prepare', '/webhooks/whatsapp']) {
     assert.strictEqual((await post(p, { cookie })).status, 403, p); // eslint-disable-line no-await-in-loop
   }
   assert.strictEqual((await post('/connectors/gmail', { cookie }, 'PUT')).status, 403);

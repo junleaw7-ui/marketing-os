@@ -288,7 +288,76 @@ function campaignsCards(d) {
       why: `${two[0].name} and ${two[1].name} are close: ${fmt(two[0].avgViews)} and ${fmt(two[1].avgViews)} views a post. A few more posts will tell them apart.`,
     });
   }
+  cards.push(videoCard(d.posts), ...testCards(d.posts));
   return pick(cards);
+}
+
+/* ---------- Videos and tests (shot plans, 12 Dec 2026) ----------
+ * From a set of short-video planning prompts: change one thing at a time,
+ * compare the two after the same number of days, and never make a rule
+ * from one video. A test pair is compared only when both have views, both
+ * were read at least TEST_MIN_DAYS after posting, and within a day of the
+ * same age; even then one test is "a clue, not a rule". */
+const TEST_MIN_DAYS = 3;
+const ageDays = (p) => {
+  const from = Date.parse(p.postedAt);
+  const at = Date.parse((p.results && p.results.at) || '');
+  return Number.isNaN(from) || Number.isNaN(at) ? null : (at - from) / DAY;
+};
+const WHAT = { hook: 'hook', show: 'middle shot', ask: 'last shot' };
+
+function testCards(posts) {
+  const byId = new Map(posts.map((p) => [p.id, p]));
+  const cards = [];
+  for (const b of posts.filter((p) => p.testOf && byId.has(p.testOf))) {
+    const a = byId.get(b.testOf);
+    const what = WHAT[b.test] || 'change';
+    const name = `${what[0].toUpperCase()}${what.slice(1)} test: ${short(a.topic, 36)}`;
+    const va = a.results && a.results.views;
+    const vb = b.results && b.results.views;
+    if (!has(va) || !has(vb)) {
+      cards.push({ key: `test-${b.id}`, kind: 'wait', title: name, why: `Add the views for both posts, read ${TEST_MIN_DAYS} or more days after each went out.`, action: { label: 'Add the numbers', href: '#ins-posts' } });
+      continue;
+    }
+    const da = ageDays(a);
+    const db = ageDays(b);
+    if (da === null || db === null || da < TEST_MIN_DAYS || db < TEST_MIN_DAYS || Math.abs(da - db) > 1) {
+      cards.push({
+        key: `test-${b.id}`, kind: 'wait', title: name,
+        why: `Compare them after the same number of days: read both ${TEST_MIN_DAYS} or more days after posting, within a day of each other${da !== null && db !== null ? ` (now ${Math.floor(da)} and ${Math.floor(db)} days)` : ''}.`,
+      });
+      continue;
+    }
+    const lead = vb >= va * CLEAR_WIN ? 'b' : va >= vb * CLEAR_WIN ? 'a' : '';
+    cards.push(lead ? {
+      key: `test-${b.id}`, kind: 'keep', title: `${lead === 'b' ? `The new ${what}` : `The first ${what}`} did better`,
+      why: `${short(a.topic, 40)}: ${fmt(va)} views with the first ${what}, ${fmt(vb)} with the new one, after about ${Math.round((da + db) / 2)} days. One test is a clue, not a rule: try that kind of ${what} again.`,
+      action: { label: 'Start another video', href: startPost('video', a.topic) },
+    } : {
+      key: `test-${b.id}`, kind: 'wait', title: `No clear winner yet: ${name}`,
+      why: `${fmt(va)} and ${fmt(vb)} views are close. Keep both kinds of ${what} and test again with the next video.`,
+    });
+  }
+  return cards;
+}
+
+// Continue, adjust or pause videos: posts with a video against the rest.
+function videoCard(posts) {
+  const avg = (list) => Math.round(list.reduce((t, p) => t + p.results.views, 0) / list.length);
+  const withViews = posts.filter((p) => p.results && has(p.results.views) && !p.testOf);
+  const vids = withViews.filter((p) => p.video);
+  const rest = withViews.filter((p) => !p.video);
+  if (vids.length < MIN_GROUP || rest.length < MIN_GROUP) return null;
+  const v = avg(vids);
+  const o = avg(rest);
+  const facts = `Videos: ${fmt(v)} views a post (${plural(vids.length, 'post')}). Other posts: ${fmt(o)} (${plural(rest.length, 'post')}).`;
+  if (v >= o * CLEAR_WIN) return { key: 'video-keep', kind: 'keep', title: 'Keep making videos', why: facts, action: { label: 'Start a video', href: startPost('video', '') } };
+  if (o >= v * CLEAR_WIN) {
+    return vids.length >= MIN_GROUP * 2
+      ? { key: 'video-pause', kind: 'fix', title: 'Pause videos for now', why: `${facts} Put the time into the posts that do better, and try videos again with a different hook later.`, action: PLAN }
+      : { key: 'video-adjust', kind: 'fix', title: 'Change how your videos start', why: `${facts} Try a different hook on the next one before deciding.`, action: { label: 'Start a video', href: startPost('video', '') } };
+  }
+  return null;
 }
 
 function campaignsHeadline(d) {
@@ -312,4 +381,4 @@ function nextSteps(tab, v) {
   return { headline: r[1](v), next: r[0](v) };
 }
 
-module.exports = { nextSteps, MIN_MEASURED, MIN_GROUP, CLEAR_WIN };
+module.exports = { nextSteps, MIN_MEASURED, MIN_GROUP, CLEAR_WIN, TEST_MIN_DAYS };

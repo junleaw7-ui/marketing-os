@@ -166,6 +166,19 @@ The `image-generation` skill writes an idea for that box,
 and the empty photo area in a post's preview (**Add a photo**, only on posts
 that need one) opens Photos & videos for that post. There is
 no Picture box on the card; once an AI picture is there, its check is.
+A short video can also be a **shot plan** (12 Dec 2026, `public/video-plan.js`,
+`media.js`): 15 seconds in 3 shots of 5 seconds, Hook, Show, Ask. The
+`video-production` skill writes it with a `video_plan` make card (at most 11
+words a shot, checked by `makecards.js`); each shot is an AI clip from a checked
+photo, whose line Kling 4.0 says with its own sound (the exact words are not
+guaranteed), or a clip the owner filmed (`POST /media/clip`). The owner approves
+the plan (**Use this plan**) before any shot is paid for, each AI shot shows its
+price first, and **Join** (`POST /media/join`, ffmpeg) makes every shot 1080x1920
+and 5 seconds, burns in its words and joins them; the joined video is "needs
+check" too. **Test another hook** makes only a new Hook shot and joins it with
+the same Show and Ask; **Add video B as a test post** copies the post
+(`testOf`), and What to do next compares the two only after the same number of
+days (`nextsteps.js`), plus keep / change / pause cards for videos.
 Canva is retired (11 Dec 2026, `status: "retired"` in `connectors.json`): it is
 not listed, can't be switched on and no run or button uses it.
 
@@ -383,9 +396,10 @@ a draft's prompt.
 - Report, logbook and system are due 24 Dec 2026.
 
 **Be careful**
-- Don't change `skills/`, the drafting prompt or the Claude model in
-  `settings.json` until the evaluation is finished: the drafts being
-  scored were made with them.
+- `skills/` changed on 12 Dec 2026 (the owner lifted the freeze for the
+  video shot plan): make the Study A and C drafts again with the current
+  skills before the raters score them. Don't change the drafting prompt or
+  the Claude model in `settings.json` while that is running.
 - Ask the owner each time before a real post, a real message, a real ad or
   a push to GitHub.
 - No skill or model may get a tool that posts, sends or spends.

@@ -49,7 +49,13 @@ function postResults({ tasks = [], actions = [], insights = [] }) {
     const r = meta
       ? { source: 'meta', views: meta.views, likes: meta.likes, comments: meta.comments, at: meta.at, link: '' }
       : owner ? { source: 'owner', views: owner.views, likes: owner.likes, comments: owner.comments, replies: owner.replies ?? null, orders: owner.orders ?? null, at: owner.at, link: owner.link || '' } : null;
-    return { id: t.id, topic: t.topic, platform: t.platform, campaign: t.campaign || '', week: t.week || '', postAt: t.postAt || '', posted, postedHere: sent.length > 0, results: r };
+    // When it went out: ticked as posted, else approved and sent from here,
+    // else the time it was planned for. A test post names the post it tests.
+    const postedAt = t.doneAt || (sent[0] && sent[0].decidedAt) || t.postAt || '';
+    return {
+      id: t.id, topic: t.topic, platform: t.platform, campaign: t.campaign || '', week: t.week || '', postAt: t.postAt || '', posted, postedHere: sent.length > 0, results: r,
+      postedAt, media: t.media || '', ...(t.testOf ? { testOf: t.testOf, test: t.test || '' } : {}),
+    };
   });
 }
 

@@ -73,6 +73,8 @@ if (ONLINE) app.use(ONLINE.router);
 app.use('/schedule/prepare', express.json({ limit: '75mb' }));
 // Photos & videos: a product photo up to 7 MB, sent as base64.
 app.use('/media/upload', express.json({ limit: '12mb' }));
+// A clip the owner filmed for one shot of a video: up to 40 MB, as base64.
+app.use('/media/clip', express.json({ limit: '56mb' }));
 // Add file: up to a 50 MB short video, sent as base64.
 app.use('/files/upload', express.json({ limit: '70mb' }));
 // Set up my business: screenshots of posts the owner liked or disliked.
@@ -2604,6 +2606,22 @@ app.patch('/plan/tasks/:id', (req, res) => {
   res.json(planView(business));
 });
 
+// A test post: a copy of this post with one thing changed (a video whose
+// hook is different), so the two can be compared on Insights.
+app.post('/plan/tasks/:id/test', (req, res) => {
+  if (!fromDashboard(req)) return res.status(403).json({ error: 'Only the dashboard can do this.' });
+  const business = planBusiness(req.body && req.body.clientName);
+  if (business === null) return res.status(400).json({ error: 'Unknown business.' });
+  const { media, changed } = req.body;
+  if (!['hook', 'show', 'ask'].includes(changed)) return res.status(400).json({ error: 'Say what the test changes.' });
+  const item = MEDIA.list(business).find((i) => i.id === media && i.file);
+  if (!item) return res.status(400).json({ error: 'That photo or video is not in this business\'s Photos & videos.' });
+  if (item.check !== 'ok' && item.check !== 'real') return res.status(400).json({ error: 'Check that video first: tick "The product looks the same as my real one".' });
+  const out = PLANS.addTestTask(business, req.params.id, { media, changed });
+  if (out.error) return res.status(400).json(out);
+  res.json({ ...planView(business), testId: out.testId });
+});
+
 // The day a campaign is for ('' goes back to its last post's day).
 app.post('/plan/campaign-date', (req, res) => {
   if (!fromDashboard(req)) return res.status(403).json({ error: 'Only the dashboard can do this.' });
@@ -2639,6 +2657,9 @@ function campaignsView(b, q, items, live) {
     tasks = tasks.filter((t) => RANGES.inRange(RANGES.dayOf(t.postAt) || RANGES.dayOf(t.week), range));
   }
   const out = RESULTS.campaignResults({ tasks, actions: ACTIONS.list(b), insights: items });
+  // Which posts carry a video, for the video rules in What to do next.
+  const videos = new Set(MEDIA.list(b).filter((i) => i.kind === 'video').map((i) => i.id));
+  out.posts = out.posts.map((p) => ({ ...p, video: videos.has(p.media) }));
   const hit = META_INSIGHTS.get(b || '');
   return { ...out, range, meta: { live, lastFetch: (hit && hit.lastFetch) || '' } };
 }
@@ -2916,6 +2937,11 @@ app.post('/media/upload', mediaRoute((b, body) => MEDIA.addUpload(b, body)));
 app.post('/media/images', mediaRoute((b, body) => MEDIA.generateImages(b, body)));
 app.post('/media/video/estimate', mediaRoute((b, body) => MEDIA.estimateVideo(b, body)));
 app.post('/media/video', mediaRoute((b, body) => MEDIA.startVideo(b, body)));
+// Shot plans: a clip the owner filmed for one shot, and joining the shots
+// (with their words burned in) into one video. Done here with ffmpeg; no
+// model and no paid service is called.
+app.post('/media/clip', mediaRoute((b, body) => MEDIA.addClip(b, body)));
+app.post('/media/join', mediaRoute((b, body) => MEDIA.joinShots(b, body)));
 app.post('/media/:id/check', mediaRoute((b, body, req) => MEDIA.setCheck(b, req.params.id, Boolean(body.ok))));
 app.post('/media/:id/cancel', mediaRoute((b, body, req) => MEDIA.cancelVideo(b, req.params.id)));
 app.post('/media/:id/delete', mediaRoute((b, body, req) => MEDIA.remove(b, req.params.id)));

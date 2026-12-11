@@ -128,6 +128,9 @@ function createPlans({ root, clientsDir }) {
     campaign: cleanCampaign(t.campaign),
     done: false,
     source: t.source || 'plan',
+    // A test post: the same post as testOf with one thing changed (`test`,
+    // e.g. 'hook'), compared on Insights after the same number of days.
+    ...(TASK_ID_RE.test(t.testOf || '') ? { testOf: t.testOf, test: String(t.test || '').slice(0, 20) } : {}),
   });
 
   function current(business) {
@@ -177,6 +180,32 @@ function createPlans({ root, clientsDir }) {
   // done: ticked as posted. media: the photo or video for this post ('' to
   // take it off). campaign: the campaign it belongs to ('' for none).
   // postAt: when the owner plans to post it (ISO time, '' for no date).
+  // A copy of post `id` for a test that changes one thing (`changed`), with
+  // its own photo or video. Same campaign and platform; its words are
+  // written again from the same brief, so its own results stay its own.
+  function addTestTask(business, id, { media, changed } = {}) {
+    if (!TASK_ID_RE.test(id || '')) return { error: 'Unknown task.' };
+    if (!MEDIA_ID_RE.test(String(media || ''))) return { error: 'Unknown photo or video.' };
+    let made = null;
+    const out = withPlan(business, (plan) => {
+      const a = plan.tasks.find((t) => t.id === id);
+      if (!a) return { error: 'Unknown task.' };
+      if (a.testOf) return { error: 'This post is already a test. Start the test from the first post.' };
+      if (plan.tasks.some((t) => t.testOf === id && t.test === changed)) return { error: 'This post already has a test post for that.' };
+      if (plan.tasks.length >= MAX_TASKS) return { error: `A week holds at most ${MAX_TASKS} tasks.` };
+      const what = changed === 'hook' ? 'the hook (the first shot of the video)' : 'one thing';
+      made = newTask({
+        platform: a.platform, topic: `${a.topic} (test B)`.slice(0, 200), skill: a.skill, campaign: a.campaign,
+        brief: `${a.brief || a.topic}\n\nThis is test post B. Use the same words as the first post; only ${what} is different.`.slice(0, 1500),
+        source: 'owner', testOf: id, test: changed,
+      });
+      made.media = String(media);
+      plan.tasks.push(made);
+      return null;
+    });
+    return out.error ? out : { ...out, testId: made.id };
+  }
+
   function updateTask(business, id, { done, media, campaign, postAt } = {}) {
     if (!TASK_ID_RE.test(id || '')) return { error: 'Unknown task.' };
     if (media !== undefined && media !== '' && !MEDIA_ID_RE.test(String(media))) return { error: 'Unknown photo or video.' };
@@ -306,7 +335,7 @@ function createPlans({ root, clientsDir }) {
     return {};
   }
 
-  return { campaignDates, setCampaignDate, current, previous, savePlan, addTask, updateTask, removeTask, linkDraft, postsByDraft, setResults, allTasks };
+  return { campaignDates, setCampaignDate, current, previous, savePlan, addTask, addTestTask, updateTask, removeTask, linkDraft, postsByDraft, setResults, allTasks };
 }
 
 module.exports = { createPlans, parsePlanTasks, weekStart, planningWeekStart, weekLabel, isoDate, slotFor, PICTURE_SKILLS };

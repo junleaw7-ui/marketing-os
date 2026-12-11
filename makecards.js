@@ -14,7 +14,7 @@
 // numbers are (an app's table and columns, or an attached file); the server
 // reads them there, so a chart can't show a figure nobody measured.
 
-const { PRESETS, MOTIONS } = require('./media');
+const { PRESETS, MOTIONS, SHOTS, MAX_SPOKEN_WORDS } = require('./media');
 
 const ASPECTS = ['1:1', '4:5', '9:16', '16:9'];
 const DATA_APPS = ['google-sheets', 'meta', 'sample-data', 'file'];
@@ -61,6 +61,16 @@ const date = ({ required = false } = {}) => ({
     if (v === undefined || v === null || v === '') return required ? { error: 'is missing' } : { value: undefined };
     if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v) || Number.isNaN(Date.parse(v))) return { error: 'must be a date like 2026-12-01' };
     return { value: v };
+  },
+});
+// Words said in one 5-second shot: at most `maxWords` words.
+const words = (maxWords, max, { required = false } = {}) => ({
+  kind: 'words', maxWords, max, required,
+  check(v) {
+    const r = str(max, { required }).check(v);
+    if (r.error || r.value === undefined) return r;
+    const n = r.value.split(' ').filter(Boolean).length;
+    return n > maxWords ? { error: `has ${n} words; a 5-second shot fits at most ${maxWords}` } : r;
   },
 });
 const list = (item, { min = 0, max }) => ({
@@ -171,6 +181,35 @@ const CATALOG = {
       count: int(1, 4),
     },
   },
+  // A 15-second video in 3 shots of 5 seconds (media.js, shot plans). The
+  // owner approves the plan before any clip is paid for; AI shots are made
+  // one at a time from a checked photo, owner shots are filmed and uploaded.
+  video_plan: {
+    label: 'Video plan',
+    where: 'draft',
+    skills: ['video-production'],
+    about: `A 15-second video in exactly 3 shots of 5 seconds, in this order: hook, show, ask. Each shot is made by AI from the owner's checked product photo (maker "ai") or filmed by the owner on their phone (maker "owner"). "words" is said in that shot and shown as its subtitle: at most ${MAX_SPOKEN_WORDS} words. hook_b is a second hook line for a test that changes only the hook.`,
+    fields: {
+      title: str(80, { required: true }),
+      shots: list(obj({
+        role: oneOf(Object.keys(SHOTS), { required: true }),
+        maker: oneOf(['ai', 'owner'], { required: true }),
+        picture: str(200, { required: true }),
+        motion: oneOf(Object.keys(MOTIONS)),
+        words: words(MAX_SPOKEN_WORDS, 90, { required: true }),
+      }), { min: 3, max: 3 }),
+      hook_b: words(MAX_SPOKEN_WORDS, 90),
+    },
+    // The shots are hook, show, ask in that order, and every AI shot says
+    // how the camera moves.
+    validate(v) {
+      const roles = v.shots.map((s) => s.role).join(',');
+      if (roles !== 'hook,show,ask') return 'shots must be hook, show, ask in that order';
+      const n = v.shots.findIndex((s) => s.maker === 'ai' && !s.motion);
+      if (n >= 0) return `shots[${n}] is made by AI but has no motion`;
+      return '';
+    },
+  },
   video: {
     label: 'Video',
     where: 'draft',
@@ -199,6 +238,8 @@ function checkCard(raw, skillName) {
   if (extra.length) return { error: `${type} card has unknown fields: ${extra.slice(0, 5).join(', ')}` };
   const r = checkFields(def.fields, raw);
   if (r.error) return { error: `${type} card: ${r.at} ${r.error}` };
+  const bad = def.validate ? def.validate(r.value) : '';
+  if (bad) return { error: `${type} card: ${bad}` };
   return { card: { type, ...r.value } };
 }
 
@@ -232,6 +273,7 @@ function extractMakeCards(output, skillName) {
 // use. Generated from the catalog, so the prompt and the check can't drift.
 function describeType(t) {
   if (t.kind === 'string') return `text, up to ${t.max} characters`;
+  if (t.kind === 'words') return `text, at most ${t.maxWords} words`;
   if (t.kind === 'enum') return `one of ${t.values.map((v) => `"${v}"`).join(', ')}`;
   if (t.kind === 'boolean') return 'true or false';
   if (t.kind === 'number') return `whole number ${t.min}-${t.max}`;

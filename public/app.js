@@ -914,7 +914,7 @@ const POST_STARTS = [
     ],
   },
   {
-    id: 'video', icon: 'video', title: 'Make a short video', hint: 'A short video you film on your phone.',
+    id: 'video', icon: 'video', title: 'Make a short video', hint: 'AI shots from your product photo, clips you film, or both.',
     platforms: PLATFORMS_VIDEO,
     fields: [
       { id: 'what', label: 'What is the video about?', required: true, placeholder: 'e.g. how we make our coconut jam from scratch' },
@@ -1242,7 +1242,7 @@ function renderCommandCenters(analytics, history, skillMap) {
 const GOALS = [
   { title: 'Promote an offer or product', hint: 'A new set, a sale, a festive special.', skills: ['caption-writing', 'hook-writing', 'newsletter-and-broadcast', 'ad-creative'] },
   { title: 'Tell customers some news', hint: 'New opening hours, a closure, a new item, an event.', skills: ['newsletter-and-broadcast', 'caption-writing', 'image-generation'] },
-  { title: 'Make a short video', hint: 'A short video you film on your phone.', skills: ['script-writing', 'video-production', 'clip-extraction'] },
+  { title: 'Make a short video', hint: 'AI shots from your product photo, clips you film, or both.', skills: ['script-writing', 'video-production', 'clip-extraction'] },
   { title: 'Plan what to post', hint: 'A month of posts that fits the time you have.', skills: ['content-strategy-and-bets', 'trend-monitoring'] },
   { title: 'See what is working', hint: 'Your numbers, your customers, a competitor.', skills: ['performance-mining', 'audience-analysis', 'competitor-analysis'] },
   { title: 'Plan a photo or design', hint: 'Post images, carousels, video covers.', skills: ['image-generation', 'carousel-production', 'thumbnail-and-cover-design'] },
@@ -1970,7 +1970,7 @@ async function renderHistory(view) {
         const h = history.find((x) => x.filename === btn.dataset.filename) || {};
         try {
           const data = await fetchJson(`/history/${encodeURIComponent(btn.dataset.filename)}`);
-          const card = (data.make || []).find((c) => c.type === 'photo' || c.type === 'video');
+          const card = studioCardOf(data.make);
           openStudioFrom({ text: data.content, skillName: h.skillName, draft: btn.dataset.filename, taskId: (h.post && h.post.id) || '', postTopic: (h.post && h.post.topic) || '', card });
         } catch (err) { showToast('Could not open this draft.', 'error'); }
       });
@@ -4874,6 +4874,12 @@ function makeCardView(c) {
         detail: [MAKE_MOTIONS[c.motion] || c.motion, c.aspect, c.note].filter(Boolean).join(' · '),
         button: 'Make video', note: 'You see the price before anything is made.',
       };
+    case 'video_plan':
+      return {
+        icon: 'video', title: `${c.shots.length * 5}-second video in ${c.shots.length} shots`,
+        detail: c.shots.map((x) => `${x.role[0].toUpperCase()}${x.role.slice(1)}: ${x.maker === 'ai' ? 'AI' : 'you film it'}`).join(' · '),
+        button: 'Plan this video', note: 'Each AI shot shows its price before it is made.',
+      };
     case 'canva_design': // retired: older drafts may still carry one
       return null;
     case 'chart':
@@ -5013,7 +5019,7 @@ function renderMakeCards(skillName, filename) {
         openMakePhoto(card, filename);
         return;
       }
-      if (card && card.type === 'video') {
+      if (card && (card.type === 'video' || card.type === 'video_plan')) {
         openStudioFrom({ text: panelFullText(), skillName, draft: filename, taskId: panelTaskId(), postTopic: state.panelTaskTopic || '', card });
       }
     });
@@ -5859,7 +5865,7 @@ function wirePostCards(el, plan, client, rerender, sched = {}) {
       'studio-brief': async () => {
         const file = t.post.picture.draft;
         const data = await fetchJson(`/history/${encodeURIComponent(file)}`);
-        openStudioFrom({ text: data.content, skillName: skillOfDraft(file), draft: file, taskId: t.id, postTopic: t.topic, sheet: rerender });
+        openStudioFrom({ text: data.content, skillName: skillOfDraft(file), draft: file, taskId: t.id, postTopic: t.topic, card: studioCardOf(data.make), sheet: rerender });
       },
       'mode-now': () => setPostMode(card, t, 'now'),
       'mode-later': () => setPostMode(card, t, 'later'),
@@ -6808,6 +6814,8 @@ function studioBriefFrom(text) {
   }
   return out.scene || out.motion ? out : null;
 }
+// The card a draft's Photos & videos button opens with: a video plan first.
+const studioCardOf = (make) => (make || []).find((c) => c.type === 'video_plan') || (make || []).find((c) => c.type === 'photo' || c.type === 'video');
 
 // Opens Photos & videos filled in from a draft's text. taskId/postTopic tie
 // what is made there to a post on Home.
@@ -6817,6 +6825,7 @@ function studioBriefFromCard(card) {
   if (!card) return null;
   if (card.type === 'photo') return { preset: card.preset, scene: card.scene, aspect: card.aspect, count: card.count };
   if (card.type === 'video') return { motion: card.motion, note: card.note, aspect: card.aspect };
+  if (card.type === 'video_plan') return { videoPlan: card };
   return null;
 }
 
@@ -6970,6 +6979,9 @@ async function renderStudio(view, opts = {}) {
         <div class="studio-split">
         <div class="studio-show" id="st-show-video"></div>
         <div class="studio-form">
+        ${st.shots ? `<div class="studio-chips vp-mode" role="radiogroup" aria-label="Kind of video">${radio('st-vmode', [['plan', `${st.shots.secs * 3}-second video, 3 shots`], ['one', 'One clip']])}</div>
+        <div id="st-vplan"></div>` : ''}
+        <div id="st-vone">
         <div class="studio-chips" role="radiogroup" aria-label="Camera movement">${radio('st-motion', Object.entries(st.motions))}</div>
         <div class="studio-row">
           <label class="brief-label">Length
@@ -6986,6 +6998,7 @@ async function renderStudio(view, opts = {}) {
         </label>
         <button type="button" class="run-btn" id="st-video">Check the price</button>
         <div id="st-video-confirm" hidden></div>
+        </div>
         </div>
         </div>
       </section>
@@ -7067,7 +7080,7 @@ async function renderStudio(view, opts = {}) {
   view.querySelector('#st-aspect').addEventListener('change', () => paintShow('photo'));
   view.querySelector('#st-vshape').addEventListener('change', () => paintShow('video'));
 
-  function paint() {
+  let paint = function paint() {
     const sel = pick();
     const choices = items.filter((i) => mediaUsable(i) && i.source !== 'canva' && i.kind !== 'video');
     selEl.innerHTML = sel
@@ -7080,7 +7093,7 @@ async function renderStudio(view, opts = {}) {
     makeBtn.disabled = !sel || !st.gemini.ready || photoLimit() || Boolean(RUNS.running(photosKey));
     videoBtn.disabled = !sel || !st.higgsfield.ready || videoLimit();
     view.querySelector('#st-status').innerHTML = statusHtml();
-  }
+  };
   function paintPreset() {
     const p = st.presets[preset()];
     sceneEl.placeholder = STUDIO_PLACEHOLDERS[preset()] || '';
@@ -7266,6 +7279,29 @@ async function renderStudio(view, opts = {}) {
     } catch (err) { showToast(err.message, 'error'); }
   };
   view.querySelector('.studio-grid').addEventListener('click', onMediaAction);
+
+  // The 15-second video in 3 shots (video-plan.js). It opens first when a
+  // draft brought a video plan, or when no single-clip settings came with it.
+  let plan = null;
+  const planBox = view.querySelector('#st-vplan');
+  if (planBox) {
+    const oneBox = view.querySelector('#st-vone');
+    const setMode = (m) => { planBox.hidden = m !== 'plan'; oneBox.hidden = m === 'plan'; };
+    const start = hand && hand.videoPlan ? 'plan' : hand && hand.motion ? 'one' : 'plan';
+    setRadio('st-vmode', start);
+    setMode(start);
+    view.querySelectorAll('input[name="st-vmode"]').forEach((r) => r.addEventListener('change', () => setMode(r.value)));
+    plan = VideoPlan.mount(planBox, {
+      client, forWhat: forWhat || 'studio', card: hand && hand.videoPlan, postId: (hand && hand.taskId) || '',
+      items: () => items, photo: pick, reload, madeFor, runFor, rateUsd: vModel.rateUsd || null,
+      canMake: () => st.higgsfield.ready && !videoLimit(),
+      showVideo: (id) => { shown.video.id = id; paintShow('video'); },
+      compare: (item) => openMediaCompare(item, items, reload),
+    });
+  }
+  // A shot finishing (or being checked) shows on the plan too.
+  const paintAll = paint;
+  paint = () => { paintAll(); if (plan) plan.paint(); };
 
   paintPreset();
   paint();

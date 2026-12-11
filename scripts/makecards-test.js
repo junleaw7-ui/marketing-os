@@ -136,4 +136,32 @@ test('every catalog skill exists in skills/', () => {
   }
 });
 
+test('video_plan: 3 shots hook, show, ask; at most 11 words each; AI shots need a camera move', () => {
+  const plan = () => ({
+    type: 'video_plan', title: 'Ginseng shampoo', hook_b: 'Is your shampoo drying your ends?',
+    shots: [
+      { role: 'hook', maker: 'ai', picture: 'bottle on a salon counter', motion: 'push', words: 'Dry, frizzy ends after every wash?' },
+      { role: 'show', maker: 'owner', picture: 'a hand pumps the shampoo', words: 'Two pumps on wet hair, then rinse' },
+      { role: 'ask', maker: 'ai', picture: 'the bottle, close', motion: 'ambient', words: 'WhatsApp us to order' },
+    ],
+  });
+  const ok = M.checkCard(plan(), 'video-production');
+  assert.ok(ok.card, ok.error);
+  assert.strictEqual(ok.card.shots[1].maker, 'owner');
+  assert.strictEqual(M.checkCard(plan(), 'caption-writing').error, 'video_plan cards are not allowed for caption-writing');
+  const long = plan(); long.shots[0].words = 'one two three four five six seven eight nine ten eleven twelve';
+  assert.match(M.checkCard(long, 'video-production').error, /12 words; a 5-second shot fits at most 11/);
+  const longB = plan(); longB.hook_b = long.shots[0].words;
+  assert.match(M.checkCard(longB, 'video-production').error, /hook_b has 12 words/);
+  const order = plan(); order.shots.reverse();
+  assert.match(M.checkCard(order, 'video-production').error, /hook, show, ask in that order/);
+  const two = plan(); two.shots.pop();
+  assert.match(M.checkCard(two, 'video-production').error, /needs at least 3/);
+  const still = plan(); delete still.shots[2].motion;
+  assert.match(M.checkCard(still, 'video-production').error, /shots\[2\] is made by AI but has no motion/);
+  const owner = plan(); delete owner.shots[1].motion;
+  assert.ok(M.checkCard(owner, 'video-production').card, 'an owner shot needs no camera move');
+  assert.match(M.promptBlock('video-production'), /"video_plan": A 15-second video in exactly 3 shots[^]*words: text, at most 11 words/);
+});
+
 console.log(`\n${passed} passed`);
