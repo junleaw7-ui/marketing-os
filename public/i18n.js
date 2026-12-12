@@ -10,6 +10,14 @@
 (function () {
   // [English, Bahasa Melayu, 中文]
   const PHRASES = [
+    // A small business: the owner and workers (13 Dec 2026)
+    ['Owner', 'Pemilik', '老板'],
+    ['Worker', 'Pekerja', '员工'],
+    ['Used before', 'Pernah digunakan', '以前使用过'],
+    ['Not used', 'Tidak digunakan', '未使用'],
+    ['Only the owner can change this.', 'Hanya pemilik boleh mengubah ini.', '只有老板可以更改此项。'],
+    ['Sign-in is on. You are the owner.', 'Log masuk dihidupkan. Anda pemilik.', '登录已开启。您是老板。'],
+    ['You become the owner. Nobody can open Marketing OS without signing in after this.', 'Anda menjadi pemilik. Selepas ini, tiada siapa boleh membuka Marketing OS tanpa log masuk.', '您将成为老板。此后，任何人都必须登录才能打开 Marketing OS。'],
     // Team work, alerts, versions, reports and quick entry (12 Dec 2026)
     ['Alerts', 'Makluman', '提醒'],
     ['Nothing new.', 'Tiada yang baharu.', '没有新消息。'],

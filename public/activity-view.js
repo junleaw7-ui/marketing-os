@@ -166,8 +166,7 @@
       list.innerHTML = [...days].map(([k, xs]) => `<section><h2 class="act-day">${esc(dayName(k))}</h2><ul>${xs.map((x) => rowHtml(x, i++)).join('')}</ul></section>`).join('')
         || '<div class="empty-state">Nothing found</div>';
     }
-    // A waiting send, opened: its brand check and, for a manager or admin,
-    // Approve or Not this time (a writer prepared it; a manager decides).
+    // A waiting send, opened: its brand check, then Approve or Not this time.
     async function fillApprove() {
       const box = list.querySelector('.act-approve');
       if (!box) return;
@@ -178,11 +177,9 @@
       box.innerHTML = `
         ${a.proposedBy ? `<p class="ins-report-meta">Prepared by ${esc(a.proposedBy)}</p>` : ''}
         <ul class="sched-results">${warn || '<li class="good">✓ Brand check: nothing flagged</li>'}</ul>
-        ${canApprove() ? `
-          ${warn ? '<label class="approval-ack"><input type="checkbox" class="aa-ack"> I\'ve read the brand check and still want this to go out.</label>' : ''}
-          ${a.signOff ? `<label class="approval-ack signoff-ack"><input type="checkbox" class="aa-sign"> ${esc(a.signOff)}</label>` : ''}
-          <div class="approval-actions"><button type="button" class="confirm-btn aa-yes">Approve</button><button type="button" class="secondary-btn aa-no">Not this time</button></div>`
-          : '<p class="ins-report-meta">Waiting for a manager to approve it.</p>'}`;
+        ${warn ? '<label class="approval-ack"><input type="checkbox" class="aa-ack"> I\'ve read the brand check and still want this to go out.</label>' : ''}
+        ${a.signOff ? `<label class="approval-ack signoff-ack"><input type="checkbox" class="aa-sign"> ${esc(a.signOff)}</label>` : ''}
+        <div class="approval-actions"><button type="button" class="confirm-btn aa-yes">Approve</button><button type="button" class="secondary-btn aa-no">Not this time</button></div>`;
       const yes = box.querySelector('.aa-yes');
       if (!yes) return;
       const decide = async (decision) => {

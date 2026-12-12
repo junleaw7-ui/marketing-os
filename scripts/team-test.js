@@ -6,7 +6,6 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { createTeam, needs, may, OPEN } = require('../team');
-const { teamStats, nameOf } = require('../teamstats');
 
 let passed = 0;
 const queue = [];
@@ -53,61 +52,51 @@ test('invites: link works once for 7 days; roles change; the last admin stays', 
   const { team, clock } = fresh();
   const admin = team.setup({ name: 'Aisyah', email: 'a@shop.my', password: PW });
   assert.ok(team.invite({ name: 'Ben', email: 'ben@shop.my', role: 'boss' }).error);
-  const inv = team.invite({ name: 'Ben', email: 'ben@shop.my', role: 'writer' }, 'Aisyah');
+  const inv = team.invite({ name: 'Ben', email: 'ben@shop.my', role: 'worker' }, 'Aisyah');
   assert.strictEqual(team.inviteFor(inv.token).name, 'Ben');
   assert.strictEqual(team.signIn({ email: 'ben@shop.my', password: PW }).error, 'That email and password do not match.');
   const joined = team.join({ token: inv.token, password: PW });
-  assert.strictEqual(team.whoFor(joined.token).role, 'writer');
+  assert.strictEqual(team.whoFor(joined.token).role, 'worker');
   assert.ok(team.join({ token: inv.token, password: PW }).error); // once only
-  const late = team.invite({ name: 'Cai', email: 'cai@shop.my', role: 'viewer' });
+  const late = team.invite({ name: 'Cai', email: 'cai@shop.my', role: 'worker' });
   clock.add(8 * 86400000);
   assert.strictEqual(team.inviteFor(late.token), null);
-  assert.ok(team.setRole(admin.member.id, 'writer').error);
+  assert.ok(team.setRole(admin.member.id, 'worker').error);
   assert.ok(team.remove(admin.member.id).error);
-  assert.strictEqual(team.setRole(joined.member.id, 'manager').member.role, 'manager');
+  assert.strictEqual(team.setRole(joined.member.id, 'admin').member.role, 'admin');
+  assert.ok(team.setRole(joined.member.id, 'manager').error); // only Owner or Worker
+  assert.strictEqual(team.setRole(joined.member.id, 'worker').member.role, 'worker');
   assert.ok(team.remove(joined.member.id).ok);
   assert.strictEqual(team.whoFor(joined.token), null);
 });
 
-test('roles: viewers read, writers prepare, managers approve, admins run the set-up', () => {
-  assert.strictEqual(needs('GET', '/plan?client='), 'viewer');
-  assert.strictEqual(needs('POST', '/schedule/prepare'), 'writer');
-  assert.strictEqual(needs('POST', '/inbox/abc/send'), 'writer'); // prepares only
-  assert.strictEqual(needs('POST', '/actions/abc123/decide'), 'manager');
-  assert.strictEqual(needs('POST', '/actions/pause'), 'manager');
-  assert.strictEqual(needs('POST', '/boosts/x/stop'), 'manager');
-  assert.strictEqual(needs('POST', '/boosts/prepare'), 'admin'); // an ad's budget is the admin's
+test('roles: a worker does everything but the money limits and the set-up', () => {
+  assert.strictEqual(needs('GET', '/plan?client='), 'worker');
+  assert.strictEqual(needs('POST', '/schedule/prepare'), 'worker');
+  assert.strictEqual(needs('POST', '/inbox/abc/send'), 'worker');
+  assert.strictEqual(needs('POST', '/actions/abc123/decide'), 'worker');
+  assert.strictEqual(needs('POST', '/actions/pause'), 'worker');
+  assert.strictEqual(needs('POST', '/boosts/prepare'), 'worker'); // within the owner's limits
+  assert.strictEqual(needs('POST', '/boosts/x/stop'), 'worker');
+  assert.strictEqual(needs('PUT', '/profile'), 'worker');
   assert.strictEqual(needs('PUT', '/boosts/limits'), 'admin');
+  assert.strictEqual(needs('PUT', '/ads/targets'), 'admin');
   assert.strictEqual(needs('PUT', '/connectors/meta-post'), 'admin');
   assert.strictEqual(needs('POST', '/team/invite'), 'admin');
-  assert.ok(may('admin', 'manager') && may('manager', 'manager') && !may('writer', 'manager') && !may('viewer', 'writer'));
+  assert.strictEqual(needs('POST', '/backups/run'), 'admin');
+  assert.ok(may('admin', 'worker') && may('worker', 'worker') && !may('worker', 'admin') && !may('viewer', 'worker'));
   assert.ok(OPEN.some((r) => r.test('/webhooks/whatsapp')) && OPEN.some((r) => r.test('/team/signin')) && !OPEN.some((r) => r.test('/team/invite')));
 });
 
-test('team insights: who prepared, who approved, median time to approve, waiting now', () => {
-  const a = (id, by, created, status, decidedBy = '', decided = '') => ({ id, source: 'owner', proposedBy: by, createdAt: created, status, decidedBy, decidedAt: decided, expiresAt: '2026-12-20T00:00:00Z', summary: `Post ${id}` });
-  const actions = [
-    a('1', 'Ben (Writer)', '2026-12-08T01:00:00Z', 'published', 'Aisyah (Manager)', '2026-12-08T03:00:00Z'),
-    a('2', 'Ben (Writer)', '2026-12-09T01:00:00Z', 'scheduled', 'Aisyah (Manager), signed off', '2026-12-09T02:00:00Z'),
-    a('3', 'Cai (Writer)', '2026-12-10T01:00:00Z', 'rejected', 'Aisyah (Manager)', '2026-12-10T05:00:00Z'),
-    a('4', 'Cai (Writer)', '2026-12-11T01:00:00Z', 'pending'),
-    a('5', 'Ben (Writer)', '2026-11-20T01:00:00Z', 'published', 'Aisyah (Manager)', '2026-11-20T09:00:00Z'), // before the range
-    { ...a('6', '', '2026-12-09T01:00:00Z', 'pending'), source: 'skill' }, // a skill's, not the team's
-  ];
-  const tasks = [{ by: 'Ben', week: '2026-12-07' }, { by: 'Cai', postAt: '2026-12-10T02:00:00Z' }, { week: '2026-12-07' }];
-  const range = { since: '2026-12-06', until: '2026-12-12' };
-  const v = teamStats({ actions, tasks, range, compare: { since: '2026-11-29', until: '2026-12-05' }, now: Date.parse('2026-12-12T01:00:00Z') });
-  assert.deepStrictEqual(v.kpis.approved, { now: 2, before: 0 });
-  assert.deepStrictEqual(v.kpis.approveHours, { now: 1.5, before: null }); // 2 h and 1 h
-  assert.deepStrictEqual(v.kpis.notApproved, { now: 1, before: 0 });
-  assert.strictEqual(v.kpis.waiting, 1);
-  assert.strictEqual(v.kpis.oldestWaitingHours, 24);
-  assert.deepStrictEqual(v.people.map((p) => [p.name, p.started, p.prepared, p.approved, p.notApproved, p.approvals]), [
-    ['Aisyah', 0, 0, 0, 0, 2], ['Ben', 1, 2, 2, 0, 0], ['Cai', 1, 2, 0, 1, 0],
-  ].sort((x, y) => (y[1] + y[2] + y[5]) - (x[1] + x[2] + x[5]) || x[0].localeCompare(y[0])));
-  assert.deepStrictEqual(v.waitingList.map((w) => [w.id, w.by]), [['4', 'Cai']]);
-  assert.strictEqual(nameOf('owner (dashboard)'), 'Owner');
+test('an older team file with Manager, Writer or Viewer reads as Worker', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mos-team-old-'));
+  const file = path.join(dir, 'team.json');
+  fs.writeFileSync(file, JSON.stringify({ members: [{ id: 'a', name: 'A', email: 'a@x.my', role: 'admin', hash: 'h', salt: 's' }, { id: 'b', name: 'B', email: 'b@x.my', role: 'manager', hash: 'h', salt: 's' }, { id: 'c', name: 'C', email: 'c@x.my', role: 'viewer' }], sessions: [] }));
+  const team = createTeam({ file });
+  assert.deepStrictEqual(team.list().map((m) => [m.name, m.role, m.roleLabel]), [['A', 'admin', 'Owner'], ['B', 'worker', 'Worker'], ['C', 'worker', 'Worker']]);
 });
+
+
 
 (async () => {
   for (const [name, fn] of queue) {

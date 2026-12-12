@@ -43,14 +43,12 @@ const { createDashboards, NOTE_SKILLS } = require('./dashboards');
 const { nextSteps } = require('./nextsteps');
 const { festiveLine, upcoming: festiveUpcoming } = require('./festive');
 const RANGES = require('./ranges');
-const TEAMSTATS = require('./teamstats');
 const { createTeam, needs: teamNeeds, may: teamMay, OWNER: TEAM_OWNER, OPEN: TEAM_OPEN, ...TEAM_PAGES } = require('./team');
 const { unwrapLines } = require('./unwrap');
 const { createSheetsReader } = require('./sheets-read');
 const { createCanvaMaker } = require('./canva');
 const { buildNeeds } = require('./needs');
 const { buildNotices, createNoticeReads } = require('./notices');
-const { createTeamAlerts } = require('./team-alerts');
 const { createLive } = require('./live');
 const { createBrandVersions } = require('./brand-versions');
 const { createImportIssues } = require('./import-issues');
@@ -156,7 +154,7 @@ app.use((req, res, next) => {
   req.member = member;
   const need = teamNeeds(req.method, p);
   if (!teamMay(member.role, need)) {
-    return res.status(403).json({ error: need === 'admin' ? 'Only an admin can do this.' : need === 'manager' ? 'Only a manager or admin can do this. Ask one to approve it.' : 'You can look, but not change things. Ask an admin to make you a writer.' });
+    return res.status(403).json({ error: 'Only the owner can change this.' });
   }
   next();
 });
@@ -164,14 +162,8 @@ app.use((req, res, next) => {
 const memberName = (req) => (req && req.member && !req.member.solo ? req.member.name : '');
 // Team changes go to the actions log (not from the look-only copy).
 const teamLog = (entry) => { if (!PREVIEW) logLine('actions.log', JSON.stringify({ time: new Date().toISOString(), ...entry })); };
-// The role pages are drawn for. An admin may look as another role (View as,
-// the ?as= on display-only reads); the server still checks every change
-// against the real role, as before.
-const shownRole = (req) => {
-  const real = (req && req.member && req.member.role) || 'admin';
-  const as = req && req.query && typeof req.query.as === 'string' ? req.query.as : '';
-  return real === 'admin' && ['manager', 'writer', 'viewer'].includes(as) ? as : real;
-};
+// The signed-in person's role ('admin' for the owner, also with sign-in off).
+const shownRole = (req) => (req && req.member && req.member.role) || 'admin';
 // Who did it, for the activity log: the member's name, or the owner.
 const who = (req) => (req && req.member && !req.member.solo ? `${req.member.name} (${req.member.roleLabel})` : APPROVER);
 
@@ -233,24 +225,6 @@ app.post('/team/members/:id/role', (req, res) => {
   if (out.error) return res.status(400).json(out);
   teamLog({ event: `made ${out.member.name} ${out.member.roleLabel}`, business: 'all', by: who(req) });
   res.json({ members: TEAM.list() });
-});
-// Team chat alerts (admin): the webhook link is never sent back to the page.
-app.get('/team/alerts', (req, res) => res.json(TEAM_ALERTS.view()));
-app.post('/team/alerts', (req, res) => {
-  if (!fromDashboard(req)) return res.status(403).json({ error: 'Only the dashboard can do this.' });
-  if (PREVIEW || ONLINE) return res.status(403).json({ error: 'Team chat alerts are not available here.' });
-  const out = TEAM_ALERTS.save(req.body || {});
-  if (out.error) return res.status(400).json(out);
-  teamLog({ event: out.on ? 'turned team chat alerts on' : 'turned team chat alerts off', business: 'all', by: who(req) });
-  res.json(out);
-});
-app.post('/team/alerts/test', async (req, res) => {
-  if (!fromDashboard(req)) return res.status(403).json({ error: 'Only the dashboard can do this.' });
-  try {
-    const out = await TEAM_ALERTS.test();
-    if (!out.sent) return res.status(400).json({ error: 'Turn the alerts on first.' });
-    res.json({ ok: true });
-  } catch (err) { res.status(502).json({ error: err.message }); }
 });
 app.post('/team/members/:id/delete', (req, res) => {
   if (!fromDashboard(req)) return res.status(403).json({ error: 'Only the dashboard can do this.' });
@@ -987,12 +961,9 @@ function isKnownBusiness(clientName) {
 // pause-all switch, and a brand check before approval. Unlike pendpost,
 // approving is not a tool the model can call: only these HTTP routes,
 // reachable from the dashboard page, can approve.
-// Every step is also told to the team's chat (team-alerts.js) and to open
-// pages (live updates); neither can stop a step.
-const TEAM_ALERTS = createTeamAlerts({ file: path.join(ROOT, 'actions', 'team-alerts.json'), disabled: PREVIEW || Boolean(ONLINE) });
+// Every step is also told to open pages (live updates); that never stops a step.
 const ACTIONS = createActions(ROOT, {
   onLog: (line) => {
-    TEAM_ALERTS.fromLog(line, (err) => logLine('errors.log', `[${new Date().toISOString()}] [team alert] ${err.message}`));
     if (typeof liveTell === 'function') liveTell(line.business === 'marketing-os' ? '' : line.business, 'actions');
   },
 });
@@ -1276,7 +1247,6 @@ app.post('/actions/:id/decide', async (req, res) => {
   const item = ACTIONS.read(req.params.id);
   if (!item) return res.status(404).json({ error: 'Action not found.' });
   // Ads spend money: only an admin approves one (the budget is the admin's).
-  if (decision === 'approve' && item.connector === BOOSTS_CONNECTOR && req.member && req.member.role !== 'admin') return res.status(403).json({ error: 'Only an admin can approve an ad, because it spends money.' });
   if (decision === 'approve') {
     if (actionsPaused()) return res.status(423).json({ error: 'Sending is paused. Switch it back on in Settings first.' });
     if (brandCheck(item).length && acknowledgeWarnings !== true) return res.status(409).json({ error: 'Read the brand check warnings and confirm again.' });
@@ -1526,9 +1496,8 @@ app.get('/profile', (req, res) => {
   res.json({ label: paths.label, brandMd: fs.readFileSync(paths.brandMdPath, 'utf8') });
 });
 
-// A save. With sign-in on, a writer's change waits as a new version for a
-// manager's or admin's OK (brand-versions.js); drafts keep using the
-// approved BRAND.md. Anyone else's save goes live at once, as before.
+// A save goes live at once and is kept as a new version (brand-versions.js),
+// so an earlier one can be read back.
 app.put('/profile', (req, res) => {
   const { clientName, brandMd } = req.body || {};
   const paths = resolveProfilePaths(clientName || '');
@@ -1536,15 +1505,13 @@ app.put('/profile', (req, res) => {
   const text = typeof brandMd === 'string' ? brandMd.trim() : '';
   if (!text) return res.status(400).json({ error: 'Brand profile is empty.' });
   if (text.length > MAX_BRAND_MD) return res.status(400).json({ error: 'Brand profile is too long.' });
-  const role = (req.member && req.member.role) || 'admin';
-  const live = !TEAM.on() || role !== 'writer';
-  const out = BRAND_VERSIONS.propose(clientName || '', { text, by: who(req), live });
+  const out = BRAND_VERSIONS.propose(clientName || '', { text, by: who(req) });
   if (out.error) return res.status(400).json(out);
 
   const timestamp = new Date().toISOString().slice(0, 16).replace('T', ' ');
-  if (live) fs.appendFileSync(paths.memoryPath, `\n## ${timestamp} — brand-profile (edit)\nOwner updated BRAND.md via Edit my profile (version ${out.version.version}). Previous version kept as BRAND.previous.md.\n`);
-  logLine('invocations.log', `${new Date().toISOString()} profile-save ${clientName || 'root'} ${live ? 'SUCCESS' : 'WAITING'}`);
-  res.json({ ok: true, waiting: !live, version: out.version.version });
+  fs.appendFileSync(paths.memoryPath, `\n## ${timestamp} — brand-profile (edit)\nOwner updated BRAND.md via Edit my profile (version ${out.version.version}). Previous version kept as BRAND.previous.md.\n`);
+  logLine('invocations.log', `${new Date().toISOString()} profile-save ${clientName || 'root'} SUCCESS`);
+  res.json({ ok: true, version: out.version.version });
 });
 
 // Every saved version, newest first, for Brand profile → Versions.
@@ -1552,22 +1519,6 @@ app.get('/profile/versions', (req, res) => {
   const business = typeof req.query.client === 'string' ? req.query.client : '';
   if (!resolveProfilePaths(business)) return res.status(400).json({ error: 'Unknown business.' });
   res.json({ versions: BRAND_VERSIONS.list(business) });
-});
-// A manager's or admin's answer to a writer's waiting change.
-app.post('/profile/versions/:id/decide', (req, res) => {
-  if (!fromDashboard(req)) return res.status(403).json({ error: 'Only the dashboard can do this.' });
-  const { clientName, decision } = req.body || {};
-  const paths = resolveProfilePaths(clientName || '');
-  if (!paths) return res.status(400).json({ error: 'Unknown business.' });
-  if (!['approve', 'reject'].includes(decision)) return res.status(400).json({ error: 'Approve or reject it.' });
-  const out = BRAND_VERSIONS.decide(clientName || '', req.params.id, { approve: decision === 'approve', by: who(req) });
-  if (out.error) return res.status(400).json(out);
-  if (decision === 'approve') {
-    const timestamp = new Date().toISOString().slice(0, 16).replace('T', ' ');
-    fs.appendFileSync(paths.memoryPath, `\n## ${timestamp} — brand-profile (edit)\nBRAND.md version ${out.version.version} approved. Previous version kept as BRAND.previous.md.\n`);
-  }
-  teamLog({ event: `${decision === 'approve' ? 'approved' : 'did not approve'} brand profile version ${out.version.version}`, business: clientName || 'marketing-os', by: who(req) });
-  res.json({ version: out.version });
 });
 
 /* ---------- Inbox ---------- */
@@ -3411,12 +3362,6 @@ const withNext = (tab, v) => (v && !v.error ? { ...v, ...nextSteps(tab, v) } : v
 const qs = (v, max = 60) => (typeof v === 'string' ? v.slice(0, max) : '');
 app.get('/dash/customers', mediaRoute((b, body, req) => withNext('customers', { ...DASH.customers(b, rangeQuery(req.query), { topic: qs(req.query.topic), channel: qs(req.query.channel) }), tagging: TAGGING.has(b) }), { write: false }));
 app.get('/dash/numbers', mediaRoute(async (b, body, req) => withNext('numbers', await DASH.numbers(b, rangeQuery(req.query), { platform: qs(req.query.platform), campaign: qs(req.query.campaign) })), { write: false }));
-// Team: who prepared, who approved, and how long approval took (teamstats.js).
-app.get('/dash/team', mediaRoute((b, body, req) => {
-  const r = DASH.ranges(rangeQuery(req.query));
-  if (r.error) return r;
-  return { range: r.range, compare: r.compare, on: TEAM.on(), ...TEAMSTATS.teamStats({ actions: ACTIONS.list(b), tasks: PLANS.allTasks(b), range: r.range, compare: r.compare }) };
-}, { write: false }));
 app.get('/dash/competitors', mediaRoute(async (b, body, req) => {
   const v = DASH.competitors(b, rangeQuery(req.query));
   if (v.error) return v;
@@ -3744,10 +3689,8 @@ app.post('/notices/read', (req, res) => {
   res.json({ ok: true, at: NOTICE_READS.mark(noticeMe(req).id) });
 });
 // One call for every count on the menu, like DLMI's shell: open messages,
-// this week's posts that need a step, sends waiting for an OK (counted only
-// for those who can approve) and unread alerts.
+// this week's posts that need a step, sends waiting for an OK and unread alerts.
 app.get('/counts', mediaRoute((b, body, req) => {
-  const role = shownRole(req);
   // The same sorting as inboxAppId in public/shell.js.
   const inboxApp = (m) => {
     const ch = String(m.channel || m.source || '').toLowerCase();
@@ -3759,7 +3702,7 @@ app.get('/counts', mediaRoute((b, body, req) => {
   let posts = 0;
   try { posts = unfinishedPosts(b).total; } catch (err) { posts = 0; }
   const waiting = ACTIONS.list(b).filter((a) => a.status === 'pending').length;
-  return { messages, posts, waiting: ['manager', 'admin'].includes(role) ? waiting : 0, notices: noticesFor(b, req).unread };
+  return { messages, posts, waiting, notices: noticesFor(b, req).unread };
 }, { write: false }));
 
 app.get('/needs', mediaRoute((b, body, req) => {

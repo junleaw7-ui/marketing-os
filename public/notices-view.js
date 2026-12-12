@@ -1,9 +1,9 @@
-/* ---------- The bell: alerts for whoever acts next ----------
+/* ---------- The bell: alerts for whoever needs to know ----------
  * After the Component Library's Activity Feed (a bell with an unread count,
  * events with times that keep themselves current) and DLMI Spare Parts'
- * notification bell. The list comes from GET /notices (notices.js): sent for
- * approval → managers; approved, not approved, posted, did not go out → the
- * person who prepared it. Opening the bell marks them read.
+ * notification bell. The list comes from GET /notices (notices.js): posted,
+ * sent, did not go out → the owner and the worker who prepared it; a
+ * worker's brand profile change → the owner. Opening the bell marks them read.
  * The count itself arrives with the menu counts (refreshMenuCounts).
  */
 (function () {
@@ -77,7 +77,7 @@
     pop.style.left = `${Math.max(12, Math.min(r.left, window.innerWidth - w - 12))}px`;
     const body = wrap.querySelector('.bell-body');
     try {
-      last = await fetchJson(`/notices?client=${encodeURIComponent(state.activeClient)}${viewAsQ()}`);
+      last = await fetchJson(`/notices?client=${encodeURIComponent(state.activeClient)}`);
     } catch (err) { last = { unread: 0, items: [], error: true }; }
     if (!open) return;
     body.removeAttribute('aria-busy');

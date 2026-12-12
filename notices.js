@@ -1,12 +1,11 @@
 // The bell: what happened that this person should know about, newest first
-// (12 Dec 2026). The flow follows DLMI Spare Parts' notifications
-// (github.com/ZenBen5173/dutchlady-dlmi-spare-parts): a restock alert goes to
-// whoever acts next. Here:
-// - something sent for approval → managers and admins;
-// - approved, not approved, ran out of time, posted, did not go out → the
-//   person who prepared it (with sign-in off: the owner, for posted / failed);
-// - a brand profile change waiting → managers and admins; its answer → the
-//   writer.
+// (12 Dec 2026, kept simple for a small business on 13 Dec). The flow follows
+// DLMI Spare Parts' notifications
+// (github.com/ZenBen5173/dutchlady-dlmi-spare-parts): an alert goes to
+// whoever needs to know. Here:
+// - posted, sent, did not go out, ran out of time → the owner, and the
+//   worker who prepared it;
+// - a worker changed the brand profile → the owner.
 // Built only from what is already recorded (logs/actions.log, brand versions);
 // nothing is stored here but when each person last opened the bell.
 const fs = require('fs');
@@ -17,7 +16,7 @@ const DAYS = 30;
 const MAX = 30;
 const DAY = 864e5;
 
-// "Aina (Writer)" → "Aina"; "owner (dashboard)" → "".
+// "Aina (Worker)" → "Aina"; "owner (dashboard)" → "".
 const nameOf = (by) => {
   const s = String(by || '');
   if (/^owner\b/i.test(s) || /^marketing os$/i.test(s)) return '';
@@ -25,18 +24,16 @@ const nameOf = (by) => {
 };
 
 const DONE = {
-  approved: ['approved', 'good'],
-  rejected: ['did not approve', 'bad'],
-  expired: ['', 'bad'],
-  published: ['', 'good'],
-  done: ['', 'good'],
-  failed: ['', 'bad'],
+  expired: 'bad',
+  published: 'good',
+  done: 'good',
+  failed: 'bad',
 };
 
 // entries: parsed actions.log lines, oldest first. me: { name, role, solo }.
 // brand: [{ id, version, status, by, at, decidedBy, decidedAt }].
 function buildNotices({ entries = [], brand = [], me = { role: 'admin', solo: true, name: '' }, readAt = '', now = Date.now() }) {
-  const approver = me.role === 'manager' || me.role === 'admin';
+  const owner = me.solo || me.role === 'admin';
   const mine = (by) => !me.solo && nameOf(by) && nameOf(by) === me.name;
   const since = now - DAYS * DAY;
   const preparedBy = new Map();
@@ -44,38 +41,22 @@ function buildNotices({ entries = [], brand = [], me = { role: 'admin', solo: tr
   for (const e of entries) {
     if (!e || !e.id) continue;
     const at = Date.parse(e.time) || 0;
-    if (e.event === 'prepared') {
-      preparedBy.set(e.id, e.by || '');
-      if (at >= since && approver && !me.solo && !mine(e.by)) {
-        out.push({ id: `${e.id}-prepared`, at: e.time, tone: 'todo', icon: 'send',
-          text: `${nameOf(e.by) || 'Someone'} sent ${quote(e.summary)} for approval`,
-          href: `#/activity?show=waiting&open=${e.id}` });
-      }
-      continue;
-    }
+    if (e.event === 'prepared') { preparedBy.set(e.id, e.by || ''); continue; }
     if (at < since || !DONE[e.event]) continue;
-    const prep = preparedBy.get(e.id) || '';
-    const forMe = me.solo ? ['published', 'done', 'failed', 'expired'].includes(e.event) : mine(prep);
-    if (!forMe) continue;
-    if (['approved', 'rejected'].includes(e.event) && mine(e.by)) continue; // their own decision
-    const who = nameOf(e.by) || 'The owner';
+    if (!owner && !mine(preparedBy.get(e.id) || '')) continue;
     const text = {
-      approved: `${who} approved ${quote(e.summary)}`,
-      rejected: `${who} did not approve ${quote(e.summary)}`,
       expired: `${cap(quote(e.summary))} ran out of time without an answer`,
       published: `Posted: ${e.summary || 'a post'}`,
       done: `Sent: ${e.summary || 'a message'}`,
       failed: `Did not go out: ${e.summary || 'a post'}`,
     }[e.event];
-    out.push({ id: `${e.id}-${e.event}-${at}`, at: e.time, tone: DONE[e.event][1], icon: DONE[e.event][1] === 'bad' ? 'circle-alert' : 'check', text, href: `#/activity?open=${e.id}` });
+    out.push({ id: `${e.id}-${e.event}-${at}`, at: e.time, tone: DONE[e.event], icon: DONE[e.event] === 'bad' ? 'circle-alert' : 'check', text, href: `#/activity?open=${e.id}` });
   }
+  // The owner hears when someone else changed the brand profile.
   for (const v of brand) {
     const at = Date.parse(v.at) || 0;
-    if (v.status === 'waiting' && approver && !mine(v.by) && at >= since) {
-      out.push({ id: `brand-${v.id}`, at: v.at, tone: 'todo', icon: 'pen-line', text: `${nameOf(v.by) || 'Someone'} changed the brand profile (version ${v.version}): it waits for your OK`, href: '#/profile?versions=1' });
-    }
-    if (['approved', 'rejected'].includes(v.status) && mine(v.by) && !mine(v.decidedBy) && v.decidedAt && Date.parse(v.decidedAt) >= since) {
-      out.push({ id: `brand-${v.id}-${v.status}`, at: v.decidedAt, tone: v.status === 'approved' ? 'good' : 'bad', icon: 'pen-line', text: `${nameOf(v.decidedBy) || 'A manager'} ${v.status === 'approved' ? 'approved' : 'did not approve'} your brand profile change (version ${v.version})`, href: '#/profile?versions=1' });
+    if (owner && !me.solo && at >= since && v.version > 1 && nameOf(v.by) && !mine(v.by)) {
+      out.push({ id: `brand-${v.id}`, at: v.at, tone: 'todo', icon: 'pen-line', text: `${nameOf(v.by)} changed the brand profile (version ${v.version})`, href: '#/profile?versions=1' });
     }
   }
   out.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));

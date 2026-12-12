@@ -10,18 +10,16 @@ const RECENT = 14 * DAY;
 const hoursLeft = (iso, now) => Math.max(0, Math.round((Date.parse(iso) - now) / 3600000));
 const time = (v) => (typeof v === 'number' ? v : Date.parse(v) || 0);
 
-// role: who is looking (team.js). Only a manager or admin can approve, so a
-// writer sees what waits as "waiting for a manager"; the backup and the Meta
-// token are the admin's.
+// role: who is looking (team.js). The owner and workers all approve; the
+// backup and the Meta token are the owner's.
 function buildNeeds({ messages = [], actions = [], media = [], designs = [], posts = [], unfinished = null, tokens = [], metaLinked = false, paused = false, postOf = () => '', backup = null, role = 'admin', now = Date.now() }) {
   const out = [];
-  const approver = role === 'manager' || role === 'admin';
   const admin = role === 'admin';
   // Where a send or post is looked at: its post (this week's), the message
   // it answers, else its line on the Activity page.
   const placeOf = (a) => {
     // Waiting for an OK: the Activity page has its check and Approve.
-    if (a.status === 'pending') return { type: 'link', href: `#/activity?show=waiting&open=${a.id}`, label: approver ? 'Look and approve' : 'See it' };
+    if (a.status === 'pending') return { type: 'link', href: `#/activity?show=waiting&open=${a.id}`, label: 'Look and approve' };
     const post = a.draft ? postOf(a.draft) : '';
     if (post) return { type: 'link', href: `#/posts?open=${post}`, label: 'Open the post' };
     if (a.action === 'send_reply' && a.status === 'pending') return { type: 'link', href: '#/inbox', label: 'Open Messages' };
@@ -62,9 +60,9 @@ function buildNeeds({ messages = [], actions = [], media = [], designs = [], pos
   if (pending.length > 2) {
     const soonest = Math.min(...pending.map((a) => (a.expiresAt ? hoursLeft(a.expiresAt, now) : Infinity)));
     out.push({
-      kind: 'outbox', urgent: approver && soonest < 24, at: Math.max(...pending.map((a) => time(a.createdAt))),
-      title: approver ? `${pending.length} things waiting for your OK` : `${pending.length} things waiting for a manager`,
-      detail: !approver ? 'A manager or admin approves them before anything goes out.' : Number.isFinite(soonest) ? `The first expires in ${soonest < 1 ? 'under an hour' : `${soonest} hour${soonest === 1 ? '' : 's'}`} if you don't decide.` : 'Nothing goes out until you say yes.',
+      kind: 'outbox', urgent: soonest < 24, at: Math.max(...pending.map((a) => time(a.createdAt))),
+      title: `${pending.length} things waiting for your OK`,
+      detail: Number.isFinite(soonest) ? `The first expires in ${soonest < 1 ? 'under an hour' : `${soonest} hour${soonest === 1 ? '' : 's'}`} if you don't decide.` : 'Nothing goes out until you say yes.',
       go: { type: 'link', href: '#/activity?show=waiting', label: 'See them' },
     });
   }
@@ -72,9 +70,9 @@ function buildNeeds({ messages = [], actions = [], media = [], designs = [], pos
     if (a.status === 'pending' && pending.length <= 2) {
       const h = a.expiresAt ? hoursLeft(a.expiresAt, now) : null;
       out.push({
-        kind: 'outbox', urgent: approver && h !== null && h < 24, at: time(a.createdAt),
-        title: `${approver ? 'Waiting for your OK' : 'Waiting for a manager'}: ${a.summary || 'a message or post'}`,
-        detail: `${a.proposedBy ? `Prepared by ${a.proposedBy}. ` : ''}${!approver ? 'A manager or admin approves it before it goes out.' : h === null ? 'It goes out only when you say yes.' : h < 1 ? 'Expires within the hour.' : `Expires in ${h} hour${h === 1 ? '' : 's'} if you don't decide.`}`,
+        kind: 'outbox', urgent: h !== null && h < 24, at: time(a.createdAt),
+        title: `Waiting for your OK: ${a.summary || 'a message or post'}`,
+        detail: `${a.proposedBy ? `Prepared by ${a.proposedBy}. ` : ''}${h === null ? 'It goes out only when you say yes.' : h < 1 ? 'Expires within the hour.' : `Expires in ${h} hour${h === 1 ? '' : 's'} if you don't decide.`}`,
         go: placeOf(a),
       });
     } else if (a.status === 'failed' && now - time(a.updatedAt || a.decidedAt || a.createdAt) < RECENT) {
@@ -105,8 +103,8 @@ function buildNeeds({ messages = [], actions = [], media = [], designs = [], pos
     out.push({
       kind: 'paused', urgent: true, at: now,
       title: 'Sending is paused',
-      detail: approver ? 'Scheduled posts are held until you resume.' : 'Scheduled posts are held until a manager resumes sending.',
-      go: approver ? { type: 'link', href: '#/settings', label: 'Open Settings' } : { type: 'link', href: '#/activity', label: 'See Activity' },
+      detail: 'Scheduled posts are held until you resume.',
+      go: { type: 'link', href: '#/settings', label: 'Open Settings' },
     });
   }
 

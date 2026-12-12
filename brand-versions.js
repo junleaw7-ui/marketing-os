@@ -1,20 +1,19 @@
 // Brand profile versions (12 Dec 2026), after DLMI Spare Parts' procedures
-// library: every saved change gets a version number; a writer's change waits
-// as a draft until a manager or admin approves it, and drafts keep using the
-// last approved BRAND.md meanwhile. A manager's or admin's own save (or the
-// owner's, with sign-in off) goes live at once and is recorded as approved.
-// One waiting version at a time: a writer's newer save replaces it.
+// library: every saved change gets a version number and goes live at once
+// (13 Dec 2026: a small business has no one to wait for), and the earlier
+// ones stay readable, so a bad change is easy to see and undo.
 //
 // Kept per business next to BRAND.md, in brand-versions.json, newest first:
-// { id, version, status: live|waiting|approved|rejected|replaced, text, by,
-//   at, decidedBy, decidedAt }. The text of the last 30 is kept.
+// { id, version, status: live|approved|replaced|rejected, text, by, at }.
+// 'approved' is a version that was in use before; a change that waited under
+// the older team roles reads as 'replaced'. The text of the last 30 is kept.
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const { writeSafe } = require('./safe-write');
 
 const KEEP = 30;
-const STATUSES = ['live', 'waiting', 'approved', 'rejected', 'replaced'];
+const STATUSES = ['live', 'approved', 'rejected', 'replaced'];
 
 // pathsFor(business) → { brandMdPath } or null. fileFor(business, brandMdPath):
 // where its versions are kept (default: beside BRAND.md).
@@ -26,7 +25,10 @@ function createBrandVersions({ pathsFor, fileFor = (b, brandMdPath) => path.join
   function load(business) {
     const f = fileOf(business);
     if (!f) return [];
-    try { const d = JSON.parse(fs.readFileSync(f, 'utf8')); return Array.isArray(d) ? d.filter((v) => STATUSES.includes(v.status)) : []; } catch (err) { return []; }
+    try {
+      const d = JSON.parse(fs.readFileSync(f, 'utf8'));
+      return Array.isArray(d) ? d.map((v) => (v.status === 'waiting' ? { ...v, status: 'replaced' } : v)).filter((v) => STATUSES.includes(v.status)) : [];
+    } catch (err) { return []; }
   }
   function save(business, list) {
     const f = fileOf(business);
@@ -51,48 +53,23 @@ function createBrandVersions({ pathsFor, fileFor = (b, brandMdPath) => path.join
     writeSafe(p.brandMdPath, `${text.trim()}\n`);
   }
 
-  // A save. live: true for a manager, admin or the owner; false for a writer.
-  function propose(business, { text, by = '', live }) {
+  // A save: written to BRAND.md at once and kept as the newest version.
+  function propose(business, { text, by = '' }) {
     const clean = String(text || '').trim();
     if (!clean) return { error: 'Brand profile is empty.' };
     const list = seeded(business);
     const current = list.find((v) => v.status === 'live');
     if (current && current.text === clean) return { error: 'Nothing changed.' };
-    const at = now();
-    for (const v of list) if (v.status === 'waiting') v.status = 'replaced';
-    const entry = { id: crypto.randomBytes(6).toString('hex'), version: nextVersion(list), status: live ? 'live' : 'waiting', text: clean, by, at };
-    if (live) {
-      for (const v of list) if (v.status === 'live') v.status = 'approved';
-      Object.assign(entry, { decidedBy: by, decidedAt: at });
-      writeLive(business, clean);
-    }
+    for (const v of list) if (v.status === 'live') v.status = 'approved';
+    const entry = { id: crypto.randomBytes(6).toString('hex'), version: nextVersion(list), status: 'live', text: clean, by, at: now() };
+    writeLive(business, clean);
     save(business, [entry, ...list]);
     return { version: entry };
   }
 
-  // A manager's or admin's answer to a waiting version.
-  function decide(business, id, { approve, by = '' }) {
-    const list = seeded(business);
-    const v = list.find((x) => x.id === id);
-    if (!v) return { error: 'That version is not here any more.' };
-    if (v.status !== 'waiting') return { error: 'That version is not waiting for an OK.' };
-    const at = now();
-    if (approve) {
-      for (const x of list) if (x.status === 'live') x.status = 'approved';
-      v.status = 'live';
-      writeLive(business, v.text);
-    } else {
-      v.status = 'rejected';
-    }
-    Object.assign(v, { decidedBy: by, decidedAt: at });
-    save(business, list);
-    return { version: v };
-  }
-
   // For the page and the bell: newest first. 'live' reads as approved there.
   const list = (business) => load(business).map((v) => ({ ...v, status: v.status === 'live' ? 'approved' : v.status, live: v.status === 'live' }));
-  const waiting = (business) => load(business).find((v) => v.status === 'waiting') || null;
-  return { propose, decide, list, waiting };
+  return { propose, list };
 }
 
 module.exports = { createBrandVersions };

@@ -1,16 +1,19 @@
-// The marketing team: who may use Marketing OS and what each may do
-// (12 Dec 2026). Roles follow Movents (github.com/ZenBen5173/movents) and
-// BrightBean Studio: one person signs in, and the server checks every
-// change against their role.
+// The owner and the few people who help them: who may use Marketing OS and
+// what each may do. Marketing OS is for a small business without a proper
+// marketing team (13 Dec 2026, the owner's choice), so there are two roles;
+// each person signs in and the server checks every change against their role.
 //
-// - Admin: everything, plus the team, connected apps, backups and ads:
-//   setting an ad's budget, the ad limits and approving an ad (money).
-// - Manager: approves what goes out (posts, emails, replies, ads), customers.
-// - Writer: plans, drafts and prepares posts; sends them for approval.
-// - Viewer: reads only.
+// - Owner (admin): everything, including the money and the set-up: ad
+//   limits, Test or Real ads, ad targets, the team, connected apps, backups
+//   and the kind of business.
+// - Worker: everything else. A worker writes, makes photos and videos,
+//   answers messages and approves what goes out themselves, and can start an
+//   ad within the limits the owner set.
+//
+// Older team files with Manager, Writer or Viewer read as Worker.
 //
 // With nobody on the team, sign-in is off and Marketing OS works as before
-// (one person, who is the admin). The first admin turns it on in Settings.
+// (one person, the owner). The owner turns it on in Settings.
 // Passwords are kept as scrypt hashes, sign-ins as SHA-256 hashes of a
 // random token in an HttpOnly cookie; invite links work once, for 7 days.
 const crypto = require('crypto');
@@ -18,27 +21,21 @@ const fs = require('fs');
 const path = require('path');
 const { writeSafe } = require('./safe-write');
 
-const ROLES = ['admin', 'manager', 'writer', 'viewer'];
-const ROLE_LABEL = { admin: 'Admin', manager: 'Manager', writer: 'Writer', viewer: 'Viewer' };
+const ROLES = ['admin', 'worker'];
+const ROLE_LABEL = { admin: 'Owner', worker: 'Worker' };
+const roleOf = (r) => (r === 'admin' ? 'admin' : 'worker');
 const COOKIE = 'mos_team';
 const SESSION_DAYS = 14;
 const INVITE_DAYS = 7;
 const MIN_PASSWORD = 10;
 const OWNER = Object.freeze({ id: 'owner', name: 'owner (dashboard)', email: '', role: 'admin', solo: true });
 
-// What needs more than a writer. Anything else that changes something is
-// open to writers; viewers may only read. Writers may prepare a post, an
-// email or a reply (a waiting action); approving it is a manager's.
-const MANAGER = [
-  /^\/actions\/[^/]+\/(decide|cancel|reschedule)$/, /^\/actions\/pause$/,
-  /^\/ads\/approve/, /^\/boosts\/[^/]+\/(stop|resume)$/, /^\/customers\/(delete|import)/,
-  /^\/profile\/versions\/[^/]+\/decide$/,
-];
+// What only the owner may change: money limits and the set-up. Anything
+// else is open to a worker.
 const ADMIN = [
-  /^\/connectors\//, /^\/boosts\/(limits|prepare)$/, /^\/ads\/targets$/, /^\/clients$/, /^\/backups\//, /^\/business-type$/, /^\/team\/(invite|members|alerts)/,
+  /^\/boosts\/limits$/, /^\/ads\/targets$/,
+  /^\/connectors\//, /^\/clients$/, /^\/backups\//, /^\/business-type$/, /^\/team\/(invite|members)/,
 ];
-// Changes anyone signed in may make: marking their own alerts as read.
-const VIEWER = [/^\/notices\/read$/];
 // Open without signing in: the sign-in itself and webhooks (signed by Meta).
 const OPEN = [/^\/team\/(signin|join|status|signout)$/, /^\/signin$/, /^\/join$/, /^\/webhooks\//];
 
@@ -56,23 +53,21 @@ function passwordMatches(password, m) {
   return got.length === want.length && crypto.timingSafeEqual(got, want);
 }
 
-// Which role a request needs: 'viewer' for reads, else writer, manager or admin.
+// Which role a request needs: 'worker' for reads and most changes, else 'admin'.
 function needs(method, url) {
   const p = String(url || '').split('?')[0];
-  if (method === 'GET' || method === 'HEAD') return 'viewer';
-  if (VIEWER.some((r) => r.test(p))) return 'viewer';
-  if (ADMIN.some((r) => r.test(p))) return 'admin';
-  if (MANAGER.some((r) => r.test(p))) return 'manager';
-  return 'writer';
+  if (method === 'GET' || method === 'HEAD') return 'worker';
+  return ADMIN.some((r) => r.test(p)) ? 'admin' : 'worker';
 }
-const rank = (role) => ({ viewer: 0, writer: 1, manager: 2, admin: 3 }[role] ?? -1);
+const rank = (role) => ({ worker: 1, admin: 2 }[role] ?? -1);
 const may = (role, need) => rank(role) >= rank(need);
 
 function createTeam({ file, now = () => Date.now() }) {
   function load() {
     try {
       const d = JSON.parse(fs.readFileSync(file, 'utf8'));
-      return { members: Array.isArray(d.members) ? d.members : [], sessions: Array.isArray(d.sessions) ? d.sessions : [] };
+      const members = (Array.isArray(d.members) ? d.members : []).map((m) => ({ ...m, role: roleOf(m.role) }));
+      return { members, sessions: Array.isArray(d.sessions) ? d.sessions : [] };
     } catch (err) { return { members: [], sessions: [] }; }
   }
   function save(d) {
@@ -93,7 +88,7 @@ function createTeam({ file, now = () => Date.now() }) {
   // The first admin: only while nobody is on the team.
   function setup({ name, email, password } = {}) {
     const d = load();
-    if (d.members.some((m) => m.hash)) return { error: 'Sign-in is already on. Ask an admin to invite you.' };
+    if (d.members.some((m) => m.hash)) return { error: 'Sign-in is already on. Ask the owner to invite you.' };
     const n = clean(name, 60); const e = clean(email, 120).toLowerCase();
     if (!n) return { error: 'Type your name.' };
     if (!emailOk(e)) return { error: 'Type your email address.' };
@@ -167,7 +162,7 @@ function createTeam({ file, now = () => Date.now() }) {
     const d = load();
     const h = hashToken(token || '');
     const m = d.members.find((x) => x.invite && x.invite.hash === h && x.invite.until > now() && !x.hash);
-    if (!m) return { error: 'This invite link has expired or was used. Ask an admin for a new one.' };
+    if (!m) return { error: 'This invite link has expired or was used. Ask the owner for a new one.' };
     if (String(password || '').length < MIN_PASSWORD) return { error: `Use a password of at least ${MIN_PASSWORD} characters.` };
     Object.assign(m, hashPassword(password), { at: new Date(now()).toISOString() });
     delete m.invite;
@@ -181,7 +176,7 @@ function createTeam({ file, now = () => Date.now() }) {
     const m = d.members.find((x) => x.id === id);
     if (!m) return { error: 'That person is not on the team.' };
     if (!ROLES.includes(role)) return { error: 'Pick what they may do.' };
-    if (m.role === 'admin' && role !== 'admin' && admins(d).length === 1 && m.hash) return { error: 'The team needs at least one admin.' };
+    if (m.role === 'admin' && role !== 'admin' && admins(d).length === 1 && m.hash) return { error: 'The team needs at least one owner.' };
     m.role = role;
     save(d);
     return { member: view(m) };
@@ -191,7 +186,7 @@ function createTeam({ file, now = () => Date.now() }) {
     const d = load();
     const m = d.members.find((x) => x.id === id);
     if (!m) return { error: 'That person is not on the team.' };
-    if (m.role === 'admin' && m.hash && admins(d).length === 1) return { error: 'The team needs at least one admin.' };
+    if (m.role === 'admin' && m.hash && admins(d).length === 1) return { error: 'The team needs at least one owner.' };
     d.members = d.members.filter((x) => x.id !== id);
     d.sessions = d.sessions.filter((s) => s.member !== id);
     save(d);
@@ -236,6 +231,6 @@ const joinPage = (invite, token, message = '') => page(`Welcome, ${invite.name}`
 <label for="password">Choose a password</label><input id="password" name="password" type="password" autocomplete="new-password" minlength="${MIN_PASSWORD}" required autofocus>`, {
   message, action: '/team/join', button: 'Join the team', intro: `You are joining as ${ROLE_LABEL[invite.role]} (${invite.email}). Use at least ${MIN_PASSWORD} characters.`,
 });
-const expiredPage = () => page('This link has expired', '', { action: '/signin', button: 'Go to sign in', intro: 'Invite links work once, for 7 days. Ask an admin for a new one.' }).replace('method="post"', 'method="get"');
+const expiredPage = () => page('This link has expired', '', { action: '/signin', button: 'Go to sign in', intro: 'Invite links work once, for 7 days. Ask the owner for a new one.' }).replace('method="post"', 'method="get"');
 
 module.exports = { signinPage, joinPage, expiredPage, createTeam, needs, may, rank, ROLES, ROLE_LABEL, OWNER, OPEN, MIN_PASSWORD };

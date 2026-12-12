@@ -1,5 +1,5 @@
-// Brand profile versions (brand-versions.js): a writer's change waits for a
-// manager; BRAND.md changes only when a version is approved.
+// Brand profile versions (brand-versions.js): each save goes live at once
+// and the earlier ones are kept.
 // Run: npm run test:brand-versions
 const assert = require('assert');
 const fs = require('fs');
@@ -20,51 +20,28 @@ function setup() {
   return { bv, brandMdPath, read: () => fs.readFileSync(brandMdPath, 'utf8') };
 }
 
-test("a writer's change waits; BRAND.md is unchanged", () => {
-  const { bv, read } = setup();
-  const out = bv.propose('shop', { text: 'Voice: warm.', by: 'Aina (Writer)', live: false });
-  assert.strictEqual(out.version.version, 2);
-  assert.strictEqual(out.version.status, 'waiting');
-  assert.strictEqual(read(), 'Voice: friendly.\n');
-  const list = bv.list('shop');
-  assert.deepStrictEqual(list.map((v) => [v.version, v.status, v.live]), [[2, 'waiting', false], [1, 'approved', true]]);
-});
-
-test('approving writes BRAND.md and keeps the old one', () => {
+test('a save goes live at once, keeps the old file and counts up', () => {
   const { bv, brandMdPath, read } = setup();
-  const { version } = bv.propose('shop', { text: 'Voice: warm.', by: 'Aina (Writer)', live: false });
-  const out = bv.decide('shop', version.id, { approve: true, by: 'Lee (Manager)' });
-  assert.strictEqual(out.version.decidedBy, 'Lee (Manager)');
+  const out = bv.propose('shop', { text: 'Voice: warm.', by: 'Aina (Worker)' });
+  assert.strictEqual(out.version.status, 'live');
+  assert.strictEqual(out.version.version, 2);
   assert.strictEqual(read(), 'Voice: warm.\n');
   assert.strictEqual(fs.readFileSync(path.join(path.dirname(brandMdPath), 'BRAND.previous.md'), 'utf8'), 'Voice: friendly.\n');
-  assert.deepStrictEqual(bv.list('shop').map((v) => [v.version, v.live]), [[2, true], [1, false]]);
-  assert.ok(bv.decide('shop', version.id, { approve: true }).error, 'cannot decide twice');
+  bv.propose('shop', { text: 'Voice: calm.', by: 'Sam (Owner)' });
+  assert.deepStrictEqual(bv.list('shop').map((v) => [v.version, v.status, v.live]), [[3, 'approved', true], [2, 'approved', false], [1, 'approved', false]]);
 });
 
-test('not approving leaves BRAND.md as it was', () => {
-  const { bv, read } = setup();
-  const { version } = bv.propose('shop', { text: 'Voice: shouty!!!', by: 'Aina (Writer)', live: false });
-  bv.decide('shop', version.id, { approve: false, by: 'Lee (Manager)' });
-  assert.strictEqual(read(), 'Voice: friendly.\n');
-  assert.strictEqual(bv.list('shop')[0].status, 'rejected');
-});
-
-test('a manager saves live at once; a newer writer change replaces the waiting one', () => {
-  const { bv, read } = setup();
-  bv.propose('shop', { text: 'A', by: 'Aina (Writer)', live: false });
-  bv.propose('shop', { text: 'B', by: 'Aina (Writer)', live: false });
-  assert.deepStrictEqual(bv.list('shop').map((v) => v.status), ['waiting', 'replaced', 'approved']);
-  assert.strictEqual(bv.waiting('shop').text, 'B');
-  bv.propose('shop', { text: 'C', by: 'Lee (Manager)', live: true });
-  assert.strictEqual(read(), 'C\n');
-  assert.strictEqual(bv.list('shop')[0].version, 4);
-  assert.strictEqual(bv.list('shop')[0].live, true);
+test('a change left waiting under the older roles reads as replaced', () => {
+  const { bv, brandMdPath } = setup();
+  fs.writeFileSync(path.join(path.dirname(brandMdPath), 'brand-versions.json'), JSON.stringify([{ id: 'w', version: 2, status: 'waiting', text: 'X', by: 'B', at: '' }, { id: 'l', version: 1, status: 'live', text: 'Voice: friendly.', by: '', at: '' }]));
+  assert.deepStrictEqual(bv.list('shop').map((v) => v.status), ['replaced', 'approved']);
+  assert.strictEqual(bv.propose('shop', { text: 'Y' }).version.version, 3);
 });
 
 test('empty text, the same text and an unknown business are refused', () => {
   const { bv } = setup();
-  assert.ok(bv.propose('shop', { text: '  ', live: true }).error);
-  assert.ok(bv.propose('shop', { text: 'Voice: friendly.', live: true }).error);
+  assert.ok(bv.propose('shop', { text: '  ' }).error);
+  assert.ok(bv.propose('shop', { text: 'Voice: friendly.' }).error);
   assert.deepStrictEqual(bv.list('nope'), []);
 });
 

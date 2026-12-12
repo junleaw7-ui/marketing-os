@@ -123,7 +123,7 @@
         <ul class="ib-warn" hidden></ul>
         <label class="approval-ack ib-ack" hidden><input type="checkbox" class="ack-box"> I've read the brand check and still want to send this.</label>
         <label class="approval-ack ib-sign" hidden><input type="checkbox" class="signoff-box"> <span></span></label>
-        <div class="ib-confirm-row"><button type="button" class="run-btn ib-yes">${licon('check', 16)} ${canApprove() ? 'Yes, send now' : 'Send for approval'}</button><button type="button" class="secondary-btn ib-no">Cancel</button></div>
+        <div class="ib-confirm-row"><button type="button" class="run-btn ib-yes">${licon('check', 16)} Yes, send now</button><button type="button" class="secondary-btn ib-no">Cancel</button></div>
       </div>`;
     const tools = `
       <div class="ib-tools">
@@ -363,13 +363,6 @@
         box.querySelector('.ib-yes').addEventListener('click', async (e) => {
           if (!pending) return;
           const yes = e.currentTarget;
-          // A writer leaves the reply waiting for a manager (Needs you).
-          if (!canApprove()) {
-            showToast('Sent for approval. A manager sees it in Needs you.', 'success');
-            refreshMenuCounts();
-            rerender({ skipGmail: true });
-            return;
-          }
           const ack = box.querySelector('.ack-box');
           const sign = box.querySelector('.signoff-box');
           if (!box.querySelector('.ib-ack').hidden && !ack.checked) { showToast('Tick that you read the brand check.', 'error'); return; }

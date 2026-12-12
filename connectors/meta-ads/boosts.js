@@ -148,7 +148,7 @@ function createBoosts({ root, clientsDir, settings, actions, scheduler, labelFor
   }
   function overLimit(business, mode, totalSen) {
     const l = limits(business);
-    if (totalSen > l.perAd) return `That is over your limit of ${rm(l.perAd)} for one ad. You can change it in Settings.`;
+    if (totalSen > l.perAd) return `That is over the limit of ${rm(l.perAd)} for one ad. The owner can change it in Settings.`;
     const left = l.perMonth - usedThisMonth(business, mode);
     if (totalSen > left) return `Only ${rm(Math.max(0, left))} is left of this month's ${rm(l.perMonth)} for ads.`;
     return '';

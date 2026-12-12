@@ -1,14 +1,12 @@
 /* ---------- The team (team.js on the server) ----------
  * Who is signed in, what they may do, and Settings → Team: turn on sign-in
- * (the first admin), invite people with a link, change what each may do.
- * Roles follow Movents: Admin, Manager, Writer, Viewer. The server checks
+ * (the owner), invite the people who help with a link, change what each may
+ * do. Two roles for a small business: Owner and Worker. The server checks
  * every change; the page only hides what a role can't use.
  */
 const TEAM_ROLES = [
-  ['admin', 'Admin', 'Everything, plus the team, connected apps and ad limits'],
-  ['manager', 'Manager', 'Approves what goes out: posts, emails, replies, ads'],
-  ['writer', 'Writer', 'Plans, writes and prepares posts for approval'],
-  ['viewer', 'Viewer', 'Looks only'],
+  ['admin', 'Owner', 'Everything, including ad limits, the team, connected apps and backups'],
+  ['worker', 'Worker', 'Everything else: posts, photos, messages, sending, and ads within the owner’s limits'],
 ];
 const ROLE_NAME = Object.fromEntries(TEAM_ROLES.map(([k, l]) => [k, l]));
 
@@ -16,14 +14,12 @@ const ROLE_NAME = Object.fromEntries(TEAM_ROLES.map(([k, l]) => [k, l]));
 async function loadMe() {
   try { state.team = await fetchJson('/team/me'); } catch (err) { state.team = { on: false, me: { role: 'admin', solo: true }, members: [] }; }
   paintMe();
-  paintViewAs();
+  document.body.dataset.role = myRole();
   return state.team;
 }
-// The real role, and the one pages are drawn for (View as, admins only).
-const realRole = () => (state.team && state.team.me ? state.team.me.role : 'admin');
-const myRole = () => (realRole() === 'admin' && state.viewAs ? state.viewAs : realRole());
-const canApprove = () => ['admin', 'manager'].includes(myRole());
-const canWrite = () => myRole() !== 'viewer';
+const myRole = () => (state.team && state.team.me ? state.team.me.role : 'admin');
+// Money limits and the set-up are the owner's.
+const isOwner = () => myRole() === 'admin';
 
 // The signed-in person, under the business at the bottom of the menu.
 function paintMe() {
@@ -40,32 +36,6 @@ function paintMe() {
     await fetch('/team/signout', { method: 'POST', headers: { 'X-Requested-With': 'dashboard' } }).catch(() => {});
     location.href = '/signin';
   });
-}
-
-/* ---- View as (after DLMI Spare Parts' role preview) ----
- * An admin sees the pages as a manager, writer or viewer would: menus,
- * buttons, Needs you, the bell and the counts follow that role. Only what is
- * drawn changes: the server still checks every change against the admin's
- * real role. A reload goes back. */
-function setViewAs(role) {
-  state.viewAs = role && role !== 'admin' && realRole() === 'admin' ? role : '';
-  paintViewAs();
-  refreshMenuCounts();
-  router();
-}
-function paintViewAs() {
-  document.body.dataset.role = myRole();
-  let bar = document.getElementById('viewas-bar');
-  if (!state.viewAs) { if (bar) bar.remove(); return; }
-  if (!bar) {
-    bar = document.createElement('div');
-    bar.id = 'viewas-bar';
-    bar.className = 'viewas-bar';
-    bar.setAttribute('role', 'status');
-    document.querySelector('.page-col').prepend(bar);
-  }
-  bar.innerHTML = `${licon('eye', 16)}<span>You are looking as a <b>${escapeHtml(ROLE_NAME[state.viewAs])}</b>. Changes still use your admin role.</span><button type="button" class="link-btn">Back to admin</button>`;
-  bar.querySelector('button').addEventListener('click', () => setViewAs(''));
 }
 
 // Any answer saying "sign in first" (signed out elsewhere, or expired) goes
@@ -89,7 +59,7 @@ async function renderTeamCard(box) {
   if (!t.on) {
     box.innerHTML = `
       <h2>Team</h2>
-      <p>Only you use Marketing OS now. Turn on sign-in to add your team: each person signs in with their own email and password, and you choose what each may do.</p>
+      <p>Only you use Marketing OS now. Turn on sign-in to add the people who help you: each signs in with their own email and password.</p>
       <ul class="team-roles">${TEAM_ROLES.map(([, l, d]) => `<li><b>${l}</b> ${escapeHtml(d)}</li>`).join('')}</ul>
       <form class="team-form" id="team-setup">
         <label>Your name<input name="name" autocomplete="name" required maxlength="60"></label>
@@ -97,15 +67,13 @@ async function renderTeamCard(box) {
         <label>A password (at least 10 characters)<input name="password" type="password" autocomplete="new-password" minlength="10" required></label>
         <button type="submit" class="run-btn">Turn on sign-in</button>
       </form>
-      <p class="ins-report-meta">You become the admin. Nobody can open Marketing OS without signing in after this.</p>
-      ${viewAsHtml()}`;
-    wireViewAs(box);
+      <p class="ins-report-meta">You become the owner. Nobody can open Marketing OS without signing in after this.</p>`;
     box.querySelector('#team-setup').addEventListener('submit', async (e) => {
       e.preventDefault();
       const f = new FormData(e.target);
       try {
         await postDashboard('/team/setup', Object.fromEntries(f));
-        showToast('Sign-in is on. You are the admin.', 'success');
+        showToast('Sign-in is on. You are the owner.', 'success');
         renderTeamCard(box);
       } catch (err) { showToast(err.message, 'error'); }
     });
@@ -113,7 +81,7 @@ async function renderTeamCard(box) {
   }
   const me = t.me;
   if (me.role !== 'admin') {
-    box.innerHTML = `<h2>Team</h2><p>You are signed in as <b>${escapeHtml(me.name)}</b> (${escapeHtml(ROLE_NAME[me.role])}).</p><p class="ins-report-meta">${escapeHtml((TEAM_ROLES.find(([k]) => k === me.role) || [])[2] || '')}. An admin changes who may do what.</p>`;
+    box.innerHTML = `<h2>Team</h2><p>You are signed in as <b>${escapeHtml(me.name)}</b> (${escapeHtml(ROLE_NAME[me.role])}).</p><p class="ins-report-meta">${escapeHtml((TEAM_ROLES.find(([k]) => k === me.role) || [])[2] || '')}. The owner changes who may do what.</p>`;
     return;
   }
   const opts = (sel) => TEAM_ROLES.map(([k, l]) => `<option value="${k}"${k === sel ? ' selected' : ''}>${l}</option>`).join('');
@@ -129,14 +97,10 @@ async function renderTeamCard(box) {
       <h3>Invite someone</h3>
       <label>Name<input name="name" required maxlength="60"></label>
       <label>Email<input name="email" type="email" required></label>
-      <label>What they may do<select name="role">${opts('writer')}</select></label>
+      <label>What they may do<select name="role">${opts('worker')}</select></label>
       <button type="submit" class="run-btn">Make an invite link</button>
     </form>
-    <div class="team-link" hidden></div>
-    ${viewAsHtml()}
-    <div class="team-alerts" id="team-alerts"></div>`;
-  wireViewAs(box);
-  renderTeamAlerts(box.querySelector('#team-alerts'));
+    <div class="team-link" hidden></div>`;
   box.querySelectorAll('.team-role').forEach((s) => s.addEventListener('change', async () => {
     try { await postDashboard(`/team/members/${encodeURIComponent(s.closest('li').dataset.id)}/role`, { role: s.value }); showToast('Changed.', 'success'); } catch (err) { showToast(err.message, 'error'); renderTeamCard(box); }
   }));
@@ -159,38 +123,6 @@ async function renderTeamCard(box) {
       const list = box.querySelector('.team-list');
       list.insertAdjacentHTML('beforeend', `<li><span class="team-who"><b>${escapeHtml(out.member.name)}</b><small>${escapeHtml(out.member.email)} · invited, not joined yet</small></span><span class="ins-report-meta">${escapeHtml(ROLE_NAME[out.member.role])}</span></li>`);
     } catch (err) { showToast(err.message, 'error'); }
-  });
-}
-
-function viewAsHtml() {
-  return `<div class="team-viewas"><h3>View as</h3><div class="seg" role="radiogroup" aria-label="View as">${TEAM_ROLES.map(([k, l]) => `<button type="button" class="seg-btn${(state.viewAs || 'admin') === k ? ' on' : ''}" role="radio" aria-checked="${(state.viewAs || 'admin') === k}" data-as="${k}">${l}</button>`).join('')}</div></div>`;
-}
-function wireViewAs(box) {
-  box.querySelectorAll('.team-viewas [data-as]').forEach((b) => b.addEventListener('click', () => setViewAs(b.dataset.as)));
-}
-
-// Team chat alerts: approvals and posts also go to the team's own chat.
-async function renderTeamAlerts(el) {
-  if (!el) return;
-  let v;
-  try { v = await fetchJson('/team/alerts'); } catch (err) { el.innerHTML = ''; return; }
-  if (v.disabled) { el.innerHTML = ''; return; }
-  const APP = { teams: 'Microsoft Teams', slack: 'Slack', 'google-chat': 'Google Chat', discord: 'Discord' };
-  el.innerHTML = `
-    <h3>Team chat alerts</h3>
-    <label class="switch-row"><input type="checkbox" class="ta-on"${v.on ? ' checked' : ''}> <span>Tell the team's chat when something is sent for approval, approved, posted or did not go out${v.app ? ` (${APP[v.app]})` : ''}</span></label>
-    <form class="team-form ta-form">
-      <label>Incoming webhook link from Microsoft Teams, Slack, Google Chat or Discord<input name="url" type="url" placeholder="${v.hasUrl ? 'Saved. Paste a new one to change it.' : 'https://…'}" autocomplete="off"></label>
-      <label>This Marketing OS address, for the link in each alert<input name="appUrl" type="url" value="${escapeHtml(v.appUrl || location.origin)}"></label>
-      <div class="team-copy"><button type="submit" class="secondary-btn">Save</button><button type="button" class="secondary-btn ta-test"${v.on ? '' : ' disabled'}>Send a test</button></div>
-    </form>`;
-  const save = async (body) => {
-    try { const out = await postDashboard('/team/alerts', body); showToast(out.on ? 'Team chat alerts are on.' : 'Saved.', 'success'); renderTeamAlerts(el); } catch (err) { showToast(err.message, 'error'); renderTeamAlerts(el); }
-  };
-  el.querySelector('.ta-on').addEventListener('change', (e) => save({ on: e.target.checked }));
-  el.querySelector('.ta-form').addEventListener('submit', (e) => { e.preventDefault(); save(Object.fromEntries(new FormData(e.target))); });
-  el.querySelector('.ta-test').addEventListener('click', async () => {
-    try { await postDashboard('/team/alerts/test', {}); showToast('Sent. Check the chat.', 'success'); } catch (err) { showToast(err.message, 'error'); }
   });
 }
 

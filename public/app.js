@@ -394,7 +394,6 @@ document.addEventListener('keydown', (e) => {
 
 // View as (admins): pages are drawn for another role; the server still
 // checks every change against the real one. Lasts until the page reloads.
-const viewAsQ = () => (state.viewAs ? `&as=${encodeURIComponent(state.viewAs)}` : '');
 
 async function fetchJson(url) {
   const res = await fetch(url);
@@ -922,7 +921,7 @@ const NEEDS_ICON = { inbox: 'message', outbox: 'send', failed: 'shield', paused:
 async function renderHomeNeeds(el) {
   const client = state.activeClient;
   let data;
-  try { data = await fetchJson(`/needs?${mediaQ()}${viewAsQ()}`); } catch (err) { el.hidden = true; return; }
+  try { data = await fetchJson(`/needs?${mediaQ()}`); } catch (err) { el.hidden = true; return; }
   if (client !== state.activeClient || !document.body.contains(el)) return;
   el.removeAttribute('aria-busy');
   // This week's posts have their own list under Needs you on Home.
@@ -1966,8 +1965,7 @@ async function renderSendingCard(box) {
       ${line(st.email && st.email.ready, brandIcon('gmail', 18), 'Email posts and replies:', st.email && st.email.ready ? `Sent from ${st.email.from} after you approve. ${st.email.count} customer${st.email.count === 1 ? '' : 's'} agreed to emails.` : (st.email && st.email.reason) || '')}
       ${line(false, brandIcon('whatsapp', 18), 'WhatsApp posts:', 'You send them from the WhatsApp Business app with your broadcast lists (Messages → Customers).')}
     </ul>
-    ${canApprove() ? `<label class="send-pause"><input type="checkbox" id="send-pause"${acts.paused ? ' checked' : ''}> <span><b>Pause all sending</b></span></label>` : acts.paused ? '<p class="ins-report-meta">Sending is paused. A manager or admin can switch it back on.</p>' : ''}`;
-  if (!canApprove()) return;
+    <label class="send-pause"><input type="checkbox" id="send-pause"${acts.paused ? ' checked' : ''}> <span><b>Pause all sending</b></span></label>`;
   box.querySelector('#send-pause').addEventListener('change', async (e) => {
     try {
       const out = await postDashboard('/actions/pause', { paused: e.target.checked });
@@ -2661,8 +2659,8 @@ const ACTION_STATUS = {
 
 // The menu's counts, each on its own page (after DLMI's shell): messages
 // still to answer (in all and per app) on Messages, this week's posts that
-// need a step on Posts, sends waiting for an OK on Activity (managers and
-// admins only), and unread alerts on the bell. One call: GET /counts.
+// need a step on Posts, sends waiting for an OK on Activity, and unread
+// alerts on the bell. One call: GET /counts.
 // Called after anything that changes them; a burst of calls makes one read.
 let menuCountsTimer = null;
 function refreshMenuCounts() {
@@ -2673,7 +2671,7 @@ async function loadMenuCounts() {
   const business = state.activeClient;
   startLive();
   try {
-    const c = await fetchJson(`/counts?client=${encodeURIComponent(business)}${viewAsQ()}`);
+    const c = await fetchJson(`/counts?client=${encodeURIComponent(business)}`);
     if (business !== state.activeClient) return; // switched meanwhile
     paintMenuCounts({ ...c.messages, posts: c.posts, waiting: c.waiting });
     if (window.NOTICES) NOTICES.paint(c.notices);
@@ -2904,8 +2902,7 @@ document.addEventListener('click', (e) => {
 
 /* ---- Brand profile versions (brand-versions.js) ----
  * After DLMI Spare Parts' procedures library: each save is a numbered
- * version; a writer's waits for a manager's OK, shown at the top of the page
- * with what changed, line by line. */
+ * version that goes live at once; each shows what changed, line by line. */
 function lineDiff(a, b) {
   const A = String(a || '').split('\n'); const B = String(b || '').split('\n');
   const n = A.length; const m = B.length;
@@ -2929,40 +2926,17 @@ function diffHtml(before, after) {
 const whoShort = (by) => String(by || '').replace(/^owner \(dashboard\)$/i, 'You').replace(/,\s*signed off$/i, '');
 async function renderBrandVersions(client, liveText) {
   const list = document.getElementById('pf-version-list');
-  const top = document.getElementById('pf-waiting');
-  if (!list || !top) return;
+  if (!list) return;
   let versions = [];
   try { versions = (await fetchJson(`/profile/versions?client=${encodeURIComponent(client)}`)).versions; } catch (err) { list.innerHTML = `<p class="ins-report-meta">${escapeHtml(err.message)}</p>`; return; }
   if (!list.isConnected) return;
-  const live = versions.find((v) => v.live);
-  const base = live ? live.text : liveText;
-  const wait = versions.find((v) => v.status === 'waiting');
-  top.hidden = !wait;
-  if (wait) {
-    const day = new Date(wait.at).toLocaleString('en-MY', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
-    top.innerHTML = `
-      <div class="pf-waiting-head">${licon('pen-line', 18)}<b>Version ${wait.version} waits for ${canApprove() ? 'your OK' : 'a manager’s OK'}</b><span>${escapeHtml(whoShort(wait.by))} · ${escapeHtml(day)}</span></div>
-      <p class="ins-report-meta">Drafts use the approved profile until it is approved.</p>
-      ${diffHtml(base, wait.text)}
-      ${canApprove() ? `<div class="onboard-actions"><button type="button" class="run-btn" data-decide="approve">${licon('check', 16)} Approve</button><button type="button" class="secondary-btn" data-decide="reject">Not approved</button></div>` : ''}`;
-    top.querySelectorAll('[data-decide]').forEach((b) => b.addEventListener('click', async () => {
-      top.querySelectorAll('[data-decide]').forEach((x) => { x.disabled = true; });
-      try {
-        await postDashboard(`/profile/versions/${encodeURIComponent(wait.id)}/decide`, { clientName: client, decision: b.dataset.decide });
-        showToast(b.dataset.decide === 'approve' ? `Version ${wait.version} approved. New drafts use it.` : `Version ${wait.version} not approved.`, 'success');
-        refreshMenuCounts();
-        router();
-      } catch (err) { showToast(err.message, 'error'); top.querySelectorAll('[data-decide]').forEach((x) => { x.disabled = false; }); }
-    }));
-  }
   if (!versions.length) { list.innerHTML = '<p class="ins-report-meta">No changes saved yet. Each save becomes a version here.</p>'; return; }
-  const LABEL = { approved: ['Approved', 'good'], waiting: ['Waiting', 'todo'], rejected: ['Not approved', 'off'], replaced: ['Replaced by a newer change', 'off'] };
+  const LABEL = { approved: ['Used before', 'off'], rejected: ['Not used', 'off'], replaced: ['Not used', 'off'] };
   list.innerHTML = `<ol class="pf-versions">${versions.map((v, i) => {
     const [label, tone] = v.live ? ['In use', 'good'] : LABEL[v.status] || [v.status, 'off'];
     const prev = versions.slice(i + 1).find((x) => x.status === 'approved' || x.live);
     const day = v.at ? new Date(v.at).toLocaleDateString('en-MY', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Before versions';
-    const decided = v.decidedBy && v.decidedBy !== v.by ? ` · ${v.status === 'rejected' ? 'not approved' : 'approved'} by ${escapeHtml(whoShort(v.decidedBy))}` : '';
-    return `<li><details><summary><b>Version ${v.version}</b><span class="post-state is-${tone}">${label}</span><small>${escapeHtml(day)}${v.by ? ` · ${escapeHtml(whoShort(v.by))}` : ''}${decided}</small></summary>
+    return `<li><details><summary><b>Version ${v.version}</b><span class="post-state is-${tone}">${label}</span><small>${escapeHtml(day)}${v.by ? ` · ${escapeHtml(whoShort(v.by))}` : ''}</small></summary>
       ${prev ? diffHtml(prev.text, v.text) : `<pre class="pf-version-text">${escapeHtml(v.text)}</pre>`}</details></li>`;
   }).join('')}</ol>`;
 }
@@ -2986,7 +2960,6 @@ async function renderProfile(view) {
       <button type="button" class="chip-btn" data-jump="pf-ai">${licon('sparkles', 15)} Improve with AI</button>
       <button type="button" class="chip-btn" data-jump="pf-versions">${licon('history', 15)} Versions</button>
     </nav>
-    <div class="pf-waiting" id="pf-waiting" hidden></div>
     <div class="onboard-form profile-form">
       <div class="onboard-section onboard-review" id="pf-voice">
         <h2 id="pf-brand-title">${licon('audio-lines', 20)} How your business sounds</h2>
@@ -3102,16 +3075,9 @@ async function renderProfile(view) {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Could not save your profile.');
-      if (data.waiting) {
-        // A writer's change: it waits for a manager; the page keeps it.
-        savedText = brandMd;
-        syncDirty();
-        showToast(`Version ${data.version} sent for a manager's OK. Drafts keep using the approved profile until then.`, 'success');
-      } else {
-        savedText = brandMd;
-        syncDirty();
-        showToast('Profile saved. New drafts will use it.', 'success');
-      }
+      savedText = brandMd;
+      syncDirty();
+      showToast('Profile saved. New drafts will use it.', 'success');
       renderBrandVersions(client, profile.brandMd.trim());
       refreshMenuCounts();
     } catch (err) {
@@ -3755,7 +3721,6 @@ const INS_TABS = [
   ['customers', 'users', 'Customer topics'],
   ['competitors', 'eye', 'Competitors'],
   ['trends', 'trending', 'Trends'],
-  ['team', 'users', 'Team'],
 ];
 const INS_PERIODS = [['last_7', 'Last 7 days'], ['last_30', 'Last 30 days'], ['this_month', 'This month'], ['last_month', 'Last month'], ['this_quarter', 'This quarter'], ['custom', 'Custom range']];
 const INS_RANGE_KEYS = ['period', 'since', 'until', 'compare', 'cSince', 'cUntil'];
@@ -4117,7 +4082,6 @@ async function renderInsights(view) {
   else if (tab === 'customers') await renderInsCustomers(body);
   else if (tab === 'competitors') await renderInsCompetitors(body);
   else if (tab === 'posts') await renderInsPosts(body);
-  else if (tab === 'team') await renderInsTeam(body);
   else renderInsTrends(body, reports, open);
   const target = open && view.querySelector('.ins-report.is-open');
   if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -4452,45 +4416,6 @@ async function renderInsPosts(el) {
   bindInsFilters(el, 'posts', () => renderInsPosts(el));
   bindInsNext(el);
   renderPostNumbersEdit(el.querySelector('#ins-edit-box'), c.posts, () => renderInsPosts(el));
-}
-
-/* Team: who prepared what, who approved it, how long approval took. */
-async function renderInsTeam(el) {
-  let v;
-  try { v = await getDash(`/dash/team?${insParams()}`); } catch (err) { el.innerHTML = `<div class="empty-state">${escapeHtml(err.message)}</div>`; return; }
-  const k = v.kpis;
-  const kpis = [
-    `<div class="kpi ins-kpi"><div class="l">Waiting for approval</div><div class="ins-kpi-row"><span class="n">${NUM(k.waiting)}</span></div><div class="t">${k.waiting ? `Oldest ${HOURS(k.oldestWaitingHours)} · <a href="#/activity?show=waiting">Look and approve</a>` : 'Nothing waiting'}</div></div>`,
-    insKpi({ label: 'Approved', pair: k.approved, sub: `${NUM(k.prepared.now)} prepared` }),
-    insKpi({ label: 'Typical time to approve', pair: k.approveHours, fmt: HOURS, better: 'down' }),
-    insKpi({ label: 'Not approved', pair: k.notApproved, better: 'down', sub: 'Rejected or ran out of time' }),
-  ].join('');
-  const people = v.people;
-  const spec = {
-    id: 'people', title: 'Each person', sort: 'prepared', empty: v.on ? 'Nobody has started or prepared a post in this range.' : 'Turn on sign-in in Settings → Team to see who does what.',
-    cols: [
-      { key: 'name', label: 'Person' },
-      { key: 'started', label: 'Posts started', num: true, fmt: (x) => NUM(x) },
-      { key: 'prepared', label: 'Sent for approval', num: true, fmt: (x) => NUM(x) },
-      { key: 'approved', label: 'Approved', num: true, fmt: (x) => NUM(x) },
-      { key: 'notApproved', label: 'Not approved', num: true, fmt: (x) => NUM(x) },
-      { key: 'approvals', label: 'Approvals given', num: true, fmt: (x) => NUM(x) },
-    ],
-    rows: people,
-  };
-  el.innerHTML = `
-    <div class="kpis ins-kpis">${kpis}</div>
-    ${people.length ? `<div class="ins-charts">
-      ${barListHtml({ title: 'Sent for approval, by person', valueHead: 'Posts and replies', rows: people.filter((p) => p.prepared).map((p) => ({ key: p.name, label: p.name, value: p.prepared, sub: `${p.approved} approved${p.notApproved ? ` · ${p.notApproved} not approved` : ''}` })), empty: 'Nothing sent for approval in this range.' }).replace('ic-card bl-card', 'ic-card lv-card bl-card')}
-      ${insDonutHtml({ title: 'Who approved', unit: 'approvals', parts: people.filter((p) => p.approvals).map((p) => ({ label: p.name, value: p.approvals })) })}
-    </div>` : ''}
-    ${insTableHtml(spec)}
-    ${v.waitingList.length ? insTableHtml({ id: 'waiting', title: 'Waiting now', sort: 'createdAt', dir: 'asc', rows: v.waitingList, cols: [
-      { key: 'summary', label: 'What' }, { key: 'by', label: 'Prepared by' },
-      { key: 'createdAt', label: 'Since', fmt: (x) => formatTimestamp(x) },
-      { key: 'id', label: '', html: (r) => `<a href="#/activity?show=waiting&open=${encodeURIComponent(r.id)}">Look and approve</a>` },
-    ] }) : ''}`;
-  bindInsTable(el, 'people', spec);
 }
 
 // Posts the team put out themselves: type their numbers here (posts that
@@ -5446,7 +5371,7 @@ function postStatus(t) {
   }
   const rung = postRung(t);
   if (rung === 'done' || rung === 'results') return [send ? 'Sent' : 'Posted', 'good'];
-  if (t.stage === 'waiting') return [canApprove() ? 'Waiting for your OK' : 'Waiting for a manager', 'todo'];
+  if (t.stage === 'waiting') return ['Waiting for your OK', 'todo'];
   if (rung === 'words') return [t.post.words.draft ? 'Read the words' : 'Write the words', 'todo'];
   if (rung === 'picture') {
     const pic = t.post.picture;
@@ -6527,24 +6452,13 @@ async function openScheduleForm(draftFile, body, opts = {}) {
       ${!blockers.length && warnings.length ? "<label class=\"approval-ack\"><input type=\"checkbox\" id=\"sched-ack\"> I've read the brand check and still want to post this.</label>" : ''}
       ${!blockers.length && a.signOff ? `<label class="approval-ack signoff-ack"><input type="checkbox" id="sched-signoff"> ${escapeHtml(a.signOff)}</label>` : ''}
       <div class="approval-actions">
-        ${blockers.length ? '' : canApprove() ? `<button type="button" class="confirm-btn" id="sched-go">${a.summary && / now$/.test(a.summary) ? 'Post now' : 'Schedule it'}</button>` : '<button type="button" class="confirm-btn" id="sched-review">Send for approval</button>'}
+        ${blockers.length ? '' : `<button type="button" class="confirm-btn" id="sched-go">${a.summary && / now$/.test(a.summary) ? 'Post now' : 'Schedule it'}</button>`}
         <button type="button" class="secondary-btn" id="sched-back">Back to edit</button>
       </div>`;
     checkEl.querySelector('#sched-back').addEventListener('click', async () => {
       await discard();
       checkEl.hidden = true;
       editEl.hidden = false;
-    });
-    // A writer leaves it waiting: a manager approves it in Needs you or on
-    // the Activity page (it is not taken back when this closes).
-    const review = checkEl.querySelector('#sched-review');
-    if (review) review.addEventListener('click', () => {
-      actionId = '';
-      wrap.remove();
-      release();
-      refreshMenuCounts();
-      showToast('Sent for approval. A manager sees it in Needs you.', 'success');
-      router();
     });
     const go = checkEl.querySelector('#sched-go');
     if (!go) return;
