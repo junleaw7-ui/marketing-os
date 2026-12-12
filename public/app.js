@@ -249,6 +249,8 @@ const SEARCH_PAGES = [
   ['#/sales', 'Shop sales', 'Units and sales per item from Shopee, Lazada and your website'],
   ['#/settings', 'Settings', 'Language, speech, pause sending'],
   ['#/history', 'All drafts', 'Everything written so far'],
+  ['#/create', 'All tools', 'Every writing and planning tool, by goal'],
+  ['#/how', 'Help', 'How it works, stages and tiers'],
 ];
 
 function pickSearchResult(item) {
@@ -475,7 +477,7 @@ function currentRoute() {
 // breadcrumbs already link to, need none.
 const PAGE_NAMES = {
   '/': 'Home', '/posts': 'Posts', '/insights': 'Insights', '/profile': 'Brand profile', '/more': 'More',
-  '/create': 'All tools', '/studio': 'Photos & videos', '/results': 'Ad results', '/how': 'How it works',
+  '/create': 'All tools', '/studio': 'Photos & videos', '/results': 'Ad results', '/how': 'Help',
   '/map': 'Map', '/chart': 'Chart', '/history': 'All drafts', '/calendar': 'Calendar', '/activity': 'Activity', '/settings': 'Settings', '/library': 'Brand profile', '/inbox': 'Messages', '/customers': 'Customers', '/shop': 'Shop', '/sales': 'Shop sales',
   '/onboard': 'Set up my business', '/welcome': 'Welcome',
 };
@@ -793,30 +795,21 @@ async function renderHome(view) {
   const company = bizType.type === 'company';
   const business = clientLabel(state.activeClient);
 
+  // Home is This week (13 Dec 2026): Needs you, then this week's posts with
+  // the step each is on, then posts that are out and still need their
+  // numbers. Every kind of post starts from the one New post button.
   view.innerHTML = `
     <div class="home-head">
       <div>
         <h1 class="home-title">${escapeHtml(business)}</h1>
       </div>
+      <div class="posts-acts">
+        <button type="button" class="run-btn home-create" data-new-post>${licon('plus', 18)} New post</button>
+      </div>
     </div>
     <section class="needs-you" id="home-needs" aria-labelledby="needs-you-title" aria-busy="true"></section>
-    <section class="post-start" aria-labelledby="post-start-title">
-      <h2 id="post-start-title" class="post-start-title">${company ? 'What do you want to publish?' : 'What do you want to post?'}</h2>
-      <div class="post-start-grid" role="list">
-        ${postStartsFor(bizType.type).map((s) => `
-          <button type="button" class="post-start-card" role="listitem" data-start="${escapeHtml(s.id)}">
-            <span class="post-start-icon">${licon(NEWPOST_ICONS[s.id] || 'sparkles', 26)}</span>
-            <span class="post-start-name">${escapeHtml(s.title)}</span>
-          </button>`).join('')}
-      </div>
-    </section>
+    <section class="home-week" id="home-week" aria-busy="true"></section>
   `;
-  // Each card opens the New post picker at that kind of post.
-  view.querySelectorAll('.post-start-card').forEach((card) => card.addEventListener('click', () => {
-    const s = POST_STARTS.find((x) => x.id === card.dataset.start);
-    if (s && s.link) location.hash = s.link;
-    else openNewPost({ start: card.dataset.start });
-  }));
   // ?start=<card>&what=<text>: opened from Insights' What to do next. The
   // picker opens with its first answer filled in; the owner edits and sends.
   const params = new URLSearchParams(location.hash.split('?')[1] || '');
@@ -826,6 +819,47 @@ async function renderHome(view) {
     openNewPost({ start: ok ? params.get('start') : (company ? 'company-news' : 'news'), what: params.get('what') || '' });
   }
   renderHomeNeeds(document.getElementById('home-needs'));
+  renderHomeThisWeek(document.getElementById('home-week'));
+}
+
+// This week on Home: each post is a short row that opens it on Posts. The
+// rows reuse the Posts list (post row, step dots), which follows the
+// Component Library's App Shell list and Stepper.
+async function renderHomeThisWeek(el) {
+  const client = state.activeClient;
+  let data;
+  try { data = await fetchJson(`/plan?client=${encodeURIComponent(client)}`); } catch (err) { el.hidden = true; return; }
+  const sched = await loadScheduleStatus().catch(() => null);
+  if (client !== state.activeClient || !document.body.contains(el)) return;
+  el.removeAttribute('aria-busy');
+  const tasks = (data.plan && data.plan.tasks) || [];
+  const row = (t, words, tone) => `
+    <li class="post-card">
+      <a class="post-row" href="#/posts?open=${encodeURIComponent(t.id)}">
+        <span class="post-apps">${postApps(t.platform).slice(0, 2).map((a) => brandIcon(a, 26)).join('')}</span>
+        <span class="post-name"><b>${escapeHtml(t.topic)}</b>${t.platform ? `<small>${escapeHtml(t.platform)}</small>` : ''}</span>
+        ${postDotsHtml(t, sched)}
+        <span class="post-state is-${tone}">${escapeHtml(words)}</span>
+        ${licon('chevron-right', 18, 'post-chev')}
+      </a>
+    </li>`;
+  // Still to do first (a failed one at the top), then scheduled.
+  const order = { bad: 0, todo: 1, busy: 2, ready: 3, set: 4 };
+  const open = tasks.map((t) => [t, ...postStatus(t)]).filter(([t]) => !['results', 'done'].includes(postRung(t)))
+    .sort((a, b) => (order[a[2]] ?? 5) - (order[b[2]] ?? 5));
+  // Out, with no numbers yet: how did it do?
+  const noNumbers = tasks.filter((t) => postRung(t) === 'results');
+  const week = `<span>${data.upcoming ? 'Next week' : 'This week'}</span>${data.label ? `: ${escapeHtml(data.label)}` : ''}`;
+  el.innerHTML = `
+    <h2 class="home-week-title">${week}</h2>
+    ${open.length ? `<ul class="week-tasks">${open.map(([t, w, tone]) => row(t, w, tone)).join('')}</ul>`
+      : `<p class="ny-clear">${tasks.length ? 'Every post this week is out.' : 'No posts planned yet.'}</p>`}
+    <div class="studio-row home-week-acts">
+      ${tasks.length ? '<a class="secondary-btn" href="#/posts">All posts</a>' : '<a class="run-btn" href="#/posts?plan=1">Plan my week</a>'}
+    </div>
+    ${noNumbers.length ? `
+      <h2 class="home-week-title">How did it do?</h2>
+      <ul class="week-tasks">${noNumbers.map((t) => row(t, 'Add the numbers', 'todo')).join('')}</ul>` : ''}`;
 }
 
 /* ---------- Needs you (needs.js) ---------- */
@@ -841,6 +875,9 @@ async function renderHomeNeeds(el) {
   try { data = await fetchJson(`/needs?${mediaQ()}`); } catch (err) { el.hidden = true; return; }
   if (client !== state.activeClient || !document.body.contains(el)) return;
   el.removeAttribute('aria-busy');
+  // This week's posts have their own list under Needs you on Home.
+  const weekLines = data.items.filter((n) => n.kind === 'week').length;
+  data = { ...data, items: data.items.filter((n) => n.kind !== 'week'), total: data.total - weekLines };
   if (!data.total) {
     el.innerHTML = `<h2 class="needs-you-title" id="needs-you-title">Needs you</h2><p class="ny-clear">${icon('check', 18)} Nothing needs you right now.</p>`;
     return;
@@ -1136,7 +1173,7 @@ async function renderHow(view) {
   view.innerHTML = `
     ${createTabs('/how')}
     <div class="hero hero-wide">
-      <h1>How it works</h1>
+      <h1>Help</h1>
     </div>
     ${startGuideHtml(history, skills)}
     <section class="how-tiers">
@@ -1150,7 +1187,7 @@ async function renderHow(view) {
           </div>`).join('')}
       </div>
     </section>
-    <p class="how-links"><a class="secondary-btn" href="#/map">Map</a> <a class="secondary-btn" href="#/chart">Chart</a></p>`;
+    `;
 }
 
 
@@ -1293,11 +1330,14 @@ function startGuideHtml(history, skills) {
 
 // Two tab sets: the tools (All tools, Photos & videos) and How it works
 // (stages, Map, Chart). The page's own route picks the set.
+// Help (13 Dec 2026): How it works and All tools share one tab strip; All
+// tools left the menu and is also found through Search. Photos & videos has
+// its own menu item, so it has no tabs.
 function createTabs(active) {
-  const TOOLS = [['/create', 'All tools'], ['/studio', 'Photos & videos']];
-  const HOW = [['/how', 'Stages and tiers'], ['/map', 'Map of all skills'], ['/chart', 'Chart by who does the work']];
-  const tabs = HOW.some(([r]) => r === active) ? HOW : TOOLS;
-  return `<nav class="sub-tabs" aria-label="Create">${tabs.map(([route, label]) => `<a href="#${route}" class="sub-tab${route === active ? ' active' : ''}">${escapeHtml(label)}</a>`).join('')}</nav>`;
+  const HELP = [['/how', 'How it works'], ['/create', 'All tools'], ['/map', 'Map of all skills'], ['/chart', 'Chart by who does the work']];
+  if (!HELP.some(([r]) => r === active)) return '';
+  const tabs = HELP;
+  return `<nav class="sub-tabs keep-tabs" aria-label="Help">${tabs.map(([route, label]) => `<a href="#${route}" class="sub-tab${route === active ? ' active' : ''}">${escapeHtml(label)}</a>`).join('')}</nav>`;
 }
 
 async function renderCreate(view) {
@@ -3940,7 +3980,7 @@ function nextSkillsFor(skillName, skills) {
 // text reports stay under Past reports.
 const INS_TABS = [
   ['numbers', 'chart', 'Numbers'],
-  ['customers', 'users', 'Customers'],
+  ['customers', 'users', 'Customer topics'],
   ['competitors', 'eye', 'Competitors'],
   ['campaigns', 'layers', 'Post campaigns'],
   ['trends', 'trending', 'Trends'],
@@ -5385,24 +5425,22 @@ function postWhenStep(t, sched) {
       <div class="po-mode" role="group" aria-label="When">${tab('now', 'Now')}${tab('later', 'At a time')}</div>
       <label class="post-when"><input type="datetime-local" class="post-when-input" value="${t.post.when.postAt ? escapeHtml(toLocalInput(Date.parse(t.post.when.postAt))) : ''}" aria-label="Post on: ${escapeHtml(t.topic)}"></label>
       <button type="button" class="run-btn po-go" data-act="post">${licon(send ? 'send-horizontal' : 'send', 16)} <span>${verb}</span></button>
+      ${goesOut(t, sched).system ? '<p class="post-hint po-later-note">It goes out at that time only while Marketing OS is running on this computer.</p>' : ''}
     </div>`;
   const tone = ['ready', 'waiting', 'failed'].includes(stage) ? 'now' : 'wait';
-  return postStepHtml(name, tone, `${failed}${send ? `<div class="au" data-channel="${/whatsapp/i.test(t.platform) ? 'whatsapp' : 'email'}"></div>` : ''}${controls}${advice}`);
+  return postStepHtml(name, tone, `${failed}${postCheckNote(t)}${send ? `<div class="au" data-channel="${/whatsapp/i.test(t.platform) ? 'whatsapp' : 'email'}"></div>` : ''}${controls}${advice}`);
 }
 
-// Step 2, between the words and the Post button. It turns Done only once the
-// words are accepted, so the steps always read top to bottom.
+// The brand check is part of the Post step (13 Dec 2026): what it found shows
+// above the Post button, and it runs again on the words and picture together
+// before anything goes out. Deeper check stays a link here.
 const isOut = (t) => t.done || ['sent', 'done', 'scheduled'].includes(t.stage);
-function postCheckStep(t) {
+function postCheckNote(t) {
   const c = t.post.check;
-  if (!t.post.words.needed && !c.warnings.length) return '';
+  if (isOut(t) || (!t.post.words.needed && !c.warnings.length)) return '';
   const deeper = c.deeper ? draftLink(c.deeper, 'See the deeper check') : (t.post.words.draft && t.post.words.stage !== 'draft' ? '<button type="button" class="link-btn" data-act="deeper">Deeper check</button>' : '');
-  if (!c.ran && !c.warnings.length) return postStepHtml('Check', 'wait', '');
-  const accepted = !t.post.words.needed || t.post.words.stage !== 'draft';
-  if (c.warnings.length && !isOut(t)) {
-    return postStepHtml('Check', accepted ? 'now' : 'wait', `<p>${c.warnings.length} thing${c.warnings.length === 1 ? '' : 's'} to look at:</p><ul class="post-warnings">${c.warnings.map((w) => `<li>${escapeHtml(w)}</li>`).join('')}</ul>${deeper}`);
-  }
-  return postStepHtml('Check', accepted ? 'done' : 'wait', deeper);
+  if (!c.warnings.length) return deeper ? `<p class="post-check-ok">${deeper}</p>` : '';
+  return `<div class="post-check"><p>${c.warnings.length} thing${c.warnings.length === 1 ? '' : 's'} to look at before it goes out:</p><ul class="post-warnings">${c.warnings.map((w) => `<li>${escapeHtml(w)}</li>`).join('')}</ul>${deeper}</div>`;
 }
 
 // Results: once a post is out, how many people saw it. From Meta for posts
@@ -5458,34 +5496,33 @@ function postResultsStep(t) {
   return postStepHtml('Results', 'now', `${intro}<button type="button" class="${res.postedHere ? 'link-btn' : 'secondary-btn post-btn'}" data-act="results">${res.postedHere ? 'Type them myself' : 'Add the numbers'}</button>${form}`);
 }
 
-// One status ladder for every post. The Post rung is the only place anything
-// can leave the business.
-const LADDER = [['words', 'Words'], ['check', 'Check'], ['picture', 'Picture'], ['post', 'Post'], ['scheduled', 'Scheduled'], ['out', 'Out'], ['results', 'Results']];
+// One status ladder for every post, four steps (13 Dec 2026): Words, Picture
+// (or video), Post (the check, Now or At a time, Approve; scheduled is a state
+// of this step) and Results. The Post rung is the only place anything can
+// leave the business. 'done' means it is out and has its numbers.
+const LADDER = [['words', 'Words'], ['picture', 'Picture'], ['post', 'Post'], ['results', 'Results']];
 function postRung(t) {
   const p = t.post;
-  if (t.done || t.stage === 'sent' || t.stage === 'done') return p.results && p.results.results ? 'results' : 'out';
-  if (t.stage === 'scheduled') return 'scheduled';
-  if (t.stage === 'waiting' || t.stage === 'failed') return 'post';
+  if (t.done || t.stage === 'sent' || t.stage === 'done') return p.results && p.results.results ? 'done' : 'results';
+  if (t.stage === 'scheduled' || t.stage === 'waiting' || t.stage === 'failed') return 'post';
   const wordsOk = !p.words.needed || p.words.stage === 'ready';
   if (!wordsOk) return 'words';
-  if (p.check.warnings.length) return 'check';
   const picOk = !p.picture.needed || (p.picture.media && p.picture.media.usable);
   return picOk ? 'post' : 'picture';
 }
-function postRungs(t, sched) {
-  // A post the owner puts up themselves is never Scheduled, and one that
-  // needs no picture has no Picture rung.
-  const self = !goesOut(t, sched).system && t.stage !== 'scheduled';
-  return LADDER.filter(([k]) => !(k === 'scheduled' && self) && !(k === 'picture' && !t.post.picture.needed) && !(k === 'check' && !t.post.words.needed && !t.post.check.warnings.length))
-    .map(([k, l]) => (k === 'post' && isSendPost(t) ? [k, 'Send'] : [k, l]));
+function postRungs(t) {
+  // A post that needs no picture has no Picture rung.
+  return LADDER.filter(([k]) => !(k === 'picture' && !t.post.picture.needed))
+    .map(([k, l]) => (k === 'post' && isSendPost(t) ? [k, 'Send'] : [k, l]))
+    .map(([k, l]) => (k === 'picture' && /video|reel|short/i.test(`${t.platform || ''} ${t.skill || ''}`) ? [k, 'Video'] : [k, l]));
 }
 // The ladder as joined dots on the post's row: done, now, still to come.
 function postDotsHtml(t, sched) {
   const rungs = postRungs(t, sched);
   const now = postRung(t);
-  const at = rungs.findIndex(([k]) => k === now);
+  const at = now === 'done' ? rungs.length : rungs.findIndex(([k]) => k === now);
   const bad = t.stage === 'failed';
-  return `<span class="pdots${bad ? ' is-bad' : ''}" role="img" aria-label="Step ${at + 1} of ${rungs.length}: ${escapeHtml(rungs[at] ? rungs[at][1] : '')}">${rungs.map(([, label], i) => `<i class="${i < at ? 'is-done' : i === at ? 'is-now' : ''}"><span>${escapeHtml(label)}</span></i>`).join('')}</span>`;
+  return `<span class="pdots${bad ? ' is-bad' : ''}" role="img" aria-label="${rungs[at] ? `Step ${at + 1} of ${rungs.length}: ${escapeHtml(rungs[at][1])}` : 'All steps done'}">${rungs.map(([, label], i) => `<i class="${i < at ? 'is-done' : i === at ? 'is-now' : ''}"><span>${escapeHtml(label)}</span></i>`).join('')}</span>`;
 }
 // What this post is waiting for, in a few words: [words, tone].
 function postStatus(t) {
@@ -5497,19 +5534,20 @@ function postStatus(t) {
     return [at ? new Date(at).toLocaleString('en-MY', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : 'Scheduled', 'set'];
   }
   const rung = postRung(t);
-  if (rung === 'out' || rung === 'results') return [send ? 'Sent' : 'Posted', 'good'];
+  if (rung === 'done' || rung === 'results') return [send ? 'Sent' : 'Posted', 'good'];
   if (t.stage === 'waiting') return ['Waiting for your OK', 'todo'];
   if (rung === 'words') return [t.post.words.draft ? 'Read the words' : 'Write the words', 'todo'];
-  if (rung === 'check') return ['Things to check', 'todo'];
   if (rung === 'picture') {
     const pic = t.post.picture;
     if ((pic.poster && pic.poster.state === 'making') || (pic.media && pic.media.making)) return ['Making the picture', 'busy'];
     return [pic.media ? 'Check the picture' : 'Add a photo', 'todo'];
   }
+  if (t.post.check.warnings.length) return ['Things to check', 'todo'];
   return [send ? 'Ready to send' : 'Ready to post', 'ready'];
 }
 // Nothing left to do before it goes out (or it already has).
-const postIsReady = (t) => t.stage !== 'failed' && ['post', 'scheduled', 'out', 'results'].includes(postRung(t));
+const postIsReady = (t) => t.stage !== 'failed' && (['results', 'done'].includes(postRung(t)) || t.stage === 'scheduled'
+  || (postRung(t) === 'post' && !t.post.check.warnings.length));
 
 // The apps a post is for, as brand icon ids.
 function postApps(platform) {
@@ -5546,7 +5584,7 @@ function postBodyHtml(t, sched) {
         </div>
         <div class="post-right">
           <div class="post-steps">
-            ${postWordsStep(t)}${postCheckStep(t)}${postWhenStep(t, sched)}${postResultsStep(t)}
+            ${postWordsStep(t)}${postWhenStep(t, sched)}${postResultsStep(t)}
           </div>
           <div class="post-foot">
             <label class="week-check"><input type="checkbox" class="week-done" ${t.done ? 'checked' : ''} aria-label="Posted: ${escapeHtml(t.topic)}"> <span>Posted</span></label>

@@ -40,24 +40,24 @@ yes / assisted / no, time, hesitations, errors, and quotes.
    sound like you, then approve it."
    - Start from a fresh browser so they see the Welcome screen. Note
      whether they find Change the wording when something is wrong.
-2. **Plan your week.** "You have about 3 hours for marketing next week.
-   Get the tool to plan it."
-   - Note whether they find "Plan my week" (Home, or the Posts page)
-     without help.
+2. **Plan your week.** "You want to put out 3 posts next week. Get the
+   tool to plan them."
+   - Note whether they find Plan my week without help (Home when nothing
+     is planned, the Posts page, or the menu under Posts).
 3. **Get a draft.** "Get the tool to write a post you might really use
    this month for your business."
-   - Whatever they choose is fine. Note how they started it: a start on
-     Home (offer, news, video), a post card on Posts, All tools, or the
-     search bar. Note whether they follow the post card on to Picture,
-     When and Check.
+   - Whatever they choose is fine. Note how they started it: New post
+     (on Home, on Posts or in the menu), a planned post on Home or Posts,
+     Help → All tools, or Search. Note whether they follow the post card's
+     steps: Words, Picture (or Video), Post.
 4. **Ask for a change.** "You want that draft to be shorter (or any change
    you like). Ask the tool to change it, then mark it ready."
-   - Note whether they do it in the open draft, from the post card, or
-     in All drafts.
+   - Note whether they do it on the post card (Ask for changes) or in
+     All drafts.
 5. **Find a skill.** "Find the part of the tool that writes a WhatsApp
    broadcast to your customers."
-   - Any route is fine; note which one (a start on Home, More → All
-     tools, search, How it works).
+   - Any route is fine; note which one (New post → Share some news or
+     Promote an offer with WhatsApp, Search, or Help → All tools).
 6. **Adjust your voice.** "You feel the tool sounds a bit too formal for
    you. Change that for future drafts."
 
@@ -125,7 +125,12 @@ project is marked. Note the delete date in the results folder.
 
 ## Observation sheet columns
 
-`participant, task, completed (yes/assisted/no), seconds, hesitations, errors, quotes`
+`participant, task, completed (yes/assisted/no), seconds, hesitations, errors, route, first menu item, quotes`
+
+- **route**: how they started (New post, a planned post on Home, Posts,
+  Search, Help → All tools, other).
+- **first menu item**: the first item they opened in the left menu for
+  that task, or "none" if they stayed on the page.
 
 ## Data handling
 

@@ -23,8 +23,9 @@ confirm it.**
    - **Posts · Messages · Insights · Business**: click one to open or close
      its list of pages. A number beside Messages is how many are waiting.
      All drafts is under **Posts**; Customers (who may get your broadcasts)
-     under **Messages**; Ad results under **Insights**; Photos & videos, All
-     tools, How it works and Settings under **Business**.
+     under **Messages**; Ad results and Customer topics under **Insights**;
+     Photos & videos, Settings and **Help** under **Business**. Help holds How
+     it works and All tools (every tool by goal); Search also finds any tool.
    - **Connected apps**: switch each app on or off.
    - **Your business**, at the bottom: which business you are working on.
      Click it to switch. Everything you see and make belongs to that
@@ -62,7 +63,7 @@ Two words mean yes: **Use this** accepts a step inside a post, and
    **Change the wording** and type straight into the text.
 5. Click **Sounds like me: create my business**. You land on **Home**.
 
-The kind of business sets what Home offers. A shop sees **Promote an offer
+The kind of business sets what **New post** offers. A shop sees **Promote an offer
 or product**, **Share some news**, **Make a short video** and **Answer a
 customer**. A company sees **Share company news**, **Publish a report**,
 **Supplier or partner information** and **Handle an enquiry**, and before
@@ -135,9 +136,13 @@ days before a Meta token ends, and again once it has ended.
 
 ## 3. One post from start to finish
 
-### Step A. Start the post (Home)
+### Step A. Start the post (New post)
 
-1. On **Home**, under **What do you want to post?**, click
+Home shows **Needs you**, then this week's posts, each with the step it is
+on, then **How did it do?**: posts that are out and still need their
+numbers. Click a post to open it on **Posts**.
+
+1. Click **New post** (top of Home or Posts, or in the menu), then
    **Promote an offer or product**.
 2. **Where will you post it?**: pick Instagram, Facebook, TikTok, WhatsApp or
    LinkedIn.
@@ -154,8 +159,9 @@ days before a Meta token ends, and again once it has ended.
 > Only what you type or attach goes into the post. The assistant never makes
 > up prices, dates or results.
 
-Each post card shows where it is in one row: **Words → Check → Picture →
-Post → Scheduled → Out → Results**. The coloured step is the one to do now.
+Each post card shows where it is in one row of four dots: **Words → Picture
+(or Video) → Post → Results**. The coloured dot is the one to do now. A post
+that needs no picture has three.
 
 ### Step B. Finish the words (on the post card)
 
@@ -201,7 +207,8 @@ What happens next depends on where it goes:
 - **Facebook and Instagram**, with your own Page connected: you see exactly
   what will go out, Meta's check and the brand check. Click **Post now** or
   **Schedule it**. A scheduled post is on the **Calendar** and goes out by
-  itself at its time, as long as Marketing OS is running. **Change the
+  itself at its time, but only while Marketing OS is running on this
+  computer (At a time says so). **Change the
   time** and **Cancel it** are on the post and the calendar.
 - **Email**, with Gmail on: the same check, to the group you picked. It goes
   out from your Gmail, one email each.
@@ -210,11 +217,13 @@ What happens next depends on where it goes:
   open the app, post it there, then click **Yes, it is posted**. At a time
   puts it on the calendar and **Needs you** reminds you.
 
-### Step E. The check (Posts → Check, step 2 on the post)
+### Step E. The check (inside the Post step)
 
-The brand check runs by itself and runs again before anything is sent.
-**Deeper check** opens Final Publish Approval for a full read-through: risky
-claims, wrong dates, off-brand lines. It suggests fixes; you decide.
+The brand check runs by itself. Anything it finds shows in the **Post** step,
+above the **Post** button, and it runs again on the words and the picture
+together before anything is sent. **Deeper check** (in the same step) opens
+Final Publish Approval for a full read-through: risky claims, wrong dates,
+off-brand lines. It suggests fixes; you decide.
 
 ### Step F. Follow it (Posts → Calendar)
 
@@ -227,8 +236,7 @@ claims, wrong dates, off-brand lines. It suggests fixes; you decide.
 
 **Needs you** lists what only you can do, most urgent first (marked
 **Now**), each with one button: a post that didn't go out (**See why**),
-anything waiting for your OK, this week's posts still to
-finish and what they need (**Open Posts**), messages to answer (**Open
+anything waiting for your OK, messages to answer (**Open
 Inbox**), an AI photo to check (**Compare and check**), a Meta token ending (**Settings**). When
 it says **Nothing needs you right now**, you are done.
 
@@ -241,7 +249,7 @@ it says **Nothing needs you right now**, you are done.
 Someone wrote in: a customer on WhatsApp, a salon asking for trade
 prices, a supplier, an investor or a reporter.
 
-1. **Home → Answer a customer** (a company sees **Handle an enquiry**), or
+1. **New post → Answer a customer** (a company sees **Handle an enquiry**), or
    the **Messages** tab.
 2. Click **+ Add a message**. Fill in **From**, pick **Came in through**,
    and paste **The message**. Click **Add and draft a reply**.
@@ -328,7 +336,7 @@ check says so.
 
 ### A WhatsApp broadcast or email newsletter
 
-1. Home → **Share some news** or **Promote an offer**, pick **WhatsApp**,
+1. **New post** → **Share some news** or **Promote an offer**, pick **WhatsApp**,
    then **Write my draft**.
 2. On the open post, under **Who gets it**, pick **Everyone** or a group.
    Only people who agreed to updates are counted.
@@ -365,7 +373,7 @@ who saved your number.
 ### Insights: what your numbers and customers say
 
 1. Click **Insights** in the menu. Pick a page: **Numbers**,
-   **Customers**, **Competitors**, **Post campaigns** or **Trends**.
+   **Customer topics**, **Competitors**, **Post campaigns** or **Trends**.
 2. Pick the range (**Last 7 days**, **Last 30 days**, **This month**, **Last
    month**, **This quarter** or **Custom range**) and **Compare with**
    (**Previous period**, **Custom range** or **No comparison**). Each number
@@ -390,7 +398,7 @@ who saved your number.
    records or Google Sheets), click **Show its columns**, name it, pick the
    date column and the number column (or "count the rows"), tick **It's
    money (RM)** if it is, and click **Add this sheet**.
-6. **Customers**: the first time, click **Suggest topics** (or **Type my
+6. **Customer topics**: the first time, click **Suggest topics** (or **Type my
    own**), edit the list and click **Save topics**. Your messages are sorted
    into those topics in a minute; new ones get their topic when the Inbox
    drafts a reply. Change any message's topic from its drop-down.
@@ -428,7 +436,7 @@ changes those campaigns. The download icon saves the table as a CSV file.
 
 ### Find, finish or reuse any draft
 
-**Business → More → All drafts**. Filter by **Draft**,
+**Posts → All drafts**. Filter by **Draft**,
 **Ready**, **Waiting for your OK**, **Scheduled**, **Sent**, **Failed to
 post**. Click a draft to read it, then **Request Changes**, **Use this as
 is** or **Move back to draft**. **Copy** and **Download .txt** on every
@@ -439,7 +447,7 @@ Reference a prior draft** under the request box.
 
 ## 5. Every tool, one by one
 
-How to open any tool: **Business → More → All tools** → the goal group
+How to open any tool: **Business → Help → All tools** → the goal group
 shown → click the tool (the first in each group is marked **Start here**),
 or type its name in **Search**. Every tool box has the same buttons: type your
 request (**Use this example** fills in an example to edit), optional **+ Add
@@ -473,7 +481,7 @@ this draft** chips that open the natural next tool with this draft attached.
   Production**.
 
 **3. Audience Analysis** (fully autonomous)
-- *Where*: **Insights → Customers → Write the note**, or All tools.
+- *Where*: **Insights → Customer topics → Write the note**, or All tools.
 - *Type*: what customers ask, say and review. Example: "Most WhatsApp
   questions are about delivery to Subang and whether we do custom cards.
   Shopee reviews mention packaging a lot. Who are our main customers?"
@@ -521,7 +529,7 @@ this draft** chips that open the natural next tool with this draft attached.
   Writing**, **Landing Page Copy**.
 
 **8. Caption Writing** (fully autonomous)
-- *Where*: **Home → Promote an offer or product** or **Share some news**
+- *Where*: **New post → Promote an offer or product** or **Share some news**
   (any platform except WhatsApp), or All tools.
 - *Type*: the offer and the facts. Example: "Instagram caption for our new
   kaya toast set, RM9.90, weekdays from 1 Dec."
@@ -555,7 +563,7 @@ this draft** chips that open the natural next tool with this draft attached.
 - *You get*: a design brief at the right size.
 
 **12. Script Writing** (fully autonomous)
-- *Where*: **Home → Make a short video**, or All tools → Make a short video.
+- *Where*: **New post → Make a short video**, or All tools → Make a short video.
 - *Type*: the topic, length and hook. Example: "30-second Reel showing how we
   make our kaya toast. Hook: 'Our kaya takes 3 hours. Worth it.'"
 - *You get*: timed beats: what to show, what to say, the on-screen text.
@@ -633,7 +641,7 @@ this draft** chips that open the natural next tool with this draft attached.
 ### Orchestrate: check, then send
 
 **21. Final Publish Approval** (human-led)
-- *Where*: **Posts → Check → Deeper check**, the **Final Publish Approval**
+- *Where*: **Posts → Post → Deeper check**, the **Final Publish Approval**
   chip under any draft, or All tools → Check or reuse a finished post.
 - *Type*: the finished text and the original facts. Example: "Check this
   WhatsApp broadcast before I send it tomorrow: ... The brief was: RM25, walk
@@ -643,7 +651,7 @@ this draft** chips that open the natural next tool with this draft attached.
   approves; you decide.
 
 **22. Newsletter And Broadcast** (fully autonomous)
-- *Where*: **Home → Promote an offer / Share some news → WhatsApp**, or All
+- *Where*: **New post → Promote an offer / Share some news → WhatsApp**, or All
   tools → Promote / Tell customers some news.
 - *Type*: the real news. Example: "WhatsApp broadcast: new Christmas brunch
   set, RM25, walk in from 1 Dec, weekends only."
@@ -661,7 +669,7 @@ this draft** chips that open the natural next tool with this draft attached.
   follow-up.
 
 **24. Reply and Route** (human-assisted)
-- *Where*: **Messages → Inbox** (or **Home → Answer a customer / Handle an
+- *Where*: **Messages → Inbox** (or **New post → Answer a customer / Handle an
   enquiry**), **+ Add a message**, or All tools → Answer a message.
 - *Type*: paste the message and say where it came from. Example: "Hi, my
   hair very frizzy after rebonding. Which treatment should I buy? Can COD?"

@@ -146,9 +146,11 @@ Taking over the project: read "Next person: start here" at the end of
   drafts, profiles and briefs are never translated):
   - **Welcome**: shown until a business is picked in that browser. Set up
     my business, or open an existing one.
-  - **Home**: **Needs you** first (the only to-do list, incl. this week's
-    posts still to finish and messages to answer), then "What do you want
-    to post?" Starts that follow the kind of business set at set up: a
+  - **Home** is This week: **Needs you** first (messages to answer, AI
+    photos to check, anything that failed or waits for an OK), then this
+    week's posts as rows with the step each is on, then **How did it do?**
+    (posts that are out with no numbers yet). Every post starts from **New
+    post**, which offers starts that follow the kind of business set at set up: a
     shop gets offer, news, short video, answer a customer; a company
     selling to other businesses gets company news, report,
     supplier/partner information, handle an enquiry (LinkedIn, email
@@ -158,9 +160,10 @@ Taking over the project: read "Next person: start here" at the end of
   - **Posts**: this week's posts as short rows (`plans.js`),
     the soonest campaign's posts first; a row opens its post under it, one at
     a time. Each row's dots are one status
-    ladder: Words → Check → Picture → Post → Scheduled → Out → Results
-    (Send instead of Post for WhatsApp and email; no Scheduled for one
-    the owner puts up). Results hold views, likes, comments, replies
+    ladder of four steps: Words → Picture (Video on a video post) → Post →
+    Results (Send instead of Post for WhatsApp and email; no Picture on a
+    post that needs none). The brand check is part of the Post step: what it
+    finds shows above the Post button, and Scheduled is a state of that step. Results hold views, likes, comments, replies
     and orders (`results.js`). Its steps are inline:
     the words are written, edited, gap-filled (`[NEED: ...]` → library),
     rewritten and accepted with **Use this** on the card; **Make the
@@ -176,10 +179,10 @@ Taking over the project: read "Next person: start here" at the end of
     facts to use as given. Each planned post keeps a reason in the
     plan (only without digits; not shown on the post). Plans, reports and checks are folded under
     **Advice and plans**. Ticking a post as posted adds a MEMORY.md line.
-  - **Business → More**: All tools (nine goals from a fixed table, each
-    with the 2-4 skills that do it), Photos & videos, All drafts, and
-    **How it works** (the four pipeline stages, the three maturity tiers,
-    the **Map** and the **Chart**). The skill panel shows its skill name
+  - **Business → Help**: one tab strip for **How it works** (the four
+    pipeline stages, the three maturity tiers), **All tools** (nine goals
+    from a fixed table, each with the 2-4 skills that do it; Search finds any
+    tool too), the **Map** and the **Chart**. The skill panel shows its skill name
     and tier; the maturity ladder is under "How this tool works".
   - **Advertise** (a posted post, or Insights → Ad results): shows a
     published Facebook or Instagram post to more people for a set total and

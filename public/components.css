@@ -1403,7 +1403,13 @@ a.sc-chip:hover { color: var(--text-primary); }
 .po-tab { position: relative; min-height: 36px; padding: 0 16px; border: 0; background: none; color: var(--text-secondary); font: 600 var(--fs-sm) var(--font); cursor: pointer; white-space: nowrap; transition: color 160ms ease; }
 .po-tab.on { color: var(--ink); }
 .po .post-when { margin: 0; }
-.po.is-now .post-when { display: none; }
+.po.is-now .post-when, .po.is-now .po-later-note { display: none; }
+.po .po-later-note { flex-basis: 100%; margin: 0; }
+/* The brand check's findings, inside the Post step since 13 Dec 2026. */
+.post-check { margin: 0 0 12px; padding: 10px 12px; border-radius: 10px; background: var(--rail); }
+.post-check p { margin: 0 0 6px; font-size: var(--fs-sm); }
+.post-check .post-warnings { margin: 0 0 6px; }
+.post-check-ok { margin: 0 0 10px; }
 #view .po .po-go { width: auto; min-width: 116px; margin-left: auto; justify-content: center; display: inline-flex; align-items: center; gap: 8px; }
 .po-go .licon { transition: transform 240ms var(--ease-spring); }
 .po-go:hover .licon { transform: translate(2px, -2px); }
@@ -1907,3 +1913,10 @@ fieldset > .bo-money { margin-top: 10px; }
   .vt-card:hover { transform: none; }
   .vt-glow { display: none; }
 }
+
+/* Home = This week (13 Dec 2026): the Posts rows, each opening its post. */
+.home-week { margin: 0 0 24px; }
+.home-week-title { margin: 22px 0 6px; font-size: var(--fs-lg); }
+.home-week .post-row { text-decoration: none; }
+.home-week-acts { margin-top: 12px; }
+.home-week-acts a { width: auto; text-decoration: none; }

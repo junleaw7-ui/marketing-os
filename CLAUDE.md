@@ -277,14 +277,20 @@ One menu on the left holds every page (`shell.js`, after the Component
 Library's Sidebar 3.0): search (Ctrl K), Home, New post, then groups that
 open to their pages, then Connected apps and the business being worked on.
 Its button or Ctrl B hides it completely, and a slim bar with the page name
-takes its place. The dashboard has five tabs: Home (Needs you, then the post starts) ·
-Posts (incl. Calendar) · Messages (Inbox, Customers) · Insights (incl. Ad
-results) · Business (incl. More: All tools, Photos & videos, All drafts,
-How it works). A post is made on its own card: Home's **Write my draft**
+takes its place. The dashboard has five tabs: Home (This week, 13 Dec 2026: Needs you,
+this week's posts with the step each is on, then **How did it do?** for posts
+out with no numbers) · Posts (incl. Calendar, All drafts) · Messages (Inbox,
+Customers) · Insights (incl. Ad results; its message-topic tab is **Customer
+topics**) · Business (Brand profile, Shop, Photos & videos, Activity,
+Settings, **Help**: How it works and All tools on one tab strip; Search also
+finds any tool). A post is made on its own card: **New post**'s **Write my draft**
 saves the brief on the post and opens Posts, where the words are written,
 edited and accepted with **Use this**; **Add a photo** opens Photos &
 videos over the card. On Posts each post is one short row (app, topic, step
-dots, what it needs) that opens the card under it, one at a time.
+dots, what it needs) that opens the card under it, one at a time. A card has
+four steps: Words, Picture (Video on a video post), Post, Results; the brand
+check is inside Post (above the button, run again before anything goes out),
+and At a time says it goes out only while Marketing OS is running.
 They are one list, the soonest campaign's posts first and passed campaigns'
 last, with no campaign cards or headings. **Plan again** sits beside **New
 post** and opens over a blurred page.  Owners see two words for yes: **Use this** for a

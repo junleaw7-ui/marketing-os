@@ -37,7 +37,7 @@ const MENU = [
     id: 'insights', icon: 'chart-column', label: 'Insights',
     items: [
       { href: '#/insights?tab=numbers', label: 'Numbers', tab: 'numbers' },
-      { href: '#/insights?tab=customers', label: 'Customers', tab: 'customers' },
+      { href: '#/insights?tab=customers', label: 'Customer topics', tab: 'customers' },
       { href: '#/insights?tab=competitors', label: 'Competitors', tab: 'competitors' },
       { href: '#/insights?tab=campaigns', label: 'Post campaigns', tab: 'campaigns' },
       { href: '#/insights?tab=trends', label: 'Trends', tab: 'trends' },
@@ -52,9 +52,9 @@ const MENU = [
       { href: '#/shop', label: 'Shop', on: (r) => r === '/shop' },
       { href: '#/studio', label: 'Photos & videos', on: (r) => r === '/studio' },
       { href: '#/activity', label: 'Activity', on: (r) => r === '/activity' },
-      { href: '#/create', label: 'All tools', on: (r) => r === '/create' },
-      { href: '#/how', label: 'How it works', on: (r) => ['/how', '/map', '/chart', '/more'].includes(r) },
       { href: '#/settings', label: 'Settings', on: (r) => r === '/settings' },
+      // Help holds How it works and All tools (13 Dec 2026); tools are also in Search.
+      { href: '#/how', label: 'Help', on: (r) => ['/how', '/create', '/map', '/chart', '/more'].includes(r) },
     ],
   },
 ];
@@ -133,7 +133,7 @@ function crumbsOf(route) {
   const item = group.items.find((it) => menuIsOn(it, route));
   const home = GROUP_PAGE[group.id];
   list.push({ label: group.label, href: item && item.href === home ? '' : home });
-  if (['/map', '/chart', '/more', '/onboard'].includes(route)) {
+  if (['/map', '/chart', '/create', '/more', '/onboard'].includes(route)) {
     if (item && route !== '/more') list.push({ label: item.label, href: item.href });
     list.push({ label: PAGE_NAMES[route] });
   } else if (!['#/posts', '#/inbox'].includes(item.href)) list.push({ label: item.label });
