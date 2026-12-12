@@ -3697,7 +3697,9 @@ function unfinishedPosts(b) {
   const needsPicture = (t) => t.post.picture.needed && !(t.post.picture.media && t.post.picture.media.usable);
   const words = open.filter(needsWords).length;
   const picture = open.filter((t) => !needsWords(t) && needsPicture(t)).length;
-  return { total: open.length, words, picture, when: open.length - words - picture };
+  // Saved (often with Save for later) more than two days ago and still no words.
+  const idle = open.filter((t) => t.post.words.needed && t.stage === 'todo' && t.addedAt && Date.now() - Date.parse(t.addedAt) > 2 * 24 * 3600 * 1000).length;
+  return { total: open.length, words, picture, when: open.length - words - picture, idle };
 }
 
 /* ---------- The bell and the menu counts (notices.js) ---------- */

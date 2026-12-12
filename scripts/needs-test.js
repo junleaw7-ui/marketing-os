@@ -156,4 +156,12 @@ test('the backup and the Meta token are shown to admins only', () => {
   assert.strictEqual(buildNeeds({ now, backup, tokens, metaLinked: true, role: 'admin' }).total, 2);
 });
 
+test('posts saved for later with no words come back after two days', () => {
+  const r = buildNeeds({ now, unfinished: { total: 3, words: 3, picture: 0, when: 0, idle: 2 } });
+  const idle = r.items.find((i) => i.kind === 'idle');
+  assert.match(idle.title, /^2 saved posts still waiting for words/);
+  assert.strictEqual(idle.urgent, false);
+  assert.strictEqual(buildNeeds({ now, unfinished: { total: 1, words: 1, picture: 0, when: 0, idle: 0 } }).items.some((i) => i.kind === 'idle'), false);
+});
+
 console.log(`\n${passed} passed`);

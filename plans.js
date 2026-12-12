@@ -128,6 +128,9 @@ function createPlans({ root, clientsDir }) {
     campaign: cleanCampaign(t.campaign),
     done: false,
     source: t.source || 'plan',
+    // When it was added: a post saved for later and never started is
+    // brought up again in Needs you after two days.
+    addedAt: new Date().toISOString(),
     // Who on the team started it ('' with sign-in off).
     ...(t.by ? { by: String(t.by).slice(0, 80) } : {}),
     // A test post: the same post as testOf with one thing changed (`test`,

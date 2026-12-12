@@ -183,7 +183,7 @@
 
           <div class="modal-actions np-foot">
             <button type="button" class="ghost-btn" id="np-back">${licon('chevron-left', 16)} Back</button>
-            <div class="ma-right"><span class="np-sum" id="np-sum"></span><button type="submit" class="run-btn" id="np-go">${licon('wand-sparkles', 16)} Write my draft</button></div>
+            <div class="ma-right"><span class="np-sum" id="np-sum"></span><button type="button" class="secondary-btn" id="np-later">${licon('bookmark', 16)} Save for later</button><button type="submit" class="run-btn" id="np-go">${licon('wand-sparkles', 16)} Write my draft</button></div>
           </div>
         </form>`;
 
@@ -286,8 +286,13 @@
         return v;
       }
 
+      // Save for later: the post is kept on Posts with its brief, nothing is
+      // written yet. Needs you brings it up again after two days.
+      let later = false;
+      $('#np-later').addEventListener('click', () => { later = true; $('.np-form').requestSubmit(); later = false; });
       $('.np-form').addEventListener('submit', async (e) => {
         e.preventDefault();
+        const saveOnly = later;
         const v = values();
         if (!v.what) {
           const el = $('#np-other') || $('[data-text]');
@@ -297,8 +302,8 @@
         const missing = s.fields.find((f) => f.required && f.id !== 'what' && !v[f.id]);
         if (missing) { fieldError($(`[data-text="${missing.id}"]`), 'Fill this in first.'); return; }
         if (files.some((f) => f.uploading)) { showToast('Wait a moment: a file is still being added.', 'error'); return; }
-        const go = $('#np-go');
-        go.disabled = true;
+        const go = $('#np-go'); const laterBtn = $('#np-later');
+        go.disabled = true; laterBtn.disabled = true;
         try {
           let firstTask = null;
           for (const g of appGroups()) {
@@ -316,12 +321,18 @@
             if (postOnDay && made) await planFetch(`/plan/tasks/${encodeURIComponent(made.id)}`, 'PATCH', { clientName: client, postAt: new Date(`${postOnDay}T09:00`).toISOString() });
           }
           if (!firstTask) throw new Error('Could not start this post.');
+          if (saveOnly) {
+            m.close();
+            showToast('Saved. It waits on Posts until you write it.', 'success');
+            location.hash = `#/posts?open=${encodeURIComponent(firstTask.id)}`;
+            return;
+          }
           state.pendingWrite = { client, taskId: firstTask.id, files: files.filter((f) => f.id).map((f) => f.id) };
           m.close();
           location.hash = `#/posts?write=${encodeURIComponent(firstTask.id)}`;
         } catch (err) {
           showToast(err.message || 'Could not start this post.', 'error');
-          go.disabled = false;
+          go.disabled = false; laterBtn.disabled = false;
         }
       });
       paint();

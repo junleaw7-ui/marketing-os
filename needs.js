@@ -45,6 +45,18 @@ function buildNeeds({ messages = [], actions = [], media = [], designs = [], pos
     });
   }
 
+  // Posts saved for later that nobody started: brought up again each day
+  // until they have words (or are taken off).
+  if (unfinished && unfinished.idle) {
+    const n = unfinished.idle;
+    out.push({
+      kind: 'idle', urgent: false, at: now - 2,
+      title: `${n} saved post${n === 1 ? '' : 's'} still waiting for words`,
+      detail: 'Saved more than two days ago. Write them or take them off.',
+      go: { type: 'link', href: '#/posts', label: 'Open Posts' },
+    });
+  }
+
   // More than two waiting for an OK: one line, so Home stays short.
   const pending = actions.filter((a) => a.status === 'pending');
   if (pending.length > 2) {
@@ -163,7 +175,7 @@ function buildNeeds({ messages = [], actions = [], media = [], designs = [], pos
     }
   }
 
-  const ORDER = { failed: 0, paused: 1, backup: 1, token: 2, outbox: 3, post: 4, week: 5, inbox: 6, check: 7, canva: 8 };
+  const ORDER = { failed: 0, paused: 1, backup: 1, token: 2, outbox: 3, post: 4, week: 5, idle: 5, inbox: 6, check: 7, canva: 8 };
   out.sort((a, b) => (b.urgent - a.urgent) || (ORDER[a.kind] - ORDER[b.kind]) || (b.at - a.at));
   return { total: out.length, items: out.slice(0, MAX) };
 }
