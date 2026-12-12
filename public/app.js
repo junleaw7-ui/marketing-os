@@ -2671,12 +2671,36 @@ function refreshMenuCounts() {
 }
 async function loadMenuCounts() {
   const business = state.activeClient;
+  startLive();
   try {
     const c = await fetchJson(`/counts?client=${encodeURIComponent(business)}${viewAsQ()}`);
     if (business !== state.activeClient) return; // switched meanwhile
     paintMenuCounts({ ...c.messages, posts: c.posts, waiting: c.waiting });
     if (window.NOTICES) NOTICES.paint(c.notices);
   } catch (err) { paintMenuCounts({}); }
+}
+
+// Live updates (live.js): the server says when something changed for this
+// business; the counts and the bell are fetched again, and Needs you on
+// Home. Pages being worked on are not redrawn under the owner's hands.
+// If the line drops, the browser reconnects, and the minute refresh stays.
+let liveSource = null;
+let liveClient = null;
+let liveTimer = null;
+function startLive() {
+  if (typeof EventSource === 'undefined' || !state.businessChosen) return;
+  if (liveSource && liveClient === state.activeClient) return;
+  if (liveSource) liveSource.close();
+  liveClient = state.activeClient;
+  liveSource = new EventSource(`/live?client=${encodeURIComponent(liveClient)}`);
+  liveSource.addEventListener('change', () => {
+    clearTimeout(liveTimer);
+    liveTimer = setTimeout(() => {
+      refreshMenuCounts();
+      const needs = document.getElementById('home-needs');
+      if (needs && !needs.contains(document.activeElement)) renderHomeNeeds(needs);
+    }, 400);
+  });
 }
 
 function postDashboard(url, body) {

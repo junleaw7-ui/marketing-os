@@ -51,6 +51,7 @@ const { createCanvaMaker } = require('./canva');
 const { buildNeeds } = require('./needs');
 const { buildNotices, createNoticeReads } = require('./notices');
 const { createTeamAlerts } = require('./team-alerts');
+const { createLive } = require('./live');
 const { createBrandVersions } = require('./brand-versions');
 const { createImportIssues } = require('./import-issues');
 const { words: countWords, wordEdits, editShare } = require('./edits');
@@ -111,6 +112,29 @@ app.use('/shop/sales/sheet', express.json({ limit: '22mb' }));
 app.use('/shop/sales/preview', express.json({ limit: '25mb' }));
 app.use('/shop/sales/import', express.json({ limit: '8mb' }));
 app.use(express.json());
+
+// Live updates (live.js): after any change that worked, open pages of that
+// business hear "change" and fetch their counts again. A change with no
+// business named (a setting, a webhook) is told to every page.
+const LIVE = createLive();
+function liveTell(business, kind) { LIVE.tell(business, kind); }
+app.use((req, res, next) => {
+  if (req.method === 'GET' || req.method === 'HEAD' || /^\/(notices\/read|runs|live)(\/|$)/.test(req.path)) return next();
+  res.on('finish', () => {
+    if (res.statusCode >= 400) return;
+    const named = req.body && typeof req.body.clientName === 'string' ? req.body.clientName : typeof req.query.client === 'string' ? req.query.client : null;
+    liveTell(named !== null && isKnownBusiness(named) ? named : '*', 'change');
+  });
+  next();
+});
+app.get('/live', (req, res) => {
+  const business = typeof req.query.client === 'string' && isKnownBusiness(req.query.client) ? req.query.client : null;
+  if (business === null) return res.status(400).json({ error: 'Unknown business.' });
+  // The online copy is reached through another host's link, which may not
+  // keep a line open: 204 tells the page to stop asking; counts still refresh.
+  if (ONLINE) return res.status(204).end();
+  LIVE.open(req, res, business);
+});
 
 /* ---------- The team: sign-in and roles (team.js) ---------- */
 // With nobody on the team, sign-in is off and every request is the owner's
