@@ -3,9 +3,10 @@
 About 65 minutes, one participant at a time, on the researcher's laptop
 with the dashboard running at http://127.0.0.1:3000.
 
-Who takes part: someone who does the marketing for a real Malaysian SME,
-either the owner or a member of its in-house marketing team. Record which
-(owner / staff) and how many people share the marketing work.
+Who takes part: someone who does the marketing for a real Malaysian small
+business without a proper marketing team: the owner, or a worker who helps
+them. Record which (owner / worker) and how many people share the marketing
+work.
 
 ## Before the session (researcher)
 
@@ -66,10 +67,10 @@ yes / assisted / no, time, hesitations, errors, and quotes.
 6. **Adjust your voice.** "You feel the tool sounds a bit too formal for
    you. Change that for future drafts."
 
-Optional, not scored, only for staff who don't approve posts themselves:
-turn team sign-in on, sign them in as a Writer and ask them to send a
-ready post for approval. Note whether they understand that a manager
-approves it before it goes out. Keep it out of the six-task count and SUS.
+Optional, not scored, for owners with workers: turn team sign-in on, sign
+them in as a Worker and ask them to post a ready post. Note whether they
+understand that only the owner changes the ad limits. Keep it out of the
+six-task count and SUS.
 
 Skill runs take up to 2 minutes. Say so the first time, and use the
 waiting time to ask what they expect to see.

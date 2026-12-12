@@ -9,7 +9,7 @@ tried. Update a line when its state changes; say only what was really run.
 - **Real**: used for real, with real accounts.
 - **Not run for real**: built and tested, but never against the real service.
 
-Last updated 13 Dec 2026.
+Last updated 13 Dec 2026 (owner and workers).
 
 ## Set up and brand
 
@@ -17,7 +17,7 @@ Last updated 13 Dec 2026.
 |---|---|---|
 | Add my business (form, drop files, read the website) | `business-read.js`, `library-import.js` | Tests |
 | Brand profile (`BRAND.md`) | Business → Brand profile | Tests |
-| Brand profile versions; a Writer's change waits for a Manager | `brand-versions.js` | Tests; banner looked at with a made-up change |
+| Brand profile versions (each save goes live, earlier ones kept) | `brand-versions.js` | Tests |
 | Business library (facts, products, contacts, answers) | `library.js` | Tests |
 
 ## Posts
@@ -64,15 +64,13 @@ Last updated 13 Dec 2026.
 | Type a post's numbers in one line (quick results) | `public/quick-results.js` | Tests; looked at |
 | Competitors and Trends from the web | `scout.js` | Tests |
 
-## Team
+## Owner and workers
 
 | Feature | Where | State |
 |---|---|---|
-| Sign-in, invite links, roles (Admin, Manager, Writer, Viewer) | `team.js` | Tests |
-| View as (admin sees the dashboard as another role) | `shownRole` in `server.js`, `public/team-view.js` | Looked at |
-| The bell (alerts for whoever acts next) | `notices.js`, `public/notices-view.js` | Tests, looked at |
+| Sign-in, invite links, two roles (Owner, Worker) | `team.js` | Tests; a worker signed in and was refused an owner-only change on the look-only copy |
+| The bell (the owner hears what went out or did not; a worker, what they prepared) | `notices.js`, `public/notices-view.js` | Tests, looked at |
 | Counts on the menu (messages, posts to finish, waiting for an OK) | `GET /counts` | Looked at |
-| Team chat alerts (Teams, Slack, Google Chat, Discord) | `team-alerts.js` | Tests; never sent to a real chat |
 | Live updates (counts, bell and Needs you catch up by themselves) | `live.js` | Tests; the page's connection looked at. A change reaching another open page was not tried, because the look-only copy refuses changes |
 | Activity: what went out, who prepared and approved it | `activity.js`, `public/activity-view.js` | Tests, looked at |
 | Activity: period, CSV and Print report (with sign-off lines) | `public/activity-view.js` | Looked at |
@@ -93,3 +91,6 @@ Last updated 13 Dec 2026.
 - Skill map and Pipeline chart pages (12 Dec 2026): All tools and Settings
   → Usage cover them.
 - Canva (11 Dec 2026): retired.
+- View as, Team chat alerts and the Insights Team tab (13 Dec 2026): built
+  for an in-house department; Marketing OS is now for a small business
+  owner, alone or with a few workers.

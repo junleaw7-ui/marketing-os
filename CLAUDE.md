@@ -131,32 +131,35 @@ removed with `--disallowedTools`, and only listed read and draft tools
 are allowed with `--allowedTools`, so this holds even if a prompt asks
 otherwise. Data from apps is `[EXTERNAL]`.
 
-The users are an in-house marketing team (12 Dec 2026, `team.js`,
-`public/team-view.js`). With nobody on the team, sign-in is off and one
-person (the admin) uses it as before. Settings → **Team** turns sign-in on
-(the first admin), makes one-time invite links (7 days; nothing is
-emailed) and sets each person's role: **Admin** (also the team, connected
-apps, ad limits, backups), **Manager** (approves anything that goes out,
-pauses sending, customers), **Writer** (plans, writes and prepares posts,
-emails and replies, which wait as pending actions: **Send for approval**),
-**Viewer** (reads only). The server checks every change against the role
-before any route runs (`needs()` in `team.js`); a waiting send shows who
-prepared it and is approved on Activity (Needs you → Look and approve).
-The activity log names who prepared and who approved.
+The users are the owners of small businesses without a proper marketing
+team, alone or with a few workers (13 Dec 2026, the owner's choice; it
+replaces the in-house department of 12 Dec). `team.js`,
+`public/team-view.js`: with nobody on the team, sign-in is off and the
+owner uses it alone. Settings → **Team** turns sign-in on (the owner),
+makes one-time invite links (7 days; nothing is emailed) and gives each
+person one of two roles: **Owner** (everything, including the money and the
+set-up: ad limits, Test or Real ads, ad targets, the team, connected apps,
+backups, the kind of business) and **Worker** (everything else: writing,
+photos and videos, messages, approving and sending what goes out, and
+starting an ad within the owner's limits). The server checks every change
+against the role before any route runs (`needs()` in `team.js`). Every send
+still waits for a person's **Approve**, and the activity log names who
+prepared and who approved.
 From the DLMI spare-parts system (13 Dec 2026, `docs/FEATURES.md`): a bell
-(`notices.js`) tells whoever acts next; the menu shows counts (`GET /counts`);
-an admin can **View as** another role (`?as=`, pages only; changes are still
-checked against the real role); each post card shows who did each step and
-when; a Writer's brand profile change waits as a version for a Manager
+(`notices.js`) tells the owner what went out or did not and when a worker
+changed the brand profile, and a worker about what they prepared; the menu
+shows counts (`GET /counts`); each post card shows who did each step and
+when; every brand profile save is a version that goes live at once
 (`brand-versions.js`); import rows that could not be used wait in **Rows to
 fix** (`import-issues.js`); Activity has a period, CSV and **Print report**;
-Insights tables download as CSV; **Team chat alerts** post each send step to
-a Teams, Slack, Google Chat or Discord webhook (`team-alerts.js`); open pages
+Insights tables download as CSV; open pages
 refresh their counts by themselves (`live.js`, off in the online copy); phones
 get a tab bar along the bottom and an app manifest; **Save for later** on New
 post, with a Needs you reminder after two days; and Home reads a post's
 numbers from one typed line by fixed rules (`public/quick-results.js`), shown
-back before Save. The Skill map and Pipeline chart pages were removed.
+back before Save. The Skill map and Pipeline chart pages were removed, and
+View as, team chat alerts and the Insights Team tab (built for a department)
+were removed on 13 Dec.
 
 Sending and publishing need the owner's approval (`actions.js`). A skill
 whose access includes `propose` may call an app's `propose_...` tool,
@@ -249,7 +252,7 @@ team types them on the post card or Insights → Posts (`results.js`).
 A post with no numbers is "no numbers yet", never 0.
 
 Insights is a set of dashboards (`dashboards.js`, `ranges.js`), opening on
-the last 7 days (12 Dec 2026, for an in-house marketing team): **Overview ·
+the last 7 days (12 Dec 2026): **Overview ·
 Posts · Customer topics · Competitors · Trends · Sales · Ads**. Each tab
 has at most 4 number cards, then bar charts, donuts and sortable tables
 only: no line charts or sparklines. Overview: views, likes and comments

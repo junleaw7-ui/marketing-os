@@ -31,16 +31,16 @@ confirm it.**
      Click it to switch. Everything you see and make belongs to that
      business only. The sun or moon button beside it changes light and dark.
    - The button beside the name (or Ctrl B) hides the menu for more room.
-   - The **bell** beside it: what happened that is yours to know (a send
-     waiting for your OK, one you prepared that was approved or did not go
-     out, a brand profile change). Opening it marks them read.
+   - The **bell** beside it: what happened that is yours to know (a post
+     or message that went out or did not, and for the owner, a worker's
+     brand profile change). Opening it marks them read.
 4. On a phone, a bar along the bottom holds **Home · Posts · Messages ·
    Activity · Menu**, with the same numbers as the menu. To keep it on the
    phone's home screen like an app, use the browser's **Add to Home
    screen** (or **Install app**).
 
 Numbers in the menu and the bell catch up by themselves when something
-changes (a teammate saves a post, a send is approved), without a reload.
+changes (a worker saves a post, a send is approved), without a reload.
 
 **Language**: English, Bahasa Melayu or 中文 for the buttons and help text.
 Pick it on the **Welcome** screen, or later in **Business → Settings**.
@@ -452,23 +452,23 @@ Manager** (on ads that work well) opens Facebook Ads Manager with that
 campaign selected; you duplicate and publish it there. This page never
 changes those campaigns. The download icon saves the table as a CSV file.
 
-### Working as a team, and the record of what went out
+### Working with a few people, and the record of what went out
 
 - **Business → Activity**: everything that went out or was stopped, who
   prepared it and who approved it. Pick a period (**This month**, **Last
   month**, **Last 7 days**, **Last 30 days**), download it as a spreadsheet
   (the download button) or click **Print report** for a page with a summary
   and **Checked by / Signature / Date** lines.
-- **Settings → Team** (admin): roles, invite links, **View as** (see the
-  dashboard as a Manager, Writer or Viewer would; **Back to admin** returns)
-  and **Team chat alerts**: paste an incoming webhook link from Microsoft
-  Teams, Slack, Google Chat or Discord, and each send, approval and failure
-  is posted there. **Send a test** checks it.
+- **Settings → Team** (owner): turn on sign-in and invite the people who
+  help you with a link. Two roles: **Owner** (everything, including ad
+  limits, the team, connected apps and backups) and **Worker** (everything
+  else: writing, photos, messages, approving and posting, and starting an
+  ad within your limits).
 - Each post card shows who did each step and when (Words, Picture, Post,
   Results).
-- **Brand profile → Versions**: every saved change is kept. A Writer's change
-  waits for a Manager's **Approve** (or **Not approved**); drafts keep using
-  the approved profile until then.
+- **Brand profile → Versions**: every saved change is kept and goes live at
+  once; open a version to see what changed. The bell tells the owner when a
+  worker changed it.
 - **Rows to fix** (Customers, Shop, Sales): rows of an imported sheet that
   could not be used (no phone or email, no name) wait here instead of being
   dropped. Fill in what is missing and **Add it**, or **Leave it out**.
