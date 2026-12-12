@@ -56,6 +56,52 @@
       </div>`;
   }
 
+  const PERIODS = [['all', 'All'], ['this-month', 'This month'], ['last-month', 'Last month'], ['last-7', 'Last 7 days'], ['last-30', 'Last 30 days']];
+  function periodRange(k) {
+    const now = new Date();
+    if (k === 'this-month') return [new Date(now.getFullYear(), now.getMonth(), 1).getTime(), Infinity];
+    if (k === 'last-month') return [new Date(now.getFullYear(), now.getMonth() - 1, 1).getTime(), new Date(now.getFullYear(), now.getMonth(), 1).getTime()];
+    if (k === 'last-7') return [Date.now() - 7 * 864e5, Infinity];
+    if (k === 'last-30') return [Date.now() - 30 * 864e5, Infinity];
+    return [0, 0];
+  }
+  const preparedBy = (x) => { const s = x.steps.find((st) => st.event === 'prepared'); return s && s.by ? who(s.by) : ''; };
+
+  /* ---- The printable report ----
+   * After DLMI Spare Parts' audit report: a summary, every row on screen,
+   * and lines to sign. Opened in its own window and printed (or saved as a
+   * PDF) from the browser. Only what was recorded is in it. */
+  function printReport(found, periodLabel) {
+    const biz = (document.getElementById('profile-name') || {}).textContent || 'Marketing OS';
+    const count = (g) => found.filter((x) => x.group === g).length;
+    const made = new Date().toLocaleString('en-MY', { day: 'numeric', month: 'long', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+    const me = state.team && state.team.me && !state.team.me.solo ? state.team.me.name : '';
+    const range = found.length ? `${new Date(found[found.length - 1].at).toLocaleDateString('en-MY', { day: 'numeric', month: 'short', year: 'numeric' })} – ${new Date(found[0].at).toLocaleDateString('en-MY', { day: 'numeric', month: 'short', year: 'numeric' })}` : '';
+    const doc = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Activity report · ${esc(biz)}</title>
+      <style>
+        body{font:13px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;color:#161514;margin:32px}
+        h1{font-size:22px;margin:0 0 2px}p.meta{margin:0 0 18px;color:#6b665e}
+        .sum{display:flex;gap:10px;margin:0 0 18px}.sum div{flex:1;border:1px solid #e3ddd0;border-radius:8px;padding:8px 10px}.sum b{display:block;font-size:20px}
+        table{width:100%;border-collapse:collapse}th,td{text-align:left;vertical-align:top;padding:6px 8px;border-bottom:1px solid #e3ddd0}th{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:#6b665e}
+        td.st{white-space:nowrap}tr{break-inside:avoid}
+        .sign{display:flex;gap:40px;margin-top:40px}.sign div{flex:1;border-top:1px solid #161514;padding-top:6px;color:#6b665e}
+        @media print{body{margin:12mm}button{display:none}}
+      </style></head><body>
+      <h1>Activity report · ${esc(biz)}</h1>
+      <p class="meta">${esc(periodLabel)}${range ? ` · ${esc(range)}` : ''} · made ${esc(made)}${me ? ` by ${esc(me)}` : ''} · from Marketing OS's own records</p>
+      <div class="sum"><div><b>${count('sent')}</b>Sent or posted</div><div><b>${count('waiting')}</b>Waiting</div><div><b>${count('failed')}</b>Did not go out</div><div><b>${count('stopped')}</b>Stopped</div></div>
+      <table><thead><tr><th>Date</th><th>What</th><th>Apps</th><th>Status</th><th>Prepared by</th><th>Approved by</th></tr></thead><tbody>
+      ${found.map((x) => `<tr><td>${esc(full(x.at))}</td><td>${esc(x.title)}${x.result && x.group === 'failed' ? `<br><small>${esc(x.result)}</small>` : ''}</td><td>${esc(x.apps.join(', '))}</td><td class="st">${esc((STATUS[x.status] || [x.status])[0])}</td><td>${esc(preparedBy(x))}</td><td>${esc(x.approvedBy ? who(x.approvedBy) : '')}</td></tr>`).join('')}
+      </tbody></table>
+      <div class="sign"><div>Checked by</div><div>Signature</div><div>Date</div></div>
+      <script>window.onload=function(){window.print()}<\/script></body></html>`;
+    const w = window.open('', '_blank');
+    if (!w) { showToast('Allow pop-ups for Marketing OS to print the report.', 'error'); return; }
+    w.document.open();
+    w.document.write(doc);
+    w.document.close();
+  }
+
   async function renderActivity(view) {
     const params = new URLSearchParams(location.hash.split('?')[1] || '');
     const client = state.activeClient;
@@ -66,6 +112,7 @@
     let show = TABS.some(([k]) => k === params.get('show')) ? params.get('show') : 'all';
     let open = params.get('open') || '';
     let q = '';
+    let period = 'all';
 
     if (!rows.length) {
       view.innerHTML = `<div class="hero hero-wide"><h1>Activity</h1></div><div class="empty-big">${licon('send', 40)}<h3>Nothing has gone out yet</h3><a class="run-btn" href="#/posts">Go to Posts</a></div>`;
@@ -78,6 +125,9 @@
       <div class="act-tools">
         <div class="ar-tabs" role="group" aria-label="Show">${TABS.filter(([k]) => n(k)).map(([k, label]) => `<button type="button" class="ar-tab" data-show="${k}"><span>${label}</span> <b>${n(k)}</b></button>`).join('')}</div>
         <label class="act-search">${licon('search', 17)}<input type="search" data-no-mic autocomplete="off" placeholder="Search" aria-label="Search activity"></label>
+        <select class="act-period" aria-label="When">${PERIODS.map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select>
+        <button type="button" class="icon-btn act-csv" aria-label="Download as CSV" title="Download as CSV">${licon('download', 17)}</button>
+        <button type="button" class="secondary-btn act-print">${licon('file-text', 16)} Print report</button>
       </div>
       <div class="act-list"></div>`;
     const list = view.querySelector('.act-list');
@@ -99,10 +149,16 @@
           ${isOpen ? detailHtml(x) : ''}
         </li>`;
     };
+    // What is on screen: the tab, the search and the period.
+    const shown = () => {
+      const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+      const [from, to] = periodRange(period);
+      return rows.filter((x) => (show === 'all' || x.group === show) && words.every((w) => `${x.title} ${x.apps.join(' ')} ${x.preview || ''}`.toLowerCase().includes(w))
+        && (!from || (Date.parse(x.at) >= from && Date.parse(x.at) < to)));
+    };
     let paint = function paint(animate) {
       view.querySelectorAll('[data-show]').forEach((b) => { const on = b.dataset.show === show; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
-      const words = q.toLowerCase().split(/\s+/).filter(Boolean);
-      const found = rows.filter((x) => (show === 'all' || x.group === show) && words.every((w) => `${x.title} ${x.apps.join(' ')} ${x.preview || ''}`.toLowerCase().includes(w)));
+      const found = shown();
       const days = new Map();
       found.forEach((x) => { const k = dayKey(x.at); days.set(k, [...(days.get(k) || []), x]); });
       let i = 0;
@@ -149,6 +205,18 @@
     paint(true);
     view.querySelector('.ar-tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-show]'); if (b) { show = b.dataset.show; paint(true); } });
     view.querySelector('.act-search input').addEventListener('input', (e) => { q = e.target.value.trim(); paint(); });
+    view.querySelector('.act-period').addEventListener('change', (e) => { period = e.target.value; paint(true); });
+    view.querySelector('.act-csv').addEventListener('click', () => {
+      const found = shown();
+      if (!found.length) { showToast('Nothing to download.', 'error'); return; }
+      downloadCsv(`activity ${PERIODS.find(([k]) => k === period)[1]}`, ['Date and time', 'What', 'Apps', 'Status', 'Prepared by', 'Approved by', 'Result'],
+        found.map((x) => [full(x.at), x.title, x.apps.join(', '), (STATUS[x.status] || [x.status])[0], preparedBy(x), x.approvedBy ? who(x.approvedBy) : '', x.result || '']));
+    });
+    view.querySelector('.act-print').addEventListener('click', () => {
+      const found = shown();
+      if (!found.length) { showToast('Nothing to print.', 'error'); return; }
+      printReport(found, PERIODS.find(([k]) => k === period)[1]);
+    });
     list.addEventListener('click', (e) => {
       const head = e.target.closest('.act-head');
       if (!head) return;

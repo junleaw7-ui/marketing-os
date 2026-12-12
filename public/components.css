@@ -2045,3 +2045,13 @@ fieldset > .bo-money { margin-top: 10px; }
 .fix-form input:focus { outline: none; border-color: var(--ink); }
 .fix-acts { display: flex; align-items: center; gap: 10px; }
 @media (prefers-reduced-motion: reduce) { .fix-row { animation: none; transition: none; } }
+
+/* A table's CSV download sits after its row count. */
+.bl-head .bl-vh + .tbl-csv { margin-left: -4px; }
+.bl-head:has(.tbl-csv) .bl-vh { margin-left: auto; }
+.tbl-csv { width: 30px; height: 30px; flex-shrink: 0; align-self: center; color: var(--text-secondary); }
+.tbl-csv:hover { color: var(--ink); }
+.tbl-csv:active .licon { transform: translateY(2px); }
+.act-period { min-height: 42px; padding: 0 12px; border: 1.5px solid var(--border); border-radius: 14px; background: var(--paper); font: 500 var(--fs-sm) var(--font); color: var(--ink); }
+.act-csv { width: 42px; height: 42px; color: var(--text-secondary); }
+.act-csv:hover { color: var(--ink); }

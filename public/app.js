@@ -4128,15 +4128,52 @@ function barListHtml({ title, rows, fmt = NUM, valueHead = '', filter = '', acti
 // A table a column header sorts (the Component Library's Data Table, in
 // plain JS): numbers right-aligned, "–" for no numbers yet, which always
 // sorts last. cols: [{ key, label, num?, fmt?, html? }]
-function insTableHtml({ id, title, cols, rows, sort = '', dir = 'desc', empty = '', foot = '' }) {
-  const val = (r, c) => r[c.key];
-  const sorted = sort ? rows.slice().sort((a, b) => {
-    const x = val(a, cols.find((c) => c.key === sort)); const y = val(b, cols.find((c) => c.key === sort));
+/* ---- Tables: CSV download and a remembered sort ----
+ * After the Component Library's Data Table (export, views kept per table):
+ * each Insights table downloads exactly the rows it shows, in the order it
+ * shows them, and keeps the sort the team last picked on this computer. */
+function csvText(head, rows) {
+  const cell = (v) => {
+    const t = v === null || v === undefined ? '' : String(v);
+    return /[",\r\n]/.test(t) || /^[=+\-@]/.test(t) ? `"${(/^[=+\-@]/.test(t) ? `'${t}` : t).replace(/"/g, '""')}"` : t;
+  };
+  return [head, ...rows].map((r) => r.map(cell).join(',')).join('\r\n');
+}
+function downloadCsv(name, head, rows) {
+  const blob = new Blob([`\ufeff${csvText(head, rows)}`], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `${String(name).replace(/[^\w.-]+/g, '-').replace(/^-|-$/g, '').toLowerCase() || 'table'}.csv`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+const tableSorts = {
+  get(id) { try { return JSON.parse(localStorage.getItem(`tableSort:${state.activeClient}:${id}`) || 'null'); } catch (e) { return null; } },
+  set(id, v) { try { localStorage.setItem(`tableSort:${state.activeClient}:${id}`, JSON.stringify(v)); } catch (e) { /* storage blocked */ } },
+};
+const plainOf = (html) => { const d = document.createElement('div'); d.innerHTML = html; return d.textContent.trim(); };
+function sortRows(rows, cols, sort, dir) {
+  if (!sort) return rows;
+  const col = cols.find((c) => c.key === sort);
+  return rows.slice().sort((a, b) => {
+    const x = a[col.key]; const y = b[col.key];
     if (x === null || x === undefined || x === '') return 1;
     if (y === null || y === undefined || y === '') return -1;
     const d = typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y));
     return dir === 'asc' ? d : -d;
-  }) : rows;
+  });
+}
+
+function insTableHtml(spec) {
+  // The sort picked last time for this table, if it still has that column.
+  if (!spec.restored) {
+    spec.restored = true;
+    const kept = tableSorts.get(spec.id);
+    if (kept && spec.cols.some((c) => c.key === kept.sort)) Object.assign(spec, kept);
+  }
+  const { id, title, cols, rows, sort = '', dir = 'desc', empty = '', foot = '' } = spec;
+  const val = (r, c) => r[c.key];
+  const sorted = sortRows(rows, cols, sort, dir);
   const head = cols.map((c) => {
     const on = c.key === sort;
     return `<th scope="col"${c.num ? ' class="num"' : ''} aria-sort="${on ? (dir === 'asc' ? 'ascending' : 'descending') : 'none'}"><button type="button" class="th-sort${on ? ' on' : ''}" data-sort="${escapeHtml(c.key)}">${escapeHtml(c.label)}<span aria-hidden="true">${on ? (dir === 'asc' ? '↑' : '↓') : '↕'}</span></button></th>`;
@@ -4147,7 +4184,7 @@ function insTableHtml({ id, title, cols, rows, sort = '', dir = 'desc', empty = 
     return `<td${c.num ? ' class="num"' : ''}>${shown}</td>`;
   }).join('')}</tr>`).join('');
   return `<section class="ic-card ins-table-card" data-table="${escapeHtml(id)}">
-    <div class="bl-head"><h3 class="ic-title">${escapeHtml(title)}</h3><span class="bl-vh">${rows.length} row${rows.length === 1 ? '' : 's'}</span></div>
+    <div class="bl-head"><h3 class="ic-title">${escapeHtml(title)}</h3><span class="bl-vh">${rows.length} row${rows.length === 1 ? '' : 's'}</span>${rows.length ? `<button type="button" class="icon-btn tbl-csv" data-csv aria-label="Download ${escapeHtml(title)} as CSV" title="Download as CSV">${licon('download', 16)}</button>` : ''}</div>
     ${rows.length ? `<div class="ic-table-wrap"><table class="ic-table ins-dt"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>` : `<p class="ic-note">${escapeHtml(empty)}</p>`}
     ${foot}
   </section>`;
@@ -4160,9 +4197,21 @@ function bindInsTable(el, id, spec) {
     const k = b.dataset.sort;
     spec.dir = spec.sort === k && spec.dir === 'desc' ? 'asc' : 'desc';
     spec.sort = k;
+    tableSorts.set(id, { sort: spec.sort, dir: spec.dir });
     card.outerHTML = insTableHtml(spec);
     bindInsTable(el, id, spec);
   }));
+  const csv = card.querySelector('[data-csv]');
+  if (csv) csv.addEventListener('click', () => {
+    const rows = sortRows(spec.rows, spec.cols, spec.sort, spec.dir).map((r) => spec.cols.map((c) => {
+      const v = r[c.key];
+      if (typeof v === 'number' || (v !== null && v !== undefined && typeof v !== 'object' && !c.html)) return v;
+      const t = c.html ? plainOf(c.html(r)) : c.fmt ? c.fmt(v) : '';
+      return t === '–' || t === '—' ? '' : t;
+    }));
+    const q = insightsQuery();
+    downloadCsv(`${spec.title} ${q.since && q.until ? `${q.since} to ${q.until}` : String(q.period || '').replace(/_/g, ' ')}`, spec.cols.map((c) => c.label), rows);
+  });
 }
 
 // What to do next (nextsteps.js): fixed rules over the numbers above, as
