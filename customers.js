@@ -13,6 +13,7 @@
 const fs = require('fs');
 const path = require('path');
 const { writeSafe } = require('./safe-write');
+const { stageOf, foundOf } = require('./funnel');
 
 const MAX = 5000;
 const LIST_SIZE = 256; // WhatsApp Business app: contacts per broadcast list
@@ -53,6 +54,10 @@ function normaliseContact(c) {
     agreed: ['yes', 'no', 'unknown'].includes(c.agreed) ? c.agreed : parseAgreed(c.agreed),
     stopped: c.stopped ? clean(c.stopped, 30) || new Date().toISOString() : '',
     addedAt: clean(c.addedAt, 30) || new Date().toISOString(),
+    // How far they got and where they found the business (funnel.js).
+    stage: stageOf(c.stage),
+    stageAt: stageOf(c.stage) ? clean(c.stageAt, 30) : '',
+    found: foundOf(c.found),
   };
 }
 const sameContact = (a, b) => (a.phone && a.phone === b.phone) || (a.email && a.email === b.email);
@@ -113,6 +118,17 @@ function createCustomers({ root, clientsDir }) {
     if ('stopped' in changes) c.stopped = changes.stopped ? new Date().toISOString() : '';
     if ('tags' in changes) c.tags = tagsOf(Array.isArray(changes.tags) ? changes.tags.join(',') : changes.tags);
     if ('name' in changes) c.name = clean(changes.name, 100);
+    if ('stage' in changes) {
+      const st = stageOf(changes.stage);
+      if (changes.stage && !st) return { error: 'Unknown stage.' };
+      if (st !== c.stage) c.stageAt = st ? new Date().toISOString() : '';
+      c.stage = st;
+    }
+    if ('found' in changes) {
+      const f = foundOf(changes.found);
+      if (changes.found && !f) return { error: 'Pick where they found you.' };
+      c.found = f;
+    }
     write(business, all);
     return { contact: c };
   }
@@ -169,7 +185,19 @@ function createCustomers({ root, clientsDir }) {
     };
   }
 
-  return { list, importMany, update, remove, stopFrom, summary, broadcastLists, fileFor };
+  // The customer a message came from (its email or number), as update's key; '' if none.
+  function keyFor(business, { from = '', replyTo = '' } = {}) {
+    const all = list(business);
+    for (const raw of [replyTo, from]) {
+      const e = normaliseEmail((String(raw || '').match(/[^\s<>"]+@[^\s<>"]+/) || [''])[0]);
+      const p = normalisePhone(String(raw || '').replace(/[^\d+\s-]/g, ''));
+      const hit = all.find((c) => (e && c.email === e) || (p && c.phone === p));
+      if (hit) return hit.phone || hit.email;
+    }
+    return '';
+  }
+
+  return { list, importMany, update, remove, stopFrom, summary, broadcastLists, fileFor, keyFor };
 }
 
 // One list as a contacts file (vCard 3.0) the owner imports on their

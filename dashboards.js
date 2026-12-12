@@ -21,6 +21,7 @@ const { writeSafe } = require('./safe-write');
 const crypto = require('crypto');
 const R = require('./ranges');
 const SCOUT = require('./scout');
+const FUNNEL = require('./funnel');
 
 const MAX_TOPICS = 8;
 const MAX_TOPIC_LEN = 40;
@@ -159,7 +160,7 @@ function followersIn(readings, range) {
   };
 }
 
-function createDashboards({ root, clientsDir, inbox, plans, postResults, insights, connectors, audience = () => ({}), lastRead = () => '', now = () => new Date() }) {
+function createDashboards({ root, clientsDir, inbox, plans, postResults, insights, connectors, audience = () => ({}), lastRead = () => '', contacts = () => [], goalOf = () => '', now = () => new Date() }) {
   function fileFor(business, name) {
     if (!business) return path.join(root, 'memory', name);
     if (!/^[a-z0-9-]+$/.test(business)) throw new Error('Unknown business.');
@@ -489,8 +490,22 @@ function createDashboards({ root, clientsDir, inbox, plans, postResults, insight
       return { name, posts: list.length, measured: withViews(list).length, avgViews: avg(withViews(list)) };
     }).filter((x) => x.posts);
     const engagement = (list) => (list ? sumOrNull(list.map((p) => (has(p, 'likes') || has(p, 'comments') ? (p.results.likes || 0) + (p.results.comments || 0) : null))) : null);
+    // The funnel (funnel.js): every post in the range, not one app's, since
+    // messages and sales are not split by app.
+    const messagesAll = inbox.list(business);
+    const enquiriesNow = items.filter((i) => i.source === 'records' && R.inRange(i.day, range)).length;
+    const funnel = FUNNEL.buildFunnel({
+      posts: all.filter((p) => R.inRange(p.day, range)),
+      asked: messagesAll.filter((m) => R.inRange(R.dayOf(m.receivedAt), range)).map((m) => ({ stage: m.stage || '', found: m.found || '' })),
+      enquiries: items.some((i) => i.source === 'records') ? enquiriesNow : null,
+      marked: messagesAll.some((m) => m.stage),
+      money: sheets.filter((s) => s.money && !s.error).map((s) => ({ label: s.label, now: s.now })),
+    });
+    funnel.customers = FUNNEL.stageCounts(contacts(business));
     return {
       range, compare, filter: { platform, campaign },
+      goal: goalOf(business),
+      funnel,
       lastRead: lastRead(business),
       followers: followersIn(audience(business), range),
       engagement: { now: engagement(nowPosts), before: engagement(beforePosts) },

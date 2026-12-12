@@ -20,6 +20,10 @@
     ['Delivery available', 'truck'], ['Book an appointment', 'calendar-check'],
   ];
   const NEWS_IDEAS = ['New opening hours', 'Closed for a holiday', 'New in the shop', 'An event', 'A new service'];
+  // How a post on each app goes out, shown before anything is written:
+  // Facebook, Instagram and email go out from Marketing OS after Approve;
+  // the rest the owner posts (WhatsApp is a guided send).
+  const sendsItself = (p) => /^(facebook|instagram|e-?mail)/i.test(String(p || '').trim());
 
   const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   const nice = (s) => new Date(`${s}T00:00`).toLocaleDateString('en-MY', { day: 'numeric', month: 'short' });
@@ -105,6 +109,7 @@
             <div class="np-apps">${s.platforms.map((p) => `
               <button type="button" class="np-app" data-app="${escapeHtml(p)}" aria-pressed="false">
                 ${brandIcon(platformId(p), 34)}<span>${escapeHtml(p)}</span><i class="np-tick">${licon('check', 12)}</i>
+                <small class="np-how${sendsItself(p) ? ' is-auto' : ''}">${sendsItself(p) ? 'Goes out by itself' : 'You post it'}</small>
               </button>`).join('')}</div>
           </section>
 

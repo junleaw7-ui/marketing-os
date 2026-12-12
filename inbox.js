@@ -9,6 +9,7 @@ const fs = require('fs');
 const path = require('path');
 const { writeSafe } = require('./safe-write');
 const crypto = require('crypto');
+const { stageOf, foundOf } = require('./funnel');
 
 const MAX_MESSAGES = 300;
 const SOURCES = ['paste', 'gmail', 'whatsapp'];
@@ -99,6 +100,18 @@ function createInbox({ root, clientsDir }) {
     }
     for (const key of ['draft', 'type', 'urgency', 'handler', 'actionId']) {
       if (changes[key] !== undefined) m[key] = clean(changes[key], 200);
+    }
+    // How far this customer got (funnel.js), and where they found the business.
+    if (changes.stage !== undefined) {
+      const st = stageOf(changes.stage);
+      if (changes.stage && !st) throw new Error('Unknown stage.');
+      if (st !== (m.stage || '')) m.stageAt = new Date().toISOString();
+      m.stage = st;
+    }
+    if (changes.found !== undefined) {
+      const f = foundOf(changes.found);
+      if (changes.found && !f) throw new Error('Pick where they found you.');
+      m.found = f;
     }
     m.updatedAt = new Date().toISOString();
     store(business, items);

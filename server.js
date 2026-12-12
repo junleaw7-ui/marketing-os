@@ -41,6 +41,7 @@ const { createFiles } = require('./files');
 const { createInsights } = require('./insights');
 const { createDashboards, NOTE_SKILLS } = require('./dashboards');
 const { nextSteps } = require('./nextsteps');
+const FUNNEL = require('./funnel');
 const { festiveLine, upcoming: festiveUpcoming } = require('./festive');
 const RANGES = require('./ranges');
 const { createTeam, needs: teamNeeds, may: teamMay, OWNER: TEAM_OWNER, OPEN: TEAM_OPEN, ...TEAM_PAGES } = require('./team');
@@ -305,20 +306,30 @@ const BUSINESS_TYPES = ['shop', 'company'];
 function businessTypePath(business) {
   return business ? path.join(CLIENTS_DIR, business, 'business.json') : path.join(ROOT, 'memory', 'business.json');
 }
-function readBusinessType(business) {
-  try {
-    const j = JSON.parse(fs.readFileSync(businessTypePath(business), 'utf8'));
-    const type = BUSINESS_TYPES.includes(j.type) ? j.type : 'shop';
-    return { type, listed: type === 'company' && j.listed === true };
-  } catch (err) {
-    return { type: 'shop', listed: false };
-  }
+function readBusinessFile(business) {
+  try { const j = JSON.parse(fs.readFileSync(businessTypePath(business), 'utf8')); return j && typeof j === 'object' ? j : {}; } catch (err) { return {}; }
 }
+// goal (13 Dec 2026, funnel.js): the business's main goal, '' until set;
+// What to do next judges posts by it.
+function readBusinessType(business) {
+  const j = readBusinessFile(business);
+  const type = BUSINESS_TYPES.includes(j.type) ? j.type : 'shop';
+  return { type, listed: type === 'company' && j.listed === true, goal: FUNNEL.goalOf(j.goal) };
+}
+// Other keys in the file (hidden, goal) are kept.
 function writeBusinessType(business, input) {
   const type = BUSINESS_TYPES.includes(input && input.type) ? input.type : 'shop';
-  const value = { type, listed: type === 'company' && Boolean(input && input.listed === true) };
+  const old = readBusinessFile(business);
+  const value = { ...old, type, listed: type === 'company' && Boolean(input && input.listed === true) };
+  if (input && input.goal !== undefined) value.goal = FUNNEL.goalOf(input.goal);
   writeSafe(businessTypePath(business), `${JSON.stringify(value, null, 2)}\n`);
-  return value;
+  return { type: value.type, listed: value.listed, goal: FUNNEL.goalOf(value.goal) };
+}
+function writeBusinessGoal(business, goal) {
+  const value = { ...readBusinessFile(business), goal: FUNNEL.goalOf(goal) };
+  if (!value.type) value.type = 'shop';
+  writeSafe(businessTypePath(business), `${JSON.stringify(value, null, 2)}\n`);
+  return readBusinessType(business);
 }
 function businessTypeLine(t) {
   if (t.type !== 'company') return 'A shop or service selling to the public.';
@@ -1695,6 +1706,25 @@ app.post('/inbox/:id/status', (req, res) => {
   } catch (err) { res.status(400).json({ error: err.message }); }
 });
 
+// How far the customer got and where they found the business (funnel.js).
+// The same goes on their line in Customers when the message is from someone
+// on the list (same email or number).
+app.post('/inbox/:id/lead', (req, res) => {
+  const business = inboxBusiness(req, res);
+  if (business === null) return;
+  const body = req.body || {};
+  const changes = {};
+  if (typeof body.stage === 'string') changes.stage = body.stage;
+  if (typeof body.found === 'string') changes.found = body.found;
+  if (!Object.keys(changes).length) return res.status(400).json({ error: 'Nothing to change.' });
+  try {
+    const message = INBOX.update(business, req.params.id, changes);
+    const key = CUSTOMERS.keyFor(business, message);
+    if (key) CUSTOMERS.update(business, key, changes);
+    res.json({ message, customer: key || '' });
+  } catch (err) { res.status(400).json({ error: err.message }); }
+});
+
 app.post('/inbox/:id/delete', (req, res) => {
   const business = inboxBusiness(req, res);
   if (business === null) return;
@@ -1708,6 +1738,18 @@ app.get('/business-type', (req, res) => {
   const business = typeof req.query.client === 'string' ? req.query.client : '';
   if (!isKnownBusiness(business)) return res.status(400).json({ error: 'Unknown business.' });
   res.json(readBusinessType(business));
+});
+
+// The main goal (Settings, the owner's): awareness, enquiries, sales or repeat.
+app.put('/business-goal', (req, res) => {
+  const { clientName, goal } = req.body || {};
+  const business = typeof clientName === 'string' ? clientName : '';
+  if (!isKnownBusiness(business)) return res.status(400).json({ error: 'Unknown business.' });
+  if (!FUNNEL.goalOf(goal)) return res.status(400).json({ error: 'Pick a goal.' });
+  if (PREVIEW) return res.status(403).json({ error: 'This is a look-only copy.' });
+  const saved = writeBusinessGoal(business, goal);
+  logLine('invocations.log', `${new Date().toISOString()} business-goal ${business || 'root'} ${saved.goal}`);
+  res.json(saved);
 });
 
 app.put('/business-type', (req, res) => {
@@ -1957,8 +1999,12 @@ app.get('/shop', mediaRoute((b) => {
   const sold = SHOP.unitsByItem(b);
   const items = lib.products.map((p) => ({ ...p, id: shopItemId(p.name), sold: sold[p.name] || null }));
   const categories = [...new Set(items.map((i) => i.category).filter(Boolean))].sort((x, y) => x.localeCompare(y));
-  return { items, categories };
+  return { items, categories, checkedAt: lib.updatedAt || null };
 }, { write: false }));
+
+// "All still right": the owner looked over the prices and facts; the date
+// it shows (and Needs you's 90-day reminder) starts again.
+app.post('/library/checked', mediaRoute((b) => ({ checkedAt: LIBRARY.save(b, LIBRARY.get(b)).updatedAt })));
 
 // Add or change one item. `original` is its name before the edit.
 app.post('/shop/item', mediaRoute((b, body) => {
@@ -3324,6 +3370,8 @@ const DASH = createDashboards({
   },
   audience: (b) => metaAudience(b),
   lastRead: (b) => numbersLastRead(b),
+  contacts: (b) => CUSTOMERS.list(b),
+  goalOf: (b) => readBusinessType(b).goal,
 });
 const RANGE_KEYS = ['period', 'since', 'until', 'compare', 'cSince', 'cUntil'];
 const rangeQuery = (src) => Object.fromEntries(RANGE_KEYS.map((k) => [k, typeof src[k] === 'string' ? src[k] : '']));
@@ -3726,6 +3774,8 @@ app.get('/needs', mediaRoute((b, body, req) => {
     backup: BACKUPS ? BACKUPS.status() : null,
     postOf: thisWeekPost(b),
     role: shownRole(req),
+    followUps: FUNNEL.followUps({ messages: INBOX.list(b), contacts: CUSTOMERS.list(b) }),
+    library: (() => { const lib = LIBRARY.get(b); return { items: lib.products.length + lib.facts.length, checkedAt: lib.updatedAt }; })(),
   });
 }, { write: false }));
 app.get('/canva/thumb/:id', (req, res) => {

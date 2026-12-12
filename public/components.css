@@ -2059,3 +2059,77 @@ fieldset > .bo-money { margin-top: 10px; }
 .qr-acts { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
 @keyframes qr-in { from { opacity: 0; transform: translateY(-4px); } }
 @media (prefers-reduced-motion: reduce) { .qr-check { animation: none; } }
+
+/* ---------- Customers who asked, bought and came back (lead-view.js, 13 Dec 2026) ----------
+ * Tag Select (Component Library): the picker is the tag it sets, in that
+ * stage's colour. The funnel: the Stepper's rail through numbered steps,
+ * with a bar at its true size under each. */
+.tag-pick {
+  appearance: none; -webkit-appearance: none; cursor: pointer; max-width: 100%;
+  font: 600 var(--fs-xs)/1.2 var(--font); color: var(--text-secondary);
+  padding: 5px 24px 5px 10px; border-radius: 999px; border: 1px dashed var(--border-strong);
+  background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='3'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 9px center;
+  transition: background-color 0.2s var(--ease-out), border-color 0.2s var(--ease-out), transform 0.15s var(--ease-out);
+}
+.tag-pick:hover { transform: translateY(-1px); border-color: var(--ink); }
+.tag-pick:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.tag-pick.is-set { border-style: solid; color: var(--text-primary); }
+.tag-found.is-set { background-color: var(--surface-2); border-color: var(--border-strong); }
+.tp-new { --tp: var(--sky); }
+.tp-talking { --tp: var(--sun-soft); }
+.tp-bought { --tp: var(--mint); }
+.tp-repeat { --tp: var(--violet-soft); }
+.tp-lost { --tp: var(--fill-strong); }
+.tag-stage.is-set, .lead-chip { background-color: var(--tp, var(--surface-2)); border-color: transparent; }
+.lead-chip { flex: none; font: 600 var(--fs-xs)/1 var(--font); padding: 3px 7px; border-radius: 4px; margin-right: 4px; color: var(--text-primary); }
+.lead-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--tp, var(--fill-strong)); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12); }
+.ib-lead { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 14px 0; }
+.cu-stages { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 14px; }
+.cu-stages:empty { display: none; }
+.cu-stages .chip-btn b, .ib-filter .chip-btn .lead-dot + b { font: 700 var(--fs-xs) var(--mono); opacity: 0.7; }
+
+.fn-row { align-items: stretch; }
+.fn-steps { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 2px; position: relative; }
+.fn-step { display: grid; grid-template-columns: 26px 1fr; gap: 12px; position: relative; padding: 6px 0 8px; animation: fn-in 0.45s var(--ease-out) both; animation-delay: calc(var(--i) * 70ms); }
+.fn-step:not(:last-child)::before { content: ''; position: absolute; left: 12px; top: 32px; bottom: -6px; width: 2px; background: var(--border); border-radius: 2px; }
+.fn-dot { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font: 700 var(--fs-xs)/1 var(--mono); background: var(--ink); color: var(--on-ink); position: relative; z-index: 1; }
+.fn-step.is-none .fn-dot { background: var(--surface); color: var(--text-tertiary); box-shadow: inset 0 0 0 2px var(--border-strong); }
+.fn-main { display: grid; gap: 5px; min-width: 0; }
+.fn-top { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+.fn-label { font-size: var(--fs-sm); }
+.fn-val { font: 700 var(--fs-md)/1 var(--mono); white-space: nowrap; }
+.fn-step.is-none .fn-val { font: 500 var(--fs-xs)/1 var(--font); color: var(--text-tertiary); }
+.fn-track { display: block; height: 8px; border-radius: 99px; background: var(--fill); overflow: hidden; }
+.fn-step.is-none .fn-track { background: repeating-linear-gradient(90deg, var(--fill) 0 6px, transparent 6px 10px); }
+.fn-bar { display: block; height: 100%; border-radius: inherit; background: var(--accent); transform-origin: left; animation: rb-grow 0.8s cubic-bezier(0.2, 0.9, 0.3, 1) both; animation-delay: calc(var(--i) * 70ms + 120ms); }
+.fn-from { color: var(--text-tertiary); font-size: var(--fs-xs); }
+.fn-closed { font-size: var(--fs-xs); font-weight: 600; color: var(--text-secondary); }
+.fn-cust { margin: 10px 0 0; font-size: var(--fs-sm); color: var(--text-secondary); border-top: 1px solid var(--border); padding-top: 10px; }
+@keyframes fn-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+.next-lines { margin: 2px 0 0; display: grid; gap: 4px; }
+.next-lines dt { font: 700 var(--fs-xs)/1.2 var(--font); text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-tertiary); }
+.next-lines dd { margin: 0 0 4px; font-size: var(--fs-sm); color: var(--text-secondary); line-height: 1.45; }
+
+.np-how { display: block; font-size: var(--fs-xs); color: var(--text-tertiary); line-height: 1.2; margin-top: 2px; }
+.np-how.is-auto { color: var(--success); font-weight: 600; }
+.shop-checked.is-old b { color: var(--danger); }
+.goal-pick { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px; }
+.goal-pick legend { grid-column: 1 / -1; }
+
+@media (prefers-reduced-motion: reduce) {
+  .fn-step, .fn-bar { animation: none; }
+  .tag-pick { transition: none; }
+  .tag-pick:hover { transform: none; }
+}
+/* Shop with "Prices checked": five boxes on one row when there is room. */
+.stat-strip:has(> .shop-checked) { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.shop-checked b { font-size: var(--fs-lg); }
+.shop-checked .stat-link { align-self: flex-start; padding: 0; }
+@container page (max-width: 860px) {
+  .stat-strip:has(> .shop-checked) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stat-strip > .shop-checked { grid-column: 1 / -1; border-left: 0; border-top: 1px solid var(--border); }
+}
+@container page (max-width: 520px) {
+  .stat-strip:has(> .shop-checked) { grid-template-columns: 1fr; }
+}

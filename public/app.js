@@ -1898,6 +1898,10 @@ async function renderSettingsPage(view) {
         <p>${escapeHtml(settings.brandVoiceSummary || 'No voice written yet.')}</p>
         <p><a href="#/profile">Change how it sounds in Brand profile</a></p>
       </div>
+      <div class="settings-card" id="settings-goal">
+        <h2>Main goal</h2>
+        <p>Loading…</p>
+      </div>
       <div class="settings-card" id="settings-sending">
         <h2>Sending and posting</h2>
         <p>Loading…</p>
@@ -1942,6 +1946,12 @@ async function renderSettingsPage(view) {
   renderAdsCard(document.getElementById('settings-ads'));
   renderBackupCard(document.getElementById('settings-backup'));
   renderTeamCard(document.getElementById('settings-team'));
+  loadBusinessType().then((t) => {
+    const box = document.getElementById('settings-goal');
+    if (!box) return;
+    box.innerHTML = goalSettingsHtml(t.goal || '', typeof isOwner !== 'function' || isOwner());
+    bindGoalSettings(box, state.activeClient);
+  });
 }
 
 // What Marketing OS can send or post for this business, and the one switch
@@ -2232,6 +2242,13 @@ function renderOnboard(view) {
             </label>`).join('')}
           <label class="need-save" id="ob-listed-wrap" hidden><input type="checkbox" id="ob-listed"> Listed on Bursa Malaysia</label>
         </fieldset>
+        <fieldset class="onboard-kind goal-pick" id="ob-goal">
+          <legend class="brief-label">What do you want most from marketing right now?</legend>
+          ${Object.entries(LEAD_GOALS).map(([k, [label, sub]]) => `
+            <label class="kind-option goal-option"><input type="radio" name="ob-goal" value="${k}">
+              <span><strong>${escapeHtml(label)}</strong><small>${escapeHtml(sub)}</small></span>
+            </label>`).join('')}
+        </fieldset>
         <div class="onboard-grid">
           ${onboardField('businessName', 'Business name', { required: true, placeholder: 'e.g. Sweet Home Bakery' })}
           ${onboardField('location', 'Town / area', { required: true, placeholder: 'e.g. Shah Alam' })}
@@ -2324,7 +2341,10 @@ function renderOnboard(view) {
   };
   paintChannels();
   document.querySelectorAll('input[name="ob-kind"]').forEach((r) => r.addEventListener('change', paintChannels));
-  const businessTypeAnswer = () => ({ type: kindValue(), listed: kindValue() === 'company' && document.getElementById('ob-listed').checked });
+  const businessTypeAnswer = () => ({
+    type: kindValue(), listed: kindValue() === 'company' && document.getElementById('ob-listed').checked,
+    goal: (document.querySelector('input[name="ob-goal"]:checked') || {}).value || '',
+  });
 
   // Step 4 files: screenshots of liked or disliked posts, sent with the draft.
   const obFiles = [];
@@ -2732,6 +2752,7 @@ async function renderCustomers(view) {
   const data = await fetchJson(`/customers?client=${encodeURIComponent(client)}`);
   const sm = data.summary;
   let filter = '';
+  let stageOnly = '';
   view.innerHTML = `
     ${messageTabs('/customers')}
     <div class="hero hero-wide">
@@ -2740,6 +2761,7 @@ async function renderCustomers(view) {
     <section class="onboard-section">
       <p class="lib-health-line"><b>${sm.total}</b> customers · <b>${sm.agreed}</b> agreed to updates (${sm.whatsapp} on WhatsApp, ${sm.email} by email) · ${sm.unknown} not asked yet · ${sm.stopped} on the do-not-send list</p>
       ${sm.tags.length ? `<p class="onboard-hint">Groups: ${sm.tags.map((t) => `${escapeHtml(t.tag)} (${t.count})`).join(' · ')}</p>` : ''}
+      <div class="cu-stages" id="cu-stages"></div>
       <div class="lib-import-btns">
         <button type="button" class="secondary-btn" id="cu-imp">Import a customer list (Excel or CSV)</button>
         <button type="button" class="secondary-btn" id="cu-add-open">+ Add one customer</button>
@@ -2760,7 +2782,7 @@ async function renderCustomers(view) {
     <section class="onboard-section">
       <input type="search" class="brief-input" id="cu-search" placeholder="Find a name, number, email or group">
       <div class="lib-rows-wrap cu-table"><table class="lib-rows">
-        <thead><tr><th>Name</th><th>Phone</th><th>Email</th><th>Groups</th><th>Updates</th><th></th></tr></thead>
+        <thead><tr><th>Name</th><th>Phone</th><th>Email</th><th>Groups</th><th>How far</th><th>Found us on</th><th>Updates</th><th></th></tr></thead>
         <tbody id="cu-body"></tbody>
       </table></div>
     </section>`;
@@ -2769,22 +2791,42 @@ async function renderCustomers(view) {
   const keyOf = (c) => c.phone || c.email;
   const draw = () => {
     const f = filter.toLowerCase();
-    const rows = data.contacts.filter((c) => !f || [c.name, c.phone, c.email, c.tags.join(' ')].join(' ').toLowerCase().includes(f)).slice(0, 300);
+    const rows = data.contacts.filter((c) => (!stageOnly || c.stage === stageOnly) && (!f || [c.name, c.phone, c.email, c.tags.join(' ')].join(' ').toLowerCase().includes(f))).slice(0, 300);
+    // Stage chips: a click shows only that stage (Tag Select colours).
+    const counts = Object.keys(LEAD_STAGES).map((k) => [k, data.contacts.filter((c) => c.stage === k).length]).filter(([, n]) => n);
+    document.getElementById('cu-stages').innerHTML = counts.length ? [['', 'Everyone', data.contacts.length], ...counts.map(([k, n]) => [k, LEAD_STAGES[k], n])]
+      .map(([k, label, n]) => `<button type="button" class="chip-btn${stageOnly === k ? ' on' : ''}" data-stage="${k}">${k ? `<span class="lead-dot tp-${k}" aria-hidden="true"></span>` : ''}${escapeHtml(label)} <b>${n}</b></button>`).join('') : '';
     body.innerHTML = rows.map((c) => `
       <tr data-key="${escapeHtml(keyOf(c))}" class="${c.stopped ? 'is-skip' : ''}">
         <td>${escapeHtml(c.name)}</td><td>${c.phone ? `+${escapeHtml(c.phone)}` : ''}</td><td>${escapeHtml(c.email)}</td><td>${escapeHtml(c.tags.join(', '))}</td>
+        <td>${leadPickHtml('stage', c.stage || '', c.name)}</td><td>${leadPickHtml('found', c.found || '', c.name)}</td>
         <td>${c.stopped ? 'Do not send (said STOP)' : `<select class="cu-agreed" aria-label="Updates for ${escapeHtml(c.name || keyOf(c))}">${Object.entries(AGREED_LABEL).map(([k, v]) => `<option value="${k}"${c.agreed === k ? ' selected' : ''}>${v}</option>`).join('')}</select>`}</td>
         <td class="cu-acts">${c.stopped ? '<button type="button" class="link-btn cu-unstop">They asked again</button>' : '<button type="button" class="link-btn cu-stop">Do not send</button>'} <button type="button" class="link-btn cu-del">Delete</button></td>
-      </tr>`).join('') || '<tr><td colspan="6">No customers yet. Import your list, or add one.</td></tr>';
+      </tr>`).join('') || `<tr><td colspan="8">${data.contacts.length ? 'Nobody matches.' : 'No customers yet. Import your list, or add one.'}</td></tr>`;
   };
   draw();
+  document.getElementById('cu-stages').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-stage]');
+    if (b) { stageOnly = b.dataset.stage; draw(); }
+  });
   document.getElementById('cu-search').addEventListener('input', (e) => { filter = e.target.value; draw(); });
   const call = async (url, payload, msg) => {
     try { await postDashboard(url, { clientName: client, ...payload }); if (msg) showToast(msg, 'success'); renderCustomers(view); } catch (err) { showToast(err.message, 'error'); }
   };
-  body.addEventListener('change', (e) => {
+  body.addEventListener('change', async (e) => {
     const sel = e.target.closest('.cu-agreed');
     if (sel) call('/customers/update', { key: sel.closest('tr').dataset.key, changes: { agreed: sel.value } }, 'Saved.');
+    // Stage or where they found you: saved in place, the list stays as it is.
+    const lead = e.target.closest('[data-lead]');
+    if (!lead) return;
+    leadPickPaint(lead);
+    const key = lead.closest('tr').dataset.key;
+    try {
+      const out = await postDashboard('/customers/update', { clientName: client, key, changes: { [lead.dataset.lead]: lead.value } });
+      const c = data.contacts.find((x) => keyOf(x) === key);
+      if (c && out.contact) Object.assign(c, out.contact);
+      showToast('Saved.', 'success');
+    } catch (err) { showToast(err.message, 'error'); }
   });
   body.addEventListener('click', (e) => {
     const key = (e.target.closest('tr') || {}).dataset ? e.target.closest('tr').dataset.key : '';
@@ -4285,7 +4327,10 @@ function insNextHtml(next) {
         <article class="next-card next-${escapeHtml(c.kind)}">
           <span class="next-kind">${escapeHtml(NEXT_KIND[c.kind] || '')}</span>
           <h4>${escapeHtml(c.title)}</h4>
-          <p>${escapeHtml(c.why)}</p>
+          <dl class="next-lines">
+            <dt>What happened</dt><dd>${escapeHtml(c.why)}</dd>
+            ${c.matters ? `<dt>Why it matters</dt><dd>${escapeHtml(c.matters)}</dd>` : ''}
+          </dl>
           ${c.action || c.action2 ? `<div class="next-actions">${act(c.action, true)}${act(c.action2, false)}</div>` : ''}
         </article>`).join('')}
       </div>
@@ -4356,6 +4401,7 @@ async function renderInsNumbers(el) {
       title: 'By app', valueHead: 'Views a post', filter: 'platform', active: f.platform,
       rows: v.byPlatform.map((x) => ({ key: x.name, label: x.name, value: x.avgViews, sub: `${x.posts} post${x.posts === 1 ? '' : 's'}${x.avgViews === null ? ' · no numbers yet' : x.measured < x.posts ? ` · ${x.measured} with views` : ''}` })),
     })}</div>` : ''}
+    ${f.platform ? '' : `<div class="ins-charts fn-row">${funnelHtml(v.funnel)}${foundListHtml(v.funnel)}</div>`}
     ${best.length ? insTableHtml(bestSpec) : ''}
     ${insReadLine(v)}
     ${insNextHtml(v.next)}

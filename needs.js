@@ -12,7 +12,10 @@ const time = (v) => (typeof v === 'number' ? v : Date.parse(v) || 0);
 
 // role: who is looking (team.js). The owner and workers all approve; the
 // backup and the Meta token are the owner's.
-function buildNeeds({ messages = [], actions = [], media = [], designs = [], posts = [], unfinished = null, tokens = [], metaLinked = false, paused = false, postOf = () => '', backup = null, role = 'admin', now = Date.now() }) {
+// followUps: people left at Talking for 3 days or more (funnel.js).
+// library: { items, checkedAt } for the 90-day price and facts reminder.
+const CHECK_DAYS = 90;
+function buildNeeds({ messages = [], actions = [], media = [], designs = [], posts = [], unfinished = null, tokens = [], metaLinked = false, paused = false, postOf = () => '', backup = null, role = 'admin', followUps = 0, library = null, now = Date.now() }) {
   const out = [];
   const admin = role === 'admin';
   // Where a send or post is looked at: its post (this week's), the message
@@ -99,6 +102,27 @@ function buildNeeds({ messages = [], actions = [], media = [], designs = [], pos
     });
   }
 
+  // Customers marked Talking 3 or more days ago, with nothing since.
+  if (followUps > 0) {
+    out.push({
+      kind: 'followup', urgent: false, at: now - 3,
+      title: `Follow up ${followUps} customer${followUps === 1 ? '' : 's'} you were talking to`,
+      detail: 'Marked Talking 3 or more days ago.',
+      go: { type: 'link', href: '#/inbox?stage=talking', label: 'Open Inbox' },
+    });
+  }
+
+  // Prices and facts not looked at for 90 days: drafts use them as typed.
+  if (library && library.items > 0 && now - time(library.checkedAt) >= CHECK_DAYS * DAY) {
+    const when = library.checkedAt ? new Date(library.checkedAt).toLocaleDateString('en-MY', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+    out.push({
+      kind: 'library', urgent: false, at: now - 4,
+      title: 'Check your prices are still right',
+      detail: when ? `Last checked ${when}.` : 'Not checked yet.',
+      go: { type: 'link', href: '#/shop', label: 'Open Shop' },
+    });
+  }
+
   if (paused && actions.some((a) => a.status === 'scheduled')) {
     out.push({
       kind: 'paused', urgent: true, at: now,
@@ -173,9 +197,9 @@ function buildNeeds({ messages = [], actions = [], media = [], designs = [], pos
     }
   }
 
-  const ORDER = { failed: 0, paused: 1, backup: 1, token: 2, outbox: 3, post: 4, week: 5, idle: 5, inbox: 6, check: 7, canva: 8 };
+  const ORDER = { failed: 0, paused: 1, backup: 1, token: 2, outbox: 3, post: 4, week: 5, idle: 5, inbox: 6, followup: 6, check: 7, library: 8, canva: 8 };
   out.sort((a, b) => (b.urgent - a.urgent) || (ORDER[a.kind] - ORDER[b.kind]) || (b.at - a.at));
   return { total: out.length, items: out.slice(0, MAX) };
 }
 
-module.exports = { buildNeeds, MAX };
+module.exports = { buildNeeds, MAX, CHECK_DAYS };

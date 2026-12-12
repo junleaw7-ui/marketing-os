@@ -15,7 +15,7 @@ async function loadShopItems(client = state.activeClient) {
   const hit = SHOP_CACHE[client];
   if (hit && Date.now() - hit.at < 30000) return hit.items;
   const data = await fetchJson(`/shop?client=${encodeURIComponent(client)}`);
-  SHOP_CACHE[client] = { at: Date.now(), items: data.items, categories: data.categories };
+  SHOP_CACHE[client] = { at: Date.now(), items: data.items, categories: data.categories, checkedAt: data.checkedAt || null };
   return data.items;
 }
 const shopImg = (id) => (id ? `/media/file/${encodeURIComponent(id)}?${mediaQ()}` : '');
@@ -50,6 +50,10 @@ async function renderShop(view) {
   const st = { q: '', cat: '', sort: 'name', view: localStorage.getItem('shopView') || 'catalogue' };
   const withPhoto = items.filter((i) => i.image).length;
   const soldUnits = items.reduce((s, i) => s + ((i.sold && i.sold.units) || 0), 0);
+  // When the prices and facts were last changed or looked over; Needs you
+  // reminds after 90 days (needs.js).
+  const checkedAt = (SHOP_CACHE[client] || {}).checkedAt;
+  const checkedOld = !checkedAt || Date.now() - Date.parse(checkedAt) >= 90 * 864e5;
   view.innerHTML = `
     <div class="page-head">
       <div>
@@ -62,6 +66,7 @@ async function renderShop(view) {
       <div><span class="eyebrow">Categories</span><b>${cats().length}</b></div>
       <div><span class="eyebrow">With a photo</span><b>${withPhoto}</b></div>
       <div><span class="eyebrow">Units sold</span><b>${soldUnits ? fmtCount(soldUnits) : '–'}</b>${soldUnits ? '' : '<a href="#/sales" class="stat-link">Add sales</a>'}</div>
+      ${items.length ? `<div class="shop-checked${checkedOld ? ' is-old' : ''}"><span class="eyebrow">Prices checked</span><b>${checkedAt ? escapeHtml(new Date(checkedAt).toLocaleDateString('en-MY', { day: 'numeric', month: 'short', year: 'numeric' })) : 'Not yet'}</b><button type="button" class="stat-link link-btn" id="shop-checked">All still right</button></div>` : ''}
     </div>
     <label class="drop-zone" id="shop-drop">
       <input type="file" id="shop-files" multiple hidden accept=".jpg,.jpeg,.png,.webp,.pdf,.docx,.xlsx,.csv">
@@ -124,6 +129,18 @@ async function renderShop(view) {
     draw();
   });
   view.querySelector('#shop-new').addEventListener('click', () => openShopItem(null, cats(), reload));
+  const checkedBtn = view.querySelector('#shop-checked');
+  if (checkedBtn) checkedBtn.addEventListener('click', async () => {
+    checkedBtn.disabled = true;
+    try {
+      const out = await postDashboard('/library/checked', { clientName: client });
+      const box = checkedBtn.closest('.shop-checked');
+      box.classList.remove('is-old');
+      box.querySelector('b').textContent = new Date(out.checkedAt).toLocaleDateString('en-MY', { day: 'numeric', month: 'short', year: 'numeric' });
+      if (SHOP_CACHE[client]) SHOP_CACHE[client].checkedAt = out.checkedAt;
+      showToast('Marked as checked today.', 'success');
+    } catch (err) { showToast(err.message, 'error'); } finally { checkedBtn.disabled = false; }
+  });
   grid.addEventListener('pointermove', (e) => {
     const card = e.target.closest('.cat-card');
     if (!card) return;

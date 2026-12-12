@@ -45,7 +45,8 @@
     "test:quick-results": "node scripts/quick-results-test.js",
     "test:live": "node scripts/live-test.js",
     "test:brand-versions": "node scripts/brand-versions-test.js",
-    "test:import-issues": "node scripts/import-issues-test.js"
+    "test:import-issues": "node scripts/import-issues-test.js",
+    "test:funnel": "node scripts/funnel-test.js"
   },
   "dependencies": {
     "@higgsfield/client": "^0.2.6",

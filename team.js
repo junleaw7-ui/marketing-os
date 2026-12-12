@@ -34,7 +34,7 @@ const OWNER = Object.freeze({ id: 'owner', name: 'owner (dashboard)', email: '',
 // else is open to a worker.
 const ADMIN = [
   /^\/boosts\/limits$/, /^\/ads\/targets$/,
-  /^\/connectors\//, /^\/clients$/, /^\/backups\//, /^\/business-type$/, /^\/team\/(invite|members)/,
+  /^\/connectors\//, /^\/clients$/, /^\/backups\//, /^\/business-type$/, /^\/business-goal$/, /^\/team\/(invite|members)/,
 ];
 // Open without signing in: the sign-in itself and webhooks (signed by Meta).
 const OPEN = [/^\/team\/(signin|join|status|signout)$/, /^\/signin$/, /^\/join$/, /^\/webhooks\//];

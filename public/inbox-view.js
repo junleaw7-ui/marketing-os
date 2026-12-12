@@ -88,7 +88,9 @@
   function rowHtml(m, app) {
     const st = statusOf(m);
     const unread = st.key === 'new';
-    const chip = `<span class="ib-st ib-st-${st.key}">${esc(st.label)}</span>`;
+    // How far the customer got (lead-view.js), once it is past New.
+    const lead = m.stage && m.stage !== 'new' ? `<span class="lead-chip tp-${esc(m.stage)}">${esc(LEAD_STAGES[m.stage] || '')}</span>` : '';
+    const chip = `${lead}<span class="ib-st ib-st-${st.key}">${esc(st.label)}</span>`;
     const av = `<span class="ib-av" style="--h:${hue(m.from)}">${esc(ini(m.from || '?'))}</span>`;
     if (app === 'gmail') {
       return `<span class="gm-star">${licon('star', 16)}</span>
@@ -126,6 +128,10 @@
         <div class="ib-confirm-row"><button type="button" class="run-btn ib-yes">${licon('check', 16)} Yes, send now</button><button type="button" class="secondary-btn ib-no">Cancel</button></div>
       </div>`;
     const tools = `
+      <div class="ib-lead">
+        ${leadPickHtml('stage', m.stage || '', m.from)}
+        ${leadPickHtml('found', m.found || '', m.from)}
+      </div>
       <div class="ib-tools">
         <button type="button" class="chip-btn inbox-draft">${licon('wand-sparkles', 14)} ${m.draft ? 'Draft again' : 'Draft a reply'}</button>
         ${st.key === 'done' || st.key === 'sent' ? `<button type="button" class="chip-btn inbox-reopen">${licon('undo-2', 14)} Open again</button>` : canSend(m) ? `<button type="button" class="chip-btn inbox-done">${licon('check', 14)} Done</button>` : ''}
@@ -167,10 +173,13 @@
   async function renderInbox(view, opts = {}) {
     view.innerHTML = `<div class="empty-state">Loading your inbox${DOTS}</div>`;
     const client = state.activeClient;
-    const only = new URLSearchParams(location.hash.split('?')[1] || '').get('app') || '';
+    const hashQ = new URLSearchParams(location.hash.split('?')[1] || '');
+    const only = hashQ.get('app') || '';
+    const stage = LEAD_STAGES[hashQ.get('stage')] ? hashQ.get('stage') : '';
     const { messages, gmail, gmailReady } = await fetchJson(`/inbox?client=${encodeURIComponent(client)}`);
     refreshMenuCounts(); // the menu's counts follow the list
-    const shown = messages.filter((m) => !only || appOf(m) === only);
+    const shown = messages.filter((m) => (!only || appOf(m) === only) && (!stage || m.stage === stage));
+    const talking = messages.filter((m) => m.stage === 'talking').length;
     const byApp = ORDER.map((a) => ({ app: a, list: shown.filter((m) => appOf(m) === a) })).filter((g) => g.list.length || g.app === only);
     const openCount = shown.filter((m) => !['done', 'replied'].includes(m.status)).length;
 
@@ -187,8 +196,9 @@
       </div>
       ${!gmail ? `<p class="ib-hint">${licon('info', 14)} ${gmailReady ? 'Switch Gmail on in <button type="button" class="link-btn" data-open-apps>Connected apps</button> to see emails here.' : 'Connect Gmail in <button type="button" class="link-btn" data-open-apps>Connected apps</button> to see emails here.'}</p>` : ''}
       <div class="ib-filter">
-        <a href="#/inbox" class="chip-btn${only ? '' : ' on'}">All <b>${messages.length}</b></a>
+        <a href="#/inbox" class="chip-btn${only || stage ? '' : ' on'}">All <b>${messages.length}</b></a>
         ${ORDER.filter((a) => messages.some((m) => appOf(m) === a) || a === only).map((a) => `<a href="#/inbox?app=${a}" class="chip-btn${only === a ? ' on' : ''}">${brandIcon(APPS[a].brand, 16)} ${esc(APPS[a].name)} <b>${messages.filter((m) => appOf(m) === a).length}</b></a>`).join('')}
+        ${talking || stage ? `<a href="#/inbox?stage=talking" class="chip-btn${stage === 'talking' ? ' on' : ''}"><span class="lead-dot tp-talking" aria-hidden="true"></span> Talking <b>${talking}</b></a>` : ''}
         <span class="ib-open-count">${openCount} open</span>
       </div>
       ${byApp.length ? byApp.map((g) => `
@@ -406,6 +416,21 @@
       if (doneBtn) doneBtn.addEventListener('click', () => setStatus('done', 'Moved to Done.'));
       const reopen = el.querySelector('.inbox-reopen');
       if (reopen) reopen.addEventListener('click', () => setStatus('new', 'Opened again.'));
+      // Stage and where they found you: saved at once, and on their customer line too.
+      el.querySelectorAll('[data-lead]').forEach((sel) => sel.addEventListener('change', async () => {
+        leadPickPaint(sel);
+        try {
+          const out = await postDashboard(`/inbox/${encodeURIComponent(id)}/lead`, { clientName: client, [sel.dataset.lead]: sel.value });
+          showToast(out.customer ? 'Saved, on their customer line too.' : 'Saved.', 'success');
+          const row = el.closest('.ib-row');
+          const m = out.message;
+          if (row && sel.dataset.lead === 'stage') {
+            const old = row.querySelector('.lead-chip');
+            if (old) old.remove();
+            if (m.stage && m.stage !== 'new') row.querySelector('.ib-st').insertAdjacentHTML('beforebegin', `<span class="lead-chip tp-${esc(m.stage)}">${esc(LEAD_STAGES[m.stage])}</span>`);
+          }
+        } catch (err) { showToast(err.message, 'error'); }
+      }));
       el.querySelector('.inbox-delete').addEventListener('click', async () => {
         if (!(await confirmDelete({ title: 'Delete this message?' }))) return;
         try { await postDashboard(`/inbox/${encodeURIComponent(id)}/delete`, { clientName: client }); showToast('Deleted.', 'success'); rerender({ skipGmail: true }); } catch (err) { showToast(err.message, 'error'); }

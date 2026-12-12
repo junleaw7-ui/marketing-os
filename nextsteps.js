@@ -11,9 +11,14 @@
 // already exists (a post started on Home, Plan my week, the Inbox, the
 // Library), where the owner still decides.
 //
-// A card: { key, kind, title, why, action?: { label, href } | { label, run },
-// action2? }. kind: fix (something to put right), keep (it works, do more),
-// try (worth a go), wait (need more data / no clear answer yet).
+// A card: { key, kind, title, why, matters, action?: { label, href } |
+// { label, run }, action2? }. kind: fix (something to put right), keep (it
+// works, do more), try (worth a go), wait (need more data / no clear answer
+// yet). Read as three lines (13 Dec 2026): what happened (why), why it
+// matters (matters, fixed words per card below), what to do (the title and
+// its button). The Overview cards also follow the business's main goal
+// (funnel.js): with a goal of enquiries or sales, a post is not called a
+// success for its views alone.
 
 const MAX_CARDS = 3;
 const MIN_MEASURED = 3; // posts with numbers before comparing them
@@ -39,8 +44,86 @@ function change(now, before, compare) {
   return `, ${p > 0 ? 'up' : 'down'} ${Math.abs(p)}% on ${compare.label}`;
 }
 
+// Why each card matters, in fixed words (no numbers).
+const MATTERS = {
+  missing: 'Posts without numbers are left out, so the comparisons below may be wrong.',
+  none: 'With nothing going out, customers have nothing new to see or share.',
+  fewer: 'Posting less often usually means fewer people see you.',
+  few: 'Too few numbers can make a lucky post look like a pattern.',
+  platform: 'Your time is short: put it where people already look.',
+  top: 'A post that did well shows a topic your customers care about.',
+  'views-down': 'Fewer views now can mean fewer enquiries later.',
+  steady: 'No change is a result too: keep going and look again later.',
+  found: 'This is where your customers really come from, not just where posts are seen.',
+  'found-few': 'Views and likes do not show who buys. Where customers found you does.',
+  'views-not-sales': 'Your goal is customers, and views alone do not show who asked or bought.',
+  repeat: 'Selling again to someone who bought costs less than finding someone new.',
+  'mark-bought': 'Until buyers are marked, nobody can see who comes back.',
+  waiting: 'A customer who waits long for a reply may buy somewhere else.',
+  untagged: 'Messages without a topic are not counted, so the main questions may be missed.',
+  topic: 'One post that answers a common question saves many replies.',
+  rising: 'A question that is growing is something customers want to know now.',
+  unchecked: 'Knowing what others offer helps you say what makes you different.',
+  stale: 'An old check may miss a new price or promotion.',
+  news: 'Customers may compare: say what you offer, without naming them.',
+  promo: 'Customers may compare: say what you offer, without naming them.',
+  pace: 'Posting regularly keeps you in front of customers.',
+  best: 'A campaign that works is worth repeating before trying something new.',
+  close: 'When results are close, more posts are needed before choosing.',
+  'video-keep': 'Videos take more time: this shows the time is paying off.',
+  'video-pause': 'Your time is short: put it where it works best.',
+  'video-adjust': 'The first seconds decide if people keep watching.',
+  test: 'One test is a clue, not a rule.',
+};
+const mattersOf = (key) => MATTERS[key] || MATTERS[String(key).split('-')[0]] || '';
+
+// The goal's own card (goal: true) always keeps one of the places.
 function pick(cards) {
-  return cards.filter(Boolean).sort((a, b) => ORDER[a.kind] - ORDER[b.kind]).slice(0, MAX_CARDS);
+  const all = cards.filter(Boolean).map((c) => (c.matters ? c : { ...c, matters: mattersOf(c.key) }))
+    .sort((a, b) => ORDER[a.kind] - ORDER[b.kind]);
+  const shown = all.slice(0, MAX_CARDS);
+  const goal = all.find((c) => c.goal);
+  if (goal && !shown.includes(goal)) shown[shown.length - 1] = goal;
+  return shown.sort((a, b) => ORDER[a.kind] - ORDER[b.kind]);
+}
+
+/* ---------- The main goal (funnel.js) ----------
+ * enquiries: where the customers who asked found you; sales: where the
+ * ones who bought did; repeat: who bought, to send them something. Counted
+ * from the Inbox messages and customers the owner marked. */
+const GOAL_WORDS = { awareness: 'more people knowing you', enquiries: 'more enquiries', sales: 'more sales', repeat: 'customers buying again' };
+function goalCards(v) {
+  const f = v.funnel;
+  const goal = v.goal;
+  if (!f || !['enquiries', 'sales', 'repeat'].includes(goal)) return [];
+  if (goal === 'repeat') {
+    const c = f.customers || {};
+    const bought = (c.bought || 0) + (c.repeat || 0);
+    if (bought < MIN_MEASURED) {
+      return [{ key: 'mark-bought', kind: 'fix', title: 'Mark who bought from you', why: `${plural(bought, 'customer is', 'customers are')} marked Bought on your customer list.`, action: { label: 'Open Customers', href: '#/customers' } }];
+    }
+    return [{
+      key: 'repeat', kind: 'try', title: 'Send an update to customers who bought',
+      why: `${plural(c.bought || 0, 'customer')} bought once and ${fmt(c.repeat || 0)} bought again.`,
+      action: { label: 'Start the message', href: startPost('news', 'An update for customers who bought before') },
+    }];
+  }
+  const sales = goal === 'sales';
+  const rows = (f.byFound || []).map((x) => ({ ...x, n: sales ? x.bought : x.asked })).filter((x) => x.n).sort((a, b) => b.n - a.n);
+  const marked = sales ? f.boughtMarked : f.foundMarked;
+  if (marked < MIN_MEASURED) {
+    return [{
+      key: 'found-few', kind: 'fix', title: sales ? 'Mark where buyers found you' : 'Mark where customers found you',
+      why: `${plural(marked, 'message')} in this range ${marked === 1 ? 'says' : 'say'} where ${sales ? 'a buyer' : 'the customer'} found you. Comparisons start once ${MIN_MEASURED} do.`,
+      action: { label: 'Open the Inbox', href: '#/inbox' },
+    }];
+  }
+  const top = rows[0];
+  return [{
+    key: 'found', kind: 'keep', title: `Do more on ${top.name}`,
+    why: `${fmt(top.n)} of the ${plural(marked, sales ? 'customer who bought' : 'customer who asked', sales ? 'customers who bought' : 'customers who asked')} in this range found you on ${top.name}${rows[1] ? `; next, ${rows[1].name} (${fmt(rows[1].n)})` : ''}.`,
+    action: PLAN,
+  }];
 }
 
 // Best and runner-up of groups with enough posts with numbers.
@@ -64,6 +147,7 @@ function numbersCards(v) {
   }
   if (!p.out.now) {
     cards.push({ key: 'none', kind: 'try', title: 'No posts went out in this range', why: 'Plan a few posts for the coming week, then come back to see how they did.', action: PLAN });
+    cards.push(...goalCards(v).map((c) => ({ ...c, goal: true })));
     return pick(cards);
   }
   if (has(p.out.before) && p.out.before >= 2 && p.out.now < p.out.before * 0.7) {
@@ -74,23 +158,28 @@ function numbersCards(v) {
     });
   }
   if (p.measured < MIN_MEASURED) {
+    cards.push(...goalCards(v).map((c) => ({ ...c, goal: true })));
     cards.push({
       key: 'few', kind: 'wait', title: 'Need more data',
       why: `Only ${plural(p.measured, 'post has', 'posts have')} numbers in this range. Comparisons start once ${MIN_MEASURED} posts do.`,
     });
     return pick(cards);
   }
+  const byGoal = goalCards(v).map((c) => ({ ...c, goal: true }));
+  cards.push(...byGoal);
+  // With a goal of enquiries or sales, views alone are not called a success.
+  const forCustomers = ['enquiries', 'sales'].includes(v.goal);
   const two = bestTwo(v.byPlatform || []);
-  if (two && two[0].avgViews >= two[1].avgViews * CLEAR_WIN) {
+  if (two && two[0].avgViews >= two[1].avgViews * CLEAR_WIN && !(forCustomers && byGoal.some((c) => c.key === 'found'))) {
     cards.push({
-      key: 'platform', kind: 'keep', title: `Do more on ${two[0].name}`,
+      key: forCustomers ? 'views-not-sales' : 'platform', kind: forCustomers ? 'try' : 'keep', title: forCustomers ? `Most views on ${two[0].name}` : `Do more on ${two[0].name}`,
       why: `Posts on ${two[0].name} averaged ${fmt(two[0].avgViews)} views (${plural(two[0].measured, 'post')}); on ${two[1].name}, ${fmt(two[1].avgViews)} (${plural(two[1].measured, 'post')}).`,
       action: PLAN,
     });
   }
   const top = p.top[0];
   const avg = has(p.views.now) && p.measured ? Math.round(p.views.now / p.measured) : null;
-  if (top && has(avg) && avg > 0 && top.views >= avg * 2) {
+  if (top && has(avg) && avg > 0 && top.views >= avg * 2 && !forCustomers) {
     cards.push({
       key: 'top', kind: 'keep', title: 'Make another post like your most-seen one',
       why: `“${short(top.topic)}”${top.platform ? ` on ${top.platform}` : ''} had ${fmt(top.views)} views; posts in this range averaged ${fmt(avg)}.`,
@@ -114,10 +203,12 @@ function numbersCards(v) {
 function numbersHeadline(v) {
   const p = v.posts;
   const bits = [];
+  if (GOAL_WORDS[v.goal]) bits.push(`Your goal: ${GOAL_WORDS[v.goal]}`);
   if (!p.out.now) bits.push(`No posts went out in ${v.range.label}`);
   else {
-    bits.push(`${plural(p.out.now, 'post')} went out in ${v.range.label}`);
-    if (has(p.views.now)) bits[0] += ` and ${p.out.now === 1 ? 'was' : 'were'} seen ${plural(p.views.now, 'time')}${change(p.views.now, p.views.before, v.compare)}`;
+    let line = `${plural(p.out.now, 'post')} went out in ${v.range.label}`;
+    if (has(p.views.now)) line += ` and ${p.out.now === 1 ? 'was' : 'were'} seen ${plural(p.views.now, 'time')}${change(p.views.now, p.views.before, v.compare)}`;
+    bits.push(line);
   }
   const m = v.messages.now + (v.hasEnquiries ? v.enquiries.now : 0);
   const mb = has(v.messages.before) ? v.messages.before + (v.hasEnquiries ? v.enquiries.before || 0 : 0) : null;
@@ -381,4 +472,4 @@ function nextSteps(tab, v) {
   return { headline: r[1](v), next: r[0](v) };
 }
 
-module.exports = { nextSteps, MIN_MEASURED, MIN_GROUP, CLEAR_WIN, TEST_MIN_DAYS };
+module.exports = { nextSteps, MIN_MEASURED, MIN_GROUP, CLEAR_WIN, TEST_MIN_DAYS, MATTERS };
