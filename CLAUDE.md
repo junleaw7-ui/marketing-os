@@ -305,6 +305,21 @@ from the business's own posts, their results and its customers' message
 topics, given as facts to use as given. Each planned post carries a
 **Why** in plain words, kept with the plan and not shown on the post; a Why
 with a number in it is dropped.
+The business's **Main goal** (13 Dec 2026, `funnel.js`, `business.json`
+`goal`; Settings, the owner's, and an optional question at set up) is
+awareness, enquiries, sales or repeat customers. What to do next judges
+the Overview by it: with enquiries or sales, views alone are never called a
+success; the goal's own card always keeps a place, and every card has What
+happened and Why it matters (fixed words). Each Inbox message and customer
+can carry how far they got (New, Talking, Bought, Bought again, Lost, after
+Krayin CRM's pipeline, MIT) and where they found the business; a message's
+stage goes on its customer's line too. Overview shows **From seen to sold**
+(views, likes and comments, messages, bought, RM from the owner's money
+sheets; a missing step says what to add, never 0) and **Where customers
+found you**. Needs you adds follow-ups (Talking for 3 days) and a price
+check after 90 days (Shop → Prices checked, All still right). New post tags
+each app Goes out by itself or You post it. The goal is not in the drafting
+prompt (frozen until the rating is done).
 Pages carry no explanation lines: no text under a title saying what the
 page does or how it works (How it works is the one page for that). Errors,
 reasons a post can't go out, empty states and the AI photo check stay.
@@ -429,7 +444,7 @@ a draft's prompt.
 **Start it**
 1. Follow "Local setup" in `README.md`. Claude Code must be installed and
    signed in, because drafts run through its `claude` command.
-2. Run `npm test`. All 36 suites should pass.
+2. Run `npm test`. All 37 suites should pass.
 3. Run `npm start` and open http://127.0.0.1:3000. Restart after changing
    `server.js` or `.env`.
 4. Read `docs/OWNER_WALKTHROUGH.md` to learn the screens, and

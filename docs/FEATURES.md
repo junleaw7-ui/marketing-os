@@ -9,7 +9,11 @@ tried. Update a line when its state changes; say only what was really run.
 - **Real**: used for real, with real accounts.
 - **Not run for real**: built and tested, but never against the real service.
 
-Last updated 13 Dec 2026 (owner and workers).
+Last updated 13 Dec 2026 (owner and workers; goal, funnel and customer stages).
+
+**Tried on a test copy**: a separate copy of the project on port 3101, with
+no `.env` keys and its own backup folder, where changes are allowed and
+nothing can be posted or sent.
 
 ## Set up and brand
 
@@ -19,6 +23,7 @@ Last updated 13 Dec 2026 (owner and workers).
 | Brand profile (`BRAND.md`) | Business → Brand profile | Tests |
 | Brand profile versions (each save goes live, earlier ones kept) | `brand-versions.js` | Tests |
 | Business library (facts, products, contacts, answers) | `library.js` | Tests |
+| Prices checked date on Shop, All still right, and a Needs you reminder after 90 days | `public/shop.js`, `needs.js` | Tests; tried on a test copy |
 
 ## Posts
 
@@ -26,6 +31,7 @@ Last updated 13 Dec 2026 (owner and workers).
 |---|---|---|
 | New post → Write my draft | `public/newpost.js` | Tests, real drafts (Study A, C) |
 | Save for later, and a Needs you reminder after two days | `public/newpost.js`, `needs.js` | Tests; button looked at |
+| Each app on New post says Goes out by itself or You post it | `public/newpost.js` | Looked at on a test copy |
 | Post card: Words, Picture, Post, Results | `public/app.js` | Looked at |
 | Who did each step and when, on the card | `postTrail` in `server.js` | Looked at with made-up data |
 | Plan my week (festive dates, What your posts show) | `festive.js`, `learn.js` | Tests |
@@ -52,13 +58,17 @@ Last updated 13 Dec 2026 (owner and workers).
 | Inbox with drafted replies | `public/inbox-view.js` | Tests |
 | Customers, groups, STOP list | `customers.js` | Tests |
 | Rows to fix after an import (customers, shop, sales) | `import-issues.js`, `public/issues-view.js` | Tests; looked at with made-up rows |
+| How far a customer got (New, Talking, Bought, Bought again, Lost) and where they found you, on Inbox messages and Customers; a message's stage goes on its customer's line too | `funnel.js`, `public/lead-view.js` | Tests; tried on a test copy |
+| Follow up customers left at Talking for 3 days (Needs you) | `needs.js` | Tests |
 
 ## Insights
 
 | Feature | Where | State |
 |---|---|---|
 | Overview, Posts, Customer topics, Competitors, Trends, Sales, Ads | `dashboards.js` | Tests, looked at |
-| What to do next (fixed rules) | `nextsteps.js` | Tests |
+| What to do next (fixed rules), with What happened and Why it matters | `nextsteps.js` | Tests; looked at on a test copy |
+| Main goal (Settings, the owner's; asked at set up): What to do next judges by it | `funnel.js`, `nextsteps.js` | Tests; tried on a test copy |
+| From seen to sold (funnel) and Where customers found you, on Overview | `funnel.js`, `dashboards.js` | Tests; looked at on a test copy, 1280 and 390 px wide |
 | Download a table as CSV; each table remembers its sort | `public/app.js` | Looked at (download read back in the browser) |
 | Results from Meta every hour | `collectNumbers` in `server.js` | Built; not yet with AP Hair's own Page |
 | Type a post's numbers in one line (quick results) | `public/quick-results.js` | Tests; looked at |

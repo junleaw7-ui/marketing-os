@@ -59,7 +59,11 @@ Two words mean yes: **Use this** accepts a step inside a post, and
    - **1. The basics**: **What kind of business is it?** (**A shop or
      service** selling to the public, or **A company selling to other
      businesses**, with **Listed on Bursa Malaysia** if it is),
-     **Business name**, **Town / area**, **Industry**, **What do you sell?**
+     **Business name**, **Town / area**, **Industry**, **What do you sell?**,
+     and (optional) **What do you want most from marketing right now?**:
+     **More people know us**, **More enquiries**, **More sales** or
+     **Customers buy again**. You can change it later in **Settings → Main
+     goal** (the owner's).
    - **2. Customers & channels**: **Who are your customers?**, tick the
      **Platforms you use** (a company sees LinkedIn, email newsletter and
      company website first). Optional: **Where customers order or ask** and
@@ -283,6 +287,11 @@ prices, a supplier, an investor or a reporter.
    the reply is copied and the app opens: send it there. It is marked
    **Sent**; click **Not sent** in the note that appears if you did not.
    The small icon in the reply box only copies the words.
+5. Under the reply, set **How far?** (New, Talking, Bought, Bought again,
+   Lost) and **Found us on?** (Instagram, TikTok, Shopee, a friend...). If
+   the message is from someone on your customer list, their line there
+   changes too. Someone left at **Talking** for 3 days comes up in **Needs
+   you** as a follow-up; the **Talking** chip at the top shows only them.
 
 **Emails come in by themselves** once Gmail is switched on for the business
 (**Connected apps** in the menu → **Gmail**): every 15
@@ -375,7 +384,9 @@ check says so.
 3. **Check the list** shows what is new, already in your list, or skipped
    with no phone or email. Then **Import**.
 4. Change anyone's **Updates** to **Agreed**, **Not asked yet** or **Said
-   no**, or click **Do not send**.
+   no**, or click **Do not send**. **How far** and **Found us on** work as
+   in the Inbox; the chips above the list (**Bought**, **Bought again**...)
+   show only those people.
 5. On a WhatsApp post, open **Who gets it**, pick **Send to** (everyone who
    agreed, or one group), and click **Download as phone contacts** for each
    list of up to 256 people. On your phone, open the file to save the
@@ -409,9 +420,16 @@ who saved your number.
    in a post) or **Check later** (too little to go on yet, or no clear
    winner). The card's button opens the page where you do it, such as a new
    post with its first answer filled in, Plan my week, the Inbox or the
-   Library. Nothing is made or sent until you do it there.
-5. **Numbers**: posts out, views, likes, comments, customer messages and
-   recorded enquiries, with a chart per day. To add your sales: open **Your
+   Library. Nothing is made or sent until you do it there. Each card says
+   **What happened** (the numbers) and **Why it matters**. With a **Main
+   goal** of more enquiries or more sales, a post is not called a success
+   for its views alone: the cards look at where the customers who asked (or
+   bought) found you, and ask you to mark it in the Inbox when too few say.
+5. **Overview**: posts out, views, likes, comments, customer messages and
+   recorded enquiries, with a chart per day. **From seen to sold** shows
+   five steps: saw a post, liked or commented, asked you, bought, and sales
+   in RM. A step with nothing behind it says what to add instead of 0.
+   **Where customers found you** lists the apps your customers named. To add your sales: open **Your
    own sheets**, pick where the sheet is (an attached Excel/CSV, Business
    records or Google Sheets), click **Show its columns**, name it, pick the
    date column and the number column (or "count the rows"), tick **It's
