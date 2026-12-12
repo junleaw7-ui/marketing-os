@@ -118,7 +118,48 @@ function rowKey(r) {
   return `r:${crypto.createHash('sha1').update(`${r.date}|${r.channel}|${r.from}|${r.text}`).digest('hex').slice(0, 12)}`;
 }
 
-function createDashboards({ root, clientsDir, inbox, plans, postResults, insights, connectors, now = () => new Date() }) {
+// Middle value of a list (half above, half below), or null for none.
+function median(list) {
+  if (!list.length) return null;
+  const s = [...list].sort((a, b) => a - b);
+  const m = Math.floor(s.length / 2);
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+}
+const has = (p, k) => Boolean(p.results) && p.results[k] !== null && p.results[k] !== undefined;
+const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+// Likes and comments as a share of views, over the posts that have views and
+// at least one of the two. A percentage with one decimal, or null.
+function engagementRate(posts) {
+  const list = posts.filter((p) => has(p, 'views') && p.results.views > 0 && (has(p, 'likes') || has(p, 'comments')));
+  if (!list.length) return null;
+  const acts = sum(list.map((p) => (p.results.likes || 0) + (p.results.comments || 0)));
+  const views = sum(list.map((p) => p.results.views));
+  return Math.round((acts / views) * 1000) / 10;
+}
+
+// Followers on the business's own Page and Instagram from the daily
+// readings ({ day: { facebook, instagram } }): the last reading in the
+// range and how much it changed since the first one in the range.
+function followersIn(readings, range) {
+  const days = Object.keys(readings || {}).filter((d) => d >= range.since && d <= range.until).sort();
+  if (!days.length) return null;
+  const total = (d) => {
+    const r = readings[d] || {};
+    const v = [r.facebook, r.instagram].filter((x) => typeof x === 'number');
+    return v.length ? sum(v) : null;
+  };
+  const last = total(days[days.length - 1]);
+  if (last === null) return null;
+  const first = total(days[0]);
+  const r = readings[days[days.length - 1]];
+  return {
+    now: last, change: days.length > 1 && first !== null ? last - first : null, since: days[0], day: days[days.length - 1],
+    facebook: typeof r.facebook === 'number' ? r.facebook : null, instagram: typeof r.instagram === 'number' ? r.instagram : null,
+  };
+}
+
+function createDashboards({ root, clientsDir, inbox, plans, postResults, insights, connectors, audience = () => ({}), lastRead = () => '', now = () => new Date() }) {
   function fileFor(business, name) {
     if (!business) return path.join(root, 'memory', name);
     if (!/^[a-z0-9-]+$/.test(business)) throw new Error('Unknown business.');
@@ -199,6 +240,7 @@ function createDashboards({ root, clientsDir, inbox, plans, postResults, insight
     const fromInbox = inbox.list(business).map((m) => ({
       key: `m:${m.id}`, source: 'inbox', day: R.dayOf(m.receivedAt), channel: m.channel || m.source || 'Other', from: m.from || '',
       text: m.subject ? `${m.subject}: ${m.text}` : m.text, status: m.status || 'new', topic: tags[`m:${m.id}`] || '',
+      replyHours: m.repliedAt && m.receivedAt ? Math.max(0, (Date.parse(m.repliedAt) - Date.parse(m.receivedAt)) / 3600000) : null,
     }));
     const fromRecords = enquiryRows(business).map((r) => {
       const key = rowKey(r);
@@ -281,6 +323,10 @@ function createDashboards({ root, clientsDir, inbox, plans, postResults, insight
       kpis: {
         messages,
         waiting: inNow.filter((i) => i.source === 'inbox' && ['new', 'drafted'].includes(i.status)).length,
+        // Hours from a message coming in to the reply going out, middle value
+        // of the messages replied to in this range (Inbox only).
+        replyHours: (() => { const h = median(inNow.map((i) => i.replyHours).filter((x) => typeof x === 'number' && !Number.isNaN(x))); return h === null ? null : Math.round(h * 10) / 10; })(),
+        replied: inNow.filter((i) => typeof i.replyHours === 'number').length,
         topTopic: byTopic.find((x) => x.now > 0 && x.name !== OTHER) || null,
         topChannel: byChannel.find((x) => x.now > 0) || null,
       },
@@ -395,7 +441,8 @@ function createDashboards({ root, clientsDir, inbox, plans, postResults, insight
     const { range, compare } = r;
     const all = await postItems(business);
     const platform = clean(filter.platform, 40);
-    const posts = platform ? all.filter((p) => (p.platform || '') === platform) : all;
+    const campaign = clean(filter.campaign, 60);
+    const posts = all.filter((p) => (!platform || (p.platform || '') === platform) && (!campaign || (p.campaign || '') === campaign));
     const nowPosts = posts.filter((p) => R.inRange(p.day, range));
     const beforePosts = compare ? posts.filter((p) => R.inRange(p.day, compare)) : null;
     const metric = (list, k) => (list ? sumOrNull(list.map((p) => (p.results ? p.results[k] : null))) : null);
@@ -428,8 +475,33 @@ function createDashboards({ root, clientsDir, inbox, plans, postResults, insight
     const days = R.daysOf(range);
     const dayMetric = (k) => days.map((d) => sumOrNull(nowPosts.filter((p) => p.day === d).map((p) => (p.results ? p.results[k] : null))));
     const inboxNow = items.filter((i) => i.source === 'inbox');
+    const withViews = (list) => list.filter((p) => has(p, 'views'));
+    const avg = (list) => (list.length ? Math.round(sum(list.map((p) => p.results.views)) / list.length) : null);
+    // Average views a post, by the weekday it went out (posts with views).
+    const byWeekday = WEEKDAYS.map((name, i) => {
+      const list = withViews(nowPosts).filter((p) => (new Date(`${p.day}T00:00:00`).getDay() + 6) % 7 === i);
+      return { name, posts: list.length, avgViews: avg(list) };
+    });
+    // Video, photo or words only: posts out and average views a post.
+    const formatOf = (p) => (p.video ? 'Video' : p.media ? 'Photo' : 'Words only');
+    const byFormat = ['Video', 'Photo', 'Words only'].map((name) => {
+      const list = nowPosts.filter((p) => formatOf(p) === name);
+      return { name, posts: list.length, measured: withViews(list).length, avgViews: avg(withViews(list)) };
+    }).filter((x) => x.posts);
+    const engagement = (list) => (list ? sumOrNull(list.map((p) => (has(p, 'likes') || has(p, 'comments') ? (p.results.likes || 0) + (p.results.comments || 0) : null))) : null);
     return {
-      range, compare, filter: { platform },
+      range, compare, filter: { platform, campaign },
+      lastRead: lastRead(business),
+      followers: followersIn(audience(business), range),
+      engagement: { now: engagement(nowPosts), before: engagement(beforePosts) },
+      engagementRate: { now: engagementRate(nowPosts), before: beforePosts ? engagementRate(beforePosts) : null },
+      viewsPerPost: { now: avg(withViews(nowPosts)), before: beforePosts ? avg(withViews(beforePosts)) : null },
+      byWeekday, byFormat,
+      table: nowPosts.slice().sort((a, b) => b.day.localeCompare(a.day)).map((p) => ({
+        id: p.id, day: p.day, platform: p.platform || '', topic: p.topic, campaign: p.campaign || '', format: formatOf(p),
+        views: has(p, 'views') ? p.results.views : null, likes: has(p, 'likes') ? p.results.likes : null, comments: has(p, 'comments') ? p.results.comments : null,
+        rate: engagementRate([p]), source: p.results ? p.results.source : '',
+      })),
       byPlatform,
       spark: {
         out: days.map((d) => nowPosts.filter((p) => p.day === d).length),
@@ -437,7 +509,7 @@ function createDashboards({ root, clientsDir, inbox, plans, postResults, insight
         messages: perDay(range, inboxNow).map((x) => x.n),
         enquiries: perDay(range, items.filter((i) => i.source === 'records')).map((x) => x.n),
       },
-      viewsPerDay: sideBySide(range, null, nowPosts.filter((p) => p.results && p.results.views !== null && p.results.views !== undefined), (p) => p.results.views),
+      viewsPerDay: sideBySide(range, compare, posts.filter((p) => has(p, 'views')), (p) => p.results.views),
       posts: {
         out: { now: nowPosts.length, before: beforePosts ? beforePosts.length : null },
         measured: nowPosts.filter((p) => p.results).length,
@@ -629,4 +701,4 @@ function createDashboards({ root, clientsDir, inbox, plans, postResults, insight
 
 const NOTE_SKILLS = { numbers: 'performance-mining', customers: 'audience-analysis', competitors: 'competitor-analysis' };
 
-module.exports = { createDashboards, cleanTopics, matchTopic, jsonIn, cellNumber, perDay, sideBySide, countBy, NOTE_SKILLS, OTHER };
+module.exports = { createDashboards, engagementRate, followersIn, median, cleanTopics, matchTopic, jsonIn, cellNumber, perDay, sideBySide, countBy, NOTE_SKILLS, OTHER };

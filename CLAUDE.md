@@ -214,16 +214,22 @@ another day, and Change the time / Cancel for scheduled ones. The
 
 A post's **Campaign** is the owner's own name for a group of posts (not a
 Meta ad campaign). Once a post is out, its **Results** (views, likes,
-comments) come from Meta for posts Marketing OS published (read on the
-owner's click with Get the latest numbers, kept in
-`actions/meta-numbers.json`: read-only, never for a skill), or the
-owner types them on the post card or the Insights page (`results.js`).
-Insights → **Post campaigns** adds them up per campaign; a post with no
-numbers is "no numbers yet", never 0.
+comments) come from Meta for posts Marketing OS published (read by the
+server every hour, `collectNumbers` in `server.js`, kept in
+`actions/meta-numbers.json`, with followers once a day in
+`actions/meta-audience.json`: read-only, never for a skill), or the
+team types them on the post card or Insights → Posts (`results.js`).
+A post with no numbers is "no numbers yet", never 0.
 
-Insights is a set of dashboards (`dashboards.js`, `ranges.js`): tabs
-**Numbers · Customers · Competitors · Post campaigns · Trends**, with one
-date range and compare picker shared with Ad results. The server counts
+Insights is a set of dashboards (`dashboards.js`, `ranges.js`), opening on
+the last 7 days (12 Dec 2026, for an in-house marketing team): **Overview ·
+Posts · Customer topics · Competitors · Trends · Sales · Ads**. Each tab
+has at most 4 number cards, then bar charts, donuts and sortable tables
+only: no line charts or sparklines. Overview: views, likes and comments
+(and their share of views), followers, customer messages, views per day,
+views by app, best posts, the team's own sheets. Posts: every post in one
+table (views, likes, comments, engagement, Meta or typed), views a post by
+weekday, kind and campaign. Customer topics adds the typical reply time. The server counts
 every number from the business's own records: Inbox messages, the
 enquiries table, posts and their results, the owner's own sheets (the date
 and number columns are picked once), and competitor notes the owner wrote
@@ -253,7 +259,7 @@ No lines, timing, links to where each was seen, and **Make a post from
 this**; a trend with no link from the results is dropped. **Check a
 trend I saw** still runs the skill on a pasted trend.
 Every tab has the same order: number cards with a
-change badge and a day-by-day spark, the main chart, ranked bar lists
+change badge, the main chart, ranked bar lists
 where a click filters the tab, **What to do next**, details, the note.
 **What to do next** (`nextsteps.js`) is up to 3 cards the server picks by
 fixed rules from the counted numbers (Fix this / Keep doing / Try this /
@@ -366,6 +372,9 @@ Data files are saved with `writeSafe` (`safe-write.js`), never a plain
 `writeFileSync`. `backup.js` copies everything but `.env` once a day to a
 folder outside OneDrive and keeps 14 days (Settings → Daily backup; `npm run
 restore-backup`). `npm test` runs every test; GitHub runs it on each push.
+`PREVIEW=1 PORT=3100 node server.js` starts a look-only copy beside the
+real one (screenshots, checks): no clocks, nothing posted, sent or run by
+the assistant, and every request that would change something refused.
 
 ## Git workflow
 

@@ -30,7 +30,7 @@ test('numbers: posts without numbers come first as a fix, with the count', () =>
   const out = nextSteps('numbers', numbersView({ posts: { ...numbersView().posts, measured: 3 } }));
   assert.strictEqual(out.next[0].key, 'missing');
   assert.match(out.next[0].title, /2 posts/);
-  assert.strictEqual(out.next[0].action.href, '#/insights?tab=campaigns');
+  assert.strictEqual(out.next[0].action.href, '#/insights?tab=posts');
 });
 
 test('numbers: fewer than 3 measured posts says Need more data, no comparisons', () => {

@@ -68,7 +68,15 @@ const PORT = Number(process.env.PORT) || 3000;
 // design); switchable so the evaluation can compare the two.
 const MEMORY_SETTINGS = { mode: 'retrieval', budget: 15, recent: 5, ...(SETTINGS.memory || {}) };
 
+// PREVIEW=1: a look-only copy beside the real one (screenshots, checks):
+// no clocks, nothing posted or sent, no cut-off sends recovered, and every
+// request that would change something refused. Reads the same data.
+const PREVIEW = process.env.PREVIEW === '1';
+
 const app = express();
+if (PREVIEW) {
+  app.use((req, res, next) => (req.method === 'GET' || req.method === 'HEAD' ? next() : res.status(403).json({ error: 'This is a look-only copy: nothing can be changed here.' })));
+}
 if (ONLINE) app.use(ONLINE.router);
 // The Schedule form sends a photo or video as base64 (up to 50 MB of video).
 app.use('/schedule/prepare', express.json({ limit: '75mb' }));
@@ -499,6 +507,10 @@ function applyCharCounts(output) {
 // MCP servers and allowed tools and returns stream-json, which is parsed so
 // callers still receive plain text, plus the list of app tools that were called.
 function runClaude(prompt, connectorRun, callback) {
+  if (PREVIEW) {
+    const cb = typeof connectorRun === 'function' ? connectorRun : callback;
+    return setImmediate(() => cb(new Error('This is a look-only copy: the assistant is not run here.'), '', '', []));
+  }
   if (typeof connectorRun === 'function') {
     callback = connectorRun;
     connectorRun = null;
@@ -925,6 +937,7 @@ function connectorName(id) {
 
 // Posts whatever is due (Facebook, Instagram, email). Never fails a page.
 async function syncScheduled() {
+  if (PREVIEW) return;
   EMAIL_SCHEDULER.tick().catch((err) => logLine('errors.log', `[${new Date().toISOString()}] [email post] ${err.message}`));
   try { await SCHEDULER.tick(); } catch (err) { logLine('errors.log', `[${new Date().toISOString()}] [posting] ${err.message}`); }
 }
@@ -2406,6 +2419,51 @@ async function fetchMetaInsights(business) {
   return { items, note: '' };
 }
 
+// Followers on the Page and Instagram, one reading a day per business
+// (actions/meta-audience.json: { business: { 'YYYY-MM-DD': { facebook,
+// instagram } } }), kept for a year. Insights counts follower change from it.
+const META_AUDIENCE_FILE = path.join(ROOT, 'actions', 'meta-audience.json');
+function metaAudience(business) {
+  try { return JSON.parse(fs.readFileSync(META_AUDIENCE_FILE, 'utf8'))[business || ''] || {}; } catch (err) { return {}; }
+}
+async function collectAudience(business) {
+  const got = await SCHEDULER.readAudience(business);
+  if (!got) return;
+  let all = {};
+  try { all = JSON.parse(fs.readFileSync(META_AUDIENCE_FILE, 'utf8')); } catch (err) { all = {}; }
+  const mine = all[business || ''] || {};
+  mine[RANGES.iso(new Date())] = got;
+  const keep = Object.keys(mine).sort().slice(-366);
+  all[business || ''] = Object.fromEntries(keep.map((d) => [d, mine[d]]));
+  fs.mkdirSync(path.dirname(META_AUDIENCE_FILE), { recursive: true });
+  writeSafe(META_AUDIENCE_FILE, JSON.stringify(all, null, 2));
+}
+
+// Every hour, Meta's numbers for each business whose Page is connected and
+// switched on: views, likes and comments of the posts Marketing OS put out,
+// and followers. Read-only; the team sees them without clicking. Not run by
+// the online copy, which has no Meta keys.
+let collecting = false;
+async function collectNumbers() {
+  if (collecting || ONLINE) return;
+  collecting = true;
+  try {
+    for (const b of ['', ...listClients()]) {
+      const st = SCHEDULER.status(b);
+      if (!st.enabled || !st.linked) continue;
+      try {
+        // eslint-disable-next-line no-await-in-loop
+        await fetchMetaInsights(b);
+        // eslint-disable-next-line no-await-in-loop
+        await collectAudience(b);
+      } catch (err) {
+        logLine('errors.log', `[${new Date().toISOString()}] [numbers] ${b || 'root'}: ${err.message}`);
+      }
+    }
+  } finally { collecting = false; }
+}
+const numbersLastRead = (business) => { const hit = META_INSIGHTS.get(business || ''); return (hit && hit.lastFetch) || ''; };
+
 // What happened to last week's posts, for the next plan: which went out
 // (ticked as posted, or sent) and which didn't. '' when there was no plan.
 function lastWeekLine(business) {
@@ -3057,8 +3115,11 @@ const DASH = createDashboards({
   postResults: async (b) => {
     const hit = META_INSIGHTS.get(b || '');
     const items = hit && Date.now() - hit.at < 10 * 60 * 1000 ? hit.items : (await readMetaInsights(b)).items;
-    return RESULTS.postResults({ tasks: PLANS.allTasks(b), actions: ACTIONS.list(b), insights: items });
+    const videos = new Set(MEDIA.list(b).filter((i) => i.kind === 'video').map((i) => i.id));
+    return RESULTS.postResults({ tasks: PLANS.allTasks(b), actions: ACTIONS.list(b), insights: items }).map((p) => ({ ...p, video: videos.has(p.media) }));
   },
+  audience: (b) => metaAudience(b),
+  lastRead: (b) => numbersLastRead(b),
 });
 const RANGE_KEYS = ['period', 'since', 'until', 'compare', 'cSince', 'cUntil'];
 const rangeQuery = (src) => Object.fromEntries(RANGE_KEYS.map((k) => [k, typeof src[k] === 'string' ? src[k] : '']));
@@ -3096,7 +3157,7 @@ function tagInBackground(business) {
 const withNext = (tab, v) => (v && !v.error ? { ...v, ...nextSteps(tab, v) } : v);
 const qs = (v, max = 60) => (typeof v === 'string' ? v.slice(0, max) : '');
 app.get('/dash/customers', mediaRoute((b, body, req) => withNext('customers', { ...DASH.customers(b, rangeQuery(req.query), { topic: qs(req.query.topic), channel: qs(req.query.channel) }), tagging: TAGGING.has(b) }), { write: false }));
-app.get('/dash/numbers', mediaRoute(async (b, body, req) => withNext('numbers', await DASH.numbers(b, rangeQuery(req.query), { platform: qs(req.query.platform) })), { write: false }));
+app.get('/dash/numbers', mediaRoute(async (b, body, req) => withNext('numbers', await DASH.numbers(b, rangeQuery(req.query), { platform: qs(req.query.platform), campaign: qs(req.query.campaign) })), { write: false }));
 app.get('/dash/competitors', mediaRoute(async (b, body, req) => {
   const v = DASH.competitors(b, rangeQuery(req.query));
   if (v.error) return v;
@@ -3492,6 +3553,7 @@ fs.mkdirSync(OUTPUT_DIR, { recursive: true });
 
 app.listen(PORT, HOST, () => {
   console.log(`Marketing OS dashboard server running at http://${HOST}:${PORT}`);
+  if (PREVIEW) return;
   TOKEN_EXPIRY.refresh().catch(() => {}); // token end dates for the Apps page
   // Sends cut off when Marketing OS last stopped: never tried again by
   // themselves, the owner is asked to look (Needs you).
@@ -3505,11 +3567,14 @@ app.listen(PORT, HOST, () => {
 function backUp() {
   if (BACKUPS) BACKUPS.daily().catch((err) => logLine('errors.log', `[${new Date().toISOString()}] [backup] ${err.message}`));
 }
-setInterval(backUp, 3600 * 1000).unref();
+if (!PREVIEW) setInterval(backUp, 3600 * 1000).unref();
 
 /* ---------- Posting at the set time ---------- */
 // Every minute, post the approved Facebook and Instagram posts that are due
 // (never while sending is paused).
-setInterval(() => { syncScheduled(); }, 60 * 1000).unref();
+if (!PREVIEW) setInterval(() => { syncScheduled(); }, 60 * 1000).unref();
 // What Meta says about the ads that are running, and the budget check.
-setInterval(() => { BOOSTS.sync().catch((err) => logLine('errors.log', `[${new Date().toISOString()}] [advertise] ${err.message}`)); }, 10 * 60 * 1000).unref();
+// Meta's post numbers and followers, every hour (and 2 minutes after a start).
+if (!PREVIEW) setTimeout(() => { collectNumbers(); }, 2 * 60 * 1000).unref();
+if (!PREVIEW) setInterval(() => { collectNumbers(); }, 60 * 60 * 1000).unref();
+if (!PREVIEW) setInterval(() => { BOOSTS.sync().catch((err) => logLine('errors.log', `[${new Date().toISOString()}] [advertise] ${err.message}`)); }, 10 * 60 * 1000).unref();

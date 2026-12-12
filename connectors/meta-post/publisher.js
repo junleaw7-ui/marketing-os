@@ -270,7 +270,28 @@ function createPublisher({ root, actions, settings, labelFor, paused = () => fal
     return items;
   }
 
-  return { status, prepare, discard, cancel, reschedule, publish, tick, readNumbers, permsFor, credsFor, CONNECTOR, sync: async () => {}, setPaused: async () => {} };
+  // Followers today on the Page and the Instagram account (a read). null
+  // for an account Meta did not answer for; never a guess.
+  async function readAudience(business) {
+    const creds = credsFor(business);
+    if (!creds) return null;
+    const g = graphFor(creds);
+    const out = { facebook: null, instagram: null };
+    try {
+      const d = await g.read(creds.pageId, { fields: 'followers_count,fan_count' });
+      const n = typeof d.followers_count === 'number' ? d.followers_count : d.fan_count;
+      if (typeof n === 'number') out.facebook = n;
+    } catch (err) { /* not allowed or not there */ }
+    if (creds.igUserId) {
+      try {
+        const d = await g.read(creds.igUserId, { fields: 'followers_count' });
+        if (typeof d.followers_count === 'number') out.instagram = d.followers_count;
+      } catch (err) { /* not allowed or not there */ }
+    }
+    return out.facebook === null && out.instagram === null ? null : out;
+  }
+
+  return { status, prepare, discard, cancel, reschedule, publish, tick, readNumbers, readAudience, permsFor, credsFor, CONNECTOR, sync: async () => {}, setPaused: async () => {} };
 }
 
 module.exports = { createPublisher, CONNECTOR };

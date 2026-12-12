@@ -7,7 +7,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const R = require('../ranges');
-const { createDashboards, cleanTopics, matchTopic, jsonIn, cellNumber } = require('../dashboards');
+const { createDashboards, cleanTopics, matchTopic, jsonIn, cellNumber, engagementRate, followersIn, median } = require('../dashboards');
 const { festiveLine } = require('../festive');
 
 let passed = 0;
@@ -16,7 +16,7 @@ function test(name, fn) { queue.push([name, fn]); }
 
 const NOW = new Date(2026, 11, 5, 10, 0); // 5 Dec 2026
 
-function setup({ messages = [], enquiries = null, sheetRows = null, posts = [], recordsOn = true } = {}) {
+function setup({ messages = [], enquiries = null, sheetRows = null, posts = [], recordsOn = true, readings = {} } = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'dash-test-'));
   const clientsDir = path.join(root, 'clients');
   fs.mkdirSync(path.join(clientsDir, 'shop', 'records'), { recursive: true });
@@ -29,7 +29,7 @@ function setup({ messages = [], enquiries = null, sheetRows = null, posts = [], 
   const insights = {
     readSource: async (b, s) => (s.table === 'sales.xlsx' && sheetRows ? { rows: sheetRows, label: 'Attached file › sales.xlsx' } : { error: 'There is no table called that.' }),
   };
-  const dash = createDashboards({ root, clientsDir, inbox, insights, connectors, postResults: async () => posts, now: () => NOW });
+  const dash = createDashboards({ root, clientsDir, inbox, insights, connectors, postResults: async () => posts, audience: () => readings, lastRead: () => '2026-12-05T01:00:00.000Z', now: () => NOW });
   return { dash, root, clientsDir };
 }
 
@@ -145,6 +145,48 @@ test('numbers: by platform, day-by-day spark (gaps stay null), platform filter, 
   assert.strictEqual(ig.posts.views.now, 400);
   assert.strictEqual(ig.byPlatform.length, 2); // the list still shows every platform
   assert.deepStrictEqual(await dash.postsOut('shop', { period: 'this_month' }), { now: 4, before: 0 });
+});
+
+test('team numbers: engagement, rate, views a post, weekday, kind, followers, all posts table', async () => {
+  const post = (id, day, views, likes, comments, extra = {}) => ({ id, posted: true, postAt: `${day}T02:00:00Z`, week: '2026-11-30', topic: `T${id}`, platform: 'Instagram', campaign: id === '1' ? 'Raya' : '', results: views === null && likes === null ? null : { views, likes, comments, source: 'meta' }, ...extra });
+  const posts = [
+    post('1', '2026-12-01', 1000, 40, 10, { video: true, media: 'v1' }), // Tue
+    post('2', '2026-12-02', 500, 5, 0, { media: 'p1' }), // Wed
+    post('3', '2026-12-04', null, null, null), // Fri, no numbers
+    post('4', '2026-11-25', 200, 10, 0), // compare range (Wed)
+  ];
+  const readings = { '2026-11-20': { facebook: 90, instagram: 400 }, '2026-12-01': { facebook: 100, instagram: 500 }, '2026-12-05': { facebook: 104, instagram: 530 } };
+  const { dash } = setup({ posts, readings });
+  const v = await dash.numbers('shop', { period: 'last_7' });
+  assert.deepStrictEqual(v.engagement, { now: 55, before: 10 });
+  assert.deepStrictEqual(v.engagementRate, { now: 3.7, before: 5 }); // 55 / 1500 and 10 / 200
+  assert.deepStrictEqual(v.viewsPerPost, { now: 750, before: 200 });
+  assert.deepStrictEqual(v.byWeekday.filter((d) => d.posts).map((d) => [d.name, d.posts, d.avgViews]), [['Tue', 1, 1000], ['Wed', 1, 500]]);
+  assert.deepStrictEqual(v.byFormat.map((x) => [x.name, x.posts, x.avgViews]), [['Video', 1, 1000], ['Photo', 1, 500], ['Words only', 1, null]]);
+  assert.deepStrictEqual(v.followers && [v.followers.now, v.followers.change, v.followers.since], [634, 34, '2026-12-01']);
+  assert.strictEqual(v.table.length, 3);
+  assert.deepStrictEqual(v.table.find((x) => x.id === '3'), { id: '3', day: '2026-12-04', platform: 'Instagram', topic: 'T3', campaign: '', format: 'Words only', views: null, likes: null, comments: null, rate: null, source: '' });
+  assert.strictEqual(v.lastRead, '2026-12-05T01:00:00.000Z');
+  const raya = await dash.numbers('shop', { period: 'last_7' }, { campaign: 'Raya' });
+  assert.strictEqual(raya.posts.out.now, 1);
+  // No readings in the range: no followers card, never 0.
+  assert.strictEqual(followersIn(readings, { since: '2026-06-01', until: '2026-06-30' }), null);
+  assert.strictEqual(engagementRate([{ results: { views: 0, likes: 3, comments: 0 } }]), null);
+  assert.strictEqual(median([5, 1, 3, 2]), 2.5);
+});
+
+test('customers: typical reply time is the middle value of replies in the range', () => {
+  const messages = [
+    msg('aaaaaaaaaaaa', '2026-12-02T01:00:00Z', 'Price?', { status: 'replied', repliedAt: '2026-12-02T03:00:00Z' }),
+    msg('bbbbbbbbbbbb', '2026-12-03T01:00:00Z', 'Stock?', { status: 'replied', repliedAt: '2026-12-03T01:30:00Z' }),
+    msg('cccccccccccc', '2026-12-04T01:00:00Z', 'Delivery?', { status: 'replied', repliedAt: '2026-12-04T11:00:00Z' }),
+    msg('dddddddddddd', '2026-12-04T05:00:00Z', 'Hello?'),
+  ];
+  const { dash } = setup({ messages });
+  const v = dash.customers('shop', { period: 'this_month' });
+  assert.strictEqual(v.kpis.replyHours, 2);
+  assert.strictEqual(v.kpis.replied, 3);
+  assert.strictEqual(v.kpis.waiting, 1);
 });
 
 test('customers: a topic or channel filter narrows every count', async () => {

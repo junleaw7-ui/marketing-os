@@ -241,7 +241,7 @@
         <button type="button" class="secondary-btn" id="${prefix}-apply">Apply</button>
       </div>`;
     const controls = (badge) => `
-      <div class="hero hero-wide"><h1>Ad results</h1></div>
+      <div class="hero hero-wide"><h1>Ads</h1></div>
       <section class="bo" id="my-ads"></section>
       <div class="results-bar">
         <div class="range-pick">

@@ -944,7 +944,7 @@ html.dark .cal-fest { color: #ffb7a3; background: #45221a; }
 @keyframes lv-rise { from { opacity: 0; transform: translateY(6px); } }
 
 /* Number cards: number and trend side by side, one colour per card. */
-.ins-kpis { grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: 12px; }
+.ins-kpis { grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 12px; }
 .ins-kpis > .ins-kpi { background: var(--surface); border-radius: 14px; padding: 14px 16px; gap: 6px; box-shadow: 0 1px 2px rgba(20, 20, 30, 0.04); transition: box-shadow 0.25s, transform 0.25s; animation: lv-rise 0.5s cubic-bezier(0.22, 1, 0.36, 1) both; }
 .ins-kpis > .ins-kpi:hover { box-shadow: 0 10px 24px -14px rgba(20, 20, 30, 0.22); transform: translateY(-1px); }
 .ins-kpis > .ins-kpi:nth-child(5n+1) { --acc: var(--series-1); }
@@ -968,9 +968,32 @@ html.dark .cal-fest { color: #ffb7a3; background: #45221a; }
 .lv-card-donut .donut-mid span { max-width: 9ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @container page (max-width: 520px) { .lv-card-donut .donut-wrap { flex-direction: column; } }
 
-html.dark .ins-charts > .lv-card, html.dark .ins-kpis > .ins-kpi, html.dark .ins-lists > .ic-card { box-shadow: none; }
+/* Sortable tables (the Component Library's Data Table): a header click
+   sorts, rows light up under the pointer and come in one after another. */
+.ins-table-card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 16px 18px 12px; margin: 0 0 16px; box-shadow: 0 1px 2px rgba(20, 20, 30, 0.04); }
+.ins-table-card .ic-title { font-size: 0.7rem; font-weight: 600; letter-spacing: 0.09em; text-transform: uppercase; color: var(--text-secondary); margin: 0; }
+.ins-dt { margin-top: 8px; }
+.ins-dt th { padding: 0; border-bottom: 1px solid var(--border); }
+.ins-dt th.num .th-sort { justify-content: flex-end; }
+.th-sort { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 4px; width: 100%; padding: 8px 10px; cursor: pointer; font-size: var(--fs-xs); font-weight: 600; color: var(--text-secondary); white-space: nowrap; }
+.th-sort span { opacity: 0.35; font-size: 0.85em; }
+.th-sort.on { color: var(--text-primary); }
+.th-sort.on span { opacity: 1; }
+.th-sort:hover span { opacity: 0.8; }
+.th-sort:focus-visible { outline: 2px solid var(--series-1); outline-offset: -2px; border-radius: 6px; }
+.ins-dt td { padding: 9px 10px; font-variant-numeric: tabular-nums; }
+.ins-dt td:not(:nth-child(3)) { white-space: nowrap; }
+.ins-dt td:nth-child(3) { min-width: 18ch; }
+.ins-dt td.num { text-align: right; }
+.ins-dt tbody tr { transition: background 0.15s; animation: lv-rise 0.4s cubic-bezier(0.22, 1, 0.36, 1) both; animation-delay: calc(var(--i, 0) * 25ms); }
+.ins-dt tbody tr:hover { background: var(--fill-strong); }
+.ins-dt tbody tr:last-child td { border-bottom: 0; }
+.ins-read { margin: -4px 0 16px; }
+.ins-lists-one { grid-template-columns: 1fr; }
+
+html.dark .ins-charts > .lv-card, html.dark .ins-kpis > .ins-kpi, html.dark .ins-lists > .ic-card, html.dark .ins-table-card { box-shadow: none; }
 @media (prefers-reduced-motion: reduce) {
-  .lv-total, .ins-kpis > .ins-kpi { animation: none; }
+  .lv-total, .ins-kpis > .ins-kpi, .ins-dt tbody tr { animation: none; }
   .ins-charts > .lv-card:hover, .ins-kpis > .ins-kpi:hover { transform: none; }
 }
 

@@ -59,7 +59,7 @@ function numbersCards(v) {
     cards.push({
       key: 'missing', kind: 'fix', title: `Add the numbers for ${plural(missing, 'post')}`,
       why: `${fmt(missing)} of the ${plural(p.out.now, 'post')} that went out in this range ${missing === 1 ? 'has' : 'have'} no views yet, so ${missing === 1 ? 'it is' : 'they are'} not counted below.`,
-      action: { label: 'Add the numbers', href: '#/insights?tab=campaigns' },
+      action: { label: 'Add the numbers', href: '#/insights?tab=posts' },
     });
   }
   if (!p.out.now) {

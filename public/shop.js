@@ -341,7 +341,7 @@ async function renderShopSales(view) {
   view.innerHTML = `
     <div class="page-head">
       <div>
-        <h1 class="page-title">Shop sales</h1>
+        <h1 class="page-title">Sales</h1>
       </div>
       <button type="button" class="run-btn" id="sales-add">${licon('upload', 18)}<span>Add a sales report</span></button>
     </div>
@@ -359,14 +359,14 @@ async function renderShopSales(view) {
         </ul>
       </div>` : `
       <div class="kpi-row">
-        <div class="kpi-card"><span class="eyebrow">Units sold</span><b>${fmtCount(s.totals.units)}</b>${CHARTS.sparkline(days.map((d) => (dayMap[d] ? dayMap[d].units : 0)))}</div>
-        <div class="kpi-card"><span class="eyebrow">Sales</span><b>${s.totals.sales === null ? '–' : `RM ${Number(s.totals.sales).toLocaleString('en-MY', { maximumFractionDigits: 2 })}`}</b>${CHARTS.sparkline(days.map((d) => (dayMap[d] ? dayMap[d].sales || 0 : 0)), { color: 'var(--blue)' })}</div>
+        <div class="kpi-card"><span class="eyebrow">Sales</span><b>${s.totals.sales === null ? '–' : `RM ${Number(s.totals.sales).toLocaleString('en-MY', { maximumFractionDigits: 2 })}`}</b></div>
+        <div class="kpi-card"><span class="eyebrow">Units sold</span><b>${fmtCount(s.totals.units)}</b></div>
         <div class="kpi-card"><span class="eyebrow">Orders</span><b>${s.totals.orders ? fmtCount(s.totals.orders) : '–'}</b><small>${s.totals.lines} order lines</small></div>
         <div class="kpi-card kpi-best"><span class="eyebrow">Best seller</span>${best ? `<div class="kb-row">${photo(best.key) ? `<img src="${escapeHtml(photo(best.key))}" alt="">` : ''}<div><b class="kb-name">${escapeHtml(best.key)}</b><small>${fmtCount(best.units)} sold</small></div></div>` : '<b>–</b>'}</div>
       </div>
       ${s.totals.units ? `
       <div class="chart-grid">
-        <section class="chart-card wide"><h3>Units sold per day</h3>${CHARTS.lineChart(series, days.map(dayLabel), { stacked: true })}</section>
+        <section class="ic-card wide" data-chart="units"></section>
         <section class="chart-card"><h3>By channel</h3>${CHARTS.donut(s.channels.map((c) => ({ label: c.label, value: c.units, color: SHOP_COLORS[c.key] || '#9a948a' })), { center: fmtCount(s.totals.units), sub: 'units' })}</section>
       </div>
       <div class="chart-grid">
@@ -378,6 +378,11 @@ async function renderShopSales(view) {
       <details class="learn-box"><summary>Reports added (${s.imports.length})</summary>
         <ul class="advice-list">${s.imports.map((i) => `<li>${brandIcon(i.channel === 'other' ? 'website' : i.channel, 18)} <b>${escapeHtml(i.file || i.channel)}</b> <span>${new Date(i.at).toLocaleDateString('en-MY')} · ${i.added} lines${i.repeated ? `, ${i.repeated} already in` : ''}</span></li>`).join('')}</ul>
       </details>`}`;
+  // Units a day, one bar for each place it sold (no lines, 12 Dec 2026).
+  const unitsCard = view.querySelector('[data-chart="units"]');
+  // Up to three places side by side; more than that, one bar of all units.
+  const bars = series.length <= 3 ? series : [{ name: 'Units sold', values: days.map((d) => (dayMap[d] ? dayMap[d].units : 0)) }];
+  if (unitsCard) drawInsightChart(unitsCard, { kind: 'bar', title: 'Units sold per day', columns: ['Day', ...bars.map((x) => x.name)], rows: days.map((d, i) => [d, ...bars.map((x) => String(x.values[i]))]) }, { showTotal: false });
   view.querySelectorAll('[data-range]').forEach((b) => b.addEventListener('click', () => { state.salesRange = b.dataset.range; renderShopSales(view); }));
   view.querySelector('#sales-add').addEventListener('click', () => salesImport(view.querySelector('#sales-import'), client, () => renderShopSales(view)));
 }

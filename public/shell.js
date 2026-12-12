@@ -36,13 +36,13 @@ const MENU = [
   {
     id: 'insights', icon: 'chart-column', label: 'Insights',
     items: [
-      { href: '#/insights?tab=numbers', label: 'Numbers', tab: 'numbers' },
+      { href: '#/insights?tab=numbers', label: 'Overview', tab: 'numbers' },
+      { href: '#/insights?tab=posts', label: 'Posts', tab: 'posts' },
       { href: '#/insights?tab=customers', label: 'Customer topics', tab: 'customers' },
       { href: '#/insights?tab=competitors', label: 'Competitors', tab: 'competitors' },
-      { href: '#/insights?tab=campaigns', label: 'Post campaigns', tab: 'campaigns' },
       { href: '#/insights?tab=trends', label: 'Trends', tab: 'trends' },
-      { href: '#/sales', label: 'Shop sales', on: (r) => r === '/sales' },
-      { href: '#/results', label: 'Ad results', on: (r) => r === '/results' },
+      { href: '#/sales', label: 'Sales', on: (r) => r === '/sales' },
+      { href: '#/results', label: 'Ads', on: (r) => r === '/results' },
     ],
   },
   {
