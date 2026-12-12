@@ -70,6 +70,7 @@ async function renderShop(view) {
       <span class="secondary-btn">${licon('upload', 16)} Choose files</span>
     </label>
     <div id="shop-read"></div>
+    <div id="shop-fix" hidden></div>
     <div class="cat-toolbar">
       <nav class="view-tabs" aria-label="Views">
         <button type="button" data-view="catalogue">${licon('layout-grid', 16)}<span>Catalogue</span></button>
@@ -109,6 +110,7 @@ async function renderShop(view) {
       </table></div>` : `<div class="cat-grid">${list.map(shopCardHtml).join('')}</div>`;
   };
   const reload = async () => { delete SHOP_CACHE[client]; items = await loadShopItems(client); draw(); };
+  mountIssues(document.getElementById('shop-fix'), { client, source: 'products', onFixed: reload });
   draw();
 
   view.querySelector('#shop-q').addEventListener('input', (e) => { st.q = e.target.value; draw(); });
@@ -347,6 +349,7 @@ async function renderShopSales(view) {
     </div>
     <div class="seg" role="tablist" aria-label="Date range">${SALES_RANGES.map(([k, l]) => `<button type="button" role="tab" aria-selected="${k === state.salesRange}" class="seg-btn${k === state.salesRange ? ' on' : ''}" data-range="${k}">${l}</button>`).join('')}</div>
     <div id="sales-import"></div>
+    <div id="sales-fix" hidden></div>
     ${s.empty ? `
       <div class="empty-big">
         <div class="eb-brands">${brandIcon('shopee', 40)}${brandIcon('lazada', 40)}${brandIcon('website', 40)}</div>
@@ -385,6 +388,7 @@ async function renderShopSales(view) {
   if (unitsCard) drawInsightChart(unitsCard, { kind: 'bar', title: 'Units sold per day', columns: ['Day', ...bars.map((x) => x.name)], rows: days.map((d, i) => [d, ...bars.map((x) => String(x.values[i]))]) }, { showTotal: false });
   view.querySelectorAll('[data-range]').forEach((b) => b.addEventListener('click', () => { state.salesRange = b.dataset.range; renderShopSales(view); }));
   view.querySelector('#sales-add').addEventListener('click', () => salesImport(view.querySelector('#sales-import'), client, () => renderShopSales(view)));
+  mountIssues(view.querySelector('#sales-fix'), { client, source: 'sales', onFixed: () => renderShopSales(view) });
 }
 
 // Steps: file → where it is from and which column is which → check the
@@ -439,8 +443,10 @@ function salesImport(box, client, done) {
         <button type="button" class="run-btn" id="si-go" ${good.length ? '' : 'disabled'}>${licon('check', 16)} Add ${good.length} line${good.length === 1 ? '' : 's'}</button>`;
       out.querySelector('#si-go').addEventListener('click', async () => {
         try {
-          const res = await postDashboard('/shop/sales/import', { clientName: client, channel, lines: good, fileName: file.name });
-          showToast(`Added ${res.added} lines${res.repeated ? `; ${res.repeated} were already in` : ''}.`, 'success');
+          // All lines go: the server counts the good ones and keeps the ones
+          // with no item, date or quantity in Rows to fix.
+          const res = await postDashboard('/shop/sales/import', { clientName: client, channel, lines: pre.lines, fileName: file.name });
+          showToast(`Added ${res.added} lines${res.repeated ? `; ${res.repeated} were already in` : ''}${res.toFix ? `; ${res.toFix} kept in Rows to fix` : ''}.`, 'success');
           delete SHOP_CACHE[client];
           done();
         } catch (err) { showToast(err.message, 'error'); }

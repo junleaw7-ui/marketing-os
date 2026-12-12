@@ -52,6 +52,7 @@ const { buildNeeds } = require('./needs');
 const { buildNotices, createNoticeReads } = require('./notices');
 const { createTeamAlerts } = require('./team-alerts');
 const { createBrandVersions } = require('./brand-versions');
+const { createImportIssues } = require('./import-issues');
 const { words: countWords, wordEdits, editShare } = require('./edits');
 const { createOnline } = require('./online');
 const TOKEN_EXPIRY = createTokenExpiry();
@@ -277,6 +278,7 @@ const PLANS = createPlans({ root: ROOT, clientsDir: CLIENTS_DIR });
 const LIBRARY = createLibrary({ root: ROOT, clientsDir: CLIENTS_DIR });
 const SHOP = SHOPLIB.createShop({ root: ROOT, clientsDir: CLIENTS_DIR, library: LIBRARY });
 const CUSTOMERS = CUST.createCustomers({ root: ROOT, clientsDir: CLIENTS_DIR });
+const ISSUES = createImportIssues({ root: ROOT, clientsDir: CLIENTS_DIR });
 const INBOX = createInbox({ root: ROOT, clientsDir: CLIENTS_DIR });
 
 function resolveClientContext(clientName) {
@@ -1808,7 +1810,8 @@ const customerRows = (body) => {
   const header = Number.isInteger(body.header) ? body.header : 0;
   const map = body.map || {};
   const cell = (r, k) => (Number.isInteger(map[k]) && map[k] >= 0 && Array.isArray(r) ? String(r[map[k]] == null ? '' : r[map[k]]).trim() : '');
-  return rows.slice(header + 1).filter((r) => Array.isArray(r) && r.some((c) => String(c).trim())).map((r) => ({ name: cell(r, 'name'), phone: cell(r, 'phone'), email: cell(r, 'email'), tags: cell(r, 'tags'), agreed: cell(r, 'agreed') }));
+  // row: the row number as the owner sees it in the sheet (for Rows to fix).
+  return rows.slice(header + 1).map((r, k) => [r, header + 2 + k]).filter(([r]) => Array.isArray(r) && r.some((c) => String(c).trim())).map(([r, row]) => ({ row, name: cell(r, 'name'), phone: cell(r, 'phone'), email: cell(r, 'email'), tags: cell(r, 'tags'), agreed: cell(r, 'agreed') }));
 };
 
 app.post('/customers/import/preview', mediaRoute((business, body) => {
@@ -1838,9 +1841,17 @@ app.post('/customers/import', mediaRoute((business, body) => {
   const items = customerRows(body);
   if (!items.length) return { error: 'No rows to import.' };
   const out = CUSTOMERS.importMany(business, items, { overwrite: !!body.overwrite, allAgreed: !!body.allAgreed });
+  // Rows with no phone or email that could be read: kept in Rows to fix.
+  const bad = items.filter((it) => !CUST.normalisePhone(it.phone) && !CUST.normaliseEmail(it.email));
+  const kept = ISSUES.add(business, 'customers', bad.map((it) => ({ row: it.row, values: { name: it.name, phone: it.phone, email: it.email, tags: it.tags, agreed: it.agreed }, problem: it.phone || it.email ? 'The phone or email could not be read' : 'No phone or email' })), { file: String(body.fileName || '') });
   logLine('invocations.log', `${new Date().toISOString()} customers-import ${business || 'root'} added=${out.added} updated=${out.updated} unchanged=${out.unchanged} skipped=${out.skipped}`);
-  return out;
+  return { ...out, toFix: kept.added || 0 };
 }));
+
+/* ---------- Rows to fix (import-issues.js) ---------- */
+app.get('/issues', mediaRoute((b, body, req) => ({ issues: ISSUES.list(b, String(req.query.source || '')), counts: ISSUES.counts(b) }), { write: false }));
+app.post('/issues/:id/done', mediaRoute((b, body, req) => ISSUES.done(b, req.params.id, { by: who(req), fixed: body.fixed === true })));
+app.post('/issues/done-all', mediaRoute((b, body, req) => ISSUES.doneAll(b, String(body.source || ''), { by: who(req) })));
 
 app.post('/customers/add', mediaRoute((business, body) => {
   const out = CUSTOMERS.importMany(business, [body.contact || {}], { overwrite: true });
@@ -1920,6 +1931,10 @@ app.post('/library/import/products', mediaRoute((business, body) => {
   const items = Array.isArray(body.items) ? body.items : [];
   if (!items.length) return { error: 'No rows to import.' };
   const out = LIBRARY.addMany(business, 'products', items, { overwrite: body.overwrite !== false });
+  // Rows the check step could not use (no name): kept in Rows to fix.
+  const problems = (Array.isArray(body.problems) ? body.problems : []).slice(0, 400).filter((r) => r && r.item && /No name/i.test(String(r.problem || '')));
+  const kept = ISSUES.add(business, 'products', problems.map((r) => ({ row: r.row, values: { for: r.item.for, price: r.item.price, link: r.item.link, category: r.item.category }, problem: 'No product name' })), { file: String(body.fileName || '') });
+  out.toFix = kept.added || 0;
   logLine('invocations.log', `${new Date().toISOString()} library-import-products ${business || 'root'} added=${out.added} updated=${out.updated} unchanged=${out.unchanged} full=${out.full}`);
   return out;
 }));
@@ -2096,6 +2111,13 @@ app.post('/shop/sales/preview', mediaRoute((b, body) => {
 
 app.post('/shop/sales/import', mediaRoute((b, body) => {
   const out = SHOP.importSales(b, { channel: body.channel, lines: body.lines, fileName: body.fileName });
+  // Lines with no item, date or quantity: kept in Rows to fix (not the ones
+  // whose status says they were not sold).
+  if (!out.error) {
+    const bad = (Array.isArray(body.lines) ? body.lines : []).filter((l) => l && l.skip && !l.notSold);
+    const kept = ISSUES.add(b, 'sales', bad.map((l) => ({ row: l.row, values: { channel: body.channel, date: l.date, item: l.item, variant: l.variant, qty: l.qty || '', amount: l.amount == null ? '' : l.amount, order: l.order }, problem: l.problem })), { file: String(body.fileName || '') });
+    out.toFix = kept.added || 0;
+  }
   if (!out.error) logLine('invocations.log', `${new Date().toISOString()} shop-sales-import ${b || 'root'} ${body.channel} added=${out.added} repeated=${out.repeated}`);
   return out;
 }));

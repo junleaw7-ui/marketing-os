@@ -1805,8 +1805,8 @@ function priceListImport(panel, client, guard, reload) {
         if (!guard()) return;
         const over = out.querySelector('#lib-over');
         try {
-          const r = await postDashboard('/library/import/products', { clientName: client, items: good.map((x) => x.item), overwrite: over ? over.checked : true });
-          showToast(`Imported: ${r.added} new, ${r.updated} updated${r.unchanged ? `, ${r.unchanged} left as they were` : ''}${r.full ? `, ${r.full} did not fit (the library holds 300)` : ''}.`, 'success');
+          const r = await postDashboard('/library/import/products', { clientName: client, items: good.map((x) => x.item), problems: pre.rows.filter((x) => x.skip), overwrite: over ? over.checked : true });
+          showToast(`Imported: ${r.added} new, ${r.updated} updated${r.unchanged ? `, ${r.unchanged} left as they were` : ''}${r.full ? `, ${r.full} did not fit (the library holds 300)` : ''}${r.toFix ? `; ${r.toFix} with no name kept in Rows to fix on Shop` : ''}.`, 'success');
           reload();
         } catch (err) { showToast(err.message, 'error'); }
       });
@@ -2673,6 +2673,7 @@ async function renderCustomers(view) {
       </form>
       <div id="cu-imp-panel" hidden></div>
     </section>
+    <div id="cu-fix" hidden></div>
     <section class="onboard-section">
       <input type="search" class="brief-input" id="cu-search" placeholder="Find a name, number, email or group">
       <div class="lib-rows-wrap cu-table"><table class="lib-rows">
@@ -2680,6 +2681,7 @@ async function renderCustomers(view) {
         <tbody id="cu-body"></tbody>
       </table></div>
     </section>`;
+  mountIssues(document.getElementById('cu-fix'), { client, source: 'customers', onFixed: () => renderCustomers(view) });
   const body = document.getElementById('cu-body');
   const keyOf = (c) => c.phone || c.email;
   const draw = () => {
@@ -2767,7 +2769,7 @@ function customerImport(panel, client, reload) {
       steps.querySelectorAll('.lib-match select').forEach((sel) => sel.addEventListener('change', () => { map[sel.dataset.k] = Number(sel.value); }));
       steps.querySelector('#cu-check').addEventListener('click', check);
     };
-    const opt = () => ({ clientName: client, rows: sheet.rows, header, map, allAgreed: steps.querySelector('#cu-all').checked, overwrite: steps.querySelector('#cu-over').checked });
+    const opt = () => ({ clientName: client, fileName: file.name, rows: sheet.rows, header, map, allAgreed: steps.querySelector('#cu-all').checked, overwrite: steps.querySelector('#cu-over').checked });
     const check = async () => {
       const out = steps.querySelector('#cu-pre');
       let p;
@@ -2781,7 +2783,7 @@ function customerImport(panel, client, reload) {
       out.querySelector('#cu-go').addEventListener('click', async () => {
         try {
           const r = await postDashboard('/customers/import', opt());
-          showToast(`Imported: ${r.added} new, ${r.updated} updated${r.skipped ? `, ${r.skipped} skipped` : ''}.`, 'success');
+          showToast(`Imported: ${r.added} new, ${r.updated} updated${r.toFix ? `; ${r.toFix} with no phone or email kept in Rows to fix` : r.skipped ? `, ${r.skipped} skipped` : ''}.`, 'success');
           reload();
         } catch (err) { showToast(err.message, 'error'); }
       });

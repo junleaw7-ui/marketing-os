@@ -91,3 +91,6 @@ logs/prompts/
 
 # Brand profile versions (who changed it, waiting changes): per machine
 memory/brand-versions.json
+
+# Rows an import could not use (may hold customer contacts): per machine
+memory/import-issues.json

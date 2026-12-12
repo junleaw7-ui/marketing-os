@@ -2022,3 +2022,26 @@ fieldset > .bo-money { margin-top: 10px; }
 .pf-versions summary:hover { background: var(--fill); }
 .pf-versions small { width: 100%; color: var(--text-secondary); font-size: var(--fs-xs); }
 .pf-version-text { max-height: 260px; overflow: auto; margin: 6px 12px 12px; white-space: pre-wrap; font: 400 var(--fs-sm)/1.5 var(--mono); }
+
+/* Rows to fix (issues-view.js), after DLMI's data issues queue. */
+.fix-box { margin: 0 0 18px; border: 1.5px solid var(--border); border-radius: var(--r-card); background: var(--paper); }
+.fix-box summary { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 12px 16px; cursor: pointer; list-style: none; color: var(--tomato-ink); }
+.fix-box summary::-webkit-details-marker { display: none; }
+.fix-box summary b { color: var(--ink); }
+.fix-box summary span { color: var(--text-secondary); font-size: var(--fs-sm); }
+.fix-box .fix-chev { margin-left: auto; color: var(--text-secondary); transition: transform 220ms var(--ease-out); }
+.fix-box[open] .fix-chev { transform: rotate(180deg); }
+.fix-box > .link-btn { margin: 0 16px 14px; }
+.fix-list { list-style: none; margin: 0; padding: 0 12px 8px; display: grid; gap: 8px; }
+.fix-row { padding: 12px; border-radius: 12px; background: var(--fill); animation: bell-in 300ms var(--ease-out) both; animation-delay: calc(var(--i) * 30ms); transition: opacity 240ms ease, transform 240ms var(--ease-out); }
+.fix-row.is-gone { opacity: 0; transform: translateX(12px); }
+.fix-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.fix-head small { color: var(--text-secondary); font-size: var(--fs-xs); }
+.fix-seen { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 6px 0 10px; font-size: var(--fs-sm); color: var(--text-secondary); }
+.fix-seen em { font-style: normal; font: 600 var(--fs-xs) var(--mono); text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-tertiary); }
+.fix-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 10px; }
+.fix-form label { display: grid; gap: 3px; flex: 1 1 150px; font-size: var(--fs-xs); color: var(--text-secondary); }
+.fix-form input { height: 34px; padding: 0 10px; border: 1.5px solid var(--border); border-radius: 9px; background: var(--paper); font: 400 var(--fs-sm) var(--font); color: var(--ink); }
+.fix-form input:focus { outline: none; border-color: var(--ink); }
+.fix-acts { display: flex; align-items: center; gap: 10px; }
+@media (prefers-reduced-motion: reduce) { .fix-row { animation: none; transition: none; } }
