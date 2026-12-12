@@ -303,7 +303,7 @@ function openShopItem(item, categories, onSaved) {
 
 /* ---------- Shop sales: from Shopee, Lazada and website order reports ---------- */
 
-const SALES_RANGES = [['30', 'Last 30 days'], ['90', 'Last 90 days'], ['year', 'This year'], ['all', 'All time']];
+const SALES_RANGES = [['7', 'Last 7 days'], ['30', 'Last 30 days'], ['90', 'Last 90 days'], ['year', 'This year'], ['all', 'All time']];
 function salesRange(key) {
   const d = (x) => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
   const now = new Date();
@@ -315,7 +315,7 @@ function salesRange(key) {
 
 async function renderShopSales(view) {
   const client = state.activeClient;
-  state.salesRange = state.salesRange || '30';
+  state.salesRange = state.salesRange || '7';
   const r = salesRange(state.salesRange);
   view.innerHTML = '<div class="empty-state">Counting your sales...</div>';
   const [s, items] = await Promise.all([

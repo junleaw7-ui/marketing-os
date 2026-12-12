@@ -3993,6 +3993,7 @@ const INS_TABS = [
   ['customers', 'users', 'Customer topics'],
   ['competitors', 'eye', 'Competitors'],
   ['trends', 'trending', 'Trends'],
+  ['team', 'users', 'Team'],
 ];
 const INS_PERIODS = [['last_7', 'Last 7 days'], ['last_30', 'Last 30 days'], ['this_month', 'This month'], ['last_month', 'Last month'], ['this_quarter', 'This quarter'], ['custom', 'Custom range']];
 const INS_RANGE_KEYS = ['period', 'since', 'until', 'compare', 'cSince', 'cUntil'];
@@ -4354,6 +4355,7 @@ async function renderInsights(view) {
   else if (tab === 'customers') await renderInsCustomers(body);
   else if (tab === 'competitors') await renderInsCompetitors(body);
   else if (tab === 'posts') await renderInsPosts(body);
+  else if (tab === 'team') await renderInsTeam(body);
   else renderInsTrends(body, reports, open);
   const target = open && view.querySelector('.ins-report.is-open');
   if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -4639,6 +4641,45 @@ async function renderInsPosts(el) {
   bindInsFilters(el, 'posts', () => renderInsPosts(el));
   bindInsNext(el);
   renderPostNumbersEdit(el.querySelector('#ins-edit-box'), c.posts, () => renderInsPosts(el));
+}
+
+/* Team: who prepared what, who approved it, how long approval took. */
+async function renderInsTeam(el) {
+  let v;
+  try { v = await getDash(`/dash/team?${insParams()}`); } catch (err) { el.innerHTML = `<div class="empty-state">${escapeHtml(err.message)}</div>`; return; }
+  const k = v.kpis;
+  const kpis = [
+    `<div class="kpi ins-kpi"><div class="l">Waiting for approval</div><div class="ins-kpi-row"><span class="n">${NUM(k.waiting)}</span></div><div class="t">${k.waiting ? `Oldest ${HOURS(k.oldestWaitingHours)} · <a href="#/activity?show=waiting">Look and approve</a>` : 'Nothing waiting'}</div></div>`,
+    insKpi({ label: 'Approved', pair: k.approved, sub: `${NUM(k.prepared.now)} prepared` }),
+    insKpi({ label: 'Typical time to approve', pair: k.approveHours, fmt: HOURS, better: 'down' }),
+    insKpi({ label: 'Not approved', pair: k.notApproved, better: 'down', sub: 'Rejected or ran out of time' }),
+  ].join('');
+  const people = v.people;
+  const spec = {
+    id: 'people', title: 'Each person', sort: 'prepared', empty: v.on ? 'Nobody has started or prepared a post in this range.' : 'Turn on sign-in in Settings → Team to see who does what.',
+    cols: [
+      { key: 'name', label: 'Person' },
+      { key: 'started', label: 'Posts started', num: true, fmt: (x) => NUM(x) },
+      { key: 'prepared', label: 'Sent for approval', num: true, fmt: (x) => NUM(x) },
+      { key: 'approved', label: 'Approved', num: true, fmt: (x) => NUM(x) },
+      { key: 'notApproved', label: 'Not approved', num: true, fmt: (x) => NUM(x) },
+      { key: 'approvals', label: 'Approvals given', num: true, fmt: (x) => NUM(x) },
+    ],
+    rows: people,
+  };
+  el.innerHTML = `
+    <div class="kpis ins-kpis">${kpis}</div>
+    ${people.length ? `<div class="ins-charts">
+      ${barListHtml({ title: 'Sent for approval, by person', valueHead: 'Posts and replies', rows: people.filter((p) => p.prepared).map((p) => ({ key: p.name, label: p.name, value: p.prepared, sub: `${p.approved} approved${p.notApproved ? ` · ${p.notApproved} not approved` : ''}` })), empty: 'Nothing sent for approval in this range.' }).replace('ic-card bl-card', 'ic-card lv-card bl-card')}
+      ${insDonutHtml({ title: 'Who approved', unit: 'approvals', parts: people.filter((p) => p.approvals).map((p) => ({ label: p.name, value: p.approvals })) })}
+    </div>` : ''}
+    ${insTableHtml(spec)}
+    ${v.waitingList.length ? insTableHtml({ id: 'waiting', title: 'Waiting now', sort: 'createdAt', dir: 'asc', rows: v.waitingList, cols: [
+      { key: 'summary', label: 'What' }, { key: 'by', label: 'Prepared by' },
+      { key: 'createdAt', label: 'Since', fmt: (x) => formatTimestamp(x) },
+      { key: 'id', label: '', html: (r) => `<a href="#/activity?show=waiting&open=${encodeURIComponent(r.id)}">Look and approve</a>` },
+    ] }) : ''}`;
+  bindInsTable(el, 'people', spec);
 }
 
 // Posts the team put out themselves: type their numbers here (posts that
@@ -6709,7 +6750,7 @@ function sourceBadge(source) {
 
 // The range the Results page shows, kept while the dashboard is open.
 function resultsQuery() {
-  if (!state.resultsQuery) state.resultsQuery = { period: 'this_month', since: '', until: '', compare: 'previous', cSince: '', cUntil: '' };
+  if (!state.resultsQuery) state.resultsQuery = { period: 'last_7', since: '', until: '', compare: 'previous', cSince: '', cUntil: '' };
   return state.resultsQuery;
 }
 

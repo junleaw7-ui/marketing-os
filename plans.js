@@ -128,6 +128,8 @@ function createPlans({ root, clientsDir }) {
     campaign: cleanCampaign(t.campaign),
     done: false,
     source: t.source || 'plan',
+    // Who on the team started it ('' with sign-in off).
+    ...(t.by ? { by: String(t.by).slice(0, 80) } : {}),
     // A test post: the same post as testOf with one thing changed (`test`,
     // e.g. 'hook'), compared on Insights after the same number of days.
     ...(TASK_ID_RE.test(t.testOf || '') ? { testOf: t.testOf, test: String(t.test || '').slice(0, 20) } : {}),

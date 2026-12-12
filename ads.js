@@ -202,7 +202,7 @@ const { PERIODS, iso, dayNum, dayCount, addDays, minDate, maxDate, today0, parse
 
 // Meta keeps ad insights for 37 months.
 const META_LIMIT = { months: 37, error: 'Meta keeps ad results for 37 months. Pick a later start date.' };
-const resolveRange = (q = {}, now = new Date()) => RANGES.resolveRange(q, now, { limit: META_LIMIT });
+const resolveRange = (q = {}, now = new Date()) => RANGES.resolveRange(q, now, { periods: RANGES.DASHBOARD_PERIODS, limit: META_LIMIT });
 const resolveCompare = (range, q = {}, now = new Date()) => RANGES.resolveCompare(range, q, now, { limit: META_LIMIT });
 
 /* ---------- Sample ad account over any range ---------- */
@@ -497,7 +497,7 @@ function createAds({ root, clientsDir, settings, connectors, adsFetch, sample })
     const s = readSettings(business);
     // The ad account ID (not a secret) lets Approve open the campaign in Ads Manager.
     const adAccountId = source === 'meta' ? String(process.env.META_AD_ACCOUNT_ID || '').replace(/^act_/, '') : '';
-    const base = { source, periods: PERIODS, range, compare: cmp, month: range.label, settings: s, rules: RULES, goalDefs: GOALS, adAccountId };
+    const base = { source, periods: RANGES.DASHBOARD_PERIODS, range, compare: cmp, month: range.label, settings: s, rules: RULES, goalDefs: GOALS, adAccountId };
     if (source === 'none') return base;
     const list = (await rows(source, range, business)).map(normaliseCampaign);
     let prev = null;

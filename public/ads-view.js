@@ -246,7 +246,7 @@
       <div class="results-bar">
         <div class="range-pick">
           <div class="filter-tabs" id="res-period">
-            ${tab('this_month', 'This month')}${tab('last_month', 'Last month')}${tab('this_quarter', 'This quarter')}${tab('last_quarter', 'Last quarter')}${tab('custom', 'Custom range')}
+            ${tab('last_7', 'Last 7 days')}${tab('last_30', 'Last 30 days')}${tab('this_month', 'This month')}${tab('last_month', 'Last month')}${tab('this_quarter', 'This quarter')}${tab('last_quarter', 'Last quarter')}${tab('custom', 'Custom range')}
           </div>
           ${dates('rg', q.since, q.until, q.period !== 'custom')}
         </div>

@@ -43,6 +43,7 @@ const { createDashboards, NOTE_SKILLS } = require('./dashboards');
 const { nextSteps } = require('./nextsteps');
 const { festiveLine, upcoming: festiveUpcoming } = require('./festive');
 const RANGES = require('./ranges');
+const TEAMSTATS = require('./teamstats');
 const { createTeam, needs: teamNeeds, may: teamMay, OWNER: TEAM_OWNER, OPEN: TEAM_OPEN, ...TEAM_PAGES } = require('./team');
 const { unwrapLines } = require('./unwrap');
 const { createSheetsReader } = require('./sheets-read');
@@ -131,6 +132,8 @@ app.use((req, res, next) => {
   }
   next();
 });
+// A signed-in member's name ('' with sign-in off), kept on posts they start.
+const memberName = (req) => (req && req.member && !req.member.solo ? req.member.name : '');
 // Team changes go to the actions log (not from the look-only copy).
 const teamLog = (entry) => { if (!PREVIEW) logLine('actions.log', JSON.stringify({ time: new Date().toISOString(), ...entry })); };
 // Who did it, for the activity log: the member's name, or the owner.
@@ -2735,7 +2738,7 @@ ${learn.block}` : '');
   }, (err, result) => {
     if (err) return res.status(err.status || 500).json({ error: err.error });
     const { tasks, review } = parsePlanTasks(result.output, isValidSkillName);
-    if (tasks.length) PLANS.savePlan(business, { tasks, review, planDraft: result.filename, posts, notes: note });
+    if (tasks.length) PLANS.savePlan(business, { tasks: tasks.map((t) => ({ ...t, by: memberName(req) })), review, planDraft: result.filename, posts, notes: note });
     res.json({ ...planView(business), found: tasks.length, output: result.output, filename: result.filename, usedPerformance: performance || null });
   });
 });
@@ -2749,7 +2752,7 @@ app.post('/plan/tasks', (req, res) => {
   if (business === null) return res.status(400).json({ error: 'Unknown business.' });
   if (!isValidSkillName(skill)) return res.status(400).json({ error: 'Pick a skill for this task.' });
   if (typeof topic !== 'string' || !topic.trim()) return res.status(400).json({ error: 'Say what the task is about.' });
-  const out = PLANS.addTask(business, { skill, topic: oneLine(topic, 200), platform: oneLine(platform, 60), campaign: oneLine(campaign, 60), brief: typeof brief === 'string' ? brief.slice(0, 1500) : '' });
+  const out = PLANS.addTask(business, { by: memberName(req), skill, topic: oneLine(topic, 200), platform: oneLine(platform, 60), campaign: oneLine(campaign, 60), brief: typeof brief === 'string' ? brief.slice(0, 1500) : '' });
   if (out.error) return res.status(400).json(out);
   res.json(planView(business));
 });
@@ -3268,6 +3271,12 @@ const withNext = (tab, v) => (v && !v.error ? { ...v, ...nextSteps(tab, v) } : v
 const qs = (v, max = 60) => (typeof v === 'string' ? v.slice(0, max) : '');
 app.get('/dash/customers', mediaRoute((b, body, req) => withNext('customers', { ...DASH.customers(b, rangeQuery(req.query), { topic: qs(req.query.topic), channel: qs(req.query.channel) }), tagging: TAGGING.has(b) }), { write: false }));
 app.get('/dash/numbers', mediaRoute(async (b, body, req) => withNext('numbers', await DASH.numbers(b, rangeQuery(req.query), { platform: qs(req.query.platform), campaign: qs(req.query.campaign) })), { write: false }));
+// Team: who prepared, who approved, and how long approval took (teamstats.js).
+app.get('/dash/team', mediaRoute((b, body, req) => {
+  const r = DASH.ranges(rangeQuery(req.query));
+  if (r.error) return r;
+  return { range: r.range, compare: r.compare, on: TEAM.on(), ...TEAMSTATS.teamStats({ actions: ACTIONS.list(b), tasks: PLANS.allTasks(b), range: r.range, compare: r.compare }) };
+}, { write: false }));
 app.get('/dash/competitors', mediaRoute(async (b, body, req) => {
   const v = DASH.competitors(b, rangeQuery(req.query));
   if (v.error) return v;

@@ -41,6 +41,7 @@ const MENU = [
       { href: '#/insights?tab=customers', label: 'Customer topics', tab: 'customers' },
       { href: '#/insights?tab=competitors', label: 'Competitors', tab: 'competitors' },
       { href: '#/insights?tab=trends', label: 'Trends', tab: 'trends' },
+      { href: '#/insights?tab=team', label: 'Team', tab: 'team' },
       { href: '#/sales', label: 'Sales', on: (r) => r === '/sales' },
       { href: '#/results', label: 'Ads', on: (r) => r === '/results' },
     ],
