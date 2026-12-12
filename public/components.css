@@ -2055,3 +2055,19 @@ fieldset > .bo-money { margin-top: 10px; }
 .act-period { min-height: 42px; padding: 0 12px; border: 1.5px solid var(--border); border-radius: 14px; background: var(--paper); font: 500 var(--fs-sm) var(--font); color: var(--ink); }
 .act-csv { width: 42px; height: 42px; color: var(--text-secondary); }
 .act-csv:hover { color: var(--ink); }
+
+/* Quick results on Home: one line of numbers, read back before it is saved. */
+.qr { margin: 0 0 12px; }
+.qr-form { display: flex; gap: 8px; }
+.qr-input, .qr-post select { font: 400 var(--fs-md) var(--font); padding: 9px 12px; }
+.qr-input { flex: 1; min-width: 0; }
+.qr .run-btn, .qr .secondary-btn { width: auto; padding: 9px 16px; }
+.qr-check { margin-top: 10px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); animation: qr-in 220ms var(--ease-out) both; }
+.qr-read { margin: 0 0 6px; font-size: var(--fs-md); }
+.qr-read b { font-weight: 700; color: var(--ink); }
+.qr-post { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0; font-size: var(--fs-sm); color: var(--text-secondary); }
+.qr-post select { flex: 1; min-width: 200px; }
+.qr-problem { margin: 0; font-size: var(--fs-sm); color: var(--text-secondary); }
+.qr-acts { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
+@keyframes qr-in { from { opacity: 0; transform: translateY(-4px); } }
+@media (prefers-reduced-motion: reduce) { .qr-check { animation: none; } }

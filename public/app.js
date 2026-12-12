@@ -848,7 +848,68 @@ async function renderHomeThisWeek(el) {
     </div>
     ${noNumbers.length ? `
       <h2 class="home-week-title">How did it do?</h2>
+      ${quickResultsHtml()}
       <ul class="week-tasks">${noNumbers.map((t) => row(t, 'Add the numbers', 'todo')).join('')}</ul>` : ''}`;
+  const qr = el.querySelector('.qr');
+  if (qr) bindQuickResults(qr, tasks.filter((t) => ['results', 'done'].includes(postRung(t))), () => renderHomeThisWeek(el));
+}
+
+/* ---------- Quick results: one line of numbers (public/quick-results.js) ----------
+ * "serum post 1.2k views 40 likes" is read by fixed rules, shown back as
+ * what was read and which post, and saved only on Save. A number with no
+ * word beside it, or a line that fits no post, is not saved.
+ */
+const QR_LABEL = { views: 'views', likes: 'likes', comments: 'comments', replies: 'replies', orders: 'orders' };
+function quickResultsHtml() {
+  return `<div class="qr">
+    <form class="qr-form">
+      <input type="text" class="qr-input" aria-label="Type a post's numbers" placeholder="e.g. serum post 1.2k views 40 likes" autocomplete="off" maxlength="200">
+      <button type="submit" class="secondary-btn">Read it</button>
+    </form>
+    <div class="qr-check" aria-live="polite" hidden></div>
+  </div>`;
+}
+function bindQuickResults(box, outPosts, done) {
+  const input = box.querySelector('.qr-input');
+  const check = box.querySelector('.qr-check');
+  const close = () => { check.hidden = true; check.innerHTML = ''; };
+  const nameOf = (t) => `${t.topic}${t.platform ? ` (${t.platform})` : ''}`;
+  box.querySelector('.qr-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const text = input.value.trim();
+    if (!text) { input.focus(); return; }
+    const r = window.QUICK_RESULTS.parseQuickResults(text, outPosts.map((t) => ({ id: t.id, topic: t.topic, platform: t.platform })));
+    const read = Object.entries(r.numbers).map(([k, v]) => `<b>${v.toLocaleString('en-MY')}</b> ${QR_LABEL[k]}`).join(' · ');
+    if (!read) { check.hidden = false; check.innerHTML = `<p class="qr-problem">${escapeHtml(r.problem)}</p>`; return; }
+    const choices = r.matches.length ? r.matches : outPosts;
+    const pick = choices.length === 1
+      ? `<p class="qr-post">${licon('check', 16)} ${escapeHtml(nameOf(outPosts.find((t) => t.id === choices[0].id)))}</p><input type="hidden" class="qr-pick" value="${escapeHtml(choices[0].id)}">`
+      : `<label class="qr-post"><span>${r.matches.length ? 'Which one?' : escapeHtml(r.problem)}</span>
+          <select class="qr-pick"><option value="">Pick the post</option>${choices.map((c) => `<option value="${escapeHtml(c.id)}">${escapeHtml(nameOf(outPosts.find((t) => t.id === c.id)))}</option>`).join('')}</select></label>`;
+    check.hidden = false;
+    check.innerHTML = `<p class="qr-read">${read}</p>${pick}
+      <div class="qr-acts"><button type="button" class="ghost-btn" data-qr="cancel">Cancel</button><button type="button" class="run-btn" data-qr="save">Save</button></div>`;
+    check.querySelector('[data-qr="cancel"]').addEventListener('click', () => { close(); input.focus(); });
+    check.querySelector('[data-qr="save"]').addEventListener('click', async (ev) => {
+      const id = check.querySelector('.qr-pick').value;
+      if (!id) { fieldError(check.querySelector('.qr-pick'), 'Pick the post first.'); return; }
+      const t = outPosts.find((x) => x.id === id);
+      // Numbers typed before stay unless this line gives a new one.
+      const kept = {};
+      ['views', 'likes', 'comments', 'replies', 'orders', 'link'].forEach((k) => { if (t.results && t.results[k] !== undefined && t.results[k] !== null) kept[k] = t.results[k]; });
+      const btn = ev.currentTarget;
+      btn.disabled = true;
+      try {
+        await postDashboard(`/plan/tasks/${encodeURIComponent(id)}/results`, { clientName: state.activeClient, results: { ...kept, ...r.numbers } });
+        showToast(`Saved the numbers for ${t.topic}.`, 'success');
+        input.value = '';
+        done();
+      } catch (err) {
+        showToast(err.message || 'Could not save the numbers.', 'error');
+        btn.disabled = false;
+      }
+    });
+  });
 }
 
 /* ---------- Needs you (needs.js) ---------- */
