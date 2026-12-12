@@ -31,6 +31,16 @@ confirm it.**
      Click it to switch. Everything you see and make belongs to that
      business only. The sun or moon button beside it changes light and dark.
    - The button beside the name (or Ctrl B) hides the menu for more room.
+   - The **bell** beside it: what happened that is yours to know (a send
+     waiting for your OK, one you prepared that was approved or did not go
+     out, a brand profile change). Opening it marks them read.
+4. On a phone, a bar along the bottom holds **Home · Posts · Messages ·
+   Activity · Menu**, with the same numbers as the menu. To keep it on the
+   phone's home screen like an app, use the browser's **Add to Home
+   screen** (or **Install app**).
+
+Numbers in the menu and the bell catch up by themselves when something
+changes (a teammate saves a post, a send is approved), without a reload.
 
 **Language**: English, Bahasa Melayu or 中文 for the buttons and help text.
 Pick it on the **Welcome** screen, or later in **Business → Settings**.
@@ -152,7 +162,10 @@ numbers. Click a post to open it on **Posts**.
 4. Optional: **+ Add file** to attach your menu or price list (PDF, Word,
    Excel), a product photo or a short video. Wait until each file shows its
    size, not "Adding…".
-5. Click **Write my draft**. You land on **Posts**: the new post's card
+5. Not ready to write it yet? **Save for later** keeps the post on
+   **Posts** with what you typed; nothing is written. If it still has no
+   words two days later, **Needs you** reminds you each day.
+6. Click **Write my draft**. You land on **Posts**: the new post's card
    shows **Writing it in your voice** with a seconds counter (about 30 to
    90 seconds). You can leave the page; the words are saved to the post.
 
@@ -239,6 +252,11 @@ off-brand lines. It suggests fixes; you decide.
 anything waiting for your OK, messages to answer (**Open
 Inbox**), an AI photo to check (**Compare and check**), a Meta token ending (**Settings**). When
 it says **Nothing needs you right now**, you are done.
+
+Under **How did it do?** you can type a post's numbers in one line, for
+example `serum post 1.2k views 40 likes`, and click **Read it**. It shows
+what it read (1,200 views · 40 likes) and which post; pick the post if more
+than one fits, then **Save**. A number with no word beside it is not read.
 
 ---
 
@@ -433,6 +451,29 @@ click a column to sort, or search by name. **Approve and copy in Ads
 Manager** (on ads that work well) opens Facebook Ads Manager with that
 campaign selected; you duplicate and publish it there. This page never
 changes those campaigns. The download icon saves the table as a CSV file.
+
+### Working as a team, and the record of what went out
+
+- **Business → Activity**: everything that went out or was stopped, who
+  prepared it and who approved it. Pick a period (**This month**, **Last
+  month**, **Last 7 days**, **Last 30 days**), download it as a spreadsheet
+  (the download button) or click **Print report** for a page with a summary
+  and **Checked by / Signature / Date** lines.
+- **Settings → Team** (admin): roles, invite links, **View as** (see the
+  dashboard as a Manager, Writer or Viewer would; **Back to admin** returns)
+  and **Team chat alerts**: paste an incoming webhook link from Microsoft
+  Teams, Slack, Google Chat or Discord, and each send, approval and failure
+  is posted there. **Send a test** checks it.
+- Each post card shows who did each step and when (Words, Picture, Post,
+  Results).
+- **Brand profile → Versions**: every saved change is kept. A Writer's change
+  waits for a Manager's **Approve** (or **Not approved**); drafts keep using
+  the approved profile until then.
+- **Rows to fix** (Customers, Shop, Sales): rows of an imported sheet that
+  could not be used (no phone or email, no name) wait here instead of being
+  dropped. Fill in what is missing and **Add it**, or **Leave it out**.
+- Tables on **Insights** have a download button for the rows shown, and
+  each table remembers the column you sorted by.
 
 ### Find, finish or reuse any draft
 

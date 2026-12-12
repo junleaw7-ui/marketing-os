@@ -1,0 +1,95 @@
+# Marketing OS: feature checklist
+
+What the system does, where it lives, and how far each part has really been
+tried. Update a line when its state changes; say only what was really run.
+
+- **Tests**: covered by `npm test` (`scripts/*-test.js`).
+- **Looked at**: opened in a browser on the look-only copy
+  (`PREVIEW=1 PORT=3100 node server.js`), where nothing can be changed.
+- **Real**: used for real, with real accounts.
+- **Not run for real**: built and tested, but never against the real service.
+
+Last updated 13 Dec 2026.
+
+## Set up and brand
+
+| Feature | Where | State |
+|---|---|---|
+| Add my business (form, drop files, read the website) | `business-read.js`, `library-import.js` | Tests |
+| Brand profile (`BRAND.md`) | Business → Brand profile | Tests |
+| Brand profile versions; a Writer's change waits for a Manager | `brand-versions.js` | Tests; banner looked at with a made-up change |
+| Business library (facts, products, contacts, answers) | `library.js` | Tests |
+
+## Posts
+
+| Feature | Where | State |
+|---|---|---|
+| New post → Write my draft | `public/newpost.js` | Tests, real drafts (Study A, C) |
+| Save for later, and a Needs you reminder after two days | `public/newpost.js`, `needs.js` | Tests; button looked at |
+| Post card: Words, Picture, Post, Results | `public/app.js` | Looked at |
+| Who did each step and when, on the card | `postTrail` in `server.js` | Looked at with made-up data |
+| Plan my week (festive dates, What your posts show) | `festive.js`, `learn.js` | Tests |
+| Calendar (Month, Week, Agenda) | `calendar.js` | Tests, looked at |
+| Photos & videos (AI scene, real product pasted back) | `media.js`, `cutout.js` | Tests |
+| Short video (Moving photos) | `public/video-plan.js` | Real (Study E7 v2) |
+| Short video (paid AI opening) | `media.js` | Not run for real (no Higgsfield credit) |
+| Pick a topic for a video | `video-ideas.js` | Tests |
+
+## Going out
+
+| Feature | Where | State |
+|---|---|---|
+| Approve before anything goes out, pause switch, 72-hour expiry | `actions.js` | Tests |
+| Facebook and Instagram posting | `connectors/meta-post` | Tested with the owner's test Page; not yet AP Hair's own Page |
+| Email posts to customers who agreed | `email-posts.js` | Tests |
+| WhatsApp broadcast (guided, by the owner) | `public/post-send.js` | Tests |
+| Advertise a post | `connectors/meta-ads` | Test mode only; not run for real |
+
+## Messages and customers
+
+| Feature | Where | State |
+|---|---|---|
+| Inbox with drafted replies | `public/inbox-view.js` | Tests |
+| Customers, groups, STOP list | `customers.js` | Tests |
+| Rows to fix after an import (customers, shop, sales) | `import-issues.js`, `public/issues-view.js` | Tests; looked at with made-up rows |
+
+## Insights
+
+| Feature | Where | State |
+|---|---|---|
+| Overview, Posts, Customer topics, Competitors, Trends, Sales, Ads | `dashboards.js` | Tests, looked at |
+| What to do next (fixed rules) | `nextsteps.js` | Tests |
+| Download a table as CSV; each table remembers its sort | `public/app.js` | Looked at (download read back in the browser) |
+| Results from Meta every hour | `collectNumbers` in `server.js` | Built; not yet with AP Hair's own Page |
+| Type a post's numbers in one line (quick results) | `public/quick-results.js` | Tests; looked at |
+| Competitors and Trends from the web | `scout.js` | Tests |
+
+## Team
+
+| Feature | Where | State |
+|---|---|---|
+| Sign-in, invite links, roles (Admin, Manager, Writer, Viewer) | `team.js` | Tests |
+| View as (admin sees the dashboard as another role) | `shownRole` in `server.js`, `public/team-view.js` | Looked at |
+| The bell (alerts for whoever acts next) | `notices.js`, `public/notices-view.js` | Tests, looked at |
+| Counts on the menu (messages, posts to finish, waiting for an OK) | `GET /counts` | Looked at |
+| Team chat alerts (Teams, Slack, Google Chat, Discord) | `team-alerts.js` | Tests; never sent to a real chat |
+| Live updates (counts, bell and Needs you catch up by themselves) | `live.js` | Tests; the page's connection looked at. A change reaching another open page was not tried, because the look-only copy refuses changes |
+| Activity: what went out, who prepared and approved it | `activity.js`, `public/activity-view.js` | Tests, looked at |
+| Activity: period, CSV and Print report (with sign-off lines) | `public/activity-view.js` | Looked at |
+
+## Everywhere
+
+| Feature | Where | State |
+|---|---|---|
+| One menu, search (Ctrl K), breadcrumbs | `public/shell.js` | Looked at |
+| Tab bar along the bottom on phones | `public/shell.js`, `public/layout.css` | Looked at, 390 px wide |
+| Add to home screen (app manifest and icons) | `public/manifest.webmanifest` | Manifest served; installing on a real phone not tried |
+| English, Bahasa Melayu, 中文 | `public/i18n.js` | Looked at |
+| Daily backup outside OneDrive | `backup.js` | Tests |
+| Online copy for friends | `online.js`, `docs/ONLINE.md` | Tests; never run on a real host |
+
+## Removed
+
+- Skill map and Pipeline chart pages (12 Dec 2026): All tools and Settings
+  → Usage cover them.
+- Canva (11 Dec 2026): retired.

@@ -143,6 +143,20 @@ emails and replies, which wait as pending actions: **Send for approval**),
 before any route runs (`needs()` in `team.js`); a waiting send shows who
 prepared it and is approved on Activity (Needs you → Look and approve).
 The activity log names who prepared and who approved.
+From the DLMI spare-parts system (13 Dec 2026, `docs/FEATURES.md`): a bell
+(`notices.js`) tells whoever acts next; the menu shows counts (`GET /counts`);
+an admin can **View as** another role (`?as=`, pages only; changes are still
+checked against the real role); each post card shows who did each step and
+when; a Writer's brand profile change waits as a version for a Manager
+(`brand-versions.js`); import rows that could not be used wait in **Rows to
+fix** (`import-issues.js`); Activity has a period, CSV and **Print report**;
+Insights tables download as CSV; **Team chat alerts** post each send step to
+a Teams, Slack, Google Chat or Discord webhook (`team-alerts.js`); open pages
+refresh their counts by themselves (`live.js`, off in the online copy); phones
+get a tab bar along the bottom and an app manifest; **Save for later** on New
+post, with a Needs you reminder after two days; and Home reads a post's
+numbers from one typed line by fixed rules (`public/quick-results.js`), shown
+back before Save. The Skill map and Pipeline chart pages were removed.
 
 Sending and publishing need the owner's approval (`actions.js`). A skill
 whose access includes `propose` may call an app's `propose_...` tool,
@@ -412,7 +426,7 @@ a draft's prompt.
 **Start it**
 1. Follow "Local setup" in `README.md`. Claude Code must be installed and
    signed in, because drafts run through its `claude` command.
-2. Run `npm test`. All 30 suites should pass.
+2. Run `npm test`. All 36 suites should pass.
 3. Run `npm start` and open http://127.0.0.1:3000. Restart after changing
    `server.js` or `.env`.
 4. Read `docs/OWNER_WALKTHROUGH.md` to learn the screens, and
