@@ -24,6 +24,7 @@ const { readRecent: readGmail } = require('./connectors/gmail/read');
 const WHATSAPP_HOOK = require('./connectors/whatsapp/webhook');
 const { createPublisher } = require('./connectors/meta-post/publisher');
 const { createBoosts } = require('./connectors/meta-ads/boosts');
+const BOOSTS_CONNECTOR = 'meta-ads';
 const EMAIL_POSTS = require('./email-posts');
 const RESULTS = require('./results');
 const { createAds } = require('./ads');
@@ -60,8 +61,11 @@ const CONNECTOR_TIMEOUT_MS = SETTINGS.execution.connectorTimeoutMs || TIMEOUT_MS
 // Reading a whole website or several files takes 2 to 4 minutes; the owner
 // can leave the page meanwhile.
 const READ_TIMEOUT_MS = SETTINGS.execution.readTimeoutMs || 480000;
-// The online copy (ONLINE=1 on the host only): access code, caps, no posting.
-const ONLINE = createOnline({ root: ROOT });
+// The online copy (ONLINE=1 on the host only): access code, caps, no posting
+// (until a team signs in, below).
+// With team sign-in on, the online copy is the team's own: sign-in replaces
+// the access code, and posting and sending work after a manager approves.
+const ONLINE = createOnline({ root: ROOT, teamOn: () => TEAM.on() });
 const HOST = ONLINE ? (process.env.ONLINE_HOST || '0.0.0.0') : SETTINGS.server.host;
 // PORT in the environment lets a second copy run for testing.
 const PORT = Number(process.env.PORT) || 3000;
@@ -1204,6 +1208,8 @@ app.post('/actions/:id/decide', async (req, res) => {
   if (confirm !== true) return res.status(400).json({ error: 'Confirm the decision first.' });
   const item = ACTIONS.read(req.params.id);
   if (!item) return res.status(404).json({ error: 'Action not found.' });
+  // Ads spend money: only an admin approves one (the budget is the admin's).
+  if (decision === 'approve' && item.connector === BOOSTS_CONNECTOR && req.member && req.member.role !== 'admin') return res.status(403).json({ error: 'Only an admin can approve an ad, because it spends money.' });
   if (decision === 'approve') {
     if (actionsPaused()) return res.status(423).json({ error: 'Sending is paused. Switch it back on in Settings first.' });
     if (brandCheck(item).length && acknowledgeWarnings !== true) return res.status(409).json({ error: 'Read the brand check warnings and confirm again.' });
@@ -2548,7 +2554,8 @@ async function collectAudience(business) {
 // the online copy, which has no Meta keys.
 let collecting = false;
 async function collectNumbers() {
-  if (collecting || ONLINE) return;
+  // The online copy reads them only for a signed-in team (its own Meta keys).
+  if (collecting || (ONLINE && !TEAM.on())) return;
   collecting = true;
   try {
     for (const b of ['', ...listClients()]) {

@@ -155,6 +155,11 @@
   const isPost = (x, links) => links.some((l) => l === x.url || String(l).replace(/\/$/, '').endsWith(`/${x.id}`) || (x.url && String(l).split('?')[0].replace(/\/$/, '') === x.url.split('?')[0].replace(/\/$/, '')));
 
   async function openAdvertise({ links = [], draft = '' } = {}) {
+    // An ad spends money: only an admin sets its budget and approves it.
+    if (myRole() !== 'admin') {
+      openModal({ title: 'Advertise a post', size: 'sm', html: `<p class="bo-note">${licon('lock', 18)} Only an admin sets an ad's budget and approves it, because it spends money. Ask an admin on your team.</p>` });
+      return;
+    }
     let actionId = '';
     const discard = async () => {
       if (!actionId) return;
@@ -364,6 +369,10 @@
     let st;
     try { ({ status: st } = await get('/boosts')); } catch (err) { if (box.isConnected) box.hidden = true; return; }
     if (!box.isConnected) return;
+    if (myRole() !== 'admin') {
+      box.innerHTML = `<h2>Ads</h2><p>Up to RM${esc(st.perAd)} an ad and RM${esc(st.perMonth)} a month. Only an admin changes these and approves ads.</p>`;
+      return;
+    }
     const paint = () => {
       const live = st.mode === 'live';
       box.innerHTML = `

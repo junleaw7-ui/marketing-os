@@ -4,6 +4,9 @@
 //
 // - Nothing is shown before the access code (ACCESS_CODE) is typed.
 // - Posting, sending and connected apps are refused, whatever keys are set.
+// - Once a team has turned on sign-in (team.js, the first admin types the
+//   access code to get there), the team's sign-in replaces the code and
+//   posting and sending work, each approved by a manager (ads by an admin).
 // - Claude runs per day are capped (DAILY_RUNS, default 60), because they are
 //   paid for by the owner. Photos keep their own cap (media.dailyImages).
 // - The Claude program is started without the other keys in its environment
@@ -41,7 +44,7 @@ input{border:1px solid var(--line);background:transparent;color:inherit}button{m
 <label for="code">Access code</label><input id="code" name="code" type="password" autocomplete="current-password" required autofocus${message ? ' aria-describedby="err" aria-invalid="true"' : ''}>
 ${message ? `<p id="err" role="alert">${message}</p>` : ''}<button>Open</button></form></body></html>`;
 
-function createOnline({ env = process.env, root, now = Date.now } = {}) {
+function createOnline({ env = process.env, root, now = Date.now, teamOn = () => false } = {}) {
   if (env.ONLINE !== '1') return null;
   const code = String(env.ACCESS_CODE || '').trim();
   if (code.length < MIN_CODE) throw new Error(`ONLINE=1 needs ACCESS_CODE with at least ${MIN_CODE} characters.`);
@@ -95,13 +98,18 @@ function createOnline({ env = process.env, root, now = Date.now } = {}) {
   });
   router.use((req, res, next) => {
     res.set({ 'X-Robots-Tag': 'noindex', 'X-Frame-Options': 'DENY', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, no-store' });
-    if (!signedIn(req)) {
+    // A team that signs in (team.js) uses its own sign-in instead of the
+    // code, and may post and send: a manager approves each one there.
+    const team = teamOn();
+    if (!team && !signedIn(req)) {
       if (req.method === 'GET' && /text\/html/.test(req.get('accept') || '')) return res.status(401).send(page(''));
       return res.status(401).json({ error: 'Reload the page and type the access code.' });
     }
     // The browser names the page a change came from; only our own address may make one.
-    if (req.method !== 'GET' && req.method !== 'HEAD' && !origins.includes(req.get('origin') || '')) return res.status(403).json({ error: 'Only the dashboard can do this.' });
-    if (req.method !== 'GET' && OFF.some((re) => re.test(req.path))) return res.status(403).json({ error: 'This is switched off in the online copy. You can write drafts and make photos here.' });
+    // Meta's webhooks come with no page address; the server checks their signature.
+    const webhook = team && /^\/webhooks\//.test(req.path);
+    if (!webhook && req.method !== 'GET' && req.method !== 'HEAD' && !origins.includes(req.get('origin') || '')) return res.status(403).json({ error: 'Only the dashboard can do this.' });
+    if (!team && req.method !== 'GET' && OFF.some((re) => re.test(req.path))) return res.status(403).json({ error: 'This is switched off in the online copy. You can write drafts and make photos here.' });
     if (req.method === 'POST' && req.get('x-run-id') && req.path !== '/media/images' && used() >= dailyRuns) {
       return res.status(429).json({ error: 'Today\'s drafts are used up. Please come back tomorrow.' });
     }

@@ -55,6 +55,27 @@ const { appFiles } = require('./try-online');
   clock += 24 * 3600 * 1000;
   assert.strictEqual(online.used(), 0, 'a new day');
 
+  // A team that signed in: no access code, and posting and sending pass on
+  // to the server (which checks each person's role there).
+  let team = false;
+  const teamCopy = createOnline({ env, root: tmp, now: () => clock, teamOn: () => team });
+  const app2 = express();
+  app2.use(teamCopy.router);
+  app2.use((req, res) => res.json({ in: true }));
+  const server2 = app2.listen(0, '127.0.0.1');
+  await new Promise((r) => { server2.once('listening', r); });
+  const base2 = `http://127.0.0.1:${server2.address().port}`;
+  const post2 = (p) => fetch(base2 + p, { method: 'POST', headers: { origin: site } });
+  assert.strictEqual((await post2('/schedule/prepare')).status, 401, 'no team yet: the code first');
+  team = true;
+  assert.strictEqual((await fetch(`${base2}/customers`)).status, 200, 'the team signs in instead of the code');
+  assert.strictEqual((await fetch(`${base2}/webhooks/whatsapp`, { method: 'POST' })).status, 200, 'Meta\'s webhook has no page address');
+  for (const p of ['/schedule/prepare', '/actions/abc/decide', '/inbox/a/send']) {
+    assert.strictEqual((await post2(p)).status, 200, p); // eslint-disable-line no-await-in-loop
+  }
+  assert.strictEqual((await fetch(`${base2}/actions/abc/decide`, { method: 'POST', headers: { origin: 'https://other.example' } })).status, 403, 'still only from our own page');
+  server2.close();
+
   assert.deepStrictEqual(Object.keys(online.childEnv()).sort(), ['ANTHROPIC_API_KEY', 'PATH']);
   for (let i = 0; i < 20; i += 1) await login('nope'); // eslint-disable-line no-await-in-loop
   assert.strictEqual((await login('kopi-ais-2026')).status, 429);

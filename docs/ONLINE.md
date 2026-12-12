@@ -58,3 +58,26 @@ computer's Claude sign-in (at most 30 runs a day) and your Gemini key.
 3. Send friends the link and the code separately.
 
 To lock everyone out, change `ACCESS_CODE` in Railway.
+
+## For your marketing team (posting and sending on)
+
+The same online copy becomes the team's own once someone turns on sign-in:
+
+1. Open the Vercel link, type the access code, go to Settings → Team and
+   turn on sign-in. You are the admin. From then on the access code is not
+   asked: everyone signs in with their own email and password.
+2. Invite each person with a link (Settings → Team) and pick what they may
+   do: Admin, Manager, Writer or Viewer.
+3. Posting to Facebook and Instagram, email posts and replies now work
+   online. A writer prepares and clicks Send for approval; a manager
+   approves on Activity. Ads, their budgets and their limits are the
+   admin's only.
+4. For posting, add the business's own keys to Railway (the same names as
+   in `.env`, see `docs/APP_SETUP.md`): `META_PAGE_ID`,
+   `META_PAGE_ACCESS_TOKEN`, `META_IG_USER_ID`, and for email
+   `GMAIL_USER` and `GMAIL_APP_PASSWORD`. The Claude program never gets
+   these keys. Facebook and Instagram numbers are then read every hour.
+5. The server posts scheduled posts only while it runs: keep the Railway
+   service always on.
+
+Not run on a real host yet.

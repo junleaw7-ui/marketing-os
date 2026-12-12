@@ -75,7 +75,7 @@ test('roles: viewers read, writers prepare, managers approve, admins run the set
   assert.strictEqual(needs('POST', '/actions/abc123/decide'), 'manager');
   assert.strictEqual(needs('POST', '/actions/pause'), 'manager');
   assert.strictEqual(needs('POST', '/boosts/x/stop'), 'manager');
-  assert.strictEqual(needs('POST', '/boosts/prepare'), 'writer');
+  assert.strictEqual(needs('POST', '/boosts/prepare'), 'admin'); // an ad's budget is the admin's
   assert.strictEqual(needs('PUT', '/boosts/limits'), 'admin');
   assert.strictEqual(needs('PUT', '/connectors/meta-post'), 'admin');
   assert.strictEqual(needs('POST', '/team/invite'), 'admin');

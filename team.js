@@ -3,7 +3,8 @@
 // BrightBean Studio: one person signs in, and the server checks every
 // change against their role.
 //
-// - Admin: everything, plus the team, connected apps, ad limits, backups.
+// - Admin: everything, plus the team, connected apps, backups and ads:
+//   setting an ad's budget, the ad limits and approving an ad (money).
 // - Manager: approves what goes out (posts, emails, replies, ads), customers.
 // - Writer: plans, drafts and prepares posts; sends them for approval.
 // - Viewer: reads only.
@@ -33,7 +34,7 @@ const MANAGER = [
   /^\/ads\/approve/, /^\/boosts\/[^/]+\/(stop|resume)$/, /^\/customers\/(delete|import)/,
 ];
 const ADMIN = [
-  /^\/connectors\//, /^\/boosts\/limits$/, /^\/ads\/targets$/, /^\/clients$/, /^\/backups\//, /^\/business-type$/, /^\/team\/(invite|members)/,
+  /^\/connectors\//, /^\/boosts\/(limits|prepare)$/, /^\/ads\/targets$/, /^\/clients$/, /^\/backups\//, /^\/business-type$/, /^\/team\/(invite|members)/,
 ];
 // Open without signing in: the sign-in itself and webhooks (signed by Meta).
 const OPEN = [/^\/team\/(signin|join|status|signout)$/, /^\/signin$/, /^\/join$/, /^\/webhooks\//];
