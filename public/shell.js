@@ -53,7 +53,7 @@ const MENU = [
       { href: '#/studio', label: 'Photos & videos', on: (r) => r === '/studio' },
       { href: '#/activity', label: 'Activity', on: (r) => r === '/activity' },
       { href: '#/settings', label: 'Settings', on: (r) => r === '/settings' },
-      // Help holds How it works and All tools (13 Dec 2026); tools are also in Search.
+      // Help holds How it works and All tools (12 Dec 2026); tools are also in Search.
       { href: '#/how', label: 'Help', on: (r) => ['/how', '/create', '/map', '/chart', '/more'].includes(r) },
     ],
   },

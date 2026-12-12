@@ -1405,7 +1405,7 @@ a.sc-chip:hover { color: var(--text-primary); }
 .po .post-when { margin: 0; }
 .po.is-now .post-when, .po.is-now .po-later-note { display: none; }
 .po .po-later-note { flex-basis: 100%; margin: 0; }
-/* The brand check's findings, inside the Post step since 13 Dec 2026. */
+/* The brand check's findings, inside the Post step since 12 Dec 2026. */
 .post-check { margin: 0 0 12px; padding: 10px 12px; border-radius: 10px; background: var(--rail); }
 .post-check p { margin: 0 0 6px; font-size: var(--fs-sm); }
 .post-check .post-warnings { margin: 0 0 6px; }
@@ -1914,7 +1914,7 @@ fieldset > .bo-money { margin-top: 10px; }
   .vt-glow { display: none; }
 }
 
-/* Home = This week (13 Dec 2026): the Posts rows, each opening its post. */
+/* Home = This week (12 Dec 2026): the Posts rows, each opening its post. */
 .home-week { margin: 0 0 24px; }
 .home-week-title { margin: 22px 0 6px; font-size: var(--fs-lg); }
 .home-week .post-row { text-decoration: none; }

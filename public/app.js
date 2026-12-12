@@ -285,10 +285,11 @@ function domainShort(domain) {
   return (DOMAIN_META[domain] && DOMAIN_META[domain].short) || toLabel(domain);
 }
 
+// Escapes quotes too: the result often goes inside an attribute (value="",
+// data-tips=""), where a bare " cut the chart tooltips off (12 Dec 2026).
+const HTML_ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 function escapeHtml(str) {
-  const div = document.createElement('div');
-  div.textContent = str == null ? '' : String(str);
-  return div.innerHTML;
+  return (str == null ? '' : String(str)).replace(/[&<>"']/g, (c) => HTML_ESC[c]);
 }
 
 function formatTimestamp(isoOrMs) {
@@ -795,7 +796,7 @@ async function renderHome(view) {
   const company = bizType.type === 'company';
   const business = clientLabel(state.activeClient);
 
-  // Home is This week (13 Dec 2026): Needs you, then this week's posts with
+  // Home is This week (12 Dec 2026): Needs you, then this week's posts with
   // the step each is on, then posts that are out and still need their
   // numbers. Every kind of post starts from the one New post button.
   view.innerHTML = `
@@ -1330,7 +1331,7 @@ function startGuideHtml(history, skills) {
 
 // Two tab sets: the tools (All tools, Photos & videos) and How it works
 // (stages, Map, Chart). The page's own route picks the set.
-// Help (13 Dec 2026): How it works and All tools share one tab strip; All
+// Help (12 Dec 2026): How it works and All tools share one tab strip; All
 // tools left the menu and is also found through Search. Photos & videos has
 // its own menu item, so it has no tabs.
 function createTabs(active) {
@@ -5431,7 +5432,7 @@ function postWhenStep(t, sched) {
   return postStepHtml(name, tone, `${failed}${postCheckNote(t)}${send ? `<div class="au" data-channel="${/whatsapp/i.test(t.platform) ? 'whatsapp' : 'email'}"></div>` : ''}${controls}${advice}`);
 }
 
-// The brand check is part of the Post step (13 Dec 2026): what it found shows
+// The brand check is part of the Post step (12 Dec 2026): what it found shows
 // above the Post button, and it runs again on the words and picture together
 // before anything goes out. Deeper check stays a link here.
 const isOut = (t) => t.done || ['sent', 'done', 'scheduled'].includes(t.stage);
@@ -5496,7 +5497,7 @@ function postResultsStep(t) {
   return postStepHtml('Results', 'now', `${intro}<button type="button" class="${res.postedHere ? 'link-btn' : 'secondary-btn post-btn'}" data-act="results">${res.postedHere ? 'Type them myself' : 'Add the numbers'}</button>${form}`);
 }
 
-// One status ladder for every post, four steps (13 Dec 2026): Words, Picture
+// One status ladder for every post, four steps (12 Dec 2026): Words, Picture
 // (or video), Post (the check, Now or At a time, Approve; scheduled is a state
 // of this step) and Results. The Post rung is the only place anything can
 // leave the business. 'done' means it is out and has its numbers.

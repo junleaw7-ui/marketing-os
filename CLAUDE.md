@@ -277,7 +277,7 @@ One menu on the left holds every page (`shell.js`, after the Component
 Library's Sidebar 3.0): search (Ctrl K), Home, New post, then groups that
 open to their pages, then Connected apps and the business being worked on.
 Its button or Ctrl B hides it completely, and a slim bar with the page name
-takes its place. The dashboard has five tabs: Home (This week, 13 Dec 2026: Needs you,
+takes its place. The dashboard has five tabs: Home (This week, 12 Dec 2026: Needs you,
 this week's posts with the step each is on, then **How did it do?** for posts
 out with no numbers) · Posts (incl. Calendar, All drafts) · Messages (Inbox,
 Customers) · Insights (incl. Ad results; its message-topic tab is **Customer

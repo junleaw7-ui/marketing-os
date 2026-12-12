@@ -454,7 +454,7 @@
     ["Looking for an older draft, or one that isn't part of a post? See", 'Mencari draf lama, atau draf yang bukan sebahagian daripada siaran? Lihat', '要找旧草稿，或不属于任何帖子的草稿？查看'],
     ['all drafts', 'semua draf', '所有草稿'],
     ['This week', 'Minggu ini', '本周'],
-    // Home as This week, Help, the Post step (13 Dec 2026)
+    // Home as This week, Help, the Post step (12 Dec 2026)
     ['Customer topics', 'Topik pelanggan', '顾客话题'],
     ['Help', 'Bantuan', '帮助'],
     ['All posts', 'Semua siaran', '所有帖子'],
