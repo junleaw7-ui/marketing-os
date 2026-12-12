@@ -145,23 +145,7 @@ function switchBusiness(name) {
   refreshApprovalsCount();
 }
 
-/* ---------- Global search (opened from the menu or Ctrl K, filters Map/Chart) ---------- */
-
-function applyGlobalSearch() {
-  const term = state.globalSearch.trim().toLowerCase();
-  const route = currentRoute();
-  if (route === '/map') {
-    document.querySelectorAll('.map-node').forEach((el) => {
-      const matches = !term || el.getAttribute('data-skill').replace(/-/g, ' ').includes(term);
-      el.classList.toggle('search-miss', !matches);
-    });
-  } else if (route === '/chart') {
-    document.querySelectorAll('.chart-job-card').forEach((el) => {
-      const matches = !term || el.getAttribute('data-skill').replace(/-/g, ' ').includes(term);
-      el.classList.toggle('search-miss', !matches);
-    });
-  }
-}
+/* ---------- Global search (opened from the menu or Ctrl K) ---------- */
 
 // Search suggestions: skills whose name (or, after those, description)
 // matches what's typed. Picking one opens that skill.
@@ -257,7 +241,6 @@ function pickSearchResult(item) {
   const input = document.getElementById('global-search');
   input.value = '';
   state.globalSearch = '';
-  applyGlobalSearch();
   closeSearch();
   if (item.dataset.action === 'new-post') openNewPost();
   else if (item.dataset.href) location.hash = item.dataset.href;
@@ -479,7 +462,7 @@ function currentRoute() {
 const PAGE_NAMES = {
   '/': 'Home', '/posts': 'Posts', '/insights': 'Insights', '/profile': 'Brand profile', '/more': 'More',
   '/create': 'All tools', '/studio': 'Photos & videos', '/results': 'Ads', '/how': 'Help',
-  '/map': 'Map', '/chart': 'Chart', '/history': 'All drafts', '/calendar': 'Calendar', '/activity': 'Activity', '/settings': 'Settings', '/library': 'Brand profile', '/inbox': 'Messages', '/customers': 'Customers', '/shop': 'Shop', '/sales': 'Sales',
+  '/history': 'All drafts', '/calendar': 'Calendar', '/activity': 'Activity', '/settings': 'Settings', '/library': 'Brand profile', '/inbox': 'Messages', '/customers': 'Customers', '/shop': 'Shop', '/sales': 'Sales',
   '/onboard': 'Set up my business', '/welcome': 'Welcome',
 };
 function addBackButton(view, route, prev, viaNav) {
@@ -561,10 +544,6 @@ async function router() {
       await renderCreate(view);
     } else if (route === '/studio') {
       await renderStudio(view);
-    } else if (route === '/map') {
-      await renderMap(view);
-    } else if (route === '/chart') {
-      await renderChart(view);
     } else if (route === '/calendar') {
       await renderCalendar(view);
     } else if (route === '/history') {
@@ -672,7 +651,6 @@ document.addEventListener('DOMContentLoaded', () => {
   const resultsEl = document.getElementById('search-results');
   globalSearch.addEventListener('input', (e) => {
     state.globalSearch = e.target.value;
-    applyGlobalSearch();
     renderSearchResults();
   });
   globalSearch.addEventListener('focus', renderSearchResults);
@@ -723,16 +701,21 @@ function filterByDays(history, days) {
   return history.filter((h) => h.timestamp >= cutoff);
 }
 
+// Bars and donuts only, no line charts (charts.js, after Living Charts).
 function rankedBars(entries, max) {
-  const top = entries.slice(0, max);
-  const maxVal = Math.max(...top.map(([, v]) => v), 1);
-  return top.map(([label, val]) => `
-    <div class="rank-row">
-      <div class="rank-label">${escapeHtml(label)}</div>
-      <div class="rank-track"><div class="rank-fill" style="width:${Math.max(4, (val / maxVal) * 100)}%"></div></div>
-      <div class="rank-value">${val}</div>
-    </div>
-  `).join('') || '<div class="empty-state">No runs yet.</div>';
+  const top = entries.slice(0, max).filter(([, v]) => v > 0);
+  return top.length ? CHARTS.rankBars(top.map(([label, value]) => ({ label, value }))) : '<div class="empty-state">No runs yet.</div>';
+}
+const USAGE_COLORS = ['var(--ink)', '#b08d57', '#c9b99a', '#8a8a8a'];
+function usageDonut(entries, sub) {
+  const parts = entries.map(([label, value], i) => ({ label, value, color: USAGE_COLORS[i % USAGE_COLORS.length] }));
+  const total = parts.reduce((n, p) => n + p.value, 0);
+  return total ? CHARTS.donut(parts, { center: String(total), sub }) : '<div class="empty-state">No runs yet.</div>';
+}
+function dayLabels(days) {
+  const out = [];
+  for (let i = days - 1; i >= 0; i--) out.push(new Date(Date.now() - i * 864e5).toLocaleDateString('en-MY', { day: 'numeric', month: 'short' }));
+  return out;
 }
 
 const DASHBOARD_RANGES = [7, 14, 30, 90];
@@ -747,7 +730,8 @@ const DASHBOARD_DEFS = [
       const markedReady = h.filter((x) => x.status === 'ready').length;
       return {
         stats: [['Used', markedReady], ['Sent or posted', count('sent')], ['Still drafts', count('draft')], ['Waiting for your OK', count('waiting')]],
-        body: `<div class="ac-title">Runs, last ${days} days</div><div class="ac-chart">${dcAreaChart(dayBuckets(h, days))}</div>
+        body: `<div class="ac-title">Runs, last ${days} days</div><div class="ac-chart">${CHARTS.barChart(dayBuckets(h, days), dayLabels(days), { height: 160 })}</div>
+          <div class="ac-title" style="margin-top:14px">Where the drafts are</div>${usageDonut([['Used', markedReady], ['Sent or posted', count('sent')], ['Still drafts', count('draft')], ['Waiting for an OK', count('waiting')]], 'drafts')}
           <p class="ac-note">Total drafted: ${h.length}. Posts you copy and post yourself count as ready, not sent: Marketing OS only counts what it sent or posted.</p>`,
       };
     },
@@ -780,7 +764,7 @@ const DASHBOARD_DEFS = [
         .map((stage) => [DOMAIN_META[stage].label, stageCounts[stage] || 0]);
       return {
         stats: [['Fully autonomous', tierCounts['fully-autonomous']], ['Human-assisted', tierCounts['human-assisted']], ['Human-led', tierCounts['human-led']]],
-        body: `<div class="ac-title">Runs by tier</div>${rankedBars(tierBars, 3)}<div class="ac-title" style="margin-top:14px">Runs by pipeline stage</div>${rankedBars(stageBars, 4)}`,
+        body: `<div class="ac-title">Runs by tier</div>${usageDonut(tierBars, 'runs')}<div class="ac-title" style="margin-top:14px">Runs by pipeline stage</div>${rankedBars(stageBars, 4)}`,
       };
     },
   },
@@ -1335,7 +1319,7 @@ function startGuideHtml(history, skills) {
 // tools left the menu and is also found through Search. Photos & videos has
 // its own menu item, so it has no tabs.
 function createTabs(active) {
-  const HELP = [['/how', 'How it works'], ['/create', 'All tools'], ['/map', 'Map of all skills'], ['/chart', 'Chart by who does the work']];
+  const HELP = [['/how', 'How it works'], ['/create', 'All tools']];
   if (!HELP.some(([r]) => r === active)) return '';
   const tabs = HELP;
   return `<nav class="sub-tabs keep-tabs" aria-label="Help">${tabs.map(([route, label]) => `<a href="#${route}" class="sub-tab${route === active ? ' active' : ''}">${escapeHtml(label)}</a>`).join('')}</nav>`;
@@ -1377,405 +1361,6 @@ document.addEventListener('click', (e) => {
   e.preventDefault();
   openSkillPanel(el.getAttribute('data-open-skill'));
 });
-
-/* ---------- Map ---------- */
-
-function starsHtml(count) {
-  let out = '';
-  for (let i = 0; i < count; i++) {
-    const left = (Math.sin(i * 12.9898) * 43758.5453) % 1;
-    const top = (Math.sin(i * 78.233) * 12543.123) % 1;
-    const l = Math.abs(left) * 100;
-    const t = Math.abs(top) * 100;
-    const op = 0.15 + (Math.abs(left * top) % 0.5);
-    out += `<span class="cosmic-star" style="left:${l}%;top:${t}%;opacity:${op.toFixed(2)}"></span>`;
-  }
-  return out;
-}
-
-async function renderMap(view) {
-  view.innerHTML = `<div class="empty-state">Loading map...</div>`;
-  const [skills, history] = await Promise.all([loadSkills(), loadHistory().catch(() => [])]);
-  const stages = Object.keys(DOMAIN_META).sort((a, b) => DOMAIN_META[a].order - DOMAIN_META[b].order);
-
-  // Each branch fans out from the hub at a base compass angle (0deg = east,
-  // 90deg = north, measured counter-clockwise), with per-node radius growing
-  // so dense stages (e.g. Generate's 14 skills) spread out instead of
-  // stacking on the same ring. Angular width scales with node count so a
-  // 1-skill stage and a 14-skill stage both stay legible.
-  // Fixed angle bands (in the upper hemisphere only, 8deg-172deg) so
-  // branches never wrap below the hub or collide with each other. Ordered
-  // left-to-right to match pipeline order (Foundation -> Orchestrate).
-  // Foundation and Orchestrate sit near the outer edges; Generate (the
-  // biggest stage by far) gets both the widest angular band and its own
-  // larger base radius / radius step so its 14 skills have real breathing
-  // room instead of bunching up near the hub.
-  const BRANCH_DIR = {
-    foundation: { center: 170, spread: 8, baseRadius: 30, radiusStep: 10 },
-    capture: { center: 138, spread: 34, baseRadius: 26, radiusStep: 8 },
-    generate: { center: 76, spread: 82, baseRadius: 36, radiusStep: 4.6 },
-    orchestrate: { center: 18, spread: 22, baseRadius: 28, radiusStep: 12 },
-  };
-
-  const HUB = { x: 50, y: 92 };
-  // Generate's first five skills, from the hub outward (% of the canvas):
-  // a curve that rounds from the hub up into the rest of the path.
-  const GENERATE_TAIL = [
-    { x: 64.2, y: 83.5 },
-    { x: 70.2, y: 80.4 },
-    { x: 74.6, y: 71.9 },
-    { x: 75.8, y: 60.3 },
-    { x: 74.2, y: 48.7 },
-  ];
-  // Stage titles that are placed by hand so no skill, line, or the colour
-  // legend covers them. Others use the computed spot.
-  //   foundation: left of its skill, right-aligned, with a gap
-  //   generate:   under the middle of its arc (was under the legend)
-  //   orchestrate: above its last skill (a skill used to cover it)
-  const LABEL_PLACE = {
-    foundation: (pos) => `left:${pos[0].nx.toFixed(1)}%; top:${pos[0].ny.toFixed(1)}%; transform: translate(calc(-100% - 26px), -50%); text-align: right;`,
-    generate: () => 'left:44.7%; top:29.4%; transform: translate(-50%, -50%);',
-    orchestrate: (pos) => { const p = pos[pos.length - 1]; return `left:${p.nx.toFixed(1)}%; top:${p.ny.toFixed(1)}%; transform: translate(-50%, calc(-100% - 26px));`; },
-  };
-  // Every node's position is computed once, in the same 0-100 percentage
-  // space used to place its HTML element. The SVG connector lines reuse
-  // these exact numbers (viewBox="0 0 100 100") instead of measuring
-  // getBoundingClientRect() after layout — that measurement approach broke
-  // under CSS pan/zoom transforms, since a transformed element's rect
-  // reflects its on-screen position, not its logical canvas position.
-  const linePaths = [];
-  const branches = stages.map((stage) => {
-    const stageSkills = skills.filter((s) => s.stage === stage);
-    const nodeCount = stageSkills.length || 1;
-    const baseAngle = BRANCH_DIR[stage].center;
-    const angularSpread = BRANCH_DIR[stage].spread;
-    const baseRadius = BRANCH_DIR[stage].baseRadius;
-    const radiusStep = BRANCH_DIR[stage].radiusStep;
-
-    const positions = stageSkills.map((s, j) => {
-      const t = nodeCount === 1 ? 0 : (j / (nodeCount - 1)) - 0.5;
-      const angle = baseAngle + t * angularSpread;
-      const radius = baseRadius + j * radiusStep + (j % 2 === 0 ? 0 : radiusStep * 0.4);
-      const rad = (angle * Math.PI) / 180;
-      const nx = HUB.x + Math.cos(rad) * radius * 0.86;
-      const ny = HUB.y - Math.sin(rad) * radius * 0.95;
-      return { skill: s, nx: Math.max(4, Math.min(96, nx)), ny: Math.max(6, Math.min(90, ny)) };
-    });
-
-    // Generate's first five skills (nearest the hub) bunched up at the end
-    // of its path. Place them instead on a smooth curve from the sixth skill
-    // down toward the hub, about as far apart as the skills next to them,
-    // clear of Orchestrate's skills and lines.
-    if (stage === 'generate' && positions.length > 5) {
-      GENERATE_TAIL.forEach((p, j) => { positions[j].nx = p.x; positions[j].ny = p.y; });
-    }
-
-    let prevX = HUB.x;
-    let prevY = HUB.y;
-    positions.forEach(({ nx, ny }) => {
-      linePaths.push(`M ${prevX.toFixed(1)} ${prevY.toFixed(1)} L ${nx.toFixed(1)} ${ny.toFixed(1)}`);
-      prevX = nx;
-      prevY = ny;
-    });
-
-    const nodesHtml = positions.map(({ skill: s, nx, ny }) => `
-      <div class="map-node" data-skill="${escapeHtml(s.skillName)}" data-node-id="${escapeHtml(s.skillName)}" style="left:${nx.toFixed(1)}%; top:${ny.toFixed(1)}%;">
-        <div class="map-node-dot tier-${escapeHtml(s.tier || 'human-led')}">${skillIcon(s.skillName, 16)}</div>
-        <div class="map-node-tooltip">${escapeHtml(toLabel(s.skillName))}</div>
-      </div>
-    `).join('');
-
-    const labelRadius = baseRadius + (nodeCount - 1) * radiusStep + radiusStep + 10;
-    const labelRad = (baseAngle * Math.PI) / 180;
-    const lx = HUB.x + Math.cos(labelRad) * labelRadius * 0.62;
-    const ly = HUB.y - Math.sin(labelRad) * labelRadius * 0.82;
-
-    return `
-      <div class="map-branch" style="${LABEL_PLACE[stage] ? LABEL_PLACE[stage](positions) : `left:${Math.max(14, Math.min(86, lx)).toFixed(1)}%; top:${Math.max(2, ly).toFixed(1)}%; transform: translateX(-50%);`}">
-        <div class="map-branch-header">
-          <div class="map-branch-title">${escapeHtml(DOMAIN_META[stage].label)}</div>
-          <div class="map-branch-subtitle">${escapeHtml(DOMAIN_META[stage].subtitle)}</div>
-        </div>
-      </div>
-      ${nodesHtml}
-    `;
-  }).join('');
-
-  view.innerHTML = `
-    ${createTabs('/map')}
-    <h1 class="visually-hidden">Map of all skills</h1>
-    <div class="map-page" id="map-page">
-      <div class="map-toolbar">
-        <div class="map-toolbar-left">
-          <span class="map-crumb">Marketing</span>
-          <span class="map-crumb-sep">&middot;</span>
-          <span class="map-crumb">${skills.length} skills</span>
-        </div>
-        <div class="map-legend">
-          ${TIER_ORDER.map((t) => `<span class="legend-item"><span class="legend-dot tier-${t}"></span>${escapeHtml(TIER_META[t].label)}</span>`).join('')}
-        </div>
-        <div class="map-toolbar-right">
-          <button type="button" class="map-tool-btn" id="map-fullscreen" title="Fullscreen">&#9974;</button>
-        </div>
-      </div>
-      <div class="map-wrap" id="map-wrap">
-        <div class="map-canvas" id="map-canvas">
-          <div class="cosmic-stars">${starsHtml(90)}</div>
-          <svg class="map-lines" viewBox="0 0 100 100" preserveAspectRatio="none">
-            ${linePaths.map((d) => `<path d="${d}" vector-effect="non-scaling-stroke" />`).join('')}
-          </svg>
-          ${branches}
-          <div class="map-hub-wrap">
-            <div class="map-hub-watermark">MARKETING</div>
-            <div class="map-hub-node">${icon('sparkle', 28)}</div>
-            <div class="map-hub-title">Marketing</div>
-            <div class="map-hub-subtitle">brand &middot; content &middot; distribution</div>
-          </div>
-        </div>
-      </div>
-      <div class="map-zoom-controls">
-        <button type="button" class="map-zoom-btn" id="map-zoom-out">&minus;</button>
-        <span class="map-zoom-pct" id="map-zoom-pct">100%</span>
-        <button type="button" class="map-zoom-btn" id="map-zoom-in">+</button>
-        <button type="button" class="map-zoom-btn map-fit-btn" id="map-fit">Fit</button>
-      </div>
-      <div class="map-hint">Drag to pan &middot; scroll to zoom &middot; hover a node for its name, click to run it</div>
-    </div>
-  `;
-
-  /* ---- Pan / zoom ---- */
-  const wrap = document.getElementById('map-wrap');
-  const canvas = document.getElementById('map-canvas');
-  const zoomPct = document.getElementById('map-zoom-pct');
-  let zoom = 1;
-  let panX = 0;
-  let panY = 0;
-  let dragging = false;
-  let dragMoved = false;
-  let startX = 0;
-  let startY = 0;
-  let startPanX = 0;
-  let startPanY = 0;
-
-  function applyTransform() {
-    canvas.style.transform = `translate(${panX}px, ${panY}px) scale(${zoom})`;
-    zoomPct.textContent = `${Math.round(zoom * 100)}%`;
-  }
-
-  function setZoom(z) {
-    zoom = Math.max(0.4, Math.min(2.5, z));
-    applyTransform();
-  }
-
-  wrap.addEventListener('pointerdown', (e) => {
-    // Every new press starts fresh. This used to reset only on presses on
-    // empty canvas, so after any pan (even a few pixels of jitter) node
-    // clicks stayed blocked until the user pressed somewhere that wasn't a
-    // node, e.g. the hub.
-    dragMoved = false;
-    if (e.target.closest('.map-node')) return; // let node clicks fire normally, unaffected by pan
-    dragging = true;
-    dragMoved = false;
-    startX = e.clientX;
-    startY = e.clientY;
-    startPanX = panX;
-    startPanY = panY;
-    wrap.setPointerCapture(e.pointerId);
-    wrap.classList.add('grabbing');
-  });
-  wrap.addEventListener('pointermove', (e) => {
-    if (!dragging) return;
-    const dx = e.clientX - startX;
-    const dy = e.clientY - startY;
-    if (Math.abs(dx) > 3 || Math.abs(dy) > 3) dragMoved = true;
-    panX = startPanX + dx;
-    panY = startPanY + dy;
-    applyTransform();
-  });
-  ['pointerup', 'pointercancel', 'pointerleave'].forEach((evt) => {
-    wrap.addEventListener(evt, () => {
-      dragging = false;
-      wrap.classList.remove('grabbing');
-    });
-  });
-  wrap.addEventListener('wheel', (e) => {
-    e.preventDefault();
-    setZoom(zoom - e.deltaY * 0.0012);
-  }, { passive: false });
-
-  document.getElementById('map-zoom-in').addEventListener('click', () => setZoom(zoom + 0.2));
-  document.getElementById('map-zoom-out').addEventListener('click', () => setZoom(zoom - 0.2));
-  // Fit: frame every skill, stage title and the whole MARKETING label
-  // between the top toolbar and the bottom controls, centred. Never zooms
-  // in past 100%.
-  document.getElementById('map-fit').addEventListener('click', () => {
-    zoom = 1; panX = 0; panY = 0;
-    applyTransform();
-    const wr = wrap.getBoundingClientRect();
-    const cr = canvas.getBoundingClientRect();
-    const parts = canvas.querySelectorAll('.map-node-dot, .map-branch-title, .map-branch-subtitle, .map-hub-node, .map-hub-title, .map-hub-subtitle');
-    let box = null;
-    parts.forEach((el) => {
-      const range = document.createRange();
-      range.selectNodeContents(el);
-      const r = el.children.length || el.classList.contains('map-node-dot') || el.classList.contains('map-hub-node') ? el.getBoundingClientRect() : range.getBoundingClientRect();
-      box = box
-        ? { left: Math.min(box.left, r.left), top: Math.min(box.top, r.top), right: Math.max(box.right, r.right), bottom: Math.max(box.bottom, r.bottom) }
-        : { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
-    });
-    if (!box) return;
-    const margin = 16;
-    const topLimit = document.querySelector('.map-toolbar').getBoundingClientRect().bottom - wr.top;
-    const bottomLimit = Math.min(
-      document.querySelector('.map-zoom-controls').getBoundingClientRect().top,
-      document.querySelector('.map-hint').getBoundingClientRect().top,
-    ) - wr.top;
-    const availW = wr.width - margin * 2;
-    const availH = bottomLimit - topLimit - margin * 2;
-    zoom = Math.min(1, availW / (box.right - box.left), availH / (box.bottom - box.top));
-    // Screen position = canvas centre + (point - centre) * zoom + pan.
-    const cx = cr.left + cr.width / 2;
-    const cy = cr.top + cr.height / 2;
-    const midX = (box.left + box.right) / 2;
-    const midY = (box.top + box.bottom) / 2;
-    const targetX = wr.left + wr.width / 2;
-    const targetY = wr.top + topLimit + margin + availH / 2;
-    panX = targetX - (cx + (midX - cx) * zoom);
-    panY = targetY - (cy + (midY - cy) * zoom);
-    applyTransform();
-  });
-  document.getElementById('map-fullscreen').addEventListener('click', () => {
-    const page = document.getElementById('map-page');
-    if (document.fullscreenElement) document.exitFullscreen();
-    else page.requestFullscreen().catch(() => {});
-  });
-
-  view.querySelectorAll('.map-node').forEach((el) => {
-    el.addEventListener('click', () => {
-      if (dragMoved) return;
-      openSkillPanel(el.getAttribute('data-skill'));
-    });
-    // The toolbar sits above the map, so a name that would pop up under it
-    // shows below the skill instead.
-    el.addEventListener('mouseenter', () => {
-      el.classList.remove('tip-below');
-      const tip = el.querySelector('.map-node-tooltip').getBoundingClientRect();
-      const bar = document.querySelector('.map-toolbar').getBoundingClientRect();
-      if (tip.top < bar.bottom + 4 && tip.bottom > bar.top) el.classList.add('tip-below');
-    });
-  });
-
-  applyGlobalSearch();
-}
-
-/* ---------- Chart ---------- */
-
-async function renderChart(view) {
-  view.innerHTML = `<div class="empty-state">Loading chart...</div>`;
-  const [skills, history] = await Promise.all([loadSkills(), loadHistory().catch(() => [])]);
-  const stages = Object.keys(DOMAIN_META).sort((a, b) => DOMAIN_META[a].order - DOMAIN_META[b].order);
-  const total = skills.length;
-
-  const autonomousCount = skills.filter((s) => s.tier === 'fully-autonomous').length;
-  const assistedCount = skills.filter((s) => s.tier === 'human-assisted').length;
-
-  const stageCards = stages.map((stage) => `
-    <div class="chart-stage-card">
-      <div class="chart-stage-num">${DOMAIN_META[stage].order}</div>
-      <div class="chart-stage-title">${escapeHtml(DOMAIN_META[stage].label)}</div>
-      <div class="chart-stage-subtitle">${escapeHtml(DOMAIN_META[stage].subtitle)}</div>
-      <div class="chart-stage-progress">
-        ${stages.map((s2) => `<span class="${DOMAIN_META[s2].order <= DOMAIN_META[stage].order ? 'filled' : ''}"></span>`).join('')}
-      </div>
-    </div>
-  `).join('');
-
-  const rows = TIER_ORDER.map((tier) => {
-    const cells = stages.map((stage) => {
-      const cellSkills = skills.filter((s) => s.stage === stage && s.tier === tier);
-      if (!cellSkills.length) return '<div class="chart-cell-empty">&mdash;</div>';
-      const cards = cellSkills.map((s) => {
-        const order = DOMAIN_META[stage].order;
-        const metaInner = tier === 'human-led'
-          ? 'Ongoing'
-          : `${order} &middot; ${escapeHtml(DOMAIN_META[stage].label)} <span class="meta-dots">${stages.map((s2) => `<span class="${DOMAIN_META[s2].order <= order ? 'filled' : ''}"></span>`).join('')}</span>`;
-        return `
-          <div class="chart-job-card" data-skill="${escapeHtml(s.skillName)}">
-            <div class="cjc-icon">${skillIcon(s.skillName, 14)}</div>
-            <div class="cjc-body">
-              <div class="cjc-name">${escapeHtml(toLabel(s.skillName))}</div>
-              <div class="cjc-meta">${metaInner}</div>
-            </div>
-            <div class="cjc-chevron">&#8964;</div>
-          </div>
-        `;
-      }).join('');
-      return `<div class="chart-cell${tier === 'human-led' ? ' chart-cell-ongoing' : ''}">${cards}</div>`;
-    }).join('');
-    const tierCount = skills.filter((s) => s.tier === tier).length;
-    return `
-      <div class="chart-row">
-        <div class="chart-row-label">
-          <div class="crl-icon">${icon(TIER_ICON[tier], 16)}</div>
-          <div class="crl-name">${escapeHtml(TIER_META[tier].label)}</div>
-          <div class="crl-desc">${escapeHtml(TIER_META[tier].desc)}</div>
-          <div class="crl-count"><span class="crl-count-num">${tierCount}</span> job${tierCount === 1 ? '' : 's'}</div>
-        </div>
-        ${cells}
-      </div>
-    `;
-  }).join('');
-
-  view.innerHTML = `
-    ${createTabs('/chart')}
-    <div class="cosmic-panel">
-      <div class="cosmic-stars">${starsHtml(40)}</div>
-      <div class="chart-header-bar">
-        <div>
-          <h1>Marketing <span>&middot; the AI rollout</span></h1>
-          <p><strong>${autonomousCount} of ${total}</strong> jobs run autonomously &middot; <strong>${assistedCount}</strong> assisted &middot; the rest stay human.</p>
-        </div>
-        <div class="chart-legend">
-          ${TIER_ORDER.map((t) => `<span class="chart-legend-item"><span class="chart-legend-swatch tier-${t}"></span>${escapeHtml(TIER_META[t].label)}</span>`).join('')}
-        </div>
-      </div>
-      <div class="chart-grid" tabindex="0" role="region" aria-label="Skills by stage and who does the work">
-        <div class="chart-stagebar">
-          <div class="chart-rollout-label">Rollout order<br><span>first <span class="rl-arrow">&rarr;</span> last</span></div>
-          ${stageCards}
-        </div>
-        ${rows}
-      </div>
-    </div>
-  `;
-
-  view.querySelectorAll('.chart-job-card').forEach((el) => {
-    el.addEventListener('click', () => openSkillPanel(el.getAttribute('data-skill')));
-  });
-  applyGlobalSearch();
-}
-
-/* ---------- Dashboards (Command Centers) ---------- */
-
-function sparklinePath(values, w, h) {
-  const max = Math.max(...values, 1);
-  const min = Math.min(...values, 0);
-  const range = max - min || 1;
-  const step = w / (values.length - 1);
-  return values.map((v, i) => `${i === 0 ? 'M' : 'L'} ${(i * step).toFixed(1)} ${(h - ((v - min) / range) * h).toFixed(1)}`).join(' ');
-}
-
-function dcAreaChart(values) {
-  const w = 480, h = 90;
-  const line = sparklinePath(values, w, h);
-  const fill = `${line} L ${w} ${h} L 0 ${h} Z`;
-  return `
-    <svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">
-      <path d="${fill}" fill="rgba(217,203,176,0.18)" stroke="none"/>
-      <path d="${line}" fill="none" stroke="#d9cbb0" stroke-width="2"/>
-    </svg>
-  `;
-}
 
 /* ---------- History ---------- */
 
@@ -6786,35 +6371,6 @@ function kpiCard({ label, value, before, fmt, better, sub, cls = '' }) {
 }
 
 const PCT = (v) => (v === null || v === undefined ? '–' : `${Number(v).toFixed(2)}%`);
-
-// Home: a short version, with what needs attention and a link to the page.
-async function renderHomeAds(el) {
-  if (!el) return;
-  let r;
-  try { r = await loadAdResults({ period: 'this_month', compare: 'previous' }); } catch (err) { el.innerHTML = ''; return; }
-  if (r.source === 'none') {
-    el.innerHTML = `
-      <section class="ads-home ads-empty">
-        <div><h2 class="week-title">See what your ads earn</h2></div>
-        <a class="secondary-btn" href="#/results">Open Results</a>
-      </section>`;
-    return;
-  }
-  const t = r.totals, c = r.compareTotals;
-  el.innerHTML = `
-    <section class="ads-home">
-      <div class="ads-home-head">
-        <div><h2 class="week-title">Ads · ${escapeHtml(r.range.label)}</h2></div>
-        ${sourceBadge(r.source)}
-      </div>
-      <div class="kpis">
-        ${kpiCard({ label: 'Total Ads Spend', value: t.spend, before: c ? c.spend : undefined, fmt: RM, better: '' })}
-        ${kpiCard({ label: 'Total Sales', value: t.totalSales, before: c ? c.totalSales : undefined, fmt: RM, better: 'up', sub: `ROAS ${t.roas ?? '–'}` })}
-        ${kpiCard({ label: 'Total Leads', value: t.leads, before: c ? c.leads : undefined, fmt: NUM, better: 'up', sub: t.cpl != null ? `${RM(t.cpl)} per lead` : '' })}
-      </div>
-      <div class="ads-home-foot"><a class="secondary-btn" href="#/results">See full results</a></div>
-    </section>`;
-}
 
 function campaignsCsv(r) {
   const head = ['Campaign', 'Campaign ID', 'Goal', 'Spend (RM)', 'Results', 'Cost per result (RM)', 'CTR (%)', 'ROAS', 'Frequency', 'Check', 'Why'];

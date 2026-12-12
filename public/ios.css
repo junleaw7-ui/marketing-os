@@ -67,7 +67,7 @@ h1, h2, h3, h4 { font-family: var(--font-display); letter-spacing: -0.018em; }
 
 /* ---------- Glass pop-ups ---------- */
 
-.search-results, .map-node-tooltip {
+.search-results {
   background: var(--glass-strong);
   -webkit-backdrop-filter: var(--glass-blur);
   backdrop-filter: var(--glass-blur);
@@ -110,7 +110,7 @@ h1, h2, h3, h4 { font-family: var(--font-display); letter-spacing: -0.018em; }
 }
 .ds-title, .week-title, .dd-title, .dc-title, .picker-title, .sched-head h3,
 .settings-card h2, .onboard-section h2, .studio-card h2,
-.start-guide-head h2, .chart-header-bar h1, .cosmic-title, .map-hub-title {
+.start-guide-head h2 {
   font-family: var(--font-display);
   font-weight: 700;
   letter-spacing: -0.02em;
@@ -125,11 +125,11 @@ h1, h2, h3, h4 { font-family: var(--font-display); letter-spacing: -0.018em; }
 
 .stat-tile, .quick-card, .settings-card, .onboard-section, .approval-card,
 .goal-card, .studio-card, .res-card, .week-card, .post-card, .ads-home, .start-guide,
-.picker-card, .chart-stage-card, .chart-row-label, .approval-pause, .rec {
+.picker-card, .approval-pause, .rec {
   border-radius: var(--r-card);
   box-shadow: var(--shadow);
 }
-.needs-card, .recent-item, .history-item, .kpi, .start-step, .chart-job-card,
+.needs-card, .recent-item, .history-item, .kpi, .start-step,
 .goal-skill, .ref-item, .panel-example, .panel-apps-status, .studio-drop, .approval-confirm,
 .sched-blocked, .output-text, .approval-preview, .media-compare img, .media-compare video {
   border-radius: var(--r-row);
@@ -138,17 +138,17 @@ h1, h2, h3, h4 { font-family: var(--font-display); letter-spacing: -0.018em; }
 .studio-selected img, .post-thumb { border-radius: 14px; }
 
 /* Hover feedback is a gentle springy lift; press squeezes like iOS. */
-.quick-card, .recent-item, .history-item, .needs-card, .chart-job-card, .picker-card, .goal-skill {
+.quick-card, .recent-item, .history-item, .needs-card, .picker-card, .goal-skill {
   transition: transform 420ms var(--ease-spring), box-shadow 300ms var(--ease-out), background 200ms ease, border-color 200ms ease;
 }
 .quick-card:active, .recent-item:active, .history-item:not(.expanded):active, .needs-card:active,
-.chart-job-card:active, .picker-card:active, .goal-skill:active { transform: scale(0.98); }
+.picker-card:active, .goal-skill:active { transform: scale(0.98); }
 
 /* ---------- Buttons ---------- */
 
 .run-btn, .secondary-btn, .copy-btn, .save-btn, .back-btn, .week-btn, .post-btn,
 .request-changes-btn, .save-final-btn, .generate-revision-btn, .cancel-revise-btn,
-.back-to-notes-btn, .download-btn, .panel-example-use, .map-tool-btn, .approval-pause button,
+.back-to-notes-btn, .download-btn, .panel-example-use, .approval-pause button,
 .approval-actions button, .range-dates .secondary-btn {
   border-radius: 999px;
   font-family: inherit;
@@ -171,7 +171,7 @@ h1, h2, h3, h4 { font-family: var(--font-display); letter-spacing: -0.018em; }
 
 /* Grey (tinted) buttons: system fill with accent text, no border. */
 .secondary-btn, .copy-btn, .save-btn, .back-btn, .week-btn, .post-btn, .request-changes-btn,
-.cancel-revise-btn, .back-to-notes-btn, .download-btn, .panel-example-use, .map-tool-btn,
+.cancel-revise-btn, .back-to-notes-btn, .download-btn, .panel-example-use,
 .approval-pause button, .approval-actions button:not(.approve-btn):not(.confirm-btn) {
   background: var(--fill);
   border: 0;
@@ -181,14 +181,14 @@ h1, h2, h3, h4 { font-family: var(--font-display); letter-spacing: -0.018em; }
 .copy-btn, .save-btn { padding: 7px 14px; font-size: var(--fs-sm); }
 .secondary-btn:hover, .copy-btn:hover, .save-btn:hover, .back-btn:hover, .week-btn:hover, .post-btn:hover,
 .request-changes-btn:hover, .cancel-revise-btn:hover, .back-to-notes-btn:hover, .download-btn:hover,
-.panel-example-use:hover, .map-tool-btn:hover, .approval-pause button:hover { background: var(--fill-strong); }
+.panel-example-use:hover, .approval-pause button:hover { background: var(--fill-strong); }
 .ready-btn { border: 0 !important; color: var(--success) !important; background: color-mix(in srgb, var(--success) 14%, transparent) !important; }
 .sched-btn { border: 0 !important; color: var(--accent) !important; background: var(--accent-soft) !important; }
 
 .run-btn:active:not(:disabled), .secondary-btn:active, .copy-btn:active, .save-btn:active, .back-btn:active,
 .week-btn:active, .post-btn:active, .request-changes-btn:active, .save-final-btn:active,
 .generate-revision-btn:active, .cancel-revise-btn:active, .back-to-notes-btn:active, .download-btn:active,
-.panel-example-use:active, .map-tool-btn:active, .approval-pause button:active, .approval-actions button:active,
+.panel-example-use:active, .approval-pause button:active, .approval-actions button:active,
 .next-chip:active, .guide-skill:active, .filter-tab:active, .sub-tab:active, .range-tab:active {
   transform: scale(0.95);
   transition-duration: 120ms;
@@ -489,7 +489,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 }
 @keyframes spin { to { transform: rotate(360deg); } }
 
-.week-bar, .kpi .pace, .chart-stage-progress span { background: var(--fill); }
+.week-bar, .kpi .pace { background: var(--fill); }
 .week-bar span, .kpi .pace span { border-radius: 999px; transition: width 700ms var(--ease-spring); }
 
 /* ---------- Tables as grouped lists ---------- */

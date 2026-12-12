@@ -653,8 +653,6 @@
     ['The four stages', 'Empat peringkat', '四个阶段'],
     ['How much of the work the AI does', 'Berapa banyak kerja yang dibuat oleh AI', 'AI 完成多少工作'],
     ['Stages and tiers', 'Peringkat dan tahap', '阶段与等级'],
-    ['Map of all skills', 'Peta semua alat', '所有工具地图'],
-    ['Chart by who does the work', 'Carta ikut siapa yang buat kerja', '按执行者分类的图表'],
 
     ['Plan my week from these results', 'Rancang minggu saya dengan keputusan ini', '用这些成效规划我的一周'],
     ['Used as written', 'Digunakan seperti ditulis', '按原文使用'],

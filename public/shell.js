@@ -55,7 +55,7 @@ const MENU = [
       { href: '#/activity', label: 'Activity', on: (r) => r === '/activity' },
       { href: '#/settings', label: 'Settings', on: (r) => r === '/settings' },
       // Help holds How it works and All tools (12 Dec 2026); tools are also in Search.
-      { href: '#/how', label: 'Help', on: (r) => ['/how', '/create', '/map', '/chart', '/more'].includes(r) },
+      { href: '#/how', label: 'Help', on: (r) => ['/how', '/create', '/more'].includes(r) },
     ],
   },
 ];
@@ -134,7 +134,7 @@ function crumbsOf(route) {
   const item = group.items.find((it) => menuIsOn(it, route));
   const home = GROUP_PAGE[group.id];
   list.push({ label: group.label, href: item && item.href === home ? '' : home });
-  if (['/map', '/chart', '/create', '/more', '/onboard'].includes(route)) {
+  if (['/create', '/more', '/onboard'].includes(route)) {
     if (item && route !== '/more') list.push({ label: item.label, href: item.href });
     list.push({ label: PAGE_NAMES[route] });
   } else if (!['#/posts', '#/inbox'].includes(item.href)) list.push({ label: item.label });
@@ -285,11 +285,8 @@ function closeSearch() {
   if (dialog.hidden) return;
   dialog.hidden = true;
   hideSearchResults();
-  // On the Map and Chart the typed word keeps filtering the page.
-  if (!['/map', '/chart'].includes(currentRoute())) {
-    document.getElementById('global-search').value = '';
-    state.globalSearch = '';
-  }
+  document.getElementById('global-search').value = '';
+  state.globalSearch = '';
   if (releaseSearch) { releaseSearch(); releaseSearch = null; }
 }
 
