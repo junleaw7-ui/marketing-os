@@ -95,3 +95,39 @@ body.no-sidebar .pagebar { display: flex; }
   .crumb { display: inline-flex; align-items: center; min-height: 36px; }
   .read-tick input, .about-list input[type="checkbox"], .kind-option input { width: 20px; height: 20px; }
 }
+
+/* ---------- 6. Phones: a tab bar along the bottom ---------- */
+/* Home, Posts, Messages and Activity in reach of a thumb; Menu opens the rest. */
+.tabbar { display: none; }
+@media (max-width: 767px) {
+  .tabbar {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 65;
+    display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
+    padding: 4px 4px calc(4px + env(safe-area-inset-bottom, 0px));
+    background: color-mix(in srgb, var(--surface) 92%, transparent);
+    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    border-top: 1px solid var(--border);
+  }
+  body.no-sidebar .tabbar, body.menu-open .tabbar { display: none; }
+  .tab {
+    position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    min-height: var(--touch); padding: 6px 2px; border: 0; background: none; border-radius: 12px;
+    color: var(--text-secondary); text-decoration: none; font: 500 var(--fs-xs)/1.2 var(--font); cursor: pointer;
+    -webkit-tap-highlight-color: transparent; transition: color 160ms ease;
+  }
+  .tab .licon { transition: transform 220ms var(--ease-out); }
+  .tab:active .licon { transform: scale(0.88); }
+  .tab.is-on { color: var(--ink); font-weight: 700; }
+  .tab.is-on::before { content: ''; position: absolute; top: -4px; left: 30%; right: 30%; height: 3px; border-radius: 0 0 3px 3px; background: var(--tomato); }
+  .tab:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+  .tab-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  .tab-count {
+    position: absolute; top: 2px; left: calc(50% + 6px); min-width: 18px; height: 18px; padding: 0 5px;
+    border-radius: 9px; background: var(--tomato); color: #161514; font: 700 var(--fs-xs)/18px var(--font); text-align: center;
+  }
+  .tab-count.is-pop { animation: tab-pop 320ms var(--ease-out); }
+  body:not(.no-sidebar) #view { padding-bottom: calc(110px + env(safe-area-inset-bottom, 0px)); }
+  body:not(.no-sidebar) .runs-dock, body:not(.no-sidebar) .toast-container { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
+}
+@keyframes tab-pop { 40% { transform: scale(1.25); } }
+@media (prefers-reduced-motion: reduce) { .tab .licon, .tab-count.is-pop { transition: none; animation: none; } }

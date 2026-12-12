@@ -193,6 +193,19 @@ function renderSidebar(route) {
     if (row) setTimeout(() => row.scrollIntoView({ block: 'nearest' }), 260); // once its group is open
   }
   menuPage = now;
+  paintTabbar(route);
+}
+
+// Phones: a bar of the four most used pages along the bottom, and Menu for
+// the rest. Posts covers every post page; Messages the Inbox and Customers.
+const TAB_OF = { '/': 'home', '/posts': 'posts', '/history': 'posts', '/calendar': 'posts', '/inbox': 'inbox', '/customers': 'inbox', '/activity': 'activity' };
+function paintTabbar(route) {
+  const tab = TAB_OF[route] || '';
+  document.querySelectorAll('#tabbar [data-tab]').forEach((a) => {
+    const on = a.dataset.tab === tab;
+    a.classList.toggle('is-on', on);
+    if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+  });
 }
 
 // One hover highlight glides from row to row. Coming from outside the menu it
@@ -220,7 +233,7 @@ function wireSideGlide(nav) {
 // counts: { all, whatsapp, gmail, instagram, facebook }. A badge pops when
 // its number changes.
 function paintMenuCounts(counts) {
-  document.querySelectorAll('#side-nav [data-count]').forEach((el) => {
+  document.querySelectorAll('#side-nav [data-count], #tabbar [data-count]').forEach((el) => {
     const n = counts[el.dataset.count] || 0;
     if (el.textContent !== String(n)) {
       el.textContent = n;

@@ -15,6 +15,10 @@
 <link rel="stylesheet" href="layout.css">
 <script>try{var t=localStorage.getItem("theme");if(t==="dark"||(!t&&matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.classList.add("dark");if(localStorage.getItem("menuHidden")==="1")document.documentElement.classList.add("menu-hidden")}catch(e){}</script>
 <meta name="theme-color" content="#f7f5ef">
+<link rel="manifest" href="manifest.webmanifest" crossorigin="use-credentials">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Marketing OS">
 </head>
 <body>
 
@@ -59,6 +63,13 @@
       </header>
       <div class="crumbbar" id="crumbbar" hidden></div>
       <main id="view"></main>
+      <nav class="tabbar" id="tabbar" aria-label="Main">
+        <a href="#/" class="tab" data-tab="home"><span data-icon="house" data-size="22"></span><span class="tab-label">Home</span></a>
+        <a href="#/posts" class="tab" data-tab="posts"><span data-icon="images" data-size="22"></span><span class="tab-label">Posts</span><span class="tab-count" data-count="posts" hidden></span></a>
+        <a href="#/inbox" class="tab" data-tab="inbox"><span data-icon="message-circle" data-size="22"></span><span class="tab-label">Messages</span><span class="tab-count" data-count="all" hidden></span></a>
+        <a href="#/activity" class="tab" data-tab="activity"><span data-icon="history" data-size="22"></span><span class="tab-label">Activity</span><span class="tab-count" data-count="waiting" hidden></span></a>
+        <button type="button" class="tab" data-toggle-menu aria-controls="sidebar"><span data-icon="panel-left" data-size="22"></span><span class="tab-label">Menu</span></button>
+      </nav>
     </div>
   </div>
 </div>
