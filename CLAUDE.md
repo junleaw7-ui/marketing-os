@@ -145,6 +145,17 @@ starting an ad within the owner's limits). The server checks every change
 against the role before any route runs (`needs()` in `team.js`). Every send
 still waits for a person's **Approve**, and the activity log names who
 prepared and who approved.
+The sign-in page (13 Dec 2026, `team-pages.js`, `public/signin.js`,
+`public/signin.css`) is one centred card after the DLMI sign-in: one form for
+everyone (the account decides the role, and the dashboard says "Signed in as
+… · Worker" once), show password, Caps Lock, then **Sign in with GitHub** and
+**Google**, which only let in an email already on the team and never add
+anyone (`team-login.js`, keys `GOOGLE_SIGNIN_CLIENT_ID`/`_SECRET` and
+`GITHUB_SIGNIN_CLIENT_ID`/`_SECRET` in `.env`; without keys the button says
+it is not set up). A fingerprint or face (passkeys, SimpleWebAuthn, MIT) is
+offered once after a password sign-in, and on or off in Settings → Team;
+browsers allow it on localhost, not 127.0.0.1. Google, GitHub and fingerprint
+have only been tried with stand-ins and a virtual device, not real accounts.
 From the DLMI spare-parts system (13 Dec 2026, `docs/FEATURES.md`): a bell
 (`notices.js`) tells the owner what went out or did not and when a worker
 changed the brand profile, and a worker about what they prepared; the menu
@@ -444,7 +455,7 @@ a draft's prompt.
 **Start it**
 1. Follow "Local setup" in `README.md`. Claude Code must be installed and
    signed in, because drafts run through its `claude` command.
-2. Run `npm test`. All 37 suites should pass.
+2. Run `npm test`. All 38 suites should pass.
 3. Run `npm start` and open http://127.0.0.1:3000. Restart after changing
    `server.js` or `.env`.
 4. Read `docs/OWNER_WALKTHROUGH.md` to learn the screens, and

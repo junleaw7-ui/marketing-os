@@ -105,6 +105,25 @@ You need a phone number that is **not** used in the WhatsApp or WhatsApp Busines
 
 WhatsApp's own rules: a reply from here works within 24 hours of the customer's last message. After that Send opens WhatsApp with the reply ready instead. Sending to a broadcast list needs message templates that Meta approves and a fee for each message, so broadcasts stay a guided send (Posts → Who gets it).
 
+## Sign in with Google or GitHub
+
+Not an app in the list: these are extra ways for people already on the team
+to sign in. They never add anyone; invite people in Settings → Team first.
+
+1. Google: in Google Cloud Console → APIs & Services → Credentials, make an
+   **OAuth client ID** of type *Web application*. Add the redirect address
+   `http://localhost:3000/team/oauth/google/back` (or your online address with
+   the same ending). Put the ID and secret in `.env` as
+   `GOOGLE_SIGNIN_CLIENT_ID` and `GOOGLE_SIGNIN_CLIENT_SECRET`.
+2. GitHub: Settings → Developer settings → **OAuth Apps** → New OAuth App.
+   Callback URL `http://localhost:3000/team/oauth/github/back`. Put the
+   Client ID and a new client secret in `.env` as `GITHUB_SIGNIN_CLIENT_ID`
+   and `GITHUB_SIGNIN_CLIENT_SECRET`.
+3. Online, set `PUBLIC_URL` (for example `https://your-link.vercel.app`) so
+   the redirect address matches.
+4. Restart Marketing OS. Open it at `http://localhost:3000` (not
+   127.0.0.1) for these and for fingerprint sign-in.
+
 ## Email newsletters (Brevo)
 
 App id: `email-brevo`

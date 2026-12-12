@@ -45,6 +45,7 @@ const FUNNEL = require('./funnel');
 const { festiveLine, upcoming: festiveUpcoming } = require('./festive');
 const RANGES = require('./ranges');
 const { createTeam, needs: teamNeeds, may: teamMay, OWNER: TEAM_OWNER, OPEN: TEAM_OPEN, ...TEAM_PAGES } = require('./team');
+const { createTeamLogin, oauthMessage } = require('./team-login');
 const { unwrapLines } = require('./unwrap');
 const { createSheetsReader } = require('./sheets-read');
 const { createCanvaMaker } = require('./canva');
@@ -168,16 +169,83 @@ const shownRole = (req) => (req && req.member && req.member.role) || 'admin';
 // Who did it, for the activity log: the member's name, or the owner.
 const who = (req) => (req && req.member && !req.member.solo ? `${req.member.name} (${req.member.roleLabel})` : APPROVER);
 
+// Other ways in: fingerprint or face (passkeys), Google and GitHub (team-login.js).
+const TEAM_LOGIN = createTeamLogin({ team: TEAM });
+const signinProviders = () => ({ google: TEAM_LOGIN.ready('google'), github: TEAM_LOGIN.ready('github') });
+// Signed in: the session cookie, and a short one the dashboard reads once to
+// say who you are signed in as.
+function startSession(res, token) {
+  res.append('Set-Cookie', TEAM.cookie(token, SECURE_COOKIE));
+  res.append('Set-Cookie', `mos_hello=1; Path=/; Max-Age=120; SameSite=Strict${SECURE_COOKIE ? '; Secure' : ''}`);
+}
+const wantsJson = (req) => /json/i.test(String(req.get('accept') || '')) || req.is('json');
+const signedInView = (m) => ({ id: m.id, name: m.name, roleLabel: m.roleLabel, passkeys: m.passkeys || 0 });
+
 app.get('/signin', (req, res) => {
   if (!TEAM.on()) return res.redirect('/');
   if (TEAM.whoFor(TEAM.tokenOf(req))) return res.redirect('/');
-  res.set('Cache-Control', 'no-store').type('html').send(TEAM_PAGES.signinPage());
+  res.set('Cache-Control', 'no-store').type('html').send(TEAM_PAGES.signinPage(oauthMessage(String(req.query.e || '')), '', signinProviders()));
 });
 app.post('/team/signin', (req, res) => {
   const out = TEAM.signIn(req.body || {});
-  if (out.error) return res.status(401).type('html').send(TEAM_PAGES.signinPage(out.error, String((req.body && req.body.email) || '')));
-  res.set('Set-Cookie', TEAM.cookie(out.token, SECURE_COOKIE)).redirect(303, '/');
+  if (wantsJson(req)) {
+    if (out.error) return res.status(401).json({ error: out.error });
+    startSession(res, out.token);
+    return res.json({ member: signedInView(out.member) });
+  }
+  if (out.error) return res.status(401).type('html').send(TEAM_PAGES.signinPage(out.error, String((req.body && req.body.email) || ''), signinProviders()));
+  startSession(res, out.token);
+  res.redirect(303, '/');
 });
+// Fingerprint or face: sign in (open), then set one up and turn it off (signed in).
+app.post('/team/passkey/options', async (req, res) => {
+  if (!TEAM.on()) return res.status(400).json({ error: 'Sign-in is off.' });
+  const out = await TEAM_LOGIN.signinOptions(req);
+  res.status(out.error ? 400 : 200).json(out);
+});
+app.post('/team/passkey/signin', async (req, res) => {
+  const out = await TEAM_LOGIN.signinFinish(req, req.body || {});
+  if (out.error) return res.status(401).json({ error: out.error });
+  startSession(res, out.token);
+  res.json({ member: signedInView(out.member) });
+});
+app.post('/team/passkey/register-options', async (req, res) => {
+  if (!fromDashboard(req) || !req.member || req.member.solo) return res.status(403).json({ error: 'Sign in first.' });
+  const out = await TEAM_LOGIN.registerOptions(req, req.member);
+  res.status(out.error ? 400 : 200).json(out);
+});
+app.post('/team/passkey/register', async (req, res) => {
+  if (!fromDashboard(req) || !req.member || req.member.solo) return res.status(403).json({ error: 'Sign in first.' });
+  const out = await TEAM_LOGIN.registerFinish(req, req.member, req.body || {});
+  if (out.error) return res.status(400).json(out);
+  teamLog({ event: 'turned on fingerprint sign-in', business: 'all', by: who(req) });
+  res.json({ passkeys: out.member.passkeys });
+});
+app.post('/team/passkey/remove', (req, res) => {
+  if (!fromDashboard(req) || !req.member || req.member.solo) return res.status(403).json({ error: 'Sign in first.' });
+  const out = TEAM.removePasskeys(req.member.id);
+  if (out.error) return res.status(400).json(out);
+  teamLog({ event: 'turned off fingerprint sign-in', business: 'all', by: who(req) });
+  res.json({ passkeys: 0 });
+});
+// Google and GitHub: only for an email already on the team.
+app.get('/team/oauth/:provider', (req, res) => {
+  if (!TEAM.on()) return res.redirect('/');
+  const out = TEAM_LOGIN.oauthStart(req, req.params.provider, SECURE_COOKIE);
+  if (out.error) return res.redirect(303, `/signin?e=${encodeURIComponent(out.error)}`);
+  res.set('Set-Cookie', out.cookie).set('Cache-Control', 'no-store').redirect(303, out.url);
+});
+app.get('/team/oauth/:provider/back', async (req, res) => {
+  const p = req.params.provider;
+  res.append('Set-Cookie', TEAM_LOGIN.oauthCookie('', SECURE_COOKIE));
+  const back = await TEAM_LOGIN.oauthBack(req, p);
+  const out = back.error ? back : TEAM_LOGIN.oauthSession(p, back.emails);
+  if (out.error) return res.redirect(303, `/signin?e=${encodeURIComponent(out.error)}`);
+  startSession(res, out.token);
+  res.redirect(303, '/');
+});
+// The browser half of SimpleWebAuthn (MIT), from node_modules.
+app.get('/vendor/webauthn.js', (req, res) => res.set('Cache-Control', 'no-cache').sendFile(path.join(ROOT, 'node_modules', '@simplewebauthn', 'browser', 'dist', 'bundle', 'index.umd.min.js')));
 app.get('/join', (req, res) => {
   const token = String(req.query.t || '');
   const invite = TEAM.inviteFor(token);
@@ -191,7 +259,8 @@ app.post('/team/join', (req, res) => {
     return res.status(400).type('html').send(invite ? TEAM_PAGES.joinPage(invite, token, out.error) : TEAM_PAGES.expiredPage());
   }
   teamLog({ event: 'joined the team', business: 'all', by: `${out.member.name} (${out.member.roleLabel})` });
-  res.set('Set-Cookie', TEAM.cookie(out.token, SECURE_COOKIE)).redirect(303, '/');
+  startSession(res, out.token);
+  res.redirect(303, '/');
 });
 app.post('/team/signout', (req, res) => {
   TEAM.signOut(TEAM.tokenOf(req));

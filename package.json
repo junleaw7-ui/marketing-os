@@ -41,6 +41,7 @@
     "test:boosts": "node scripts/boosts-test.js",
     "test:video-ideas": "node scripts/video-ideas-test.js",
     "test:team": "node scripts/team-test.js",
+    "test:team-login": "node scripts/team-login-test.js",
     "test:notices": "node scripts/notices-test.js",
     "test:quick-results": "node scripts/quick-results-test.js",
     "test:live": "node scripts/live-test.js",
@@ -50,6 +51,8 @@
   },
   "dependencies": {
     "@higgsfield/client": "^0.2.6",
+    "@simplewebauthn/browser": "^14.2.0",
+    "@simplewebauthn/server": "^14.2.0",
     "dotenv": "^16.4.5",
     "express": "^4.19.2",
     "ffmpeg-static": "^5.3.0",

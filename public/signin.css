@@ -1,0 +1,182 @@
+/* Sign in, join and expired pages (team-pages.js). One centred card in
+ * Marketing OS's colours (theme.css); layout after the DLMI spare-parts
+ * sign-in, motion after the Component Library's tokens. */
+:root {
+  color-scheme: light dark;
+  --bg: #f7f5ef; --card: #ffffff; --ink: #161514; --soft: #6b665e; --faint: #9a948a;
+  --line: #e3ddd0; --field: #fbfaf6; --tomato: #ff5a36; --tomato-ink: #c8381a; --tomato-soft: #ffe1d8;
+  --sun: #ffd84d; --bad: #ce2c31; --bad-soft: #fdecec; --bad-line: #f5c2c2; --warn: #8a5100; --ok: #2a7e3b;
+  --btn: #161514; --on-btn: #ffffff; --ring: rgba(255, 90, 54, 0.32);
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --fs-title: 1.75rem; --fs-lg: 1rem; --fs-md: 0.92rem; --fs-sm: 0.84rem;
+  --font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-display: "Instrument Sans", ui-sans-serif, system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #161514; --card: #201f1d; --ink: #eeece6; --soft: #b5b0a6; --faint: #8a857b; --line: #38352f;
+    --field: #191816; --tomato-soft: #3a1f17; --bad: #ff9592; --bad-soft: #2d1616; --bad-line: #5c2626;
+    --warn: #ffc53d; --ok: #71d083; --btn: #eeece6; --on-btn: #161514;
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body.si {
+  margin: 0; min-height: 100dvh; display: grid; place-items: center; padding: 24px 16px;
+  background: var(--bg); color: var(--ink); font: var(--fs-lg)/1.5 var(--font);
+  -webkit-font-smoothing: antialiased; overflow-x: hidden;
+}
+
+/* The background: a faint dot grid and two slow, soft colour blobs. */
+.si-back { position: fixed; inset: 0; z-index: 0; pointer-events: none;
+  background-image: radial-gradient(color-mix(in srgb, var(--ink) 9%, transparent) 1px, transparent 1.2px);
+  background-size: 22px 22px;
+  mask-image: radial-gradient(ellipse 70% 60% at 50% 45%, #000 30%, transparent 80%); }
+.si-blob { position: absolute; border-radius: 50%; filter: blur(70px); opacity: 0.55; }
+.si-blob.a { width: 420px; height: 420px; top: -120px; right: -100px; background: var(--tomato-soft); animation: si-drift 18s var(--ease) infinite alternate; }
+.si-blob.b { width: 360px; height: 360px; bottom: -140px; left: -110px; background: color-mix(in srgb, var(--sun) 45%, transparent); animation: si-drift 22s var(--ease) infinite alternate-reverse; }
+@keyframes si-drift { to { transform: translate(-40px, 30px) scale(1.08); } }
+
+/* The card; a soft light follows the pointer along its edge. */
+.si-card {
+  position: relative; z-index: 1; width: 100%; max-width: 408px; padding: 32px 32px 28px;
+  background: var(--card); border: 1px solid var(--line); border-radius: 22px;
+  box-shadow: 0 1px 0 rgba(22, 21, 20, 0.04), 0 24px 48px -24px rgba(22, 21, 20, 0.28);
+  --mx: 50%; --my: 0%;
+}
+.si-card::before {
+  content: ""; position: absolute; inset: -1px; border-radius: inherit; padding: 1px; pointer-events: none;
+  background: radial-gradient(260px circle at var(--mx) var(--my), color-mix(in srgb, var(--tomato) 55%, transparent), transparent 70%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
+  opacity: 0; transition: opacity 0.3s var(--ease);
+}
+.si-card:hover::before { opacity: 1; }
+
+.si-brand { display: flex; align-items: center; gap: 10px; font: 600 var(--fs-md)/1 var(--font-display); color: var(--soft); margin-bottom: 26px; }
+.si-logo { display: grid; width: 36px; height: 36px; transition: transform 0.5s var(--ease); }
+.si-logo svg { width: 100%; height: 100%; }
+.si-brand:hover .si-logo { transform: rotate(-90deg); }
+
+h1 { font: 700 var(--fs-title)/1.15 var(--font-display); letter-spacing: -0.02em; margin: 0 0 22px; }
+.si-sub { color: var(--soft); margin: -12px 0 22px; font-size: var(--fs-md); }
+.si-sub b { color: var(--ink); }
+
+/* Fields: an icon on the left, a button inside on the right. */
+.si-form { display: grid; gap: 14px; }
+.si-field { position: relative; }
+.si-ico { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); width: 17px; height: 17px; color: var(--faint); pointer-events: none; transition: color 0.2s; }
+.si-field:focus-within .si-ico { color: var(--tomato-ink); }
+svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+svg.mark, .si-logo svg { stroke: none; }
+.si-ico svg, .si-in-btn svg { width: 100%; height: 100%; display: block; }
+.si-field input {
+  width: 100%; height: 50px; padding: 0 14px 0 42px; border-radius: 13px; border: 1px solid var(--line);
+  background: var(--field); color: var(--ink); font: inherit; font-size: var(--fs-lg);
+  transition: border-color 0.2s, box-shadow 0.2s, background-color 0.2s;
+}
+.si-field input.has-btn { padding-right: 50px; }
+.si-field input::placeholder { color: var(--faint); }
+.si-field input:hover { border-color: color-mix(in srgb, var(--ink) 28%, var(--line)); }
+.si-field input:focus { outline: none; border-color: var(--tomato); background: var(--card); box-shadow: 0 0 0 4px var(--ring); }
+.si-in-btn {
+  position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 38px; height: 38px; padding: 10px;
+  display: grid; place-items: center; border: 0; border-radius: 10px; background: transparent; color: var(--faint); cursor: pointer;
+  transition: background-color 0.15s, color 0.15s, transform 0.15s;
+}
+.si-in-btn:hover { background: var(--tomato-soft); color: var(--tomato-ink); }
+.si-in-btn:active { transform: translateY(-50%) scale(0.92); }
+.si-in-btn .i-eye-off, .si-in-btn[aria-pressed="true"] .i-eye { display: none; }
+.si-in-btn[aria-pressed="true"] .i-eye-off { display: block; }
+.si-finger { color: var(--tomato-ink); }
+.si-caps { margin: -8px 0 0 4px; font-size: var(--fs-sm); color: var(--warn); font-weight: 600; }
+.si-hint { margin: -6px 0 0 4px; font-size: var(--fs-sm); color: var(--soft); }
+
+.si-error {
+  margin: 0; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--bad-line);
+  background: var(--bad-soft); color: var(--bad); font-size: var(--fs-md);
+}
+.si-error.is-empty { display: none; }
+.si-error.shake { animation: si-shake 0.35s var(--ease); }
+@keyframes si-shake { 20% { transform: translateX(-6px); } 45% { transform: translateX(6px); } 70% { transform: translateX(-3px); } 100% { transform: none; } }
+
+/* The main button: ink, the arrow nudges on hover, a spinner while busy. */
+.si-primary {
+  position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: 100%; height: 50px;
+  border: 0; border-radius: 13px; background: var(--btn); color: var(--on-btn); text-decoration: none;
+  font: 600 var(--fs-lg)/1 var(--font-display); cursor: pointer; margin-top: 4px;
+  box-shadow: 0 10px 22px -12px rgba(22, 21, 20, 0.55);
+  transition: transform 0.15s var(--ease), box-shadow 0.2s, background-color 0.2s;
+}
+.si-primary:hover { transform: translateY(-1px); box-shadow: 0 14px 26px -12px rgba(22, 21, 20, 0.6); }
+.si-primary:active { transform: scale(0.98); }
+.si-primary .i-arrow { width: 17px; height: 17px; transition: transform 0.2s var(--ease); }
+.si-primary:hover .i-arrow { transform: translateX(3px); }
+.si-spin { display: none; width: 17px; height: 17px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: si-turn 0.7s linear infinite; }
+.is-busy .si-spin { display: inline-block; }
+.is-busy .i-arrow { display: none; }
+.is-busy { pointer-events: none; opacity: 0.85; }
+@keyframes si-turn { to { transform: rotate(360deg); } }
+:focus-visible { outline: 3px solid var(--tomato); outline-offset: 2px; }
+.si-field input:focus-visible { outline: none; }
+
+/* Or: GitHub and Google, logo on the left, words centred. */
+.si-alt { margin-top: 18px; display: grid; gap: 10px; }
+.si-or { display: flex; align-items: center; gap: 12px; color: var(--faint); font-size: var(--fs-sm); margin-bottom: 4px; }
+.si-or span { flex: 1; height: 1px; background: var(--line); }
+.si-oauth {
+  position: relative; display: flex; align-items: center; justify-content: center; height: 48px; border-radius: 13px;
+  font: 600 var(--fs-md)/1 var(--font-display); text-decoration: none; border: 1px solid;
+  transition: background-color 0.15s, transform 0.15s var(--ease), box-shadow 0.2s;
+}
+.si-oauth:hover { transform: translateY(-1px); box-shadow: 0 10px 20px -14px rgba(22, 21, 20, 0.5); }
+.si-oauth:active { transform: scale(0.98); }
+.si-mark { position: absolute; left: 18px; width: 20px; height: 20px; display: grid; }
+.si-mark svg { width: 100%; height: 100%; }
+.si-github { background: #24292f; border-color: #24292f; color: #fff; }
+.si-github:hover { background: #32383f; }
+.si-google { background: var(--card); border-color: var(--line); color: var(--ink); }
+.si-google:hover { background: var(--field); }
+@media (prefers-color-scheme: dark) { .si-github { border-color: #3d444d; } }
+.si-status { min-height: 1.3em; margin: 2px 0 0; text-align: center; font-size: var(--fs-sm); color: var(--soft); }
+.si-status.bad { color: var(--bad); }
+.si-status a { color: var(--tomato-ink); font-weight: 600; text-underline-offset: 3px; }
+
+/* After a password sign-in: set up a fingerprint for next time. */
+.si-offer { display: flex; flex-direction: column; align-items: center; text-align: center; padding-top: 4px; }
+.si-offer .si-sub { margin: -14px 0 20px; }
+.si-offer .si-error { width: 100%; margin-bottom: 14px; }
+.si-ring { position: relative; width: 104px; height: 104px; display: grid; place-items: center; margin-bottom: 20px; }
+.si-pulse { position: absolute; inset: 0; border-radius: 50%; background: var(--tomato-soft); animation: si-pulse 2.2s ease-out infinite; }
+@keyframes si-pulse { 0%, 100% { transform: scale(1); opacity: 0.8; } 60% { transform: scale(1.25); opacity: 0; } }
+.si-disc {
+  position: relative; width: 84px; height: 84px; border-radius: 50%; display: grid; place-items: center; padding: 22px;
+  background: var(--tomato); color: #fff; box-shadow: 0 14px 28px -12px rgba(200, 56, 26, 0.6); transition: background-color 0.35s var(--ease);
+}
+.si-disc > svg, .si-done svg { width: 40px; height: 40px; }
+.si-done { position: absolute; inset: 0; display: grid; place-items: center; opacity: 0; transform: scale(0.6); transition: opacity 0.3s var(--ease), transform 0.4s var(--ease); }
+.si-offer.is-done .si-disc { background: var(--ok); box-shadow: 0 14px 28px -12px rgba(42, 126, 59, 0.55); }
+.si-offer.is-done .si-disc > svg { opacity: 0; }
+.si-offer.is-done .si-done { opacity: 1; transform: none; }
+.si-offer.is-done .si-pulse { animation: none; opacity: 0; }
+.si-offer.is-done .si-offer-btns { display: none; }
+.si-offer-btns { width: 100%; display: grid; gap: 8px; }
+.si-ghost {
+  height: 46px; border: 0; border-radius: 13px; background: transparent; color: var(--soft); cursor: pointer;
+  font: 500 var(--fs-md)/1 var(--font-display); transition: background-color 0.15s, color 0.15s;
+}
+.si-ghost:hover { background: var(--field); color: var(--ink); }
+.si-swap { animation: si-pop 0.35s var(--ease); }
+@keyframes si-pop { from { opacity: 0; transform: scale(0.97); } }
+
+/* Entrance: each part rises in turn. */
+.si-rise { animation: si-rise 0.55s var(--ease) both; animation-delay: calc(var(--i, 0) * 70ms); }
+@keyframes si-rise { from { opacity: 0; transform: translateY(14px); } }
+
+@media (max-width: 480px) {
+  body.si { place-items: start center; padding: 28px 14px; }
+  .si-card { padding: 26px 20px 22px; border-radius: 20px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

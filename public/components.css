@@ -1964,6 +1964,7 @@ fieldset > .bo-money { margin-top: 10px; }
 .team-link { margin-top: 12px; }
 .team-copy { display: flex; gap: 8px; }
 .team-copy input { flex: 1; min-width: 0; font: inherit; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--fill-strong); color: inherit; }
+.team-finger { display: flex; align-items: center; gap: 10px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
 .act-approve { margin: 10px 0; }
 
 

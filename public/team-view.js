@@ -15,7 +15,17 @@ async function loadMe() {
   try { state.team = await fetchJson('/team/me'); } catch (err) { state.team = { on: false, me: { role: 'admin', solo: true }, members: [] }; }
   paintMe();
   document.body.dataset.role = myRole();
+  sayHello();
   return state.team;
+}
+// Once, right after signing in: who you are signed in as (the server leaves
+// a short mos_hello cookie on every way in).
+function sayHello() {
+  const t = state.team;
+  if (!/(?:^|;\s*)mos_hello=1/.test(document.cookie)) return;
+  document.cookie = 'mos_hello=; Path=/; Max-Age=0; SameSite=Strict';
+  if (!t || !t.on || !t.me || t.me.solo) return;
+  showToast(`Signed in as ${t.me.name} · ${ROLE_NAME[t.me.role] || ''}`, 'success');
 }
 const myRole = () => (state.team && state.team.me ? state.team.me.role : 'admin');
 // Money limits and the set-up are the owner's.
@@ -81,7 +91,8 @@ async function renderTeamCard(box) {
   }
   const me = t.me;
   if (me.role !== 'admin') {
-    box.innerHTML = `<h2>Team</h2><p>You are signed in as <b>${escapeHtml(me.name)}</b> (${escapeHtml(ROLE_NAME[me.role])}).</p><p class="ins-report-meta">${escapeHtml((TEAM_ROLES.find(([k]) => k === me.role) || [])[2] || '')}. The owner changes who may do what.</p>`;
+    box.innerHTML = `<h2>Team</h2><p>You are signed in as <b>${escapeHtml(me.name)}</b> (${escapeHtml(ROLE_NAME[me.role])}).</p><p class="ins-report-meta">${escapeHtml((TEAM_ROLES.find(([k]) => k === me.role) || [])[2] || '')}. The owner changes who may do what.</p>${fingerHtml(me)}`;
+    bindFinger(box, me);
     return;
   }
   const opts = (sel) => TEAM_ROLES.map(([k, l]) => `<option value="${k}"${k === sel ? ' selected' : ''}>${l}</option>`).join('');
@@ -100,7 +111,9 @@ async function renderTeamCard(box) {
       <label>What they may do<select name="role">${opts('worker')}</select></label>
       <button type="submit" class="run-btn">Make an invite link</button>
     </form>
-    <div class="team-link" hidden></div>`;
+    <div class="team-link" hidden></div>
+    ${fingerHtml(me)}`;
+  bindFinger(box, me);
   box.querySelectorAll('.team-role').forEach((s) => s.addEventListener('change', async () => {
     try { await postDashboard(`/team/members/${encodeURIComponent(s.closest('li').dataset.id)}/role`, { role: s.value }); showToast('Changed.', 'success'); } catch (err) { showToast(err.message, 'error'); renderTeamCard(box); }
   }));
@@ -124,6 +137,41 @@ async function renderTeamCard(box) {
       list.insertAdjacentHTML('beforeend', `<li><span class="team-who"><b>${escapeHtml(out.member.name)}</b><small>${escapeHtml(out.member.email)} · invited, not joined yet</small></span><span class="ins-report-meta">${escapeHtml(ROLE_NAME[out.member.role])}</span></li>`);
     } catch (err) { showToast(err.message, 'error'); }
   });
+}
+
+// Your own fingerprint or face sign-in (passkeys, team-login.js): on or off.
+// Browsers only allow it on a name such as localhost, not 127.0.0.1.
+function fingerHtml(me) {
+  const W = window.SimpleWebAuthnBrowser;
+  const here = W && W.browserSupportsWebAuthn && W.browserSupportsWebAuthn() && !/^[\d.]+$/.test(location.hostname);
+  const n = me.passkeys || 0;
+  if (!n && !here) return '';
+  return `<div class="team-finger">
+    <span class="team-who"><b>Fingerprint or face sign-in</b><small>${n ? `On for ${n} device${n === 1 ? '' : 's'}` : 'Off'}</small></span>
+    ${here ? `<button type="button" class="secondary-btn" data-finger="add">${n ? 'Add this device' : 'Turn on'}</button>` : ''}
+    ${n ? '<button type="button" class="link-btn" data-finger="off">Turn off</button>' : ''}
+  </div>`;
+}
+function bindFinger(box, me) {
+  const W = window.SimpleWebAuthnBrowser;
+  box.querySelectorAll('[data-finger]').forEach((b) => b.addEventListener('click', async () => {
+    try {
+      if (b.dataset.finger === 'off') {
+        if (!(await confirmDelete({ title: 'Turn off fingerprint sign-in?', confirmLabel: 'Turn off', warnings: ['You sign in with your password on every device.'] }))) return;
+        await postDashboard('/team/passkey/remove', {});
+        showToast('Fingerprint sign-in is off.', 'success');
+      } else {
+        const opts = await postDashboard('/team/passkey/register-options', {});
+        const response = await W.startRegistration({ optionsJSON: opts.optionsJSON });
+        await postDashboard('/team/passkey/register', { id: opts.id, response });
+        showToast('Fingerprint sign-in is on for this device.', 'success');
+      }
+      renderTeamCard(box);
+    } catch (err) {
+      if (err && (err.name === 'NotAllowedError' || err.name === 'AbortError')) return;
+      showToast(err.message, 'error');
+    }
+  }));
 }
 
 document.addEventListener('DOMContentLoaded', () => { loadMe(); });
