@@ -416,10 +416,12 @@ a draft's prompt.
 - Report, logbook and system are due 24 Dec 2026.
 
 **Be careful**
-- `skills/` changed on 12 Dec 2026 (the owner lifted the freeze for the
-  video shot plan): make the Study A and C drafts again with the current
-  skills before the raters score them. Don't change the drafting prompt or
-  the Claude model in `settings.json` while that is running.
+- `skills/` changed on 12 Dec 2026 (script-writing and video-production
+  only). None of the six Study A skills, the drafting prompt or the model
+  changed after the drafts were made on 11 Dec, so the owner decided (12 Dec)
+  that the raters score the existing 60 drafts; they are not made again.
+  Don't change those six skills, the drafting prompt or the Claude model in
+  `settings.json` until the rating is done.
 - Ask the owner each time before a real post, a real message, a real ad or
   a push to GitHub.
 - No skill or model may get a tool that posts, sends or spends.
