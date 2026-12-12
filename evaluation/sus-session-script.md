@@ -3,13 +3,18 @@
 About 65 minutes, one participant at a time, on the researcher's laptop
 with the dashboard running at http://127.0.0.1:3000.
 
+Who takes part: someone who does the marketing for a real Malaysian SME,
+either the owner or a member of its in-house marketing team. Record which
+(owner / staff) and how many people share the marketing work.
+
 ## Before the session (researcher)
 
 - [ ] Dashboard running; `npm run validate` passes; no connected apps linked to any business
 - [ ] Screen and audio recording only if the participant agrees; otherwise notes only
 - [ ] Blank copies: information sheet, consent form, task survey, SUS form, observation sheet
 - [ ] Stopwatch ready
-- [ ] Participant code assigned (P1–P5)
+- [ ] Participant code assigned (P1–P5); note owner or staff, and team size
+- [ ] Team sign-in left off (one person uses it, as in the six tasks)
 
 ## 1. Welcome and consent (5 min)
 
@@ -60,6 +65,11 @@ yes / assisted / no, time, hesitations, errors, and quotes.
      Promote an offer with WhatsApp, Search, or Help → All tools).
 6. **Adjust your voice.** "You feel the tool sounds a bit too formal for
    you. Change that for future drafts."
+
+Optional, not scored, only for staff who don't approve posts themselves:
+turn team sign-in on, sign them in as a Writer and ask them to send a
+ready post for approval. Note whether they understand that a manager
+approves it before it goes out. Keep it out of the six-task count and SUS.
 
 Skill runs take up to 2 minutes. Say so the first time, and use the
 waiting time to ask what they expect to see.
@@ -125,7 +135,7 @@ project is marked. Note the delete date in the results folder.
 
 ## Observation sheet columns
 
-`participant, task, completed (yes/assisted/no), seconds, hesitations, errors, route, first menu item, quotes`
+`participant, owner or staff, task, completed (yes/assisted/no), seconds, hesitations, errors, route, first menu item, quotes`
 
 - **route**: how they started (New post, a planned post on Home, Posts,
   Search, Help → All tools, other).
