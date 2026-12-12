@@ -32,6 +32,7 @@ const OWNER = Object.freeze({ id: 'owner', name: 'owner (dashboard)', email: '',
 const MANAGER = [
   /^\/actions\/[^/]+\/(decide|cancel|reschedule)$/, /^\/actions\/pause$/,
   /^\/ads\/approve/, /^\/boosts\/[^/]+\/(stop|resume)$/, /^\/customers\/(delete|import)/,
+  /^\/profile\/versions\/[^/]+\/decide$/,
 ];
 const ADMIN = [
   /^\/connectors\//, /^\/boosts\/(limits|prepare)$/, /^\/ads\/targets$/, /^\/clients$/, /^\/backups\//, /^\/business-type$/, /^\/team\/(invite|members|alerts)/,

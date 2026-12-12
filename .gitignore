@@ -88,3 +88,6 @@ memory/sales.json
 
 # Assembled prompts saved with SAVE_PROMPTS=1 (hold brand profile, memory, library)
 logs/prompts/
+
+# Brand profile versions (who changed it, waiting changes): per machine
+memory/brand-versions.json

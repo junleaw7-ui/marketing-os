@@ -2815,6 +2815,71 @@ document.addEventListener('click', (e) => {
   if (el) { e.preventDefault(); el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
 });
 
+/* ---- Brand profile versions (brand-versions.js) ----
+ * After DLMI Spare Parts' procedures library: each save is a numbered
+ * version; a writer's waits for a manager's OK, shown at the top of the page
+ * with what changed, line by line. */
+function lineDiff(a, b) {
+  const A = String(a || '').split('\n'); const B = String(b || '').split('\n');
+  const n = A.length; const m = B.length;
+  if (n * m > 400000) return [...A.map((x) => ['-', x]), ...B.map((x) => ['+', x])];
+  const L = Array.from({ length: n + 1 }, () => new Uint16Array(m + 1));
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) L[i][j] = A[i] === B[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+  const out = []; let i = 0; let j = 0;
+  while (i < n && j < m) {
+    if (A[i] === B[j]) { out.push([' ', A[i]]); i++; j++; } else if (L[i + 1][j] >= L[i][j + 1]) out.push(['-', A[i++]]); else out.push(['+', B[j++]]);
+  }
+  while (i < n) out.push(['-', A[i++]]);
+  while (j < m) out.push(['+', B[j++]]);
+  return out;
+}
+function diffHtml(before, after) {
+  const rows = lineDiff(before, after).filter(([k, x]) => k !== ' ' || x.trim());
+  const changed = rows.filter(([k]) => k !== ' ');
+  if (!changed.length) return '<p class="ins-report-meta">No change.</p>';
+  return `<ol class="pf-diff">${rows.map(([k, x]) => (k === ' ' ? '' : `<li class="${k === '+' ? 'is-add' : 'is-del'}"><span aria-hidden="true">${k}</span>${escapeHtml(x) || '&nbsp;'}</li>`)).join('')}</ol>`;
+}
+const whoShort = (by) => String(by || '').replace(/^owner \(dashboard\)$/i, 'You').replace(/,\s*signed off$/i, '');
+async function renderBrandVersions(client, liveText) {
+  const list = document.getElementById('pf-version-list');
+  const top = document.getElementById('pf-waiting');
+  if (!list || !top) return;
+  let versions = [];
+  try { versions = (await fetchJson(`/profile/versions?client=${encodeURIComponent(client)}`)).versions; } catch (err) { list.innerHTML = `<p class="ins-report-meta">${escapeHtml(err.message)}</p>`; return; }
+  if (!list.isConnected) return;
+  const live = versions.find((v) => v.live);
+  const base = live ? live.text : liveText;
+  const wait = versions.find((v) => v.status === 'waiting');
+  top.hidden = !wait;
+  if (wait) {
+    const day = new Date(wait.at).toLocaleString('en-MY', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+    top.innerHTML = `
+      <div class="pf-waiting-head">${licon('pen-line', 18)}<b>Version ${wait.version} waits for ${canApprove() ? 'your OK' : 'a manager’s OK'}</b><span>${escapeHtml(whoShort(wait.by))} · ${escapeHtml(day)}</span></div>
+      <p class="ins-report-meta">Drafts use the approved profile until it is approved.</p>
+      ${diffHtml(base, wait.text)}
+      ${canApprove() ? `<div class="onboard-actions"><button type="button" class="run-btn" data-decide="approve">${licon('check', 16)} Approve</button><button type="button" class="secondary-btn" data-decide="reject">Not approved</button></div>` : ''}`;
+    top.querySelectorAll('[data-decide]').forEach((b) => b.addEventListener('click', async () => {
+      top.querySelectorAll('[data-decide]').forEach((x) => { x.disabled = true; });
+      try {
+        await postDashboard(`/profile/versions/${encodeURIComponent(wait.id)}/decide`, { clientName: client, decision: b.dataset.decide });
+        showToast(b.dataset.decide === 'approve' ? `Version ${wait.version} approved. New drafts use it.` : `Version ${wait.version} not approved.`, 'success');
+        refreshMenuCounts();
+        router();
+      } catch (err) { showToast(err.message, 'error'); top.querySelectorAll('[data-decide]').forEach((x) => { x.disabled = false; }); }
+    }));
+  }
+  if (!versions.length) { list.innerHTML = '<p class="ins-report-meta">No changes saved yet. Each save becomes a version here.</p>'; return; }
+  const LABEL = { approved: ['Approved', 'good'], waiting: ['Waiting', 'todo'], rejected: ['Not approved', 'off'], replaced: ['Replaced by a newer change', 'off'] };
+  list.innerHTML = `<ol class="pf-versions">${versions.map((v, i) => {
+    const [label, tone] = v.live ? ['In use', 'good'] : LABEL[v.status] || [v.status, 'off'];
+    const prev = versions.slice(i + 1).find((x) => x.status === 'approved' || x.live);
+    const day = v.at ? new Date(v.at).toLocaleDateString('en-MY', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Before versions';
+    const decided = v.decidedBy && v.decidedBy !== v.by ? ` · ${v.status === 'rejected' ? 'not approved' : 'approved'} by ${escapeHtml(whoShort(v.decidedBy))}` : '';
+    return `<li><details><summary><b>Version ${v.version}</b><span class="post-state is-${tone}">${label}</span><small>${escapeHtml(day)}${v.by ? ` · ${escapeHtml(whoShort(v.by))}` : ''}${decided}</small></summary>
+      ${prev ? diffHtml(prev.text, v.text) : `<pre class="pf-version-text">${escapeHtml(v.text)}</pre>`}</details></li>`;
+  }).join('')}</ol>`;
+}
+
 async function renderProfile(view) {
   view.innerHTML = `<div class="empty-state">Loading profile...</div>`;
   const client = state.activeClient;
@@ -2832,7 +2897,9 @@ async function renderProfile(view) {
       <button type="button" class="chip-btn" data-jump="pf-voice">${licon('audio-lines', 15)} Voice</button>
       <a class="chip-btn" href="#/shop">${licon('store', 15)} Shop</a>
       <button type="button" class="chip-btn" data-jump="pf-ai">${licon('sparkles', 15)} Improve with AI</button>
+      <button type="button" class="chip-btn" data-jump="pf-versions">${licon('history', 15)} Versions</button>
     </nav>
+    <div class="pf-waiting" id="pf-waiting" hidden></div>
     <div class="onboard-form profile-form">
       <div class="onboard-section onboard-review" id="pf-voice">
         <h2 id="pf-brand-title">${licon('audio-lines', 20)} How your business sounds</h2>
@@ -2863,6 +2930,11 @@ async function renderProfile(view) {
         </div>
       </div>
 
+      <div class="onboard-section" id="pf-versions">
+        <h2>${licon('history', 20)} Versions</h2>
+        <div id="pf-version-list"><p class="ins-report-meta">Loading…</p></div>
+      </div>
+
       <div class="onboard-section onboard-review" id="pf-suggestion" hidden>
         <h2>Suggested profile</h2>
         <div class="onboard-notes" id="pf-summary"></div>
@@ -2874,6 +2946,8 @@ async function renderProfile(view) {
       </div>
     </div>
   `;
+
+  renderBrandVersions(client, savedText);
 
   // The profile text on the page: changed by ticked facts or an AI
   // suggestion, and kept only when the owner clicks Save.
@@ -2941,9 +3015,18 @@ async function renderProfile(view) {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Could not save your profile.');
-      savedText = brandMd;
-      syncDirty();
-      showToast('Profile saved. New drafts will use it.', 'success');
+      if (data.waiting) {
+        // A writer's change: it waits for a manager; the page keeps it.
+        savedText = brandMd;
+        syncDirty();
+        showToast(`Version ${data.version} sent for a manager's OK. Drafts keep using the approved profile until then.`, 'success');
+      } else {
+        savedText = brandMd;
+        syncDirty();
+        showToast('Profile saved. New drafts will use it.', 'success');
+      }
+      renderBrandVersions(client, profile.brandMd.trim());
+      refreshMenuCounts();
     } catch (err) {
       showToast(err.message || 'Something went wrong.', 'error');
       syncDirty();

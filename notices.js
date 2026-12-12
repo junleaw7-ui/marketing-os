@@ -74,7 +74,7 @@ function buildNotices({ entries = [], brand = [], me = { role: 'admin', solo: tr
     if (v.status === 'waiting' && approver && !mine(v.by) && at >= since) {
       out.push({ id: `brand-${v.id}`, at: v.at, tone: 'todo', icon: 'pen-line', text: `${nameOf(v.by) || 'Someone'} changed the brand profile (version ${v.version}): it waits for your OK`, href: '#/profile?versions=1' });
     }
-    if (['approved', 'rejected'].includes(v.status) && mine(v.by) && v.decidedAt && Date.parse(v.decidedAt) >= since) {
+    if (['approved', 'rejected'].includes(v.status) && mine(v.by) && !mine(v.decidedBy) && v.decidedAt && Date.parse(v.decidedAt) >= since) {
       out.push({ id: `brand-${v.id}-${v.status}`, at: v.decidedAt, tone: v.status === 'approved' ? 'good' : 'bad', icon: 'pen-line', text: `${nameOf(v.decidedBy) || 'A manager'} ${v.status === 'approved' ? 'approved' : 'did not approve'} your brand profile change (version ${v.version})`, href: '#/profile?versions=1' });
     }
   }

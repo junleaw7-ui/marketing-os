@@ -51,6 +51,7 @@ const { createCanvaMaker } = require('./canva');
 const { buildNeeds } = require('./needs');
 const { buildNotices, createNoticeReads } = require('./notices');
 const { createTeamAlerts } = require('./team-alerts');
+const { createBrandVersions } = require('./brand-versions');
 const { words: countWords, wordEdits, editShare } = require('./edits');
 const { createOnline } = require('./online');
 const TOKEN_EXPIRY = createTokenExpiry();
@@ -1489,6 +1490,9 @@ function resolveProfilePaths(clientName) {
 }
 
 const MAX_BRAND_MD = 20000;
+// AP Hair's (the root profile's) versions sit in memory/, like its other
+// per-machine files; a business's beside its own BRAND.md.
+const BRAND_VERSIONS = createBrandVersions({ pathsFor: resolveProfilePaths, fileFor: (b, brandMdPath) => (b ? path.join(path.dirname(brandMdPath), 'brand-versions.json') : path.join(ROOT, 'memory', 'brand-versions.json')) });
 
 app.get('/profile', (req, res) => {
   const paths = resolveProfilePaths(req.query.client || '');
@@ -1496,6 +1500,9 @@ app.get('/profile', (req, res) => {
   res.json({ label: paths.label, brandMd: fs.readFileSync(paths.brandMdPath, 'utf8') });
 });
 
+// A save. With sign-in on, a writer's change waits as a new version for a
+// manager's or admin's OK (brand-versions.js); drafts keep using the
+// approved BRAND.md. Anyone else's save goes live at once, as before.
 app.put('/profile', (req, res) => {
   const { clientName, brandMd } = req.body || {};
   const paths = resolveProfilePaths(clientName || '');
@@ -1503,16 +1510,38 @@ app.put('/profile', (req, res) => {
   const text = typeof brandMd === 'string' ? brandMd.trim() : '';
   if (!text) return res.status(400).json({ error: 'Brand profile is empty.' });
   if (text.length > MAX_BRAND_MD) return res.status(400).json({ error: 'Brand profile is too long.' });
-
-  // Keep the version being replaced, so one bad save is always recoverable.
-  const backupPath = path.join(path.dirname(paths.brandMdPath), 'BRAND.previous.md');
-  fs.copyFileSync(paths.brandMdPath, backupPath);
-  writeSafe(paths.brandMdPath, text + '\n');
+  const role = (req.member && req.member.role) || 'admin';
+  const live = !TEAM.on() || role !== 'writer';
+  const out = BRAND_VERSIONS.propose(clientName || '', { text, by: who(req), live });
+  if (out.error) return res.status(400).json(out);
 
   const timestamp = new Date().toISOString().slice(0, 16).replace('T', ' ');
-  fs.appendFileSync(paths.memoryPath, `\n## ${timestamp} — brand-profile (edit)\nOwner updated BRAND.md via Edit my profile. Previous version kept as BRAND.previous.md.\n`);
-  logLine('invocations.log', `${new Date().toISOString()} profile-save ${clientName || 'root'} SUCCESS`);
-  res.json({ ok: true });
+  if (live) fs.appendFileSync(paths.memoryPath, `\n## ${timestamp} — brand-profile (edit)\nOwner updated BRAND.md via Edit my profile (version ${out.version.version}). Previous version kept as BRAND.previous.md.\n`);
+  logLine('invocations.log', `${new Date().toISOString()} profile-save ${clientName || 'root'} ${live ? 'SUCCESS' : 'WAITING'}`);
+  res.json({ ok: true, waiting: !live, version: out.version.version });
+});
+
+// Every saved version, newest first, for Brand profile → Versions.
+app.get('/profile/versions', (req, res) => {
+  const business = typeof req.query.client === 'string' ? req.query.client : '';
+  if (!resolveProfilePaths(business)) return res.status(400).json({ error: 'Unknown business.' });
+  res.json({ versions: BRAND_VERSIONS.list(business) });
+});
+// A manager's or admin's answer to a writer's waiting change.
+app.post('/profile/versions/:id/decide', (req, res) => {
+  if (!fromDashboard(req)) return res.status(403).json({ error: 'Only the dashboard can do this.' });
+  const { clientName, decision } = req.body || {};
+  const paths = resolveProfilePaths(clientName || '');
+  if (!paths) return res.status(400).json({ error: 'Unknown business.' });
+  if (!['approve', 'reject'].includes(decision)) return res.status(400).json({ error: 'Approve or reject it.' });
+  const out = BRAND_VERSIONS.decide(clientName || '', req.params.id, { approve: decision === 'approve', by: who(req) });
+  if (out.error) return res.status(400).json(out);
+  if (decision === 'approve') {
+    const timestamp = new Date().toISOString().slice(0, 16).replace('T', ' ');
+    fs.appendFileSync(paths.memoryPath, `\n## ${timestamp} — brand-profile (edit)\nBRAND.md version ${out.version.version} approved. Previous version kept as BRAND.previous.md.\n`);
+  }
+  teamLog({ event: `${decision === 'approve' ? 'approved' : 'did not approve'} brand profile version ${out.version.version}`, business: clientName || 'marketing-os', by: who(req) });
+  res.json({ version: out.version });
 });
 
 /* ---------- Inbox ---------- */
@@ -3650,8 +3679,6 @@ function unfinishedPosts(b) {
 }
 
 /* ---------- The bell and the menu counts (notices.js) ---------- */
-// Brand profile versions waiting for an OK; set up with the Brand profile routes.
-let BRAND_VERSIONS = null;
 const NOTICE_READS = createNoticeReads(PREVIEW ? path.join(require('os').tmpdir(), `marketing-os-preview-notices-${process.pid}.json`) : path.join(ROOT, 'actions', 'notices-read.json'));
 const noticeMe = (req) => {
   const m = (req && req.member) || TEAM_OWNER;
@@ -3659,7 +3686,7 @@ const noticeMe = (req) => {
 };
 function noticesFor(b, req) {
   const me = noticeMe(req);
-  return buildNotices({ entries: actionLog(b), brand: BRAND_VERSIONS ? BRAND_VERSIONS.list(b) : [], me, readAt: NOTICE_READS.get(me.id) });
+  return buildNotices({ entries: actionLog(b), brand: BRAND_VERSIONS.list(b), me, readAt: NOTICE_READS.get(me.id) });
 }
 app.get('/notices', mediaRoute((b, body, req) => noticesFor(b, req), { write: false }));
 // Opening the bell marks what is in it as read (any role may).

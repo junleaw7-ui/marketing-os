@@ -41,7 +41,8 @@
     "test:boosts": "node scripts/boosts-test.js",
     "test:video-ideas": "node scripts/video-ideas-test.js",
     "test:team": "node scripts/team-test.js",
-    "test:notices": "node scripts/notices-test.js"
+    "test:notices": "node scripts/notices-test.js",
+    "test:brand-versions": "node scripts/brand-versions-test.js"
   },
   "dependencies": {
     "@higgsfield/client": "^0.2.6",
