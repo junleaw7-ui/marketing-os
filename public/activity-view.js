@@ -16,7 +16,7 @@
     paused: ['Paused', 'off'], resumed: ['Back on', 'good'],
   };
   const STEP = {
-    proposed: 'Prepared', approved: 'Approved', scheduled: 'Put on the calendar', rescheduled: 'Time changed', posting: 'Going out', sending: 'Going out',
+    proposed: 'Prepared', prepared: 'Prepared by', approved: 'Approved', scheduled: 'Put on the calendar', rescheduled: 'Time changed', posting: 'Going out', sending: 'Going out',
     published: 'Posted', done: 'Sent', failed: 'Did not go out', cancelled: 'Cancelled', rejected: 'Not approved', expired: 'Ran out of time',
     'ad stopped': 'Ad stopped', 'ad continued': 'Ad continued', 'ad rejected': 'Meta did not allow it', 'ad finished': 'Ad finished',
   };
@@ -39,7 +39,7 @@
   };
 
   function detailHtml(x) {
-    const step = (s) => `<li><b>${esc(s.event === 'done' && isAd(x) ? 'Ad made' : STEP[s.event] || s.event)}</b><span>${esc(full(s.at))}</span>${s.event === 'approved' && s.by ? `<em>${esc(who(s.by))}</em>` : ''}</li>`;
+    const step = (s) => `<li><b>${esc(s.event === 'done' && isAd(x) ? 'Ad made' : STEP[s.event] || s.event)}</b><span>${esc(full(s.at))}</span>${['approved', 'prepared'].includes(s.event) && s.by ? `<em>${esc(who(s.by))}</em>` : ''}</li>`;
     const go = [
       ...x.links.map((u) => `<a class="secondary-btn" href="${esc(u)}" target="_blank" rel="noopener">${/instagram/.test(u) ? 'Open on Instagram' : 'Open on Facebook'}</a>`),
       x.post ? `<a class="secondary-btn" href="#/posts?open=${encodeURIComponent(x.post)}">Open the post</a>` : '',
@@ -51,6 +51,7 @@
         ${x.result && x.group !== 'waiting' ? `<p class="${x.group === 'failed' ? 'post-bad' : ''}">${esc(x.result)}</p>` : ''}
         ${x.preview ? `<pre class="act-text" data-no-i18n>${esc(x.preview)}</pre>` : ''}
         ${x.steps.length ? `<ol class="act-steps">${x.steps.map(step).join('')}</ol>` : ''}
+        ${x.status === 'pending' && x.kind === 'send' ? `<div class="act-approve" data-action="${esc(x.id)}"><p class="ic-note">Loading the check…</p></div>` : ''}
         ${go ? `<div class="studio-row">${go}</div>` : ''}
       </div>`;
   }
@@ -98,7 +99,7 @@
           ${isOpen ? detailHtml(x) : ''}
         </li>`;
     };
-    function paint(animate) {
+    let paint = function paint(animate) {
       view.querySelectorAll('[data-show]').forEach((b) => { const on = b.dataset.show === show; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
       const words = q.toLowerCase().split(/\s+/).filter(Boolean);
       const found = rows.filter((x) => (show === 'all' || x.group === show) && words.every((w) => `${x.title} ${x.apps.join(' ')} ${x.preview || ''}`.toLowerCase().includes(w)));
@@ -109,6 +110,42 @@
       list.innerHTML = [...days].map(([k, xs]) => `<section><h2 class="act-day">${esc(dayName(k))}</h2><ul>${xs.map((x) => rowHtml(x, i++)).join('')}</ul></section>`).join('')
         || '<div class="empty-state">Nothing found</div>';
     }
+    // A waiting send, opened: its brand check and, for a manager or admin,
+    // Approve or Not this time (a writer prepared it; a manager decides).
+    async function fillApprove() {
+      const box = list.querySelector('.act-approve');
+      if (!box) return;
+      let a;
+      try { a = ((await fetchJson(`/actions?client=${encodeURIComponent(client)}`)).actions || []).find((y) => y.id === box.dataset.action); } catch (err) { a = null; }
+      if (!a || a.status !== 'pending') { box.innerHTML = '<p class="ic-note">This is no longer waiting.</p>'; return; }
+      const warn = (a.warnings || []).map((w) => `<li class="warn">! ${esc(w)}</li>`).join('');
+      box.innerHTML = `
+        ${a.proposedBy ? `<p class="ins-report-meta">Prepared by ${esc(a.proposedBy)}</p>` : ''}
+        <ul class="sched-results">${warn || '<li class="good">✓ Brand check: nothing flagged</li>'}</ul>
+        ${canApprove() ? `
+          ${warn ? '<label class="approval-ack"><input type="checkbox" class="aa-ack"> I\'ve read the brand check and still want this to go out.</label>' : ''}
+          ${a.signOff ? `<label class="approval-ack signoff-ack"><input type="checkbox" class="aa-sign"> ${esc(a.signOff)}</label>` : ''}
+          <div class="approval-actions"><button type="button" class="confirm-btn aa-yes">Approve</button><button type="button" class="secondary-btn aa-no">Not this time</button></div>`
+          : '<p class="ins-report-meta">Waiting for a manager to approve it.</p>'}`;
+      const yes = box.querySelector('.aa-yes');
+      if (!yes) return;
+      const decide = async (decision) => {
+        const ack = box.querySelector('.aa-ack'); const sign = box.querySelector('.aa-sign');
+        if (decision === 'approve' && ack && !ack.checked) { showToast('Tick that you read the brand check.', 'error'); return; }
+        if (decision === 'approve' && sign && !sign.checked) { showToast('Tick the sign-off box first.', 'error'); return; }
+        yes.disabled = true;
+        try {
+          const out = await postDashboard(`/actions/${encodeURIComponent(a.id)}/decide`, { decision, confirm: true, acknowledgeWarnings: Boolean(ack && ack.checked), signedOff: Boolean(sign && sign.checked) });
+          showToast(decision === 'reject' ? 'Not sent.' : (out.action.result || (out.action.status === 'scheduled' ? 'Approved. It goes out at its time.' : 'Approved.')), ['failed'].includes(out.action.status) ? 'error' : 'success');
+          refreshApprovalsCount();
+          renderActivity(view);
+        } catch (err) { showToast(err.message, 'error'); yes.disabled = false; }
+      };
+      yes.addEventListener('click', () => decide('approve'));
+      box.querySelector('.aa-no').addEventListener('click', () => decide('reject'));
+    }
+    const paintOld = paint;
+    paint = (animate) => { paintOld(animate); fillApprove(); };
     paint(true);
     view.querySelector('.ar-tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-show]'); if (b) { show = b.dataset.show; paint(true); } });
     view.querySelector('.act-search input').addEventListener('input', (e) => { q = e.target.value.trim(); paint(); });

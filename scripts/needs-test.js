@@ -47,7 +47,7 @@ test('each send opens its own post, message or Activity line, never a page that 
   const href = (text) => items.find((i) => i.title.includes(text)).go.href;
   assert.strictEqual(href('This week'), '#/posts?open=abc123');
   assert.strictEqual(href('Old one'), '#/activity?open=f2');
-  assert.strictEqual(href('Reply'), '#/inbox');
+  assert.strictEqual(href('Reply'), '#/activity?show=waiting&open=p1'); // waiting: approved on Activity
   assert.strictEqual(href('paused'), '#/settings');
   assert.ok(!/approvals|Outbox/i.test(JSON.stringify(items.map((i) => [i.title, i.sub, i.go]))));
 });

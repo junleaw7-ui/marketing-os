@@ -15,6 +15,8 @@ function buildNeeds({ messages = [], actions = [], media = [], designs = [], pos
   // Where a send or post is looked at: its post (this week's), the message
   // it answers, else its line on the Activity page.
   const placeOf = (a) => {
+    // Waiting for an OK: the Activity page has its check and Approve.
+    if (a.status === 'pending') return { type: 'link', href: `#/activity?show=waiting&open=${a.id}`, label: 'Look and approve' };
     const post = a.draft ? postOf(a.draft) : '';
     if (post) return { type: 'link', href: `#/posts?open=${post}`, label: 'Open the post' };
     if (a.action === 'send_reply' && a.status === 'pending') return { type: 'link', href: '#/inbox', label: 'Open Messages' };
@@ -55,7 +57,7 @@ function buildNeeds({ messages = [], actions = [], media = [], designs = [], pos
       out.push({
         kind: 'outbox', urgent: h !== null && h < 24, at: time(a.createdAt),
         title: `Waiting for your OK: ${a.summary || 'a message or post'}`,
-        detail: h === null ? 'It goes out only when you say yes.' : h < 1 ? 'Expires within the hour.' : `Expires in ${h} hour${h === 1 ? '' : 's'} if you don't decide.`,
+        detail: `${a.proposedBy ? `Prepared by ${a.proposedBy}. ` : ''}${h === null ? 'It goes out only when you say yes.' : h < 1 ? 'Expires within the hour.' : `Expires in ${h} hour${h === 1 ? '' : 's'} if you don't decide.`}`,
         go: placeOf(a),
       });
     } else if (a.status === 'failed' && now - time(a.updatedAt || a.decidedAt || a.createdAt) < RECENT) {

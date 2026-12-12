@@ -42,6 +42,7 @@ const { createDashboards, NOTE_SKILLS } = require('./dashboards');
 const { nextSteps } = require('./nextsteps');
 const { festiveLine, upcoming: festiveUpcoming } = require('./festive');
 const RANGES = require('./ranges');
+const { createTeam, needs: teamNeeds, may: teamMay, OWNER: TEAM_OWNER, OPEN: TEAM_OPEN, ...TEAM_PAGES } = require('./team');
 const { unwrapLines } = require('./unwrap');
 const { createSheetsReader } = require('./sheets-read');
 const { createCanvaMaker } = require('./canva');
@@ -75,7 +76,9 @@ const PREVIEW = process.env.PREVIEW === '1';
 
 const app = express();
 if (PREVIEW) {
-  app.use((req, res, next) => (req.method === 'GET' || req.method === 'HEAD' ? next() : res.status(403).json({ error: 'This is a look-only copy: nothing can be changed here.' })));
+  // Sign-in can be tried here: the copy keeps its own team in a temporary
+  // file (below), never the real one.
+  app.use((req, res, next) => (req.method === 'GET' || req.method === 'HEAD' || /^\/team\//.test(req.path) ? next() : res.status(403).json({ error: 'This is a look-only copy: nothing can be changed here.' })));
 }
 if (ONLINE) app.use(ONLINE.router);
 // The Schedule form sends a photo or video as base64 (up to 50 MB of video).
@@ -99,6 +102,105 @@ app.use('/shop/sales/sheet', express.json({ limit: '22mb' }));
 app.use('/shop/sales/preview', express.json({ limit: '25mb' }));
 app.use('/shop/sales/import', express.json({ limit: '8mb' }));
 app.use(express.json());
+
+/* ---------- The team: sign-in and roles (team.js) ---------- */
+// With nobody on the team, sign-in is off and every request is the owner's
+// (an admin). Once on, every page and change needs a signed-in member, and
+// each change is checked against their role before any route runs.
+const TEAM = createTeam({ file: PREVIEW ? path.join(require('os').tmpdir(), `marketing-os-preview-team-${process.pid}.json`) : path.join(ROOT, 'actions', 'team.json') });
+const SECURE_COOKIE = Boolean(ONLINE);
+app.use('/team', express.urlencoded({ extended: false, limit: '10kb' }));
+app.use((req, res, next) => {
+  if (!TEAM.on()) { req.member = TEAM_OWNER; return next(); }
+  const p = req.path;
+  const asset = req.method === 'GET' && /\.[a-z0-9]+$/i.test(p) && !/\.html$/i.test(p);
+  if (asset || TEAM_OPEN.some((r) => r.test(p))) return next();
+  const member = TEAM.whoFor(TEAM.tokenOf(req));
+  if (!member) {
+    if (req.method === 'GET' && (p === '/' || p === '/index.html')) return res.redirect('/signin');
+    return res.status(401).json({ error: 'Sign in first.', signin: true });
+  }
+  req.member = member;
+  const need = teamNeeds(req.method, p);
+  if (!teamMay(member.role, need)) {
+    return res.status(403).json({ error: need === 'admin' ? 'Only an admin can do this.' : need === 'manager' ? 'Only a manager or admin can do this. Ask one to approve it.' : 'You can look, but not change things. Ask an admin to make you a writer.' });
+  }
+  next();
+});
+// Team changes go to the actions log (not from the look-only copy).
+const teamLog = (entry) => { if (!PREVIEW) logLine('actions.log', JSON.stringify({ time: new Date().toISOString(), ...entry })); };
+// Who did it, for the activity log: the member's name, or the owner.
+const who = (req) => (req && req.member && !req.member.solo ? `${req.member.name} (${req.member.roleLabel})` : APPROVER);
+
+app.get('/signin', (req, res) => {
+  if (!TEAM.on()) return res.redirect('/');
+  if (TEAM.whoFor(TEAM.tokenOf(req))) return res.redirect('/');
+  res.set('Cache-Control', 'no-store').type('html').send(TEAM_PAGES.signinPage());
+});
+app.post('/team/signin', (req, res) => {
+  const out = TEAM.signIn(req.body || {});
+  if (out.error) return res.status(401).type('html').send(TEAM_PAGES.signinPage(out.error, String((req.body && req.body.email) || '')));
+  res.set('Set-Cookie', TEAM.cookie(out.token, SECURE_COOKIE)).redirect(303, '/');
+});
+app.get('/join', (req, res) => {
+  const token = String(req.query.t || '');
+  const invite = TEAM.inviteFor(token);
+  res.set('Cache-Control', 'no-store').type('html').send(invite ? TEAM_PAGES.joinPage(invite, token) : TEAM_PAGES.expiredPage());
+});
+app.post('/team/join', (req, res) => {
+  const token = String((req.body && req.body.token) || '');
+  const out = TEAM.join({ token, password: req.body && req.body.password });
+  if (out.error) {
+    const invite = TEAM.inviteFor(token);
+    return res.status(400).type('html').send(invite ? TEAM_PAGES.joinPage(invite, token, out.error) : TEAM_PAGES.expiredPage());
+  }
+  teamLog({ event: 'joined the team', business: 'all', by: `${out.member.name} (${out.member.roleLabel})` });
+  res.set('Set-Cookie', TEAM.cookie(out.token, SECURE_COOKIE)).redirect(303, '/');
+});
+app.post('/team/signout', (req, res) => {
+  TEAM.signOut(TEAM.tokenOf(req));
+  res.set('Set-Cookie', TEAM.cookie('', SECURE_COOKIE)).json({ ok: true });
+});
+app.get('/team/status', (req, res) => res.json({ on: TEAM.on() }));
+// Who is signed in, and (for an admin) the whole team.
+app.get('/team/me', (req, res) => {
+  const me = req.member || TEAM_OWNER;
+  res.set('Cache-Control', 'no-store').json({ on: TEAM.on(), me: me.solo ? { name: '', role: 'admin', solo: true } : me, members: me.role === 'admin' && TEAM.on() ? TEAM.list() : [] });
+});
+// Turning sign-in on: the first admin, from Settings, only while it is off.
+app.post('/team/setup', (req, res) => {
+  if (!fromDashboard(req)) return res.status(403).json({ error: 'Only the dashboard can do this.' });
+  if (TEAM.on()) return res.status(400).json({ error: 'Sign-in is already on.' });
+  const out = TEAM.setup(req.body || {});
+  if (out.error) return res.status(400).json(out);
+  teamLog({ event: 'turned on team sign-in', business: 'all', by: `${out.member.name} (Admin)` });
+  res.set('Set-Cookie', TEAM.cookie(out.token, SECURE_COOKIE)).json({ member: out.member });
+});
+app.post('/team/invite', (req, res) => {
+  if (!fromDashboard(req)) return res.status(403).json({ error: 'Only the dashboard can do this.' });
+  if (!TEAM.on()) return res.status(400).json({ error: 'Turn on sign-in first.' });
+  const out = TEAM.invite(req.body || {}, req.member && req.member.name);
+  if (out.error) return res.status(400).json(out);
+  teamLog({ event: `invited ${out.member.name} as ${out.member.roleLabel}`, business: 'all', by: who(req) });
+  res.json({ member: out.member, link: `/join?t=${out.token}` });
+});
+app.post('/team/members/:id/role', (req, res) => {
+  if (!fromDashboard(req)) return res.status(403).json({ error: 'Only the dashboard can do this.' });
+  const out = TEAM.setRole(req.params.id, req.body && req.body.role);
+  if (out.error) return res.status(400).json(out);
+  teamLog({ event: `made ${out.member.name} ${out.member.roleLabel}`, business: 'all', by: who(req) });
+  res.json({ members: TEAM.list() });
+});
+app.post('/team/members/:id/delete', (req, res) => {
+  if (!fromDashboard(req)) return res.status(403).json({ error: 'Only the dashboard can do this.' });
+  if (req.member && req.params.id === req.member.id) return res.status(400).json({ error: 'You cannot take yourself off the team.' });
+  const gone = TEAM.list().find((m) => m.id === req.params.id);
+  const out = TEAM.remove(req.params.id);
+  if (out.error) return res.status(400).json(out);
+  teamLog({ event: `took ${gone ? gone.name : 'someone'} off the team`, business: 'all', by: who(req) });
+  res.json({ members: TEAM.list() });
+});
+
 // Long runs keep their answer for a while, so the owner can open another
 // page or refresh and still get it (runs.js, public/runs.js).
 const RUNS = createRuns();
@@ -968,14 +1070,14 @@ app.post('/actions/pause', async (req, res) => {
   const paused = Boolean(req.body && req.body.paused);
   fs.mkdirSync(path.dirname(PAUSE_FILE), { recursive: true });
   if (paused) fs.writeFileSync(PAUSE_FILE, new Date().toISOString()); else if (fs.existsSync(PAUSE_FILE)) fs.unlinkSync(PAUSE_FILE);
-  fs.appendFileSync(path.join(ROOT, 'logs', 'actions.log'), JSON.stringify({ time: new Date().toISOString(), event: paused ? 'paused' : 'resumed', business: 'all', by: APPROVER }) + '\n');
+  fs.appendFileSync(path.join(ROOT, 'logs', 'actions.log'), JSON.stringify({ time: new Date().toISOString(), event: paused ? 'paused' : 'resumed', business: 'all', by: who(req) }) + '\n');
   // Scheduled posts wait while paused (the publisher checks the switch);
   // on resume, anything now due goes out.
   if (!paused) syncScheduled();
   // Ads already running are at Meta, so they are stopped there too. Each
   // stays stopped until the owner continues it.
   let ads = { stopped: 0, failed: 0 };
-  if (paused) { try { ads = await BOOSTS.pauseAll(APPROVER); } catch (err) { ads.failed = 1; logLine('errors.log', `[${new Date().toISOString()}] [advertise] ${err.message}`); } }
+  if (paused) { try { ads = await BOOSTS.pauseAll(who(req)); } catch (err) { ads.failed = 1; logLine('errors.log', `[${new Date().toISOString()}] [advertise] ${err.message}`); } }
   res.json({ paused, ads });
 });
 
@@ -1013,7 +1115,7 @@ function emailPostStatus(business) {
   };
 }
 
-app.post('/email-post/prepare', mediaRoute((business, body) => {
+app.post('/email-post/prepare', mediaRoute((business, body, req) => {
   const st = emailPostStatus(business);
   if (!st.ready) return { error: st.reason };
   const subject = String(body.subject || '').trim();
@@ -1043,7 +1145,7 @@ app.post('/email-post/prepare', mediaRoute((business, body) => {
     preview: [`From: ${st.from}`, `To: ${to.length} customer${to.length === 1 ? '' : 's'} who agreed to updates${tag ? `, group "${tag}"` : ''} (one email each)`, `When: ${at ? EMAIL_POSTS.localTime(at) : 'now, as soon as you approve'}`, `Subject: ${subject}`, '', text, /reply stop|unsubscribe/i.test(text) ? '' : '\nReply STOP to stop getting these emails.'].join('\n').trim(),
     payload: { to, subject, text, ...(at ? { scheduledAt: at } : {}) },
   });
-  return { action: actionView(action), left: people.left };
+  return { action: actionView(ACTIONS.claim(action.id, who(req)) || action), left: people.left };
 }));
 
 app.post('/schedule/prepare', async (req, res) => {
@@ -1059,6 +1161,7 @@ app.post('/schedule/prepare', async (req, res) => {
   }
   try {
     const out = await SCHEDULER.prepare({ business, skill, draft: draft || '', text, platforms, scheduledAt, postNow: postNow === true, media, altText });
+    if (out.action) out.action = ACTIONS.claim(out.action.id, who(req)) || out.action;
     if (out.error) return res.status(out.status || 400).json({ error: out.error });
     res.json({ action: actionView(out.action), blockers: out.blockers, mode: out.mode });
   } catch (err) {
@@ -1074,7 +1177,7 @@ app.post('/actions/:id/cancel', async (req, res) => {
   if (!schedulerFor(item)) return res.status(404).json({ error: 'Scheduled post not found.' });
   if (!['scheduled', 'failed'].includes(item.status)) return res.status(409).json({ error: `This post is ${item.status}; it can't be cancelled.` });
   try {
-    const out = await schedulerFor(item).cancel(item, APPROVER);
+    const out = await schedulerFor(item).cancel(item, who(req));
     if (out.error) return res.status(out.status || 400).json({ error: out.error });
     res.json({ action: actionView(out.action) });
   } catch (err) { res.status(502).json({ error: err.message }); }
@@ -1089,7 +1192,7 @@ app.post('/actions/:id/reschedule', async (req, res) => {
   if (!schedulerFor(item)) return res.status(404).json({ error: 'Scheduled post not found.' });
   if (!['scheduled', 'failed'].includes(item.status)) return res.status(409).json({ error: `This post is ${item.status}; its time can't be changed.` });
   try {
-    const out = await schedulerFor(item).reschedule(item, scheduledAt, APPROVER);
+    const out = await schedulerFor(item).reschedule(item, scheduledAt, who(req));
     if (out.error) return res.status(out.status || 400).json({ error: out.error });
     res.json({ action: actionView(out.action) });
   } catch (err) { res.status(502).json({ error: err.message }); }
@@ -1111,7 +1214,7 @@ app.post('/actions/:id/decide', async (req, res) => {
     executor = executorFor(item.connector);
     if (!executor || !executor.actions.includes(item.action)) return res.status(400).json({ error: `No executor for ${item.connector} / ${item.action}.` });
   }
-  const by = decision === 'approve' && signedOff === true && signOffText(item.business || '') ? `${APPROVER}, signed off` : APPROVER;
+  const by = decision === 'approve' && signedOff === true && signOffText(item.business || '') ? `${who(req)}, signed off` : who(req);
   const out = await ACTIONS.decide(req.params.id, decision, (a) => (BOOSTS.isBoost(a) ? BOOSTS.run(a) : EMAIL_POSTS.isEmailPost(a) ? EMAIL_SCHEDULER.approved(a) : executor.run(a)), by);
   if (out.error) return res.status(out.status || 400).json({ error: out.error });
   // A rejected post's saved photo is removed. An approved post that is due
@@ -1485,7 +1588,7 @@ app.post('/inbox/:id/send', (req, res) => {
       draft: m.draft || '',
     });
     INBOX.update(business, m.id, { status: 'waiting', actionId: action.id });
-    return res.json({ action: actionView(action) });
+    return res.json({ action: actionView(ACTIONS.claim(action.id, who(req)) || action) });
   }
   const action = ACTIONS.propose({
     business,
@@ -1499,7 +1602,7 @@ app.post('/inbox/:id/send', (req, res) => {
     draft: m.draft || '',
   });
   INBOX.update(business, m.id, { status: 'waiting', actionId: action.id });
-  res.json({ action: actionView(action) });
+  res.json({ action: actionView(ACTIONS.claim(action.id, who(req)) || action) });
 });
 
 // The owner pastes a message they got anywhere (a DM, a call, a form).
@@ -2975,13 +3078,13 @@ function mediaRoute(handler, { write = true } = {}) {
 app.get('/boosts', mediaRoute(async (b) => { await BOOSTS.sync(); return { status: BOOSTS.status(b), ads: BOOSTS.list(b) }; }, { write: false }));
 app.get('/boosts/posts', mediaRoute((b) => BOOSTS.posts(b), { write: false }));
 // The Check step: saves a waiting action. Nothing is made at Meta yet.
-app.post('/boosts/prepare', mediaRoute(async (b, body) => {
+app.post('/boosts/prepare', mediaRoute(async (b, body, req) => {
   const out = await BOOSTS.prepare(b, body);
-  return out.error ? out : { ...out, action: actionView(out.action) };
+  return out.error ? out : { ...out, action: actionView(ACTIONS.claim(out.action.id, who(req)) || out.action) };
 }));
 app.put('/boosts/limits', mediaRoute((b, body) => BOOSTS.saveLimits(b, body)));
-app.post('/boosts/:id/stop', mediaRoute((b, body, req) => BOOSTS.stop(b, req.params.id, APPROVER)));
-app.post('/boosts/:id/resume', mediaRoute((b, body, req) => (body.confirm === true ? BOOSTS.resume(b, req.params.id, APPROVER) : { error: 'Confirm first.' })));
+app.post('/boosts/:id/stop', mediaRoute((b, body, req) => BOOSTS.stop(b, req.params.id, who(req))));
+app.post('/boosts/:id/resume', mediaRoute((b, body, req) => (body.confirm === true ? BOOSTS.resume(b, req.params.id, who(req)) : { error: 'Confirm first.' })));
 
 // Canva: ready (set up and switched on for this business) for Make in Canva.
 app.get('/media/status', mediaRoute((b) => {

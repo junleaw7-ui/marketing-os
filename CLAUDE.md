@@ -131,6 +131,19 @@ removed with `--disallowedTools`, and only listed read and draft tools
 are allowed with `--allowedTools`, so this holds even if a prompt asks
 otherwise. Data from apps is `[EXTERNAL]`.
 
+The users are an in-house marketing team (12 Dec 2026, `team.js`,
+`public/team-view.js`). With nobody on the team, sign-in is off and one
+person (the admin) uses it as before. Settings → **Team** turns sign-in on
+(the first admin), makes one-time invite links (7 days; nothing is
+emailed) and sets each person's role: **Admin** (also the team, connected
+apps, ad limits, backups), **Manager** (approves anything that goes out,
+pauses sending, customers), **Writer** (plans, writes and prepares posts,
+emails and replies, which wait as pending actions: **Send for approval**),
+**Viewer** (reads only). The server checks every change against the role
+before any route runs (`needs()` in `team.js`); a waiting send shows who
+prepared it and is approved on Activity (Needs you → Look and approve).
+The activity log names who prepared and who approved.
+
 Sending and publishing need the owner's approval (`actions.js`). A skill
 whose access includes `propose` may call an app's `propose_...` tool,
 which only saves a pending action with a preview of exactly what would

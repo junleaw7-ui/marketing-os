@@ -2257,6 +2257,10 @@ async function renderSettingsPage(view) {
         <h2>Ads</h2>
         <p>Loading…</p>
       </div>
+      <div class="settings-card" id="settings-team">
+        <h2>Team</h2>
+        <p>Loading…</p>
+      </div>
       <div class="settings-card" id="settings-backup">
         <h2>Daily backup</h2>
         <p>Loading…</p>
@@ -2288,6 +2292,7 @@ async function renderSettingsPage(view) {
   renderSendingCard(document.getElementById('settings-sending'));
   renderAdsCard(document.getElementById('settings-ads'));
   renderBackupCard(document.getElementById('settings-backup'));
+  renderTeamCard(document.getElementById('settings-team'));
 }
 
 // What Marketing OS can send or post for this business, and the one switch
@@ -6632,13 +6637,24 @@ async function openScheduleForm(draftFile, body, opts = {}) {
       ${!blockers.length && warnings.length ? "<label class=\"approval-ack\"><input type=\"checkbox\" id=\"sched-ack\"> I've read the brand check and still want to post this.</label>" : ''}
       ${!blockers.length && a.signOff ? `<label class="approval-ack signoff-ack"><input type="checkbox" id="sched-signoff"> ${escapeHtml(a.signOff)}</label>` : ''}
       <div class="approval-actions">
-        ${blockers.length ? '' : `<button type="button" class="confirm-btn" id="sched-go">${a.summary && / now$/.test(a.summary) ? 'Post now' : 'Schedule it'}</button>`}
+        ${blockers.length ? '' : canApprove() ? `<button type="button" class="confirm-btn" id="sched-go">${a.summary && / now$/.test(a.summary) ? 'Post now' : 'Schedule it'}</button>` : '<button type="button" class="confirm-btn" id="sched-review">Send for approval</button>'}
         <button type="button" class="secondary-btn" id="sched-back">Back to edit</button>
       </div>`;
     checkEl.querySelector('#sched-back').addEventListener('click', async () => {
       await discard();
       checkEl.hidden = true;
       editEl.hidden = false;
+    });
+    // A writer leaves it waiting: a manager approves it in Needs you or on
+    // the Activity page (it is not taken back when this closes).
+    const review = checkEl.querySelector('#sched-review');
+    if (review) review.addEventListener('click', () => {
+      actionId = '';
+      wrap.remove();
+      release();
+      refreshApprovalsCount();
+      showToast('Sent for approval. A manager sees it in Needs you.', 'success');
+      router();
     });
     const go = checkEl.querySelector('#sched-go');
     if (!go) return;

@@ -91,6 +91,16 @@ function createActions(root) {
 
   // A later step of something already approved (an ad the owner stopped):
   // one more line in the log, the action itself is unchanged.
+  // Who on the team prepared it (a writer prepares, a manager approves).
+  function claim(id, by) {
+    const item = read(id);
+    if (!item || !by) return item;
+    item.proposedBy = String(by).slice(0, 120);
+    write(item);
+    log('prepared', item, { by: item.proposedBy });
+    return item;
+  }
+
   function note(id, event, { by, result } = {}) {
     const item = read(id);
     if (item) log(event, item, { by: by || 'Marketing OS', result });
@@ -192,7 +202,7 @@ function createActions(root) {
     return stuck.length;
   }
 
-  return { propose, list, read, decide, linkDraft, update, note, recover };
+  return { propose, claim, list, read, decide, linkDraft, update, note, recover };
 }
 
 module.exports = { createActions, EXPIRE_HOURS };
