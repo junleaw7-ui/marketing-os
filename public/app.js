@@ -5177,7 +5177,44 @@ function postDotsHtml(t, sched) {
   const now = postRung(t);
   const at = now === 'done' ? rungs.length : rungs.findIndex(([k]) => k === now);
   const bad = t.stage === 'failed';
-  return `<span class="pdots${bad ? ' is-bad' : ''}" role="img" aria-label="${rungs[at] ? `Step ${at + 1} of ${rungs.length}: ${escapeHtml(rungs[at][1])}` : 'All steps done'}">${rungs.map(([, label], i) => `<i class="${i < at ? 'is-done' : i === at ? 'is-now' : ''}"><span>${escapeHtml(label)}</span></i>`).join('')}</span>`;
+  return `<span class="pdots${bad ? ' is-bad' : ''}" role="img" aria-label="${rungs[at] ? `Step ${at + 1} of ${rungs.length}: ${escapeHtml(rungs[at][1])}` : 'All steps done'}">${rungs.map(([k, label], i) => {
+    const done = i < at && trailOf(t, k);
+    return `<i class="${i < at ? 'is-done' : i === at ? 'is-now' : ''}"><span>${escapeHtml(label)}${done ? ` · ${escapeHtml(trailWords(done))}` : ''}</span></i>`;
+  }).join('')}</span>`;
+}
+
+/* ---- Who did each step, and when (after DLMI's restock progress) ----
+ * The server's t.trail holds only what was recorded: the words' Use this,
+ * the picture's check, the send's approval and outcome, the results. */
+const trailDay = (at) => (at ? new Date(at).toLocaleDateString('en-MY', { day: 'numeric', month: 'short' }) : '');
+function trailOf(t, k) {
+  const tr = t.trail || {};
+  if (k === 'words') return tr.words && { verb: 'Used', ...tr.words };
+  if (k === 'picture') return tr.picture && { verb: 'Checked', ...tr.picture };
+  if (k === 'post') {
+    const p = tr.post || {};
+    if (p.out) return { verb: isSendPost(t) ? 'Sent' : 'Posted', at: p.out.at, by: p.approved ? p.approved.by : '' };
+    if (p.approved) return { verb: 'Approved', ...p.approved };
+    if (p.prepared) return { verb: 'Sent for an OK', ...p.prepared };
+    return null;
+  }
+  if (k === 'results') return tr.results && { verb: tr.results.by === 'Meta' ? 'From Meta' : 'Typed', at: tr.results.at, by: tr.results.by === 'Meta' ? '' : tr.results.by };
+  return null;
+}
+const trailWords = (x) => [x.verb, trailDay(x.at), x.by].filter(Boolean).join(' · ');
+// The open card's stepper (Component Library's Stepper: the line fills to the
+// step it is on, a tick on each step done), with a date and a name under
+// every step that has them.
+function postTrailHtml(t) {
+  const rungs = postRungs(t);
+  const now = postRung(t);
+  const at = now === 'done' ? rungs.length : rungs.findIndex(([k]) => k === now);
+  const start = t.trail && t.trail.start ? `<p class="ptrail-start">Started by ${escapeHtml(t.trail.start.by)}</p>` : '';
+  return `${start}<ol class="ptrail${t.stage === 'failed' ? ' is-bad' : ''}" style="--fill:${rungs.length > 1 ? Math.min(1, at / (rungs.length - 1)) : 1}" aria-label="Steps">${rungs.map(([k, label], i) => {
+    const x = i < at || (k === 'post' && i === at) ? trailOf(t, k) : null;
+    const state = i < at ? 'is-done' : i === at ? 'is-now' : '';
+    return `<li class="${state}"${i === at ? ' aria-current="step"' : ''}><span class="ptrail-dot">${i < at ? licon('check', 12) : ''}</span><b>${escapeHtml(label)}</b>${x ? `<small>${escapeHtml([trailDay(x.at), x.by].filter(Boolean).join(' · ') || x.verb)}</small>` : ''}</li>`;
+  }).join('')}</ol>`;
 }
 // What this post is waiting for, in a few words: [words, tone].
 function postStatus(t) {
@@ -5190,7 +5227,7 @@ function postStatus(t) {
   }
   const rung = postRung(t);
   if (rung === 'done' || rung === 'results') return [send ? 'Sent' : 'Posted', 'good'];
-  if (t.stage === 'waiting') return ['Waiting for your OK', 'todo'];
+  if (t.stage === 'waiting') return [canApprove() ? 'Waiting for your OK' : 'Waiting for a manager', 'todo'];
   if (rung === 'words') return [t.post.words.draft ? 'Read the words' : 'Write the words', 'todo'];
   if (rung === 'picture') {
     const pic = t.post.picture;
@@ -5238,6 +5275,7 @@ function postBodyHtml(t, sched) {
           ${postPictureStep(t)}
         </div>
         <div class="post-right">
+          ${postTrailHtml(t)}
           <div class="post-steps">
             ${postWordsStep(t)}${postWhenStep(t, sched)}${postResultsStep(t)}
           </div>

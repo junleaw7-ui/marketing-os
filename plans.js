@@ -277,7 +277,7 @@ function createPlans({ root, clientsDir }) {
   // Results the owner typed in for a post they posted themselves (Meta
   // numbers for posts Marketing OS published come from Meta instead). Any week, so a
   // post from last week can still get its numbers. null clears them.
-  function setResults(business, id, results) {
+  function setResults(business, id, results, by = '') {
     if (!TASK_ID_RE.test(id || '')) return { error: 'Unknown task.' };
     let clean = null;
     if (results) {
@@ -299,7 +299,7 @@ function createPlans({ root, clientsDir }) {
       if ([views, likes, comments, replies, orders].every((x) => x.value === null)) return { error: 'Type at least one number.' };
       const link = String(results.link || '').trim().slice(0, 300);
       if (link && !/^https:\/\/[^\s]+$/i.test(link)) return { error: 'The link must start with https://' };
-      clean = { views: views.value, likes: likes.value, comments: comments.value, replies: replies.value, orders: orders.value, link, at: new Date().toISOString() };
+      clean = { views: views.value, likes: likes.value, comments: comments.value, replies: replies.value, orders: orders.value, link, at: new Date().toISOString(), ...(by ? { by: String(by).slice(0, 80) } : {}) };
     }
     const all = readAll(business);
     for (const plan of Object.values(all)) {

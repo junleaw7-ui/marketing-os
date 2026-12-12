@@ -459,6 +459,7 @@ function parseOutputFile(content) {
   return {
     status: normalizeStatus(fields.status || 'approved'),
     readyAt: fields.readyAt ? Number(fields.readyAt) : null,
+    readyBy: fields.readyBy || '',
     skill: fields.skill || null,
     client: fields.client && fields.client !== 'none' ? fields.client : null,
     timestamp: fields.timestamp ? Number(fields.timestamp) : null,
@@ -2457,7 +2458,7 @@ app.post('/history/:filename/finalize', (req, res) => {
   // over every save, against the length of the first draft.
   const draftWords = parsedDraft.draftWords || countWords(originalContent).length;
   const editWords = (parsedDraft.editWords || 0) + (changed ? wordEdits(originalContent, finalText) : 0);
-  updateDraftFile(filename, { status: 'ready', readyAt: Date.now(), draftWords, editWords }, changed ? `${finalText.trim()}\n` : undefined);
+  updateDraftFile(filename, { status: 'ready', readyAt: Date.now(), readyBy: oneLine(memberName(req), 60) || null, draftWords, editWords }, changed ? `${finalText.trim()}\n` : undefined);
 
   res.json({ ok: true, status: 'ready', learned: changed });
 });
@@ -2508,6 +2509,32 @@ function postMedia(t, items) {
   return {
     id: item.id, kind: item.kind, title: item.title, url: item.url, source: item.source, check: item.check, making, editUrl: item.editUrl || '',
     usable: Boolean(item.file) && (item.check === 'real' || item.check === 'ok'),
+    // When it became usable: an upload at once, an AI one when it was checked.
+    readyAt: item.check === 'real' ? item.createdAt : item.check === 'ok' ? item.checkedAt || '' : '',
+  };
+}
+
+// Who did each step of a post and when, for the dots on its card (after
+// DLMI's restock progress: a date under every step done). Only what is
+// recorded: the words' Use this, the picture's check, the send's approval
+// and outcome, the results typed or read from Meta. A step with no record
+// shows no name or date.
+const isoOf = (v) => (v ? new Date(typeof v === 'number' ? v : Date.parse(v)).toISOString() : '');
+function postTrail(t, words, media, actions, results) {
+  const a = t.draft && actions.find((x) => x.draft === t.draft && !['rejected', 'expired'].includes(x.status));
+  const out = a && ['published', 'done'].includes(a.status) ? a : null;
+  return {
+    start: t.by ? { by: t.by } : null,
+    words: words && words.readyAt ? { at: isoOf(words.readyAt), by: words.readyBy || '' } : null,
+    picture: media && media.usable && media.readyAt ? { at: isoOf(media.readyAt), by: '' } : null,
+    post: a && ['pending', 'scheduled', 'running', 'published', 'done'].includes(a.status)
+      ? {
+        prepared: a.proposedBy ? { at: a.createdAt, by: a.proposedBy.replace(/\s*\([^)]*\)$/, '') } : null,
+        approved: a.decidedAt ? { at: a.decidedAt, by: /^owner\b/i.test(a.decidedBy || '') ? '' : String(a.decidedBy || '').replace(/,\s*signed off$/i, '').replace(/\s*\([^)]*\)$/, '') } : null,
+        out: out ? { at: out.updatedAt || out.decidedAt || '' } : null,
+      }
+      : t.done && t.doneAt ? { out: { at: t.doneAt } } : null,
+    results: results ? { at: results.at || '', by: results.source === 'meta' ? 'Meta' : (t.results && t.results.by) || '' } : null,
   };
 }
 
@@ -2534,6 +2561,7 @@ function postView(business, t, sends, actions, items) {
     ? brandCheck({ preview: postText(words.body), business, action: '', summary: `${t.skill} ${t.platform}` })
     : [];
   if (media && !media.usable && !media.making && media.check === 'pending') warnings.push('The AI photo or video is not checked yet: compare it with your real product first.');
+  const results = RESULTS.postResults({ tasks: [t], actions, insights: metaInsightsCached(business) })[0];
   return {
     ...t,
     stage: t.done ? 'done' : stage,
@@ -2542,8 +2570,9 @@ function postView(business, t, sends, actions, items) {
       picture: { needed: needsPicture(t) || Boolean(media) || Boolean(t.pictureDraft), draft: pictureOnly ? t.draft : t.pictureDraft, media, poster: CANVA.jobsFor(business, posterDraft(t.id))[0] || null },
       when: { draft: t.whenDraft || '', postAt: t.postAt || '', scheduledAt: scheduled && scheduled.payload ? scheduled.payload.scheduledAt || '' : '', out: lastSend(t, actions) },
       check: { ran: Boolean(words) && !pictureOnly, warnings, deeper: t.checkDraft && readDraft(t.checkDraft) ? t.checkDraft : '' },
-      results: RESULTS.postResults({ tasks: [t], actions, insights: metaInsightsCached(business) })[0],
+      results,
     },
+    trail: postTrail(t, words, media, actions, results && results.results),
   };
 }
 
@@ -2846,7 +2875,7 @@ app.post('/plan/tasks/:id/results', (req, res) => {
   if (!fromDashboard(req)) return res.status(403).json({ error: 'Only the dashboard can do this.' });
   const business = planBusiness(req.body && req.body.clientName);
   if (business === null) return res.status(400).json({ error: 'Unknown business.' });
-  const out = PLANS.setResults(business, req.params.id, req.body.results || null);
+  const out = PLANS.setResults(business, req.params.id, req.body.results || null, memberName(req));
   if (out.error) return res.status(400).json(out);
   res.json(planView(business));
 });
