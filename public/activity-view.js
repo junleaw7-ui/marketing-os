@@ -137,7 +137,7 @@
         try {
           const out = await postDashboard(`/actions/${encodeURIComponent(a.id)}/decide`, { decision, confirm: true, acknowledgeWarnings: Boolean(ack && ack.checked), signedOff: Boolean(sign && sign.checked) });
           showToast(decision === 'reject' ? 'Not sent.' : (out.action.result || (out.action.status === 'scheduled' ? 'Approved. It goes out at its time.' : 'Approved.')), ['failed'].includes(out.action.status) ? 'error' : 'success');
-          refreshApprovalsCount();
+          refreshMenuCounts();
           renderActivity(view);
         } catch (err) { showToast(err.message, 'error'); yes.disabled = false; }
       };

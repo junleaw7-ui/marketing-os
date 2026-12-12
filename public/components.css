@@ -1965,3 +1965,16 @@ fieldset > .bo-money { margin-top: 10px; }
 .team-copy { display: flex; gap: 8px; }
 .team-copy input { flex: 1; min-width: 0; font: inherit; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--fill-strong); color: inherit; }
 .act-approve { margin: 10px 0; }
+
+/* View as (team-view.js): a strip on every page while an admin looks as
+   another role. */
+.viewas-bar {
+  position: sticky; top: 0; z-index: 31; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  padding: 8px 16px; background: var(--tomato-soft); color: var(--tomato-ink); font-size: var(--fs-sm);
+  border-bottom: 1px solid var(--border); animation: bell-in 260ms var(--ease-out) both;
+}
+.viewas-bar .link-btn { margin-left: auto; color: inherit; font-weight: 700; }
+.team-viewas, .team-alerts { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--border); }
+.team-viewas .seg { margin-bottom: 0; flex-wrap: wrap; }
+.switch-row { display: flex; align-items: flex-start; gap: 10px; margin: 6px 0 12px; font-size: var(--fs-sm); cursor: pointer; }
+.switch-row input { margin-top: 3px; accent-color: var(--ink); }

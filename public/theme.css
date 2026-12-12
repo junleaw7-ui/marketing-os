@@ -695,3 +695,46 @@ html, body { overflow-x: clip; }
 #view h3 { font-size: var(--fs-lg); }
 #view button, #view input, #view select, #view textarea { font-family: var(--font); }
 #view button:not([class]) { font-size: var(--fs-sm); }
+
+/* ---------- The bell (notices-view.js) ----------
+ * After the Component Library's Activity Feed: a count that pops, a list
+ * that staggers in, a dot on what is new. */
+.bell { position: relative; flex-shrink: 0; }
+.pagebar .bell { margin-left: auto; }
+.pagebar .bell + .theme-btn { margin-left: 0; }
+.bell-btn { position: relative; width: 34px; height: 34px; }
+.bell-btn:hover .licon { animation: bell-ring 600ms var(--ease-out); transform-origin: 50% 10%; }
+@keyframes bell-ring { 20% { transform: rotate(14deg); } 45% { transform: rotate(-10deg); } 70% { transform: rotate(5deg); } }
+.bell-count {
+  position: absolute; top: 1px; right: 0; min-width: 17px; padding: 0 4px;
+  border-radius: 999px; background: var(--tomato); color: #161514;
+  font: 700 0.62rem/17px var(--mono); text-align: center; pointer-events: none;
+}
+.bell-count[hidden] { display: none; }
+.bell-count.is-pop { animation: side-pop 360ms cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+.bell-pop {
+  position: fixed; z-index: 90; width: min(340px, calc(100vw - 24px));
+  background: var(--paper); border: 1.5px solid var(--ink); border-radius: 14px; box-shadow: 4px 4px 0 0 var(--ink);
+  animation: popIn 240ms var(--ease-out) both; transform-origin: top left; overflow: hidden;
+}
+.bell-head { padding: 10px 14px 8px; border-bottom: 1px solid var(--border); font-size: var(--fs-md); }
+.bell-body { max-height: min(420px, 60vh); overflow-y: auto; }
+.bell-empty { margin: 0; padding: 18px 14px; color: var(--text-secondary); font-size: var(--fs-sm); }
+.bell-list { list-style: none; margin: 0; padding: 4px; }
+.bell-list li { animation: bell-in 320ms var(--ease-out) both; animation-delay: calc(var(--i) * 30ms); }
+@keyframes bell-in { from { opacity: 0; transform: translateY(6px); } }
+.bell-item { display: flex; align-items: flex-start; gap: 10px; padding: 9px 10px; border-radius: 10px; color: var(--ink); text-decoration: none; transition: background 160ms ease; }
+.bell-item:hover, .bell-item:focus-visible { background: var(--fill); }
+.bell-ico { display: grid; place-items: center; flex-shrink: 0; width: 28px; height: 28px; border-radius: 50%; background: var(--fill); color: var(--text-secondary); }
+.tone-todo .bell-ico { background: var(--tomato-soft); color: var(--tomato-ink); }
+.tone-good .bell-ico { color: var(--success); }
+.tone-bad .bell-ico { color: var(--tomato-ink); }
+.bell-text { flex: 1; min-width: 0; font-size: var(--fs-sm); line-height: 1.4; }
+.bell-item.is-new .bell-text { font-weight: 600; }
+.bell-text time { display: block; margin-top: 2px; font: 400 var(--fs-xs) var(--mono); color: var(--text-tertiary); }
+.bell-dot { flex-shrink: 0; width: 8px; height: 8px; margin-top: 6px; border-radius: 50%; background: var(--tomato); }
+@media (prefers-reduced-motion: reduce) {
+  .bell-list li, .bell-pop, .bell-count.is-pop { animation: none; }
+  .bell-btn:hover .licon { animation: none; }
+}
+body.no-sidebar .bell { display: none; }

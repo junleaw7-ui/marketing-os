@@ -169,7 +169,7 @@
     const client = state.activeClient;
     const only = new URLSearchParams(location.hash.split('?')[1] || '').get('app') || '';
     const { messages, gmail, gmailReady } = await fetchJson(`/inbox?client=${encodeURIComponent(client)}`);
-    refreshApprovalsCount(); // the menu's counts follow the list
+    refreshMenuCounts(); // the menu's counts follow the list
     const shown = messages.filter((m) => !only || appOf(m) === only);
     const byApp = ORDER.map((a) => ({ app: a, list: shown.filter((m) => appOf(m) === a) })).filter((g) => g.list.length || g.app === only);
     const openCount = shown.filter((m) => !['done', 'replied'].includes(m.status)).length;
@@ -366,7 +366,7 @@
           // A writer leaves the reply waiting for a manager (Needs you).
           if (!canApprove()) {
             showToast('Sent for approval. A manager sees it in Needs you.', 'success');
-            refreshApprovalsCount();
+            refreshMenuCounts();
             rerender({ skipGmail: true });
             return;
           }
@@ -379,7 +379,7 @@
             const out = await postDashboard(`/actions/${encodeURIComponent(pending.id)}/decide`, { decision: 'approve', confirm: true, acknowledgeWarnings: ack.checked, signedOff: sign.checked });
             const ok = out.action && out.action.status === 'done';
             showToast(ok ? `Sent to ${m.from || 'them'}.` : (out.action.result || 'It could not be sent.'), ok ? 'success' : 'error');
-            refreshApprovalsCount();
+            refreshMenuCounts();
             rerender({ skipGmail: true });
           } catch (err) { showToast(err.message, 'error'); yes.disabled = false; }
         });

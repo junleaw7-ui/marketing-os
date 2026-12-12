@@ -142,7 +142,7 @@ function switchBusiness(name) {
   renderBusinessSelect();
   if (currentRoute() === '/welcome') location.hash = '#/';
   else router();
-  refreshApprovalsCount();
+  refreshMenuCounts();
 }
 
 /* ---------- Global search (opened from the menu or Ctrl K) ---------- */
@@ -392,6 +392,10 @@ document.addEventListener('keydown', (e) => {
   }
 });
 
+// View as (admins): pages are drawn for another role; the server still
+// checks every change against the real one. Lasts until the page reloads.
+const viewAsQ = () => (state.viewAs ? `&as=${encodeURIComponent(state.viewAs)}` : '');
+
 async function fetchJson(url) {
   const res = await fetch(url);
   if (!res.ok) throw new Error(`Request failed: ${res.status}`);
@@ -597,7 +601,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }));
   router();
   renderBusinessSelect();
-  refreshApprovalsCount();
+  refreshMenuCounts();
   // New emails come in by themselves: Gmail is checked every 15 minutes
   // while the dashboard is open, for the business picked (only if Gmail is
   // switched on for it; the server asks Gmail at most once a minute).
@@ -607,7 +611,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const out = await postDashboard('/inbox/check-gmail', { clientName: state.activeClient });
       if (out.added) {
         showToast(`${out.added} new email${out.added === 1 ? '' : 's'} in Messages.`, 'success');
-        refreshApprovalsCount();
+        refreshMenuCounts();
         if (currentRoute() === '/inbox') router();
       }
     } catch (err) { /* Gmail off for this business, or not reachable: try next time */ }
@@ -857,7 +861,7 @@ const NEEDS_ICON = { inbox: 'message', outbox: 'send', failed: 'shield', paused:
 async function renderHomeNeeds(el) {
   const client = state.activeClient;
   let data;
-  try { data = await fetchJson(`/needs?${mediaQ()}`); } catch (err) { el.hidden = true; return; }
+  try { data = await fetchJson(`/needs?${mediaQ()}${viewAsQ()}`); } catch (err) { el.hidden = true; return; }
   if (client !== state.activeClient || !document.body.contains(el)) return;
   el.removeAttribute('aria-busy');
   // This week's posts have their own list under Needs you on Home.
@@ -1082,7 +1086,7 @@ async function renderWelcome(view) {
     setActiveClient(btn.dataset.openBusiness);
     state.scheduleStatus = null;
     await renderBusinessSelect();
-    refreshApprovalsCount();
+    refreshMenuCounts();
     location.hash = '#/';
   }));
 }
@@ -1901,7 +1905,8 @@ async function renderSendingCard(box) {
       ${line(st.email && st.email.ready, brandIcon('gmail', 18), 'Email posts and replies:', st.email && st.email.ready ? `Sent from ${st.email.from} after you approve. ${st.email.count} customer${st.email.count === 1 ? '' : 's'} agreed to emails.` : (st.email && st.email.reason) || '')}
       ${line(false, brandIcon('whatsapp', 18), 'WhatsApp posts:', 'You send them from the WhatsApp Business app with your broadcast lists (Messages → Customers).')}
     </ul>
-    <label class="send-pause"><input type="checkbox" id="send-pause"${acts.paused ? ' checked' : ''}> <span><b>Pause all sending</b></span></label>`;
+    ${canApprove() ? `<label class="send-pause"><input type="checkbox" id="send-pause"${acts.paused ? ' checked' : ''}> <span><b>Pause all sending</b></span></label>` : acts.paused ? '<p class="ins-report-meta">Sending is paused. A manager or admin can switch it back on.</p>' : ''}`;
+  if (!canApprove()) return;
   box.querySelector('#send-pause').addEventListener('change', async (e) => {
     try {
       const out = await postDashboard('/actions/pause', { paused: e.target.checked });
@@ -2593,21 +2598,23 @@ const ACTION_STATUS = {
   rejected: 'Rejected', expired: 'Expired',
 };
 
-// The menu's counts: messages still to answer, in all and per app, plus
-// items waiting for an OK.
-async function refreshApprovalsCount() {
+// The menu's counts, each on its own page (after DLMI's shell): messages
+// still to answer (in all and per app) on Messages, this week's posts that
+// need a step on Posts, sends waiting for an OK on Activity (managers and
+// admins only), and unread alerts on the bell. One call: GET /counts.
+// Called after anything that changes them; a burst of calls makes one read.
+let menuCountsTimer = null;
+function refreshMenuCounts() {
+  clearTimeout(menuCountsTimer);
+  menuCountsTimer = setTimeout(loadMenuCounts, 150);
+}
+async function loadMenuCounts() {
   const business = state.activeClient;
   try {
-    const client = encodeURIComponent(business);
-    const [data, inbox] = await Promise.all([
-      fetchJson(`/actions?client=${client}`),
-      fetchJson(`/inbox?client=${client}`).catch(() => ({ messages: [] })),
-    ]);
+    const c = await fetchJson(`/counts?client=${encodeURIComponent(business)}${viewAsQ()}`);
     if (business !== state.activeClient) return; // switched meanwhile
-    const open = (inbox.messages || []).filter((m) => m.status === 'new' || m.status === 'drafted');
-    const counts = { all: data.actions.filter((a) => a.status === 'pending').length + open.length };
-    open.forEach((m) => { const id = inboxAppId(m); counts[id] = (counts[id] || 0) + 1; });
-    paintMenuCounts(counts);
+    paintMenuCounts({ ...c.messages, posts: c.posts, waiting: c.waiting });
+    if (window.NOTICES) NOTICES.paint(c.notices);
   } catch (err) { paintMenuCounts({}); }
 }
 
@@ -6169,7 +6176,7 @@ async function openScheduleForm(draftFile, body, opts = {}) {
     const id = actionId;
     actionId = '';
     try { await postDashboard(`/actions/${encodeURIComponent(id)}/decide`, { decision: 'reject', confirm: true }); } catch (err) { /* already gone */ }
-    refreshApprovalsCount();
+    refreshMenuCounts();
   };
   let release = () => {};
   const close = async () => { await discard(); wrap.remove(); release(); };
@@ -6278,7 +6285,7 @@ async function openScheduleForm(draftFile, body, opts = {}) {
       actionId = '';
       wrap.remove();
       release();
-      refreshApprovalsCount();
+      refreshMenuCounts();
       showToast('Sent for approval. A manager sees it in Needs you.', 'success');
       router();
     });
@@ -6308,7 +6315,7 @@ async function openScheduleForm(draftFile, body, opts = {}) {
         wrap.remove();
         release();
         state.history = null;
-        refreshApprovalsCount();
+        refreshMenuCounts();
         router();
       } catch (err) {
         go.disabled = false;

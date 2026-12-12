@@ -137,4 +137,23 @@ test('a Canva poster asks for a words check, not a product compare', () => {
   assert.match(r.items[0].detail, /word, price/);
 });
 
+test('a writer sees sends as waiting for a manager, not for their OK', () => {
+  const actions = [{ id: 'a1', status: 'pending', summary: 'Facebook post', createdAt: iso(-1), expiresAt: iso(5), proposedBy: 'Aina (Writer)' }];
+  const w = buildNeeds({ now, actions, role: 'writer' }).items[0];
+  assert.match(w.title, /^Waiting for a manager/);
+  assert.strictEqual(w.urgent, false);
+  assert.strictEqual(w.go.label, 'See it');
+  const m = buildNeeds({ now, actions, role: 'manager' }).items[0];
+  assert.match(m.title, /^Waiting for your OK/);
+  assert.strictEqual(m.urgent, true);
+  assert.strictEqual(m.go.label, 'Look and approve');
+});
+
+test('the backup and the Meta token are shown to admins only', () => {
+  const backup = { error: 'Disk full', last: { at: iso(-72) } };
+  const tokens = [{ level: 'bad', label: 'Facebook Page token', text: 'It stopped.' }];
+  assert.deepStrictEqual(buildNeeds({ now, backup, tokens, metaLinked: true, role: 'writer' }).items, []);
+  assert.strictEqual(buildNeeds({ now, backup, tokens, metaLinked: true, role: 'admin' }).total, 2);
+});
+
 console.log(`\n${passed} passed`);

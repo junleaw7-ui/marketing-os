@@ -17,7 +17,9 @@ const crypto = require('crypto');
 const EXPIRE_HOURS = 72;
 const ID_RE = /^[a-z0-9]{8,32}$/;
 
-function createActions(root) {
+// onLog(line): told of every step after it is written (the bell's team-chat
+// alert, live updates). A listener that fails never stops the step.
+function createActions(root, { onLog = null } = {}) {
   const dir = path.join(root, 'actions');
   const logPath = path.join(root, 'logs', 'actions.log');
 
@@ -33,6 +35,7 @@ function createActions(root) {
       summary: action.summary, ...extra,
     };
     fs.appendFileSync(logPath, JSON.stringify(line) + '\n');
+    if (onLog) { try { onLog(line); } catch (err) { /* never blocks a step */ } }
   }
 
   function read(id) {

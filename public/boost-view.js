@@ -166,7 +166,7 @@
       const id = actionId;
       actionId = '';
       try { await send(`/actions/${encodeURIComponent(id)}/decide`, { decision: 'reject', confirm: true }); } catch (err) { /* already gone */ }
-      refreshApprovalsCount();
+      refreshMenuCounts();
     };
     const m = openModal({ title: 'Advertise a post', size: 'lg', onClose: discard, html: `<div class="bo-wait">${licon('megaphone', 26)}<span>Getting your posts…</span></div>` });
     m.wrap.classList.add('bo-modal');
@@ -319,7 +319,7 @@
           const out = await send(`/actions/${encodeURIComponent(id)}/decide`, { decision: 'approve', confirm: true, acknowledgeWarnings: Boolean(ack), signedOff: Boolean(sign) });
           if (out.action.status !== 'done') failed = out.action.result || 'The ad did not start.';
         } catch (err) { failed = err.message; }
-        refreshApprovalsCount();
+        refreshMenuCounts();
         refreshAds();
         if (failed) {
           if (!m.wrap.isConnected) { showToast(failed, 'error'); return; }

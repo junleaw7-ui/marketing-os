@@ -14,9 +14,9 @@ const MENU = [
   { id: 'home', icon: 'house', label: 'Home', href: '#/', on: (r) => r === '/' },
   { id: 'new', icon: 'circle-plus', label: 'New post', newPost: true },
   {
-    id: 'posts', icon: 'images', label: 'Posts', open: true,
+    id: 'posts', icon: 'images', label: 'Posts', open: true, count: 'posts',
     items: [
-      { href: '#/posts', label: 'This week', on: (r) => r === '/posts' },
+      { href: '#/posts', label: 'This week', count: 'posts', on: (r) => r === '/posts' },
       { href: '#/posts?plan=1', label: 'Plan my week' },
       { href: '#/calendar', label: 'Calendar', on: (r) => r === '/calendar' },
       { href: '#/history', label: 'All drafts', on: (r) => r === '/history' },
@@ -47,12 +47,12 @@ const MENU = [
     ],
   },
   {
-    id: 'business', icon: 'store', label: 'Business',
+    id: 'business', icon: 'store', label: 'Business', count: 'waiting',
     items: [
       { href: '#/profile', label: 'Brand profile', on: (r) => r === '/profile' || r === '/library' },
       { href: '#/shop', label: 'Shop', on: (r) => r === '/shop' },
       { href: '#/studio', label: 'Photos & videos', on: (r) => r === '/studio' },
-      { href: '#/activity', label: 'Activity', on: (r) => r === '/activity' },
+      { href: '#/activity', label: 'Activity', count: 'waiting', on: (r) => r === '/activity' },
       { href: '#/settings', label: 'Settings', on: (r) => r === '/settings' },
       // Help holds How it works and All tools (12 Dec 2026); tools are also in Search.
       { href: '#/how', label: 'Help', on: (r) => ['/how', '/create', '/more'].includes(r) },
@@ -230,7 +230,7 @@ function paintMenuCounts(counts) {
     }
     el.hidden = !n;
   });
-  document.getElementById('pagebar-dot').hidden = !counts.all;
+  document.getElementById('pagebar-dot').hidden = !(counts.all || counts.posts || counts.waiting);
 }
 
 /* ---------- Show or hide the menu ---------- */

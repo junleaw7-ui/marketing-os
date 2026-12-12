@@ -49,6 +49,8 @@ const { unwrapLines } = require('./unwrap');
 const { createSheetsReader } = require('./sheets-read');
 const { createCanvaMaker } = require('./canva');
 const { buildNeeds } = require('./needs');
+const { buildNotices, createNoticeReads } = require('./notices');
+const { createTeamAlerts } = require('./team-alerts');
 const { words: countWords, wordEdits, editShare } = require('./edits');
 const { createOnline } = require('./online');
 const TOKEN_EXPIRY = createTokenExpiry();
@@ -136,6 +138,14 @@ app.use((req, res, next) => {
 const memberName = (req) => (req && req.member && !req.member.solo ? req.member.name : '');
 // Team changes go to the actions log (not from the look-only copy).
 const teamLog = (entry) => { if (!PREVIEW) logLine('actions.log', JSON.stringify({ time: new Date().toISOString(), ...entry })); };
+// The role pages are drawn for. An admin may look as another role (View as,
+// the ?as= on display-only reads); the server still checks every change
+// against the real role, as before.
+const shownRole = (req) => {
+  const real = (req && req.member && req.member.role) || 'admin';
+  const as = req && req.query && typeof req.query.as === 'string' ? req.query.as : '';
+  return real === 'admin' && ['manager', 'writer', 'viewer'].includes(as) ? as : real;
+};
 // Who did it, for the activity log: the member's name, or the owner.
 const who = (req) => (req && req.member && !req.member.solo ? `${req.member.name} (${req.member.roleLabel})` : APPROVER);
 
@@ -197,6 +207,24 @@ app.post('/team/members/:id/role', (req, res) => {
   if (out.error) return res.status(400).json(out);
   teamLog({ event: `made ${out.member.name} ${out.member.roleLabel}`, business: 'all', by: who(req) });
   res.json({ members: TEAM.list() });
+});
+// Team chat alerts (admin): the webhook link is never sent back to the page.
+app.get('/team/alerts', (req, res) => res.json(TEAM_ALERTS.view()));
+app.post('/team/alerts', (req, res) => {
+  if (!fromDashboard(req)) return res.status(403).json({ error: 'Only the dashboard can do this.' });
+  if (PREVIEW || ONLINE) return res.status(403).json({ error: 'Team chat alerts are not available here.' });
+  const out = TEAM_ALERTS.save(req.body || {});
+  if (out.error) return res.status(400).json(out);
+  teamLog({ event: out.on ? 'turned team chat alerts on' : 'turned team chat alerts off', business: 'all', by: who(req) });
+  res.json(out);
+});
+app.post('/team/alerts/test', async (req, res) => {
+  if (!fromDashboard(req)) return res.status(403).json({ error: 'Only the dashboard can do this.' });
+  try {
+    const out = await TEAM_ALERTS.test();
+    if (!out.sent) return res.status(400).json({ error: 'Turn the alerts on first.' });
+    res.json({ ok: true });
+  } catch (err) { res.status(502).json({ error: err.message }); }
 });
 app.post('/team/members/:id/delete', (req, res) => {
   if (!fromDashboard(req)) return res.status(403).json({ error: 'Only the dashboard can do this.' });
@@ -931,7 +959,15 @@ function isKnownBusiness(clientName) {
 // pause-all switch, and a brand check before approval. Unlike pendpost,
 // approving is not a tool the model can call: only these HTTP routes,
 // reachable from the dashboard page, can approve.
-const ACTIONS = createActions(ROOT);
+// Every step is also told to the team's chat (team-alerts.js) and to open
+// pages (live updates); neither can stop a step.
+const TEAM_ALERTS = createTeamAlerts({ file: path.join(ROOT, 'actions', 'team-alerts.json'), disabled: PREVIEW || Boolean(ONLINE) });
+const ACTIONS = createActions(ROOT, {
+  onLog: (line) => {
+    TEAM_ALERTS.fromLog(line, (err) => logLine('errors.log', `[${new Date().toISOString()}] [team alert] ${err.message}`));
+    if (typeof liveTell === 'function') liveTell(line.business === 'marketing-os' ? '' : line.business, 'actions');
+  },
+});
 // The online copy keeps its data on the host's own disk.
 const BACKUPS = ONLINE ? null : createBackups({ root: ROOT });
 // Facebook and Instagram posts go out from Marketing OS itself
@@ -3573,7 +3609,56 @@ app.post('/backups/run', async (req, res) => {
 });
 
 // Needs you (needs.js): what only the owner can do, gathered for Home.
-app.get('/needs', mediaRoute((b) => {
+// What each of this week's posts needs next, from the post cards.
+function unfinishedPosts(b) {
+  const tasks = (planView(b).plan || {}).tasks || [];
+  const open = tasks.filter((t) => !t.done && !['sent', 'scheduled', 'waiting'].includes(t.stage));
+  const needsWords = (t) => t.post.words.needed && !['ready'].includes(t.post.words.stage);
+  const needsPicture = (t) => t.post.picture.needed && !(t.post.picture.media && t.post.picture.media.usable);
+  const words = open.filter(needsWords).length;
+  const picture = open.filter((t) => !needsWords(t) && needsPicture(t)).length;
+  return { total: open.length, words, picture, when: open.length - words - picture };
+}
+
+/* ---------- The bell and the menu counts (notices.js) ---------- */
+// Brand profile versions waiting for an OK; set up with the Brand profile routes.
+let BRAND_VERSIONS = null;
+const NOTICE_READS = createNoticeReads(PREVIEW ? path.join(require('os').tmpdir(), `marketing-os-preview-notices-${process.pid}.json`) : path.join(ROOT, 'actions', 'notices-read.json'));
+const noticeMe = (req) => {
+  const m = (req && req.member) || TEAM_OWNER;
+  return { id: m.id || 'owner', name: m.solo ? '' : m.name, role: shownRole(req), solo: Boolean(m.solo) };
+};
+function noticesFor(b, req) {
+  const me = noticeMe(req);
+  return buildNotices({ entries: actionLog(b), brand: BRAND_VERSIONS ? BRAND_VERSIONS.list(b) : [], me, readAt: NOTICE_READS.get(me.id) });
+}
+app.get('/notices', mediaRoute((b, body, req) => noticesFor(b, req), { write: false }));
+// Opening the bell marks what is in it as read (any role may).
+app.post('/notices/read', (req, res) => {
+  if (!fromDashboard(req)) return res.status(403).json({ error: 'Only the dashboard can do this.' });
+  if (PREVIEW) return res.json({ ok: true });
+  res.json({ ok: true, at: NOTICE_READS.mark(noticeMe(req).id) });
+});
+// One call for every count on the menu, like DLMI's shell: open messages,
+// this week's posts that need a step, sends waiting for an OK (counted only
+// for those who can approve) and unread alerts.
+app.get('/counts', mediaRoute((b, body, req) => {
+  const role = shownRole(req);
+  // The same sorting as inboxAppId in public/shell.js.
+  const inboxApp = (m) => {
+    const ch = String(m.channel || m.source || '').toLowerCase();
+    return /whatsapp/.test(ch) ? 'whatsapp' : /gmail|email/.test(ch) ? 'gmail' : /insta/.test(ch) ? 'instagram' : /facebook|messenger/.test(ch) ? 'facebook' : 'pasted';
+  };
+  const open = INBOX.list(b).filter((m) => m.status === 'new' || m.status === 'drafted');
+  const messages = { all: open.length };
+  open.forEach((m) => { const id = inboxApp(m); messages[id] = (messages[id] || 0) + 1; });
+  let posts = 0;
+  try { posts = unfinishedPosts(b).total; } catch (err) { posts = 0; }
+  const waiting = ACTIONS.list(b).filter((a) => a.status === 'pending').length;
+  return { messages, posts, waiting: ['manager', 'admin'].includes(role) ? waiting : 0, notices: noticesFor(b, req).unread };
+}, { write: false }));
+
+app.get('/needs', mediaRoute((b, body, req) => {
   const meta = CONNECTORS.list(b).find((a) => a.id === 'meta');
   return buildNeeds({
     messages: INBOX.list(b),
@@ -3587,21 +3672,13 @@ app.get('/needs', mediaRoute((b) => {
         scheduled: Boolean(t.draft) && actions.some((a) => a.draft === t.draft && ['pending', 'scheduled', 'done', 'published', 'sent'].includes(a.status)),
       }));
     })(),
-    unfinished: (() => {
-      // What each of this week's posts needs next, from the post cards.
-      const tasks = (planView(b).plan || {}).tasks || [];
-      const open = tasks.filter((t) => !t.done && !['sent', 'scheduled', 'waiting'].includes(t.stage));
-      const needsWords = (t) => t.post.words.needed && !['ready'].includes(t.post.words.stage);
-      const needsPicture = (t) => t.post.picture.needed && !(t.post.picture.media && t.post.picture.media.usable);
-      const words = open.filter(needsWords).length;
-      const picture = open.filter((t) => !needsWords(t) && needsPicture(t)).length;
-      return { total: open.length, words, picture, when: open.length - words - picture };
-    })(),
+    unfinished: unfinishedPosts(b),
     tokens: TOKEN_EXPIRY.forApp('meta') || [],
     metaLinked: Boolean(meta && meta.linked),
     paused: actionsPaused(),
     backup: BACKUPS ? BACKUPS.status() : null,
     postOf: thisWeekPost(b),
+    role: shownRole(req),
   });
 }, { write: false }));
 app.get('/canva/thumb/:id', (req, res) => {

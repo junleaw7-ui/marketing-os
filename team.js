@@ -34,8 +34,10 @@ const MANAGER = [
   /^\/ads\/approve/, /^\/boosts\/[^/]+\/(stop|resume)$/, /^\/customers\/(delete|import)/,
 ];
 const ADMIN = [
-  /^\/connectors\//, /^\/boosts\/(limits|prepare)$/, /^\/ads\/targets$/, /^\/clients$/, /^\/backups\//, /^\/business-type$/, /^\/team\/(invite|members)/,
+  /^\/connectors\//, /^\/boosts\/(limits|prepare)$/, /^\/ads\/targets$/, /^\/clients$/, /^\/backups\//, /^\/business-type$/, /^\/team\/(invite|members|alerts)/,
 ];
+// Changes anyone signed in may make: marking their own alerts as read.
+const VIEWER = [/^\/notices\/read$/];
 // Open without signing in: the sign-in itself and webhooks (signed by Meta).
 const OPEN = [/^\/team\/(signin|join|status|signout)$/, /^\/signin$/, /^\/join$/, /^\/webhooks\//];
 
@@ -57,6 +59,7 @@ function passwordMatches(password, m) {
 function needs(method, url) {
   const p = String(url || '').split('?')[0];
   if (method === 'GET' || method === 'HEAD') return 'viewer';
+  if (VIEWER.some((r) => r.test(p))) return 'viewer';
   if (ADMIN.some((r) => r.test(p))) return 'admin';
   if (MANAGER.some((r) => r.test(p))) return 'manager';
   return 'writer';
