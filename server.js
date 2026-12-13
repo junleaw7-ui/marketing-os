@@ -305,7 +305,7 @@ app.get('/team/status', (req, res) => res.json({ on: TEAM.on() }));
 // Who is signed in, and (for an admin) the whole team.
 app.get('/team/me', (req, res) => {
   const me = req.member || TEAM_OWNER;
-  res.set('Cache-Control', 'no-store').json({ on: TEAM.on(), signup: !ONLINE && !PREVIEW, me: me.solo ? { name: '', role: 'admin', solo: true } : me, members: me.role === 'admin' && TEAM.on() ? TEAM.list() : [] });
+  res.set('Cache-Control', 'no-store').json({ on: TEAM.on(), signup: !ONLINE && !PREVIEW, online: Boolean(ONLINE), me: me.solo ? { name: '', role: 'admin', solo: true } : me, members: me.role === 'admin' && TEAM.on() ? TEAM.list() : [] });
 });
 
 // The owner lets someone who signed up in, as Owner or Worker, or says no.

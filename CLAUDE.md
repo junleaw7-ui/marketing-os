@@ -465,14 +465,22 @@ what is still working (with the real step it is on) and what is ready, with
 **Open**. The server keeps
 each answer for 2 hours in memory; only restarting the server stops a run.
 
-The online copy (`online.js`, `docs/ONLINE.md`) is for friends to try: a
-Vercel link that passes every page on to an always-on server (Railway,
-`Dockerfile`), both updated from GitHub. It runs only with `ONLINE=1` on
-the host: an access code first, Claude runs capped per day, and posting,
-sending, connected apps and videos refused. It starts without the owner's
-customers, posts or photos. The owner's computer is not affected.
-`npm run try` (`scripts/try-online.js`) is the short version: the same mode
-in a separate copy on the owner's computer, through a cloudflared link.
+The online copy (`online.js`, `docs/ONLINE.md`) is a link anyone can try
+(13 Dec 2026, the owner's choice): Vercel alone runs it (`api/index.js`,
+`vercel.json`), updated from GitHub, and Supabase keeps what people make
+(`cloud-store.js`: text files in the table `mos_files`, photos in Storage,
+brought in before each request and saved after it; run answers also as
+`actions/runs/<id>.json`). Drafts go through Claude's API with the owner's
+key (`claude-api-run.js`, `CLAUDE_VIA_API=1`: attached photos and PDFs
+sent along, only the API's web search for competitor and trend finds). No
+access code and no daily cap (`OPEN=1`, on Vercel unless `ACCESS_CODE` is
+set; `DAILY_RUNS` brings a cap back), no sign-in; posting, sending,
+connected apps, ads, videos and the cut-out say "This needs Marketing OS
+installed on your own computer". It starts without the owner's customers,
+posts or photos. The owner's computer is not affected. Not yet run on
+Vercel or Supabase. The Railway set-up (`Dockerfile`) still works;
+`npm run try` (`scripts/try-online.js`) is a short try on the owner's
+computer, through a cloudflared link.
 
 Data files are saved with `writeSafe` (`safe-write.js`), never a plain
 `writeFileSync`. `backup.js` copies everything but `.env` once a day to a
@@ -532,7 +540,8 @@ a draft's prompt.
   the owner decides (owner's choice: build in Test, apply later). Shopee and
   Lazada report files: typed in for now; bring them in once a real report
   from each app has been seen.
-- Online copy: never run on a real host. Follow `docs/ONLINE.md`.
+- Online copy: never run on a real host. Follow `docs/ONLINE.md` (Vercel +
+  Supabase; the owner adds the keys there).
 - Evaluation: two people still have to score the Study A and C drafts, and
   the owner sessions are not done (`evaluation/README.md`). Leave results
   as [PENDING] until there is real data.

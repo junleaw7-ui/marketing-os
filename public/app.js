@@ -6323,7 +6323,27 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 });
 
-function readFileBase64(file) {
+// The online copy on Vercel takes at most 4.5 MB a request: a big photo is
+// made smaller first (longest side 2400 px, JPEG). On the owner's computer
+// every file goes as it is.
+const ONLINE_MAX_BYTES = 3 * 1024 * 1024;
+async function smallerPhoto(file) {
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, 2400 / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+  canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  const blob = await new Promise((r) => { canvas.toBlob(r, 'image/jpeg', 0.86); });
+  return blob ? new File([blob], file.name.replace(/\.[^.]+$/, '.jpg'), { type: 'image/jpeg' }) : file;
+}
+async function readFileBase64(file) {
+  if (state.team && state.team.online && file && file.size > ONLINE_MAX_BYTES && /^image\/(jpeg|png|webp|heic|heif)$/i.test(file.type || '')) {
+    try { file = await smallerPhoto(file); } catch (err) { /* sent as it is */ }
+  }
+  if (state.team && state.team.online && file && file.size > ONLINE_MAX_BYTES) {
+    throw new Error('This file is too big for the online copy (3 MB at most). On your own computer there is no such limit.');
+  }
   return new Promise((resolve, reject) => {
     const r = new FileReader();
     r.onload = () => resolve(String(r.result).split(',')[1] || '');

@@ -1,83 +1,115 @@
-# The online copy (Vercel link)
+# The online copy (Vercel + Supabase)
 
-Friends open a Vercel link, type an access code, and can write drafts and
-make photos while the owner's computer is off.
+A link anyone can open to try Marketing OS while your computer is off: for
+teachers, examiners and friends. It runs on Vercel alone, keeps what people
+make in Supabase, and updates by itself each time GitHub is updated.
 
-- **Vercel** holds the link and passes every page on to the server.
-- **Railway** runs the server all day and keeps what people make on a disk.
-- Both update by themselves each time GitHub is updated.
+- **Vercel** runs Marketing OS (`api/index.js`). It writes drafts through
+  Claude's API with your key, and makes photos with your Gemini key.
+- **Supabase** keeps everything people make (`cloud-store.js`): text files
+  in a table, photos in Storage.
+- **No password and no daily limit** (your choice, 13 Dec 2026): anyone
+  with the link can use it and spend your Claude and Gemini credit. Set a
+  monthly spending limit on both accounts (step 4).
+- No sign-in online. Everyone shares one copy and sees each other's work.
+- It starts with AP Hair's brand profile only: none of your customers,
+  posts or photos.
 
-The online copy starts empty: AP Hair's brand profile and to-do list only,
-with no customers, posts, photos or run history. Everyone with the code
-shares one copy and sees each other's work. Posting, sending, connected
-apps and videos are switched off there (`online.js`).
-
-## Short try from your own computer
-
-No Railway, Vercel or GitHub push needed. Run `npm run try`: it prints a
-link and an access code. Keep the window open and the computer awake;
-Ctrl+C closes the link. The link and code are new each time. It runs a
-separate copy without your customers, posts or photos, and uses this
-computer's Claude sign-in (at most 30 runs a day) and your Gemini key.
+What it does not do (it says "This needs Marketing OS installed on your own
+computer", 需要安装到自己电脑上才能使用): posting and sending, connected
+apps, ads, videos, and keeping the real product in AI photos (the cut-out).
+Photos over 3 MB are made smaller before they are sent.
 
 ## You need
 
-- A Claude API key with credit: https://platform.claude.com
-- A Gemini API key with billing on, for photos
-- A Railway account on a paid plan, and a Vercel account, both signed in with GitHub
+- A Claude API key with credit: https://platform.claude.com → API keys
+- A Gemini API key with billing on, for photos (the same one as in `.env`)
+- A Vercel account and a Supabase account, both signed in with GitHub (the
+  free plans are enough)
 
-## 1. Railway (the server)
+## 1. Supabase (where things are kept)
 
-1. New project → Deploy from GitHub repo → `junleaw7-ui/marketing-os`.
-2. Add a volume to the service with the mount path `/data`.
-3. Variables:
+1. https://supabase.com → New project. Any name, a strong database
+   password (keep it; Marketing OS does not need it), region Singapore.
+2. When it is ready: SQL Editor → New query, paste this, Run:
+
+   ```sql
+   create table if not exists mos_files (
+     path text primary key,
+     body text,
+     is_binary boolean not null default false,
+     size bigint not null default 0,
+     deleted boolean not null default false,
+     updated_at timestamptz not null default now()
+   );
+   create index if not exists mos_files_updated on mos_files (updated_at);
+   alter table mos_files enable row level security;
+   ```
+
+   "Success. No rows returned" is right. Row level security with no rules
+   means only the server's secret key can read or change it.
+3. Storage → New bucket: name `marketing-os`, **not** public.
+4. Project Settings → API (or API Keys): copy the **Project URL** and the
+   **secret** key (`sb_secret_...`; on older projects the `service_role`
+   key). Never put the secret key in GitHub or in a page.
+
+## 2. Vercel (the link)
+
+1. https://vercel.com → Add New → Project → import
+   `junleaw7-ui/marketing-os`. Leave Framework as "Other"; `vercel.json`
+   sets the rest.
+2. Before Deploy, open Environment Variables and add:
 
    | Name | Value |
    |---|---|
    | `ANTHROPIC_API_KEY` | your Claude API key |
    | `GEMINI_API_KEY` | your Gemini key |
-   | `ACCESS_CODE` | the code friends type, 10 characters or more |
-   | `PUBLIC_URL` | the Vercel address, e.g. `https://marketing-os-try.vercel.app` |
-   | `DAILY_RUNS` | optional: Claude runs a day for everyone together (60 if left out) |
+   | `SUPABASE_URL` | the Project URL from step 1.4 |
+   | `SUPABASE_SECRET_KEY` | the secret key from step 1.4 |
 
-   Do not add the Meta, Gmail or Higgsfield keys.
-4. Settings → Networking → Generate Domain. Copy the address.
+   Optional: `DAILY_RUNS` (a number) puts back a daily limit on drafts;
+   `ACCESS_CODE` (10 characters or more) puts back a code to get in.
+   Do not add the Meta, Gmail, TikTok, Google or Higgsfield keys.
+3. Deploy. The address is on the project page (`https://....vercel.app`).
 
-## 2. Vercel (the link)
+## 3. Try it
 
-1. Add New → Project → import `junleaw7-ui/marketing-os`.
-2. Environment variable `BACKEND_URL` = the Railway address, with `https://`.
-3. Deploy. If the address Vercel gives is not the one in `PUBLIC_URL`,
-   correct `PUBLIC_URL` in Railway.
+Open the link on a phone. Set up a business or open AP Hair, write one
+draft, upload one phone photo and make one picture. Open the link on a
+second device: the same draft and photo are there. In Supabase, Table
+Editor → `mos_files` now has rows.
 
-## 3. Before sharing
+## 4. Before sharing
 
-1. Set a monthly spending limit on the Claude and Gemini accounts.
-2. Open the Vercel link on a phone, type the code, write one draft, upload
-   one phone photo and make one picture.
-3. Send friends the link and the code separately.
+Set a monthly spending limit on the Claude account
+(platform.claude.com → Settings → Limits) and on the Gemini account
+(Google Cloud billing → Budgets). Without a password, these limits are
+what protect your money.
 
-To lock everyone out, change `ACCESS_CODE` in Railway.
+## How it works (for whoever looks after it)
 
-## For the owner and their workers (posting and sending on)
+- `vercel.json` sends every address to one function, `api/index.js`
+  (up to 300 seconds a request, which covers a draft or a week plan).
+- On each start the function copies the app's data folders to `/tmp`,
+  fills them from Supabase, and loads `server.js` with `MOS_SERVERLESS=1`
+  (no listening, no clocks) and `CLAUDE_VIA_API=1`.
+- `claude-api-run.js` sends the same prompt the `claude` program gets on
+  your computer to Claude's API, with the attached photos and PDFs, and
+  for competitor checks and trend finds the API's web search tool and
+  nothing else. If the model declines, the API tries another model
+  (refusal fallbacks).
+- Before each request the function brings in what other instances
+  changed; after it, it saves what changed (`cloud-store.js`). A run's
+  answer is also kept as `actions/runs/<id>.json`, so a refreshed page
+  finds it on any instance. If two people change the same file at the
+  same moment, the later save wins.
+- Without `SUPABASE_URL` it still runs, but forgets everything whenever
+  Vercel starts a new instance.
 
-The same online copy becomes the business's own once the owner turns on sign-in:
+The Railway set-up (`Dockerfile`, `railway.json`, `scripts/online-start.js`)
+still works for a copy that runs the `claude` program on a server of its own,
+but is no longer needed.
 
-1. Open the Vercel link, type the access code, go to Settings → Team and
-   turn on sign-in. You are the owner. From then on the access code is not
-   asked: everyone signs in with their own email and password.
-2. Invite each worker with a link (Settings → Team). There are two roles:
-   Owner and Worker.
-3. Posting to Facebook and Instagram, email posts and replies now work
-   online. The owner or a worker checks and approves each one. A worker
-   can start an ad within the owner's limits; the limits are the owner's
-   only.
-4. For posting, add the business's own keys to Railway (the same names as
-   in `.env`, see `docs/APP_SETUP.md`): `META_PAGE_ID`,
-   `META_PAGE_ACCESS_TOKEN`, `META_IG_USER_ID`, and for email
-   `GMAIL_USER` and `GMAIL_APP_PASSWORD`. The Claude program never gets
-   these keys. Facebook and Instagram numbers are then read every hour.
-5. The server posts scheduled posts only while it runs: keep the Railway
-   service always on.
-
-Not run on a real host yet.
+Not run on Vercel or Supabase yet: only on this computer, with a pretend
+Supabase and a pretend Claude (`npm run test:cloud-store`,
+`npm run test:claude-api-run`).
