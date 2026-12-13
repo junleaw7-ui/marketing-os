@@ -68,10 +68,59 @@ For real ads:
 1. In Meta Business Suite, use an ad account that pays in ringgit (MYR), has a payment method and can advertise your Page. Also set a spending limit on the ad account there: it holds even if something here goes wrong.
 2. Make a key for that ad account with ads_management and pages_read_engagement (Meta may also ask for pages_manage_ads). It is a separate key on purpose: META_ADS_ACCESS_TOKEN only reads.
 3. Add META_AD_ACCOUNT_ID and META_ADS_MANAGE_TOKEN to .env and restart Marketing OS. They belong to the business in settings.json ads.liveBusiness ("" = AP Hair); another business uses the same names ending in _<BUSINESS>.
-4. In Settings → Ads, set the most for one ad and for a month, then choose **Real**.
+4. In Settings → Ads, set the ad money for the month, Facebook and Instagram's cap and the most for one ad, then choose **Real** on its row.
 5. Make one small ad first and look at it in Ads Manager: the amount, the end date and the Stop button.
 
 Meta does not allow a post made by an app that is still in development mode to be used as an ad. Use a post put up from the phone, or switch the app to live first.
+
+## Ad money for every app (Settings → Ads)
+
+One pot of ad money a month for the whole business (`ad-budget.js`), with a cap and a most-for-one-ad for each app. Only the owner changes them.
+
+- An app with no cap is off. Caps may add up to more than the month's money; no cap can be more than it.
+- An ad that fits the limits: anyone on the team approves it, and the owner hears about it in the bell.
+- Over an app's cap or its most-for-one-ad: a worker presses **Ask the owner**; it waits in the owner's Needs you, and the owner's Approve is logged as over a limit.
+- Over the month's money: nobody can approve it. The owner raises the month's money first.
+- Every ad holds its whole budget from its Approve. When it is over, what it really spent takes its place.
+- Also set a spending limit inside each app (Meta, TikTok, Google): it holds even if something here goes wrong.
+
+## TikTok
+
+Two separate things, each with its own keys.
+
+**Ads (Spark Ads: pays TikTok to show a post the business already made).** Starts in **Test**, a pretend TikTok on this computer.
+
+1. Make a TikTok for Business ad account that pays in ringgit (MYR), and a Marketing API app in TikTok API for Business. Ask for the ad management permissions and wait for TikTok to approve the app.
+2. Put TIKTOK_ADVERTISER_ID and TIKTOK_ADS_ACCESS_TOKEN in .env (another business: the same names ending in _<BUSINESS>), restart, set TikTok's cap in Settings → Ads and choose **Real**.
+3. To advertise a post: in TikTok, open the post → ⋯ → Ad settings → switch on and **Generate code**. Paste the post's full link and that code in Advertise.
+4. TikTok's smallest ad is more than USD 20 a day. Marketing OS works it out in ringgit from today's rate (read once a day from open.er-api.com; nothing about the business is sent) and refuses less before anyone approves.
+5. Before the first Real ad, check the field names in `connectors/tiktok-ads/api.js` against TikTok's guide: they have only been tried against the pretend TikTok. Make one small ad and look at it in TikTok Ads Manager.
+
+**Posting (the video to your TikTok inbox, as a draft).**
+
+1. In TikTok for Developers, make an app with Login Kit and the Content Posting API, with the video.upload scope.
+2. Sign in once with the business's TikTok account and put TIKTOK_CLIENT_KEY, TIKTOK_CLIENT_SECRET and TIKTOK_POST_REFRESH_TOKEN in .env. TikTok gives a new refresh key each time; Marketing OS keeps the newest in actions/app-tokens.json.
+3. Switch on **TikTok posting** in Connected apps. On a TikTok post with a checked video, Post → **Approve and send** puts it in the TikTok inbox. Finish it in TikTok and paste the post's link.
+4. Until TikTok audits the app, nothing is posted publicly from here.
+
+## YouTube and Google Ads
+
+**Uploads (the video to YouTube, as private).**
+
+1. In Google Cloud, switch on the YouTube Data API v3 and make an OAuth client (GOOGLE_OAUTH_CLIENT_ID, GOOGLE_OAUTH_CLIENT_SECRET).
+2. Sign in once with the business's channel, scope youtube.upload, and put the refresh key in YOUTUBE_REFRESH_TOKEN.
+3. Switch on **YouTube uploads** in Connected apps. On a YouTube post with a checked video, Post → **Approve and send** uploads it as private. Make it public in YouTube Studio, then paste its link.
+
+**Ads (a YouTube video shown as a Demand Gen ad, with a total budget and an end date).** Starts in **Test**.
+
+1. A Google Ads account in ringgit, a developer token (GOOGLE_ADS_DEVELOPER_TOKEN), the account's 10-digit id (GOOGLE_ADS_CUSTOMER_ID) and a refresh key with the adwords scope (GOOGLE_ADS_REFRESH_TOKEN). A manager account also needs GOOGLE_ADS_LOGIN_CUSTOMER_ID.
+2. Restart, set YouTube's cap in Settings → Ads and choose **Real**.
+3. Advertise asks for the video's link, where people go when they tap, a headline, one line, and the logo from Photos & videos. At least 3 days.
+4. Check the API version (GOOGLE_ADS_API_VERSION, default v21) and field names in `connectors/google-ads/api.js` before the first Real ad: only tried against the pretend Google.
+
+## Shopee, Lazada, Xiaohongshu ads
+
+These apps keep their ad tools for approved partners, so the money is put in by hand. Set a cap for the app in Settings → Ads. Advertise → **Approve** holds the amount in the month's money and opens the app's ad page; type how much you put in, then **It ended** with what it really spent. Nothing needs to be connected.
 
 ## Gmail
 

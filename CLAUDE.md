@@ -406,6 +406,27 @@ needs the business's own ad account and its own key
 budget, the pause switch, a stop half-way) but never starts one, starts it
 again or raises a budget. No skill or model gets any of this. Not yet run
 with a real ad account.
+Every app's ads share **one pot** (13 Dec 2026, `ad-budget.js`; owner's
+answers on the multi-app ads design): Settings → Ads holds the month's
+money, and for each app a cap and a most-for-one-ad (an app with no cap is
+off; caps may add up past the pot, none above it; TikTok's most-for-one-ad
+starts at its smallest ad for 3 days, from today's USD rate, `fx-rate.js`).
+Within the limits anyone approves and the owner hears in the bell; over a
+cap or the most-for-one-ad only the owner approves (`ownerOnlyWhy` in
+`server.js`, logged "over a limit"; a worker presses **Ask the owner**, it
+waits in Needs you); over the pot nobody does until the owner raises it.
+Each ad holds its whole budget from Approve until its real spend is final.
+TikTok (Spark Ads, `connectors/tiktok-ads`) and YouTube (Google Ads Demand
+Gen, `connectors/google-ads`) are run by the server like Meta (`app-ads.js`),
+each with its own pretend app for Test; stopping is final there. Shopee,
+Lazada and Xiaohongshu are guided: Approve holds the money and opens the
+app, a person types what they put in and then what it really spent. The
+Advertise window has an app picker; the post card shows Advertise on those
+apps too. A post's video can go to the TikTok inbox as a draft or to
+YouTube as private after one Approve (`app-posts.js`, Connected apps
+**TikTok posting** / **YouTube uploads**); the person posts it there and
+pastes its link (a post's `link`). None of TikTok, Google or YouTube has
+been run for real: only against pretend apps and stand-in answers.
 
 Long runs (drafts, rewrites, the week plan, photos, reading a website or
 files, notes, replies) belong to the dashboard, not to the page that
@@ -455,7 +476,7 @@ a draft's prompt.
 **Start it**
 1. Follow "Local setup" in `README.md`. Claude Code must be installed and
    signed in, because drafts run through its `claude` command.
-2. Run `npm test`. All 38 suites should pass.
+2. Run `npm test`. All 39 suites should pass.
 3. Run `npm start` and open http://127.0.0.1:3000. Restart after changing
    `server.js` or `.env`.
 4. Read `docs/OWNER_WALKTHROUGH.md` to learn the screens, and
@@ -477,6 +498,11 @@ a draft's prompt.
   `docs/APP_SETUP.md` and run one small ad. Meta's own guide could not be
   opened while building, so check the field names in
   `connectors/meta-ads/boosts.js` first.
+- TikTok, YouTube and Google Ads (ads and uploads): built 13 Dec 2026, only
+  tried against pretend apps. Apply for TikTok's and Google's reviews when
+  the owner decides (owner's choice: build in Test, apply later). Shopee and
+  Lazada report files: typed in for now; bring them in once a real report
+  from each app has been seen.
 - Online copy: never run on a real host. Follow `docs/ONLINE.md`.
 - Evaluation: two people still have to score the Study A and C drafts, and
   the owner sessions are not done (`evaluation/README.md`). Leave results
