@@ -1845,7 +1845,76 @@ fieldset > .bo-money { margin-top: 10px; }
 .bo-limits label { display: flex; flex-direction: column; gap: 6px; font-size: var(--fs-sm); font-weight: 600; }
 #view .bo-limits .secondary-btn { width: auto; min-height: 40px; }
 
+/* Every app (13 Dec 2026). The app picker follows the Component Library's
+   sliding highlight (Pagination, tabs): one pill moves to the picked app. */
+.bo-apps { position: relative; display: flex; gap: 4px; padding: 4px; margin: 0 0 18px; background: var(--rail); border: 1.5px solid var(--border); border-radius: 999px; overflow-x: auto; scrollbar-width: none; }
+.bo-app { position: relative; z-index: 1; flex: none; display: inline-flex; align-items: center; gap: 7px; padding: 7px 14px; border: 0; border-radius: 999px; background: none; color: var(--text-secondary); font: 600 var(--fs-sm) var(--font); cursor: pointer; transition: color 200ms ease; }
+.bo-app.on { color: var(--ink); }
+.bo-app:hover:not(:disabled):not(.on) { color: var(--ink); }
+.bo-app:disabled { cursor: not-allowed; opacity: 0.5; }
+.bo-app small { font-size: var(--fs-xs); font-weight: 400; }
+.bo-app:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+.bo-app-pill { position: absolute; top: 4px; bottom: 4px; left: 0; z-index: 0; border-radius: 999px; background: var(--paper); box-shadow: 0 0 0 1.5px var(--ink), 2px 2px 0 0 var(--ink); opacity: 0; transition: transform 380ms var(--ease-spring), width 380ms var(--ease-spring), opacity 150ms; }
+.bo-xhs { display: inline-grid; place-items: center; width: var(--s); height: var(--s); border-radius: 5px; background: #ff2442; color: #fff; font: 700 calc(var(--s) * 0.6)/1 var(--font); }
+.bo-stage { animation: lv-rise 0.35s var(--ease-out) both; }
+.bo-appcard { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 22px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); }
+.bo-appcard b { font-size: var(--fs-lg); }
+.bo-appcard p { margin: 0; font-size: var(--fs-sm); white-space: pre-wrap; overflow-wrap: anywhere; }
+.bo-appcard small { color: var(--text-secondary); font-size: var(--fs-xs); }
+.bo-field { display: flex; flex-direction: column; gap: 6px; font-size: var(--fs-sm); font-weight: 600; }
+.bo-field input { font-weight: 400; }
+.bo-logos { display: flex; flex-wrap: wrap; gap: 8px; }
+.bo-logo { width: 56px; height: 56px; padding: 0; border: 1.5px solid var(--border); border-radius: 12px; overflow: hidden; background: var(--fill); cursor: pointer; transition: transform 200ms var(--ease-out), border-color 200ms; }
+.bo-logo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.bo-logo:hover { transform: translateY(-2px); }
+.bo-logo.on { border-color: var(--ink); box-shadow: 0 0 0 2px var(--ink); }
+.bo-over { display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--sun-soft); color: var(--amber-ink); font-size: var(--fs-sm); }
+.bo-over svg { flex: none; margin-top: 2px; }
+.bo-type { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; }
+.bo-type[hidden] { display: none; }
+.bo-type label { display: flex; flex-direction: column; gap: 6px; font-size: var(--fs-sm); font-weight: 600; }
+#view .bo-type .secondary-btn, .bo-modal .bo-type .secondary-btn { width: auto; min-height: 40px; }
+.bo-guided { width: 100%; text-align: left; }
+.bo-guided small { color: var(--text-secondary); font-size: var(--fs-xs); }
+/* Settings → Ads: the pot (a stacked bar, one colour per app, 2px gaps) and
+   one row per app. */
+/* The pot and its table need the whole row of the Settings grid. */
+#settings-ads { grid-column: 1 / -1; container-type: inline-size; }
+@container (max-width: 640px) {
+  .bo-row { grid-template-columns: 1fr 1fr; }
+  .bo-row-app { grid-column: 1 / -1; }
+  .bo-row-head { display: none; }
+}
+.bo-pot { display: flex; flex-direction: column; gap: 8px; margin: 0 0 16px; }
+.bo-pot-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.bo-pot-left { font: 700 var(--fs-title)/1 var(--font-display); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.bo-pot-head small { color: var(--text-secondary); font-size: var(--fs-sm); }
+.bo-pot-bar { display: flex; gap: 2px; height: 12px; border-radius: 4px; background: var(--fill-strong); overflow: hidden; }
+.bo-pot-bar span { flex: none; width: var(--w); background: var(--c); border-radius: 4px; transform-origin: left; animation: bo-grow 520ms var(--ease-out) backwards; animation-delay: calc(var(--i) * 90ms); }
+@keyframes bo-grow { from { transform: scaleX(0); } }
+.bo-pot-key { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: var(--fs-sm); color: var(--text-secondary); }
+.bo-pot-key li::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 3px; background: var(--c); vertical-align: -1px; }
+.bo-pot-key b { color: var(--ink); font-variant-numeric: tabular-nums; }
+.bo-limits { flex-direction: column; align-items: stretch; }
+.bo-apps-table { display: flex; flex-direction: column; border-top: 1px solid var(--border); }
+.bo-row { display: grid; grid-template-columns: minmax(150px, 1.3fr) repeat(2, minmax(120px, 1fr)) minmax(130px, auto); gap: 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--border); animation: lv-rise 0.4s var(--ease-out) both; animation-delay: calc(var(--i, 0) * 40ms); }
+.bo-row-head { font-size: var(--fs-xs); color: var(--text-secondary); font-weight: 600; animation: none; }
+.bo-row-app { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: var(--fs-sm); }
+.bo-row-app > span { display: flex; flex-direction: column; }
+.bo-row small { font-weight: 400; color: var(--text-secondary); font-size: var(--fs-xs); }
+.bo-row.is-off .bo-row-app { opacity: 0.6; }
+.bo-row .seg { margin: 0; }
+.bo-row .bo-money input { width: 100%; min-width: 70px; }
+.bo-pot-in { align-self: flex-start; }
+.bo-ro { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 8px; font-size: var(--fs-sm); }
+.bo-ro li { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.bo-ro li span:last-child { color: var(--text-secondary); }
+.bo-lock { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 14px 0 0; font-size: var(--fs-sm); color: var(--text-secondary); }
+
 @media (max-width: 767px) {
+  .bo-row { grid-template-columns: 1fr 1fr; }
+  .bo-row-app { grid-column: 1 / -1; }
+  .bo-row-head { display: none; }
   .bo-set { grid-template-columns: 1fr; }
   .bo-left .pv-stage { max-height: 260px; }
   .bo-card { grid-template-columns: 56px minmax(0, 1fr); gap: 12px; }
@@ -1855,7 +1924,8 @@ fieldset > .bo-money { margin-top: 10px; }
   .bo-money input, .bo-place { font-size: 16px; min-height: 44px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .bo-list.is-in .bo-card, .bo-posts li, .bo-made, .bo-steps li::after, .bo-steps svg { animation: none !important; }
+  .bo-list.is-in .bo-card, .bo-posts li, .bo-made, .bo-steps li::after, .bo-steps svg, .bo-stage, .bo-row, .bo-pot-bar span { animation: none !important; }
+  .bo-app-pill, .bo-logo { transition: none; }
   .roll .is-digit > span, .bo-spent span, .bo-card, .bo-post { transition: none; }
   .bo-card:hover, .bo-post:hover:not(:disabled) { transform: none; }
 }
@@ -2134,3 +2204,4 @@ fieldset > .bo-money { margin-top: 10px; }
 @container page (max-width: 520px) {
   .stat-strip:has(> .shop-checked) { grid-template-columns: 1fr; }
 }
+.bo-right .au-chip:disabled { opacity: 0.4; cursor: not-allowed; }

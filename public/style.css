@@ -1731,6 +1731,13 @@ a { color: inherit; text-decoration: none; }
   --series-1: #338ced;
   --series-2: #e76624;
   --series-3: #00a888;
+  /* 13 Dec 2026: slots 4-6 for the ad pot bar (one per app). Validated as a
+     six-slot set against #1c1c1e and #ffffff on the adjacent pairlist: all
+     pass; on white #d28e05 is under 3:1, so the bar always has its labelled
+     key (boost-view.js). */
+  --series-4: #d28e05;
+  --series-5: #e24d8b;
+  --series-6: #0aac23;
 }
 .ins-tabs { margin: 0 0 14px; }
 .ins-report .studio-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }

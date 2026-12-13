@@ -9,6 +9,9 @@
  *   list, so Send walks the owner through it: contacts, words, sent.
  * - Anything else (LinkedIn, TikTok, a Page not connected yet): the words
  *   are copied and the app opens. At a time is a reminder in Needs you.
+ *   With TikTok or YouTube connected, the video goes there first after one
+ *   Approve (TikTok inbox as a draft, YouTube as private, app-posts.js), and
+ *   the person pastes the post's link once it is up (13 Dec 2026).
  *
  * The group picker follows the Component Library's Tag Select (chips that
  * fill when picked) and Animated Number (the count rolls to its new value).
@@ -136,7 +139,7 @@
     const text = broadcastText(body);
     if (needsInText(text).some((n) => /^NEED/i.test([...n.raws][0].slice(1)))) { showToast('Fill in what is missing in the words first.', 'error'); return; }
     if (/whatsapp/i.test(t.platform || '')) await openBroadcastSend({ t, text, client, done });
-    else openHandoff({ t, text, client, done, reason: /facebook|instagram/i.test(t.platform || '') ? sched.reason : /email|newsletter/i.test(t.platform || '') ? (sched.email || {}).reason : '' });
+    else await openHandoff({ t, text, client, done, reason: /facebook|instagram/i.test(t.platform || '') ? sched.reason : /email|newsletter/i.test(t.platform || '') ? (sched.email || {}).reason : '' });
   }
 
   const pictureOf = (t) => { const m = t.post.picture.media; return m && m.usable && m.url ? m : null; };
@@ -144,8 +147,8 @@
   const warningsHtml = (t) => (t.post.check.warnings.length ? `<ul class="sched-results">${t.post.check.warnings.map((w) => `<li class="warn">! ${esc(w)}</li>`).join('')}</ul>` : '');
   // A step ticks itself once it has been done.
   const tickStep = (el) => el.closest('li').classList.add('is-done');
-  async function markOut(t, client, results) {
-    await planFetch(`/plan/tasks/${encodeURIComponent(t.id)}`, 'PATCH', { clientName: client, done: true });
+  async function markOut(t, client, results, link = '') {
+    await planFetch(`/plan/tasks/${encodeURIComponent(t.id)}`, 'PATCH', { clientName: client, done: true, ...(link ? { link } : {}) });
     if (results) await postDashboard(`/plan/tasks/${encodeURIComponent(t.id)}/results`, { clientName: client, results });
   }
 
@@ -195,8 +198,15 @@
   }
 
   /* ---- Apps Marketing OS can't post to ---- */
-  function openHandoff({ t, text, client, done, reason }) {
+  async function openHandoff({ t, text, client, done, reason }) {
     const [, name, url] = APP_PAGES.find(([re]) => re.test(t.platform || '')) || [null, t.platform || 'the app', ''];
+    // TikTok or YouTube, connected and with a checked video: it goes there
+    // first, after one Approve, and never goes public by itself.
+    const upApp = /tiktok/i.test(t.platform || '') ? 'tiktok' : /youtube/i.test(t.platform || '') ? 'youtube' : '';
+    const vid = pictureOf(t);
+    let up = null;
+    if (upApp && vid && vid.kind === 'video') { try { up = (await fetchJson(`/app-posts?client=${encodeURIComponent(client)}`)).apps[upApp]; } catch (err) { /* copy and open, as before */ } }
+    const upStep = up && up.ready ? `<li><b>${upApp === 'tiktok' ? 'Send the video to your TikTok inbox' : 'Upload the video to YouTube, private'}</b><small>${upApp === 'tiktok' ? 'It waits there as a draft.' : 'Nobody sees it until you make it public.'}</small><div class="bs-acts"><button type="button" class="run-btn" data-ho="up">${licon('check', 16)} Approve and send</button></div><p class="post-bad" data-ho="up-note" hidden></p></li>` : '';
     const mdl = openModal({
       title: `Post on ${name}`, size: 'md',
       html: `
@@ -204,9 +214,9 @@
         ${warningsHtml(t)}
         ${text ? `<pre class="approval-preview">${esc(text)}</pre>` : ''}
         <ol class="bs-steps">
-          ${pictureLink(t) ? `<li><b>Save the picture</b><div class="bs-acts">${pictureLink(t)}</div></li>` : ''}
-          <li><b>Post it on ${esc(name)}</b><div class="bs-acts"><button type="button" class="run-btn" data-ho="open">${licon(url ? 'external-link' : 'copy', 16)} ${text ? (url ? `Copy and open ${esc(name)}` : 'Copy the words') : `Open ${esc(name)}`}</button></div></li>
-          <li><b>Posted?</b><div class="bs-acts"><button type="button" class="secondary-btn" data-ho="done">${licon('check', 16)} Yes, it is posted</button></div></li>
+          ${upStep || (pictureLink(t) ? `<li><b>Save the picture</b><div class="bs-acts">${pictureLink(t)}</div></li>` : '')}
+          <li><b>${upStep ? `Finish it in ${esc(name)}` : `Post it on ${esc(name)}`}</b><div class="bs-acts"><button type="button" class="run-btn" data-ho="open">${licon(url ? 'external-link' : 'copy', 16)} ${text ? (url ? `Copy and open ${esc(name)}` : 'Copy the words') : `Open ${esc(name)}`}</button></div></li>
+          <li><b>Posted?</b><input type="url" class="bo-place ho-link" placeholder="Paste the post's link (https://…)" aria-label="The post's link"><div class="bs-acts"><button type="button" class="secondary-btn" data-ho="done">${licon('check', 16)} Yes, it is posted</button></div></li>
         </ol>`,
     });
     mdl.body.querySelectorAll('a[download]').forEach((a) => a.addEventListener('click', () => tickStep(a)));
@@ -215,10 +225,43 @@
       if (url) window.open(url, '_blank', 'noopener');
       tickStep(e.currentTarget);
     });
+    const upBtn = mdl.body.querySelector('[data-ho="up"]');
+    if (upBtn) {
+      // First click prepares and shows what must be ticked (brand check, a
+      // company's sign-off); the Approve itself is the same click once ticked.
+      let action = null;
+      upBtn.addEventListener('click', async () => {
+        const li = upBtn.closest('li');
+        const note = li.querySelector('[data-ho="up-note"]');
+        upBtn.disabled = true;
+        note.hidden = true;
+        try {
+          if (!action) {
+            ({ action } = await postDashboard('/app-posts/prepare', { clientName: client, app: upApp, mediaId: vid.id, text, title: t.topic || '', draft: t.post.words.draft || '' }));
+            const ticks = [
+              (action.warnings || []).length ? `<label class="approval-ack"><input type="checkbox" data-ho="ack"> <span>I've read the check above and still want to send it.</span></label>` : '',
+              action.signOff ? `<label class="approval-ack signoff-ack"><input type="checkbox" data-ho="sign"> ${esc(action.signOff)}</label>` : '',
+            ].join('');
+            if (ticks) { upBtn.insertAdjacentHTML('beforebegin', ticks); upBtn.disabled = false; return; }
+          }
+          const ack = li.querySelector('[data-ho="ack"]');
+          const sign = li.querySelector('[data-ho="sign"]');
+          if ((ack && !ack.checked) || (sign && !sign.checked)) { upBtn.disabled = false; fieldError(ack && !ack.checked ? ack : sign, 'Tick the box first.'); return; }
+          upBtn.textContent = 'Sending…';
+          const out = await postDashboard(`/actions/${encodeURIComponent(action.id)}/decide`, { decision: 'approve', confirm: true, acknowledgeWarnings: Boolean(ack), signedOff: Boolean(sign) });
+          if (out.action.status !== 'done') { action = null; throw new Error(out.action.result || 'It did not go.'); }
+          upBtn.textContent = upApp === 'tiktok' ? 'In your TikTok inbox' : 'Uploaded, private';
+          tickStep(upBtn);
+          refreshMenuCounts();
+        } catch (err) { upBtn.disabled = false; upBtn.textContent = 'Try again'; note.textContent = err.message; note.hidden = false; }
+      });
+    }
     mdl.body.querySelector('[data-ho="done"]').addEventListener('click', async (e) => {
       const b = e.currentTarget;
+      const link = mdl.body.querySelector('.ho-link').value.trim();
+      if (link && !/^https:\/\/\S+$/.test(link)) { fieldError(mdl.body.querySelector('.ho-link'), 'The link must start with https://'); return; }
       b.disabled = true;
-      try { await markOut(t, client); showToast('Noted as posted.', 'success'); mdl.close(); done(); } catch (err) { b.disabled = false; showToast(err.message, 'error'); }
+      try { await markOut(t, client, null, link); showToast('Noted as posted.', 'success'); mdl.close(); done(); } catch (err) { b.disabled = false; showToast(err.message, 'error'); }
     });
   }
 

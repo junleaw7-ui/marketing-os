@@ -5251,9 +5251,13 @@ function postWhenStep(t, sched) {
   const send = isSendPost(t);
   const verb = send ? 'Send' : 'Post';
   // Once it is out on Facebook or Instagram it can be advertised.
-  const boost = !send && /facebook|instagram/i.test(t.platform || '') ? `<button type="button" class="secondary-btn post-btn bo-open" data-act="advertise">${licon('megaphone', 15)} <span>Advertise</span></button>` : '';
+  // On any app (13 Dec 2026): Facebook and Instagram from the Page, the
+  // others once the post's link is in (TikTok, YouTube) or straight away
+  // (Shopee, Lazada, Xiaohongshu, where the money is put in by hand).
+  const boost = !send && /facebook|instagram|tiktok|youtube|shopee|lazada|xiaohongshu|rednote|小红书/i.test(t.platform || '') ? `<button type="button" class="secondary-btn post-btn bo-open" data-act="advertise">${licon('megaphone', 15)} <span>Advertise</span></button>` : '';
+  const typed = t.post.when.link ? `<p><a class="post-link" href="${escapeHtml(t.post.when.link)}" target="_blank" rel="noopener">Open the post</a></p>` : '';
   const name = send ? 'Who gets it' : 'Post';
-  if (t.done) return postStepHtml(verb, 'done', `<p>${send ? 'Sent.' : 'Posted.'}</p>${links}${boost}`);
+  if (t.done) return postStepHtml(verb, 'done', `<p>${send ? 'Sent.' : 'Posted.'}</p>${links}${typed}${boost}`);
   if (stage === 'sent') return postStepHtml(verb, 'done', `<p>${out && out.connector === 'gmail' ? escapeHtml(out.result || 'Sent.') : 'Posted.'}</p>${links}${boost}`);
   if (stage === 'scheduled') {
     const at = t.post.when.scheduledAt ? fmt(t.post.when.scheduledAt) : '';
@@ -5811,7 +5815,7 @@ function wirePostCards(el, plan, client, rerender, sched = {}) {
       'out-move': () => openMoveScheduled(t.post.when.out, rerender),
       'out-cancel': () => cancelScheduled(t.post.when.out, rerender),
       // Pay to show this post to more people (boost-view.js).
-      advertise: () => openAdvertise({ links: (t.post.when.out && t.post.when.out.links) || [], draft: wordsDraft || '' }),
+      advertise: () => openAdvertise({ links: [...((t.post.when.out && t.post.when.out.links) || []), ...(t.post.when.link ? [t.post.when.link] : [])], draft: wordsDraft || '', app: adAppOf(t.platform), text: t.topic || '' }),
       campaign: () => {
         const box = card.querySelector('.post-campaign-edit');
         box.hidden = !box.hidden;

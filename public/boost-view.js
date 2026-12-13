@@ -1,17 +1,21 @@
 /* ---------- Advertise ----------
- * The owner picks a post that is already out, sets the money, the days and
- * who sees it, checks it once and approves. The server does the rest
- * (connectors/meta-ads/boosts.js); every state and number here comes from it.
+ * A post that is already out is shown to more people, on any app, out of one
+ * monthly pot the owner sets (13 Dec 2026). Every state and number here comes
+ * from the server: connectors/meta-ads/boosts.js (Facebook, Instagram),
+ * app-ads.js (TikTok, YouTube, and Shopee, Lazada, Xiaohongshu where the
+ * person puts the money in) and ad-budget.js (the pot and each app's cap).
  *
- * - openAdvertise({ links, draft }): the window. With links it opens on that
- *   post, else on the list of posts on the Page and Instagram.
- * - mountAds(view): "Your ads" on Insights → Ad results.
- * - renderAdsCard(box): the limits and Test or Real, in Settings.
+ * - openAdvertise({ links, draft, app }): the window. It opens on the app the
+ *   post is on; with links it opens on that post.
+ * - mountAds(view): "Your ads" on Insights → Ad results, every app together.
+ * - renderAdsCard(box): the pot, each app's cap, most for one ad and Test or
+ *   Real, in Settings (the owner changes them, a worker sees them).
  *
  * Built after the Component Library: Stepper – Horizontal (the line fills,
  * the tick scales in, the step being done stands out), Animated Number (each
- * digit rolls to its new value), Tag Select (chips that fill when picked) and
- * Spotlight Card (a glow under the pointer).
+ * digit rolls to its new value), Tag Select (chips that fill when picked),
+ * Spotlight Card (a glow under the pointer) and the sliding highlight of its
+ * Pagination and tabs (the app picker).
  */
 (function () {
   const esc = (s) => escapeHtml(String(s == null ? '' : s));
@@ -20,7 +24,7 @@
   const short = (s, n) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);
   const firstLine = (s) => String(s || '').split('\n').find((l) => l.trim()) || '';
   const testTag = '<span class="bo-test">Test · no money is spent</span>';
-  const get = (p) => fetchJson(`${p}?client=${encodeURIComponent(state.activeClient || '')}`);
+  const get = (p) => fetchJson(`${p}${p.includes('?') ? '&' : '?'}client=${encodeURIComponent(state.activeClient || '')}`);
   const send = (p, body = {}, method = 'POST') => fetch(p, {
     method, headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'dashboard' }, body: JSON.stringify({ clientName: state.activeClient, ...body }),
   }).then(async (res) => {
@@ -28,6 +32,21 @@
     if (!res.ok) throw new Error(data.error || 'Something went wrong.');
     return data;
   });
+  // Where each app's ad goes, in the order the picker shows them.
+  const APP_ORDER = ['meta', 'tiktok', 'google', 'shopee', 'lazada', 'xhs'];
+  const APP_ICON = { meta: 'facebook', tiktok: 'tiktok', google: 'youtube', shopee: 'shopee', lazada: 'lazada', xhs: 'xiaohongshu' };
+  const APP_NAME = { meta: 'Facebook and Instagram', tiktok: 'TikTok', google: 'YouTube', shopee: 'Shopee', lazada: 'Lazada', xhs: 'Xiaohongshu' };
+  const appIcon = (app, size = 18) => (app === 'xhs' ? `<span class="bo-xhs" style="--s:${size}px" aria-hidden="true">小</span>` : brandIcon(APP_ICON[app], size));
+  // Which app a post is on, from its platform or its link.
+  function appOf(text) {
+    const s = String(text || '').toLowerCase();
+    if (/tiktok/.test(s)) return 'tiktok';
+    if (/youtube|youtu\.be/.test(s)) return 'google';
+    if (/shopee/.test(s)) return 'shopee';
+    if (/lazada/.test(s)) return 'lazada';
+    if (/xiaohongshu|rednote|小红书|xhslink/.test(s)) return 'xhs';
+    return 'meta';
+  }
 
   /* ---- Animated Number ---- */
   // One column of 0-9 per digit; changing the number slides the columns.
@@ -56,13 +75,17 @@
   }
 
   /* ---- Stepper – Horizontal ---- */
-  const STEPS = ['Approved', 'Meta checks it', 'Running', 'Finished'];
-  const AT = { making: 0, review: 1, running: 2, stopped: 2, unsure: 2, rejected: 1, finished: 4, failed: 0 };
-  const WORD = { stopped: 'Stopped', rejected: 'Not allowed', unsure: 'Not sure', failed: 'Did not start' };
+  const STEPS = {
+    server: (app) => ['Approved', `${app === 'meta' ? 'Meta' : APP_NAME[app]} checks it`, 'Running', 'Finished'],
+    guided: () => ['Approved', 'Money put in', 'Running', 'Ended'],
+  };
+  const AT = { making: 0, review: 1, running: 2, stopped: 2, unsure: 2, rejected: 1, finished: 4, failed: 0, opened: 1, cancelled: 1 };
+  const WORD = { stopped: 'Stopped', rejected: 'Not allowed', unsure: 'Not sure', failed: 'Did not start', cancelled: 'Nothing put in' };
   function stepperHtml(ad) {
-    const at = AT[ad.state] ?? 0;
+    const at = ad.way === 'guided' && ad.state === 'running' ? 2 : AT[ad.state] ?? 0;
     const bad = ad.state in WORD;
-    return `<ol class="bo-steps${bad ? ` is-${ad.state}` : ''}">${STEPS.map((label, i) => {
+    const labels = STEPS[ad.way === 'guided' ? 'guided' : 'server'](ad.app || 'meta');
+    return `<ol class="bo-steps${bad ? ` is-${ad.state}` : ''}">${labels.map((label, i) => {
       const done = i < at;
       const now = i === at;
       return `<li class="${done ? 'is-done' : now ? 'is-now' : ''}"${now ? ' aria-current="step"' : ''} style="--i:${i}"><i>${done ? licon('check', 14) : now && bad ? licon(ad.state === 'stopped' ? 'pause' : 'circle-alert', 13) : i + 1}</i><span>${now && bad ? WORD[ad.state] : label}</span></li>`;
@@ -72,31 +95,37 @@
   /* ---- Your ads ---- */
   const kept = {}; // what was last shown, so a new date range doesn't blink
   let timer = 0;
+  const thumb = (post) => (post && post.picture ? `<img class="bo-thumb" src="${esc(post.picture)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : `<span class="bo-thumb is-none">${licon('file-text', 20)}</span>`);
   function adCard(ad, i) {
+    const app = ad.app || 'meta';
     const share = ad.total ? Math.min(100, (ad.spent / ad.total) * 100) : 0;
-    const over = ['finished', 'failed', 'rejected'].includes(ad.state);
+    const over = ['finished', 'failed', 'rejected', 'cancelled'].includes(ad.state);
+    const guided = ad.way === 'guided';
+    const title = app === 'meta' ? firstLine(ad.post.text) || 'Photo post' : firstLine(ad.post.text) || (ad.post.url ? ad.post.url.replace(/^https:\/\/(www\.)?/, '') : `${APP_NAME[app]} ad`);
+    const facts = guided
+      ? `<span><b>${money(ad.state === 'finished' ? ad.spent : ad.putIn ?? ad.total)}</b> <span>${ad.state === 'finished' ? 'spent' : ad.putIn == null ? 'held' : 'put in'}, of</span> ${money(ad.total)}</span>`
+      : `<span><b>${money(ad.spent)}</b> <span>spent of</span> ${money(ad.total)}</span>${ad.mode === 'live' && ad.checkedAt ? `<span><b>${NUM(ad.reach)}</b> <span>${app === 'google' ? 'times shown' : 'people reached'}</span></span>` : ''}`;
     return `
-      <li class="bo-card sp-card" data-ad="${esc(ad.id)}" style="--i:${i}">
+      <li class="bo-card sp-card" data-ad="${esc(ad.id)}" data-kind="${app === 'meta' ? 'boost' : 'app'}" style="--i:${i}">
         ${thumb(ad.post)}
         <div class="bo-main">
-          <div class="bo-top">${brandIcon(ad.post.platform, 18)}<b data-no-i18n>${esc(short(firstLine(ad.post.text) || 'Photo post', 70))}</b>${ad.mode === 'test' ? testTag : ''}</div>
+          <div class="bo-top">${appIcon(app, 18)}<b data-no-i18n>${esc(short(title, 70))}</b>${ad.mode === 'test' ? testTag : ''}</div>
           ${stepperHtml(ad)}
-          ${ad.note ? `<p class="bo-note${['stopped', 'finished'].includes(ad.state) ? '' : ' is-bad'}">${esc(ad.note)}</p>` : ''}
-          <div class="bo-spent" role="img" aria-label="${esc(`${money(ad.spent)} of ${money(ad.total)} spent`)}"><span style="width:${share.toFixed(1)}%"></span></div>
-          <div class="bo-facts">
-            <span><b>${money(ad.spent)}</b> <span>spent of</span> ${money(ad.total)}</span>
-            ${ad.mode === 'live' && ad.checkedAt ? `<span><b>${NUM(ad.reach)}</b> <span>people reached</span></span>` : ''}
-            ${ad.state === 'failed' ? '' : `<span><span>${over ? 'Ended' : 'Ends'}</span> ${esc(day(ad.endAt))}</span>`}
-          </div>
+          ${ad.note ? `<p class="bo-note${['stopped', 'finished', 'cancelled'].includes(ad.state) ? '' : ' is-bad'}">${esc(ad.note)}</p>` : ''}
+          ${guided ? '' : `<div class="bo-spent" role="img" aria-label="${esc(`${money(ad.spent)} of ${money(ad.total)} spent`)}"><span style="width:${share.toFixed(1)}%"></span></div>`}
+          <div class="bo-facts">${facts}${ad.state === 'failed' ? '' : `<span><span>${over ? 'Ended' : 'Ends'}</span> ${esc(day(ad.endAt))}</span>`}</div>
+          ${ad.canPutIn ? `<form class="bo-type" data-type="put-in"><label><span>How much did you put in on ${esc(APP_NAME[app])}?</span><span class="bo-money"><span>RM</span><input type="text" inputmode="decimal" data-no-mic name="amount" required aria-label="How much you put in, in ringgit"></span></label><button type="submit" class="secondary-btn">Save</button></form>` : ''}
+          ${ad.canEnd ? `<form class="bo-type" data-type="ended" hidden><label><span>What it really spent</span><span class="bo-money"><span>RM</span><input type="text" inputmode="decimal" data-no-mic name="spent" placeholder="${esc(ad.putIn)}" aria-label="What it really spent, in ringgit"></span></label><button type="submit" class="secondary-btn">Save</button></form>` : ''}
         </div>
         <div class="bo-acts">
           ${ad.canStop ? `<button type="button" class="secondary-btn" data-bo="stop">${licon('pause', 15)} <span>Stop</span></button>` : ''}
           ${ad.canContinue ? `<button type="button" class="secondary-btn" data-bo="resume">${licon('play', 15)} <span>Continue</span></button>` : ''}
-          ${ad.manageUrl ? `<a class="link-btn" href="${esc(ad.manageUrl)}" target="_blank" rel="noopener">Open Ads Manager</a>` : ''}
+          ${ad.canEnd ? `<button type="button" class="secondary-btn" data-bo="ended">${licon('flag', 15)} <span>It ended</span></button>` : ''}
+          ${ad.openUrl && (ad.canPutIn || ad.canEnd) ? `<a class="link-btn" href="${esc(ad.openUrl)}" target="_blank" rel="noopener">Open ${esc(APP_NAME[app])}</a>` : ''}
+          ${ad.manageUrl ? `<a class="link-btn" href="${esc(ad.manageUrl)}" target="_blank" rel="noopener">${app === 'meta' ? 'Open Ads Manager' : `Open ${esc(APP_NAME[app])} ads`}</a>` : ''}
         </div>
       </li>`;
   }
-  const thumb = (post) => (post.picture ? `<img class="bo-thumb" src="${esc(post.picture)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : `<span class="bo-thumb is-none">${licon('file-text', 20)}</span>`);
 
   function paintAds(box, data, first) {
     const { ads } = data;
@@ -107,17 +136,25 @@
     hydrateIcons(box);
   }
 
+  // Meta's ads and every other app's, newest first.
+  async function allAds() {
+    const [meta, apps] = await Promise.all([get('/boosts'), get('/app-ads').catch(() => ({ ads: [] }))]);
+    const ads = [...meta.ads.map((a) => ({ ...a, app: 'meta', way: 'server' })), ...apps.ads].sort((a, b) => Date.parse(b.startAt) - Date.parse(a.startAt));
+    return { ads, status: meta.status };
+  }
+
   async function loadAds(box, first) {
     const client = state.activeClient;
     let data;
-    try { data = await get('/boosts'); } catch (err) { if (box.isConnected && !box.innerHTML) box.innerHTML = `<p class="bo-note is-bad">${esc(err.message)}</p>`; return; }
+    try { data = await allAds(); } catch (err) { if (box.isConnected && !box.innerHTML) box.innerHTML = `<p class="bo-note is-bad">${esc(err.message)}</p>`; return; }
     if (!box.isConnected || client !== state.activeClient) return;
     const same = JSON.stringify(kept[client]) === JSON.stringify(data);
     kept[client] = data;
-    if (!same || first) paintAds(box, data, first);
+    // A half-typed amount must not be wiped by the next look.
+    if ((!same || first) && !box.contains(document.activeElement)) paintAds(box, data, first);
     clearTimeout(timer);
     // Looks again while something can still change; the page is left → stops.
-    if (data.ads.some((a) => ['making', 'review', 'running', 'unsure'].includes(a.state))) timer = setTimeout(() => { if (box.isConnected) loadAds(box); }, 20000);
+    if (data.ads.some((a) => ['making', 'review', 'running', 'unsure'].includes(a.state) && a.way !== 'guided')) timer = setTimeout(() => { if (box.isConnected) loadAds(box); }, 20000);
   }
 
   function mountAds(view) {
@@ -125,12 +162,29 @@
     if (!box) return;
     const had = kept[state.activeClient];
     if (had) paintAds(box, had, false);
+    box.addEventListener('submit', async (e) => {
+      const f = e.target.closest('.bo-type');
+      if (!f) return;
+      e.preventDefault();
+      const id = f.closest('[data-ad]').dataset.ad;
+      const btn = f.querySelector('button');
+      btn.disabled = true;
+      try {
+        if (f.dataset.type === 'put-in') await send(`/app-ads/${encodeURIComponent(id)}/put-in`, { amount: f.amount.value.trim() });
+        else await send(`/app-ads/${encodeURIComponent(id)}/ended`, { spent: f.spent.value.trim() });
+        showToast('Saved.', 'success');
+        document.activeElement.blur();
+        loadAds(box, true);
+      } catch (err) { btn.disabled = false; fieldError(f.querySelector('input'), err.message); }
+    });
     box.addEventListener('click', async (e) => {
       const btn = e.target.closest('[data-bo]');
       if (!btn) return;
       const what = btn.dataset.bo;
       if (what === 'new') { openAdvertise(); return; }
       if (what === 'all') { box.dataset.all = '1'; paintAds(box, kept[state.activeClient]); return; }
+      const card = btn.closest('[data-ad]');
+      if (what === 'ended') { const f = card.querySelector('[data-type="ended"]'); f.hidden = false; f.querySelector('input').focus(); return; }
       // Starting again can spend, so it asks once more. Stopping never waits.
       if (what === 'resume' && !btn.dataset.sure) {
         btn.dataset.sure = '1';
@@ -139,8 +193,9 @@
         return;
       }
       btn.disabled = true;
+      const base = card.dataset.kind === 'app' ? '/app-ads' : '/boosts';
       try {
-        await send(`/boosts/${encodeURIComponent(btn.closest('[data-ad]').dataset.ad)}/${what}`, { confirm: true });
+        await send(`${base}/${encodeURIComponent(card.dataset.ad)}/${what}`, { confirm: true });
         showToast(what === 'stop' ? 'The ad is stopped.' : 'The ad is on again.', 'success');
       } catch (err) { showToast(err.message, 'error'); }
       loadAds(box, true);
@@ -148,92 +203,177 @@
     loadAds(box, !had);
   }
 
-  /* ---- Advertise: pick, set, check ---- */
+  // The list on the page behind the window, if it is open there.
+  function refreshAds() {
+    const box = document.getElementById('my-ads');
+    if (box) loadAds(box, true);
+  }
+
+  /* ---- Advertise: app, post, set, check ---- */
   const TOTALS = [20, 50, 100, 200];
   const DAYS = [3, 5, 7, 14];
   // A post card's links hold the post's id (Facebook) or its address.
   const isPost = (x, links) => links.some((l) => l === x.url || String(l).replace(/\/$/, '').endsWith(`/${x.id}`) || (x.url && String(l).split('?')[0].replace(/\/$/, '') === x.url.split('?')[0].replace(/\/$/, '')));
+  const chip = (group, value, label, on) => `<button type="button" class="au-chip${on ? ' on' : ''}" data-g="${group}" data-v="${esc(value)}" aria-pressed="${on}"><span class="au-tick">${licon('check', 13)}</span><span>${label}</span></button>`;
 
-  async function openAdvertise({ links = [], draft = '' } = {}) {
-    // An ad spends money: the owner's limits in Settings → Ads hold for
-    // everyone (boosts.js refuses an ad over them).
+  async function openAdvertise({ links = [], draft = '', app: wanted = '', text = '' } = {}) {
     let actionId = '';
+    let asked = false; // left waiting for the owner: closing must not reject it
     const discard = async () => {
-      if (!actionId) return;
+      if (!actionId || asked) return;
       const id = actionId;
       actionId = '';
       try { await send(`/actions/${encodeURIComponent(id)}/decide`, { decision: 'reject', confirm: true }); } catch (err) { /* already gone */ }
       refreshMenuCounts();
     };
-    const m = openModal({ title: 'Advertise a post', size: 'lg', onClose: discard, html: `<div class="bo-wait">${licon('megaphone', 26)}<span>Getting your posts…</span></div>` });
+    const m = openModal({ title: 'Advertise a post', size: 'lg', onClose: discard, html: `<div class="bo-wait">${licon('megaphone', 26)}<span>Getting ready…</span></div>` });
     m.wrap.classList.add('bo-modal');
-    let data;
-    let list;
-    try { [data, list] = await Promise.all([get('/boosts'), get('/boosts/posts')]); } catch (err) { m.body.innerHTML = `<p class="bo-note is-bad">${esc(err.message)}</p>`; return; }
+    let pot;
+    let metaData;
+    let metaList;
+    try { ({ budget: pot } = await get('/ad-budget')); } catch (err) { m.body.innerHTML = `<p class="bo-note is-bad">${esc(err.message)}</p>`; return; }
     if (!m.wrap.isConnected) return;
-    const st = data.status;
-    const busy = new Map(data.ads.filter((a) => a.mode === st.mode && (a.canStop || a.canContinue)).map((a) => [a.post.id, a]));
-    const form = { total: TOTALS.filter((v) => v <= Math.min(st.perAd, st.left)).slice(0, 2).pop() || '', days: 5, where: 'malaysia', place: '', km: 10 };
-    const fit = TOTALS.filter((v) => v <= st.perAd);
-    if (!fit.includes(form.total) && !form.total) form.total = Math.min(st.perAd, st.left) || '';
+    let app = wanted || appOf(links.join(' '));
+    if (!pot.apps[app] || !pot.apps[app].on) app = APP_ORDER.find((a) => pot.apps[a].on) || 'meta';
+    const owner = isOwner();
+    const form = { total: '', days: 5, where: 'malaysia', place: '', km: 10, link: '', spark: '', landing: '', headline: short(firstLine(text), 40), description: short(firstLine(text), 90), logo: localStorage.getItem('mos-ad-logo') || '' };
 
-    function pick() {
-      const items = list.items;
-      m.setTitle('Advertise a post');
-      m.body.innerHTML = `
-        ${list.notes.map((n) => `<p class="bo-note is-bad">${esc(n)}</p>`).join('')}
+    // The app picker: a pill that slides to the picked app.
+    function appBar() {
+      return `<div class="bo-apps" role="tablist" aria-label="Where the ad goes">${APP_ORDER.map((a) => {
+        const s = pot.apps[a];
+        return `<button type="button" role="tab" class="bo-app${a === app ? ' on' : ''}" data-app="${a}" aria-selected="${a === app}"${s.on ? '' : ` disabled title="${esc(`Off: the owner sets money for ${APP_NAME[a]} in Settings → Ads`)}"`}>${appIcon(a, 16)}<span>${esc(a === 'meta' ? 'Facebook · Instagram' : APP_NAME[a])}</span>${s.on ? '' : '<small>Off</small>'}</button>`;
+      }).join('')}<span class="bo-app-pill" aria-hidden="true"></span></div>`;
+    }
+    function slidePill() {
+      const bar = m.body.querySelector('.bo-apps');
+      if (!bar) return;
+      const on = bar.querySelector('.bo-app.on');
+      const pill = bar.querySelector('.bo-app-pill');
+      if (!on) { pill.style.opacity = 0; return; }
+      pill.style.cssText = `opacity:1;width:${on.offsetWidth}px;transform:translateX(${on.offsetLeft}px)`;
+    }
+    function frame(inner, title) {
+      m.setTitle(title || 'Advertise a post');
+      m.body.innerHTML = `${appBar()}<div class="bo-stage">${inner}</div>`;
+      hydrateIcons(m.body);
+      requestAnimationFrame(slidePill);
+      m.body.querySelector('.bo-apps').addEventListener('click', (e) => {
+        const b = e.target.closest('.bo-app');
+        if (!b || b.disabled || b.dataset.app === app) return;
+        discard();
+        app = b.dataset.app;
+        form.total = '';
+        start();
+      });
+    }
+    // The money left for this app: the pot and its cap, whichever is less.
+    const potOf = (a) => pot[pot.apps[a].mode === 'live' ? 'real' : 'test'];
+    const leftFor = (a) => Math.min(pot.apps[a].capLeft, potOf(a).left);
+    const moneyLine = (a) => {
+      const s = pot.apps[a];
+      return [`<b>${money(potOf(a).left)}</b> <span>left this month</span>`, `<span>${esc(s.short)} cap</span> <b>${money(s.capLeft)}</b> <span>left</span>`, s.minDay ? `<span>smallest ${esc(s.short)} ad</span> <b>${money(s.minDay)}</b> <span>a day</span>` : ''].filter(Boolean).join(' · ');
+    };
+
+    /* Facebook and Instagram: the posts on the Page, as before. */
+    async function startMeta() {
+      frame(`<div class="bo-wait">${licon('megaphone', 26)}<span>Getting your posts…</span></div>`);
+      try { if (!metaList) [metaData, metaList] = await Promise.all([get('/boosts'), get('/boosts/posts')]); } catch (err) { m.body.querySelector('.bo-stage').innerHTML = `<p class="bo-note is-bad">${esc(err.message)}</p>`; return; }
+      if (!m.wrap.isConnected || app !== 'meta') return;
+      const st = metaData.status;
+      const busy = new Map(metaData.ads.filter((a) => a.mode === st.mode && (a.canStop || a.canContinue)).map((a) => [a.post.id, a]));
+      const begin = links.length ? metaList.items.find((x) => isPost(x, links) && !x.blocked && !busy.has(x.id)) : null;
+      if (begin) setUp({ kind: 'meta', post: begin }); else pickMeta(busy);
+    }
+    function pickMeta(busy) {
+      const items = metaList.items;
+      frame(`
+        ${metaList.notes.map((n) => `<p class="bo-note is-bad">${esc(n)}</p>`).join('')}
         ${items.length ? `<ul class="bo-posts">${items.map((x, i) => {
           const why = x.blocked || (busy.has(x.id) ? 'Has an ad now' : '');
           return `<li style="--i:${Math.min(i, 11)}"><button type="button" class="bo-post" data-i="${i}"${why ? ' disabled' : ''}>${thumb(x)}<span class="bo-post-app">${brandIcon(x.platform, 20)}</span><b data-no-i18n>${esc(short(firstLine(x.text) || 'Photo post', 60))}</b><small>${why ? esc(why) : esc(day(x.at))}</small></button></li>`;
-        }).join('')}</ul>` : list.notes.length ? '' : '<div class="empty-state">No posts on your Facebook Page or Instagram yet.</div>'}`;
-      hydrateIcons(m.body);
-      m.body.querySelectorAll('.bo-post').forEach((b) => b.addEventListener('click', () => setUp(items[Number(b.dataset.i)])));
+        }).join('')}</ul>` : metaList.notes.length ? '' : '<div class="empty-state">No posts on your Facebook Page or Instagram yet.</div>'}`);
+      m.body.querySelectorAll('.bo-post').forEach((b) => b.addEventListener('click', () => setUp({ kind: 'meta', post: items[Number(b.dataset.i)] })));
     }
 
-    const chip = (group, value, label, on) => `<button type="button" class="au-chip${on ? ' on' : ''}" data-g="${group}" data-v="${esc(value)}" aria-pressed="${on}"><span class="au-tick">${licon('check', 13)}</span><span>${label}</span></button>`;
     const previewHtml = (post) => `<div class="bo-left"><div class="pv-stage">${appFrameHtml(post.platform, { post: { picture: post.picture ? { media: { url: post.picture, kind: 'photo' } } : {} } }, post.text, post.platform)}</div></div>`;
+    const appPreview = (a) => `<div class="bo-left"><div class="bo-appcard"><span class="bo-appcard-icon">${appIcon(a, 40)}</span><b>${esc(APP_NAME[a])}</b>${text ? `<p data-no-i18n>${esc(short(text, 240))}</p>` : ''}${pot.apps[a].way === 'guided' ? '<small>You put the money in on the app; Marketing OS keeps it inside this month\'s pot.</small>' : ''}</div></div>`;
+    const linkFrom = (re) => links.find((l) => re.test(l)) || '';
 
-    function setUp(post) {
-      m.setTitle(post.platform === 'instagram' ? 'Advertise on Instagram' : 'Advertise on Facebook');
+    // The form for any app. target: { kind: 'meta', post } or { kind: 'app' }.
+    async function setUp(target) {
+      const s = pot.apps[app];
+      const meta = target.kind === 'meta';
+      const guided = s.way === 'guided';
+      const fit = TOTALS.filter((v) => v <= s.perAd || v <= leftFor(app));
+      if (!form.total) form.total = fit.filter((v) => v <= Math.min(s.perAd, leftFor(app)) && (!s.minDay || v >= s.minDay * form.days)).pop() || '';
+      const days = app === 'google' ? DAYS.filter((d) => d >= 3) : DAYS;
+      if (!days.includes(form.days) || (s.minDay && !form.total)) form.days = days[0];
+      if (!form.link) form.link = app === 'tiktok' ? linkFrom(/tiktok\.com/) : app === 'google' ? linkFrom(/youtu/) : '';
+      let photos = [];
+      if (app === 'google') { try { photos = ((await get('/media')).items || []).filter((i) => i.kind !== 'video' && i.url && ['ok', 'real'].includes(i.check)); } catch (err) { /* none */ } }
+      if (!m.wrap.isConnected) return;
       const other = form.total && !fit.includes(Number(form.total));
-      m.body.innerHTML = `
+      const field = (name, label, attrs = '') => `<label class="bo-field"><span>${label}</span><input type="text" class="bo-place" data-f="${name}" value="${esc(form[name])}" ${attrs}></label>`;
+      const extra = meta ? '' : app === 'tiktok'
+        ? `${field('link', 'TikTok link of the post', 'placeholder="https://www.tiktok.com/@yourshop/video/…" inputmode="url"')}${field('spark', 'Spark Ads code', 'placeholder="TikTok: the post → ⋯ → Ad settings → Generate code" data-no-mic')}`
+        : app === 'google'
+          ? `${field('link', 'YouTube link of the video', 'placeholder="https://youtu.be/…" inputmode="url"')}${field('landing', 'Where people go when they tap', 'placeholder="https://" inputmode="url"')}${field('headline', 'Headline', 'maxlength="40"')}${field('description', 'One line about it', 'maxlength="90"')}
+            <fieldset><legend>Your logo</legend>${photos.length ? `<div class="bo-logos">${photos.slice(0, 12).map((p) => `<button type="button" class="bo-logo${form.logo === p.id ? ' on' : ''}" data-logo="${esc(p.id)}" aria-pressed="${form.logo === p.id}"><img src="${esc(p.url)}?${mediaQ()}" alt="" loading="lazy"></button>`).join('')}</div>` : '<p class="bo-note">Upload your logo in Photos & videos first.</p>'}</fieldset>`
+          : field('link', `Link on ${esc(APP_NAME[app])} (if there is one)`, 'placeholder="https://" inputmode="url"');
+      frame(`
         <div class="bo-set">
-          ${previewHtml(post)}
+          ${meta ? previewHtml(target.post) : appPreview(app)}
           <div class="bo-right">
-            ${st.mode === 'test' ? testTag : ''}
-            <div class="bo-sum"><span class="bo-total" role="text"></span><span class="bo-per"><b></b> <span>a day, ends</span> <b class="bo-end"></b></span></div>
+            ${s.mode === 'test' ? testTag : ''}
+            <div class="bo-sum"><span class="bo-total" role="text"></span><span class="bo-per">${guided ? '<span>held from this month\'s money for</span> <b class="bo-end"></b>' : '<b></b> <span>a day, ends</span> <b class="bo-end"></b>'}</span></div>
+            ${extra}
             <fieldset><legend>How much</legend>
               <div class="au-groups">${fit.map((v) => chip('total', v, money(v), Number(form.total) === v)).join('')}${chip('total', 'other', 'Other', Boolean(other))}</div>
               <label class="bo-money" ${other ? '' : 'hidden'}><span>RM</span><input type="text" inputmode="decimal" data-no-mic id="bo-other" value="${other ? esc(form.total) : ''}" aria-label="How much, in ringgit"></label>
             </fieldset>
-            <fieldset><legend>For how many days</legend><div class="au-groups">${DAYS.map((v) => chip('days', v, String(v), form.days === v)).join('')}</div></fieldset>
-            <fieldset><legend>Who sees it</legend>
+            <fieldset><legend>For how many days</legend><div class="au-groups">${days.map((v) => chip('days', v, String(v), form.days === v)).join('')}</div></fieldset>
+            ${meta ? `<fieldset><legend>Who sees it</legend>
               <div class="au-groups">${chip('where', 'malaysia', 'All of Malaysia', form.where === 'malaysia')}${chip('where', 'near', 'Near a place', form.where === 'near')}</div>
               <div class="bo-near" ${form.where === 'near' ? '' : 'hidden'}>
-                <input type="text" class="bo-place" maxlength="80" value="${esc(form.place)}" placeholder="e.g. SS15 Subang Jaya" aria-label="Place">
-                <div class="au-groups">${st.km.map((v) => chip('km', v, `${v} km`, form.km === v)).join('')}</div>
+                <input type="text" class="bo-place" id="bo-near-place" maxlength="80" value="${esc(form.place)}" placeholder="e.g. SS15 Subang Jaya" aria-label="Place">
+                <div class="au-groups">${metaData.status.km.map((v) => chip('km', v, `${v} km`, form.km === v)).join('')}</div>
               </div>
-            </fieldset>
-            <div class="bo-month"><div class="bo-spent"><span></span></div><small><b>${money(st.left)}</b> <span>left to spend this month</span></small></div>
+            </fieldset>` : guided ? '' : '<p class="bo-note">Shown to people 18 and over in Malaysia.</p>'}
+            <div class="bo-month"><div class="bo-spent"><span></span></div><small>${moneyLine(app)}</small></div>
             <p class="bo-note is-bad" role="alert" hidden></p>
-            <div class="bo-foot"><button type="button" class="link-btn" data-go="back">Pick another post</button><button type="button" class="run-btn" data-go="check">Check</button></div>
+            <div class="bo-foot">${meta ? '<button type="button" class="link-btn" data-go="back">Pick another post</button>' : ''}<button type="button" class="run-btn" data-go="check">Check</button></div>
           </div>
-        </div>`;
-      hydrateIcons(m.body);
-      const $ = (s) => m.body.querySelector(s);
-      const error = (text) => { const p = $('.bo-note'); p.textContent = text || ''; p.hidden = !text; };
+        </div>`, meta ? (target.post.platform === 'instagram' ? 'Advertise on Instagram' : 'Advertise on Facebook') : `Advertise on ${APP_NAME[app]}`);
+      const $ = (q) => m.body.querySelector(q);
+      const error = (t) => { const p = $('.bo-right > .bo-note.is-bad'); p.textContent = t || ''; p.hidden = !t; };
       const otherIn = $('#bo-other');
       const paint = () => {
         const total = Number(form.total) || 0;
         rollNumber($('.bo-total'), money(total));
-        $('.bo-per b').textContent = money(Math.round((total / form.days) * 100) / 100);
-        $('.bo-end').textContent = day(Date.now() + form.days * 864e5);
-        const bar = $('.bo-month .bo-spent span');
-        const share = st.perMonth ? ((st.perMonth - st.left + total) / st.perMonth) * 100 : 0;
-        bar.style.width = `${Math.min(100, share).toFixed(1)}%`;
-        $('.bo-month').classList.toggle('is-over', total > st.left);
+        const per = $('.bo-per > b:not(.bo-end)');
+        if (per) per.textContent = money(Math.round((total / form.days) * 100) / 100);
+        $('.bo-end').textContent = guided ? `${form.days} days` : day(Date.now() + form.days * 864e5);
+        const left = potOf(app);
+        const share = pot.month ? ((left.used + total) / pot.month) * 100 : 0;
+        $('.bo-month .bo-spent span').style.width = `${Math.min(100, share).toFixed(1)}%`;
+        $('.bo-month').classList.toggle('is-over', total > leftFor(app));
+        // Below the app's smallest ad for these days: greyed, with the reason.
+        const least = s.minDay ? s.minDay * form.days : 0;
+        m.body.querySelectorAll('.au-chip[data-g="total"]').forEach((c) => {
+          const low = c.dataset.v !== 'other' && Number(c.dataset.v) < least;
+          c.disabled = low;
+          c.title = low ? `${s.short}'s smallest ad for ${form.days} days is ${money(Math.ceil(least))}` : '';
+        });
       };
-      m.body.querySelector('.bo-right').addEventListener('click', (e) => {
+      $('.bo-right').addEventListener('click', (e) => {
+        const lg = e.target.closest('.bo-logo');
+        if (lg) {
+          form.logo = lg.dataset.logo;
+          localStorage.setItem('mos-ad-logo', form.logo);
+          m.body.querySelectorAll('.bo-logo').forEach((b) => { const on = b === lg; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+          return;
+        }
         const c = e.target.closest('.au-chip');
         if (!c) return;
         const g = c.dataset.g;
@@ -246,25 +386,29 @@
         } else if (g === 'where') {
           form.where = c.dataset.v;
           $('.bo-near').hidden = form.where !== 'near';
-          if (form.where === 'near') $('.bo-place').focus();
+          if (form.where === 'near') $('#bo-near-place').focus();
         } else form[g] = Number(c.dataset.v);
         paint();
       });
       otherIn.addEventListener('input', () => { form.total = otherIn.value.trim(); error(''); paint(); });
-      $('.bo-place').addEventListener('input', (e) => { form.place = e.target.value; error(''); });
-      $('[data-go="back"]').addEventListener('click', pick);
+      m.body.querySelectorAll('[data-f]').forEach((i) => i.addEventListener('input', () => { form[i.dataset.f] = i.value; error(''); }));
+      const near = $('#bo-near-place');
+      if (near) near.addEventListener('input', (e) => { form.place = e.target.value; error(''); });
+      const back = $('[data-go="back"]');
+      if (back) back.addEventListener('click', () => startMeta());
       const go = $('[data-go="check"]');
       go.addEventListener('click', async () => {
         go.disabled = true;
         go.textContent = 'Checking…';
         error('');
         try {
-          const out = await send('/boosts/prepare', {
-            postId: post.id, draft, total: String(form.total), days: form.days, who: form.where === 'near' ? { where: 'near', place: form.place, km: form.km } : { where: 'malaysia' },
-          });
+          const out = meta
+            ? await send('/boosts/prepare', { postId: target.post.id, draft, total: String(form.total), days: form.days, who: form.where === 'near' ? { where: 'near', place: form.place, km: form.km } : { where: 'malaysia' } })
+            : await send('/app-ads/prepare', { app, draft, text, total: String(form.total), days: form.days, link: form.link.trim(), spark: form.spark.trim(), landing: form.landing.trim(), headline: form.headline, description: form.description, logo: form.logo });
           actionId = out.action.id;
+          asked = false;
           if (!m.wrap.isConnected || !m.wrap.classList.contains('is-open')) { discard(); return; } // closed meanwhile
-          check(post, out);
+          check(target, out);
         } catch (err) {
           if (!go.isConnected) return;
           error(err.message);
@@ -275,32 +419,52 @@
       paint();
     }
 
-    function check(post, { action, check: c }) {
+    function check(target, { action, check: c }) {
       const warnings = action.warnings || [];
       const test = c.mode === 'test';
-      m.setTitle('Check it once more');
+      const meta = target.kind === 'meta';
+      const guided = c.way === 'guided';
+      // Over a limit: a worker asks the owner; the owner may approve once.
+      const needOwner = Boolean(c.owner) && !owner;
       const row = (icon, label, value) => `<li>${licon(icon, 18)}<span>${label}</span><b>${value}</b></li>`;
-      m.body.innerHTML = `
+      frame(`
         <div class="bo-set">
-          ${previewHtml(post)}
+          ${meta ? previewHtml(target.post) : appPreview(app)}
           <div class="bo-right">
             ${test ? testTag : ''}
             <ul class="bo-check">
-              ${row('wallet', 'Spends up to', esc(money(c.total)))}
-              ${row('calendar', 'Stops by itself', esc(day(c.ends)))}
-              ${row('users', 'Who sees it', `<span data-no-i18n>${esc(c.who)}</span>`)}
+              ${row('wallet', guided ? 'Held from this month' : 'Spends up to', esc(money(c.total)))}
+              ${guided ? row('store', 'You put it in on', esc(APP_NAME[app])) : row('calendar', 'Stops by itself', esc(day(c.ends)))}
+              ${c.who ? row('users', 'Who sees it', `<span data-no-i18n>${esc(c.who)}</span>`) : ''}
             </ul>
+            ${c.owner ? `<p class="bo-over">${licon('circle-alert', 16)} <span>${esc(c.owner)}</span></p>` : ''}
             ${warnings.length ? `<ul class="sched-results">${warnings.map((w) => `<li class="warn">! ${esc(w)}</li>`).join('')}</ul><label class="approval-ack"><input type="checkbox" id="bo-ack"> <span>I've read this and still want to advertise the post.</span></label>` : ''}
-            ${action.signOff ? `<label class="approval-ack signoff-ack"><input type="checkbox" id="bo-sign"> ${esc(action.signOff)}</label>` : ''}
+            ${action.signOff && !needOwner ? `<label class="approval-ack signoff-ack"><input type="checkbox" id="bo-sign"> ${esc(action.signOff)}</label>` : ''}
             <p class="bo-note is-bad" role="alert" hidden></p>
-            <div class="bo-foot"><button type="button" class="link-btn" data-go="back">Change it</button><button type="button" class="run-btn" data-go="yes">${licon('check', 16)} <span>Approve</span>${test ? '' : ` <span data-no-i18n>${esc(money(c.total))}</span>`}</button></div>
+            <div class="bo-foot"><button type="button" class="link-btn" data-go="back">Change it</button>${needOwner
+              ? `<button type="button" class="run-btn" data-go="ask">${licon('send', 16)} <span>Ask the owner</span></button>`
+              : `<button type="button" class="run-btn" data-go="yes">${licon('check', 16)} <span>Approve</span>${test ? '' : ` <span data-no-i18n>${esc(money(c.total))}</span>`}</button>`}</div>
           </div>
-        </div>`;
-      hydrateIcons(m.body);
+        </div>`, 'Check it once more');
       const yes = m.body.querySelector('[data-go="yes"]');
+      const ask = m.body.querySelector('[data-go="ask"]');
       const back = m.body.querySelector('[data-go="back"]');
-      yes.focus();
-      back.addEventListener('click', async () => { await discard(); setUp(post); });
+      const note = m.body.querySelector('.bo-right > .bo-note.is-bad');
+      (yes || ask).focus();
+      back.addEventListener('click', async () => { await discard(); setUp(target); });
+      if (ask) {
+        ask.addEventListener('click', async () => {
+          ask.disabled = true;
+          try {
+            await send(`/actions/${encodeURIComponent(actionId)}/ask-owner`, {});
+            asked = true;
+            refreshMenuCounts();
+            frame(`<div class="bo-made">${appIcon(app, 40)}<p><b>Sent to the owner.</b></p><p>It waits in their Needs you for 3 days. Nothing is spent until they approve it.</p><div class="bo-foot"><button type="button" class="run-btn" data-go="close">Done</button></div></div>`, 'Waiting for the owner');
+            m.body.querySelector('[data-go="close"]').addEventListener('click', () => m.close());
+          } catch (err) { ask.disabled = false; note.textContent = err.message; note.hidden = false; }
+        });
+        return;
+      }
       yes.addEventListener('click', async () => {
         const ack = m.body.querySelector('#bo-ack');
         const sign = m.body.querySelector('#bo-sign');
@@ -308,7 +472,7 @@
         if (sign && !sign.checked) { fieldError(sign, 'Tick the sign-off box first.'); return; }
         yes.disabled = true;
         back.disabled = true;
-        yes.innerHTML = '<span>Making the ad…</span>';
+        yes.innerHTML = `<span>${guided ? 'Holding the money…' : 'Making the ad…'}</span>`;
         const id = actionId;
         actionId = ''; // approved now: closing the window must not reject it
         let failed = '';
@@ -320,87 +484,141 @@
         refreshAds();
         if (failed) {
           if (!m.wrap.isConnected) { showToast(failed, 'error'); return; }
-          const note = m.body.querySelector('.bo-note');
           note.textContent = failed;
           note.hidden = false;
           yes.hidden = true;
           back.disabled = false;
           return;
         }
-        made(post, test);
+        made(target, test, c, action);
       });
     }
 
-    async function made(post, test) {
-      const after = await get('/boosts').catch(() => ({ ads: [] }));
-      const ad = after.ads.find((a) => a.post.id === post.id);
+    async function made(target, test, c, action) {
+      const after = await allAds().catch(() => ({ ads: [] }));
+      const ad = after.ads.find((a) => (target.kind === 'meta' ? a.app === 'meta' && a.post.id === target.post.id : a.id === c.ad)) || after.ads.find((a) => a.app === app);
       if (!m.wrap.isConnected || !ad) { m.close(); showToast('The ad is made.', 'success'); return; }
       kept[state.activeClient] = after;
-      m.setTitle(test ? 'Your test ad is made' : 'Your ad is made');
-      m.body.innerHTML = `
+      if (ad.way === 'guided') {
+        frame(`
+          <div class="bo-made">
+            ${appIcon(app, 40)}
+            ${stepperHtml(ad)}
+            <ol class="bs-steps bo-guided">
+              <li><b>Put the money in on ${esc(APP_NAME[app])}</b><div class="bs-acts"><a class="run-btn" href="${esc(ad.openUrl)}" target="_blank" rel="noopener" data-go="open">${licon('external-link', 16)} Open ${esc(APP_NAME[app])}</a></div></li>
+              <li><b>How much did you put in?</b><form class="bo-type" data-go="put"><span class="bo-money"><span>RM</span><input type="text" inputmode="decimal" data-no-mic name="amount" value="${esc(c.total)}" aria-label="How much you put in, in ringgit"></span><button type="submit" class="secondary-btn">Save</button></form><small>Up to ${esc(money(c.total))}. Not now? Type it later on Ad results.</small></li>
+            </ol>
+          </div>`, `${money(c.total)} held for ${APP_NAME[app]}`);
+        m.body.querySelector('[data-go="open"]').addEventListener('click', (e) => e.currentTarget.closest('li').classList.add('is-done'));
+        m.body.querySelector('[data-go="put"]').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const f = e.currentTarget;
+          f.querySelector('button').disabled = true;
+          try {
+            await send(`/app-ads/${encodeURIComponent(ad.id)}/put-in`, { amount: f.amount.value.trim() });
+            showToast('Saved. Mark it ended on Ad results when it is over.', 'success');
+            refreshAds();
+            m.close();
+          } catch (err) { f.querySelector('button').disabled = false; fieldError(f.amount, err.message); }
+        });
+        return;
+      }
+      frame(`
         <div class="bo-made">
-          ${thumb(post)}
+          ${target.kind === 'meta' ? thumb(target.post) : appIcon(app, 40)}
           ${stepperHtml(ad)}
           <p><span>Stops by itself</span> <b>${esc(day(ad.endAt))}</b></p>
           ${test ? testTag : ''}
           <div class="bo-foot"><button type="button" class="run-btn" data-go="see">See your ads</button></div>
-        </div>`;
-      hydrateIcons(m.body);
+        </div>`, test ? 'Your test ad is made' : 'Your ad is made');
       const see = m.body.querySelector('[data-go="see"]');
       see.focus();
       see.addEventListener('click', () => { m.close(); location.hash = '#/results'; });
     }
 
-    const start = links.length ? list.items.find((x) => isPost(x, links) && !x.blocked && !busy.has(x.id)) : null;
-    if (start) setUp(start); else pick();
-  }
-
-  // The list on the page behind the window, if it is open there.
-  function refreshAds() {
-    const box = document.getElementById('my-ads');
-    if (box) loadAds(box, true);
+    function start() {
+      if (!pot.apps[app].on) {
+        frame(`<div class="empty-state">${owner ? 'Set money for ads in Settings → Ads first.' : 'The owner sets money for ads in Settings → Ads first.'}</div>`);
+        return;
+      }
+      if (app === 'meta') startMeta(); else setUp({ kind: 'app' });
+    }
+    start();
   }
 
   /* ---- Settings → Ads ---- */
+  // The pot, then one row per app: its cap, the most for one ad and Test or
+  // Real. The bar shows the pot used, app by app (bars only, no lines).
+  const COLORS = { meta: 'var(--series-1)', tiktok: 'var(--series-2)', google: 'var(--series-3)', shopee: 'var(--series-4)', lazada: 'var(--series-5)', xhs: 'var(--series-6)' };
   async function renderAdsCard(box) {
-    let st;
-    try { ({ status: st } = await get('/boosts')); } catch (err) { if (box.isConnected) box.hidden = true; return; }
+    let data;
+    try { data = await get('/ad-budget'); } catch (err) { if (box.isConnected) box.hidden = true; return; }
     if (!box.isConnected) return;
+    let b = data.budget;
+    const potKey = (mode) => (mode === 'live' ? 'real' : 'test');
+    const potBar = (mode) => {
+      const pot = b[potKey(mode)];
+      const parts = APP_ORDER.filter((a) => b.apps[a].mode === mode && b.apps[a].used > 0);
+      return `
+        <div class="bo-pot">
+          <div class="bo-pot-head"><span class="bo-pot-left" role="text"></span><small>${mode === 'test' ? 'left in Test' : 'left this month'} <span>of ${esc(money(b.month))}</span></small></div>
+          <div class="bo-pot-bar" role="img" aria-label="${esc(`${money(pot.used)} of ${money(b.month)} used`)}">${parts.map((a, i) => `<span style="--w:${Math.min(100, (b.apps[a].used / b.month) * 100).toFixed(2)}%;--c:${COLORS[a]};--i:${i}" title="${esc(`${APP_NAME[a]}: ${money(b.apps[a].used)}`)}"></span>`).join('')}</div>
+          ${parts.length ? `<ul class="bo-pot-key">${parts.map((a) => `<li style="--c:${COLORS[a]}">${esc(APP_NAME[a])} <b>${esc(money(b.apps[a].used))}</b></li>`).join('')}</ul>` : ''}
+        </div>`;
+    };
+    const usedModes = () => (APP_ORDER.some((a) => b.apps[a].mode === 'test' && b.apps[a].on) && b.test.used ? ['live', 'test'] : ['live']);
     if (!isOwner()) {
-      box.innerHTML = `<h2>Ads</h2><p>Up to RM${esc(st.perAd)} an ad and RM${esc(st.perMonth)} a month. Only the owner changes these.</p>`;
+      box.innerHTML = `<h2>Ads</h2>${potBar('live')}<ul class="bo-ro">${APP_ORDER.filter((a) => b.apps[a].on).map((a) => `<li>${appIcon(a, 16)} <span>${esc(APP_NAME[a])}</span> <span>cap ${esc(money(b.apps[a].cap))}, up to ${esc(money(b.apps[a].perAd))} an ad${b.apps[a].mode === 'test' ? ' · Test' : ''}</span></li>`).join('')}</ul><p class="bo-note">Only the owner changes these.</p>`;
+      hydrateIcons(box);
+      rollNumber(box.querySelector('.bo-pot-left'), money(b.real.left));
       return;
     }
     const paint = () => {
-      const live = st.mode === 'live';
       box.innerHTML = `
         <h2>Ads</h2>
-        <div class="seg bo-mode" role="group" aria-label="Test or Real">
-          <button type="button" class="seg-btn${live ? '' : ' on'}" data-mode="test" aria-pressed="${!live}">Test</button>
-          <button type="button" class="seg-btn${live ? ' on' : ''}" data-mode="live" aria-pressed="${live}"${st.live.ready ? '' : ' disabled'}>Real</button>
-        </div>
-        ${st.live.ready ? '' : `<p class="bo-note">${esc(st.live.reason)}</p>`}
-        <p class="bo-sure" hidden><span>Real ads spend real money.</span> <button type="button" class="run-btn" data-sure>Yes, use Real</button></p>
+        ${usedModes().map(potBar).join('')}
         <form class="bo-limits" novalidate>
-          <label><span>Most for one ad</span><span class="bo-money"><span>RM</span><input type="text" inputmode="decimal" data-no-mic name="perAd" value="${esc(st.perAd)}"></span></label>
-          <label><span>Most in a month</span><span class="bo-money"><span>RM</span><input type="text" inputmode="decimal" data-no-mic name="perMonth" value="${esc(st.perMonth)}"></span></label>
-          <button type="submit" class="secondary-btn">Save</button>
-        </form>`;
+          <label class="bo-pot-in"><span>Ad money each month</span><span class="bo-money"><span>RM</span><input type="text" inputmode="decimal" data-no-mic name="month" value="${esc(b.month)}"></span></label>
+          <div class="bo-apps-table" role="table" aria-label="Each app">
+            <div class="bo-row bo-row-head" role="row"><span role="columnheader">App</span><span role="columnheader">Cap this month</span><span role="columnheader">Most for one ad</span><span role="columnheader">Test or Real</span></div>
+            ${APP_ORDER.map((a, i) => {
+              const s = b.apps[a];
+              return `<div class="bo-row${s.on ? '' : ' is-off'}" role="row" style="--i:${i}" data-app="${a}">
+                <span role="cell" class="bo-row-app">${appIcon(a, 18)}<span>${esc(APP_NAME[a])}${s.way === 'guided' ? '<small>you put the money in</small>' : ''}${s.minDay ? `<small>smallest ad ${esc(money(s.minDay))} a day</small>` : ''}</span></span>
+                <span role="cell" class="bo-money"><span>RM</span><input type="text" inputmode="decimal" data-no-mic name="cap-${a}" value="${s.cap ? esc(s.cap) : ''}" placeholder="off" aria-label="${esc(`${APP_NAME[a]}: cap this month, in ringgit`)}"></span>
+                <span role="cell" class="bo-money"><span>RM</span><input type="text" inputmode="decimal" data-no-mic name="per-${a}" value="${s.perAdSet ? esc(s.perAd) : ''}" placeholder="${esc(s.perAd)}" aria-label="${esc(`${APP_NAME[a]}: most for one ad, in ringgit`)}"></span>
+                <span role="cell">${s.hasTest ? `<span class="seg bo-mode" role="group" aria-label="${esc(`${APP_NAME[a]}: Test or Real`)}"><button type="button" class="seg-btn${s.mode === 'live' ? '' : ' on'}" data-mode="test" aria-pressed="${s.mode !== 'live'}">Test</button><button type="button" class="seg-btn${s.mode === 'live' ? ' on' : ''}" data-mode="live" aria-pressed="${s.mode === 'live'}"${s.live.ready ? '' : ` disabled title="${esc(s.live.reason)}"`}>Real</button></span>` : '<small>Always real</small>'}</span>
+              </div>`;
+            }).join('')}
+          </div>
+          <p class="bo-sure" hidden><span></span> <button type="button" class="run-btn" data-sure>Yes, use Real</button></p>
+          <div class="bo-foot"><button type="submit" class="secondary-btn">Save</button></div>
+        </form>
+        <p class="bo-lock">${licon('lock', 14)} <span>Set the same limits inside each app too:</span> <a href="https://www.facebook.com/business/help/1049848098383567" target="_blank" rel="noopener">Meta</a> · <a href="https://ads.tiktok.com/help/article/budget" target="_blank" rel="noopener">TikTok</a> · <a href="https://support.google.com/google-ads/answer/10486938" target="_blank" rel="noopener">Google</a></p>`;
+      hydrateIcons(box);
+      box.querySelectorAll('.bo-pot-left').forEach((el, i) => rollNumber(el, money(b[potKey(usedModes()[i])].left)));
       const save = async (body) => {
         try {
-          ({ status: st } = await send('/boosts/limits', body, 'PUT'));
+          ({ budget: b } = { budget: (await send('/ad-budget', body, 'PUT')).status });
           paint();
           showToast('Saved.', 'success');
         } catch (err) { showToast(err.message, 'error'); }
       };
-      box.querySelectorAll('[data-mode]').forEach((b) => b.addEventListener('click', () => {
-        if (b.dataset.mode === st.mode) { box.querySelector('.bo-sure').hidden = true; return; }
-        if (b.dataset.mode === 'live') box.querySelector('.bo-sure').hidden = false; else save({ mode: 'test' });
+      let real = '';
+      box.querySelectorAll('[data-mode]').forEach((btn) => btn.addEventListener('click', () => {
+        const a = btn.closest('[data-app]').dataset.app;
+        const sure = box.querySelector('.bo-sure');
+        if (btn.dataset.mode === b.apps[a].mode) { sure.hidden = true; return; }
+        if (btn.dataset.mode === 'test') { save({ mode: { [a]: 'test' } }); return; }
+        real = a;
+        sure.querySelector('span').textContent = `Real ${APP_NAME[a]} ads spend real money.`;
+        sure.hidden = false;
       }));
-      box.querySelector('[data-sure]').addEventListener('click', () => save({ mode: 'live' }));
+      box.querySelector('[data-sure]').addEventListener('click', () => save({ mode: { [real]: 'live' } }));
       box.querySelector('.bo-limits').addEventListener('submit', (e) => {
         e.preventDefault();
         const f = new FormData(e.target);
-        save({ perAd: f.get('perAd'), perMonth: f.get('perMonth') });
+        save({ month: f.get('month'), apps: Object.fromEntries(APP_ORDER.map((a) => [a, { cap: String(f.get(`cap-${a}`) || '').trim(), perAd: String(f.get(`per-${a}`) || '').trim() }])) });
       });
     };
     paint();
@@ -409,4 +627,5 @@
   window.openAdvertise = openAdvertise;
   window.mountAds = mountAds;
   window.renderAdsCard = renderAdsCard;
+  window.adAppOf = appOf;
 })();
