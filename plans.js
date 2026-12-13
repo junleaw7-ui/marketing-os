@@ -211,8 +211,11 @@ function createPlans({ root, clientsDir }) {
     return out.error ? out : { ...out, testId: made.id };
   }
 
-  function updateTask(business, id, { done, media, campaign, postAt } = {}) {
+  // link: where the post is, typed by a person for an app Marketing OS
+  // can't post to itself (a TikTok or YouTube link), so it can be advertised.
+  function updateTask(business, id, { done, media, campaign, postAt, link } = {}) {
     if (!TASK_ID_RE.test(id || '')) return { error: 'Unknown task.' };
+    if (link !== undefined && link !== '' && !/^https:\/\/[^\s]{4,300}$/i.test(String(link))) return { error: 'The link must start with https://' };
     if (media !== undefined && media !== '' && !MEDIA_ID_RE.test(String(media))) return { error: 'Unknown photo or video.' };
     if (postAt !== undefined && postAt !== '' && Number.isNaN(Date.parse(postAt))) return { error: 'Pick a date and time.' };
     return withPlan(business, (plan) => {
@@ -226,6 +229,7 @@ function createPlans({ root, clientsDir }) {
       if (media !== undefined) task.media = String(media);
       if (campaign !== undefined) task.campaign = cleanCampaign(campaign);
       if (postAt !== undefined) task.postAt = postAt ? new Date(postAt).toISOString() : '';
+      if (link !== undefined) { if (link) task.link = String(link); else delete task.link; }
       return null;
     });
   }

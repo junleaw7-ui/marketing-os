@@ -340,6 +340,48 @@
     "credit": "Posting through Meta's Graph API, written for Marketing OS. The approval design follows pendpost (github.com/pendpost/pendpost, MIT).",
     "serverOnly": "No skill gets this. Only the dashboard server posts (connectors/meta-post), after the owner approves the exact text, photo and time."
   },
+  "tiktok-post": {
+    "name": "TikTok posting",
+    "summary": "Sends a post's video to your TikTok inbox as a draft, only after you approve it. You add the words and post it in TikTok.",
+    "status": "available",
+    "requiredEnv": [
+      "TIKTOK_CLIENT_KEY",
+      "TIKTOK_CLIENT_SECRET",
+      "TIKTOK_POST_REFRESH_TOKEN"
+    ],
+    "readTools": [],
+    "draftTools": [],
+    "blockedTools": [],
+    "skills": {},
+    "setup": [
+      "In TikTok for Developers, make an app with Login Kit and the Content Posting API, and ask for the video.upload scope.",
+      "Sign in once with the business's TikTok account and put TIKTOK_CLIENT_KEY, TIKTOK_CLIENT_SECRET and TIKTOK_POST_REFRESH_TOKEN in .env, then restart Marketing OS. The full steps are in docs/APP_SETUP.md, under TikTok.",
+      "Until TikTok audits the app, videos only go to the inbox as drafts: you post them in TikTok yourself."
+    ],
+    "credit": "TikTok Content Posting API (inbox upload), written for Marketing OS.",
+    "serverOnly": "No skill gets this. Only the dashboard server uploads (app-posts.js), after a person approves."
+  },
+  "youtube-post": {
+    "name": "YouTube uploads",
+    "summary": "Uploads a post's video to your YouTube channel as private, only after you approve it. You make it public in YouTube Studio.",
+    "status": "available",
+    "requiredEnv": [
+      "GOOGLE_OAUTH_CLIENT_ID",
+      "GOOGLE_OAUTH_CLIENT_SECRET",
+      "YOUTUBE_REFRESH_TOKEN"
+    ],
+    "readTools": [],
+    "draftTools": [],
+    "blockedTools": [],
+    "skills": {},
+    "setup": [
+      "In Google Cloud, switch on the YouTube Data API v3 and make an OAuth client.",
+      "Sign in once with the business's YouTube channel (scope youtube.upload) and put GOOGLE_OAUTH_CLIENT_ID, GOOGLE_OAUTH_CLIENT_SECRET and YOUTUBE_REFRESH_TOKEN in .env, then restart Marketing OS. The full steps are in docs/APP_SETUP.md, under YouTube.",
+      "Until Google audits the project, uploads stay private: you make them public in YouTube Studio."
+    ],
+    "credit": "YouTube Data API videos.insert, written for Marketing OS.",
+    "serverOnly": "No skill gets this. Only the dashboard server uploads (app-posts.js), after a person approves."
+  },
   "gmail": {
     "name": "Gmail",
     "summary": "Brings emails people sent you into the Inbox, so a reply can be drafted, and sends a reply only after you approve it in the Outbox. Reads without marking anything as read.",

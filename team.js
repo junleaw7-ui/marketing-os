@@ -33,7 +33,7 @@ const OWNER = Object.freeze({ id: 'owner', name: 'owner (dashboard)', email: '',
 // What only the owner may change: money limits and the set-up. Anything
 // else is open to a worker.
 const ADMIN = [
-  /^\/boosts\/limits$/, /^\/ads\/targets$/,
+  /^\/boosts\/limits$/, /^\/ad-budget$/, /^\/ads\/targets$/,
   /^\/connectors\//, /^\/clients$/, /^\/backups\//, /^\/business-type$/, /^\/business-goal$/, /^\/team\/(invite|members)/,
 ];
 // Open without signing in: the sign-in itself (password, fingerprint,

@@ -186,7 +186,7 @@ function createActions(root, { onLog = null } = {}) {
   // On start: anything that was going out when Marketing OS stopped. Nobody
   // knows if it arrived, so it is never tried again by itself: it is marked
   // as not finished and the owner is asked to look first.
-  const LOOK = { gmail: 'your Gmail Sent folder', whatsapp: 'WhatsApp', 'meta-post': 'your Facebook and Instagram', 'meta-ads': 'Ads Manager' };
+  const LOOK = { gmail: 'your Gmail Sent folder', whatsapp: 'WhatsApp', 'meta-post': 'your Facebook and Instagram', 'meta-ads': 'Ads Manager', 'app-ads': 'the app\'s own ads page', 'app-post': 'your TikTok inbox or YouTube Studio' };
   function recover() {
     const stuck = list().filter((a) => a.status === 'running' || (a.status === 'scheduled' && a.payload && a.payload.sending));
     for (const item of stuck) {

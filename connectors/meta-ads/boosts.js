@@ -6,9 +6,11 @@
 // What keeps the money safe, and where each idea was learned from:
 // - Test mode until the owner switches it off: same steps, pretend Meta
 //   (attainmentlabs/meta-ads-mcp, MIT: a practice run is the default).
-// - A limit per ad and per month that can't be left empty, checked when the
-//   ad is prepared and again when it is approved (same project, where the
-//   limit is optional).
+// - The money limits live in ad-budget.js (13 Dec 2026), shared with every
+//   app's ads: the month's pot, Meta's cap and the most for one ad, checked
+//   when the ad is prepared and again when it is approved (same project,
+//   where the limit is optional). Over Meta's cap or the most for one ad,
+//   only the owner approves; over the pot, nobody does.
 // - Everything is made paused. The budget and end date are read back from
 //   Meta, and only an exact match is switched on, the campaign last
 //   (byadsco/meta-ads-mcp, MIT: paused-only writes, careful money units).
@@ -28,12 +30,11 @@ const crypto = require('crypto');
 const { writeSafe } = require('../../safe-write');
 const { createGraph } = require('../meta-post/graph');
 const { createPretend } = require('./pretend');
+const { createAdBudget } = require('../../ad-budget');
 
 const CONNECTOR = 'meta-ads';
 const ACTION = 'boost_post';
 const DAY = 864e5;
-const DEFAULTS = { perAd: 10000, perMonth: 20000, mode: 'test' }; // RM100, RM200
-const MAX_LIMIT = 1000000; // RM10,000: more than this is a typing slip
 const MAX_DAYS = 30;
 const KM = [5, 10, 25];
 const ON = ['making', 'review', 'running', 'unsure']; // may be spending
@@ -43,15 +44,13 @@ const nice = (p) => p[0].toUpperCase() + p.slice(1);
 const dayWord = (n) => `${n} day${n === 1 ? '' : 's'}`;
 const rm = (sen) => `RM${(sen / 100).toLocaleString('en-MY', { minimumFractionDigits: sen % 100 ? 2 : 0, maximumFractionDigits: 2 })}`;
 const localTime = (ms) => new Date(ms).toLocaleString('en-MY', { timeZone: 'Asia/Kuala_Lumpur', weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
-// The month in Malaysia time, for the monthly limit.
-const monthOf = (ms) => new Date(ms + 8 * 3600 * 1000).toISOString().slice(0, 7);
 // "50" or "49.90" → sen. Anything else is null.
 function toSen(v) {
   const s = String(v === undefined || v === null ? '' : v).trim();
   return /^\d{1,7}(\.\d{1,2})?$/.test(s) ? Math.round(Number(s) * 100) : null;
 }
 
-function createBoosts({ root, clientsDir, settings, actions, scheduler, labelFor, paused = () => false, fetchImpl, pretend, now = () => Date.now(), log = () => {} }) {
+function createBoosts({ root, clientsDir, settings, actions, scheduler, labelFor, paused = () => false, fetchImpl, pretend, budget, now = () => Date.now(), log = () => {} }) {
   const storeFile = path.join(root, 'actions', 'boosts.json');
   const testMeta = pretend || createPretend({ file: path.join(root, 'actions', 'boosts-test.json'), now });
 
@@ -74,33 +73,28 @@ function createBoosts({ root, clientsDir, settings, actions, scheduler, labelFor
   const ofBusiness = (business) => readAll().filter((b) => b.business === (business || ''));
   const find = (business, id) => ofBusiness(business).find((b) => b.id === String(id || ''));
 
-  const limitsFile = (business) => (business ? path.join(clientsDir, business, 'ad-limits.json') : path.join(root, 'memory', 'ad-limits.json'));
-  // Missing or damaged: the small first limits and Test, never "no limit".
-  function limits(business) {
-    let kept = {};
-    try { kept = JSON.parse(fs.readFileSync(limitsFile(business), 'utf8')); } catch (err) { /* first limits */ }
-    const ok = (v) => Number.isInteger(v) && v > 0 && v <= MAX_LIMIT;
-    if (!ok(kept.perAd) || !ok(kept.perMonth)) return { ...DEFAULTS };
-    return { perAd: kept.perAd, perMonth: kept.perMonth, mode: kept.mode === 'live' ? 'live' : 'test' };
-  }
+  // Test or Real, and the money limits: ad-budget.js, shared by every app.
+  // Without one given (the tests), a budget that knows only these ads.
+  const BUDGET = budget || createAdBudget({ root, clientsDir, sources: [(b) => rows(b)], liveReady: { meta: (b) => account(b) }, now });
+  const limits = (business) => ({ mode: BUDGET.modeOf(business, 'meta') });
+  // What each ad counts for in the month's pot: all of its budget while it
+  // could still be spent, and what it really spent once Meta's number is
+  // final.
+  const counts = (b) => (b.state === 'failed' ? 0 : b.finalAt ? b.spentSen : b.totalSen);
+  const rows = (business) => ofBusiness(business).map((b) => ({ app: 'meta', mode: b.mode, startAt: b.startAt, counts: counts(b) }));
+  // The limits as they were before the pot (Meta only): kept for older
+  // callers and the tests.
   function saveLimits(business, { perAd, perMonth, mode }) {
-    const next = limits(business);
+    const body = {};
     if (perAd !== undefined || perMonth !== undefined) {
       const [ad, month] = [toSen(perAd), toSen(perMonth)];
       if (!ad || !month) return { error: 'Type both limits in ringgit, for example 100.' };
-      if (Math.max(ad, month) > MAX_LIMIT) return { error: `A limit can't be more than ${rm(MAX_LIMIT)}.` };
       if (ad > month) return { error: 'The limit for one ad can\'t be more than the limit for the month.' };
-      Object.assign(next, { perAd: ad, perMonth: month });
+      Object.assign(body, { month: perMonth, apps: { meta: { cap: perMonth, perAd } } });
     }
-    if (mode !== undefined) {
-      if (!['test', 'live'].includes(mode)) return { error: 'Pick Test or Real.' };
-      const acc = account(business);
-      if (mode === 'live' && !acc.ready) return { error: acc.reason };
-      next.mode = mode;
-    }
-    fs.mkdirSync(path.dirname(limitsFile(business)), { recursive: true });
-    writeSafe(limitsFile(business), `${JSON.stringify(next, null, 2)}\n`);
-    return { status: status(business) };
+    if (mode !== undefined) body.mode = { meta: mode };
+    const out = BUDGET.save(business, body);
+    return out.error ? out : { status: status(business) };
   }
 
   /* ---------- The ad account ---------- */
@@ -140,29 +134,19 @@ function createBoosts({ root, clientsDir, settings, actions, scheduler, labelFor
   }
 
   /* ---------- Limits ---------- */
-  // What an ad counts for: all of its budget while it could still be spent,
-  // and what it really spent once Meta's number is final.
-  const counts = (b) => (b.state === 'failed' ? 0 : b.finalAt ? b.spentSen : b.totalSen);
-  function usedThisMonth(business, mode) {
-    return ofBusiness(business).filter((b) => b.mode === mode && monthOf(b.startAt) === monthOf(now())).reduce((sum, b) => sum + counts(b), 0);
-  }
-  function overLimit(business, mode, totalSen) {
-    const l = limits(business);
-    if (totalSen > l.perAd) return `That is over the limit of ${rm(l.perAd)} for one ad. The owner can change it in Settings.`;
-    const left = l.perMonth - usedThisMonth(business, mode);
-    if (totalSen > left) return `Only ${rm(Math.max(0, left))} is left of this month's ${rm(l.perMonth)} for ads.`;
-    return '';
-  }
+  // { error } nobody may approve it, { owner } only the owner may, else {}.
+  const overLimit = (business, mode, totalSen, days) => BUDGET.check(business, 'meta', totalSen, { mode, days });
   // The ad a post already has (also a stopped one that can be continued).
   const adOn = (business, mode, postId) => ofBusiness(business).find((b) => b.mode === mode && b.post.id === postId && b.endAt > now() && (ON.includes(b.state) || b.state === 'stopped'));
 
   function status(business) {
-    const l = limits(business);
+    const all = BUDGET.status(business);
+    const app = all.apps.meta;
     const acc = account(business);
-    const used = usedThisMonth(business, l.mode);
     return {
-      mode: l.mode, perAd: l.perAd / 100, perMonth: l.perMonth / 100, left: Math.max(0, l.perMonth - used) / 100,
-      live: { ready: acc.ready, reason: acc.reason }, maxDays: MAX_DAYS, km: KM, paused: paused(),
+      mode: app.mode, perAd: app.perAd, perMonth: all.month, month: all.month, capLeft: app.capLeft,
+      left: Math.min(app.capLeft, all[app.mode === 'live' ? 'real' : 'test'].left), potLeft: all[app.mode === 'live' ? 'real' : 'test'].left,
+      on: app.on, live: { ready: acc.ready, reason: acc.reason }, maxDays: MAX_DAYS, km: KM, paused: paused(),
     };
   }
 
@@ -229,8 +213,8 @@ function createBoosts({ root, clientsDir, settings, actions, scheduler, labelFor
     if (!Number.isInteger(n) || n < 1 || n > MAX_DAYS) return { error: `Pick 1 to ${MAX_DAYS} days.` };
     const audience = readWho(who);
     if (audience.error) return audience;
-    const over = overLimit(business, mode, totalSen);
-    if (over) return { error: over };
+    const over = overLimit(business, mode, totalSen, n);
+    if (over.error) return { error: over.error };
     // The post must really be on this business's own Page or Instagram.
     const same = (x) => x.id === String(postId || '');
     const post = (await posts(business)).items.find(same) || (await posts(business, { fresh: true })).items.find(same);
@@ -256,11 +240,12 @@ function createBoosts({ root, clientsDir, settings, actions, scheduler, labelFor
         `Runs: ${dayWord(n)} from when you approve, then stops by itself`,
         `Shown to: ${whoText(audience)}`,
         `On: ${nice(post.platform)}`,
+        ...(over.owner ? [over.owner] : []),
         '', post.text,
       ].join('\n').trim(),
-      payload: { boost: crypto.randomBytes(6).toString('hex'), mode, totalSen, days: n, who: audience, post, pageId: creds.pageId, igUserId: creds.igUserId || '' },
+      payload: { boost: crypto.randomBytes(6).toString('hex'), app: 'meta', mode, totalSen, days: n, who: audience, post, pageId: creds.pageId, igUserId: creds.igUserId || '' },
     });
-    return { action: item, check: { mode, total: totalSen / 100, days: n, who: whoText(audience), platform: post.platform, ends: new Date(now() + n * DAY).toISOString() } };
+    return { action: item, check: { app: 'meta', mode, total: totalSen / 100, days: n, who: whoText(audience), platform: post.platform, ends: new Date(now() + n * DAY).toISOString(), owner: over.owner || '' } };
   }
 
   /* ---------- Step 2: approved by the owner ---------- */
@@ -285,8 +270,8 @@ function createBoosts({ root, clientsDir, settings, actions, scheduler, labelFor
     const business = action.business || '';
     if (limits(business).mode !== p.mode) throw new Error('Test or Real was changed after this was checked. Check it again.');
     if (paused()) throw new Error('Sending is paused. Switch it back on in Settings first.');
-    const over = overLimit(business, p.mode, p.totalSen);
-    if (over) throw new Error(over);
+    const over = overLimit(business, p.mode, p.totalSen, p.days);
+    if (over.error) throw new Error(over.error);
     if (adOn(business, p.mode, p.post.id)) throw new Error('This post already has an ad.');
     const { creds, reason } = pageOf(business);
     if (!creds) throw new Error(reason);
@@ -471,8 +456,10 @@ function createBoosts({ root, clientsDir, settings, actions, scheduler, labelFor
   }
   const list = (business) => ofBusiness(business).sort((a, b) => b.startAt - a.startAt).map(view);
   const isBoost = (a) => Boolean(a && a.connector === CONNECTOR && a.action === ACTION);
+  // Asked again when someone approves: only the owner may approve this one.
+  const ownerNeeded = (a) => (isBoost(a) ? overLimit(a.business || '', a.payload.mode, a.payload.totalSen, a.payload.days).owner || '' : '');
 
-  return { CONNECTOR, status, saveLimits, posts, prepare, run, stop, resume, sync, pauseAll, recover, list, isBoost };
+  return { CONNECTOR, account, status, saveLimits, posts, prepare, run, stop, resume, sync, pauseAll, recover, list, isBoost, rows, ownerNeeded };
 }
 
 module.exports = { createBoosts, toSen };

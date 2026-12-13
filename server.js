@@ -24,6 +24,15 @@ const { readRecent: readGmail } = require('./connectors/gmail/read');
 const WHATSAPP_HOOK = require('./connectors/whatsapp/webhook');
 const { createPublisher } = require('./connectors/meta-post/publisher');
 const { createBoosts } = require('./connectors/meta-ads/boosts');
+const { createAdBudget } = require('./ad-budget');
+const { createAppAds } = require('./app-ads');
+const { createAppPosts } = require('./app-posts');
+const { createAppTokens } = require('./connectors/app-tokens');
+const { createTiktokAds } = require('./connectors/tiktok-ads/api');
+const { createTiktokPretend } = require('./connectors/tiktok-ads/pretend');
+const { createGoogleAds } = require('./connectors/google-ads/api');
+const { createGooglePretend } = require('./connectors/google-ads/pretend');
+const { createFxRate } = require('./fx-rate');
 const BOOSTS_CONNECTOR = 'meta-ads';
 const EMAIL_POSTS = require('./email-posts');
 const RESULTS = require('./results');
@@ -1069,10 +1078,42 @@ const ADS = createAds({
 });
 // Advertise (connectors/meta-ads): pays Meta to show a published post to more
 // people, only after the owner approves the money. Test mode until switched.
-const BOOSTS = createBoosts({
-  root: ROOT, clientsDir: CLIENTS_DIR, settings: SETTINGS, actions: ACTIONS, scheduler: SCHEDULER,
-  labelFor: (name) => businessLabel(name), paused: () => actionsPaused(), log: (m) => logLine('errors.log', `[${new Date().toISOString()}] [advertise] ${m}`),
+// One monthly pot for every app's ads (ad-budget.js, 13 Dec 2026): Meta
+// here, TikTok and YouTube run by the server (app-ads.js, Test until the
+// owner switches each to Real), Shopee, Lazada and Xiaohongshu guided.
+const adLog = (m) => logLine('errors.log', `[${new Date().toISOString()}] [advertise] ${m}`);
+const FX = createFxRate({ root: ROOT, log: adLog });
+const APP_TOKENS = createAppTokens({ root: ROOT });
+const AD_APPS = {
+  tiktok: createTiktokAds({
+    settings: SETTINGS, fx: FX, labelFor: (name) => businessLabel(name),
+    pretend: createTiktokPretend({ file: path.join(ROOT, 'actions', 'tiktok-ads-test.json'), minDayRm: () => { const r = FX.usdToMyr(); return r ? 20 * r.rate : 0; } }),
+  }),
+  google: createGoogleAds({
+    settings: SETTINGS, labelFor: (name) => businessLabel(name), tokenFor: (name) => APP_TOKENS.google(name),
+    pretend: createGooglePretend({ file: path.join(ROOT, 'actions', 'google-ads-test.json') }),
+    mediaFile: (b, id) => { const f = MEDIA.fileOf(b, id); return f && /^image\//.test(f.mime) ? { data: fs.readFileSync(f.path), mime: f.mime } : null; },
+  }),
+};
+const AD_BUDGET = createAdBudget({
+  root: ROOT, clientsDir: CLIENTS_DIR,
+  sources: [(b) => BOOSTS.rows(b), (b) => APP_ADS.rows(b)],
+  minimums: { tiktok: (b, m) => AD_APPS.tiktok.minDaySen(b, m) },
+  liveReady: { meta: (b) => BOOSTS.account(b), tiktok: (b) => AD_APPS.tiktok.account(b), google: (b) => AD_APPS.google.account(b) },
 });
+const BOOSTS = createBoosts({
+  root: ROOT, clientsDir: CLIENTS_DIR, settings: SETTINGS, actions: ACTIONS, scheduler: SCHEDULER, budget: AD_BUDGET,
+  labelFor: (name) => businessLabel(name), paused: () => actionsPaused(), log: adLog,
+});
+const APP_ADS = createAppAds({ root: ROOT, actions: ACTIONS, budget: AD_BUDGET, adapters: AD_APPS, labelFor: (name) => businessLabel(name), paused: () => actionsPaused(), log: adLog });
+// A post's video to the TikTok inbox (draft) or YouTube (private), after Approve.
+const APP_POSTS = createAppPosts({
+  actions: ACTIONS, settings: SETTINGS, tokens: APP_TOKENS, labelFor: (name) => businessLabel(name), paused: () => actionsPaused(),
+  media: { list: (b) => MEDIA.list(b), fileOf: (b, id) => MEDIA.fileOf(b, id) },
+  isLinked: (b, id) => CONNECTORS.list(b).some((a) => a.id === id && a.linked),
+});
+// Ads over an app's cap or its most-for-one-ad: only the owner approves.
+const ownerOnlyWhy = (item) => BOOSTS.ownerNeeded(item) || APP_ADS.ownerNeeded(item);
 const PAUSE_FILE = path.join(ROOT, 'actions', 'PAUSED');
 const APPROVER = 'owner (dashboard)';
 
@@ -1151,6 +1192,8 @@ function actionView(a) {
 
 // The app's name as the owner knows it ("Business records"), not its id.
 function connectorName(id) {
+  const own = { 'meta-ads': 'Facebook and Instagram ads', 'app-ads': 'Ads', 'app-post': 'TikTok and YouTube uploads' }[id];
+  if (own) return own;
   try {
     const entry = JSON.parse(fs.readFileSync(path.join(ROOT, 'connectors.json'), 'utf8'))[id];
     return (entry && entry.name) || id;
@@ -1199,7 +1242,10 @@ app.post('/actions/pause', async (req, res) => {
   // Ads already running are at Meta, so they are stopped there too. Each
   // stays stopped until the owner continues it.
   let ads = { stopped: 0, failed: 0 };
-  if (paused) { try { ads = await BOOSTS.pauseAll(who(req)); } catch (err) { ads.failed = 1; logLine('errors.log', `[${new Date().toISOString()}] [advertise] ${err.message}`); } }
+  if (paused) {
+    try { ads = await BOOSTS.pauseAll(who(req)); } catch (err) { ads.failed = 1; adLog(err.message); }
+    try { const more = await APP_ADS.pauseAll(who(req)); ads.stopped += more.stopped; ads.failed += more.failed; } catch (err) { ads.failed += 1; adLog(err.message); }
+  }
   res.json({ paused, ads });
 });
 
@@ -1332,13 +1378,19 @@ app.post('/actions/:id/decide', async (req, res) => {
     if (brandCheck(item).length && acknowledgeWarnings !== true) return res.status(409).json({ error: 'Read the brand check warnings and confirm again.' });
     if (signOffText(item.business || '') && signedOff !== true) return res.status(409).json({ error: 'Tick the sign-off box first.' });
   }
+  // Over a limit the owner set: a worker's Approve is refused; the owner's
+  // is logged as over the limit. Over the month's pot nobody may (run()
+  // refuses it), the owner raises the pot first.
+  const overWhy = decision === 'approve' ? ownerOnlyWhy(item) : '';
+  if (overWhy && shownRole(req) !== 'admin') return res.status(403).json({ error: `${overWhy} It waits in their Needs you.` });
   let executor = null;
-  if (decision === 'approve' && !BOOSTS.isBoost(item)) {
+  if (decision === 'approve' && !BOOSTS.isBoost(item) && !APP_ADS.isAppAd(item) && !APP_POSTS.isAppPost(item)) {
     executor = executorFor(item.connector);
     if (!executor || !executor.actions.includes(item.action)) return res.status(400).json({ error: `No executor for ${item.connector} / ${item.action}.` });
   }
-  const by = decision === 'approve' && signedOff === true && signOffText(item.business || '') ? `${who(req)}, signed off` : who(req);
-  const out = await ACTIONS.decide(req.params.id, decision, (a) => (BOOSTS.isBoost(a) ? BOOSTS.run(a) : EMAIL_POSTS.isEmailPost(a) ? EMAIL_SCHEDULER.approved(a) : executor.run(a)), by);
+  const by = `${decision === 'approve' && signedOff === true && signOffText(item.business || '') ? `${who(req)}, signed off` : who(req)}${overWhy ? ', over a limit' : ''}`;
+  if (overWhy) ACTIONS.note(item.id, 'over a limit', { by: who(req), result: overWhy });
+  const out = await ACTIONS.decide(req.params.id, decision, (a) => (BOOSTS.isBoost(a) ? BOOSTS.run(a) : APP_ADS.isAppAd(a) ? APP_ADS.run(a) : APP_POSTS.isAppPost(a) ? APP_POSTS.run(a) : EMAIL_POSTS.isEmailPost(a) ? EMAIL_SCHEDULER.approved(a) : executor.run(a)), by);
   if (out.error) return res.status(out.status || 400).json({ error: out.error });
   // A rejected post's saved photo is removed. An approved post that is due
   // now (Post now) goes out at once, so the answer says what happened.
@@ -1350,6 +1402,17 @@ app.post('/actions/:id/decide', async (req, res) => {
     }
   }
   res.json({ action: actionView(out.action) });
+});
+
+// A worker's ad over a limit: left waiting, and the owner is told in the bell.
+app.post('/actions/:id/ask-owner', (req, res) => {
+  if (!fromDashboard(req)) return res.status(403).json({ error: 'Only the dashboard can do this.' });
+  const item = ACTIONS.read(req.params.id);
+  if (!item || item.status !== 'pending') return res.status(404).json({ error: 'That is no longer waiting.' });
+  const why = ownerOnlyWhy(item);
+  if (!why) return res.status(400).json({ error: 'This one fits the limits: you can approve it yourself.' });
+  ACTIONS.note(item.id, 'asked the owner', { by: who(req), result: why });
+  res.json({ ok: true });
 });
 
 app.get('/connectors', (req, res) => {
@@ -2709,7 +2772,7 @@ function postView(business, t, sends, actions, items) {
     post: {
       words: { needed: !pictureOnly, draft: pictureOnly ? '' : t.draft, stage },
       picture: { needed: needsPicture(t) || Boolean(media) || Boolean(t.pictureDraft), draft: pictureOnly ? t.draft : t.pictureDraft, media, poster: CANVA.jobsFor(business, posterDraft(t.id))[0] || null },
-      when: { draft: t.whenDraft || '', postAt: t.postAt || '', scheduledAt: scheduled && scheduled.payload ? scheduled.payload.scheduledAt || '' : '', out: lastSend(t, actions) },
+      when: { draft: t.whenDraft || '', postAt: t.postAt || '', link: t.link || '', scheduledAt: scheduled && scheduled.payload ? scheduled.payload.scheduledAt || '' : '', out: lastSend(t, actions) },
       check: { ran: Boolean(words) && !pictureOnly, warnings, deeper: t.checkDraft && readDraft(t.checkDraft) ? t.checkDraft : '' },
       results,
     },
@@ -2966,7 +3029,7 @@ app.post('/plan/tasks', (req, res) => {
 app.patch('/plan/tasks/:id', (req, res) => {
   const business = planBusiness(req.body && req.body.clientName);
   if (business === null) return res.status(400).json({ error: 'Unknown business.' });
-  const { done, media, campaign, postAt } = req.body;
+  const { done, media, campaign, postAt, link } = req.body;
   // A photo or video added to a post must be one of this business's own.
   if (media && !MEDIA.list(business).some((i) => i.id === media && i.file)) return res.status(400).json({ error: 'That photo or video is not in this business\'s Photos & videos.' });
   const before = ((PLANS.current(business).plan || {}).tasks || []).find((t) => t.id === req.params.id);
@@ -2975,6 +3038,7 @@ app.patch('/plan/tasks/:id', (req, res) => {
     media: media === undefined ? undefined : String(media || ''),
     campaign: typeof campaign === 'string' ? oneLine(campaign, 60) : undefined,
     postAt: typeof postAt === 'string' ? postAt : undefined,
+    link: typeof link === 'string' ? link.trim() : undefined,
   });
   if (out.error) return res.status(400).json(out);
   // Ticked as posted just now (not already ticked): note it in memory.
@@ -3299,6 +3363,33 @@ app.post('/boosts/prepare', mediaRoute(async (b, body, req) => {
   return out.error ? out : { ...out, action: actionView(ACTIONS.claim(out.action.id, who(req)) || out.action) };
 }));
 app.put('/boosts/limits', mediaRoute((b, body) => BOOSTS.saveLimits(b, body)));
+
+/* ---------- One pot for every app's ads (owner sets, no model) ---------- */
+// GET: the pot, each app's cap, most for one ad, Test or Real and what is
+// left. A missing dollar rate is read now (TikTok's minimum needs it).
+app.get('/ad-budget', mediaRoute(async (b) => {
+  if (!FX.usdToMyr() && !PREVIEW && !ONLINE) await FX.refresh().catch(() => {});
+  return { budget: AD_BUDGET.status(b), paused: actionsPaused(), guided: APP_ADS.GUIDED };
+}, { write: false }));
+app.put('/ad-budget', mediaRoute((b, body) => AD_BUDGET.save(b, body)));
+
+/* ---------- TikTok, YouTube and guided ads (after a person's Approve) ---------- */
+app.get('/app-ads', mediaRoute(async (b) => { await APP_ADS.sync(); return { ads: APP_ADS.list(b) }; }, { write: false }));
+app.post('/app-ads/prepare', mediaRoute(async (b, body, req) => {
+  if (body.app === 'tiktok' && !FX.usdToMyr()) await FX.refresh().catch(() => {});
+  const out = await APP_ADS.prepare(b, body);
+  return out.error ? out : { ...out, action: actionView(ACTIONS.claim(out.action.id, who(req)) || out.action) };
+}));
+app.post('/app-ads/:id/put-in', mediaRoute((b, body, req) => APP_ADS.putIn(b, req.params.id, body.amount, who(req))));
+app.post('/app-ads/:id/ended', mediaRoute((b, body, req) => APP_ADS.ended(b, req.params.id, body.spent, who(req))));
+app.post('/app-ads/:id/stop', mediaRoute((b, body, req) => APP_ADS.stop(b, req.params.id, who(req))));
+
+/* ---------- TikTok inbox and YouTube private uploads ---------- */
+app.get('/app-posts', mediaRoute((b) => ({ apps: APP_POSTS.status(b) }), { write: false }));
+app.post('/app-posts/prepare', mediaRoute((b, body, req) => {
+  const out = APP_POSTS.prepare(b, body);
+  return out.error ? out : { action: actionView(ACTIONS.claim(out.action.id, who(req)) || out.action) };
+}));
 app.post('/boosts/:id/stop', mediaRoute((b, body, req) => BOOSTS.stop(b, req.params.id, who(req))));
 app.post('/boosts/:id/resume', mediaRoute((b, body, req) => (body.confirm === true ? BOOSTS.resume(b, req.params.id, who(req)) : { error: 'Confirm first.' })));
 
@@ -3922,6 +4013,8 @@ app.listen(PORT, HOST, () => {
   const stuck = ACTIONS.recover();
   if (stuck) logLine('errors.log', `[${new Date().toISOString()}] [recover] ${stuck} send(s) were cut off by a stop`);
   BOOSTS.recover().catch((err) => logLine('errors.log', `[${new Date().toISOString()}] [advertise] ${err.message}`));
+  APP_ADS.recover().catch((err) => adLog(err.message));
+  if (!ONLINE) FX.refresh().catch(() => {});
   backUp();
 });
 
@@ -3940,3 +4033,5 @@ if (!PREVIEW) setInterval(() => { syncScheduled(); }, 60 * 1000).unref();
 if (!PREVIEW) setTimeout(() => { collectNumbers(); }, 2 * 60 * 1000).unref();
 if (!PREVIEW) setInterval(() => { collectNumbers(); }, 60 * 60 * 1000).unref();
 if (!PREVIEW) setInterval(() => { BOOSTS.sync().catch((err) => logLine('errors.log', `[${new Date().toISOString()}] [advertise] ${err.message}`)); }, 10 * 60 * 1000).unref();
+if (!PREVIEW) setInterval(() => { APP_ADS.sync().catch((err) => adLog(err.message)); }, 10 * 60 * 1000).unref();
+if (!PREVIEW && !ONLINE) setInterval(() => { FX.refresh().catch(() => {}); }, 6 * 3600 * 1000).unref();

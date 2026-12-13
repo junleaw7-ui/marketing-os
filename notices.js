@@ -5,7 +5,9 @@
 // whoever needs to know. Here:
 // - posted, sent, did not go out, ran out of time → the owner, and the
 //   worker who prepared it;
-// - a worker changed the brand profile → the owner.
+// - a worker changed the brand profile → the owner;
+// - a worker started an ad within the limits, or asks the owner to approve
+//   one over a limit (13 Dec 2026) → the owner.
 // Built only from what is already recorded (logs/actions.log, brand versions);
 // nothing is stored here but when each person last opened the bell.
 const fs = require('fs');
@@ -23,6 +25,7 @@ const nameOf = (by) => {
   return s.replace(/,\s*signed off$/i, '').replace(/\s*\([^)]*\)\s*$/, '').trim();
 };
 
+const AD = new Set(['meta-ads', 'app-ads']);
 const DONE = {
   expired: 'bad',
   published: 'good',
@@ -42,9 +45,14 @@ function buildNotices({ entries = [], brand = [], me = { role: 'admin', solo: tr
     if (!e || !e.id) continue;
     const at = Date.parse(e.time) || 0;
     if (e.event === 'prepared') { preparedBy.set(e.id, e.by || ''); continue; }
+    if (e.event === 'asked the owner') {
+      if (owner && at >= since && !mine(e.by)) out.push({ id: `${e.id}-ask-${at}`, at: e.time, tone: 'todo', icon: 'wallet', text: `${nameOf(e.by) || 'Someone'} asks you to approve an ad over a limit: ${e.summary || 'an ad'}`, href: `#/activity?show=waiting&open=${e.id}` });
+      continue;
+    }
     if (at < since || !DONE[e.event]) continue;
     if (!owner && !mine(preparedBy.get(e.id) || '')) continue;
-    const text = {
+    const ad = AD.has(e.connector);
+    const text = ad && e.event === 'done' ? `Ad started${nameOf(e.by) ? ` by ${nameOf(e.by)}` : ''}: ${e.summary || 'an ad'}` : ad && e.event === 'failed' ? `Ad did not start: ${e.summary || 'an ad'}` : {
       expired: `${cap(quote(e.summary))} ran out of time without an answer`,
       published: `Posted: ${e.summary || 'a post'}`,
       done: `Sent: ${e.summary || 'a message'}`,

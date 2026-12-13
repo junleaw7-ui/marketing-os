@@ -91,12 +91,14 @@ function setup(opts = {}) {
     const ok = await p();
     check('saves a waiting action and makes nothing at Meta', ok.action.status === 'pending' && posted().length === 0 && boosts.list('').length === 0);
     check('says it is a test and what is spent', /no money is spent/.test(ok.action.preview) && ok.check.mode === 'test' && ok.check.total === 50);
-    check('over the limit for one ad', /limit of RM100/.test((await p({ total: '100.01' })).error));
+    const big = await p({ total: '100.01' });
+    check('over the most for one ad: saved, but only the owner may approve it', /Only the owner/.test(big.check.owner) && /most for one Meta ad, RM100/.test(big.action.preview) && /most for one/.test(boosts.ownerNeeded(big.action)));
+    check('within the limits anyone on the team may approve', boosts.ownerNeeded(ok.action) === '');
     check('no amount, zero, part days, too many days', (await Promise.all([p({ total: '' }), p({ total: '0' }), p({ days: 1.5 }), p({ days: 31 }), p({ days: 0 })])).every((x) => x.error));
     check('a post that is not on this Page', /not found/.test((await p({ postId: 'OTHER_9' })).error));
     check('a post Meta does not allow', /does not allow/.test((await p({ postId: 'PAGE_2' })).error));
     check('near a place needs the place and a distance', (await p({ who: { where: 'near', place: '', km: 5 } })).error && (await p({ who: { where: 'near', place: 'SS15 Subang Jaya', km: 3 } })).error);
-    check('only good checks were saved', actions.list('').length === 1);
+    check('only good checks were saved', actions.list('').length === 2);
     check('too little a day for Meta', /at least RM100/.test((await setup({ minDaily: 1000 }).boosts.prepare('', { postId: 'PAGE_1', total: '50', days: 10 })).error));
     check('an account not in ringgit', /USD/.test((await setup({ currency: 'USD' }).boosts.prepare('', { postId: 'PAGE_1', total: '50', days: 5 })).error));
     check('an account Meta switched off', /can't run ads/.test((await setup({ accountStatus: 2 }).boosts.prepare('', { postId: 'PAGE_1', total: '50', days: 5 })).error));
