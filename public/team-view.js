@@ -1,7 +1,7 @@
 /* ---------- The team (team.js on the server) ----------
- * Who is signed in, what they may do, and Settings → Team: turn on sign-in
- * (the owner), invite the people who help with a link, change what each may
- * do. Two roles for a small business: Owner and Worker. The server checks
+ * Who is signed in, what they may do, and Settings → Team: who is on the
+ * team, who signed up and waits to be let in (the owner picks Owner or
+ * Worker, or says no), and changing what each may do. Two roles for a small business: Owner and Worker. The server checks
  * every change; the page only hides what a role can't use.
  */
 const TEAM_ROLES = [
@@ -69,24 +69,8 @@ async function renderTeamCard(box) {
   if (!t.on) {
     box.innerHTML = `
       <h2>Team</h2>
-      <p>Only you use Marketing OS now. Turn on sign-in to add the people who help you: each signs in with their own email and password.</p>
-      <ul class="team-roles">${TEAM_ROLES.map(([, l, d]) => `<li><b>${l}</b> ${escapeHtml(d)}</li>`).join('')}</ul>
-      <form class="team-form" id="team-setup">
-        <label>Your name<input name="name" autocomplete="name" required maxlength="60"></label>
-        <label>Your email<input name="email" type="email" autocomplete="email" required></label>
-        <label>A password (at least 10 characters)<input name="password" type="password" autocomplete="new-password" minlength="10" required></label>
-        <button type="submit" class="run-btn">Turn on sign-in</button>
-      </form>
-      <p class="ins-report-meta">You become the owner. Nobody can open Marketing OS without signing in after this.</p>`;
-    box.querySelector('#team-setup').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const f = new FormData(e.target);
-      try {
-        await postDashboard('/team/setup', Object.fromEntries(f));
-        showToast('Sign-in is on. You are the owner.', 'success');
-        renderTeamCard(box);
-      } catch (err) { showToast(err.message, 'error'); }
-    });
+      <p>Nobody has signed up yet, so only you use Marketing OS here.</p>
+      ${t.signup ? '<p><a class="run-btn" href="/signup">Sign up as the owner</a></p>' : ''}`;
     return;
   }
   const me = t.me;
@@ -96,22 +80,29 @@ async function renderTeamCard(box) {
     return;
   }
   const opts = (sel) => TEAM_ROLES.map(([k, l]) => `<option value="${k}"${k === sel ? ' selected' : ''}>${l}</option>`).join('');
+  const waiting = t.members.filter((m) => m.waiting);
+  const joined = t.members.filter((m) => !m.waiting);
+  const signupLink = `${location.origin}/signup`;
   box.innerHTML = `
     <h2>Team</h2>
-    <ul class="team-list">${t.members.map((m) => `
+    ${waiting.length ? `<h3>Waiting to join</h3>
+    <ul class="team-list team-waiting">${waiting.map((m) => `
       <li data-id="${escapeHtml(m.id)}">
-        <span class="team-who"><b>${escapeHtml(m.name)}</b><small>${escapeHtml(m.email)}${m.joined ? '' : ' · invited, not joined yet'}</small></span>
+        <span class="team-who"><b>${escapeHtml(m.name)}</b><small>${escapeHtml(m.email)}${m.askedAt ? ` · signed up ${escapeHtml(new Date(m.askedAt).toLocaleDateString('en-MY', { day: 'numeric', month: 'short' }))}` : ''}</small></span>
+        <select class="team-let-role" aria-label="What ${escapeHtml(m.name)} may do">${opts('worker')}</select>
+        <button type="button" class="run-btn team-let">Let in</button>
+        <button type="button" class="link-btn team-no">Say no</button>
+      </li>`).join('')}</ul>` : ''}
+    <ul class="team-list">${joined.map((m) => `
+      <li data-id="${escapeHtml(m.id)}">
+        <span class="team-who"><b>${escapeHtml(m.name)}</b><small>${escapeHtml(m.email)}</small></span>
         <select class="team-role" aria-label="What ${escapeHtml(m.name)} may do"${m.id === me.id ? ' disabled' : ''}>${opts(m.role)}</select>
         ${m.id === me.id ? '<span class="ins-report-meta">You</span>' : `<button type="button" class="link-btn team-del">Remove</button>`}
       </li>`).join('')}</ul>
-    <form class="team-form" id="team-invite">
-      <h3>Invite someone</h3>
-      <label>Name<input name="name" required maxlength="60"></label>
-      <label>Email<input name="email" type="email" required></label>
-      <label>What they may do<select name="role">${opts('worker')}</select></label>
-      <button type="submit" class="run-btn">Make an invite link</button>
-    </form>
-    <div class="team-link" hidden></div>
+    <div class="team-link">
+      <p>People who help you sign up here, then wait for you to let them in.</p>
+      <div class="team-copy"><input readonly value="${escapeHtml(signupLink)}" aria-label="Sign-up page"><button type="button" class="secondary-btn">Copy</button></div>
+    </div>
     ${fingerHtml(me)}`;
   bindFinger(box, me);
   box.querySelectorAll('.team-role').forEach((s) => s.addEventListener('change', async () => {
@@ -123,20 +114,21 @@ async function renderTeamCard(box) {
     if (!(await confirmDelete({ title: `Take ${name} off the team?`, confirmLabel: 'Remove', fields: [{ expect: name }], warnings: ['They are signed out and can no longer open Marketing OS.'] }))) return;
     try { await postDashboard(`/team/members/${encodeURIComponent(li.dataset.id)}/delete`, {}); showToast('Removed.', 'success'); renderTeamCard(box); } catch (err) { showToast(err.message, 'error'); }
   }));
-  box.querySelector('#team-invite').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    try {
-      const out = await postDashboard('/team/invite', Object.fromEntries(new FormData(e.target)));
-      const link = `${location.origin}${out.link}`;
-      const show = box.querySelector('.team-link');
-      show.hidden = false;
-      show.innerHTML = `<p>Send this link to <b>${escapeHtml(out.member.name)}</b> yourself (it is not emailed). It works once, for 7 days.</p><div class="team-copy"><input readonly value="${escapeHtml(link)}" aria-label="Invite link"><button type="button" class="secondary-btn">Copy</button></div>`;
-      show.querySelector('button').addEventListener('click', () => { navigator.clipboard.writeText(link).then(() => showToast('Copied.', 'success')).catch(() => show.querySelector('input').select()); });
-      e.target.reset();
-      const list = box.querySelector('.team-list');
-      list.insertAdjacentHTML('beforeend', `<li><span class="team-who"><b>${escapeHtml(out.member.name)}</b><small>${escapeHtml(out.member.email)} · invited, not joined yet</small></span><span class="ins-report-meta">${escapeHtml(ROLE_NAME[out.member.role])}</span></li>`);
-    } catch (err) { showToast(err.message, 'error'); }
-  });
+  box.querySelectorAll('.team-let').forEach((b) => b.addEventListener('click', async () => {
+    const li = b.closest('li');
+    const role = li.querySelector('.team-let-role').value;
+    b.disabled = true;
+    try { await postDashboard(`/team/members/${encodeURIComponent(li.dataset.id)}/approve`, { role }); showToast(`${li.querySelector('b').textContent} can sign in now, as ${ROLE_NAME[role]}.`, 'success'); renderTeamCard(box); } catch (err) { b.disabled = false; showToast(err.message, 'error'); }
+  }));
+  box.querySelectorAll('.team-no').forEach((b) => b.addEventListener('click', async () => {
+    const li = b.closest('li');
+    const name = li.querySelector('b').textContent;
+    if (!(await confirmDelete({ title: `Say no to ${name}?`, confirmLabel: 'Say no', warnings: ['They cannot sign in. They can sign up again later.'] }))) return;
+    try { await postDashboard(`/team/members/${encodeURIComponent(li.dataset.id)}/decline`, {}); showToast('Done.', 'success'); renderTeamCard(box); } catch (err) { showToast(err.message, 'error'); }
+  }));
+  const copy = box.querySelector('.team-copy button');
+  copy.addEventListener('click', () => { navigator.clipboard.writeText(signupLink).then(() => showToast('Copied.', 'success')).catch(() => box.querySelector('.team-copy input').select()); });
+  if (/[?&]team=1\b/.test(location.hash)) box.scrollIntoView({ block: 'start', behavior: 'smooth' });
 }
 
 // Your own fingerprint or face sign-in (passkeys, team-login.js): on or off.

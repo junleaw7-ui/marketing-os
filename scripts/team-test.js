@@ -1,4 +1,4 @@
-// The team: first admin, sign-in, invites, roles, and which role each
+// The team: first owner, sign-up and waiting, sign-in, roles, and which role each
 // request needs. Temporary folder; nothing leaves this computer.
 // Run: npm run test:team
 const assert = require('assert');
@@ -48,26 +48,45 @@ test('sign-in: right password works, wrong ones are counted, sign-out ends it, s
   assert.strictEqual(team.whoFor(again.token), null);
 });
 
-test('invites: link works once for 7 days; roles change; the last admin stays', () => {
-  const { team, clock } = fresh();
-  const admin = team.setup({ name: 'Aisyah', email: 'a@shop.my', password: PW });
-  assert.ok(team.invite({ name: 'Ben', email: 'ben@shop.my', role: 'boss' }).error);
-  const inv = team.invite({ name: 'Ben', email: 'ben@shop.my', role: 'worker' }, 'Aisyah');
-  assert.strictEqual(team.inviteFor(inv.token).name, 'Ben');
-  assert.strictEqual(team.signIn({ email: 'ben@shop.my', password: PW }).error, 'That email and password do not match.');
-  const joined = team.join({ token: inv.token, password: PW });
-  assert.strictEqual(team.whoFor(joined.token).role, 'worker');
-  assert.ok(team.join({ token: inv.token, password: PW }).error); // once only
-  const late = team.invite({ name: 'Cai', email: 'cai@shop.my', role: 'worker' });
-  clock.add(8 * 86400000);
-  assert.strictEqual(team.inviteFor(late.token), null);
+test('sign up: the first is the owner; later ones wait until the owner lets them in', () => {
+  const { team, file } = fresh();
+  const first = team.signup({ name: 'Aisyah', email: 'a@shop.my', password: PW });
+  assert.ok(first.first && first.token && first.member.role === 'admin');
+  assert.ok(team.signup({ name: 'Ben', email: 'ben@shop.my', password: 'short' }).error);
+  const ben = team.signup({ name: 'Ben', email: 'Ben@Shop.my', password: PW });
+  assert.ok(ben.waiting && !ben.token && ben.member.waiting && !ben.member.joined);
+  assert.ok(team.signup({ name: 'Ben', email: 'ben@shop.my', password: PW }).error); // already waiting
+  assert.ok(team.signup({ name: 'A', email: 'a@shop.my', password: PW }).error); // already on the team
+  // Waiting: no sign-in, no Google/GitHub, no role change.
+  const tried = team.signIn({ email: 'ben@shop.my', password: PW });
+  assert.ok(tried.waiting && /not let you in/.test(tried.error) && !tried.token);
+  assert.strictEqual(team.signIn({ email: 'ben@shop.my', password: 'wrong-password' }).error, 'That email and password do not match.');
+  assert.strictEqual(team.sessionForEmail('ben@shop.my').error, 'nobody');
+  assert.ok(team.setRole(ben.member.id, 'admin').error);
+  assert.ok(!fs.readFileSync(file, 'utf8').includes(PW));
+  assert.ok(team.approve(ben.member.id, 'boss').error);
+  assert.strictEqual(team.approve(ben.member.id, 'worker').member.role, 'worker');
+  assert.ok(team.approve(ben.member.id, 'worker').error); // once
+  assert.strictEqual(team.whoFor(team.signIn({ email: 'ben@shop.my', password: PW }).token).role, 'worker');
+  // Saying no takes them off; they can ask again.
+  const cai = team.signup({ name: 'Cai', email: 'cai@shop.my', password: PW });
+  assert.ok(team.decline(cai.member.id).ok);
+  assert.ok(!team.list().some((m) => m.email === 'cai@shop.my'));
+  assert.ok(team.signup({ name: 'Cai', email: 'cai@shop.my', password: PW }).waiting);
+});
+
+test('roles change; the last owner stays', () => {
+  const { team } = fresh();
+  const admin = team.signup({ name: 'Aisyah', email: 'a@shop.my', password: PW });
+  const ben = team.approve(team.signup({ name: 'Ben', email: 'ben@shop.my', password: PW }).member.id, 'worker');
+  const token = team.signIn({ email: 'ben@shop.my', password: PW }).token;
   assert.ok(team.setRole(admin.member.id, 'worker').error);
   assert.ok(team.remove(admin.member.id).error);
-  assert.strictEqual(team.setRole(joined.member.id, 'admin').member.role, 'admin');
-  assert.ok(team.setRole(joined.member.id, 'manager').error); // only Owner or Worker
-  assert.strictEqual(team.setRole(joined.member.id, 'worker').member.role, 'worker');
-  assert.ok(team.remove(joined.member.id).ok);
-  assert.strictEqual(team.whoFor(joined.token), null);
+  assert.strictEqual(team.setRole(ben.member.id, 'admin').member.role, 'admin');
+  assert.ok(team.setRole(ben.member.id, 'manager').error); // only Owner or Worker
+  assert.strictEqual(team.setRole(ben.member.id, 'worker').member.role, 'worker');
+  assert.ok(team.remove(ben.member.id).ok);
+  assert.strictEqual(team.whoFor(token), null);
 });
 
 test('roles: a worker does everything but the money limits and the set-up', () => {
@@ -82,10 +101,11 @@ test('roles: a worker does everything but the money limits and the set-up', () =
   assert.strictEqual(needs('PUT', '/boosts/limits'), 'admin');
   assert.strictEqual(needs('PUT', '/ads/targets'), 'admin');
   assert.strictEqual(needs('PUT', '/connectors/meta-post'), 'admin');
-  assert.strictEqual(needs('POST', '/team/invite'), 'admin');
+  assert.strictEqual(needs('POST', '/team/members/x/approve'), 'admin');
+  assert.strictEqual(needs('POST', '/team/signup'), 'worker');
   assert.strictEqual(needs('POST', '/backups/run'), 'admin');
   assert.ok(may('admin', 'worker') && may('worker', 'worker') && !may('worker', 'admin') && !may('viewer', 'worker'));
-  assert.ok(OPEN.some((r) => r.test('/webhooks/whatsapp')) && OPEN.some((r) => r.test('/team/signin')) && !OPEN.some((r) => r.test('/team/invite')));
+  assert.ok(OPEN.some((r) => r.test('/webhooks/whatsapp')) && OPEN.some((r) => r.test('/team/signin')) && OPEN.some((r) => r.test('/team/signup')) && OPEN.some((r) => r.test('/signup')) && !OPEN.some((r) => r.test('/team/members/x/approve')));
 });
 
 test('an older team file with Manager, Writer or Viewer reads as Worker', () => {

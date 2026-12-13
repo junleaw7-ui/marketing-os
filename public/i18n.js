@@ -149,7 +149,6 @@
     ['Invite someone', 'Jemput seseorang', '邀请成员'],
     ['Email', 'E-mel', '邮箱'],
     ['What they may do', 'Apa yang boleh dibuat', '可执行的操作'],
-    ['Make an invite link', 'Buat pautan jemputan', '生成邀请链接'],
     ['Admin', 'Pentadbir', '管理员'],
     ['Manager', 'Pengurus', '经理'],
     ['Writer', 'Penulis', '撰稿人'],

@@ -15,7 +15,7 @@ const time = (v) => (typeof v === 'number' ? v : Date.parse(v) || 0);
 // followUps: people left at Talking for 3 days or more (funnel.js).
 // library: { items, checkedAt } for the 90-day price and facts reminder.
 const CHECK_DAYS = 90;
-function buildNeeds({ messages = [], actions = [], media = [], designs = [], posts = [], unfinished = null, tokens = [], metaLinked = false, paused = false, postOf = () => '', backup = null, role = 'admin', followUps = 0, library = null, now = Date.now() }) {
+function buildNeeds({ messages = [], actions = [], media = [], designs = [], posts = [], unfinished = null, tokens = [], metaLinked = false, paused = false, postOf = () => '', backup = null, role = 'admin', joining = 0, followUps = 0, library = null, now = Date.now() }) {
   const out = [];
   const admin = role === 'admin';
   // Where a send or post is looked at: its post (this week's), the message
@@ -99,6 +99,16 @@ function buildNeeds({ messages = [], actions = [], media = [], designs = [], pos
       title: `${n} message${n === 1 ? '' : 's'} to answer${urgent.length ? ` (${urgent.length} urgent)` : ''}`,
       detail: unanswered.filter((m) => m.status === 'drafted').length ? 'Replies are drafted: check them and send.' : 'Draft a reply in the Inbox.',
       go: { type: 'link', href: '#/inbox', label: 'Open Inbox' },
+    });
+  }
+
+  // People who signed up and wait for the owner to let them in.
+  if (joining > 0 && role === 'admin') {
+    out.push({
+      kind: 'team', urgent: false, at: now,
+      title: `${joining} ${joining === 1 ? 'person asks' : 'people ask'} to join the team`,
+      detail: 'Let them in as Owner or Worker, or say no.',
+      go: { type: 'link', href: '#/settings?team=1', label: 'Open Team' },
     });
   }
 

@@ -12,10 +12,13 @@
 //
 // Older team files with Manager, Writer or Viewer read as Worker.
 //
-// With nobody on the team, sign-in is off and Marketing OS works as before
-// (one person, the owner). The owner turns it on in Settings.
+// Each person signs up on the sign-up page (13 Dec 2026, the owner's choice:
+// no invite links). The first one becomes the owner. Anyone after that waits
+// until the owner approves them and picks Owner or Worker (Settings → Team,
+// Needs you); a person waiting cannot sign in. With nobody on the team the
+// dashboard sends you to sign up first (installed copy only).
 // Passwords are kept as scrypt hashes, sign-ins as SHA-256 hashes of a
-// random token in an HttpOnly cookie; invite links work once, for 7 days.
+// random token in an HttpOnly cookie.
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
@@ -26,7 +29,7 @@ const ROLE_LABEL = { admin: 'Owner', worker: 'Worker' };
 const roleOf = (r) => (r === 'admin' ? 'admin' : 'worker');
 const COOKIE = 'mos_team';
 const SESSION_DAYS = 14;
-const INVITE_DAYS = 7;
+const MAX_WAITING = 20;
 const MIN_PASSWORD = 10;
 const OWNER = Object.freeze({ id: 'owner', name: 'owner (dashboard)', email: '', role: 'admin', solo: true });
 
@@ -34,11 +37,11 @@ const OWNER = Object.freeze({ id: 'owner', name: 'owner (dashboard)', email: '',
 // else is open to a worker.
 const ADMIN = [
   /^\/boosts\/limits$/, /^\/ad-budget$/, /^\/ads\/targets$/,
-  /^\/connectors\//, /^\/clients$/, /^\/backups\//, /^\/business-type$/, /^\/business-goal$/, /^\/team\/(invite|members)/,
+  /^\/connectors\//, /^\/clients$/, /^\/backups\//, /^\/business-type$/, /^\/business-goal$/, /^\/team\/members/,
 ];
 // Open without signing in: the sign-in itself (password, fingerprint,
 // Google, GitHub) and webhooks (signed by Meta).
-const OPEN = [/^\/team\/(signin|join|status|signout)$/, /^\/team\/passkey\/(options|signin)$/, /^\/team\/oauth\/(google|github)(\/back)?$/, /^\/signin$/, /^\/join$/, /^\/webhooks\//];
+const OPEN = [/^\/team\/(signin|signup|status|signout)$/, /^\/team\/passkey\/(options|signin)$/, /^\/team\/oauth\/(google|github)(\/back)?$/, /^\/signin$/, /^\/signup$/, /^\/webhooks\//];
 
 const hashToken = (t) => crypto.createHash('sha256').update(String(t)).digest('hex');
 const clean = (v, max) => String(v == null ? '' : v).replace(/[\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
@@ -76,7 +79,7 @@ function createTeam({ file, now = () => Date.now() }) {
     const t = now();
     writeSafe(file, `${JSON.stringify({ members: d.members, sessions: d.sessions.filter((s) => s.until > t) }, null, 2)}\n`);
   }
-  const view = (m) => ({ id: m.id, name: m.name, email: m.email, role: m.role, roleLabel: ROLE_LABEL[m.role], joined: Boolean(m.hash), invitedAt: m.invitedAt || '', at: m.at || '', passkeys: Array.isArray(m.passkeys) ? m.passkeys.length : 0 });
+  const view = (m) => ({ id: m.id, name: m.name, email: m.email, role: m.role, roleLabel: ROLE_LABEL[m.role], joined: Boolean(m.hash), waiting: Boolean(m.waiting), askedAt: m.askedAt || '', at: m.at || '', passkeys: Array.isArray(m.passkeys) ? m.passkeys.length : 0 });
   const on = () => load().members.some((m) => m.hash);
   const admins = (d) => d.members.filter((m) => m.hash && m.role === 'admin');
 
@@ -86,19 +89,63 @@ function createTeam({ file, now = () => Date.now() }) {
     return token;
   }
 
-  // The first admin: only while nobody is on the team.
-  function setup({ name, email, password } = {}) {
-    const d = load();
-    if (d.members.some((m) => m.hash)) return { error: 'Sign-in is already on. Ask the owner to invite you.' };
+  function checkNew({ name, email, password }) {
     const n = clean(name, 60); const e = clean(email, 120).toLowerCase();
     if (!n) return { error: 'Type your name.' };
     if (!emailOk(e)) return { error: 'Type your email address.' };
     if (String(password || '').length < MIN_PASSWORD) return { error: `Use a password of at least ${MIN_PASSWORD} characters.` };
-    const m = { id: crypto.randomBytes(6).toString('hex'), name: n, email: e, role: 'admin', ...hashPassword(password), at: new Date(now()).toISOString() };
+    return { n, e };
+  }
+
+  // The first owner: only while nobody is on the team.
+  function setup(body = {}) {
+    const d = load();
+    if (d.members.some((m) => m.hash)) return { error: 'Sign-in is already on. Sign up and the owner lets you in.' };
+    const c = checkNew(body);
+    if (c.error) return c;
+    const m = { id: crypto.randomBytes(6).toString('hex'), name: c.n, email: c.e, role: 'admin', ...hashPassword(body.password), at: new Date(now()).toISOString() };
     d.members = [m];
     const token = newSession(d, m);
     save(d);
     return { member: view(m), token };
+  }
+
+  // Sign up: the first person becomes the owner and is signed in; anyone
+  // after waits for the owner ({ waiting: true }, no session). The password
+  // of a person waiting is kept apart (m.waiting), so no sign-in finds it.
+  function signup(body = {}) {
+    const d = load();
+    if (!d.members.some((m) => m.hash)) return { ...setup(body), first: true };
+    const c = checkNew(body);
+    if (c.error) return c;
+    const had = d.members.find((m) => m.email === c.e);
+    if (had && had.hash) return { error: 'That email is already on the team. Sign in instead.' };
+    if (had && had.waiting) return { error: 'That email is already waiting for the owner to let it in.' };
+    if (d.members.filter((m) => m.waiting).length >= MAX_WAITING) return { error: 'Too many people are waiting. Ask the owner to look at them first.' };
+    const m = { id: crypto.randomBytes(6).toString('hex'), name: c.n, email: c.e, role: 'worker', waiting: hashPassword(body.password), askedAt: new Date(now()).toISOString() };
+    d.members.push(m);
+    save(d);
+    return { member: view(m), waiting: true };
+  }
+
+  // The owner lets a waiting person in as Owner or Worker, or turns them down.
+  function approve(id, role) {
+    const d = load();
+    const m = d.members.find((x) => x.id === id && x.waiting);
+    if (!m) return { error: 'Nobody with that name is waiting.' };
+    if (!ROLES.includes(role)) return { error: 'Pick what they may do.' };
+    Object.assign(m, m.waiting, { role, at: new Date(now()).toISOString() });
+    delete m.waiting;
+    save(d);
+    return { member: view(m) };
+  }
+  function decline(id) {
+    const d = load();
+    const m = d.members.find((x) => x.id === id && x.waiting);
+    if (!m) return { error: 'Nobody with that name is waiting.' };
+    d.members = d.members.filter((x) => x.id !== id);
+    save(d);
+    return { ok: true, member: view(m) };
   }
 
   // Wrong passwords, counted per email: 10 in 15 minutes waits.
@@ -109,6 +156,8 @@ function createTeam({ file, now = () => Date.now() }) {
     if (tries.length >= 10) return { error: 'Too many tries. Wait 15 minutes, then try again.' };
     const d = load();
     const m = d.members.find((x) => x.email === e && x.hash);
+    const asked = !m && d.members.find((x) => x.email === e && x.waiting);
+    if (asked && passwordMatches(password, asked.waiting)) return { error: 'The owner has not let you in yet. Try again once they approve you.', waiting: true };
     if (!m || !passwordMatches(password, m)) {
       wrong.set(e, [...tries, now()]);
       return { error: 'That email and password do not match.' };
@@ -137,45 +186,10 @@ function createTeam({ file, now = () => Date.now() }) {
     return m ? view(m) : null;
   }
 
-  // An invite: a link the admin copies to the person (nothing is emailed).
-  function invite({ name, email, role } = {}, by) {
-    const d = load();
-    const n = clean(name, 60); const e = clean(email, 120).toLowerCase();
-    if (!n) return { error: 'Type their name.' };
-    if (!emailOk(e)) return { error: 'Type their email address.' };
-    if (!ROLES.includes(role)) return { error: 'Pick what they may do.' };
-    if (d.members.some((m) => m.email === e && m.hash)) return { error: 'That person is already on the team.' };
-    const token = crypto.randomBytes(24).toString('hex');
-    d.members = d.members.filter((m) => m.email !== e);
-    const m = { id: crypto.randomBytes(6).toString('hex'), name: n, email: e, role, invite: { hash: hashToken(token), until: now() + INVITE_DAYS * 86400000 }, invitedAt: new Date(now()).toISOString(), invitedBy: by || '' };
-    d.members.push(m);
-    save(d);
-    return { member: view(m), token };
-  }
-
-  function inviteFor(token) {
-    const h = hashToken(token || '');
-    const m = load().members.find((x) => x.invite && x.invite.hash === h && x.invite.until > now() && !x.hash);
-    return m ? view(m) : null;
-  }
-
-  function join({ token, password } = {}) {
-    const d = load();
-    const h = hashToken(token || '');
-    const m = d.members.find((x) => x.invite && x.invite.hash === h && x.invite.until > now() && !x.hash);
-    if (!m) return { error: 'This invite link has expired or was used. Ask the owner for a new one.' };
-    if (String(password || '').length < MIN_PASSWORD) return { error: `Use a password of at least ${MIN_PASSWORD} characters.` };
-    Object.assign(m, hashPassword(password), { at: new Date(now()).toISOString() });
-    delete m.invite;
-    const tokenOut = newSession(d, m);
-    save(d);
-    return { member: view(m), token: tokenOut };
-  }
-
   function setRole(id, role) {
     const d = load();
     const m = d.members.find((x) => x.id === id);
-    if (!m) return { error: 'That person is not on the team.' };
+    if (!m || m.waiting) return { error: 'That person is not on the team.' };
     if (!ROLES.includes(role)) return { error: 'Pick what they may do.' };
     if (m.role === 'admin' && role !== 'admin' && admins(d).length === 1 && m.hash) return { error: 'The team needs at least one owner.' };
     m.role = role;
@@ -255,13 +269,12 @@ function createTeam({ file, now = () => Date.now() }) {
   };
   const cookie = (token, secure) => `${COOKIE}=${token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${token ? SESSION_DAYS * 86400 : 0}${secure ? '; Secure' : ''}`;
 
-  return { on, setup, signIn, signOut, whoFor, invite, inviteFor, join, setRole, remove, list, tokenOf, cookie, sessionForEmail, passkeysOf, addPasskey, passkeyOwner, passkeySession, removePasskeys };
+  return { on, setup, signup, approve, decline, signIn, signOut, whoFor, setRole, remove, list, tokenOf, cookie, sessionForEmail, passkeysOf, addPasskey, passkeyOwner, passkeySession, removePasskeys };
 }
 
-// The sign-in, join and expired pages (team-pages.js).
+// The sign-in and sign-up pages (team-pages.js).
 const PAGES = require('./team-pages');
 const signinPage = (message = '', email = '', providers = {}) => PAGES.signinPage(message, email, providers);
-const joinPage = (invite, token, message = '') => PAGES.joinPage(invite, token, message, ROLE_LABEL[invite.role], MIN_PASSWORD);
-const expiredPage = () => PAGES.expiredPage();
+const signupPage = (opts = {}) => PAGES.signupPage({ minPassword: MIN_PASSWORD, ...opts });
 
-module.exports = { signinPage, joinPage, expiredPage, createTeam, needs, may, rank, ROLES, ROLE_LABEL, OWNER, OPEN, MIN_PASSWORD };
+module.exports = { signinPage, signupPage, createTeam, needs, may, rank, ROLES, ROLE_LABEL, OWNER, OPEN, MIN_PASSWORD };

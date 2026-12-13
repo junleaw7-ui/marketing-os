@@ -35,7 +35,7 @@ const DONE = {
 
 // entries: parsed actions.log lines, oldest first. me: { name, role, solo }.
 // brand: [{ id, version, status, by, at, decidedBy, decidedAt }].
-function buildNotices({ entries = [], brand = [], me = { role: 'admin', solo: true, name: '' }, readAt = '', now = Date.now() }) {
+function buildNotices({ entries = [], brand = [], joining = [], me = { role: 'admin', solo: true, name: '' }, readAt = '', now = Date.now() }) {
   const owner = me.solo || me.role === 'admin';
   const mine = (by) => !me.solo && nameOf(by) && nameOf(by) === me.name;
   const since = now - DAYS * DAY;
@@ -59,6 +59,10 @@ function buildNotices({ entries = [], brand = [], me = { role: 'admin', solo: tr
       failed: `Did not go out: ${e.summary || 'a post'}`,
     }[e.event];
     out.push({ id: `${e.id}-${e.event}-${at}`, at: e.time, tone: DONE[e.event], icon: DONE[e.event] === 'bad' ? 'circle-alert' : 'check', text, href: `#/activity?open=${e.id}` });
+  }
+  // The owner hears when someone signs up and waits to be let in.
+  for (const j of joining) {
+    if (owner && !me.solo && j && j.id) out.push({ id: `join-${j.id}`, at: j.askedAt || new Date(now).toISOString(), tone: 'todo', icon: 'user-plus', text: `${j.name} asks to join the team`, href: '#/settings?team=1' });
   }
   // The owner hears when someone else changed the brand profile.
   for (const v of brand) {

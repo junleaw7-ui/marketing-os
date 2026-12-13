@@ -1,4 +1,4 @@
-/* The sign-in and join pages (team-pages.js on the server). The forms work
+/* The sign-in and sign-up pages (team-pages.js on the server). The forms work
  * without this; it adds what the DLMI spare-parts sign-in has: show
  * password, Caps Lock, a shake on a wrong try, and a fingerprint or face
  * (passkeys, SimpleWebAuthn's browser half in /vendor/webauthn.js), offered
@@ -57,8 +57,8 @@
   }
   const home = () => location.replace('/');
 
-  // The join page: only the shared parts above, and a busy button.
-  if (form && form.getAttribute('action') === '/team/join') {
+  // The sign-up page: only the shared parts above, and a busy button.
+  if (form && form.getAttribute('action') === '/team/signup') {
     form.addEventListener('submit', () => busy(go, true));
     return;
   }

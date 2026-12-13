@@ -1,4 +1,4 @@
-// The sign-in, join and expired pages, served before the dashboard (plain
+// The sign-in and sign-up pages, served before the dashboard (plain
 // HTML, works without JavaScript; public/signin.js adds the rest).
 // Layout follows the DLMI spare-parts sign-in (github.com/ZenBen5173):
 // "Welcome back", fields with an icon, show password, Caps Lock, a shake on a
@@ -10,6 +10,7 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 const LOGO = '<svg viewBox="0 0 120 120" aria-hidden="true"><clipPath id="lg"><rect width="120" height="120" rx="26.4"/></clipPath><rect width="120" height="120" rx="26.4" fill="#161514"/><g clip-path="url(#lg)"><g transform="rotate(90 30 30)"><path d="M0 30A30 30 0 0 1 60 30Z" fill="#ffd84d"/></g><g transform="translate(0 60) rotate(90 30 30)"><path d="M0 0H60A60 60 0 0 1 0 60Z" fill="#ff5a36"/></g><g transform="rotate(180 60 60)"><g transform="rotate(90 30 30)"><path d="M0 30A30 30 0 0 1 60 30Z" fill="#ffd84d"/></g><g transform="translate(0 60) rotate(90 30 30)"><path d="M0 0H60A60 60 0 0 1 0 60Z" fill="#ff5a36"/></g></g></g></svg>';
 // Lucide icons (ISC), as the Component Library uses.
 const I = {
+  user: '<svg viewBox="0 0 24 24"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>',
   mail: '<svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>',
   lock: '<svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>',
   eye: '<svg viewBox="0 0 24 24" class="i-eye"><path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0"/><circle cx="12" cy="12" r="3"/></svg><svg viewBox="0 0 24 24" class="i-eye-off"><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.53 13.53 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/><path d="m2 2 20 20"/></svg>',
@@ -71,6 +72,7 @@ ${submit('Sign in')}
   ${oauth('github', 'GitHub', GITHUB)}
   ${oauth('google', 'Google', GOOGLE)}
   <p class="si-status" id="status" role="status"></p>
+  <p class="si-switch">New here? <a href="/signup">Sign up</a></p>
 </div>
 </section>
 <section id="pane-offer" class="si-offer" hidden>
@@ -85,24 +87,28 @@ ${submit('Sign in')}
 </section>`, { script: true });
 }
 
-function joinPage(invite, token, message = '', roleLabel = '', minPassword = 10) {
-  return shell(`Welcome, ${invite.name}`, `
-<h1 class="si-rise" style="--i:1">Welcome, ${esc(invite.name)}</h1>
-<p class="si-sub si-rise" style="--i:1">You are joining as <b>${esc(roleLabel)}</b> · ${esc(invite.email)}</p>
-<form class="si-form si-rise" style="--i:2" method="post" action="/team/join" id="form">
-<input type="hidden" name="token" value="${esc(token)}">
+// Sign up (13 Dec 2026): nobody on the team yet → "Set up Marketing OS",
+// and this person becomes the owner. Otherwise the person asks to join and
+// waits until the owner lets them in (done: true shows that page).
+function signupPage({ first = false, message = '', name = '', email = '', done = false, minPassword = 10 } = {}) {
+  if (done) {
+    return shell('Waiting for the owner', `
+<h1 class="si-rise" style="--i:1">Waiting for the owner</h1>
+<p class="si-sub si-rise" style="--i:1">Thanks, ${esc(name)}. The owner sees your name in Marketing OS and picks Owner or Worker for you. Sign in once they have let you in.</p>
+<a class="si-primary si-rise" style="--i:2" href="/signin"><span class="si-go-label">Go to sign in</span>${I.arrow}</a>`);
+  }
+  return shell(first ? 'Set up Marketing OS' : 'Sign up', `
+<h1 class="si-rise" style="--i:1">${first ? 'Set up Marketing OS' : 'Ask to join'}</h1>
+<p class="si-sub si-rise" style="--i:1">${first ? 'You are the first one here, so you become the owner.' : 'The owner lets you in and picks Owner or Worker for you.'}</p>
+<form class="si-form si-rise" style="--i:2" method="post" action="/team/signup" id="form" novalidate>
+${field({ id: 'name', name: 'name', type: 'text', label: 'Your name', icon: I.user, auto: 'name', value: name, attrs: 'maxlength="60" autofocus' })}
+${field({ id: 'email', name: 'email', type: 'email', label: 'Email', icon: I.mail, auto: 'username', value: email, attrs: 'autocapitalize="none" spellcheck="false"' })}
 ${passwordField('new-password', `minlength="${minPassword}"`)}
 <p class="si-hint">At least ${minPassword} characters.</p>
 ${errorBox(message)}
-${submit('Join the team')}
-</form>`, { script: true });
+${submit(first ? 'Set up and sign in' : 'Ask to join')}
+</form>
+${first ? '' : `<p class="si-switch si-rise" style="--i:3">Already let in? <a href="/signin">Sign in</a></p>`}`, { script: true });
 }
 
-function expiredPage() {
-  return shell('This link has expired', `
-<h1 class="si-rise" style="--i:1">This link has expired</h1>
-<p class="si-sub si-rise" style="--i:1">Invite links work once, for 7 days. Ask the owner for a new one.</p>
-<a class="si-primary si-rise" style="--i:2" href="/signin"><span class="si-go-label">Go to sign in</span>${I.arrow}</a>`);
-}
-
-module.exports = { signinPage, joinPage, expiredPage };
+module.exports = { signinPage, signupPage };

@@ -9,7 +9,7 @@ const os = require('os');
 const path = require('path');
 const { createTeam } = require('../team');
 const { createTeamLogin, oauthMessage } = require('../team-login');
-const { signinPage, joinPage, expiredPage } = require('../team-pages');
+const { signinPage, signupPage } = require('../team-pages');
 
 let passed = 0;
 const queue = [];
@@ -62,8 +62,8 @@ test('fingerprint: set up while signed in, then sign in with it; the counter is 
 test('fingerprint: wrong challenge, unknown key, expired challenge and other people are refused', async () => {
   const { team, login, owner, clock } = fresh();
   const reg = await login.registerOptions(req(), owner);
-  const inv = team.invite({ name: 'Ben', email: 'ben@shop.my', role: 'worker' });
-  const ben = team.join({ token: inv.token, password: PW }).member;
+  const asked = team.signup({ name: 'Ben', email: 'ben@shop.my', password: PW });
+  const ben = team.approve(asked.member.id, 'worker').member;
   assert.ok((await login.registerFinish(req(), ben, { id: reg.id, response: {} })).error); // not Ben's challenge
   const reg2 = await login.registerOptions(req(), owner);
   assert.ok((await login.registerFinish(req(), owner, { id: reg2.id, response: { challenge: 'other', origin: 'http://localhost:3000', rpID: 'localhost', keyId: 'k' } })).error);
@@ -120,8 +120,8 @@ test('Google: off without keys; a team email signs in; others and a bad state do
   userEmail = 'stranger@gmail.com';
   const b2 = await login.oauthBack(req({ cookie, query: { code: 'c', state } }), 'google');
   assert.strictEqual(login.oauthSession('google', b2.emails).error, 'google-nobody');
-  // An invited person who has not joined yet can't skip the join page.
-  team.invite({ name: 'Ben', email: 'ben@shop.my', role: 'worker' });
+  // Someone who signed up but was not let in yet can't skip the owner.
+  team.signup({ name: 'Ben', email: 'ben@shop.my', password: PW });
   assert.strictEqual(login.oauthSession('google', ['ben@shop.my']).error, 'google-nobody');
 });
 
@@ -137,8 +137,7 @@ test('GitHub: only verified emails count, primary first', async () => {
   const back = await login.oauthBack(req({ cookie: start.cookie.split(';')[0], query: { code: 'c', state } }), 'github');
   assert.deepStrictEqual(back.emails, ['ben@shop.my']); // the unverified one is dropped
   assert.strictEqual(login.oauthSession('github', back.emails).error, 'github-nobody');
-  const inv = team.invite({ name: 'Ben', email: 'ben@shop.my', role: 'worker' });
-  team.join({ token: inv.token, password: PW });
+  team.approve(team.signup({ name: 'Ben', email: 'ben@shop.my', password: PW }).member.id, 'worker');
   assert.strictEqual(team.whoFor(login.oauthSession('github', back.emails).token).role, 'worker');
   // A Google cookie does not answer for GitHub.
   assert.strictEqual(login.oauthStart(req(), 'myspace').error, 'failed');
@@ -151,9 +150,12 @@ test('the pages: fields, providers, escaping, no explanation under the title', (
   assert.ok(/si-google"[^>]*data-ready="1"/.test(html) && /si-github"[^>]*data-ready="0"/.test(html));
   assert.ok(html.includes('id="eye"') && html.includes('Caps Lock is on') && html.includes('Faster sign-in?'));
   assert.ok(/<h1[^>]*>Welcome back<\/h1>\s*<form/.test(html));
-  const join = joinPage({ name: 'Ben <x>', email: 'ben@shop.my', role: 'worker' }, 'tok', '', 'Worker', 10);
-  assert.ok(join.includes('Ben &lt;x&gt;') && join.includes('minlength="10"') && join.includes('<b>Worker</b>'));
-  assert.ok(expiredPage().includes('href="/signin"'));
+  assert.ok(html.includes('href="/signup"'));
+  const first = signupPage({ first: true, name: 'Ben <x>', minPassword: 10 });
+  assert.ok(first.includes('Set up Marketing OS') && first.includes('value="Ben &lt;x&gt;"') && first.includes('minlength="10"') && first.includes('action="/team/signup"'));
+  const later = signupPage({});
+  assert.ok(later.includes('Ask to join') && later.includes('href="/signin"'));
+  assert.ok(signupPage({ done: true, name: 'Ben <x>' }).includes('Waiting for the owner') && signupPage({ done: true, name: 'Ben <x>' }).includes('Ben &lt;x&gt;'));
 });
 
 (async () => {

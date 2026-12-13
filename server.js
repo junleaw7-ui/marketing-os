@@ -153,8 +153,14 @@ const TEAM = createTeam({ file: PREVIEW ? path.join(require('os').tmpdir(), `mar
 const SECURE_COOKIE = Boolean(ONLINE);
 app.use('/team', express.urlencoded({ extended: false, limit: '10kb' }));
 app.use((req, res, next) => {
-  if (!TEAM.on()) { req.member = TEAM_OWNER; return next(); }
   const p = req.path;
+  if (!TEAM.on()) {
+    // A new install opens on sign-up: the first person becomes the owner.
+    // Not in the online copy (no sign-in there) or the look-only copy.
+    if (!ONLINE && !PREVIEW && req.method === 'GET' && (p === '/' || p === '/index.html')) return res.redirect('/signup');
+    req.member = TEAM_OWNER;
+    return next();
+  }
   const asset = req.method === 'GET' && /\.[a-z0-9]+$/i.test(p) && !/\.html$/i.test(p);
   if (asset || TEAM_OPEN.some((r) => r.test(p))) return next();
   const member = TEAM.whoFor(TEAM.tokenOf(req));
@@ -255,20 +261,31 @@ app.get('/team/oauth/:provider/back', async (req, res) => {
 });
 // The browser half of SimpleWebAuthn (MIT), from node_modules.
 app.get('/vendor/webauthn.js', (req, res) => res.set('Cache-Control', 'no-cache').sendFile(path.join(ROOT, 'node_modules', '@simplewebauthn', 'browser', 'dist', 'bundle', 'index.umd.min.js')));
-app.get('/join', (req, res) => {
-  const token = String(req.query.t || '');
-  const invite = TEAM.inviteFor(token);
-  res.set('Cache-Control', 'no-store').type('html').send(invite ? TEAM_PAGES.joinPage(invite, token) : TEAM_PAGES.expiredPage());
+// Sign up: the first person becomes the owner and is signed in; anyone after
+// waits until the owner lets them in (Settings → Team, Needs you, the bell).
+const signupOff = () => ONLINE || PREVIEW;
+app.get('/signup', (req, res) => {
+  if (signupOff()) return res.redirect('/');
+  if (TEAM.whoFor(TEAM.tokenOf(req))) return res.redirect('/');
+  res.set('Cache-Control', 'no-store').type('html').send(TEAM_PAGES.signupPage({ first: !TEAM.on() }));
 });
-app.post('/team/join', (req, res) => {
-  const token = String((req.body && req.body.token) || '');
-  const out = TEAM.join({ token, password: req.body && req.body.password });
+app.post('/team/signup', (req, res) => {
+  if (signupOff()) return res.status(403).json({ error: 'Sign up on the installed copy.' });
+  const body = req.body || {};
+  const out = TEAM.signup(body);
+  const json = wantsJson(req);
   if (out.error) {
-    const invite = TEAM.inviteFor(token);
-    return res.status(400).type('html').send(invite ? TEAM_PAGES.joinPage(invite, token, out.error) : TEAM_PAGES.expiredPage());
+    if (json) return res.status(400).json({ error: out.error });
+    return res.status(400).type('html').send(TEAM_PAGES.signupPage({ first: !TEAM.on(), message: out.error, name: String(body.name || ''), email: String(body.email || '') }));
   }
-  teamLog({ event: 'joined the team', business: 'all', by: `${out.member.name} (${out.member.roleLabel})` });
+  if (out.waiting) {
+    teamLog({ event: `${out.member.name} asked to join the team`, business: 'all', by: out.member.name });
+    if (json) return res.json({ waiting: true });
+    return res.type('html').send(TEAM_PAGES.signupPage({ done: true, name: out.member.name }));
+  }
+  teamLog({ event: 'set up Marketing OS as the owner', business: 'all', by: `${out.member.name} (Owner)` });
   startSession(res, out.token);
+  if (json) return res.json({ member: signedInView(out.member) });
   res.redirect(303, '/');
 });
 app.post('/team/signout', (req, res) => {
@@ -279,24 +296,23 @@ app.get('/team/status', (req, res) => res.json({ on: TEAM.on() }));
 // Who is signed in, and (for an admin) the whole team.
 app.get('/team/me', (req, res) => {
   const me = req.member || TEAM_OWNER;
-  res.set('Cache-Control', 'no-store').json({ on: TEAM.on(), me: me.solo ? { name: '', role: 'admin', solo: true } : me, members: me.role === 'admin' && TEAM.on() ? TEAM.list() : [] });
+  res.set('Cache-Control', 'no-store').json({ on: TEAM.on(), signup: !ONLINE && !PREVIEW, me: me.solo ? { name: '', role: 'admin', solo: true } : me, members: me.role === 'admin' && TEAM.on() ? TEAM.list() : [] });
 });
-// Turning sign-in on: the first admin, from Settings, only while it is off.
-app.post('/team/setup', (req, res) => {
+
+// The owner lets someone who signed up in, as Owner or Worker, or says no.
+app.post('/team/members/:id/approve', (req, res) => {
   if (!fromDashboard(req)) return res.status(403).json({ error: 'Only the dashboard can do this.' });
-  if (TEAM.on()) return res.status(400).json({ error: 'Sign-in is already on.' });
-  const out = TEAM.setup(req.body || {});
+  const out = TEAM.approve(req.params.id, req.body && req.body.role);
   if (out.error) return res.status(400).json(out);
-  teamLog({ event: 'turned on team sign-in', business: 'all', by: `${out.member.name} (Admin)` });
-  res.set('Set-Cookie', TEAM.cookie(out.token, SECURE_COOKIE)).json({ member: out.member });
+  teamLog({ event: `let ${out.member.name} in as ${out.member.roleLabel}`, business: 'all', by: who(req) });
+  res.json({ members: TEAM.list() });
 });
-app.post('/team/invite', (req, res) => {
+app.post('/team/members/:id/decline', (req, res) => {
   if (!fromDashboard(req)) return res.status(403).json({ error: 'Only the dashboard can do this.' });
-  if (!TEAM.on()) return res.status(400).json({ error: 'Turn on sign-in first.' });
-  const out = TEAM.invite(req.body || {}, req.member && req.member.name);
+  const out = TEAM.decline(req.params.id);
   if (out.error) return res.status(400).json(out);
-  teamLog({ event: `invited ${out.member.name} as ${out.member.roleLabel}`, business: 'all', by: who(req) });
-  res.json({ member: out.member, link: `/join?t=${out.token}` });
+  teamLog({ event: `said no to ${out.member.name} joining`, business: 'all', by: who(req) });
+  res.json({ members: TEAM.list() });
 });
 app.post('/team/members/:id/role', (req, res) => {
   if (!fromDashboard(req)) return res.status(403).json({ error: 'Only the dashboard can do this.' });
@@ -3887,7 +3903,7 @@ const noticeMe = (req) => {
 };
 function noticesFor(b, req) {
   const me = noticeMe(req);
-  return buildNotices({ entries: actionLog(b), brand: BRAND_VERSIONS.list(b), me, readAt: NOTICE_READS.get(me.id) });
+  return buildNotices({ entries: actionLog(b), brand: BRAND_VERSIONS.list(b), joining: TEAM.list().filter((m) => m.waiting), me, readAt: NOTICE_READS.get(me.id) });
 }
 app.get('/notices', mediaRoute((b, body, req) => noticesFor(b, req), { write: false }));
 // Opening the bell marks what is in it as read (any role may).
@@ -3934,6 +3950,7 @@ app.get('/needs', mediaRoute((b, body, req) => {
     backup: BACKUPS ? BACKUPS.status() : null,
     postOf: thisWeekPost(b),
     role: shownRole(req),
+    joining: TEAM.list().filter((m) => m.waiting).length,
     followUps: FUNNEL.followUps({ messages: INBOX.list(b), contacts: CUSTOMERS.list(b) }),
     library: (() => { const lib = LIBRARY.get(b); return { items: lib.products.length + lib.facts.length, checkedAt: lib.updatedAt }; })(),
   });
