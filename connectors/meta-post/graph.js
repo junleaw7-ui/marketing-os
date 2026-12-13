@@ -154,7 +154,43 @@ function createGraph({ token, fetchImpl = globalThis.fetch, wait = (ms) => new P
   // Any read: the list of posts that can be advertised (meta-ads).
   const read = (p, query) => call('GET', p, { query });
 
-  return { read, permissions, facebookPhoto, facebookVideo, instagram, facebookNumbers, instagramNumbers };
+  // The Page's and the Instagram account's own recent posts (13 Dec 2026),
+  // also the ones posted from the phone: id, link, words, time, and the
+  // likes and comments that come with the list. Views are read per post.
+  async function pagePosts(pageId, limit = 30) {
+    const d = await call('GET', `${pageId}/posts`, { query: { limit: String(limit), fields: 'id,permalink_url,created_time,message,reactions.summary(total_count).limit(0),comments.summary(total_count).limit(0)' } });
+    return (d.data || []).map((p) => ({
+      id: p.id, link: p.permalink_url || '', at: p.created_time || '', caption: p.message || '',
+      metrics: {
+        ...(p.reactions && p.reactions.summary ? { post_reactions_by_type_total: p.reactions.summary.total_count } : {}),
+        ...(p.comments && p.comments.summary ? { comments: p.comments.summary.total_count } : {}),
+      },
+    }));
+  }
+  async function igMedia(igUserId, limit = 30) {
+    const d = await call('GET', `${igUserId}/media`, { query: { limit: String(limit), fields: 'id,permalink,timestamp,caption,like_count,comments_count' } });
+    return (d.data || []).map((p) => ({
+      id: p.id, link: p.permalink || '', at: p.timestamp || '', caption: p.caption || '',
+      metrics: {
+        ...(typeof p.like_count === 'number' ? { likes: p.like_count } : {}),
+        ...(typeof p.comments_count === 'number' ? { comments: p.comments_count } : {}),
+      },
+    }));
+  }
+  // Views alone, for a post whose likes and comments came with the list.
+  async function views(id, metrics) {
+    for (const m of metrics) {
+      try {
+        // eslint-disable-next-line no-await-in-loop
+        const d = await call('GET', `${id}/insights`, { query: { metric: m } });
+        const v = d.data && d.data[0] && d.data[0].values && d.data[0].values[0] && d.data[0].values[0].value;
+        if (typeof v === 'number') return { [m]: v };
+      } catch (err) { /* metric not available */ }
+    }
+    return {};
+  }
+
+  return { read, permissions, facebookPhoto, facebookVideo, instagram, facebookNumbers, instagramNumbers, pagePosts, igMedia, views };
 }
 
 module.exports = { createGraph };

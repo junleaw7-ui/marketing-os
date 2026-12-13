@@ -267,6 +267,23 @@ function createPublisher({ root, actions, settings, labelFor, paused = () => fal
         items.push({ campaign: a.payload.campaign, postId: a.payload.postId, platform, metrics, fetchedAt: new Date(now()).toISOString(), mode: 'live' });
       }
     }
+    // Every other recent post on the Page and Instagram (posted from the
+    // phone or another app): page: true, with its link and words, so the
+    // server can find the post it belongs to (results.js matchPagePosts).
+    const ours = new Set(published.flatMap((a) => Object.values(a.payload.posted).flatMap((i) => (i ? [i.id, i.postId] : []))).filter(Boolean));
+    const lists = [['facebook', creds.pageId, g.pagePosts, ['post_media_view', 'post_impressions_unique']], ['instagram', creds.igUserId, g.igMedia, ['views', 'reach']]];
+    for (const [platform, owner, list, viewKeys] of lists) {
+      if (!owner) continue;
+      let got = [];
+      // eslint-disable-next-line no-await-in-loop
+      try { got = await list(owner); } catch (err) { continue; } // not allowed: keep the rest
+      for (const p of got) {
+        if (ours.has(p.id)) continue;
+        // eslint-disable-next-line no-await-in-loop
+        const v = await g.views(p.id, viewKeys);
+        items.push({ page: true, ref: p.id, platform, link: p.link, at: p.at, caption: String(p.caption).slice(0, 600), metrics: { ...p.metrics, ...v }, fetchedAt: new Date(now()).toISOString(), mode: 'live' });
+      }
+    }
     return items;
   }
 

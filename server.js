@@ -2770,7 +2770,23 @@ function lastSend(t, actions) {
 
 // One post card: the task's stage (done when ticked, else its words draft's
 // stage) and each step: Words, Picture, When, Check.
-function postView(business, t, sends, actions, items) {
+// Facebook and Instagram numbers come by themselves once the Page is
+// connected and switched on for this business.
+// 'page': Facebook or Instagram with the Page connected (found by itself);
+// 'link': YouTube or TikTok connected (found by the video's pasted link).
+function autoResults(business, platform) {
+  const p = String(platform || '');
+  if (/facebook|instagram/i.test(p)) {
+    try { const st = SCHEDULER.status(business); if (st.enabled && st.linked) return 'page'; } catch (err) { /* not set up */ }
+  }
+  if (/youtube/i.test(p) && APP_POSTS.ready(business, 'youtube').ready) return 'link';
+  if (/tiktok/i.test(p) && APP_POSTS.ready(business, 'tiktok').ready) return 'link';
+  return false;
+}
+// All posts' results at once (a Page post goes to one post only), for the
+// callers that show many posts.
+const allPostResults = (business, actions) => new Map(RESULTS.postResults({ tasks: PLANS.allTasks(business), actions, insights: metaInsightsCached(business), textOf: postWords }).map((r) => [r.id, r]));
+function postView(business, t, sends, actions, items, resultsById = null) {
   const pictureOnly = PICTURE_SKILLS.has(t.skill);
   const words = readDraft(t.draft);
   let stage = 'todo';
@@ -2781,7 +2797,8 @@ function postView(business, t, sends, actions, items) {
     ? brandCheck({ preview: postText(words.body), business, action: '', summary: `${t.skill} ${t.platform}` })
     : [];
   if (media && !media.usable && !media.making && media.check === 'pending') warnings.push('The AI photo or video is not checked yet: compare it with your real product first.');
-  const results = RESULTS.postResults({ tasks: [t], actions, insights: metaInsightsCached(business) })[0];
+  const results = (resultsById || allPostResults(business, actions)).get(t.id)
+    || RESULTS.postResults({ tasks: [t], actions, insights: metaInsightsCached(business), textOf: postWords })[0];
   return {
     ...t,
     stage: t.done ? 'done' : stage,
@@ -2790,20 +2807,40 @@ function postView(business, t, sends, actions, items) {
       picture: { needed: needsPicture(t) || Boolean(media) || Boolean(t.pictureDraft), draft: pictureOnly ? t.draft : t.pictureDraft, media, poster: CANVA.jobsFor(business, posterDraft(t.id))[0] || null },
       when: { draft: t.whenDraft || '', postAt: t.postAt || '', link: t.link || '', scheduledAt: scheduled && scheduled.payload ? scheduled.payload.scheduledAt || '' : '', out: lastSend(t, actions) },
       check: { ran: Boolean(words) && !pictureOnly, warnings, deeper: t.checkDraft && readDraft(t.checkDraft) ? t.checkDraft : '' },
-      results,
+      // auto: a Facebook or Instagram post with the Page connected: its
+      // numbers are read every hour, nobody types them.
+      results: results ? { ...results, auto: autoResults(business, t.platform) } : results,
     },
     trail: postTrail(t, words, media, actions, results && results.results),
   };
 }
 
-// Meta numbers for posts Marketing OS published: read from Meta only on
-// the owner's click (Get the latest numbers), then kept on this computer
-// (actions/meta-numbers.json) so post cards and Insights show them.
+// Meta numbers, read every hour (collectNumbers): the posts Marketing OS
+// published and the Page's and Instagram's other recent posts, kept on this
+// computer (actions/meta-numbers.json) so post cards and Insights show them.
 const META_NUMBERS_FILE = path.join(ROOT, 'actions', 'meta-numbers.json');
+// A post's own words, to find it among the Page's posts (results.js).
+function postWords(t) {
+  const words = t && t.draft ? readDraft(t.draft) : null;
+  return words && words.body ? postText(words.body) : '';
+}
 const META_INSIGHTS = new Map(Object.entries((() => { try { return JSON.parse(fs.readFileSync(META_NUMBERS_FILE, 'utf8')); } catch (err) { return {}; } })()));
+// YouTube and TikTok numbers for the video links pasted on posts
+// (actions/app-numbers.json), read every hour like Meta's.
+const APP_NUMBERS_FILE = path.join(ROOT, 'actions', 'app-numbers.json');
+const APP_NUMBERS = new Map(Object.entries((() => { try { return JSON.parse(fs.readFileSync(APP_NUMBERS_FILE, 'utf8')); } catch (err) { return {}; } })()));
 function metaInsightsCached(business) {
   const hit = META_INSIGHTS.get(business || '');
-  return hit ? hit.items : [];
+  const apps = APP_NUMBERS.get(business || '');
+  return [...(hit ? hit.items : []), ...(apps ? apps.items : [])];
+}
+async function collectVideoNumbers(business) {
+  const links = PLANS.allTasks(business).map((t) => t.link || (t.results && t.results.link) || '').filter((l) => /youtu\.?be|tiktok\.com/i.test(l));
+  if (!links.length) return;
+  const items = await APP_POSTS.readViews(business, links);
+  APP_NUMBERS.set(business || '', { at: Date.now(), items, lastFetch: new Date().toISOString() });
+  fs.mkdirSync(path.dirname(APP_NUMBERS_FILE), { recursive: true });
+  writeSafe(APP_NUMBERS_FILE, JSON.stringify(Object.fromEntries(APP_NUMBERS), null, 2));
 }
 async function readMetaInsights(business) {
   return { items: metaInsightsCached(business), note: '' };
@@ -2847,6 +2884,12 @@ async function collectNumbers() {
   collecting = true;
   try {
     for (const b of ['', ...listClients()]) {
+      try {
+        // eslint-disable-next-line no-await-in-loop
+        await collectVideoNumbers(b);
+      } catch (err) {
+        logLine('errors.log', `[${new Date().toISOString()}] [video numbers] ${b || 'root'}: ${err.message}`);
+      }
       const st = SCHEDULER.status(b);
       if (!st.enabled || !st.linked) continue;
       try {
@@ -2893,7 +2936,7 @@ function rememberPosted(business, task) {
 // Posts page and given to Plan my week as facts to use as given.
 function learnView(business) {
   const tasks = PLANS.allTasks(business);
-  const results = RESULTS.postResults({ tasks, actions: ACTIONS.list(business), insights: metaInsightsCached(business) })
+  const results = RESULTS.postResults({ tasks, actions: ACTIONS.list(business), insights: metaInsightsCached(business), textOf: postWords })
     .map((r, i) => ({ ...r, id: tasks[i].id }));
   let topics = [];
   try { topics = DASH.customers(business, { period: 'last_30', compare: 'none' }).byTopic || []; } catch (err) { /* no messages */ }
@@ -2910,7 +2953,8 @@ function planView(business) {
   const actions = ACTIONS.list(business);
   let items = [];
   try { items = MEDIA.list(business); } catch (err) { /* no media yet */ }
-  const tasks = plan.tasks.map((t) => postView(business, t, sends, actions, items));
+  const byId = allPostResults(business, actions);
+  const tasks = plan.tasks.map((t) => postView(business, t, sends, actions, items, byId));
   const campaigns = [...new Set(tasks.map((t) => t.campaign).filter(Boolean))];
   // The day each campaign is for: the owner's own date, else the day of its
   // last planned or scheduled post.
@@ -2964,8 +3008,9 @@ app.get('/calendar', async (req, res) => {
   const actions = ACTIONS.list(business);
   let items = [];
   try { items = MEDIA.list(business); } catch (err) { /* no media yet */ }
+  const byId = allPostResults(business, actions);
   const posts = PLANS.allTasks(business).map((t) => {
-    const v = postView(business, t, sends, actions, items);
+    const v = postView(business, t, sends, actions, items, byId);
     const out = v.post.when.out;
     const at = (out && out.scheduledAt && ['scheduled', 'published', 'failed', 'pending', 'running'].includes(out.status) ? out.scheduledAt : '') || t.postAt || '';
     return {
@@ -3539,10 +3584,9 @@ app.get('/insights/card', mediaRoute((b, body, req) => INSIGHTS.cardData(b, req.
 const DASH = createDashboards({
   root: ROOT, clientsDir: CLIENTS_DIR, inbox: INBOX, insights: INSIGHTS, connectors: CONNECTORS,
   postResults: async (b) => {
-    const hit = META_INSIGHTS.get(b || '');
-    const items = hit && Date.now() - hit.at < 10 * 60 * 1000 ? hit.items : (await readMetaInsights(b)).items;
+    const items = metaInsightsCached(b);
     const videos = new Set(MEDIA.list(b).filter((i) => i.kind === 'video').map((i) => i.id));
-    return RESULTS.postResults({ tasks: PLANS.allTasks(b), actions: ACTIONS.list(b), insights: items }).map((p) => ({ ...p, video: videos.has(p.media) }));
+    return RESULTS.postResults({ tasks: PLANS.allTasks(b), actions: ACTIONS.list(b), insights: items, textOf: postWords, withPage: true }).map((p) => ({ ...p, video: videos.has(p.media) }));
   },
   audience: (b) => metaAudience(b),
   lastRead: (b) => numbersLastRead(b),

@@ -515,7 +515,7 @@ function createDashboards({ root, clientsDir, inbox, plans, postResults, insight
       table: nowPosts.slice().sort((a, b) => b.day.localeCompare(a.day)).map((p) => ({
         id: p.id, day: p.day, platform: p.platform || '', topic: p.topic, campaign: p.campaign || '', format: formatOf(p),
         views: has(p, 'views') ? p.results.views : null, likes: has(p, 'likes') ? p.results.likes : null, comments: has(p, 'comments') ? p.results.comments : null,
-        rate: engagementRate([p]), source: p.results ? p.results.source : '',
+        rate: engagementRate([p]), source: p.results ? (p.fromPage ? 'page' : p.results.source) : '',
       })),
       byPlatform,
       spark: {

@@ -1,7 +1,7 @@
 // Post results by campaign: Meta numbers (live only) or owner-typed numbers.
 // Run: npm run test:results
 const assert = require('assert');
-const { postResults, campaignResults, metaNumbers } = require('../results');
+const { postResults, campaignResults, metaNumbers, matchPagePosts, sameLink } = require('../results');
 
 let passed = 0;
 function test(name, fn) {
@@ -74,6 +74,43 @@ test('no numbers at all: views stay unknown, never 0', () => {
   assert.strictEqual(out.campaigns[0].views, null);
   assert.strictEqual(out.campaigns[0].avgViews, null);
   assert.strictEqual(out.measured, 0);
+});
+
+const WORDS = 'Dry ends after the weekend? Our argan oil serum smooths frizz in seconds. Two drops on damp hair, then style as usual.';
+const page = (ref, platform, extra) => ({ page: true, ref, platform, link: '', at: '2026-12-08T09:00:00Z', caption: '', metrics: { likes: 10, views: 200 }, fetchedAt: '2026-12-09T00:00:00Z', mode: 'live', ...extra });
+
+test('links: same post with or without query, www or trailing slash; Instagram by short code', () => {
+  assert.ok(sameLink('https://www.instagram.com/reel/AbC_1/?igsh=xyz', 'https://instagram.com/p/AbC_1'));
+  assert.ok(sameLink('https://m.facebook.com/apHair/posts/pfbid123/?mibextid=1', 'https://www.facebook.com/apHair/posts/pfbid123'));
+  assert.ok(!sameLink('https://instagram.com/p/AbC_1', 'https://instagram.com/p/AbC_2'));
+  assert.ok(!sameLink('', ''));
+});
+
+test('a phone post is found by its words and day, once, for the right app', () => {
+  const tasks = [task('1', { platform: 'Instagram', postAt: '2026-12-07', done: true }), task('2', { platform: 'Facebook', postAt: '2026-12-07', done: true })];
+  const items = [
+    page('ig1', 'instagram', { caption: `${WORDS} #hair` }),
+    page('ig2', 'instagram', { caption: 'Totally different words about our new shop opening hours this Friday morning.' }),
+    page('ig3', 'instagram', { caption: WORDS, at: '2026-12-30T09:00:00Z' }), // too late
+  ];
+  const m = matchPagePosts({ tasks, insights: items, textOf: () => WORDS });
+  assert.deepStrictEqual((m.get('1') || []).map((i) => i.ref), ['ig1']);
+  assert.ok(!m.has('2')); // a Facebook post is not matched to an Instagram one
+  const rows = postResults({ tasks, insights: items, textOf: () => WORDS, withPage: true });
+  assert.deepStrictEqual(rows[0].results && [rows[0].results.source, rows[0].results.views, rows[0].results.likes], ['meta', 200, 10]);
+  // The Page's posts that are not a post here are listed on their own.
+  assert.deepStrictEqual(rows.filter((r) => r.fromPage).map((r) => r.id).sort(), ['page:instagram:ig2', 'page:instagram:ig3']);
+  assert.strictEqual(postResults({ tasks, insights: items, textOf: () => WORDS }).length, 2); // only when asked
+});
+
+test('a pasted link wins over words; a short or different text never matches', () => {
+  const tasks = [task('1', { platform: 'Instagram', postAt: '2026-12-07', link: 'https://www.instagram.com/p/XYZ/' }), task('2', { platform: 'Instagram', postAt: '2026-12-07', done: true })];
+  const items = [page('a', 'instagram', { link: 'https://instagram.com/p/XYZ', caption: 'nothing alike at all here' }), page('b', 'instagram', { caption: 'Serum sale' })];
+  const m = matchPagePosts({ tasks, insights: items, textOf: (t) => (t.id === '2' ? 'Serum sale' : '') });
+  assert.deepStrictEqual((m.get('1') || []).map((i) => i.ref), ['a']);
+  assert.ok(!m.has('2')); // under 5 words: too short to tell
+  const r = postResults({ tasks, insights: items })[0];
+  assert.ok(r.posted && r.results.source === 'meta' && r.results.link === 'https://instagram.com/p/XYZ');
 });
 
 console.log(`\n${passed} passed`);

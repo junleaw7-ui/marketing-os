@@ -20,6 +20,23 @@ const APPS = {
   tiktok: { label: 'TikTok', connector: 'tiktok-post', env: 'TIKTOK_POST_REFRESH_TOKEN', open: 'https://www.tiktok.com/messages', finish: 'Open TikTok, find it in your inbox, add the words and post it.' },
   youtube: { label: 'YouTube', connector: 'youtube-post', env: 'YOUTUBE_REFRESH_TOKEN', open: 'https://studio.youtube.com/', finish: 'Open YouTube Studio, check it and make it public.' },
 };
+// The video id in a YouTube or TikTok link ('' when it is not one).
+function youtubeId(link) {
+  try {
+    const u = new URL(String(link));
+    if (/(^|\.)youtu\.be$/i.test(u.hostname)) return (u.pathname.match(/^\/([\w-]{6,})/) || [])[1] || '';
+    if (!/(^|\.)youtube\.com$/i.test(u.hostname)) return '';
+    return u.searchParams.get('v') || (u.pathname.match(/^\/(?:shorts|embed|live|video)\/([\w-]{6,})/) || [])[1] || '';
+  } catch (err) { return ''; }
+}
+function tiktokId(link) {
+  try {
+    const u = new URL(String(link));
+    if (!/(^|\.)tiktok\.com$/i.test(u.hostname)) return '';
+    return (u.pathname.match(/\/(?:video|photo)\/(\d{8,})/) || [])[1] || '';
+  } catch (err) { return ''; }
+}
+const numbersOf = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined && v !== null && v !== '').map(([k, v]) => [k, Number(v)]).filter(([, v]) => Number.isFinite(v) && v >= 0));
 const clip = (s, n) => String(s || '').replace(/\s+/g, ' ').trim().slice(0, n);
 
 // isLinked(business, connectorId): switched on in Connected apps.
@@ -118,8 +135,47 @@ function createAppPosts({ actions, media, settings = {}, tokens, labelFor = (b) 
     return `Uploaded to YouTube as private: https://studio.youtube.com/video/${done.id}/edit . ${APPS.youtube.finish}`;
   }
 
+  // Views, likes and comments of the videos whose links were pasted on posts
+  // (13 Dec 2026), read every hour by the server, never by a skill. Only
+  // reads: YouTube videos.list (statistics), TikTok video/query (needs the
+  // video.list scope on the TikTok key). One item per video found, in the
+  // shape results.js matches by link; a video the app did not answer for is
+  // left out, never 0.
+  async function readViews(business, links = []) {
+    const items = [];
+    const at = new Date().toISOString();
+    const yt = [...new Set(links.map(youtubeId).filter(Boolean))];
+    if (yt.length && ready(business, 'youtube').ready) {
+      const token = await tokens.google(ready(business, 'youtube').name);
+      for (let i = 0; i < yt.length; i += 50) {
+        const ids = yt.slice(i, i + 50).join(',');
+        // eslint-disable-next-line no-await-in-loop
+        const d = await answer(await fetchImpl(`https://www.googleapis.com/youtube/v3/videos?part=statistics&id=${encodeURIComponent(ids)}`, { headers: { Authorization: `Bearer ${token}` } }), 'YouTube');
+        for (const v of d.items || []) {
+          const st = v.statistics || {};
+          items.push({ page: true, ref: `yt:${v.id}`, platform: 'youtube', link: `https://www.youtube.com/watch?v=${v.id}`, at: '', caption: '', metrics: numbersOf({ views: st.viewCount, likes: st.likeCount, comments: st.commentCount }), fetchedAt: at, mode: 'live' });
+        }
+      }
+    }
+    const tt = [...new Set(links.map(tiktokId).filter(Boolean))];
+    if (tt.length && ready(business, 'tiktok').ready) {
+      const token = await tokens.tiktok(ready(business, 'tiktok').name);
+      for (let i = 0; i < tt.length; i += 20) {
+        // eslint-disable-next-line no-await-in-loop
+        const d = await answer(await fetchImpl('https://open.tiktokapis.com/v2/video/query/?fields=id,view_count,like_count,comment_count,share_url', {
+          method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json; charset=UTF-8' },
+          body: JSON.stringify({ filters: { video_ids: tt.slice(i, i + 20) } }),
+        }), 'TikTok');
+        for (const v of (d.data && d.data.videos) || []) {
+          items.push({ page: true, ref: `tt:${v.id}`, platform: 'tiktok', link: v.share_url || `https://www.tiktok.com/video/${v.id}`, at: '', caption: '', metrics: numbersOf({ views: v.view_count, likes: v.like_count, comments: v.comment_count }), fetchedAt: at, mode: 'live' });
+        }
+      }
+    }
+    return items;
+  }
+
   const isAppPost = (a) => Boolean(a && a.connector === CONNECTOR && a.action === ACTION);
-  return { status, ready, prepare, run, isAppPost };
+  return { status, ready, prepare, run, isAppPost, readViews };
 }
 
-module.exports = { createAppPosts };
+module.exports = { createAppPosts, youtubeId, tiktokId };

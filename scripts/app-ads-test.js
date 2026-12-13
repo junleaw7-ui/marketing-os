@@ -291,6 +291,27 @@ const googleAd = (f = {}) => ({ app: 'google', link: YT, landing: 'https://aphai
     const yt2 = posts.prepare('', { app: 'youtube', mediaId: 'vid1' });
     const yt2Done = await actions.decide(yt2.action.id, 'approve', (a) => posts.run(a), 'owner');
     check('YouTube kept it public: the person is told to look now', yt2Done.action.status === 'failed' && /not private/.test(yt2Done.action.result));
+
+    // Views of pasted video links, read only (13 Dec 2026).
+    const { youtubeId, tiktokId } = require('../app-posts');
+    check('video ids from YouTube and TikTok links', youtubeId('https://youtu.be/dQw4w9WgXcQ?t=3') === 'dQw4w9WgXcQ' && youtubeId('https://www.youtube.com/shorts/abc12345') === 'abc12345' && youtubeId('https://www.youtube.com/watch?v=zz99zz99') === 'zz99zz99' && tiktokId('https://www.tiktok.com/@aphair/video/7311111111111111111?lang=en') === '7311111111111111111' && !youtubeId('https://example.com/watch?v=x') && !tiktokId('https://www.tiktok.com/@aphair'));
+    const reads = [];
+    const viewsFetch = async (url, o = {}) => {
+      reads.push({ url, method: o.method || 'GET', body: o.body || '' });
+      const res = (body) => ({ ok: true, status: 200, headers: { get: () => null }, json: async () => body });
+      if (/youtube\/v3\/videos\?part=statistics/.test(url)) return res({ items: [{ id: 'dQw4w9WgXcQ', statistics: { viewCount: '1500', likeCount: '40', commentCount: '3' } }] });
+      if (/v2\/video\/query/.test(url)) return res({ data: { videos: [{ id: '7311111111111111111', view_count: 900, like_count: 70, share_url: 'https://www.tiktok.com/@aphair/video/7311111111111111111' }] }, error: { code: 'ok' } });
+      return { ok: false, status: 404, headers: { get: () => null }, json: async () => ({}) };
+    };
+    const viewer = createAppPosts({ actions, media, tokens: { tiktok: async () => 'TT-KEY', google: async () => 'G-KEY' }, isLinked: () => true, fetchImpl: viewsFetch });
+    const got = await viewer.readViews('', ['https://youtu.be/dQw4w9WgXcQ', 'https://www.tiktok.com/@aphair/video/7311111111111111111', 'https://instagram.com/p/x']);
+    const ytv = got.find((i) => i.platform === 'youtube'); const ttv = got.find((i) => i.platform === 'tiktok');
+    check('YouTube views read by video id, numbers as numbers', ytv && ytv.metrics.views === 1500 && ytv.metrics.likes === 40 && ytv.metrics.comments === 3);
+    check('TikTok views read; a number TikTok did not give is left out, never 0', ttv && ttv.metrics.views === 900 && ttv.metrics.likes === 70 && !('comments' in ttv.metrics));
+    check('only reads: no upload, no post', reads.every((r) => !/upload|publish/.test(r.url)) && reads.length === 2);
+    const { postResults } = require('../results');
+    const r = postResults({ tasks: [{ id: 't1', topic: 'Serum', platform: 'YouTube', link: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', done: true }], insights: got })[0];
+    check('a YouTube post with its link gets its views', r.results && r.results.views === 1500 && r.results.source === 'meta');
     Object.keys(env).forEach((k) => { delete process.env[k]; });
   }
 

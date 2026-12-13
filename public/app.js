@@ -848,7 +848,7 @@ async function renderHomeThisWeek(el) {
     ${noNumbers.length ? `
       <h2 class="home-week-title">How did it do?</h2>
       ${quickResultsHtml()}
-      <ul class="week-tasks">${noNumbers.map((t) => row(t, 'Add the numbers', 'todo')).join('')}</ul>` : ''}`;
+      <ul class="week-tasks">${noNumbers.map((t) => (t.post.results && t.post.results.auto ? row(t, 'Comes by itself', 'busy') : row(t, 'Add the numbers', 'todo'))).join('')}</ul>` : ''}`;
   const qr = el.querySelector('.qr');
   if (qr) bindQuickResults(qr, tasks.filter((t) => ['results', 'done'].includes(postRung(t))), () => renderHomeThisWeek(el));
 }
@@ -4367,7 +4367,7 @@ const POST_COLS = [
   { key: 'likes', label: 'Likes', num: true, fmt: (v) => NUM(v) },
   { key: 'comments', label: 'Comments', num: true, fmt: (v) => NUM(v) },
   { key: 'rate', label: 'Engagement', num: true, fmt: (v) => PCT1(v) },
-  { key: 'source', label: 'From', fmt: (s) => (s === 'meta' ? 'Meta' : s === 'owner' ? 'Typed' : '–') },
+  { key: 'source', label: 'From', fmt: (s) => (s === 'meta' ? 'Meta' : s === 'page' ? 'Your Page' : s === 'owner' ? 'Typed' : '–') },
 ];
 
 /* Overview: the few numbers a team checks first. */
@@ -5334,15 +5334,27 @@ function postResultsStep(t) {
     </div>`;
   const when = r && r.at ? new Date(r.at).toLocaleDateString('en-MY', { day: 'numeric', month: 'short' }) : '';
   if (r && r.source === 'meta') {
-    return postStepHtml('Results', 'done', `<p><b>${escapeHtml(resultsLine(r))}</b></p><p class="post-hint">From Meta${when ? `, read ${escapeHtml(when)}` : ''}. Get newer numbers on the <a href="#/insights">Insights</a> page.</p>`);
+    return postStepHtml('Results', 'done', `<p><b>${escapeHtml(resultsLine(r))}</b></p><p class="post-hint">From ${/youtube|tiktok/i.test(t.platform || '') ? escapeHtml(/youtube/i.test(t.platform) ? 'YouTube' : 'TikTok') : 'your Page'}${when ? `, read ${escapeHtml(when)}` : ''}. Read again every hour.${r.link ? ` <a href="${escapeHtml(r.link)}" target="_blank" rel="noopener">Open the post</a>` : ''}</p>`);
   }
   if (r) {
     return postStepHtml('Results', 'done', `<p><b>${escapeHtml(resultsLine(r))}</b></p><p class="post-hint">You typed these${when ? ` on ${escapeHtml(when)}` : ''}.${own.link ? ` <a href="${escapeHtml(own.link)}" target="_blank" rel="noopener">Open the post</a>` : ''}</p><button type="button" class="link-btn" data-act="results">Change the numbers</button>${form}`);
   }
-  const intro = res.postedHere
-    ? '<p>Meta’s numbers show here once they are read. Get them on the <a href="#/insights">Insights</a> page, a day or two after it went out.</p>'
-    : '<p>After a few days, type the views, likes and comments from the app you posted on, so this post’s campaign can be compared.</p>';
-  return postStepHtml('Results', 'now', `${intro}<button type="button" class="${res.postedHere ? 'link-btn' : 'secondary-btn post-btn'}" data-act="results">${res.postedHere ? 'Type them myself' : 'Add the numbers'}</button>${form}`);
+  // Facebook and Instagram with the Page connected: read every hour, also
+  // when it was posted from the phone (found by its words and day, or by
+  // the link pasted here).
+  if (res.auto === 'link') {
+    return postStepHtml('Results', 'now', `<p>Paste the video’s link on the Post step. Its views, likes and comments then come by themselves, every hour.</p><button type="button" class="link-btn" data-act="results">Type them myself</button>${form}`);
+  }
+  if (res.auto) {
+    const linkBox = res.postedHere ? '' : `
+      <div class="pr-find">
+        <label class="pr-link-label">Not showing after a day? Paste the post’s link<input type="url" class="pr-find-link" placeholder="https://" value="${escapeHtml(t.post.when.link || '')}"></label>
+        <div class="studio-row">${postBtn('results-link', 'Save the link', false)}</div>
+      </div>`;
+    return postStepHtml('Results', 'now', `<p>Its views, likes and comments come from your Page by themselves, every hour.</p>${linkBox}<button type="button" class="link-btn" data-act="results">Type them myself</button>${form}`);
+  }
+  const intro = '<p>After a few days, type the views, likes and comments from the app you posted on.</p>';
+  return postStepHtml('Results', 'now', `${intro}<button type="button" class="secondary-btn post-btn" data-act="results">Add the numbers</button>${form}`);
 }
 
 // One status ladder for every post, four steps (12 Dec 2026): Words, Picture
@@ -5832,7 +5844,13 @@ function wirePostCards(el, plan, client, rerender, sched = {}) {
       },
       'results-save': async () => {
         await postDashboard(`/plan/tasks/${encodeURIComponent(t.id)}/results`, { clientName: client, results: readResultFields(card) });
-        showToast('Saved. It counts towards this post’s campaign on the Insights page.', 'success');
+        showToast('Saved. It counts on the Insights page.', 'success');
+        rerender();
+      },
+      'results-link': async () => {
+        const link = card.querySelector('.pr-find-link').value.trim();
+        await patch(t.id, { link });
+        showToast(link ? 'Saved. Its numbers show here after the next hourly read.' : 'Link taken off.', 'success');
         rerender();
       },
       'results-clear': async () => {
