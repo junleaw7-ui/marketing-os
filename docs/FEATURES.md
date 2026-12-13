@@ -82,7 +82,7 @@ nothing can be posted or sent.
 
 | Feature | Where | State |
 |---|---|---|
-| Sign-in, invite links, two roles (Owner, Worker) | `team.js` | Tests; a worker signed in and was refused an owner-only change on the look-only copy |
+| Sign-in, sign-up with the owner letting people in, two roles (Owner, Worker) | `team.js` | Tests; a worker signed in and was refused an owner-only change on the look-only copy; sign-up, waiting, Let in and Say no tried in a throwaway copy (13 Dec) |
 | Sign-in page: one card, show password, Caps Lock, GitHub and Google, fingerprint or face | `team-pages.js`, `team-login.js`, `public/signin.js` | Tests with stand-ins for Google, GitHub and the passkey checks; on the look-only copy in Edge with a virtual fingerprint device: password, offer, set up, then fingerprint sign-in. Not tried with real Google or GitHub keys or a real phone |
 | The bell (the owner hears what went out or did not; a worker, what they prepared) | `notices.js`, `public/notices-view.js` | Tests, looked at |
 | Counts on the menu (messages, posts to finish, waiting for an OK) | `GET /counts` | Looked at |

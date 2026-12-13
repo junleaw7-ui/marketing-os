@@ -134,10 +134,12 @@ otherwise. Data from apps is `[EXTERNAL]`.
 The users are the owners of small businesses without a proper marketing
 team, alone or with a few workers (13 Dec 2026, the owner's choice; it
 replaces the in-house department of 12 Dec). `team.js`,
-`public/team-view.js`: with nobody on the team, sign-in is off and the
-owner uses it alone. Settings → **Team** turns sign-in on (the owner),
-makes one-time invite links (7 days; nothing is emailed) and gives each
-person one of two roles: **Owner** (everything, including the money and the
+`public/team-view.js`: each person signs up on `/signup` (13 Dec 2026, no
+invite links). On the installed copy a new install opens there and the
+first to sign up becomes the owner; anyone after waits (no sign-in) until
+the owner lets them in from Settings → **Team** (also in Needs you and the
+bell), picking Owner or Worker, or says no. The online copy has no
+sign-in. Each person has one of two roles: **Owner** (everything, including the money and the
 set-up: ad limits, Test or Real ads, ad targets, the team, connected apps,
 backups, the kind of business) and **Worker** (everything else: writing,
 photos and videos, messages, approving and sending what goes out, and
