@@ -28,6 +28,7 @@ const { createAdBudget } = require('./ad-budget');
 const { createAppAds } = require('./app-ads');
 const { createAppPosts } = require('./app-posts');
 const { createAdCampaigns } = require('./ad-campaigns');
+const { businessContextBlock } = require('./business-context');
 const { createAppTokens } = require('./connectors/app-tokens');
 const { createTiktokAds } = require('./connectors/tiktok-ads/api');
 const { createTiktokPretend } = require('./connectors/tiktok-ads/pretend');
@@ -929,6 +930,10 @@ function runSkill({ skillName, brief, clientName, referenceFile, taskId, referen
   if (['facts', 'products', 'contacts', 'answers'].some((k) => (lib[k] || []).length)) step('Read your Shop and facts');
   if (memory.selected.length) step('Read your past work');
   if (attached.names.length) step('Read the files you added');
+  // What the business's own records show (business-context.js).
+  let records = '';
+  try { records = businessContextFor(isClientRun ? clientName : ''); } catch (err) { records = ''; }
+  if (records) step('Read what your records show');
   if (adsBlock) step('Read your ad results');
   step(doing || 'Writing');
   const prompt = [
@@ -955,6 +960,7 @@ function runSkill({ skillName, brief, clientName, referenceFile, taskId, referen
     LIBRARY.promptBlock(isClientRun ? clientName : ''),
     `--- BUSINESS TYPE ---`,
     businessTypeLine(readBusinessType(isClientRun ? clientName : '')),
+    records,
     ...(connectorRun ? [connectorRun.promptBlock] : []),
     `--- SKILL DEFINITION ---`,
     skillMd,
@@ -2822,6 +2828,27 @@ function postView(business, t, sends, actions, items, resultsById = null) {
     },
     trail: postTrail(t, words, media, actions, results && results.results),
   };
+}
+
+// Everything a draft should know from the business's own records, beyond
+// its brand profile: goal, what posts showed, customer topics, recent posts,
+// festive dates, and the last competitor checks and trend finds.
+function businessContextFor(business) {
+  const goal = FUNNEL.GOALS[readBusinessType(business).goal] || '';
+  let learn = null;
+  try { learn = learnView(business); } catch (err) { learn = null; }
+  let topics = [];
+  try { topics = DASH.customers(business, { period: 'last_30', compare: 'none' }).byTopic || []; } catch (err) { topics = []; }
+  const month = Date.now() - 30 * 864e5;
+  const recent = PLANS.allTasks(business)
+    .map((t) => ({ topic: t.topic, platform: t.platform, at: t.doneAt || (t.done ? t.postAt : '') || '' }))
+    .filter((t) => t.at && Date.parse(t.at) >= month)
+    .sort((a, b) => b.at.localeCompare(a.at));
+  const latest = SCOUT_STORE.latest(business);
+  const competitors = Object.values(latest).map((c) => ({ name: c.name, at: c.at, seen: c.seen || [] })).sort((a, b) => String(b.at).localeCompare(String(a.at)));
+  const run = SCOUT_STORE.runs(business)[0];
+  const trends = run ? (run.trends || []).map((t) => ({ ...t, at: run.at })) : [];
+  return businessContextBlock({ goal, learn, topics, recent, festive: festiveLine(new Date()), competitors, trends });
 }
 
 // Meta numbers, read every hour (collectNumbers): the posts Marketing OS

@@ -348,8 +348,13 @@ stage goes on its customer's line too. Overview shows **From seen to sold**
 sheets; a missing step says what to add, never 0) and **Where customers
 found you**. Needs you adds follow-ups (Talking for 3 days) and a price
 check after 90 days (Shop → Prices checked, All still right). New post tags
-each app Goes out by itself or You post it. The goal is not in the drafting
-prompt (frozen until the rating is done).
+each app Goes out by itself or You post it.
+Every draft also reads what the business's own records show (13 Dec 2026,
+the owner's choice, `business-context.js`): the main goal, what past posts
+showed (`learn.js`), customer message topics of the last 30 days, posts
+already out lately, festive dates, and, marked [EXTERNAL] and as background
+only, the last competitor checks and trend finds. Every number in it was
+counted by the server.
 Pages carry no explanation lines: no text under a title saying what the
 page does or how it works (How it works is the one page for that). Errors,
 reasons a post can't go out, empty states and the AI photo check stay.
@@ -532,12 +537,11 @@ a draft's prompt.
 - Report, logbook and system are due 24 Dec 2026.
 
 **Be careful**
-- `skills/` changed on 12 Dec 2026 (script-writing and video-production
-  only). None of the six Study A skills, the drafting prompt or the model
-  changed after the drafts were made on 11 Dec, so the owner decided (12 Dec)
-  that the raters score the existing 60 drafts; they are not made again.
-  Don't change those six skills, the drafting prompt or the Claude model in
-  `settings.json` until the rating is done.
+- The raters score the 60 Study A drafts made on 11 Dec 2026; they are not
+  made again (owner, 12 Dec). On 13 Dec the owner lifted the freeze: the
+  drafting prompt now also reads the business's records
+  (`business-context.js`). The report must say the prompt changed after the
+  Study A drafts were made, so their scores describe the 11 Dec prompt.
 - Ask the owner each time before a real post, a real message, a real ad or
   a push to GitHub.
 - No skill or model may get a tool that posts, sends or spends.

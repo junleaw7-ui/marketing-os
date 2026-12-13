@@ -49,7 +49,8 @@
     "test:import-issues": "node scripts/import-issues-test.js",
     "test:funnel": "node scripts/funnel-test.js",
     "test:app-ads": "node scripts/app-ads-test.js",
-    "test:ad-campaigns": "node scripts/ad-campaigns-test.js"
+    "test:ad-campaigns": "node scripts/ad-campaigns-test.js",
+    "test:business-context": "node scripts/business-context-test.js"
   },
   "dependencies": {
     "@higgsfield/client": "^0.2.6",
