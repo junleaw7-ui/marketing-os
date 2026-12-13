@@ -257,11 +257,19 @@ another day, and Change the time / Cancel for scheduled ones. The
 
 A post's **Campaign** is the owner's own name for a group of posts (not a
 Meta ad campaign). Once a post is out, its **Results** (views, likes,
-comments) come from Meta for posts Marketing OS published (read by the
-server every hour, `collectNumbers` in `server.js`, kept in
-`actions/meta-numbers.json`, with followers once a day in
-`actions/meta-audience.json`: read-only, never for a skill), or the
-team types them on the post card or Insights → Posts (`results.js`).
+comments) come by themselves (13 Dec 2026), read by the server every hour
+(`collectNumbers` in `server.js`, read-only, never for a skill): Meta's
+numbers for posts Marketing OS published and for every other recent post on
+the Page and Instagram (`pagePosts`/`igMedia` in `connectors/meta-post/graph.js`),
+matched to its post by its pasted link, or by the same app, its day (2 days
+before to 7 after) and 70% of the draft's words (`matchPagePosts` in
+`results.js`), so posts made from the phone count too; the Page's other posts
+show in Insights as **Your Page**. YouTube and TikTok views are read from
+the video link pasted on the post (`readViews` in `app-posts.js`,
+`actions/app-numbers.json`). Kept in `actions/meta-numbers.json`, followers
+once a day in `actions/meta-audience.json`. Typing on the post card stays
+for WhatsApp, Shopee, Lazada and Xiaohongshu (and as a fallback). Only
+tried with stand-in answers: the test Page has no posts yet.
 A post with no numbers is "no numbers yet", never 0.
 
 Insights is a set of dashboards (`dashboards.js`, `ranges.js`), opening on
