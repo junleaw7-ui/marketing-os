@@ -115,7 +115,15 @@ business's customer list: who agreed to updates, groups, and a
 do-not-send list that a STOP reply joins by itself. It is personal data,
 kept on this computer. Nothing is sent to it: a WhatsApp post splits the
 people who agreed into broadcast lists of 256, downloaded as phone
-contacts for the WhatsApp Business app.
+contacts for the WhatsApp Business app. Customers are made from the Inbox
+(13 Dec 2026, the owner's choice after comparing Chatwoot and respond.io;
+`syncFromInbox`/`detailed`/`merge` in `customers.js`): each new sender is
+added as New, found on the app they used (`foundFromChannel` in `funnel.js`;
+someone with only a name is kept by a handle and never gets a broadcast), a
+reply moves New to Talking, Bought is always a person's click, Lost is only
+suggested after 30 days with no reply, and the same name on two lines offers
+Merge. The page is one table and a side sheet with their messages, topics,
+groups and a note.
 The root profile ('' in the API) is AP Hair, a real business with its
 own Facebook and Instagram; TSH Resources Berhad and IDEX Professional
 under `clients/` hold test data. This agent does not handle
@@ -213,9 +221,14 @@ AI photos keep the real product (12 Dec 2026, `cutout.js`): the product is cut
 out of the owner's photo once (BiRefNet_lite through `onnxruntime-node`, in a
 low-priority child process; the 224 MB model is downloaded on first use to
 `~/.marketing-os/models`, outside the repo and OneDrive), Gemini finds the
-product in the new scene and the real cut-out is pasted over it. When the
-product there is turned or partly hidden, the AI's copy is kept with a reason
-for the check. Videos only use uploads or photos with the real product back.
+product in the new scene and the real cut-out is pasted over it. **Keep it
+exact** is the default (13 Dec 2026, the owner's choice; `placeOnCanvas` in
+`cutout.js`, after replacer and Yahoo's background model): the cut-out is
+placed on an empty grey picture, Gemini draws only the scene around it, and
+the real product goes back on the same spot (or where the model moved its
+copy). **Let the AI pose it** (Photos & videos → Your product) is the old way:
+when the product there is turned or partly hidden, the AI's copy is kept with
+a reason for the check. Videos only use uploads or photos with the real product back.
 A short video is **one idea, one video** (12 Dec 2026, `public/video-plan.js`,
 `makeVideo` in `media.js`, `POST /media/make-video`): the owner types an idea
 and picks Moving photos (free zooms), AI opening (one Kling 4.0 clip) or All AI

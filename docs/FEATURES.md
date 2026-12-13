@@ -37,6 +37,7 @@ nothing can be posted or sent.
 | Plan my week (festive dates, What your posts show) | `festive.js`, `learn.js` | Tests |
 | Calendar (Month, Week, Agenda) | `calendar.js` | Tests, looked at |
 | Photos & videos (AI scene, real product pasted back) | `media.js`, `cutout.js` | Tests |
+| Keep it exact: the real product placed first, the AI draws around it, pasted back on the same spot (Let the AI pose it as second choice) | `cutout.js` `placeOnCanvas`, `media.js` | Tests; one real Gemini photo on a copy of IDEX's photos, 13 Dec 2026 |
 | Short video (Moving photos) | `public/video-plan.js` | Real (Study E7 v2) |
 | Short video (paid AI opening) | `media.js` | Not run for real (no Higgsfield credit) |
 | Pick a topic for a video | `video-ideas.js` | Tests |
@@ -61,6 +62,7 @@ nothing can be posted or sent.
 |---|---|---|
 | Inbox with drafted replies | `public/inbox-view.js` | Tests |
 | Customers, groups, STOP list | `customers.js` | Tests |
+| Customers made from the Inbox (New, found on the app; reply moves to Talking; Lost suggested after 30 days; Merge for the same name), one table and a side sheet | `customers.js`, `funnel.js` `foundFromChannel` | Tests; looked at on a test copy with 4 made-up messages, 1280 px wide |
 | Rows to fix after an import (customers, shop, sales) | `import-issues.js`, `public/issues-view.js` | Tests; looked at with made-up rows |
 | How far a customer got (New, Talking, Bought, Bought again, Lost) and where they found you, on Inbox messages and Customers; a message's stage goes on its customer's line too | `funnel.js`, `public/lead-view.js` | Tests; tried on a test copy |
 | Follow up customers left at Talking for 3 days (Needs you) | `needs.js` | Tests |
