@@ -427,28 +427,5 @@
     ],
     "credit": "WhatsApp Cloud API (Meta). Webhook signatures checked with the app secret (X-Hub-Signature-256).",
     "serverOnly": "No skill gets WhatsApp. Meta calls /webhooks/whatsapp (connectors/whatsapp/webhook.js: verify token, signed bodies only) and messages go into the Inbox; the server sends one reply (connectors/whatsapp/execute.js) only after the owner approves it in the Outbox."
-  },
-  "email-brevo": {
-    "name": "Email newsletters (Brevo)",
-    "summary": "Read past email campaign results and contact list sizes, and save a newsletter as a draft campaign in Brevo for you to send.",
-    "status": "coming-next",
-    "skills": {
-      "newsletter-and-broadcast": "read+draft",
-      "performance-mining": "read"
-    },
-    "setup": [
-      "Coming next: needs a Brevo account and an MCP token. Brevo's own MCP server (mcp.brevo.com) has separate modules for campaigns, analytics and contacts; only the analytics and draft tools would be allowed, never send or schedule."
-    ]
-  },
-  "whatsapp-business": {
-    "name": "WhatsApp Business",
-    "summary": "Read your approved WhatsApp message templates so broadcasts match them, and save new templates as drafts for Meta to approve.",
-    "status": "coming-next",
-    "skills": {
-      "newsletter-and-broadcast": "read+draft"
-    },
-    "setup": [
-      "Coming next: needs a WhatsApp Business Platform account (Meta Business, a phone number ID and an access token). Sending messages would be blocked; you send broadcasts yourself."
-    ]
   }
 }

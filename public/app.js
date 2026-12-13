@@ -1167,7 +1167,7 @@ async function renderPosts(view) {
         <h1 class="home-title">Posts</h1>
       </div>
       <div class="posts-acts">
-        <button type="button" class="secondary-btn" id="plan-again" hidden>Plan again</button>
+        <button type="button" class="secondary-btn" id="plan-again" hidden>Plan my week</button>
         <button type="button" class="run-btn home-create" data-new-post>${licon('plus', 18)} New post</button>
       </div>
     </div>
@@ -2623,7 +2623,7 @@ function accessLabel(access) {
 const APP_BADGE = {
   'sample-data': 'records', 'google-sheets': 'sheets', meta: 'meta', canva: 'canva',
   'web-search': 'websearch', 'web-page': 'website', 'meta-post': 'facebook', gmail: 'gmail',
-  whatsapp: 'whatsapp', 'email-brevo': 'email', 'whatsapp-business': 'whatsapp',
+  whatsapp: 'whatsapp', 'tiktok-post': 'tiktok', 'youtube-post': 'youtube',
 };
 
 // The Connected apps menu (shell.js): one row per app, with its badge,
@@ -5991,7 +5991,7 @@ function planFormHtml(plan, again) {
         </label>
       </div>
       ${again ? '<p class="week-note">Planning again adds new posts. Posts you already started or ticked as posted are kept.</p>' : ''}
-      <button type="button" class="run-btn" id="week-plan-btn">${again ? 'Plan again' : 'Plan my week'}</button>
+      <button type="button" class="run-btn" id="week-plan-btn">Plan my week</button>
       <div class="loading-state" id="week-loading" hidden>Planning your week<span class="dots"><span>.</span><span>.</span><span>.</span></span></div>
       <div id="week-steps"></div>
     </div>`;
@@ -6020,7 +6020,7 @@ function planFormBusy(root, run) {
 function openPlanAgain(client, plan) {
   if (state.planModal) return;
   const m = openModal({
-    title: 'Plan again', size: 'lg', html: `${planFormHtml(plan, true)}<div id="week-result"></div>`,
+    title: 'Plan my week', size: 'lg', html: `${planFormHtml(plan, true)}<div id="week-result"></div>`,
     onClose: () => { state.planModal = null; },
   });
   state.planModal = m;
@@ -6090,7 +6090,7 @@ async function renderHomeWeek(el) {
 
   const rerender = () => renderHomeWeek(el);
 
-  // The first plan has its form on the page; after that Plan again (beside
+  // The first plan has its form on the page; after that Plan my week (beside
   // New post) opens it over the page. Closing it never stops the planning.
   const hasPlan = Boolean(plan && plan.tasks.length);
   const againBtn = document.getElementById('plan-again');
@@ -6101,7 +6101,7 @@ async function renderHomeWeek(el) {
   }
   if (!hasPlan) wirePlanForm(el, client);
   const planBusy = (run) => {
-    if (againBtn) againBtn.textContent = run ? 'Planning…' : 'Plan again';
+    if (againBtn) againBtn.textContent = run ? 'Planning…' : 'Plan my week';
     if (form()) planFormBusy(form(), run);
   };
   RUNS.bind(planRunKey(client), () => el.isConnected && el.dataset.client === client && state.activeClient === client, {

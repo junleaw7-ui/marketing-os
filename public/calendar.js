@@ -1,8 +1,8 @@
 /* Calendar (Posts → Calendar): what the business has planned to post.
  *
  * Laid out like the Component Library's calendar (src/components/calendar-*:
- * a header with today's date, a date navigator and Month / Week / Agenda
- * views, coloured event badges, "+N more", an Add button on an empty day and
+ * a header with today's date, a date navigator and a month view (the
+ * owner dropped Week and Agenda on 13 Dec 2026), coloured event badges, "+N more", an Add button on an empty day and
  * dragging an event to another day). Written here in plain JS.
  *
  * Every post shows on its day: the time it is scheduled for, else its Post
@@ -60,25 +60,14 @@
   async function renderCalendar(view) {
     const client = state.activeClient;
     const params = new URLSearchParams((location.hash.split('?')[1]) || '');
-    const mode = ['month', 'week', 'agenda'].includes(params.get('view')) ? params.get('view') : (state.calView || 'month');
-    state.calView = mode;
     const anchor = /^\d{4}-\d{2}-\d{2}$/.test(params.get('d') || '') ? new Date(`${params.get('d')}T00:00`) : new Date();
     const hidden = state.calHidden || (state.calHidden = new Set());
 
-    let first;
-    let days;
-    if (mode === 'month') {
-      first = startOfWeek(new Date(anchor.getFullYear(), anchor.getMonth(), 1));
-      const last = new Date(anchor.getFullYear(), anchor.getMonth() + 1, 0);
-      days = Math.ceil((last - first) / 86400000 / 7 + 0.0001) * 7;
-      if (days < 35) days = 35;
-    } else if (mode === 'week') {
-      first = startOfWeek(anchor);
-      days = 7;
-    } else {
-      first = new Date(anchor); first.setHours(0, 0, 0, 0);
-      days = 30;
-    }
+    // Month only (13 Dec 2026, the owner's choice): no Week or Agenda.
+    const first = startOfWeek(new Date(anchor.getFullYear(), anchor.getMonth(), 1));
+    const last = new Date(anchor.getFullYear(), anchor.getMonth() + 1, 0);
+    let days = Math.ceil((last - first) / 86400000 / 7 + 0.0001) * 7;
+    if (days < 35) days = 35;
     const data = await fetchJson(`/calendar?client=${encodeURIComponent(client)}&from=${iso(first)}&days=${days}`);
     if (state.activeClient !== client) return;
     const posts = data.posts.filter((p) => !hidden.has(statusOf(p)));
@@ -92,56 +81,26 @@
     const counts = {};
     for (const p of data.posts) counts[statusOf(p)] = (counts[statusOf(p)] || 0) + 1;
 
-    const step = mode === 'month' ? (n) => new Date(anchor.getFullYear(), anchor.getMonth() + n, 1) : (n) => addDays(anchor, n * (mode === 'week' ? 7 : 30));
-    const link = (d, v = mode) => `#/calendar?view=${v}&d=${iso(d)}`;
-    const title = mode === 'month'
-      ? anchor.toLocaleDateString('en-MY', { month: 'long', year: 'numeric' })
-      : `${first.toLocaleDateString('en-MY', { day: 'numeric', month: 'short' })} – ${addDays(first, days - 1).toLocaleDateString('en-MY', { day: 'numeric', month: 'short', year: 'numeric' })}`;
+    const step = (n) => new Date(anchor.getFullYear(), anchor.getMonth() + n, 1);
+    const link = (d) => `#/calendar?d=${iso(d)}`;
+    const title = anchor.toLocaleDateString('en-MY', { month: 'long', year: 'numeric' });
     const inView = data.posts.filter((p) => p.at && dayOf(p.at) >= iso(first) && dayOf(p.at) <= iso(addDays(first, days - 1))).length;
     const now = new Date();
 
-    let body;
-    if (mode === 'month') {
-      const cells = [];
-      for (let i = 0; i < days; i += 1) {
-        const d = addDays(first, i);
-        const key = iso(d);
-        const list = byDay[key] || [];
-        const out = d.getMonth() !== anchor.getMonth();
-        cells.push(`<div class="cal-cell${out ? ' is-out' : ''}${key === today ? ' is-today' : ''}${key < today ? ' is-past' : ''}" data-day="${key}">
-          <div class="cal-cell-top"><span class="cal-num">${d.getDate()}</span>${(festive[key] || []).map((f) => `<span class="cal-fest" title="${escapeHtml(f.name + (f.confirm ? ' (date to confirm)' : ''))}">${licon('party-popper', 11)} ${escapeHtml(f.name)}</span>`).join('')}</div>
-          <div class="cal-evs">${list.slice(0, 3).map((p) => badgeHtml(p)).join('')}</div>
-          ${list.length > 3 ? `<button type="button" class="cal-more" data-more="${key}">+${list.length - 3} more</button>` : ''}
-          ${key >= today ? `<button type="button" class="cal-add" data-add="${key}" aria-label="New post on ${escapeHtml(d.toLocaleDateString('en-MY', { day: 'numeric', month: 'long' }))}">${licon('plus', 14)}<span>Add</span></button>` : ''}
-        </div>`);
-      }
-      body = `<div class="cal-month"><div class="cal-dow">${DAYS.map((d) => `<span>${d}</span>`).join('')}</div><div class="cal-grid">${cells.join('')}</div></div>`;
-    } else if (mode === 'week') {
-      body = `<div class="cal-week">${Array.from({ length: 7 }, (_, i) => {
-        const d = addDays(first, i);
-        const key = iso(d);
-        const list = byDay[key] || [];
-        return `<div class="cal-wcol${key === today ? ' is-today' : ''}${key < today ? ' is-past' : ''}" data-day="${key}">
-          <div class="cal-whead"><span>${DAYS[d.getDay()]}</span><b class="cal-num">${d.getDate()}</b></div>
-          ${(festive[key] || []).map((f) => `<span class="cal-fest">${licon('party-popper', 11)} ${escapeHtml(f.name)}</span>`).join('')}
-          <div class="cal-evs">${list.map((p) => badgeHtml(p)).join('') || '<span class="cal-free">Free</span>'}</div>
-          ${key >= today ? `<button type="button" class="cal-add" data-add="${key}" aria-label="New post">${licon('plus', 14)}<span>Add</span></button>` : ''}
-        </div>`;
-      }).join('')}</div>`;
-    } else {
-      const keys = [];
-      for (let i = 0; i < days; i += 1) {
-        const key = iso(addDays(first, i));
-        if ((byDay[key] || []).length || (festive[key] || []).length) keys.push(key);
-      }
-      body = keys.length ? `<div class="cal-agenda">${keys.map((key) => {
-        const d = new Date(`${key}T00:00`);
-        return `<section class="cal-aday${key === today ? ' is-today' : ''}">
-          <h3><span class="cal-num">${d.getDate()}</span> ${escapeHtml(d.toLocaleDateString('en-MY', { weekday: 'long', month: 'long' }))}${(festive[key] || []).map((f) => ` <span class="cal-fest">${licon('party-popper', 11)} ${escapeHtml(f.name)}</span>`).join('')}</h3>
-          <div class="cal-alist">${(byDay[key] || []).map((p) => `<div class="cal-arow">${badgeHtml(p)}<span class="cal-astatus">${escapeHtml(STATUS[statusOf(p)].label)}</span></div>`).join('')}</div>
-        </section>`;
-      }).join('')}</div>` : '<div class="cal-empty">Nothing planned in these 30 days.</div>';
+    const cells = [];
+    for (let i = 0; i < days; i += 1) {
+      const d = addDays(first, i);
+      const key = iso(d);
+      const list = byDay[key] || [];
+      const out = d.getMonth() !== anchor.getMonth();
+      cells.push(`<div class="cal-cell${out ? ' is-out' : ''}${key === today ? ' is-today' : ''}${key < today ? ' is-past' : ''}" data-day="${key}">
+        <div class="cal-cell-top"><span class="cal-num">${d.getDate()}</span>${(festive[key] || []).map((f) => `<span class="cal-fest" title="${escapeHtml(f.name + (f.confirm ? ' (date to confirm)' : ''))}">${licon('party-popper', 11)} ${escapeHtml(f.name)}</span>`).join('')}</div>
+        <div class="cal-evs">${list.slice(0, 3).map((p) => badgeHtml(p)).join('')}</div>
+        ${list.length > 3 ? `<button type="button" class="cal-more" data-more="${key}">+${list.length - 3} more</button>` : ''}
+        ${key >= today ? `<button type="button" class="cal-add" data-add="${key}" aria-label="New post on ${escapeHtml(d.toLocaleDateString('en-MY', { day: 'numeric', month: 'long' }))}">${licon('plus', 14)}<span>Add</span></button>` : ''}
+      </div>`);
     }
+    const body = `<div class="cal-month"><div class="cal-dow">${DAYS.map((d) => `<span>${d}</span>`).join('')}</div><div class="cal-grid">${cells.join('')}</div></div>`;
 
     view.innerHTML = `
       <div class="page-head">
@@ -160,11 +119,6 @@
               <a class="chip-btn" href="${link(new Date())}">Today</a>
               <a class="icon-btn" href="${link(step(1))}" aria-label="Next">${licon('chevron-right', 18)}</a>
             </div>
-          </div>
-          <div class="seg cal-views" role="tablist">
-            <a class="seg-btn${mode === 'month' ? ' on' : ''}" href="${link(anchor, 'month')}">${licon('grid-3x3', 15)} Month</a>
-            <a class="seg-btn${mode === 'week' ? ' on' : ''}" href="${link(anchor, 'week')}">${licon('calendar-range', 15)} Week</a>
-            <a class="seg-btn${mode === 'agenda' ? ' on' : ''}" href="${link(anchor, 'agenda')}">${licon('list', 15)} Agenda</a>
           </div>
         </div>
         <div class="cal-legend">${Object.entries(STATUS).map(([k, s]) => `<button type="button" class="cal-leg ${s.cls}${hidden.has(k) ? ' is-off' : ''}" data-leg="${k}" aria-pressed="${!hidden.has(k)}"><span class="cal-ev-dot"></span>${escapeHtml(s.label)}${counts[k] ? ` <b>${counts[k]}</b>` : ''}</button>`).join('')}</div>

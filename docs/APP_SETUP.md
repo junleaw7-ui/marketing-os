@@ -172,15 +172,3 @@ to sign in. They never add anyone; invite people in Settings → Team first.
    the redirect address matches.
 4. Restart Marketing OS. Open it at `http://localhost:3000` (not
    127.0.0.1) for these and for fingerprint sign-in.
-
-## Email newsletters (Brevo)
-
-App id: `email-brevo`
-
-1. Coming next: needs a Brevo account and an MCP token. Brevo's own MCP server (mcp.brevo.com) has separate modules for campaigns, analytics and contacts; only the analytics and draft tools would be allowed, never send or schedule.
-
-## WhatsApp Business
-
-App id: `whatsapp-business`
-
-1. Coming next: needs a WhatsApp Business Platform account (Meta Business, a phone number ID and an access token). Sending messages would be blocked; you send broadcasts yourself.

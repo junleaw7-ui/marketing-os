@@ -40,6 +40,14 @@
     ];
   }
 
+  // One Shop item as a picture tile on New post.
+  const itemTile = (it) => `
+                <button type="button" class="np-item" data-item="${escapeHtml(it.id)}" aria-pressed="false">
+                  <span class="np-item-pic">${it.image ? `<img src="${escapeHtml(shopImg(it.image))}" alt="" loading="lazy">` : licon('package', 26)}</span>
+                  <b>${escapeHtml(it.name)}</b>${it.price ? `<small>${escapeHtml(it.price)}</small>` : ''}
+                  <i class="np-tick">${licon('check', 12)}</i>
+                </button>`;
+
   // A day picked on the calendar becomes each new post's Post on date (9 am).
   let postOnDay = '';
   async function openNewPost({ start = '', product = null, what = '', postOn = '' } = {}) {
@@ -115,16 +123,11 @@
 
           ${has('what') ? `
           <section class="np-sec">
-            <h3>${num()} ${escapeHtml(items.length ? (s.id === 'news' ? 'What is the news?' : 'Pick from your shop') : label('what'))}</h3>
+            <h3>${num()} ${escapeHtml(['offer', 'video'].includes(s.id) ? 'Pick from your shop' : (items.length && s.id === 'news' ? 'What is the news?' : label('what')))}</h3>
             ${s.id === 'news' ? `<div class="chip-row np-ideas">${NEWS_IDEAS.map((x) => `<button type="button" class="chip-btn" data-idea="${escapeHtml(x)}">${escapeHtml(x)}</button>`).join('')}</div>` : ''}
-            ${items.length && s.id !== 'news' ? `
-              <div class="np-items">${items.map((it) => `
-                <button type="button" class="np-item" data-item="${escapeHtml(it.id)}" aria-pressed="false">
-                  <span class="np-item-pic">${it.image ? `<img src="${escapeHtml(shopImg(it.image))}" alt="" loading="lazy">` : licon('package', 26)}</span>
-                  <b>${escapeHtml(it.name)}</b>${it.price ? `<small>${escapeHtml(it.price)}</small>` : ''}
-                  <i class="np-tick">${licon('check', 12)}</i>
-                </button>`).join('')}
-                <a class="np-item np-item-add" href="#/shop">${licon('plus', 24)}<b>Add to shop</b></a>
+            ${['offer', 'video'].includes(s.id) ? `
+              <div class="np-items" id="np-items">${items.map(itemTile).join('')}
+                <button type="button" class="np-item np-item-add" data-add-item>${licon('plus', 24)}<b>Add to shop</b></button>
               </div>
               <p class="np-or">or type it</p>` : ''}
             <input type="text" id="np-other" class="np-input" value="${escapeHtml(st.other)}" placeholder="${escapeHtml((s.fields.find((f) => f.id === 'what') || {}).placeholder || '')}" autocomplete="off">
@@ -211,10 +214,27 @@
         $('#np-sum').textContent = st.apps.length ? (groups.length > 1 ? `${groups.length} drafts: ${groups.map((g) => g.apps.join(' + ')).join(' · ')}` : '') : 'Pick an app';
         $('#np-go').disabled = !st.apps.length;
       };
+      // Add to shop opens the Shop's own Add an item window over this one;
+      // the saved item joins the tiles here, already picked.
+      const addShopItem = (tile) => {
+        const before = new Set(items.map((it) => it.id));
+        const cats = (SHOP_CACHE[client] && SHOP_CACHE[client].categories) || [];
+        openShopItem(null, cats, async () => {
+          delete SHOP_CACHE[client];
+          const fresh = await loadShopItems(client).catch(() => []);
+          fresh.filter((it) => !before.has(it.id)).forEach((it) => {
+            items.push(it);
+            st.items.push(it.id);
+            tile.insertAdjacentHTML('beforebegin', itemTile(it));
+          });
+          paint();
+        });
+      };
       const toggle = (arr, v) => { const i = arr.indexOf(v); if (i >= 0) arr.splice(i, 1); else arr.push(v); };
       m.body.addEventListener('click', (e) => {
         const b = e.target.closest('button');
         if (!b) return;
+        if (b.hasAttribute('data-add-item')) { addShopItem(b); return; }
         if (b.dataset.app) toggle(st.apps, b.dataset.app);
         else if (b.dataset.item) toggle(st.items, b.dataset.item);
         else if (b.dataset.deal !== undefined) { st.deal = b.dataset.deal; if (st.deal === 'other') setTimeout(() => $('#np-deal-text').focus(), 0); }
