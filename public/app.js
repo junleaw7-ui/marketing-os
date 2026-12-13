@@ -6773,6 +6773,78 @@ async function openStudioSheet(onClosed) {
   }
 }
 
+// A product photo picker after the Component Library's Combobox: the
+// chosen photo with its name on a button; the list shows a small picture
+// and the name of each, with search once there are more than 6.
+function photoPickerHtml(choices, sel) {
+  return `<div class="photo-pick">
+    <button type="button" class="photo-pick-btn" aria-haspopup="listbox" aria-expanded="false"><img src="${escapeHtml(mediaSrc(sel))}" alt=""><span>${escapeHtml(sel.title)}</span>${licon('chevrons-up-down', 16)}</button>
+    <div class="photo-pick-pop" hidden>
+      ${choices.length > 6 ? '<input type="search" class="photo-pick-q" placeholder="Search photos" aria-label="Search photos" autocomplete="off">' : ''}
+      <ul class="photo-pick-list" role="listbox" aria-label="Your product photo">${choices.map((c, n) => `<li role="option" class="photo-pick-opt${c.id === sel.id ? ' on' : ''}" data-pick="${escapeHtml(c.id)}" data-name="${escapeHtml(String(c.title || '').toLowerCase())}" aria-selected="${c.id === sel.id}" tabindex="-1" style="--i:${Math.min(n, 10)}"><img src="${escapeHtml(mediaSrc(c))}" alt="" loading="lazy"><span>${escapeHtml(c.title)}</span>${licon('check', 15)}</li>`).join('')}</ul>
+      <p class="photo-pick-none" hidden>No photo with that name.</p>
+    </div>
+  </div>`;
+}
+function wirePhotoPicker(root, onPick) {
+  const box = root.querySelector('.photo-pick');
+  if (!box) return;
+  const btn = box.querySelector('.photo-pick-btn');
+  const pop = box.querySelector('.photo-pick-pop');
+  const q = box.querySelector('.photo-pick-q');
+  const opts = () => [...box.querySelectorAll('.photo-pick-opt:not([hidden])')];
+  const close = () => { pop.hidden = true; btn.setAttribute('aria-expanded', 'false'); document.removeEventListener('pointerdown', outside); };
+  const outside = (e) => { if (!box.contains(e.target)) close(); };
+  const open = () => {
+    pop.hidden = false;
+    btn.setAttribute('aria-expanded', 'true');
+    document.addEventListener('pointerdown', outside);
+    (q || box.querySelector('.photo-pick-opt.on') || opts()[0]).focus();
+  };
+  btn.addEventListener('click', () => (pop.hidden ? open() : close()));
+  if (q) q.addEventListener('input', () => {
+    const t = q.value.trim().toLowerCase();
+    box.querySelectorAll('.photo-pick-opt').forEach((o) => { o.hidden = Boolean(t) && !o.dataset.name.includes(t); });
+    box.querySelector('.photo-pick-none').hidden = opts().length > 0;
+  });
+  box.addEventListener('click', (e) => { const o = e.target.closest('[data-pick]'); if (o) { close(); onPick(o.dataset.pick); } });
+  box.addEventListener('keydown', (e) => {
+    const list = opts();
+    const i = list.indexOf(document.activeElement);
+    if (e.key === 'Escape') { e.preventDefault(); close(); btn.focus(); }
+    else if (e.key === 'ArrowDown') { e.preventDefault(); if (pop.hidden) open(); else (list[i + 1] || list[0]).focus(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); (list[i - 1] || list.at(-1)).focus(); }
+    else if (e.key === 'Enter' && i >= 0) { e.preventDefault(); close(); onPick(list[i].dataset.pick); }
+  });
+}
+
+// See a photo or video big over a blurred page. Click outside, the close
+// button or Escape closes it.
+function openZoom(src, kind) {
+  if (!src) return;
+  const wrap = document.createElement('div');
+  wrap.className = 'zoom-view';
+  wrap.setAttribute('role', 'dialog');
+  wrap.setAttribute('aria-modal', 'true');
+  wrap.setAttribute('aria-label', 'Picture, big');
+  wrap.innerHTML = `<button type="button" class="zoom-x" aria-label="Close">${licon('x', 22)}</button>${kind === 'video'
+    ? `<video class="zoom-media" src="${escapeHtml(src)}" controls autoplay playsinline></video>`
+    : `<img class="zoom-media" src="${escapeHtml(src)}" alt="">`}`;
+  document.body.appendChild(wrap);
+  const prev = document.activeElement;
+  const close = () => {
+    wrap.classList.remove('is-open');
+    document.removeEventListener('keydown', onKey);
+    setTimeout(() => wrap.remove(), 200);
+    if (prev && prev.focus) prev.focus();
+  };
+  const onKey = (e) => { if (e.key === 'Escape') close(); };
+  document.addEventListener('keydown', onKey);
+  wrap.addEventListener('click', (e) => { if (!e.target.closest('.zoom-media') || e.target.closest('.zoom-x')) close(); });
+  requestAnimationFrame(() => wrap.classList.add('is-open'));
+  wrap.querySelector('.zoom-x').focus();
+}
+
 // opts.sheet: shown over a post card (Picture step) instead of as a page;
 // opts.onClose takes the owner back to the card.
 async function renderStudio(view, opts = {}) {
@@ -6866,6 +6938,7 @@ async function renderStudio(view, opts = {}) {
         ${!useCanva || st.canva.ready ? '' : `<p class="studio-hint">Canva is ${st.canva.setUp ? 'not switched on for this business' : 'not set up'}: switch it on with Connected apps in the menu to make Canva designs here.</p>`}
         <div class="loading-state" id="st-make-loading" hidden>Making your photos (up to a minute; you can leave this page)${DOTS}</div>
         <div id="st-make-steps"></div>
+        <div class="studio-side" id="st-side-photo"></div>
         ${useCanva ? `<div class="loading-state" id="st-canva-loading" hidden>Canva is making it and bringing it back here (usually 1–3 minutes; you can leave this page)${DOTS}</div>` : ''}
         </div>
         </div>
@@ -6895,6 +6968,7 @@ async function renderStudio(view, opts = {}) {
         <button type="button" class="run-btn" id="st-video">Check the price</button>
         <div id="st-video-confirm" hidden></div>
         </div>
+        <div class="studio-side" id="st-side-video"></div>
         </div>
         </div>
       </section>
@@ -6953,11 +7027,18 @@ async function renderStudio(view, opts = {}) {
       : cur && cur.file ? { media: { url: cur.url, kind: cur.kind } }
         : { hint: cur ? 'Not made' : kind === 'photo' ? 'Your new picture shows here' : 'Your new video shows here' };
     const app = now.app === 'instagram' && shape === '9:16' ? 'vertical' : now.app;
+    // Left: only the picture in its app, no caption (13 Dec 2026, the
+    // owner's choice). Click it to see it big. Right, under the controls:
+    // what to do with it, then the earlier ones.
+    const zoomable = !making && cur && cur.file;
     const html = `
       <div class="pv-tabs" role="group" aria-label="See it in">${[['instagram', 'Instagram'], ['facebook', 'Facebook']].map(([id, label]) => `<button type="button" class="pv-tab${now.app === id ? ' on' : ''}" data-show-app="${id}" aria-pressed="${now.app === id}">${brandIcon(id, 18)}<span>${label}</span></button>`).join('')}</div>
-      <div class="pv-stage">${appFrameHtml(app, { post: { picture } }, (postCard && postCard.pvText) || '', 'Instagram')}</div>
-      ${made.length > 1 ? `<div class="studio-strip">${made.map((i) => `<button type="button" class="studio-thumb${i === cur ? ' on' : ''}" data-show-id="${escapeHtml(i.id)}" aria-pressed="${i === cur}" aria-label="${escapeHtml(i.title)}" title="${escapeHtml(i.title)}">${i.file && i.kind !== 'video' ? `<img src="${escapeHtml(mediaSrc(i))}" alt="" loading="lazy">` : licon(i.kind === 'video' ? 'video' : 'image-plus', 20)}</button>`).join('')}</div>` : ''}
-      ${cur && !(making && kind === 'photo') ? mediaActionsHtml(cur, Boolean(hand && hand.taskId)) : ''}`;
+      <div class="pv-stage no-cap${zoomable ? ' can-zoom' : ''}">${appFrameHtml(app, { post: { picture } }, '', 'Instagram')}${zoomable ? `<button type="button" class="zoom-btn" data-zoom="${escapeHtml(cur.url)}" data-zoom-kind="${escapeHtml(cur.kind)}" aria-label="See it big">${licon('maximize-2', 20)}</button>` : ''}</div>`;
+    const sideHtml = cur || made.length > 1 ? `
+      ${cur && !(making && kind === 'photo') ? `<div class="studio-side-now"><h3>${kind === 'video' ? 'This video' : 'This photo'}</h3>${mediaActionsHtml(cur, Boolean(hand && hand.taskId))}</div>` : ''}
+      ${made.length > 1 ? `<div class="studio-side-earlier"><h3>Earlier ones <span class="cal-count">${made.length}</span></h3><div class="studio-strip">${made.map((i) => `<button type="button" class="studio-thumb${i === cur ? ' on' : ''}" data-show-id="${escapeHtml(i.id)}" aria-pressed="${i === cur}" aria-label="${escapeHtml(i.title)}" title="${escapeHtml(i.title)}">${i.file && i.kind !== 'video' ? `<img src="${escapeHtml(mediaSrc(i))}" alt="" loading="lazy">` : licon(i.kind === 'video' ? 'video' : 'image-plus', 20)}</button>`).join('')}</div></div>` : ''}` : '';
+    const side = view.querySelector(`#st-side-${kind}`);
+    if (side && side.dataset.html !== sideHtml) { side.dataset.html = sideHtml; side.innerHTML = sideHtml; }
     // Drawn again only when something changed, so a playing video goes on.
     const box = view.querySelector(`#st-show-${kind}`);
     if (now.html === html) return;
@@ -6966,10 +7047,12 @@ async function renderStudio(view, opts = {}) {
     const video = box.querySelector('video');
     if (video) video.controls = true;
   }
-  view.querySelectorAll('.studio-show').forEach((box) => box.addEventListener('click', (e) => {
+  view.querySelectorAll('.studio-show, .studio-side').forEach((box) => box.addEventListener('click', (e) => {
+    const z = e.target.closest('[data-zoom]') || (e.target.closest('.can-zoom .pv-media img') && box.querySelector('[data-zoom]'));
+    if (z) { openZoom(z.dataset.zoom, z.dataset.zoomKind); return; }
     const b = e.target.closest('[data-show-app], [data-show-id]');
     if (!b) return;
-    const kind = box.id === 'st-show-video' ? 'video' : 'photo';
+    const kind = /video$/.test(box.id) ? 'video' : 'photo';
     if (b.dataset.showApp) shown[kind].app = b.dataset.showApp; else shown[kind].id = b.dataset.showId;
     paintShow(kind);
   }));
@@ -6979,13 +7062,17 @@ async function renderStudio(view, opts = {}) {
   let paint = function paint() {
     const sel = pick();
     const choices = items.filter((i) => mediaUsable(i) && i.source !== 'canva' && i.kind !== 'video');
+    // The photo picker follows the Component Library's Combobox: a button
+    // showing the chosen photo and its name, opening a list of small
+    // pictures with names (search when there are many).
     selEl.innerHTML = sel
-      ? `<div class="studio-selected"><img src="${escapeHtml(mediaSrc(sel))}" alt="${escapeHtml(sel.title)}"><div><div class="media-title">${escapeHtml(sel.title)}</div>${mediaBadge(sel)}${choices.length > 1 ? `<label class="studio-change"><span>Change photo</span><select id="st-sel-change">${choices.map((c) => `<option value="${escapeHtml(c.id)}"${c.id === sel.id ? ' selected' : ''}>${escapeHtml(c.title)}</option>`).join('')}</select></label>` : ''}${sel.source === 'upload' ? `<div class="media-actions">${hand && hand.taskId ? `<button type="button" class="secondary-btn" data-m-post="${sel.id}">Add to this post</button>` : ''}<button type="button" class="media-del" data-m-del="${sel.id}">Delete</button></div>` : ''}</div></div>`
+      ? `<div class="studio-selected"><button type="button" class="studio-sel-pic" data-zoom="${escapeHtml(mediaSrc(sel))}" data-zoom-kind="photo" aria-label="See ${escapeHtml(sel.title)} big"><img src="${escapeHtml(mediaSrc(sel))}" alt="${escapeHtml(sel.title)}"><span class="zoom-btn" aria-hidden="true">${licon('maximize-2', 16)}</span></button><div class="studio-sel-body">${choices.length > 1 ? photoPickerHtml(choices, sel) : `<div class="media-title">${escapeHtml(sel.title)}</div>`}${mediaBadge(sel)}${sel.source === 'upload' ? `<div class="media-actions">${hand && hand.taskId ? `<button type="button" class="secondary-btn" data-m-post="${sel.id}">Add to this post</button>` : ''}<button type="button" class="media-del" data-m-del="${sel.id}">Delete</button></div>` : ''}</div></div>`
       : '';
     paintShow('photo');
     paintShow('video');
-    const changeEl = selEl.querySelector('#st-sel-change');
-    if (changeEl) changeEl.addEventListener('change', () => { state.studioSel[state.activeClient] = changeEl.value; resetVideo(); paint(); });
+    const zoomSel = selEl.querySelector('.studio-sel-pic');
+    if (zoomSel) zoomSel.addEventListener('click', () => openZoom(zoomSel.dataset.zoom, 'photo'));
+    wirePhotoPicker(selEl, (id) => { state.studioSel[state.activeClient] = id; resetVideo(); paint(); });
     makeBtn.disabled = !sel || !st.gemini.ready || photoLimit() || Boolean(RUNS.running(photosKey));
     videoBtn.disabled = !sel || !st.higgsfield.ready || videoLimit();
     view.querySelector('#st-status').innerHTML = statusHtml();
