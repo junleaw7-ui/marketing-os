@@ -264,7 +264,7 @@ function createAppAds({ root, actions, budget, adapters = {}, labelFor = (b) => 
   function view(x) {
     return {
       id: x.id, app: x.app, way: x.way, mode: x.mode, state: x.state, post: x.post, total: x.totalSen / 100, spent: x.spentSen / 100,
-      putIn: x.putInSen == null ? null : x.putInSen / 100, reach: x.reach, clicks: x.clicks ?? null, messages: null, action: x.action, days: x.days,
+      putIn: x.putInSen == null ? null : x.putInSen / 100, reach: x.way === 'guided' ? null : x.reach, clicks: x.clicks ?? null, messages: null, action: x.action, days: x.days,
       startAt: new Date(x.startAt).toISOString(), endAt: new Date(x.endAt).toISOString(), checkedAt: x.checkedAt ? new Date(x.checkedAt).toISOString() : '', note: x.note || '',
       canStop: x.way === 'server' && ON.includes(x.state) && Boolean(x.ext.campaign), canPutIn: x.state === 'opened', canEnd: x.way === 'guided' && x.state === 'running',
       openUrl: x.way === 'guided' ? GUIDED[x.app].url : '', manageUrl: x.way === 'server' && x.mode === 'live' && x.ext.campaign ? adapters[x.app].manageUrl() : '',

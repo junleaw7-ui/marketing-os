@@ -2237,7 +2237,7 @@ fieldset > .bo-money { margin-top: 10px; }
 .cp-why { margin: 0; font-size: var(--fs-sm); color: var(--text-secondary); }
 .cp-card .bo-acts { flex-direction: row; flex-wrap: wrap; align-items: center; }
 .bo-camp-of { display: inline-flex; align-items: center; gap: 4px; color: var(--text-secondary); font-size: var(--fs-xs); }
-.bo-camp .au-chip small { color: var(--text-secondary); font-weight: 400; margin-left: 4px; }
+.bo-camp .au-chip small { color: inherit; opacity: 0.72; font-weight: 400; margin-left: 4px; }
 .bo-newcamp { display: grid; gap: 10px; margin-top: 10px; }
 .bo-camp-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 @media (prefers-reduced-motion: reduce) { .cp-list.is-in .cp-card { animation: none; } .cp-card:hover { transform: none; } }

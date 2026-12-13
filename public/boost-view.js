@@ -137,7 +137,7 @@
     const on = c.state === 'on';
     const num = (label, v, f) => `<div><dt>${label}</dt><dd>${dash(v, f)}</dd></div>`;
     return `
-      <li class="cp-card sp-card k-${esc(c.next.kind)}" data-camp="${esc(c.id)}" style="--i:${i}">
+      <li class="cp-card sp-card k-${esc(c.next.kind)}" data-camp="${esc(c.id)}" data-app="${esc(c.apps[0] || '')}" style="--i:${i}">
         <div class="cp-top"><b data-no-i18n>${esc(c.name)}</b><span class="cp-tag">${esc(c.next.label)}</span></div>
         <small class="cp-sub"><span>${esc(c.goalLabel)}</span> · <span>${esc(shortDay(c.start))} – ${esc(shortDay(c.end))}</span>${c.apps.length ? ` · ${c.apps.map((a) => appIcon(a, 14)).join('')}` : ''}</small>
         <div class="cp-money" role="img" aria-label="${esc(`${money(c.spent)} spent of ${money(c.total)}`)}"><span class="cp-held" style="width:${used.toFixed(1)}%"></span><span class="cp-spent" style="width:${spentShare.toFixed(1)}%"></span></div>
@@ -227,7 +227,7 @@
       if (cb) {
         const card = cb.closest('[data-camp]');
         const what = cb.dataset.cp;
-        if (what === 'advertise') { openAdvertise({ campaign: card.dataset.camp }); return; }
+        if (what === 'advertise') { openAdvertise({ campaign: card.dataset.camp, app: card.dataset.app }); return; }
         if (what === 'money') { const f = card.querySelector('.cp-add'); f.hidden = !f.hidden; if (!f.hidden) f.querySelector('input').focus(); return; }
         if (what === 'stop') {
           const name = card.querySelector('.cp-top b').textContent;
