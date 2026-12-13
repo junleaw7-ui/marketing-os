@@ -2755,7 +2755,7 @@ async function renderCustomers(view) {
   const data = await fetchJson(`/customers?client=${encodeURIComponent(client)}`);
   const sm = data.summary;
   let filter = '';
-  let stageOnly = '';
+  let only = '';
   view.innerHTML = `
     ${messageTabs('/customers')}
     <div class="hero hero-wide">
@@ -2763,7 +2763,6 @@ async function renderCustomers(view) {
     </div>
     <section class="onboard-section">
       <p class="lib-health-line"><b>${sm.total}</b> customers · <b>${sm.agreed}</b> agreed to updates (${sm.whatsapp} on WhatsApp, ${sm.email} by email) · ${sm.unknown} not asked yet · ${sm.stopped} on the do-not-send list</p>
-      ${sm.tags.length ? `<p class="onboard-hint">Groups: ${sm.tags.map((t) => `${escapeHtml(t.tag)} (${t.count})`).join(' · ')}</p>` : ''}
       <div class="cu-stages" id="cu-stages"></div>
       <div class="lib-import-btns">
         <button type="button" class="secondary-btn" id="cu-imp">Import a customer list (Excel or CSV)</button>
@@ -2784,73 +2783,178 @@ async function renderCustomers(view) {
     <div id="cu-fix" hidden></div>
     <section class="onboard-section">
       <input type="search" class="brief-input" id="cu-search" placeholder="Find a name, number, email or group">
-      <div class="lib-rows-wrap cu-table"><table class="lib-rows">
-        <thead><tr><th>Name</th><th>Phone</th><th>Email</th><th>Groups</th><th>How far</th><th>Found us on</th><th>Updates</th><th></th></tr></thead>
+      <div class="lib-rows-wrap cu-table"><table class="lib-rows cu-list">
+        <thead><tr><th>Customer</th><th>Apps</th><th>How far</th><th>Last message</th><th>Updates</th></tr></thead>
         <tbody id="cu-body"></tbody>
       </table></div>
-    </section>`;
+    </section>
+    <div class="cu-sheet" id="cu-sheet" hidden>
+      <div class="cu-sheet-scrim" data-close></div>
+      <aside class="cu-sheet-panel" role="dialog" aria-modal="true" aria-labelledby="cu-sheet-name" tabindex="-1"></aside>
+    </div>`;
   mountIssues(document.getElementById('cu-fix'), { client, source: 'customers', onFixed: () => renderCustomers(view) });
   const body = document.getElementById('cu-body');
-  const keyOf = (c) => c.phone || c.email;
-  const draw = () => {
-    const f = filter.toLowerCase();
-    const rows = data.contacts.filter((c) => (!stageOnly || c.stage === stageOnly) && (!f || [c.name, c.phone, c.email, c.tags.join(' ')].join(' ').toLowerCase().includes(f))).slice(0, 300);
-    // Stage chips: a click shows only that stage (Tag Select colours).
+  const byKey = (k) => data.contacts.find((c) => c.key === k);
+  const day = (iso) => (iso ? new Date(iso).toLocaleDateString('en-MY', { day: 'numeric', month: 'short' }) : '');
+  const appIcons = (c, size = 22) => c.apps.map((a) => brandIcon(a === 'email' ? 'gmail' : a, size, { label: LEAD_FOUND[a] || a })).join('');
+  const who = (c) => c.name || (c.phone ? `+${c.phone}` : c.email) || 'Customer';
+  const contactLine = (c) => [c.phone ? `+${c.phone}` : '', c.email].filter(Boolean).join(' · ');
+  const updatesText = (c) => (c.stopped ? 'Do not send' : AGREED_LABEL[c.agreed]);
+
+  // Filter chips: every stage, then the two hints (Component Library's Tag Select colours).
+  const drawChips = () => {
     const counts = Object.keys(LEAD_STAGES).map((k) => [k, data.contacts.filter((c) => c.stage === k).length]).filter(([, n]) => n);
-    document.getElementById('cu-stages').innerHTML = counts.length ? [['', 'Everyone', data.contacts.length], ...counts.map(([k, n]) => [k, LEAD_STAGES[k], n])]
-      .map(([k, label, n]) => `<button type="button" class="chip-btn${stageOnly === k ? ' on' : ''}" data-stage="${k}">${k ? `<span class="lead-dot tp-${k}" aria-hidden="true"></span>` : ''}${escapeHtml(label)} <b>${n}</b></button>`).join('') : '';
-    body.innerHTML = rows.map((c) => `
-      <tr data-key="${escapeHtml(keyOf(c))}" class="${c.stopped ? 'is-skip' : ''}">
-        <td>${escapeHtml(c.name)}</td><td>${c.phone ? `+${escapeHtml(c.phone)}` : ''}</td><td>${escapeHtml(c.email)}</td><td>${escapeHtml(c.tags.join(', '))}</td>
-        <td>${leadPickHtml('stage', c.stage || '', c.name)}</td><td>${leadPickHtml('found', c.found || '', c.name)}</td>
-        <td>${c.stopped ? 'Do not send (said STOP)' : `<select class="cu-agreed" aria-label="Updates for ${escapeHtml(c.name || keyOf(c))}">${Object.entries(AGREED_LABEL).map(([k, v]) => `<option value="${k}"${c.agreed === k ? ' selected' : ''}>${v}</option>`).join('')}</select>`}</td>
-        <td class="cu-acts">${c.stopped ? '<button type="button" class="link-btn cu-unstop">They asked again</button>' : '<button type="button" class="link-btn cu-stop">Do not send</button>'} <button type="button" class="link-btn cu-del">Delete</button></td>
-      </tr>`).join('') || `<tr><td colspan="8">${data.contacts.length ? 'Nobody matches.' : 'No customers yet. Import your list, or add one.'}</td></tr>`;
+    const quiet = data.contacts.filter((c) => c.lostHint).length;
+    const twins = data.contacts.filter((c) => c.mergeWith).length;
+    const chips = [['', 'Everyone', data.contacts.length], ...counts.map(([k, n]) => [k, LEAD_STAGES[k], n])];
+    if (quiet) chips.push(['quiet', 'No reply for 30 days', quiet]);
+    if (twins) chips.push(['twins', 'Same person?', twins]);
+    document.getElementById('cu-stages').innerHTML = data.contacts.length ? chips
+      .map(([k, label, n]) => `<button type="button" class="chip-btn${only === k ? ' on' : ''}" data-only="${k}">${LEAD_STAGES[k] ? `<span class="lead-dot tp-${k}" aria-hidden="true"></span>` : ''}${escapeHtml(label)} <b>${n}</b></button>`).join('') : '';
+  };
+  const draw = () => {
+    drawChips();
+    const f = filter.toLowerCase();
+    const keep = (c) => (!only || (only === 'quiet' ? c.lostHint : only === 'twins' ? c.mergeWith : c.stage === only))
+      && (!f || [c.name, c.phone, c.email, c.tags.join(' '), c.topics.join(' ')].join(' ').toLowerCase().includes(f));
+    const rows = data.contacts.filter(keep)
+      .sort((a, b) => String(b.lastAt || b.addedAt).localeCompare(String(a.lastAt || a.addedAt))).slice(0, 300);
+    body.innerHTML = rows.map((c, i) => `
+      <tr data-key="${escapeHtml(c.key)}" class="cu-row${c.stopped ? ' is-skip' : ''}" style="--i:${Math.min(i, 12)}" tabindex="0">
+        <td><b class="cu-who">${escapeHtml(who(c))}</b>${contactLine(c) && c.name ? `<small class="cu-sub">${escapeHtml(contactLine(c))}</small>` : ''}
+          ${c.lostHint ? '<span class="cu-hint">No reply for 30 days <button type="button" class="link-btn cu-lost">Mark Lost</button></span>' : ''}
+          ${c.mergeWith ? `<span class="cu-hint">Same as ${escapeHtml(who(byKey(c.mergeWith) || {}))}? <button type="button" class="link-btn cu-merge">Merge</button></span>` : ''}</td>
+        <td><span class="cu-apps">${appIcons(c)}</span></td>
+        <td>${leadPickHtml('stage', c.stage || '', c.name)}</td>
+        <td class="cu-last">${c.lastAt ? `<small>${escapeHtml(day(c.lastAt))}</small><span>${escapeHtml(c.lastText)}</span>` : '<small>No messages yet</small>'}</td>
+        <td><span class="cu-upd is-${c.stopped ? 'stop' : c.agreed}">${escapeHtml(updatesText(c))}</span></td>
+      </tr>`).join('') || `<tr><td colspan="5">${data.contacts.length ? 'Nobody matches.' : 'No customers yet. They appear here when someone messages you in the Inbox, or import your list.'}</td></tr>`;
   };
   draw();
+
+  const save = async (key, changes, msg = 'Saved.') => {
+    try {
+      const out = await postDashboard('/customers/update', { clientName: client, key, changes });
+      const c = byKey(key);
+      if (c && out.contact) Object.assign(c, out.contact, { lostHint: out.contact.stage === 'talking' && c.lostHint && !('stage' in changes) });
+      if (msg) showToast(msg, 'success');
+      return true;
+    } catch (err) { showToast(err.message, 'error'); return false; }
+  };
+  const reload = () => renderCustomers(view);
+
+  /* ---- The side sheet: one customer (Component Library's Sheet, right side) ---- */
+  const sheet = document.getElementById('cu-sheet');
+  const panel = sheet.querySelector('.cu-sheet-panel');
+  let lastFocus = null;
+  const closeSheet = () => {
+    sheet.classList.remove('open');
+    setTimeout(() => { sheet.hidden = true; }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 300);
+    document.removeEventListener('keydown', onKey);
+    if (lastFocus) lastFocus.focus();
+  };
+  const onKey = (e) => { if (e.key === 'Escape') closeSheet(); };
+  const openSheet = (key) => {
+    const c = byKey(key);
+    if (!c) return;
+    lastFocus = document.activeElement;
+    panel.innerHTML = `
+      <button type="button" class="panel-close" data-close aria-label="Close">×</button>
+      <header class="cu-sheet-head">
+        <h2 id="cu-sheet-name">${escapeHtml(who(c))}</h2>
+        <p class="cu-sub">${escapeHtml(contactLine(c) || (c.handle ? `${LEAD_FOUND[c.handle.split(':')[0]] || 'Message'} name only` : ''))}</p>
+        <span class="cu-apps">${appIcons(c, 24)}</span>
+      </header>
+      <div class="cu-sheet-grid">
+        <label class="brief-label">How far${leadPickHtml('stage', c.stage || '', c.name)}</label>
+        <label class="brief-label">Found us on${leadPickHtml('found', c.found || '', c.name)}</label>
+        <label class="brief-label">Updates
+          ${c.stopped ? '<span class="cu-upd is-stop">Do not send (said STOP)</span>' : `<select class="cu-agreed">${Object.entries(AGREED_LABEL).map(([k, v]) => `<option value="${k}"${c.agreed === k ? ' selected' : ''}>${v}</option>`).join('')}</select>`}</label>
+        <label class="brief-label">Groups<input type="text" class="brief-input cu-tags" value="${escapeHtml(c.tags.join(', '))}" placeholder="e.g. salon, ipoh"></label>
+      </div>
+      ${c.topics.length ? `<div class="cu-topics">${c.topics.map((t) => `<span class="chip-btn is-static">${escapeHtml(t)}</span>`).join('')}</div>` : ''}
+      <label class="brief-label">Note<textarea class="brief-input cu-note" rows="2" maxlength="500" placeholder="e.g. prefers the 400 ml bottle">${escapeHtml(c.note || '')}</textarea></label>
+      <h3 class="cu-sheet-sub">Messages <b>${c.count}</b></h3>
+      ${c.messages.length ? `<ol class="cu-msgs">${c.messages.map((m) => `<li><small>${escapeHtml(day(m.at))} · ${escapeHtml(m.channel || '')}${m.topic ? ` · ${escapeHtml(m.topic)}` : ''}${m.status === 'replied' ? ' · Replied' : ''}</small><p>${escapeHtml(m.text)}</p></li>`).join('')}</ol>
+        <a class="secondary-btn" href="#/inbox">Open the Inbox</a>` : '<p class="ins-report-meta">No messages yet.</p>'}
+      <footer class="cu-sheet-foot">
+        ${c.stopped ? '<button type="button" class="link-btn cu-unstop">They asked again</button>' : '<button type="button" class="link-btn cu-stop">Do not send</button>'}
+        <button type="button" class="link-btn cu-del">Delete</button>
+      </footer>`;
+    sheet.hidden = false;
+    requestAnimationFrame(() => { sheet.classList.add('open'); panel.focus(); });
+    document.addEventListener('keydown', onKey);
+    panel.dataset.key = key;
+  };
+  sheet.addEventListener('click', (e) => { if (e.target.closest('[data-close]')) closeSheet(); });
+  panel.addEventListener('change', async (e) => {
+    const key = panel.dataset.key;
+    const lead = e.target.closest('[data-lead]');
+    if (lead) { leadPickPaint(lead); if (await save(key, { [lead.dataset.lead]: lead.value })) draw(); return; }
+    if (e.target.closest('.cu-agreed')) { if (await save(key, { agreed: e.target.value })) draw(); return; }
+    if (e.target.closest('.cu-tags')) { if (await save(key, { tags: e.target.value })) draw(); return; }
+    if (e.target.closest('.cu-note')) save(key, { note: e.target.value });
+  });
+  panel.addEventListener('click', async (e) => {
+    const key = panel.dataset.key;
+    if (e.target.closest('.cu-stop')) { if (await save(key, { stopped: true }, 'On the do-not-send list.')) { closeSheet(); reload(); } }
+    else if (e.target.closest('.cu-unstop')) { if (await save(key, { stopped: false, agreed: 'yes' }, 'They get updates again.')) { closeSheet(); reload(); } }
+    else if (e.target.closest('.cu-del')) {
+      const c = byKey(key);
+      const ok = await confirmDelete({
+        title: 'Delete this customer?', confirmLabel: 'Delete', fields: [{ expect: confirmWord(who(c)) }],
+        warnings: ['If they said STOP, deleting them also forgets that. Use Do not send instead to keep them off every broadcast.'],
+      });
+      if (!ok) return;
+      try { await postDashboard('/customers/delete', { clientName: client, key }); showToast('Deleted.', 'success'); closeSheet(); reload(); } catch (err) { showToast(err.message, 'error'); }
+    }
+  });
+
+  /* ---- The table ---- */
   document.getElementById('cu-stages').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-stage]');
-    if (b) { stageOnly = b.dataset.stage; draw(); }
+    const b = e.target.closest('[data-only]');
+    if (b) { only = b.dataset.only; draw(); }
   });
   document.getElementById('cu-search').addEventListener('input', (e) => { filter = e.target.value; draw(); });
-  const call = async (url, payload, msg) => {
-    try { await postDashboard(url, { clientName: client, ...payload }); if (msg) showToast(msg, 'success'); renderCustomers(view); } catch (err) { showToast(err.message, 'error'); }
-  };
   body.addEventListener('change', async (e) => {
-    const sel = e.target.closest('.cu-agreed');
-    if (sel) call('/customers/update', { key: sel.closest('tr').dataset.key, changes: { agreed: sel.value } }, 'Saved.');
-    // Stage or where they found you: saved in place, the list stays as it is.
     const lead = e.target.closest('[data-lead]');
     if (!lead) return;
     leadPickPaint(lead);
-    const key = lead.closest('tr').dataset.key;
-    try {
-      const out = await postDashboard('/customers/update', { clientName: client, key, changes: { [lead.dataset.lead]: lead.value } });
-      const c = data.contacts.find((x) => keyOf(x) === key);
-      if (c && out.contact) Object.assign(c, out.contact);
-      showToast('Saved.', 'success');
-    } catch (err) { showToast(err.message, 'error'); }
+    if (await save(lead.closest('tr').dataset.key, { stage: lead.value })) draw();
   });
-  body.addEventListener('click', (e) => {
-    const key = (e.target.closest('tr') || {}).dataset ? e.target.closest('tr').dataset.key : '';
-    if (e.target.closest('.cu-stop')) call('/customers/update', { key, changes: { stopped: true } }, 'On the do-not-send list.');
-    else if (e.target.closest('.cu-unstop')) call('/customers/update', { key, changes: { stopped: false, agreed: 'yes' } }, 'They get updates again.');
-    else if (e.target.closest('.cu-del')) {
-      const who = (e.target.closest('tr').querySelector('td') || {}).textContent || '';
-      confirmDelete({
-        title: 'Delete this customer?', confirmLabel: 'Delete', fields: [{ expect: confirmWord(who) }],
-        warnings: ['If they said STOP, deleting them also forgets that. Use Do not send instead to keep them off every broadcast.'],
-      }).then((ok) => { if (ok) call('/customers/delete', { key }, 'Deleted.'); });
+  body.addEventListener('click', async (e) => {
+    const tr = e.target.closest('tr[data-key]');
+    if (!tr) return;
+    const key = tr.dataset.key;
+    if (e.target.closest('.cu-lost')) { if (await save(key, { stage: 'lost' }, 'Marked Lost.')) { byKey(key).lostHint = false; draw(); } return; }
+    if (e.target.closest('.cu-merge')) {
+      const c = byKey(key);
+      try {
+        await postDashboard('/customers/merge', { clientName: client, keep: c.mergeWith, other: key });
+        showToast('Merged into one customer.', 'success');
+        reload();
+      } catch (err) { showToast(err.message, 'error'); }
+      return;
     }
+    if (e.target.closest('select, button, a, input')) return;
+    openSheet(key);
+  });
+  body.addEventListener('keydown', (e) => {
+    const tr = e.target.closest('tr[data-key]');
+    if (tr && e.target === tr && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openSheet(tr.dataset.key); }
   });
   const addForm = document.getElementById('cu-add');
   document.getElementById('cu-add-open').addEventListener('click', () => { addForm.hidden = !addForm.hidden; });
-  addForm.addEventListener('submit', (e) => {
+  addForm.addEventListener('submit', async (e) => {
     e.preventDefault();
     const v = (id) => document.getElementById(id).value.trim();
-    call('/customers/add', { contact: { name: v('cu-name'), phone: v('cu-phone'), email: v('cu-email'), tags: v('cu-tags'), agreed: document.getElementById('cu-agreed').checked ? 'yes' : 'unknown' } }, 'Added.');
+    try {
+      await postDashboard('/customers/add', { clientName: client, contact: { name: v('cu-name'), phone: v('cu-phone'), email: v('cu-email'), tags: v('cu-tags'), agreed: document.getElementById('cu-agreed').checked ? 'yes' : 'unknown' } });
+      showToast('Added.', 'success');
+      reload();
+    } catch (err) { showToast(err.message, 'error'); }
   });
-  document.getElementById('cu-imp').addEventListener('click', () => customerImport(document.getElementById('cu-imp-panel'), client, () => renderCustomers(view)));
+  document.getElementById('cu-imp').addEventListener('click', () => customerImport(document.getElementById('cu-imp-panel'), client, reload));
 }
 
 // Customer list import: file, heading row and columns, check, import.

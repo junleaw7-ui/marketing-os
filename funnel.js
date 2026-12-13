@@ -32,6 +32,7 @@ const FOUND = {
   shopee: 'Shopee',
   lazada: 'Lazada',
   website: 'Website',
+  email: 'Email',
   'walk-in': 'Walked in',
   friend: 'A friend told them',
   other: 'Somewhere else',
@@ -39,6 +40,26 @@ const FOUND = {
 const BOUGHT = ['bought', 'repeat'];
 const FOLLOW_UP_DAYS = 3;
 const DAY = 864e5;
+
+// Where a message came from, as a FOUND key: the app it arrived on (13 Dec
+// 2026: customers are made from the Inbox, as in Chatwoot and respond.io).
+// '' when the channel says nothing (a phone call, Other).
+function foundFromChannel(source = '', channel = '') {
+  if (source === 'whatsapp') return 'whatsapp';
+  if (source === 'gmail') return 'email';
+  const c = String(channel || '').toLowerCase();
+  if (/whatsapp|\bwa\b/.test(c)) return 'whatsapp';
+  if (/instagram|\big\b/.test(c)) return 'instagram';
+  if (/facebook|messenger|\bfb\b/.test(c)) return 'facebook';
+  if (/tiktok/.test(c)) return 'tiktok';
+  if (/xiaohongshu|xhs|rednote|小红书/.test(c)) return 'xiaohongshu';
+  if (/shopee/.test(c)) return 'shopee';
+  if (/lazada/.test(c)) return 'lazada';
+  if (/website|web form|form|site/.test(c)) return 'website';
+  if (/e-?mail|gmail/.test(c)) return 'email';
+  if (/walk/.test(c)) return 'walk-in';
+  return '';
+}
 
 const goalOf = (v) => (Object.prototype.hasOwnProperty.call(GOALS, v) ? v : '');
 const stageOf = (v) => (Object.prototype.hasOwnProperty.call(STAGES, v) ? v : '');
@@ -100,4 +121,4 @@ function followUps({ messages = [], contacts = [], now = Date.now() }) {
   return messages.filter(old).length + contacts.filter(old).length;
 }
 
-module.exports = { GOALS, STAGES, FOUND, BOUGHT, FOLLOW_UP_DAYS, goalOf, stageOf, foundOf, buildFunnel, stageCounts, followUps };
+module.exports = { GOALS, STAGES, FOUND, BOUGHT, FOLLOW_UP_DAYS, goalOf, stageOf, foundOf, foundFromChannel, buildFunnel, stageCounts, followUps };

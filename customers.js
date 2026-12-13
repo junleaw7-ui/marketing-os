@@ -8,15 +8,30 @@
 // broadcast lists the owner saves on their phone (256 a list) and sends
 // from the WhatsApp Business app.
 //
+// Made from the Inbox (13 Dec 2026, the owner's choice after comparing
+// Chatwoot, respond.io and OpenConduit): everyone who messages becomes a
+// customer by themselves, with the app they used as where they found the
+// business (Chatwoot keeps "the people who have ever messaged you, plus any
+// list you upload"). How far they got moves by itself only from New to
+// Talking when the business replies (respond.io puts a new contact in a
+// default stage); Bought is always a person's click, because no app reports
+// a sale, and Lost is only suggested after 30 days with no reply. The same
+// name on two lines is offered as Merge?, never merged by itself.
+//
 // Personal data: kept per business on this computer only
 // (memory/customers.json, clients/<name>/customers.json; git-ignored).
 const fs = require('fs');
 const path = require('path');
 const { writeSafe } = require('./safe-write');
-const { stageOf, foundOf } = require('./funnel');
+const { stageOf, foundOf, foundFromChannel } = require('./funnel');
 
 const MAX = 5000;
 const LIST_SIZE = 256; // WhatsApp Business app: contacts per broadcast list
+const LOST_DAYS = 30;
+const DAY = 864e5;
+// Someone known only by name on one app (an Instagram DM pasted in): no
+// phone or email, so they never get a broadcast.
+const HANDLE_RE = /^[a-z-]+:[^\s].{0,99}$/;
 const clean = (v, max) => String(v == null ? '' : v).replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
 
 // Malaysian numbers to one form: digits with the country code (60...).
@@ -45,11 +60,16 @@ function normaliseContact(c) {
   if (!c || typeof c !== 'object') return null;
   const phone = normalisePhone(c.phone);
   const email = normaliseEmail(c.email);
-  if (!phone && !email) return null;
+  const handle = HANDLE_RE.test(String(c.handle || '')) ? clean(c.handle, 110) : '';
+  if (!phone && !email && !handle) return null;
   return {
     name: clean(c.name, 100),
     phone,
     email,
+    handle,
+    apps: Array.isArray(c.apps) ? [...new Set(c.apps.map(foundOf).filter(Boolean))] : [],
+    auto: Boolean(c.auto),
+    note: clean(c.note, 500),
     tags: Array.isArray(c.tags) ? tagsOf(c.tags.join(',')) : tagsOf(c.tags),
     agreed: ['yes', 'no', 'unknown'].includes(c.agreed) ? c.agreed : parseAgreed(c.agreed),
     stopped: c.stopped ? clean(c.stopped, 30) || new Date().toISOString() : '',
@@ -60,7 +80,27 @@ function normaliseContact(c) {
     found: foundOf(c.found),
   };
 }
-const sameContact = (a, b) => (a.phone && a.phone === b.phone) || (a.email && a.email === b.email);
+const sameContact = (a, b) => (a.phone && a.phone === b.phone) || (a.email && a.email === b.email) || (a.handle && a.handle === b.handle);
+const keyOf = (c) => c.phone || c.email || c.handle;
+const hasKey = (c, key) => Boolean(key) && (c.phone === key || c.email === key || c.handle === key);
+
+// Who sent an Inbox message: their name, number or email, the app it came
+// on, and a handle when there is no number or email. null if nothing is known.
+function personOf(m) {
+  if (!m) return null;
+  const from = String(m.from || '');
+  const raw = `${m.replyTo || ''} ${from}`;
+  const email = normaliseEmail((raw.match(/[^\s<>"(),;]+@[^\s<>"(),;]+/) || [''])[0]);
+  let phone = '';
+  if (m.source === 'whatsapp') phone = normalisePhone(m.replyTo || from);
+  else if (!email) { const d = (raw.match(/\+?\d[\d\s-]{7,}\d/) || [''])[0]; phone = normalisePhone(d); }
+  const app = foundOf(m.found) || foundFromChannel(m.source, m.channel);
+  const name = clean(from.replace(/<[^>]*>/g, '').replace(/[^\s<>"(),;]+@[^\s<>"(),;]+/g, '').replace(/\+?\d[\d\s-]{7,}\d/g, '').replace(/["()]/g, '').replace(/^\s*[-,:;·|]+|[-,:;·|]+\s*$/g, ''), 100);
+  const handle = !phone && !email && name ? `${app || 'other'}:${name.toLowerCase()}` : '';
+  if (!phone && !email && !handle) return null;
+  return { name, phone, email, handle, app };
+}
+const sentBy = (c) => (m) => { const p = personOf(m); return Boolean(p) && sameContact(c, p); };
 
 // Whether a broadcast may go to this contact: agreed, not stopped, and has
 // a number (WhatsApp) or email.
@@ -111,9 +151,10 @@ function createCustomers({ root, clientsDir }) {
 
   function update(business, key, changes) {
     const all = list(business);
-    const i = all.findIndex((c) => c.phone === key || c.email === key);
+    const i = all.findIndex((c) => hasKey(c, key));
     if (i < 0) return { error: 'No such customer.' };
     const c = all[i];
+    if ('note' in changes) c.note = clean(changes.note, 500);
     if (changes.agreed && ['yes', 'no', 'unknown'].includes(changes.agreed)) c.agreed = changes.agreed;
     if ('stopped' in changes) c.stopped = changes.stopped ? new Date().toISOString() : '';
     if ('tags' in changes) c.tags = tagsOf(Array.isArray(changes.tags) ? changes.tags.join(',') : changes.tags);
@@ -135,7 +176,7 @@ function createCustomers({ root, clientsDir }) {
 
   function remove(business, key) {
     const all = list(business);
-    const left = all.filter((c) => c.phone !== key && c.email !== key);
+    const left = all.filter((c) => !hasKey(c, key));
     if (left.length === all.length) return { error: 'No such customer.' };
     write(business, left);
     return { ok: true };
@@ -185,19 +226,104 @@ function createCustomers({ root, clientsDir }) {
     };
   }
 
-  // The customer a message came from (its email or number), as update's key; '' if none.
-  function keyFor(business, { from = '', replyTo = '' } = {}) {
-    const all = list(business);
-    for (const raw of [replyTo, from]) {
-      const e = normaliseEmail((String(raw || '').match(/[^\s<>"]+@[^\s<>"]+/) || [''])[0]);
-      const p = normalisePhone(String(raw || '').replace(/[^\d+\s-]/g, ''));
-      const hit = all.find((c) => (e && c.email === e) || (p && c.phone === p));
-      if (hit) return hit.phone || hit.email;
-    }
-    return '';
+  // The customer a message came from, as update's key; '' if none.
+  function keyFor(business, message = {}) {
+    const p = personOf(message);
+    const hit = p && list(business).find((c) => sameContact(c, p));
+    return hit ? keyOf(hit) : '';
   }
 
-  return { list, importMany, update, remove, stopFrom, summary, broadcastLists, fileFor, keyFor };
+  // Customers from the Inbox (oldest message first). A new sender is added
+  // as New, found on the app they used; a reply sent to someone at New moves
+  // them to Talking. Nothing else is changed by itself. Writes only on change.
+  function syncFromInbox(business, messages = []) {
+    const all = list(business);
+    let changed = 0;
+    const msgs = [...messages].sort((a, b) => String(a.receivedAt).localeCompare(String(b.receivedAt)));
+    for (const m of msgs) {
+      const p = personOf(m);
+      if (!p) continue;
+      let c = all.find((x) => sameContact(x, p));
+      if (!c) {
+        if (all.length >= MAX) continue;
+        c = normaliseContact({ name: p.name, phone: p.phone, email: p.email, handle: p.handle, apps: p.app ? [p.app] : [], found: p.app, stage: 'new', stageAt: m.receivedAt, agreed: 'unknown', auto: true, addedAt: m.receivedAt });
+        if (!c) continue;
+        all.push(c);
+        changed += 1;
+      } else {
+        if (p.app && !c.apps.includes(p.app)) { c.apps.push(p.app); changed += 1; }
+        if (!c.found && p.app) { c.found = p.app; changed += 1; }
+        if (!c.name && p.name) { c.name = p.name; changed += 1; }
+        if (!c.stage) { c.stage = 'new'; c.stageAt = m.receivedAt; changed += 1; }
+      }
+      if (c.stage === 'new' && m.status === 'replied') { c.stage = 'talking'; c.stageAt = m.repliedAt || m.updatedAt || m.receivedAt; changed += 1; }
+    }
+    if (changed) write(business, all);
+    return { changed };
+  }
+
+  // The list as the Customers page shows it: each customer with their
+  // messages, when they last wrote, their message topics (topicOf: message
+  // id -> topic), a Lost hint and a Merge? hint.
+  function detailed(business, messages = [], { topicOf = () => '', now = Date.now() } = {}) {
+    const all = list(business);
+    const firstByName = {};
+    return all.map((c) => {
+      const mine = messages.filter(sentBy(c)).sort((a, b) => String(b.receivedAt).localeCompare(String(a.receivedAt)));
+      const last = mine[0];
+      const replied = mine.map((m) => Date.parse(m.repliedAt) || 0).reduce((a, b) => Math.max(a, b), 0);
+      const lastAt = last ? Date.parse(last.receivedAt) || 0 : 0;
+      const quiet = Math.max(lastAt, replied, Date.parse(c.stageAt) || 0);
+      const topics = [...new Set(mine.map((m) => topicOf(m.id)).filter(Boolean))].slice(0, 5);
+      const nameKey = c.name.trim().toLowerCase();
+      let mergeWith = '';
+      if (nameKey.length >= 3) {
+        const other = firstByName[nameKey];
+        const clash = other && ((other.phone && c.phone && other.phone !== c.phone) || (other.email && c.email && other.email !== c.email));
+        if (other && !clash) mergeWith = keyOf(other);
+        else if (!other) firstByName[nameKey] = c;
+      }
+      return {
+        ...c,
+        key: keyOf(c),
+        lastAt: last ? last.receivedAt : '',
+        lastText: last ? clean(last.text, 140) : '',
+        count: mine.length,
+        topics,
+        lostHint: c.stage === 'talking' && quiet > 0 && now - quiet >= LOST_DAYS * DAY,
+        mergeWith,
+        messages: mine.slice(0, 20).map((m) => ({ id: m.id, at: m.receivedAt, channel: m.channel, text: clean(m.text, 400), status: m.status, topic: topicOf(m.id) })),
+      };
+    });
+  }
+
+  // Two lines that are the same person: one line keeps both numbers,
+  // emails, groups and apps. The other line goes.
+  const ORDER = ['', 'lost', 'new', 'talking', 'bought', 'repeat'];
+  function merge(business, keepKey, otherKey) {
+    const all = list(business);
+    const a = all.find((c) => hasKey(c, keepKey));
+    const b = all.find((c) => hasKey(c, otherKey));
+    if (!a || !b || a === b) return { error: 'No such customer.' };
+    if ((a.phone && b.phone && a.phone !== b.phone) || (a.email && b.email && a.email !== b.email)) return { error: 'They have different numbers or emails, so they are not merged.' };
+    a.name = a.name || b.name;
+    a.phone = a.phone || b.phone;
+    a.email = a.email || b.email;
+    a.handle = a.handle || b.handle;
+    a.tags = [...new Set([...a.tags, ...b.tags])].slice(0, 10);
+    a.apps = [...new Set([...a.apps, ...b.apps])];
+    a.agreed = a.agreed === 'no' || b.agreed === 'no' ? 'no' : a.agreed === 'yes' || b.agreed === 'yes' ? 'yes' : 'unknown';
+    a.stopped = a.stopped || b.stopped;
+    if (ORDER.indexOf(b.stage) > ORDER.indexOf(a.stage)) { a.stage = b.stage; a.stageAt = b.stageAt; }
+    a.found = a.found || b.found;
+    a.note = [a.note, b.note].filter(Boolean).join(' · ').slice(0, 500);
+    a.addedAt = [a.addedAt, b.addedAt].sort()[0];
+    // A known person's handle stays, so their pasted messages still match.
+    write(business, all.filter((c) => c !== b));
+    return { contact: a };
+  }
+
+  return { list, importMany, update, remove, stopFrom, summary, broadcastLists, fileFor, keyFor, syncFromInbox, detailed, merge };
 }
 
 // One list as a contacts file (vCard 3.0) the owner imports on their
@@ -214,4 +340,4 @@ function toVcf(contacts, label = '') {
   ].filter(Boolean).join('\r\n')).join('\r\n') + '\r\n';
 }
 
-module.exports = { createCustomers, normalisePhone, normaliseEmail, parseAgreed, isStop, canGet, toVcf, LIST_SIZE };
+module.exports = { createCustomers, personOf, LOST_DAYS, normalisePhone, normaliseEmail, parseAgreed, isStop, canGet, toVcf, LIST_SIZE };

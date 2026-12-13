@@ -13,6 +13,19 @@
     // Goal, funnel, customer stages (13 Dec 2026)
     ['Main goal', 'Matlamat utama', '主要目标'],
     ['Your Instagram', 'Instagram anda', '你的 Instagram'],
+    // Customers from the Inbox (13 Dec 2026)
+    ['Customer', 'Pelanggan', '客户'],
+    ['Apps', 'Aplikasi', '应用'],
+    ['Last message', 'Mesej terakhir', '最后消息'],
+    ['Updates', 'Berita terkini', '更新'],
+    ['Note', 'Nota', '备注'],
+    ['Merge', 'Gabung', '合并'],
+    ['Mark Lost', 'Tanda Hilang', '标记为流失'],
+    ['No reply for 30 days', 'Tiada balasan 30 hari', '30天没有回复'],
+    ['Same person?', 'Orang yang sama?', '同一个人？'],
+    ['No messages yet', 'Belum ada mesej', '还没有消息'],
+    ['Merged into one customer.', 'Digabung menjadi seorang pelanggan.', '已合并为一个客户。'],
+    ['Marked Lost.', 'Ditanda Hilang.', '已标记为流失。'],
     // AI photos: Keep it exact (13 Dec 2026)
     ['Your product', 'Produk anda', '你的产品'],
     ['Keep it exact', 'Kekalkan sama', '保持原样'],

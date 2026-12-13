@@ -77,6 +77,67 @@ test('contacts file: one vCard per person, names escaped', () => {
   assert.strictEqual((vcf.match(/BEGIN:VCARD/g) || []).length, 1);
 });
 
+// Inbox messages as inbox.js keeps them.
+const msg = (o) => ({ id: o.id || Math.random().toString(16).slice(2, 14), source: 'paste', channel: '', from: '', replyTo: '', text: 'Hi', status: 'new', receivedAt: '2026-12-01T03:00:00.000Z', ...o });
+
+test('from the Inbox: who sent it, by number, email or a name on one app', () => {
+  assert.deepStrictEqual(C.personOf(msg({ source: 'whatsapp', channel: 'WhatsApp', from: 'Aisyah', replyTo: '60123456789' })), { name: 'Aisyah', phone: '60123456789', email: '', handle: '', app: 'whatsapp' });
+  assert.deepStrictEqual(C.personOf(msg({ source: 'gmail', channel: 'Email', from: 'Lim Mei <mei@x.com>', replyTo: 'mei@x.com' })), { name: 'Lim Mei', phone: '', email: 'mei@x.com', handle: '', app: 'email' });
+  assert.strictEqual(C.personOf(msg({ from: 'Kak Ros', channel: 'Instagram DM' })).handle, 'instagram:kak ros');
+  assert.strictEqual(C.personOf(msg({ from: 'Ah Kow 012-345 6789', channel: 'Phone call' })).phone, '60123456789');
+  assert.strictEqual(C.personOf(msg({ from: '', channel: 'Other' })), null);
+});
+
+test('from the Inbox: a new sender is added as New, a reply moves them to Talking, nothing else moves by itself', () => {
+  const cu = fresh();
+  cu.importMany('', [{ name: 'Salon Ayu', phone: '0123456789', agreed: 'yes' }]);
+  const inbox = [
+    msg({ id: 'a1', source: 'whatsapp', channel: 'WhatsApp', from: 'Ayu', replyTo: '60123456789' }),
+    msg({ id: 'b1', from: 'Kak Ros', channel: 'Instagram DM', receivedAt: '2026-12-02T03:00:00.000Z' }),
+    msg({ id: 'b2', from: 'Kak Ros', channel: 'Instagram DM', receivedAt: '2026-12-03T03:00:00.000Z', status: 'replied', repliedAt: '2026-12-03T05:00:00.000Z' }),
+  ];
+  assert.ok(cu.syncFromInbox('', inbox).changed > 0);
+  let all = cu.list('');
+  assert.strictEqual(all.length, 2, 'the imported customer is matched, not added again');
+  const ayu = all.find((c) => c.phone === '60123456789');
+  assert.deepStrictEqual([ayu.name, ayu.found, ayu.stage, ayu.agreed, ayu.apps], ['Salon Ayu', 'whatsapp', 'new', 'yes', ['whatsapp']]);
+  const ros = all.find((c) => c.handle === 'instagram:kak ros');
+  assert.deepStrictEqual([ros.name, ros.found, ros.stage, ros.auto, ros.agreed], ['Kak Ros', 'instagram', 'talking', true, 'unknown']);
+  assert.strictEqual(C.canGet(ros), false, 'a name only never gets a broadcast');
+  // Bought by a person stays Bought, whatever comes in later.
+  cu.update('', 'instagram:kak ros', { stage: 'bought' });
+  assert.strictEqual(cu.syncFromInbox('', inbox).changed, 0, 'nothing new: nothing written');
+  assert.strictEqual(cu.list('').find((c) => c.handle).stage, 'bought');
+  // The Inbox's stage picker finds them by their name too.
+  assert.strictEqual(cu.keyFor('', inbox[1]), 'instagram:kak ros');
+});
+
+test('the list as shown: messages, topics, Lost after 30 days with no reply, Same person?', () => {
+  const cu = fresh();
+  const inbox = [
+    msg({ id: 'm1', source: 'whatsapp', channel: 'WhatsApp', from: 'Mei', replyTo: '60111111111', text: 'Price for 400ml?', status: 'replied', repliedAt: '2026-10-01T05:00:00.000Z', receivedAt: '2026-10-01T03:00:00.000Z' }),
+    msg({ id: 'm2', source: 'gmail', channel: 'Email', from: 'Mei <mei@x.com>', replyTo: 'mei@x.com', receivedAt: '2026-12-10T03:00:00.000Z' }),
+  ];
+  cu.syncFromInbox('', inbox);
+  const now = Date.parse('2026-12-13T00:00:00Z');
+  let view = cu.detailed('', inbox, { topicOf: (id) => (id === 'm1' ? 'Price' : ''), now });
+  const wa = view.find((c) => c.phone);
+  assert.deepStrictEqual([wa.stage, wa.count, wa.topics, wa.lostHint, wa.lastText], ['talking', 1, ['Price'], true, 'Price for 400ml?']);
+  const em = view.find((c) => c.email);
+  assert.strictEqual(em.lostHint, false, 'a recent message is not quiet');
+  assert.strictEqual(em.mergeWith, wa.key, 'same name on two lines is offered as one person');
+  // Merging keeps both ways to reach them, and the further stage.
+  const out = cu.merge('', wa.key, em.key);
+  assert.ok(!out.error, out.error);
+  view = cu.detailed('', inbox, { now });
+  assert.strictEqual(view.length, 1);
+  assert.deepStrictEqual([view[0].phone, view[0].email, view[0].stage, view[0].apps.sort(), view[0].count], ['60111111111', 'mei@x.com', 'talking', ['email', 'whatsapp'], 2]);
+  // Different numbers are never merged.
+  cu.importMany('', [{ name: 'Ali', phone: '0122222222' }, { name: 'Ali', phone: '0133333333' }]);
+  assert.match(cu.merge('', '60122222222', '60133333333').error, /different numbers/);
+  assert.strictEqual(cu.detailed('', [], { now }).filter((c) => c.mergeWith).length, 0);
+});
+
 (async () => {
   let failed = 0;
   for (const [name, fn] of tests) {

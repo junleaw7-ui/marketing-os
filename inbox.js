@@ -9,7 +9,7 @@ const fs = require('fs');
 const path = require('path');
 const { writeSafe } = require('./safe-write');
 const crypto = require('crypto');
-const { stageOf, foundOf } = require('./funnel');
+const { stageOf, foundOf, foundFromChannel } = require('./funnel');
 
 const MAX_MESSAGES = 300;
 const SOURCES = ['paste', 'gmail', 'whatsapp'];
@@ -77,6 +77,8 @@ function createInbox({ root, clientsDir }) {
       receivedAt: input.receivedAt && !Number.isNaN(Date.parse(input.receivedAt)) ? new Date(input.receivedAt).toISOString() : new Date().toISOString(),
       externalId,
       references: clean(input.references, 2000),
+      // Where they found the business: the app the message came on.
+      found: foundOf(input.found) || foundFromChannel(source, input.channel),
       status: 'new',
       draft: '',
       type: '',

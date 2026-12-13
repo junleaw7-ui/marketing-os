@@ -1787,6 +1787,7 @@ app.post('/webhooks/whatsapp', (req, res) => {
       // "STOP": on this business's do-not-send list.
       if (CUST.isStop(m.text) && CUSTOMERS.stopFrom(b, { phone: m.replyTo })) logLine('connectors.log', `${new Date().toISOString()} customer-stop ${b || 'root'} whatsapp`);
     }
+    if (added) syncCustomers(b);
     logLine('connectors.log', `${new Date().toISOString()} whatsapp-webhook ${b || 'root'} received=${messages.length} added=${added}`);
   }
 });
@@ -1795,6 +1796,7 @@ app.get('/inbox', (req, res) => {
   const business = inboxBusiness(req, res);
   if (business === null) return;
   syncInboxReplies(business);
+  syncCustomers(business);
   res.json({ messages: INBOX.list(business), gmail: gmailOn(business), gmailReady: CONNECTORS.list(business).some((a) => a.id === 'gmail' && a.status === 'ready') });
 });
 
@@ -1814,6 +1816,7 @@ app.post('/inbox/check-gmail', async (req, res) => {
       if (INBOX.add(business, { source: 'gmail', channel: 'Email', ...m }).added) added += 1;
       if (CUST.isStop(m.text) || CUST.isStop(m.subject)) CUSTOMERS.stopFrom(business, { email: m.replyTo });
     }
+    if (added) syncCustomers(business);
     logLine('connectors.log', `${new Date().toISOString()} gmail-read ${business || 'root'} seen=${mails.length} added=${added}`);
     res.json({ added, seen: mails.length });
   } catch (err) {
@@ -1877,6 +1880,7 @@ app.post('/inbox', (req, res) => {
   const { from, channel, subject, text } = req.body || {};
   try {
     const { message } = INBOX.add(business, { source: 'paste', from, channel, subject, text });
+    syncCustomers(business);
     res.json({ message });
   } catch (err) { res.status(400).json({ error: err.message }); }
 });
@@ -1904,7 +1908,9 @@ app.post('/inbox/:id/status', (req, res) => {
   const business = inboxBusiness(req, res);
   if (business === null) return;
   try {
-    res.json({ message: INBOX.update(business, req.params.id, { status: (req.body || {}).status }) });
+    const message = INBOX.update(business, req.params.id, { status: (req.body || {}).status });
+    syncCustomers(business);
+    res.json({ message });
   } catch (err) { res.status(400).json({ error: err.message }); }
 });
 
@@ -2008,7 +2014,19 @@ app.put('/library', (req, res) => {
 });
 
 /* ---------- Customers (customers.js): who may get a broadcast ---------- */
-app.get('/customers', mediaRoute((business) => ({ summary: CUSTOMERS.summary(business), contacts: CUSTOMERS.list(business) }), { write: false }));
+// Customers are made from the Inbox each time the list is opened (and when
+// messages come in); the look-only copy changes nothing.
+function syncCustomers(business) {
+  if (PREVIEW) return;
+  try { CUSTOMERS.syncFromInbox(business, INBOX.list(business)); } catch (err) { logLine('errors.log', `[${new Date().toISOString()}] [customers from inbox] ${err.message}`); }
+}
+app.get('/customers', mediaRoute((business) => {
+  syncCustomers(business);
+  const tags = DASH.topicsOf(business).tags;
+  const contacts = CUSTOMERS.detailed(business, INBOX.list(business), { topicOf: (id) => tags[`m:${id}`] || '' });
+  return { summary: { ...CUSTOMERS.summary(business), lost: contacts.filter((c) => c.lostHint).length }, contacts };
+}, { write: false }));
+app.post('/customers/merge', mediaRoute((business, body) => CUSTOMERS.merge(business, String(body.keep || ''), String(body.other || ''))));
 
 const CUSTOMER_HINTS = {
   name: /name|nama|customer|salon|company|shop|姓名|名字|客户/i,
