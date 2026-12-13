@@ -255,8 +255,17 @@ Agenda views, festive dates, Add on a day, dragging an unscheduled post to
 another day, and Change the time / Cancel for scheduled ones. The
 `publishing` skill stays in All tools for advice but is not on the post.
 
-A post's **Campaign** is the owner's own name for a group of posts (not a
-Meta ad campaign). Once a post is out, its **Results** (views, likes,
+Posts have no campaign (13 Dec 2026). A **campaign** is a group of ads on
+any app (`ad-campaigns.js`, `actions/ad-campaigns.json`): a name, a goal
+(more people see it, more messages, more visits), its own money and dates.
+Every ad started in the Advertise window goes in one, picked or started
+there; it is linked by the ad's approval id. An ad waiting or running holds
+its budget inside its campaign, and no ad may need more than the campaign
+has left (checked at Check and again at Approve), on top of the pot and
+app caps. Ads → Campaigns shows each one's spend, reach, clicks, messages and
+cost per result (added up from the apps; a number no app gave is "–"), and
+Keep, Stop or Add money by fixed rules; Stop stops its ads, Add money is
+the owner's. Once a post is out, its **Results** (views, likes,
 comments) come by themselves (13 Dec 2026), read by the server every hour
 (`collectNumbers` in `server.js`, read-only, never for a skill): Meta's
 numbers for posts Marketing OS published and for every other recent post on
@@ -363,8 +372,8 @@ dots, what it needs) that opens the card under it, one at a time. A card has
 four steps: Words, Picture (Video on a video post), Post, Results; the brand
 check is inside Post (above the button, run again before anything goes out),
 and At a time says it goes out only while Marketing OS is running.
-They are one list, the soonest campaign's posts first and passed campaigns'
-last, with no campaign cards or headings. **Plan again** sits beside **New
+They are one list, the soonest post day first and passed ones last, with
+no headings. **Plan my week** sits beside **New
 post** and opens over a blurred page.  Owners see two words for yes: **Use this** for a
 step, **Approve** for anything that goes out. Tool names are not shown on
 posts. Each page has one title, named as in the menu, with no line under it and no
