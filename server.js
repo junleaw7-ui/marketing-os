@@ -70,7 +70,13 @@ const { words: countWords, wordEdits, editShare } = require('./edits');
 const { createOnline } = require('./online');
 const TOKEN_EXPIRY = createTokenExpiry();
 
-const ROOT = __dirname;
+// The online copy on Vercel (api/index.js) keeps its files in a writable
+// folder (MOS_ROOT) that Supabase fills; everywhere else it is this folder.
+const ROOT = process.env.MOS_ROOT ? path.resolve(process.env.MOS_ROOT) : __dirname;
+// Vercel runs the server per request (api/index.js): no listening, no clocks,
+// and the assistant through Claude's API (claude-api-run.js).
+const SERVERLESS = process.env.MOS_SERVERLESS === '1';
+const VIA_API = process.env.CLAUDE_VIA_API === '1';
 const SETTINGS = JSON.parse(fs.readFileSync(path.join(ROOT, 'settings.json'), 'utf8'));
 const TIMEOUT_MS = SETTINGS.execution.timeoutMs;
 // Runs that use connected apps start MCP servers and make tool calls, so they
@@ -336,7 +342,15 @@ app.post('/team/members/:id/delete', (req, res) => {
 
 // Long runs keep their answer for a while, so the owner can open another
 // page or refresh and still get it (runs.js, public/runs.js).
-const RUNS = createRuns();
+// On Vercel another instance may be asked for the answer: it is also kept
+// as a file (actions/runs/<id>.json), which Supabase shares.
+const RUNS_DIR = path.join(ROOT, 'actions', 'runs');
+const RUNS = createRuns(SERVERLESS ? {
+  persist: {
+    save(id, data) { fs.mkdirSync(RUNS_DIR, { recursive: true }); writeSafe(path.join(RUNS_DIR, `${id}.json`), JSON.stringify(data)); },
+    load(id) { try { return JSON.parse(fs.readFileSync(path.join(RUNS_DIR, `${id}.json`), 'utf8')); } catch (err) { return null; } },
+  },
+} : {});
 app.use(RUNS.middleware);
 app.get('/runs/:id', (req, res) => {
   if (req.get('x-requested-with') !== 'dashboard') return res.status(403).json({ error: 'Only the dashboard can do this.' });
@@ -801,7 +815,24 @@ function watchTools(stream, names, step) {
   });
 }
 
+const { createApiRunner } = require('./claude-api-run');
+const API_RUNNER = VIA_API ? createApiRunner({ root: ROOT }) : null;
+const { OFF_MESSAGE } = require('./online');
+
 function runClaudePlain(prompt, timeoutMs, callback, connectorRun = null) {
+  if (VIA_API) {
+    // Only a web search may be given here; connected apps need the program.
+    const web = Boolean(connectorRun && connectorRun.names && connectorRun.names['builtin:WebSearch']);
+    if (connectorRun && !web) return setImmediate(() => callback(new Error(OFF_MESSAGE), '', OFF_MESSAGE, []));
+    if (ONLINE && !ONLINE.takeRun()) return setImmediate(() => callback(new Error('Daily limit of Claude runs reached.'), '', '', []));
+    const step = RUNS.stepper();
+    if (web) step('Searching the web');
+    API_RUNNER.run({ prompt, model: SETTINGS.model, web }).then(
+      ({ text, calls, outputs }) => (connectorRun ? callback(null, text, '', calls, [], outputs) : callback(null, text, '', [])),
+      (err) => callback(err, '', String(err.message || err), []),
+    );
+    return undefined;
+  }
   const args = ['-p', '--model', SETTINGS.model, ...(connectorRun ? connectorRun.args : [])];
   const options = connectorRun
     ? { cwd: ROOT, timeout: connectorRun.timeoutMs || CONNECTOR_TIMEOUT_MS, env: connectorRun.env, maxBuffer: 20 * 1024 * 1024 }
@@ -4210,7 +4241,7 @@ app.get('/settings', (req, res) => {
 fs.mkdirSync(path.join(ROOT, 'logs'), { recursive: true });
 fs.mkdirSync(OUTPUT_DIR, { recursive: true });
 
-app.listen(PORT, HOST, () => {
+if (!SERVERLESS) app.listen(PORT, HOST, () => {
   console.log(`Marketing OS dashboard server running at http://${HOST}:${PORT}`);
   if (PREVIEW) return;
   TOKEN_EXPIRY.refresh().catch(() => {}); // token end dates for the Apps page
@@ -4228,16 +4259,19 @@ app.listen(PORT, HOST, () => {
 function backUp() {
   if (BACKUPS) BACKUPS.daily().catch((err) => logLine('errors.log', `[${new Date().toISOString()}] [backup] ${err.message}`));
 }
-if (!PREVIEW) setInterval(backUp, 3600 * 1000).unref();
+if (!SERVERLESS && !PREVIEW) setInterval(backUp, 3600 * 1000).unref();
 
 /* ---------- Posting at the set time ---------- */
 // Every minute, post the approved Facebook and Instagram posts that are due
 // (never while sending is paused).
-if (!PREVIEW) setInterval(() => { syncScheduled(); }, 60 * 1000).unref();
+if (!SERVERLESS && !PREVIEW) setInterval(() => { syncScheduled(); }, 60 * 1000).unref();
 // What Meta says about the ads that are running, and the budget check.
 // Meta's post numbers and followers, every hour (and 2 minutes after a start).
-if (!PREVIEW) setTimeout(() => { collectNumbers(); }, 2 * 60 * 1000).unref();
-if (!PREVIEW) setInterval(() => { collectNumbers(); }, 60 * 60 * 1000).unref();
-if (!PREVIEW) setInterval(() => { BOOSTS.sync().catch((err) => logLine('errors.log', `[${new Date().toISOString()}] [advertise] ${err.message}`)); }, 10 * 60 * 1000).unref();
-if (!PREVIEW) setInterval(() => { APP_ADS.sync().catch((err) => adLog(err.message)); }, 10 * 60 * 1000).unref();
-if (!PREVIEW && !ONLINE) setInterval(() => { FX.refresh().catch(() => {}); }, 6 * 3600 * 1000).unref();
+if (!SERVERLESS && !PREVIEW) setTimeout(() => { collectNumbers(); }, 2 * 60 * 1000).unref();
+if (!SERVERLESS && !PREVIEW) setInterval(() => { collectNumbers(); }, 60 * 60 * 1000).unref();
+if (!SERVERLESS && !PREVIEW) setInterval(() => { BOOSTS.sync().catch((err) => logLine('errors.log', `[${new Date().toISOString()}] [advertise] ${err.message}`)); }, 10 * 60 * 1000).unref();
+if (!SERVERLESS && !PREVIEW) setInterval(() => { APP_ADS.sync().catch((err) => adLog(err.message)); }, 10 * 60 * 1000).unref();
+if (!SERVERLESS && !PREVIEW && !ONLINE) setInterval(() => { FX.refresh().catch(() => {}); }, 6 * 3600 * 1000).unref();
+
+// For api/index.js (Vercel): the app itself.
+module.exports = { app };

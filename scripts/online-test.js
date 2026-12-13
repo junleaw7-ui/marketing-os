@@ -4,7 +4,6 @@ const assert = require('assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { execFileSync } = require('child_process');
 const express = require('express');
 const { createOnline } = require('../online');
 const { linkData } = require('./online-start');
@@ -59,10 +58,10 @@ const { appFiles } = require('./try-online');
   // to the server (which checks each person's role there).
   let team = false;
   const teamCopy = createOnline({ env, root: tmp, now: () => clock, teamOn: () => team });
-  const app2 = express();
-  app2.use(teamCopy.router);
-  app2.use((req, res) => res.json({ in: true }));
-  const server2 = app2.listen(0, '127.0.0.1');
+  const openApp = express();
+  openApp.use(teamCopy.router);
+  openApp.use((req, res) => res.json({ in: true }));
+  const server2 = openApp.listen(0, '127.0.0.1');
   await new Promise((r) => { server2.once('listening', r); });
   const base2 = `http://127.0.0.1:${server2.address().port}`;
   const post2 = (p) => fetch(base2 + p, { method: 'POST', headers: { origin: site } });
@@ -99,11 +98,28 @@ const { appFiles } = require('./try-online');
   assert(copied.includes('server.js') && copied.includes('BRAND.md'));
   assert.deepStrictEqual(copied.filter((f) => /^(MEMORY|logs\/|clients\/|actions\/|\.env|memory\/(?!active-todos|business))/.test(f)), []);
 
-  // Vercel: needs the server address, then passes everything on.
-  const build = (backend) => execFileSync(process.execPath, [path.join(__dirname, 'vercel-build.js')], { cwd: tmp, env: { ...process.env, BACKEND_URL: backend }, stdio: 'pipe' });
-  assert.throws(() => build(''));
-  build('https://host.example/');
-  assert.strictEqual(JSON.parse(fs.readFileSync(path.join(tmp, '.vercel/output/config.json'), 'utf8')).routes[0].dest, 'https://host.example/$1');
+  {
+  // Open copy (OPEN=1, the owner's choice for the Vercel demo): no code, no
+  // cap unless DAILY_RUNS is set, and Vercel's own address is allowed.
+  const openEnv = { ONLINE: '1', OPEN: '1', VERCEL_PROJECT_PRODUCTION_URL: 'mos.vercel.app', VERCEL_URL: 'mos-abc.vercel.app' };
+  const opened = createOnline({ env: openEnv, root: tmp });
+  assert(opened.open);
+  assert.deepStrictEqual(opened.origins, ['https://mos.vercel.app', 'https://mos-abc.vercel.app']);
+  for (let i = 0; i < 100; i += 1) assert(opened.takeRun(), 'no cap');
+  const capped = createOnline({ env: { ...openEnv, DAILY_RUNS: '1' }, root: fs.mkdtempSync(path.join(os.tmpdir(), 'mos-cap-')) });
+  assert(capped.takeRun() && !capped.takeRun());
+  const openApp = express();
+  openApp.use(opened.router);
+  openApp.use((req, res) => res.json({ in: true }));
+  const openServer = openApp.listen(0, '127.0.0.1');
+  await new Promise((r) => { openServer.once('listening', r); });
+  const openBase = `http://127.0.0.1:${openServer.address().port}`;
+  assert.deepStrictEqual(await (await fetch(`${openBase}/anything`)).json(), { in: true }, 'no access code asked');
+  const off = await fetch(`${openBase}/media/make-video`, { method: 'POST', headers: { origin: 'https://mos.vercel.app' } });
+  assert.strictEqual(off.status, 403);
+  assert.match((await off.json()).error, /installed on your own computer/);
+  openServer.close();
+  }
   fs.rmSync(tmp, { recursive: true, force: true });
   console.log('online: all checks passed');
 })().catch((err) => { console.error(err); process.exit(1); });

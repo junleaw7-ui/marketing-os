@@ -2,7 +2,9 @@
 // link. Used only when the host sets ONLINE=1; on the owner's computer this
 // module does nothing.
 //
-// - Nothing is shown before the access code (ACCESS_CODE) is typed.
+// - Nothing is shown before the access code (ACCESS_CODE) is typed, unless
+//   the owner chose an open copy (OPEN=1, 13 Dec 2026: a demo anyone with
+//   the link can use, with no code and, unless DAILY_RUNS is set, no cap).
 // - Posting, sending and connected apps are refused, whatever keys are set.
 // - Once a team has turned on sign-in (team.js, the first admin types the
 //   access code to get there), the team's sign-in replaces the code and
@@ -28,6 +30,9 @@ const OFF = [
   /^\/canva\//i, /^\/media\/canva/i, /^\/media\/video/i, /^\/media\/clip/i, /^\/media\/join/i, /^\/media\/make-video/i, /^\/boosts/i, /^\/app-ads/i, /^\/app-posts/i, /^\/ad-budget/i,
 ];
 
+// The owner's words (13 Dec 2026): what the online copy cannot do.
+const OFF_MESSAGE = 'This needs Marketing OS installed on your own computer.';
+
 const page = (message) => `<!DOCTYPE html>
 <html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex"><title>Marketing OS</title>
@@ -46,11 +51,14 @@ ${message ? `<p id="err" role="alert">${message}</p>` : ''}<button>Open</button>
 
 function createOnline({ env = process.env, root, now = Date.now, teamOn = () => false } = {}) {
   if (env.ONLINE !== '1') return null;
+  const open = env.OPEN === '1';
   const code = String(env.ACCESS_CODE || '').trim();
-  if (code.length < MIN_CODE) throw new Error(`ONLINE=1 needs ACCESS_CODE with at least ${MIN_CODE} characters.`);
-  const origins = String(env.PUBLIC_URL || '').split(',').map((u) => u.trim()).filter(Boolean).map((u) => new URL(u).origin);
+  if (!open && code.length < MIN_CODE) throw new Error(`ONLINE=1 needs ACCESS_CODE with at least ${MIN_CODE} characters (or OPEN=1 for a copy anyone with the link can use).`);
+  // On Vercel its own addresses are known: the main one and this deployment's.
+  const vercel = [env.VERCEL_PROJECT_PRODUCTION_URL, env.VERCEL_BRANCH_URL, env.VERCEL_URL].filter(Boolean).map((h) => `https://${h}`);
+  const origins = [...String(env.PUBLIC_URL || '').split(','), ...vercel].map((u) => u.trim()).filter(Boolean).map((u) => new URL(u).origin);
   if (!origins.length) throw new Error('ONLINE=1 needs PUBLIC_URL, the address people open (https://....vercel.app).');
-  const dailyRuns = Number(env.DAILY_RUNS) > 0 ? Number(env.DAILY_RUNS) : 60;
+  const dailyRuns = Number(env.DAILY_RUNS) > 0 ? Number(env.DAILY_RUNS) : (open ? Infinity : 60);
   const usageFile = path.join(root, 'memory', 'online-usage.json');
 
   // Signed with the code itself: a new code signs everybody out.
@@ -101,7 +109,7 @@ function createOnline({ env = process.env, root, now = Date.now, teamOn = () => 
     // A team that signs in (team.js) uses its own sign-in instead of the
     // code, and may post and send: a manager approves each one there.
     const team = teamOn();
-    if (!team && !signedIn(req)) {
+    if (!team && !open && !signedIn(req)) {
       if (req.method === 'GET' && /text\/html/.test(req.get('accept') || '')) return res.status(401).send(page(''));
       return res.status(401).json({ error: 'Reload the page and type the access code.' });
     }
@@ -109,7 +117,7 @@ function createOnline({ env = process.env, root, now = Date.now, teamOn = () => 
     // Meta's webhooks come with no page address; the server checks their signature.
     const webhook = team && /^\/webhooks\//.test(req.path);
     if (!webhook && req.method !== 'GET' && req.method !== 'HEAD' && !origins.includes(req.get('origin') || '')) return res.status(403).json({ error: 'Only the dashboard can do this.' });
-    if (!team && req.method !== 'GET' && OFF.some((re) => re.test(req.path))) return res.status(403).json({ error: 'This is switched off in the online copy. You can write drafts and make photos here.' });
+    if (!team && req.method !== 'GET' && OFF.some((re) => re.test(req.path))) return res.status(403).json({ error: OFF_MESSAGE });
     if (req.method === 'POST' && req.get('x-run-id') && req.path !== '/media/images' && used() >= dailyRuns) {
       return res.status(429).json({ error: 'Today\'s drafts are used up. Please come back tomorrow.' });
     }
@@ -121,7 +129,7 @@ function createOnline({ env = process.env, root, now = Date.now, teamOn = () => 
   const baseArgs = ['--setting-sources', 'project'];
   // Read only, plus the disk where attached files are kept.
   const runArgs = ['--tools', 'Read', '--strict-mcp-config', '--no-session-persistence', ...(env.DATA_DIR ? ['--add-dir', env.DATA_DIR] : [])];
-  return { router, origins, takeRun, childEnv, baseArgs, runArgs, used };
+  return { router, origins, takeRun, childEnv, baseArgs, runArgs, used, open };
 }
 
-module.exports = { createOnline };
+module.exports = { createOnline, OFF_MESSAGE };
