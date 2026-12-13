@@ -484,7 +484,7 @@ function createDashboards({ root, clientsDir, inbox, plans, postResults, insight
       return { name, posts: list.length, avgViews: avg(list) };
     });
     // Video, photo or words only: posts out and average views a post.
-    const formatOf = (p) => (p.video ? 'Video' : p.media ? 'Photo' : 'Words only');
+    const formatOf = (p) => (p.video || p.kind === 'video' ? 'Video' : p.media || p.kind === 'photo' ? 'Photo' : 'Words only');
     const byFormat = ['Video', 'Photo', 'Words only'].map((name) => {
       const list = nowPosts.filter((p) => formatOf(p) === name);
       return { name, posts: list.length, measured: withViews(list).length, avgViews: avg(withViews(list)) };

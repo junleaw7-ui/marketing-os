@@ -281,7 +281,7 @@ function createPublisher({ root, actions, settings, labelFor, paused = () => fal
         if (ours.has(p.id)) continue;
         // eslint-disable-next-line no-await-in-loop
         const v = await g.views(p.id, viewKeys);
-        items.push({ page: true, ref: p.id, platform, link: p.link, at: p.at, caption: String(p.caption).slice(0, 600), metrics: { ...p.metrics, ...v }, fetchedAt: new Date(now()).toISOString(), mode: 'live' });
+        items.push({ page: true, ref: p.id, platform, link: p.link, at: p.at, caption: String(p.caption).slice(0, 600), kind: p.kind || '', metrics: { ...p.metrics, ...v }, fetchedAt: new Date(now()).toISOString(), mode: 'live' });
       }
     }
     return items;

@@ -29,6 +29,7 @@ const { createAppAds } = require('./app-ads');
 const { createAppPosts } = require('./app-posts');
 const { createAdCampaigns } = require('./ad-campaigns');
 const { businessContextBlock } = require('./business-context');
+const { igKind } = require('./connectors/meta-post/graph');
 const { createAppTokens } = require('./connectors/app-tokens');
 const { createTiktokAds } = require('./connectors/tiktok-ads/api');
 const { createTiktokPretend } = require('./connectors/tiktok-ads/pretend');
@@ -410,7 +411,14 @@ function readBusinessFile(business) {
 function readBusinessType(business) {
   const j = readBusinessFile(business);
   const type = BUSINESS_TYPES.includes(j.type) ? j.type : 'shop';
-  return { type, listed: type === 'company' && j.listed === true, goal: FUNNEL.goalOf(j.goal) };
+  return { type, listed: type === 'company' && j.listed === true, goal: FUNNEL.goalOf(j.goal), instagram: instagramName(j.instagram) };
+}
+// The business's own public Instagram name (13 Dec 2026): without a Page key
+// of its own, its likes, comments and followers are read every hour through
+// Meta's Business Discovery (public numbers only; views stay private).
+function instagramName(v) {
+  const s = String(v || '').trim().replace(/^https?:\/\/(www\.)?instagram\.com\//i, '').replace(/^@/, '').replace(/[/?#].*$/, '');
+  return /^[A-Za-z0-9._]{1,30}$/.test(s) ? s.toLowerCase() : '';
 }
 // Other keys in the file (hidden, goal) are kept.
 function writeBusinessType(business, input) {
@@ -1903,6 +1911,22 @@ app.get('/business-type', (req, res) => {
   res.json(readBusinessType(business));
 });
 
+// The business's own Instagram name (Settings, the owner's); '' clears it.
+app.put('/business-instagram', (req, res) => {
+  const { clientName, instagram } = req.body || {};
+  const business = typeof clientName === 'string' ? clientName : '';
+  if (!isKnownBusiness(business)) return res.status(400).json({ error: 'Unknown business.' });
+  const name = instagramName(instagram);
+  if (String(instagram || '').trim() && !name) return res.status(400).json({ error: 'That is not an Instagram name. Type it like idex_professional.' });
+  if (PREVIEW) return res.status(403).json({ error: 'This is a look-only copy.' });
+  const value = { ...readBusinessFile(business), instagram: name };
+  if (!value.type) value.type = 'shop';
+  writeSafe(businessTypePath(business), `${JSON.stringify(value, null, 2)}\n`);
+  logLine('invocations.log', `${new Date().toISOString()} business-instagram ${business || 'root'} ${name || '(none)'}`);
+  res.json(readBusinessType(business));
+  if (name) collectPublicInstagram(business).catch((err) => logLine('errors.log', `[${new Date().toISOString()}] [public instagram] ${business || 'root'}: ${err.message}`));
+});
+
 // The main goal (Settings, the owner's): awareness, enquiries, sales or repeat.
 app.put('/business-goal', (req, res) => {
   const { clientName, goal } = req.body || {};
@@ -2794,6 +2818,8 @@ function autoResults(business, platform) {
   if (/facebook|instagram/i.test(p)) {
     try { const st = SCHEDULER.status(business); if (st.enabled && st.linked) return 'page'; } catch (err) { /* not set up */ }
   }
+  // Its public Instagram: likes and comments only.
+  if (/instagram/i.test(p) && readBusinessType(business).instagram) return 'page';
   if (/youtube/i.test(p) && APP_POSTS.ready(business, 'youtube').ready) return 'link';
   if (/tiktok/i.test(p) && APP_POSTS.ready(business, 'tiktok').ready) return 'link';
   return false;
@@ -2898,7 +2924,9 @@ function metaAudience(business) {
 }
 async function collectAudience(business) {
   const got = await SCHEDULER.readAudience(business);
-  if (!got) return;
+  if (got) saveAudience(business, got);
+}
+function saveAudience(business, got) {
   let all = {};
   try { all = JSON.parse(fs.readFileSync(META_AUDIENCE_FILE, 'utf8')); } catch (err) { all = {}; }
   const mine = all[business || ''] || {};
@@ -2927,7 +2955,15 @@ async function collectNumbers() {
         logLine('errors.log', `[${new Date().toISOString()}] [video numbers] ${b || 'root'}: ${err.message}`);
       }
       const st = SCHEDULER.status(b);
-      if (!st.enabled || !st.linked) continue;
+      if (!st.enabled || !st.linked) {
+        try {
+          // eslint-disable-next-line no-await-in-loop
+          await collectPublicInstagram(b);
+        } catch (err) {
+          logLine('errors.log', `[${new Date().toISOString()}] [public instagram] ${b || 'root'}: ${err.message}`);
+        }
+        continue;
+      }
       try {
         // eslint-disable-next-line no-await-in-loop
         await fetchMetaInsights(b);
@@ -3807,6 +3843,33 @@ async function readInstagram(business, username) {
     return { error: `Instagram said: ${String(e.error_user_msg || e.message || 'error').replace(/access_token=[^&\s]+/g, '')}` };
   }
   return { ig: SCOUT.countInstagram(data.business_discovery) };
+}
+// The business's own public Instagram, for a business with no Page key of
+// its own: each recent post's likes and comments (as Page posts, matched to
+// its post like the others) and followers once a day. Read only.
+async function collectPublicInstagram(business) {
+  const name = readBusinessType(business).instagram;
+  if (!name || ONLINE) return;
+  const st = SCHEDULER.status(business);
+  if (st.enabled && st.linked) return; // its own Page key gives fuller numbers
+  const creds = igReader(business);
+  if (!creds || !creds.igUserId) return;
+  const fields = `business_discovery.username(${name}){followers_count,media.limit(50){id,caption,like_count,comments_count,timestamp,permalink,media_type}}`;
+  const url = `https://graph.facebook.com/${process.env.META_GRAPH_VERSION || 'v23.0'}/${creds.igUserId}?fields=${encodeURIComponent(fields)}&access_token=${encodeURIComponent(creds.token)}`;
+  const res = await fetch(url, { signal: AbortSignal.timeout(25000) });
+  const data = await res.json().catch(() => ({}));
+  if (data.error) throw new Error(String(data.error.message || 'Instagram error').replace(/access_token=[^&\s]+/g, ''));
+  const bd = data.business_discovery || {};
+  const at = new Date().toISOString();
+  const items = ((bd.media && bd.media.data) || []).map((m) => ({
+    page: true, ref: m.id, platform: 'instagram', link: m.permalink || '', at: m.timestamp || '', caption: String(m.caption || '').slice(0, 600), kind: igKind(m.media_type),
+    metrics: { ...(typeof m.like_count === 'number' ? { likes: m.like_count } : {}), ...(typeof m.comments_count === 'number' ? { comments: m.comments_count } : {}) },
+    fetchedAt: at, mode: 'public',
+  }));
+  META_INSIGHTS.set(business || '', { at: Date.now(), items, lastFetch: at, public: name });
+  fs.mkdirSync(path.dirname(META_NUMBERS_FILE), { recursive: true });
+  writeSafe(META_NUMBERS_FILE, JSON.stringify(Object.fromEntries(META_INSIGHTS), null, 2));
+  if (typeof bd.followers_count === 'number') saveAudience(business, { facebook: null, instagram: bd.followers_count });
 }
 
 function brandOf(b) {

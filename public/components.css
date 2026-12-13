@@ -2192,6 +2192,12 @@ fieldset > .bo-money { margin-top: 10px; }
 .shop-checked.is-old b { color: var(--danger); }
 .goal-pick { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px; }
 .goal-pick legend { grid-column: 1 / -1; }
+.ig-name { margin-top: 14px; display: grid; gap: 6px; }
+.ig-name label { font-size: var(--fs-sm); font-weight: 600; }
+.ig-name-row { display: flex; align-items: center; gap: 6px; }
+.ig-name-row span { color: var(--text-secondary); }
+.ig-name-row input { flex: 1; min-width: 0; padding: 8px 10px; }
+.ig-name-row .secondary-btn { flex: none; width: auto; }
 
 @media (prefers-reduced-motion: reduce) {
   .fn-step, .fn-bar { animation: none; }

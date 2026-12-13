@@ -168,9 +168,9 @@ function createGraph({ token, fetchImpl = globalThis.fetch, wait = (ms) => new P
     }));
   }
   async function igMedia(igUserId, limit = 30) {
-    const d = await call('GET', `${igUserId}/media`, { query: { limit: String(limit), fields: 'id,permalink,timestamp,caption,like_count,comments_count' } });
+    const d = await call('GET', `${igUserId}/media`, { query: { limit: String(limit), fields: 'id,permalink,timestamp,caption,like_count,comments_count,media_type' } });
     return (d.data || []).map((p) => ({
-      id: p.id, link: p.permalink || '', at: p.timestamp || '', caption: p.caption || '',
+      id: p.id, link: p.permalink || '', at: p.timestamp || '', caption: p.caption || '', kind: igKind(p.media_type),
       metrics: {
         ...(typeof p.like_count === 'number' ? { likes: p.like_count } : {}),
         ...(typeof p.comments_count === 'number' ? { comments: p.comments_count } : {}),
@@ -193,4 +193,7 @@ function createGraph({ token, fetchImpl = globalThis.fetch, wait = (ms) => new P
   return { read, permissions, facebookPhoto, facebookVideo, instagram, facebookNumbers, instagramNumbers, pagePosts, igMedia, views };
 }
 
-module.exports = { createGraph };
+// Instagram's media_type -> 'video' or 'photo' (Insights' kind of post).
+const igKind = (t) => (/VIDEO|REEL/i.test(t || '') ? 'video' : t ? 'photo' : '');
+
+module.exports = { createGraph, igKind };

@@ -273,7 +273,12 @@ the Page and Instagram (`pagePosts`/`igMedia` in `connectors/meta-post/graph.js`
 matched to its post by its pasted link, or by the same app, its day (2 days
 before to 7 after) and 70% of the draft's words (`matchPagePosts` in
 `results.js`), so posts made from the phone count too; the Page's other posts
-show in Insights as **Your Page**. YouTube and TikTok views are read from
+show in Insights as **Your Page**. A business with no Page key of its own
+but an Instagram name (Settings → This business → **Your Instagram**,
+`business.json` `instagram`) gets that account's public likes, comments,
+post kind and followers the same way, through Business Discovery
+(`collectPublicInstagram` in `server.js`; views stay private, so "–").
+YouTube and TikTok views are read from
 the video link pasted on the post (`readViews` in `app-posts.js`,
 `actions/app-numbers.json`). Kept in `actions/meta-numbers.json`, followers
 once a day in `actions/meta-audience.json`. Typing on the post card stays

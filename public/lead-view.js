@@ -96,6 +96,32 @@ function goalSettingsHtml(goal, canEdit) {
       </div>
       ${canEdit ? '' : '<p class="onboard-hint">Only the owner changes this.</p>'}`;
 }
+/* ---- Settings → This business → Instagram (the owner's) ---- */
+// Its public likes, comments and followers are read every hour when the
+// business has no Page key of its own.
+function instagramSettingsHtml(name, canEdit) {
+  return `
+      <form class="ig-name" id="ig-name-form">
+        <label for="ig-name">Your Instagram</label>
+        <div class="ig-name-row">
+          <span aria-hidden="true">@</span>
+          <input id="ig-name" name="instagram" type="text" autocomplete="off" spellcheck="false" placeholder="yourshop" value="${escapeHtml(name || '')}"${canEdit ? '' : ' disabled'}>
+          ${canEdit ? '<button type="submit" class="secondary-btn">Save</button>' : ''}
+        </div>
+      </form>`;
+}
+function bindInstagramSettings(root, client) {
+  const form = root.querySelector('#ig-name-form');
+  if (!form) return;
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+      const t = await putDashboard('/business-instagram', { clientName: client, instagram: form.instagram.value });
+      form.instagram.value = t.instagram || '';
+      showToast(t.instagram ? 'Saved. Its likes, comments and followers come by themselves.' : 'Saved.', 'success');
+    } catch (err) { showToast(err.message, 'error'); }
+  });
+}
 function bindGoalSettings(root, client) {
   root.querySelectorAll('input[name="set-goal"]').forEach((r) => r.addEventListener('change', async () => {
     try {

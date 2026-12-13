@@ -147,7 +147,7 @@ function postResults({ tasks = [], actions = [], insights = [], textOf = () => '
       id: `page:${i.platform}:${i.ref}`, topic: words ? (words.length > 70 ? `${words.slice(0, 69)}…` : words) : (i.platform === 'instagram' ? 'Instagram post' : 'Facebook post'),
       platform: i.platform === 'instagram' ? 'Instagram' : 'Facebook', campaign: '', week: '', postAt: String(i.at || '').slice(0, 10), posted: true, postedHere: false, fromPage: true,
       results: meta ? { source: 'meta', views: meta.views, likes: meta.likes, comments: meta.comments, at: meta.at, link: i.link || '' } : null,
-      postedAt: i.at || '', media: '',
+      postedAt: i.at || '', media: '', kind: i.kind || '',
     };
   });
   return [...rowsOut, ...extra];

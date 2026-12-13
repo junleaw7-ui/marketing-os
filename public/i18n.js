@@ -12,6 +12,7 @@
   const PHRASES = [
     // Goal, funnel, customer stages (13 Dec 2026)
     ['Main goal', 'Matlamat utama', '主要目标'],
+    ['Your Instagram', 'Instagram anda', '你的 Instagram'],
     ['More people know us', 'Lebih ramai kenal kami', '让更多人认识我们'],
     ['More enquiries', 'Lebih banyak pertanyaan', '更多询问'],
     ['More sales', 'Lebih banyak jualan', '更多销售'],

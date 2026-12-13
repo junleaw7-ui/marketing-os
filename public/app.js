@@ -1897,6 +1897,7 @@ async function renderSettingsPage(view) {
         <p><b>${escapeHtml(settings.businessName || 'Not available')}</b></p>
         <p>${escapeHtml(settings.brandVoiceSummary || 'No voice written yet.')}</p>
         <p><a href="#/profile">Change how it sounds in Brand profile</a></p>
+        <div id="settings-instagram"></div>
       </div>
       <div class="settings-card" id="settings-goal">
         <h2>Main goal</h2>
@@ -1951,6 +1952,8 @@ async function renderSettingsPage(view) {
     if (!box) return;
     box.innerHTML = goalSettingsHtml(t.goal || '', typeof isOwner !== 'function' || isOwner());
     bindGoalSettings(box, state.activeClient);
+    const ig = document.getElementById('settings-instagram');
+    if (ig) { ig.innerHTML = instagramSettingsHtml(t.instagram || '', typeof isOwner !== 'function' || isOwner()); bindInstagramSettings(ig, state.activeClient); }
   });
 }
 
