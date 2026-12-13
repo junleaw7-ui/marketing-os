@@ -6853,7 +6853,8 @@ async function renderStudio(view, opts = {}) {
   let items = data.items;
   const pick = () => {
     const chosen = items.find((i) => i.id === state.studioSel[state.activeClient]);
-    return chosen && mediaUsable(chosen) && chosen.source !== 'canva' ? chosen : items.find((i) => i.source === 'upload') || null;
+    // A product photo only: an uploaded video clip is never the product photo.
+    return chosen && mediaUsable(chosen) && chosen.source !== 'canva' && chosen.kind !== 'video' ? chosen : items.find((i) => i.source === 'upload' && i.kind !== 'video') || null;
   };
   // Canva is retired (connectors.json): its controls show only if it returns.
   const useCanva = Boolean(st.canva && st.canva.offered);
@@ -7031,7 +7032,7 @@ async function renderStudio(view, opts = {}) {
     const zoomable = !making && cur && cur.file;
     const html = `
       <div class="pv-tabs" role="group" aria-label="See it in">${[['instagram', 'Instagram'], ['facebook', 'Facebook']].map(([id, label]) => `<button type="button" class="pv-tab${now.app === id ? ' on' : ''}" data-show-app="${id}" aria-pressed="${now.app === id}">${brandIcon(id, 18)}<span>${label}</span></button>`).join('')}</div>
-      <div class="pv-stage no-cap${zoomable ? ' can-zoom' : ''}">${appFrameHtml(app, { post: { picture } }, '', 'Instagram')}${zoomable ? `<button type="button" class="zoom-btn" data-zoom="${escapeHtml(cur.url)}" data-zoom-kind="${escapeHtml(cur.kind)}" aria-label="See it big">${licon('maximize-2', 20)}</button>` : ''}</div>`;
+      <div class="pv-stage no-cap${zoomable ? ' can-zoom' : ''}"${zoomable ? ` data-zoom-src="${escapeHtml(cur.url)}" data-zoom-kind="${escapeHtml(cur.kind)}"` : ''}>${appFrameHtml(app, { post: { picture } }, '', 'Instagram')}</div>`;
     const sideHtml = cur || made.length > 1 ? `
       ${cur && !(making && kind === 'photo') ? `<div class="studio-side-now"><h3>${kind === 'video' ? 'This video' : 'This photo'}</h3>${mediaActionsHtml(cur, Boolean(hand && hand.taskId))}</div>` : ''}
       ${made.length > 1 ? `<div class="studio-side-earlier"><h3>Earlier ones <span class="cal-count">${made.length}</span></h3><div class="studio-strip">${made.map((i) => `<button type="button" class="studio-thumb${i === cur ? ' on' : ''}" data-show-id="${escapeHtml(i.id)}" aria-pressed="${i === cur}" aria-label="${escapeHtml(i.title)}" title="${escapeHtml(i.title)}">${i.file && i.kind !== 'video' ? `<img src="${escapeHtml(mediaSrc(i))}" alt="" loading="lazy">` : licon(i.kind === 'video' ? 'video' : 'image-plus', 20)}</button>`).join('')}</div></div>` : ''}` : '';
@@ -7046,8 +7047,10 @@ async function renderStudio(view, opts = {}) {
     if (video) video.controls = true;
   }
   view.querySelectorAll('.studio-show, .studio-side').forEach((box) => box.addEventListener('click', (e) => {
-    const z = e.target.closest('[data-zoom]') || (e.target.closest('.can-zoom .pv-media img') && box.querySelector('[data-zoom]'));
+    const z = e.target.closest('[data-zoom]');
     if (z) { openZoom(z.dataset.zoom, z.dataset.zoomKind); return; }
+    const stage = e.target.closest('.can-zoom[data-zoom-src]');
+    if (stage && e.target.closest('.pv-media img, img.pv-media')) { openZoom(stage.dataset.zoomSrc, stage.dataset.zoomKind); return; }
     const b = e.target.closest('[data-show-app], [data-show-id]');
     if (!b) return;
     const kind = /video$/.test(box.id) ? 'video' : 'photo';
@@ -7064,7 +7067,7 @@ async function renderStudio(view, opts = {}) {
     // showing the chosen photo and its name, opening a list of small
     // pictures with names (search when there are many).
     selEl.innerHTML = sel
-      ? `<div class="studio-selected"><button type="button" class="studio-sel-pic" data-zoom="${escapeHtml(mediaSrc(sel))}" data-zoom-kind="photo" aria-label="See ${escapeHtml(sel.title)} big"><img src="${escapeHtml(mediaSrc(sel))}" alt="${escapeHtml(sel.title)}"><span class="zoom-btn" aria-hidden="true">${licon('maximize-2', 16)}</span></button><div class="studio-sel-body">${choices.length > 1 ? photoPickerHtml(choices, sel) : `<div class="media-title">${escapeHtml(sel.title)}</div>`}${mediaBadge(sel)}${sel.source === 'upload' ? `<div class="media-actions">${hand && hand.taskId ? `<button type="button" class="secondary-btn" data-m-post="${sel.id}">Add to this post</button>` : ''}<button type="button" class="media-del" data-m-del="${sel.id}">Delete</button></div>` : ''}</div></div>`
+      ? `<div class="studio-selected"><button type="button" class="studio-sel-pic" data-zoom="${escapeHtml(mediaSrc(sel))}" data-zoom-kind="photo" aria-label="See ${escapeHtml(sel.title)} big"><img src="${escapeHtml(mediaSrc(sel))}" alt="${escapeHtml(sel.title)}"></button><div class="studio-sel-body">${choices.length > 1 ? photoPickerHtml(choices, sel) : `<div class="media-title">${escapeHtml(sel.title)}</div>`}${mediaBadge(sel)}${sel.source === 'upload' ? `<div class="media-actions">${hand && hand.taskId ? `<button type="button" class="secondary-btn" data-m-post="${sel.id}">Add to this post</button>` : ''}<button type="button" class="media-del" data-m-del="${sel.id}">Delete</button></div>` : ''}</div></div>`
       : '';
     paintShow('photo');
     paintShow('video');
