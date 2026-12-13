@@ -238,6 +238,49 @@ async function pasteInto({ sceneFile, cutoutFile, cutBox, box, outFile }) {
   return { ok: true, placed: { x: ox, y: oy, w: tw, h: th }, gain: gain.map((g) => Math.round(g * 100) / 100) };
 }
 
+// Keep it exact (13 Dec 2026): the real product is placed first and the
+// image model only draws the scene around it, the way background-generation
+// tools do (github.com/Tialo/replacer; huggingface.co/yahoo-inc/
+// photo-background-generation, Apache-2.0). Where the product goes on an
+// empty W x H picture: standing in the middle, its bottom at 86% of the
+// height, at most 55% as tall and 60% as wide as the picture.
+// box: [ymin, xmin, ymax, xmax] from 0 to 1000, as Gemini gives boxes.
+function placeBox({ cutBox, W, H }) {
+  const pw = cutBox.x1 - cutBox.x0 + 1; const ph = cutBox.y1 - cutBox.y0 + 1;
+  const scale = Math.min((0.6 * W) / pw, (0.55 * H) / ph);
+  const w = Math.max(1, Math.round(pw * scale)); const h = Math.max(1, Math.round(ph * scale));
+  const x = Math.round(W / 2 - w / 2); const y = Math.round(0.86 * H - h);
+  const k = (v, n) => Math.round((v / n) * 1000);
+  return { x, y, w, h, box: [k(y, H), k(x, W), k(y + h, H), k(x + w, W)] };
+}
+
+// The real product alone on a plain light-grey picture, for the image model
+// to draw a scene around. Returns { box } (placeBox's).
+const GREY = 236;
+async function placeOnCanvas({ cutoutFile, cutBox, W, H, outFile }) {
+  const { w: cw, h: ch } = await size(cutoutFile);
+  const cut = await readRgba(cutoutFile, cw, ch);
+  const at = placeBox({ cutBox, W, H });
+  const pw = cutBox.x1 - cutBox.x0 + 1; const ph = cutBox.y1 - cutBox.y0 + 1;
+  const planes = [0, 1, 2, 3].map((c) => {
+    const p = new Uint8Array(pw * ph);
+    for (let y = 0; y < ph; y++) for (let x = 0; x < pw; x++) p[y * pw + x] = cut[((cutBox.y0 + y) * cw + cutBox.x0 + x) * 4 + c];
+    return resize1(p, pw, ph, at.w, at.h);
+  });
+  const img = Buffer.alloc(W * H * 3, GREY);
+  for (let y = 0; y < at.h; y++) {
+    for (let x = 0; x < at.w; x++) {
+      const X = at.x + x; const Y = at.y + y;
+      if (X < 0 || Y < 0 || X >= W || Y >= H) continue;
+      const a = planes[3][y * at.w + x] / 255;
+      if (!a) continue;
+      for (let c = 0; c < 3; c++) img[(Y * W + X) * 3 + c] = Math.round(planes[c][y * at.w + x] * a + GREY * (1 - a));
+    }
+  }
+  await writeJpg(outFile, img, W, H);
+  return { box: at.box };
+}
+
 // The model takes minutes on a laptop's processor. It runs in a process of
 // its own at low priority, so the dashboard keeps answering while it works.
 function cutOutInWorker(inFile, outFile, { modelDir } = {}) {
@@ -263,4 +306,4 @@ if (require.main === module && process.argv.includes('--cutout')) {
   });
 }
 
-module.exports = { createCutout, cutOutInWorker, pasteInto, keepMain, resize1, size, MODEL_URL };
+module.exports = { createCutout, cutOutInWorker, pasteInto, placeBox, placeOnCanvas, keepMain, resize1, size, MODEL_URL };

@@ -762,6 +762,46 @@ async function pollUntilDone(m, id, max = 100) {
     assert.match(it.realNote, /^The product in the new photo is turned/);
   });
 
+  await test('keep it exact: the real product is placed first, the AI draws around it, and it goes back on the same spot', async () => {
+    const { placeBox } = require('../cutout');
+    const at = placeBox({ cutBox: { x0: 279, y0: 100, x1: 408, y1: 558 }, W: 1024, H: 1024 });
+    assert.deepStrictEqual([at.box[2], at.box[0] < at.box[2], at.h <= 0.55 * 1024 + 1, Math.abs(at.x + at.w / 2 - 512) <= 1], [860, true, true, true], 'stands in the middle, bottom at 86%');
+    const cut = fakeCutTools();
+    cut.places = [];
+    cut.place = async (o) => { cut.places.push(o); fs.writeFileSync(o.outFile, JPG); return { box: [297, 434, 860, 566] }; };
+    const { m, apis } = setup({ extra: { cutTools: cut } });
+    geminiAll(apis, { box: [300, 430, 858, 570] });
+    const sent = [];
+    const inner = apis.gemini;
+    apis.gemini = (url, opts) => {
+      if (!url.includes('gemini-flash-latest') && !url.includes('-tts:')) sent.push(JSON.parse(opts.body).contents[0].parts);
+      return inner(url, opts);
+    };
+    const up = m.addUpload('', { name: 'Shampoo', base64: PNG.toString('base64') }).item;
+    let it = (await m.generateImages('', { sourceId: up.id, preset: 'lifestyle', aspect: '4:5', count: 1, scene: 'bathroom shelf' })).items[0];
+    assert.deepStrictEqual([cut.places[0].W, cut.places[0].H], [896, 1120]);
+    assert.strictEqual(sent[0][1].inlineData.mimeType, 'image/jpeg', 'the placed picture is sent, not the owner\'s photo');
+    assert.match(sent[0][0].text, /plain light-grey background\. Keep the product exactly where it is/);
+    assert.strictEqual(it.pose, 'exact');
+    assert.strictEqual(it.realProduct, true);
+    assert.deepStrictEqual(cut.pastes[0].box, [297, 434, 860, 566], 'pasted where it was placed, not where the finder drew its box');
+    // The model moved its copy: the real one goes where the copy is.
+    geminiAll(apis, { box: [100, 50, 500, 300] });
+    await m.generateImages('', { sourceId: up.id, preset: 'clean', aspect: '1:1', count: 1 });
+    assert.deepStrictEqual(cut.pastes[1].box, [100, 50, 500, 300]);
+    // The finder sees nothing: the real product still goes on its spot.
+    geminiAll(apis, { box: null });
+    it = (await m.generateImages('', { sourceId: up.id, preset: 'clean', aspect: '1:1', count: 1 })).items[0];
+    assert.strictEqual(it.realProduct, true);
+    assert.deepStrictEqual(cut.pastes[2].box, [297, 434, 860, 566]);
+    // Let the AI pose it: the owner's photo is sent and nothing is placed.
+    geminiAll(apis);
+    it = (await m.generateImages('', { sourceId: up.id, preset: 'clean', aspect: '1:1', count: 1, pose: 'ai' })).items[0];
+    assert.strictEqual(cut.places.length, 3);
+    assert.strictEqual(it.pose, 'ai');
+    assert.strictEqual(m.status().exact, true);
+  });
+
   await test('real product: off in the online copy', async () => {
     const cut = fakeCutTools();
     const { m, apis } = setup({ env: { GEMINI_API_KEY: 'g', ONLINE: '1' }, extra: { cutTools: cut } });

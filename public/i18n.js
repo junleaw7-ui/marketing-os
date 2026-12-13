@@ -13,6 +13,10 @@
     // Goal, funnel, customer stages (13 Dec 2026)
     ['Main goal', 'Matlamat utama', '主要目标'],
     ['Your Instagram', 'Instagram anda', '你的 Instagram'],
+    // AI photos: Keep it exact (13 Dec 2026)
+    ['Your product', 'Produk anda', '你的产品'],
+    ['Keep it exact', 'Kekalkan sama', '保持原样'],
+    ['Let the AI pose it', 'Biar AI susun', '让 AI 摆放'],
     // Online copy (13 Dec 2026, the owner's own words in Chinese)
     ['This needs Marketing OS installed on your own computer.', 'Perlu pasang Marketing OS di komputer anda sendiri.', '需要安装到自己电脑上才能使用'],
     ['This file is too big for the online copy (3 MB at most). On your own computer there is no such limit.', 'Fail ini terlalu besar untuk salinan dalam talian (paling banyak 3 MB). Di komputer anda sendiri tiada had ini.', '这个文件对在线版来说太大了（最多 3 MB）。在你自己的电脑上没有这个限制。'],

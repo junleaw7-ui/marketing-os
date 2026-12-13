@@ -103,6 +103,11 @@ const MOTIONS = {
 };
 // For models that make sound: background sound only, never words.
 const VIDEO_SOUND = 'Sound: soft, natural background sound that fits the scene (room tone, gentle ambience, light everyday sounds). No talking, voice-over, singing or lyrics.';
+// Keep it exact: the picture sent is the real product alone on plain grey
+// (cutout.js placeOnCanvas); the model only draws around it.
+const KEEP_PLACED = 'The photo shows the product alone on a plain light-grey background. Keep the product exactly where it is, at the same size and angle: do not move, turn, resize or redraw it, and keep the same framing (no zooming in or out). Replace only the plain grey background with the new scene, and give the product a surface to stand on, with shadows and light that match the scene.';
+// The empty picture the product is placed on, for each size.
+const CANVAS = { '1:1': [1024, 1024], '4:5': [896, 1120], '9:16': [768, 1344], '16:9': [1344, 768] };
 const KEEP_PRODUCT_VIDEO = 'The product itself stays still and unchanged the whole time: the same shape, colours, label, logo and printed text. No new objects in front of it, no people, no text or captions on screen. Realistic, calm motion.';
 // Only when the owner's own idea asks for a person (asksForPerson).
 const KEEP_PRODUCT_VIDEO_PERSON = KEEP_PRODUCT_VIDEO.replace('no people,', 'only the one person asked for, who stays beside or behind it and never covers the label,');
@@ -549,13 +554,16 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
 
   // Puts the real product over the drawn one in a saved AI photo. The
   // model's own picture is kept as aiFile. Returns the fields to save.
-  async function putRealBack(business, src, item) {
+  // placed: Keep it exact's box. The real product goes back on that very
+  // spot unless the model clearly moved its copy, then where the copy is.
+  async function putRealBack(business, src, item, placed = null) {
     const cut = await ensureCutout(business, realOf(business, src));
     if (!cut) return { realProduct: false, realNote: 'Your product could not be cut out of your photo, so this is the AI\'s copy of it.' };
     const dir = dirFor(business);
     const aiFile = item.file;
     const buf = fs.readFileSync(path.join(dir, aiFile));
-    const box = await findProduct(buf, (sniffImage(buf) || {}).mime || 'image/png').catch(() => null);
+    const found = await findProduct(buf, (sniffImage(buf) || {}).mime || 'image/png').catch(() => null);
+    const box = placed ? (found && movedFrom(placed, found) ? found : placed) : found;
     if (!box) return { realProduct: false, realNote: 'The product could not be found in this photo, so this is the AI\'s copy of it.' };
     const file = `${item.id}-real.jpg`;
     const r = await cutTools.paste({ sceneFile: path.join(dir, aiFile), cutoutFile: path.join(dir, cut.file), cutBox: cut.box, box, outFile: path.join(dir, file) });
@@ -564,6 +572,17 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
       return { realProduct: false, realNote: `${(r && r.skip) || 'It could not be placed'}. This is the AI's copy of it.`.replace(/^./, (c) => c.toUpperCase()) };
     }
     return { realProduct: true, file, aiFile, productBox: box };
+  }
+
+  // The model's copy is somewhere else than where the product was placed:
+  // its middle moved by more than 8% of the picture, or its size changed by
+  // more than a third.
+  function movedFrom(a, b) {
+    const mid = (x) => [(x[0] + x[2]) / 2, (x[1] + x[3]) / 2];
+    const [ay, ax] = mid(a); const [by, bx] = mid(b);
+    const area = (x) => (x[2] - x[0]) * (x[3] - x[1]);
+    const r = area(b) / Math.max(1, area(a));
+    return Math.abs(ay - by) > 80 || Math.abs(ax - bx) > 80 || r < 0.56 || r > 1.78;
   }
 
   // Shared daily limits (all businesses), so a stuck button can't run up a bill.
@@ -596,6 +615,7 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
   function status() {
     const u = usage();
     return {
+      exact: keepReal,
       gemini: { ready: Boolean(geminiKey()), model: cfg.imageModel, priceUsd: cfg.imagePriceUsd },
       higgsfield: {
         ready: Boolean(hfKey()), model: cfg.videoModel, known: Boolean(VIDEO_MODELS[cfg.videoModel]),
@@ -698,7 +718,7 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
     }
   }
 
-  async function generateImages(business, { sourceId, preset, scene, aspect, count, draft, postId } = {}) {
+  async function generateImages(business, { sourceId, preset, scene, aspect, count, draft, postId, pose } = {}) {
     if (!geminiKey()) return { error: 'Gemini is not set up: add GEMINI_API_KEY to .env and restart the dashboard.' };
     if (!PRESETS[preset]) return { error: 'Pick a kind of photo.' };
     if (!ASPECTS[aspect]) return { error: 'Pick a size.' };
@@ -715,9 +735,30 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
       addUsage('images', -n);
       return { error: 'Type a few words about the setting for this kind of photo, then try again.' };
     }
-    const prompts = Array.from({ length: n }, (_, i) => (written.length ? buildWrittenImagePrompt(preset, written[i]) : buildImagePrompt(preset, idea)));
+    // Keep it exact (the default): the real product is placed on an empty
+    // picture first and the model draws only the scene around it. Let the AI
+    // pose it: the model draws the whole photo and the real product is put
+    // back over its copy when the shape still fits.
+    let placed = null;
+    let sendBuf = s.buf; let sendMime = s.type.mime;
+    if (keepReal && pose !== 'ai' && CANVAS[aspect] && cutTools.place) {
+      const real = realOf(business, s.src);
+      if (!cutReady(business, getItem(business, real && real.id))) step('Cutting your product out of your photo (the first time takes a few minutes)');
+      const cut = await ensureCutout(business, real);
+      if (cut) {
+        const [W, H] = CANVAS[aspect];
+        const placedFile = path.join(dirFor(business), `${real.id}-placed-${aspect.replace(':', 'x')}.jpg`);
+        try {
+          const r = await cutTools.place({ cutoutFile: path.join(dirFor(business), cut.file), cutBox: cut.box, W, H, outFile: placedFile });
+          placed = r.box;
+          sendBuf = fs.readFileSync(placedFile); sendMime = 'image/jpeg';
+        } catch (err) { log(`[exact] ${business || 'marketing-os'} could not place the product, the AI poses it: ${err.message}`); }
+      }
+      step('Making your photos');
+    }
+    const prompts = Array.from({ length: n }, (_, i) => [written.length ? buildWrittenImagePrompt(preset, written[i]) : buildImagePrompt(preset, idea), placed ? KEEP_PLACED : ''].filter(Boolean).join(' '));
     const bodyFor = (prompt) => ({
-      contents: [{ role: 'user', parts: [{ text: prompt }, { inlineData: { mimeType: s.type.mime, data: s.buf.toString('base64') } }] }],
+      contents: [{ role: 'user', parts: [{ text: prompt }, { inlineData: { mimeType: sendMime, data: sendBuf.toString('base64') } }] }],
       generationConfig: { responseModalities: ['TEXT', 'IMAGE'], imageConfig: { aspectRatio: aspect } },
     });
     const url = `${geminiBase}/v1beta/models/${encodeURIComponent(cfg.imageModel)}:generateContent`;
@@ -746,7 +787,7 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
       const item = {
         id, kind: 'photo', source: 'gemini', file, parentId: s.src.id, rootId: s.src.rootId || s.src.id,
         title: `${PRESETS[preset].label}${idea ? `: ${clean(idea, 60)}` : ''}`,
-        preset, scene: idea, aspect, model: cfg.imageModel, prompt: prompts[k], written: Boolean(written.length), check: 'pending', createdAt: now(),
+        preset, scene: idea, aspect, model: cfg.imageModel, prompt: prompts[k], written: Boolean(written.length), pose: placed ? 'exact' : 'ai', check: 'pending', createdAt: now(),
         ...origin({ draft, postId }),
       };
       idx.items.push(item);
@@ -761,7 +802,7 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
       step(cutReady(business, getItem(business, real && real.id)) ? 'Putting your real product into the photos' : 'Cutting your product out of your photo (the first time takes a few minutes)');
       out = [];
       for (const item of made) {
-        const fields = await putRealBack(business, s.src, item).catch((err) => ({ realProduct: false, realNote: `Your real product could not be put in (${err.message}). This is the AI's copy of it.` }));
+        const fields = await putRealBack(business, s.src, item, placed).catch((err) => ({ realProduct: false, realNote: `Your real product could not be put in (${err.message}). This is the AI's copy of it.` }));
         log(`[real] ${business || 'marketing-os'} ${item.id} ${fields.realProduct ? 'real product put back' : `kept the AI copy: ${fields.realNote}`}`);
         out.push(update(business, item.id, fields) || item);
       }
@@ -787,6 +828,7 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
     idx.items = idx.items.filter((i) => i.id !== id);
     writeIndex(business, idx);
     for (const f of [item.file, item.aiFile, item.cutout]) if (f) fs.rmSync(path.join(dirFor(business), f), { force: true });
+    for (const k of Object.keys(CANVAS)) fs.rmSync(path.join(dirFor(business), `${id}-placed-${k.replace(':', 'x')}.jpg`), { force: true });
     fs.rmSync(path.join(dirFor(business), `${id}-parts`), { recursive: true, force: true });
     fs.rmSync(path.join(dirFor(business), `${id}-shots`), { recursive: true, force: true });
     log(`[delete] ${business || 'marketing-os'} ${id}`);

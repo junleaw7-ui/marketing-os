@@ -3460,7 +3460,7 @@ app.delete('/ads/sales/:id', (req, res) => {
 const CUTOUT = require('./cutout');
 const MEDIA = createMedia({
   root: ROOT, clientsDir: CLIENTS_DIR, settings: SETTINGS, writePrompts: writeMediaPrompts, step: (label) => RUNS.step(label),
-  cutTools: { cutOut: (inFile, outFile) => CUTOUT.cutOutInWorker(inFile, outFile), paste: CUTOUT.pasteInto },
+  cutTools: { cutOut: (inFile, outFile) => CUTOUT.cutOutInWorker(inFile, outFile), paste: CUTOUT.pasteInto, place: CUTOUT.placeOnCanvas },
 });
 MEDIA.resume(['', ...listClients()]);
 

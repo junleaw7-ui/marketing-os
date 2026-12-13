@@ -6940,6 +6940,9 @@ async function renderStudio(view, opts = {}) {
           <label class="brief-label">How many
             <select id="st-count">${[1, 2, 3, 4].map((n) => `<option value="${n}"${n === 2 ? ' selected' : ''}>${n}</option>`).join('')}</select>
           </label>
+          ${st.exact ? `<label class="brief-label">Your product
+            <select id="st-pose"><option value="exact">Keep it exact</option><option value="ai">Let the AI pose it</option></select>
+          </label>` : ''}
         </div>
         ${useCanva ? `<fieldset class="studio-canva-modes"${st.canva.ready ? '' : ' disabled'}>
           <legend class="brief-label">What should Canva make?</legend>
@@ -7190,6 +7193,7 @@ async function renderStudio(view, opts = {}) {
       body: {
         clientName: client, sourceId: sel.id, preset: preset(), scene: sceneEl.value,
         aspect: view.querySelector('#st-aspect').value, count: Number(view.querySelector('#st-count').value),
+        pose: (view.querySelector('#st-pose') || {}).value || 'exact',
         ...madeFor(),
       },
       dropOnOpen: Boolean(opts.sheet),
