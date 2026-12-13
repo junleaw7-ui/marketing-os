@@ -383,7 +383,7 @@ function createBoosts({ root, clientsDir, settings, actions, scheduler, labelFor
     const meta = metaFor(b.business, b.mode);
     const camp = await meta.get(b.meta.campaign, { fields: 'status' });
     const ads = await meta.get(`${b.meta.campaign}/ads`, { fields: 'effective_status,ad_review_feedback' });
-    const sums = await meta.get(`${b.meta.campaign}/insights`, { fields: 'spend,reach', date_preset: 'maximum' });
+    const sums = await meta.get(`${b.meta.campaign}/insights`, { fields: 'spend,reach,clicks,actions', date_preset: 'maximum' });
     const fresh = find(b.business, b.id);
     if (!fresh || fresh.state !== b.state) return; // stopped or continued meanwhile
     const ad = (ads.data || [])[0] || {};
@@ -391,6 +391,11 @@ function createBoosts({ root, clientsDir, settings, actions, scheduler, labelFor
     const was = fresh.state;
     fresh.spentSen = Math.round((parseFloat(row.spend) || 0) * 100); // ringgit → sen
     fresh.reach = Number(row.reach) || 0;
+    // Clicks and messages started (13 Dec 2026, for ad campaigns): null when
+    // Meta gave none, never a guess.
+    fresh.clicks = row.clicks === undefined ? null : Number(row.clicks) || 0;
+    const msg = (row.actions || []).find((x) => /messaging_conversation_started/.test(x.action_type || ''));
+    fresh.messages = msg ? Number(msg.value) || 0 : (row.actions ? 0 : null);
     fresh.checkedAt = now();
     if (fresh.endAt <= now()) fresh.state = 'finished';
     else if (camp.status !== 'ACTIVE') fresh.state = 'stopped';
@@ -448,7 +453,7 @@ function createBoosts({ root, clientsDir, settings, actions, scheduler, labelFor
 
   function view(b) {
     return {
-      id: b.id, draft: b.draft, mode: b.mode, state: b.state, post: b.post, who: b.whoText, total: b.totalSen / 100, spent: b.spentSen / 100, reach: b.reach,
+      id: b.id, draft: b.draft, mode: b.mode, state: b.state, post: b.post, who: b.whoText, total: b.totalSen / 100, spent: b.spentSen / 100, reach: b.reach, clicks: b.clicks ?? null, messages: b.messages ?? null, action: b.action,
       days: b.days, startAt: new Date(b.startAt).toISOString(), endAt: new Date(b.endAt).toISOString(), checkedAt: b.checkedAt ? new Date(b.checkedAt).toISOString() : '', note: b.note || '',
       canStop: ON.includes(b.state) && Boolean(b.meta.campaign), canContinue: b.state === 'stopped' && b.endAt > now(),
       manageUrl: b.mode === 'live' && b.meta.campaign ? `https://adsmanager.facebook.com/adsmanager/manage/campaigns?act=${account(b.business).id}&selected_campaign_ids=${b.meta.campaign}` : '',

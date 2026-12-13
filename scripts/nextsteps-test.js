@@ -125,18 +125,14 @@ test('competitors: none followed, a stale one, a promo, and posting pace', () =>
 
 const campaignsView = (campaigns, posts) => ({ range, campaigns, posts, measured: posts.filter((p) => p.results).length });
 
-test('campaigns: clear winner, close call, and too few', () => {
+test('posts: no campaign comparison (13 Dec 2026), only missing numbers', () => {
   const posts = [{ campaign: 'Raya', results: {} }, { campaign: 'CNY', results: {} }];
   const win = nextSteps('campaigns', campaignsView([
     { name: 'Raya', measured: 3, avgViews: 400 }, { name: 'CNY', measured: 2, avgViews: 200 },
   ], posts));
-  assert.deepStrictEqual(kinds(win), ['keep:best']);
-  const close = nextSteps('campaigns', campaignsView([
-    { name: 'Raya', measured: 3, avgViews: 220 }, { name: 'CNY', measured: 2, avgViews: 200 },
-  ], posts));
-  assert.deepStrictEqual(kinds(close), ['wait:close']);
-  const few = nextSteps('campaigns', campaignsView([{ name: 'Raya', measured: 1, avgViews: 220 }], [...posts, { campaign: 'Raya', results: null }]));
-  assert.deepStrictEqual(kinds(few), ['fix:missing', 'wait:few']);
+  assert.ok(!kinds(win).some((k) => /best|close|few/.test(k)));
+  const missing = nextSteps('campaigns', campaignsView([], [...posts, { results: null }]));
+  assert.deepStrictEqual(kinds(missing), ['fix:missing']);
 });
 
 test('unknown tab or an error view gives nothing', () => {

@@ -131,13 +131,13 @@ function createTiktokAds({ settings = {}, fx, fetchImpl, pretend, labelFor = (b)
     const c = ((await api.get('campaign/get', { filtering: { campaign_ids: [ext.campaign] } })).list || [])[0] || {};
     const a = ((await api.get('ad/get', { filtering: { ad_ids: [ext.ad] } })).list || [])[0] || {};
     const r = ((await api.get('report/integrated/get', {
-      report_type: 'BASIC', data_level: 'AUCTION_CAMPAIGN', dimensions: ['campaign_id'], metrics: ['spend', 'reach'],
+      report_type: 'BASIC', data_level: 'AUCTION_CAMPAIGN', dimensions: ['campaign_id'], metrics: ['spend', 'reach', 'clicks'],
       filtering: [{ field_name: 'campaign_ids', filter_type: 'IN', filter_value: JSON.stringify([ext.campaign]) }], query_lifetime: true,
     })).list || [])[0] || {};
     const m = r.metrics || {};
     const s = String(a.secondary_status || '');
     const state = c.operation_status !== 'ENABLE' ? 'stopped' : /NOT_APPROVED|REJECT/.test(s) ? 'rejected' : /AUDIT|REVIEW/.test(s) ? 'review' : 'running';
-    return { state, spentSen: toSen(m.spend), reach: Number(m.reach) || 0, note: state === 'rejected' ? `TikTok did not allow this ad. ${a.reject_reason || 'TikTok Ads Manager shows why.'}` : '' };
+    return { state, spentSen: toSen(m.spend), reach: Number(m.reach) || 0, clicks: m.clicks === undefined ? null : Number(m.clicks) || 0, note: state === 'rejected' ? `TikTok did not allow this ad. ${a.reject_reason || 'TikTok Ads Manager shows why.'}` : '' };
   }
 
   // A TikTok link and its Spark Ads code, before anything is asked of TikTok.

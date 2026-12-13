@@ -44,7 +44,7 @@ function createPretend({ file = '', now = () => Date.now(), currency = 'MYR', ac
     if (/^act_\w+$/.test(p)) return json({ id: p, currency, account_status: accountStatus, min_daily_budget: minDaily });
     const [id, edge] = p.split('/');
     if (!nodes[id]) return bad(`Unknown object ${id}.`);
-    if (edge === 'insights') return json({ data: [{ spend: '0', reach: '0' }] });
+    if (edge === 'insights') return json({ data: [{ spend: '0', reach: '0', clicks: '0', actions: [] }] });
     if (edge === 'ads') {
       const ads = Object.values(nodes).filter((x) => x.type === 'ad' && nodes[x.adset_id].campaign_id === id);
       return json({ data: ads.map((x) => ({ id: x.id, effective_status: statusOf(x) })) });

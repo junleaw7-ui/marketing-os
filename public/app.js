@@ -4361,7 +4361,6 @@ const POST_COLS = [
   { key: 'day', label: 'Out on', fmt: postDay },
   { key: 'platform', label: 'App' },
   { key: 'topic', label: 'Post' },
-  { key: 'campaign', label: 'Campaign' },
   { key: 'format', label: 'Kind' },
   { key: 'views', label: 'Views', num: true, fmt: (v) => NUM(v) },
   { key: 'likes', label: 'Likes', num: true, fmt: (v) => NUM(v) },
@@ -4425,7 +4424,7 @@ async function renderInsPosts(el) {
   let v; let c;
   try {
     [v, c] = await Promise.all([
-      getDash(`/dash/numbers?${insParams()}${f.campaign ? `&campaign=${encodeURIComponent(f.campaign)}` : ''}${f.platform ? `&platform=${encodeURIComponent(f.platform)}` : ''}`),
+      getDash(`/dash/numbers?${insParams()}${f.platform ? `&platform=${encodeURIComponent(f.platform)}` : ''}`),
       getDash(`/results/campaigns?${insParams()}`),
     ]);
   } catch (err) { el.innerHTML = `<div class="empty-state">${escapeHtml(err.message)}</div>`; return; }
@@ -4438,7 +4437,6 @@ async function renderInsPosts(el) {
     `<div class="kpi ins-kpi"><div class="l">Waiting for numbers</div><div class="ins-kpi-row"><span class="n">${NUM(waiting)}</span></div><div class="t">${waiting ? '<a href="#ins-edit" data-next-jump="ins-edit">Add them</a>' : 'Every post has numbers'}</div></div>`,
   ].join('');
   const days = v.byWeekday.filter((d) => d.posts);
-  const named = c.campaigns.filter((x) => x.name);
   const tableSpec = { id: 'posts', title: 'Every post', cols: POST_COLS, rows: v.table, sort: 'day', empty: 'No posts went out in this range.' };
   el.innerHTML = `
     ${insChipsHtml(f)}
@@ -4447,10 +4445,9 @@ async function renderInsPosts(el) {
       ${days.length >= 2 ? '<div class="ic-card" data-chart="weekday"></div>' : ''}
       ${insDonutHtml({ title: 'Posts by kind', unit: 'posts', parts: v.byFormat.map((x) => ({ label: x.name, value: x.posts })) })}
     </div>` : ''}
-    <div class="ins-lists${v.byFormat.filter((x) => x.avgViews !== null).length > 1 && named.length ? '' : ' ins-lists-one'}">
-      ${v.byFormat.filter((x) => x.avgViews !== null).length > 1 ? barListHtml({ title: 'Views a post, by kind', valueHead: 'Views a post', rows: v.byFormat.map((x) => ({ key: x.name, label: x.name, value: x.avgViews, sub: `${x.measured} of ${x.posts} with views` })) }) : ''}
-      ${named.length ? barListHtml({ title: 'Views a post, by campaign', valueHead: 'Views a post', filter: 'campaign', active: f.campaign, rows: named.map((x) => ({ key: x.name, label: x.name, value: x.avgViews, sub: `${x.measured} of ${x.posts} post${x.posts === 1 ? '' : 's'} with numbers${x.orders ? ` · ${NUM(x.orders)} orders or enquiries` : ''}` })) }) : ''}
-    </div>
+    ${v.byFormat.filter((x) => x.avgViews !== null).length > 1 ? `<div class="ins-lists ins-lists-one">
+      ${barListHtml({ title: 'Views a post, by kind', valueHead: 'Views a post', rows: v.byFormat.map((x) => ({ key: x.name, label: x.name, value: x.avgViews, sub: `${x.measured} of ${x.posts} with views` })) })}
+    </div>` : ''}
     ${insTableHtml(tableSpec)}
     ${insReadLine(v)}
     ${insNextHtml(c.next)}
@@ -4478,8 +4475,8 @@ function renderPostNumbersEdit(box, posts, reload) {
         return `<li data-id="${escapeHtml(x.id)}">
           <div class="ins-post-row">
             <div><b>${x.platform ? `${escapeHtml(x.platform)} · ` : ''}${escapeHtml(x.topic)}</b>
-              <div class="ins-report-meta">${x.campaign ? `Campaign: ${escapeHtml(x.campaign)}` : 'No campaign'}${wk ? ` · week of ${escapeHtml(wk)}` : ''}</div>
-              <div>${r ? `${escapeHtml(resultsLine(r))} <span class="ins-report-meta">(${r.source === 'meta' ? 'from Meta' : 'typed'})</span>` : '<span class="ins-report-meta">No numbers yet</span>'}</div>
+              ${wk ? `<div class="ins-report-meta">Week of ${escapeHtml(wk)}</div>` : ''}
+              <div>${r ? `${escapeHtml(resultsLine(r))} <span class="ins-report-meta">(${r.source === 'meta' ? 'read by itself' : 'typed'})</span>` : '<span class="ins-report-meta">No numbers yet</span>'}</div>
             </div>
             ${r && r.source === 'meta' ? '' : `<button type="button" class="secondary-btn" data-pr-open>${r ? 'Change' : 'Add the numbers'}</button>`}
           </div>
@@ -5487,12 +5484,7 @@ function postBodyHtml(t, sched) {
           </div>
           <div class="post-foot">
             <label class="week-check"><input type="checkbox" class="week-done" ${t.done ? 'checked' : ''} aria-label="Posted: ${escapeHtml(t.topic)}"> <span>Posted</span></label>
-            <button type="button" class="link-btn post-campaign-btn" data-act="campaign">${t.campaign ? 'Change the campaign' : '+ Campaign'}</button>
             <button type="button" class="link-btn week-remove">Remove this post</button>
-          </div>
-          <div class="post-campaign-edit" hidden>
-            <input type="text" class="post-campaign-input" list="week-campaigns" maxlength="60" value="${escapeHtml(t.campaign || '')}" placeholder="e.g. Christmas brunch" aria-label="Campaign for ${escapeHtml(t.topic)}">
-            <button type="button" class="secondary-btn post-btn" data-act="campaign-save">Save</button>
           </div>
         </div>
       </div>
@@ -5506,18 +5498,16 @@ function daysUntil(date) {
   return Math.round((Date.parse(`${date}T00:00:00Z`) - Date.UTC(today.getFullYear(), today.getMonth(), today.getDate())) / 864e5);
 }
 
-// Posts in one list: those of the soonest campaign first, then campaigns
-// without a date, then posts in no campaign, then campaigns that have passed.
+// Posts in one list (13 Dec 2026: posts have no campaign; a campaign is a
+// group of ads): the soonest post day first, then posts with no day, then
+// the ones whose day has passed.
 function postListHtml(plan, sched) {
   const at = (t) => {
-    if (!t.campaign) return 2e6;
-    const day = (plan.campaignDates || {})[t.campaign];
-    const left = daysUntil(day && day.date);
+    const left = daysUntil(t.postAt);
     return left === null ? 1e6 : left < 0 ? 3e6 - left : left;
   };
-  const campaigns = plan.campaigns || [];
-  const tasks = plan.tasks.map((t) => ({ t, at: at(t), c: campaigns.indexOf(t.campaign) }))
-    .sort((a, b) => a.at - b.at || a.c - b.c).map((x) => x.t);
+  const tasks = plan.tasks.map((t, i) => ({ t, at: at(t), i }))
+    .sort((a, b) => a.at - b.at || a.i - b.i).map((x) => x.t);
   return `<ul class="week-tasks">${tasks.map((t) => postCardHtml(t, sched)).join('')}</ul>`;
 }
 
@@ -5828,15 +5818,6 @@ function wirePostCards(el, plan, client, rerender, sched = {}) {
       'out-cancel': () => cancelScheduled(t.post.when.out, rerender),
       // Pay to show this post to more people (boost-view.js).
       advertise: () => openAdvertise({ links: [...((t.post.when.out && t.post.when.out.links) || []), ...(t.post.when.link ? [t.post.when.link] : [])], draft: wordsDraft || '', app: adAppOf(t.platform), text: t.topic || '' }),
-      campaign: () => {
-        const box = card.querySelector('.post-campaign-edit');
-        box.hidden = !box.hidden;
-        if (!box.hidden) box.querySelector('input').focus();
-      },
-      'campaign-save': async () => {
-        await patch(t.id, { campaign: card.querySelector('.post-campaign-input').value });
-        rerender();
-      },
       results: () => {
         const box = card.querySelector('.post-results-form');
         box.hidden = !box.hidden;
@@ -5903,9 +5884,6 @@ function wirePostCards(el, plan, client, rerender, sched = {}) {
           } catch (err) { showToast(err.message, 'error'); }
         });
       }
-      card.querySelector('.post-campaign-input').addEventListener('keydown', (e) => {
-        if (e.key === 'Enter') { e.preventDefault(); actions['campaign-save']().catch((err) => showToast(err.message, 'error')); }
-      });
       card.querySelector('.week-done').addEventListener('change', async (e) => {
         try {
           await patch(t.id, { done: e.target.checked });
@@ -6102,7 +6080,6 @@ async function renderHomeWeek(el) {
         </div>
         ${learnHtml(data.learn, false)}
         ${postListHtml(plan, sched)}
-        <datalist id="week-campaigns">${(plan.campaigns || []).map((c) => `<option value="${escapeHtml(c)}"></option>`).join('')}</datalist>
       </section>`;
   }
 

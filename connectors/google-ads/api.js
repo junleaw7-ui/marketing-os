@@ -118,12 +118,12 @@ function createGoogleAds({ settings = {}, fetchImpl, pretend, mediaFile = () => 
   }
 
   async function read(api, ext) {
-    const row = (await api.search(`SELECT campaign.status, campaign.primary_status, metrics.cost_micros, metrics.impressions FROM campaign WHERE campaign.resource_name = '${ext.campaign}'`))[0] || {};
+    const row = (await api.search(`SELECT campaign.status, campaign.primary_status, metrics.cost_micros, metrics.impressions, metrics.clicks FROM campaign WHERE campaign.resource_name = '${ext.campaign}'`))[0] || {};
     const c = row.campaign || {};
     const m = row.metrics || {};
     const p = String(c.primaryStatus || '');
     const state = c.status !== 'ENABLED' ? 'stopped' : p === 'NOT_ELIGIBLE' ? 'rejected' : p === 'PENDING' ? 'review' : 'running';
-    return { state, spentSen: Math.round((Number(m.costMicros) || 0) / MICROS), reach: Number(m.impressions) || 0, note: state === 'rejected' ? 'Google did not allow this ad. Google Ads shows why.' : '' };
+    return { state, spentSen: Math.round((Number(m.costMicros) || 0) / MICROS), reach: Number(m.impressions) || 0, clicks: m.clicks === undefined ? null : Number(m.clicks) || 0, note: state === 'rejected' ? 'Google did not allow this ad. Google Ads shows why.' : '' };
   }
 
   function readPost({ link, landing, headline, description, logo }) {

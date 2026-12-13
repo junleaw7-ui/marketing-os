@@ -27,6 +27,7 @@ const { createBoosts } = require('./connectors/meta-ads/boosts');
 const { createAdBudget } = require('./ad-budget');
 const { createAppAds } = require('./app-ads');
 const { createAppPosts } = require('./app-posts');
+const { createAdCampaigns } = require('./ad-campaigns');
 const { createAppTokens } = require('./connectors/app-tokens');
 const { createTiktokAds } = require('./connectors/tiktok-ads/api');
 const { createTiktokPretend } = require('./connectors/tiktok-ads/pretend');
@@ -1121,6 +1122,8 @@ const BOOSTS = createBoosts({
   root: ROOT, clientsDir: CLIENTS_DIR, settings: SETTINGS, actions: ACTIONS, scheduler: SCHEDULER, budget: AD_BUDGET,
   labelFor: (name) => businessLabel(name), paused: () => actionsPaused(), log: adLog,
 });
+// Ad campaigns: groups of ads on any app with their own money and dates.
+const AD_CAMPAIGNS = createAdCampaigns({ root: ROOT });
 const APP_ADS = createAppAds({ root: ROOT, actions: ACTIONS, budget: AD_BUDGET, adapters: AD_APPS, labelFor: (name) => businessLabel(name), paused: () => actionsPaused(), log: adLog });
 // A post's video to the TikTok inbox (draft) or YouTube (private), after Approve.
 const APP_POSTS = createAppPosts({
@@ -1399,6 +1402,12 @@ app.post('/actions/:id/decide', async (req, res) => {
   // refuses it), the owner raises the pot first.
   const overWhy = decision === 'approve' ? ownerOnlyWhy(item) : '';
   if (overWhy && shownRole(req) !== 'admin') return res.status(403).json({ error: `${overWhy} It waits in their Needs you.` });
+  // An ad in a campaign: the campaign must still be on and have its money.
+  if (decision === 'approve' && (BOOSTS.isBoost(item) || APP_ADS.isAppAd(item))) {
+    const camp = AD_CAMPAIGNS.list(item.business || '').find((c) => c.actions.includes(item.id));
+    const why = camp ? AD_CAMPAIGNS.room(item.business || '', camp.id, Number(item.payload && item.payload.totalSen) || 0, allAds(item.business || ''), ACTIONS.list(item.business || ''), item.id) : '';
+    if (why) return res.status(409).json({ error: why });
+  }
   let executor = null;
   if (decision === 'approve' && !BOOSTS.isBoost(item) && !APP_ADS.isAppAd(item) && !APP_POSTS.isAppPost(item)) {
     executor = executorFor(item.connector);
@@ -3159,7 +3168,7 @@ function campaignsView(b, q, items, live) {
     range = r.range;
     tasks = tasks.filter((t) => RANGES.inRange(RANGES.dayOf(t.postAt) || RANGES.dayOf(t.week), range));
   }
-  const out = RESULTS.campaignResults({ tasks, actions: ACTIONS.list(b), insights: items });
+  const out = RESULTS.campaignResults({ tasks, actions: ACTIONS.list(b), insights: items, textOf: postWords });
   // Which posts carry a video, for the video rules in What to do next.
   const videos = new Set(MEDIA.list(b).filter((i) => i.kind === 'video').map((i) => i.id));
   out.posts = out.posts.map((p) => ({ ...p, video: videos.has(p.media) }));
@@ -3419,10 +3428,7 @@ function mediaRoute(handler, { write = true } = {}) {
 app.get('/boosts', mediaRoute(async (b) => { await BOOSTS.sync(); return { status: BOOSTS.status(b), ads: BOOSTS.list(b) }; }, { write: false }));
 app.get('/boosts/posts', mediaRoute((b) => BOOSTS.posts(b), { write: false }));
 // The Check step: saves a waiting action. Nothing is made at Meta yet.
-app.post('/boosts/prepare', mediaRoute(async (b, body, req) => {
-  const out = await BOOSTS.prepare(b, body);
-  return out.error ? out : { ...out, action: actionView(ACTIONS.claim(out.action.id, who(req)) || out.action) };
-}));
+app.post('/boosts/prepare', mediaRoute((b, body, req) => inCampaign(b, body, req, () => BOOSTS.prepare(b, body))));
 app.put('/boosts/limits', mediaRoute((b, body) => BOOSTS.saveLimits(b, body)));
 
 /* ---------- One pot for every app's ads (owner sets, no model) ---------- */
@@ -3438,8 +3444,57 @@ app.put('/ad-budget', mediaRoute((b, body) => AD_BUDGET.save(b, body)));
 app.get('/app-ads', mediaRoute(async (b) => { await APP_ADS.sync(); return { ads: APP_ADS.list(b) }; }, { write: false }));
 app.post('/app-ads/prepare', mediaRoute(async (b, body, req) => {
   if (body.app === 'tiktok' && !FX.usdToMyr()) await FX.refresh().catch(() => {});
-  const out = await APP_ADS.prepare(b, body);
-  return out.error ? out : { ...out, action: actionView(ACTIONS.claim(out.action.id, who(req)) || out.action) };
+  return inCampaign(b, body, req, () => APP_ADS.prepare(b, body));
+}));
+
+/* ---------- Ad campaigns (ad-campaigns.js) ---------- */
+// Every app's ads, in one shape, for adding up per campaign.
+const allAds = (b) => [...BOOSTS.list(b).map((a) => ({ ...a, app: 'meta' })), ...APP_ADS.list(b)];
+// An ad goes in a campaign: the one picked (body.campaign) or a new one
+// (body.newCampaign), with room for its money. The campaign is made only when
+// the ad's check went through.
+async function inCampaign(b, body, req, prepare) {
+  const fresh = body.newCampaign && typeof body.newCampaign === 'object' ? body.newCampaign : null;
+  const totalSen = Math.round((Number(String(body.total || '').replace(/[^\d.]/g, '')) || 0) * 100);
+  let made = null;
+  if (fresh) {
+    if (Math.round((Number(String(fresh.total || '').replace(/[^\d.]/g, '')) || 0) * 100) < totalSen) return { error: 'The campaign\'s money must cover this ad at least.' };
+    const c = AD_CAMPAIGNS.create(b, fresh, memberName(req));
+    if (c.error) return c;
+    made = c.campaign;
+  }
+  const id = made ? made.id : String(body.campaign || '');
+  const why = AD_CAMPAIGNS.room(b, id, totalSen, allAds(b), ACTIONS.list(b));
+  if (why) { if (made) AD_CAMPAIGNS.remove(b, made.id); return { error: why }; }
+  const out = await prepare();
+  if (out.error) { if (made) AD_CAMPAIGNS.remove(b, made.id); return out; }
+  AD_CAMPAIGNS.attach(b, id, out.action.id);
+  return { ...out, campaign: id, action: actionView(ACTIONS.claim(out.action.id, who(req)) || out.action) };
+}
+app.get('/ad-campaigns', mediaRoute(async (b) => {
+  await Promise.all([BOOSTS.sync().catch(() => {}), APP_ADS.sync().catch(() => {})]);
+  return { campaigns: AD_CAMPAIGNS.summarize(b, allAds(b), ACTIONS.list(b)), goals: AD_CAMPAIGNS.GOALS };
+}, { write: false }));
+app.post('/ad-campaigns/:id/add-money', mediaRoute((b, body, req) => {
+  const out = AD_CAMPAIGNS.addMoney(b, req.params.id, body.amount);
+  if (!out.error) logLine('actions.log', JSON.stringify({ time: new Date().toISOString(), event: `added money to ad campaign ${out.campaign.name}`, business: b || 'root', by: who(req), summary: `+RM ${body.amount}` }));
+  return out.error ? out : { ok: true };
+}));
+// Stop: every ad in it that Marketing OS runs is stopped; guided ones are
+// stopped by the person in the app (the answer says which).
+app.post('/ad-campaigns/:id/stop', mediaRoute(async (b, body, req) => {
+  const c = AD_CAMPAIGNS.find(b, req.params.id);
+  if (!c) return { error: 'That campaign is not here.' };
+  const ads = allAds(b).filter((a) => c.actions.includes(a.action));
+  const left = [];
+  for (const a of ads) {
+    if (!a.canStop) { if (a.way === 'guided' && ['opened', 'running'].includes(a.state)) left.push(a.app); continue; }
+    // eslint-disable-next-line no-await-in-loop
+    const r = a.app === 'meta' ? await BOOSTS.stop(b, a.id, who(req)) : await APP_ADS.stop(b, a.id, who(req));
+    if (r && r.error) left.push(a.app);
+  }
+  AD_CAMPAIGNS.markStopped(b, c.id);
+  return { ok: true, left: [...new Set(left)] };
 }));
 app.post('/app-ads/:id/put-in', mediaRoute((b, body, req) => APP_ADS.putIn(b, req.params.id, body.amount, who(req))));
 app.post('/app-ads/:id/ended', mediaRoute((b, body, req) => APP_ADS.ended(b, req.params.id, body.spent, who(req))));

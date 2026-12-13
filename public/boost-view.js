@@ -110,6 +110,7 @@
         ${thumb(ad.post)}
         <div class="bo-main">
           <div class="bo-top">${appIcon(app, 18)}<b data-no-i18n>${esc(short(title, 70))}</b>${ad.mode === 'test' ? testTag : ''}</div>
+          ${ad.campaignName ? `<small class="bo-camp-of">${licon('tag', 13)} <span data-no-i18n>${esc(ad.campaignName)}</span></small>` : ''}
           ${stepperHtml(ad)}
           ${ad.note ? `<p class="bo-note${['stopped', 'finished', 'cancelled'].includes(ad.state) ? '' : ' is-bad'}">${esc(ad.note)}</p>` : ''}
           ${guided ? '' : `<div class="bo-spent" role="img" aria-label="${esc(`${money(ad.spent)} of ${money(ad.total)} spent`)}"><span style="width:${share.toFixed(1)}%"></span></div>`}
@@ -127,11 +128,40 @@
       </li>`;
   }
 
+  /* ---- Campaigns: groups of ads with their own money (ad-campaigns.js) ---- */
+  const dash = (v, f = NUM) => (v === null || v === undefined ? '–' : f(v));
+  const shortDay = (d) => new Date(`${d}T00:00:00`).toLocaleDateString('en-MY', { day: 'numeric', month: 'short' });
+  function campCard(c, i) {
+    const used = c.total ? Math.min(100, ((c.total - c.left) / c.total) * 100) : 0;
+    const spentShare = c.total ? Math.min(100, (c.spent / c.total) * 100) : 0;
+    const on = c.state === 'on';
+    const num = (label, v, f) => `<div><dt>${label}</dt><dd>${dash(v, f)}</dd></div>`;
+    return `
+      <li class="cp-card sp-card k-${esc(c.next.kind)}" data-camp="${esc(c.id)}" style="--i:${i}">
+        <div class="cp-top"><b data-no-i18n>${esc(c.name)}</b><span class="cp-tag">${esc(c.next.label)}</span></div>
+        <small class="cp-sub"><span>${esc(c.goalLabel)}</span> · <span>${esc(shortDay(c.start))} – ${esc(shortDay(c.end))}</span>${c.apps.length ? ` · ${c.apps.map((a) => appIcon(a, 14)).join('')}` : ''}</small>
+        <div class="cp-money" role="img" aria-label="${esc(`${money(c.spent)} spent of ${money(c.total)}`)}"><span class="cp-held" style="width:${used.toFixed(1)}%"></span><span class="cp-spent" style="width:${spentShare.toFixed(1)}%"></span></div>
+        <div class="bo-facts"><span><b>${money(c.spent)}</b> <span>spent of</span> ${money(c.total)}</span><span><b>${money(c.left)}</b> <span>left for new ads</span></span></div>
+        <dl class="cp-nums">${num('Reached', c.reach)}${num('Clicks', c.clicks)}${num('Messages', c.messages)}${num(`Cost a ${c.resultLabel.replace(/s$/, '').replace('people reached', 'person reached')}`, c.costPerResult, money)}</dl>
+        ${c.next.why ? `<p class="cp-why">${esc(c.next.why)}</p>` : ''}
+        <div class="bo-acts">
+          ${on ? `<button type="button" class="secondary-btn" data-cp="advertise">${licon('megaphone', 15)} <span>Add an ad</span></button>` : ''}
+          ${isOwner() && c.state !== 'ended' ? `<button type="button" class="secondary-btn" data-cp="money">${licon('plus', 15)} <span>Add money</span></button>` : ''}
+          ${on ? `<button type="button" class="link-btn" data-cp="stop">${licon('pause', 15)} <span>Stop the campaign</span></button>` : ''}
+        </div>
+        <form class="bo-type cp-add" hidden><label><span>Add to this campaign</span><span class="bo-money"><span>RM</span><input type="text" inputmode="decimal" data-no-mic name="amount" required aria-label="How much to add, in ringgit"></span></label><button type="submit" class="secondary-btn">Add</button></form>
+      </li>`;
+  }
+
   function paintAds(box, data, first) {
-    const { ads } = data;
+    const { ads, campaigns = [] } = data;
+    const names = new Map(campaigns.flatMap((c) => c.ads.map((id) => [id, c.name])));
+    ads.forEach((a) => { a.campaignName = names.get(a.id) || ''; });
     const fresh = first && !box.querySelector('[data-ad]'); // cards rise in once
     box.innerHTML = `
-      <div class="bo-head"><h2 class="ic-title">Your ads</h2><button type="button" class="run-btn" data-bo="new">${licon('megaphone', 16)} <span>Advertise a post</span></button></div>
+      <div class="bo-head"><h2 class="ic-title">Campaigns</h2><button type="button" class="run-btn" data-bo="new">${licon('megaphone', 16)} <span>Advertise a post</span></button></div>
+      ${campaigns.length ? `<ul class="cp-list${fresh ? ' is-in' : ''}">${campaigns.slice(0, box.dataset.allc ? campaigns.length : 4).map(campCard).join('')}</ul>${campaigns.length > 4 && !box.dataset.allc ? `<button type="button" class="link-btn" data-bo="allc"><span>Show all</span> ${campaigns.length}</button>` : ''}` : '<div class="empty-state">No campaigns yet. Advertise a post to start one.</div>'}
+      ${ads.length ? '<div class="bo-head"><h2 class="ic-title">Your ads</h2></div>' : ''}
       ${ads.length ? `<ul class="bo-list${fresh ? ' is-in' : ''}">${ads.slice(0, box.dataset.all ? ads.length : 3).map(adCard).join('')}</ul>${ads.length > 3 && !box.dataset.all ? `<button type="button" class="link-btn" data-bo="all"><span>Show all</span> ${ads.length}</button>` : ''}` : ''}`;
     hydrateIcons(box);
   }
@@ -140,7 +170,9 @@
   async function allAds() {
     const [meta, apps] = await Promise.all([get('/boosts'), get('/app-ads').catch(() => ({ ads: [] }))]);
     const ads = [...meta.ads.map((a) => ({ ...a, app: 'meta', way: 'server' })), ...apps.ads].sort((a, b) => Date.parse(b.startAt) - Date.parse(a.startAt));
-    return { ads, status: meta.status };
+    let campaigns = [];
+    try { ({ campaigns } = await get('/ad-campaigns')); } catch (err) { /* shown without campaigns */ }
+    return { ads, status: meta.status, campaigns };
   }
 
   async function loadAds(box, first) {
@@ -163,6 +195,19 @@
     const had = kept[state.activeClient];
     if (had) paintAds(box, had, false);
     box.addEventListener('submit', async (e) => {
+      const cf = e.target.closest('.cp-add');
+      if (cf) {
+        e.preventDefault();
+        const btn = cf.querySelector('button');
+        btn.disabled = true;
+        try {
+          await send(`/ad-campaigns/${encodeURIComponent(cf.closest('[data-camp]').dataset.camp)}/add-money`, { amount: cf.amount.value.trim() });
+          showToast('Added.', 'success');
+          document.activeElement.blur();
+          loadAds(box, true);
+        } catch (err) { btn.disabled = false; fieldError(cf.querySelector('input'), err.message); }
+        return;
+      }
       const f = e.target.closest('.bo-type');
       if (!f) return;
       e.preventDefault();
@@ -178,8 +223,27 @@
       } catch (err) { btn.disabled = false; fieldError(f.querySelector('input'), err.message); }
     });
     box.addEventListener('click', async (e) => {
+      const cb = e.target.closest('[data-cp]');
+      if (cb) {
+        const card = cb.closest('[data-camp]');
+        const what = cb.dataset.cp;
+        if (what === 'advertise') { openAdvertise({ campaign: card.dataset.camp }); return; }
+        if (what === 'money') { const f = card.querySelector('.cp-add'); f.hidden = !f.hidden; if (!f.hidden) f.querySelector('input').focus(); return; }
+        if (what === 'stop') {
+          const name = card.querySelector('.cp-top b').textContent;
+          if (!(await confirmDelete({ title: `Stop "${name}"?`, confirmLabel: 'Stop', warnings: ['Every ad in it that Marketing OS runs stops now. No new ads go in it.'] }))) return;
+          cb.disabled = true;
+          try {
+            const out = await send(`/ad-campaigns/${encodeURIComponent(card.dataset.camp)}/stop`, {});
+            showToast(out.left && out.left.length ? `Stopped. Stop it yourself on ${out.left.map((a) => APP_NAME[a]).join(', ')} too.` : 'The campaign is stopped.', 'success');
+          } catch (err) { showToast(err.message, 'error'); }
+          loadAds(box, true);
+        }
+        return;
+      }
       const btn = e.target.closest('[data-bo]');
       if (!btn) return;
+      if (btn.dataset.bo === 'allc') { box.dataset.allc = '1'; paintAds(box, kept[state.activeClient]); return; }
       const what = btn.dataset.bo;
       if (what === 'new') { openAdvertise(); return; }
       if (what === 'all') { box.dataset.all = '1'; paintAds(box, kept[state.activeClient]); return; }
@@ -216,7 +280,7 @@
   const isPost = (x, links) => links.some((l) => l === x.url || String(l).replace(/\/$/, '').endsWith(`/${x.id}`) || (x.url && String(l).split('?')[0].replace(/\/$/, '') === x.url.split('?')[0].replace(/\/$/, '')));
   const chip = (group, value, label, on) => `<button type="button" class="au-chip${on ? ' on' : ''}" data-g="${group}" data-v="${esc(value)}" aria-pressed="${on}"><span class="au-tick">${licon('check', 13)}</span><span>${label}</span></button>`;
 
-  async function openAdvertise({ links = [], draft = '', app: wanted = '', text = '' } = {}) {
+  async function openAdvertise({ links = [], draft = '', app: wanted = '', text = '', campaign: inCampaignId = '' } = {}) {
     let actionId = '';
     let asked = false; // left waiting for the owner: closing must not reject it
     const discard = async () => {
@@ -231,12 +295,19 @@
     let pot;
     let metaData;
     let metaList;
-    try { ({ budget: pot } = await get('/ad-budget')); } catch (err) { m.body.innerHTML = `<p class="bo-note is-bad">${esc(err.message)}</p>`; return; }
+    let camps = [];
+    try {
+      const [b, c] = await Promise.all([get('/ad-budget'), get('/ad-campaigns').catch(() => ({ campaigns: [] }))]);
+      pot = b.budget;
+      camps = (c.campaigns || []).filter((x) => x.state === 'on');
+    } catch (err) { m.body.innerHTML = `<p class="bo-note is-bad">${esc(err.message)}</p>`; return; }
     if (!m.wrap.isConnected) return;
     let app = wanted || appOf(links.join(' '));
     if (!pot.apps[app] || !pot.apps[app].on) app = APP_ORDER.find((a) => pot.apps[a].on) || 'meta';
     const owner = isOwner();
-    const form = { total: '', days: 5, where: 'malaysia', place: '', km: 10, link: '', spark: '', landing: '', headline: short(firstLine(text), 40), description: short(firstLine(text), 90), logo: localStorage.getItem('mos-ad-logo') || '' };
+    // The campaign the ad goes in: one that is on, or a new one ('').
+    const inDays = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+    const form = { campaign: camps.some((x) => x.id === inCampaignId) ? inCampaignId : camps.length ? camps[0].id : '', camp: { name: short(firstLine(text), 40), goal: 'see', total: '', end: '' }, total: '', days: 5, where: 'malaysia', place: '', km: 10, link: '', spark: '', landing: '', headline: short(firstLine(text), 40), description: short(firstLine(text), 90), logo: localStorage.getItem('mos-ad-logo') || '' };
 
     // The app picker: a pill that slides to the picked app.
     function appBar() {
@@ -301,6 +372,24 @@
     const linkFrom = (re) => links.find((l) => re.test(l)) || '';
 
     // The form for any app. target: { kind: 'meta', post } or { kind: 'app' }.
+    // Which campaign: chips for the ones that are on, and + New campaign
+    // with its name, goal, money and end day.
+    function campHtml() {
+      const c = form.camp;
+      if (!c.end) c.end = inDays(Math.max(form.days, 7));
+      return `<fieldset class="bo-camp"><legend>Campaign</legend>
+        <div class="au-groups">${camps.map((x) => chip('campaign', x.id, `${esc(short(x.name, 28))} <small>${esc(money(x.left))} left</small>`, form.campaign === x.id)).join('')}${chip('campaign', '', '+ New campaign', !form.campaign)}</div>
+        <div class="bo-newcamp" ${form.campaign ? 'hidden' : ''}>
+          <label class="bo-field"><span>Name</span><input type="text" class="bo-place" data-c="name" maxlength="60" value="${esc(c.name)}" placeholder="e.g. Year-end serum sale"></label>
+          <div class="au-groups" role="group" aria-label="What it is for">${[['see', 'More people see it'], ['messages', 'More messages'], ['visits', 'More visits']].map(([k, l]) => chip('goal', k, l, c.goal === k)).join('')}</div>
+          <div class="bo-camp-row">
+            <label class="bo-field"><span>Whole campaign, RM</span><input type="text" inputmode="decimal" class="bo-place" data-c="total" data-no-mic value="${esc(c.total)}" placeholder="Same as this ad"></label>
+            <label class="bo-field"><span>Ends</span><input type="date" class="bo-place" data-c="end" min="${inDays(0)}" value="${esc(c.end)}"></label>
+          </div>
+        </div>
+      </fieldset>`;
+    }
+
     async function setUp(target) {
       const s = pot.apps[app];
       const meta = target.kind === 'meta';
@@ -327,6 +416,7 @@
           <div class="bo-right">
             ${s.mode === 'test' ? testTag : ''}
             <div class="bo-sum"><span class="bo-total" role="text"></span><span class="bo-per">${guided ? '<span>held from this month\'s money for</span> <b class="bo-end"></b>' : '<b></b> <span>a day, ends</span> <b class="bo-end"></b>'}</span></div>
+            ${campHtml()}
             ${extra}
             <fieldset><legend>How much</legend>
               <div class="au-groups">${fit.map((v) => chip('total', v, money(v), Number(form.total) === v)).join('')}${chip('total', 'other', 'Other', Boolean(other))}</div>
@@ -379,6 +469,12 @@
         const g = c.dataset.g;
         m.body.querySelectorAll(`.au-chip[data-g="${g}"]`).forEach((b) => { const on = b === c; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
         error('');
+        if (g === 'campaign') {
+          form.campaign = c.dataset.v;
+          $('.bo-newcamp').hidden = Boolean(form.campaign);
+          return;
+        }
+        if (g === 'goal') { form.camp.goal = c.dataset.v; return; }
         if (g === 'total') {
           const own = c.dataset.v === 'other';
           $('.bo-money').hidden = !own;
@@ -392,6 +488,7 @@
       });
       otherIn.addEventListener('input', () => { form.total = otherIn.value.trim(); error(''); paint(); });
       m.body.querySelectorAll('[data-f]').forEach((i) => i.addEventListener('input', () => { form[i.dataset.f] = i.value; error(''); }));
+      m.body.querySelectorAll('[data-c]').forEach((i) => i.addEventListener('input', () => { form.camp[i.dataset.c] = i.value; error(''); }));
       const near = $('#bo-near-place');
       if (near) near.addEventListener('input', (e) => { form.place = e.target.value; error(''); });
       const back = $('[data-go="back"]');
@@ -402,9 +499,15 @@
         go.textContent = 'Checking…';
         error('');
         try {
+          const inCamp = form.campaign ? { campaign: form.campaign } : { newCampaign: { name: form.camp.name, goal: form.camp.goal, total: String(form.camp.total || form.total), end: form.camp.end } };
           const out = meta
-            ? await send('/boosts/prepare', { postId: target.post.id, draft, total: String(form.total), days: form.days, who: form.where === 'near' ? { where: 'near', place: form.place, km: form.km } : { where: 'malaysia' } })
-            : await send('/app-ads/prepare', { app, draft, text, total: String(form.total), days: form.days, link: form.link.trim(), spark: form.spark.trim(), landing: form.landing.trim(), headline: form.headline, description: form.description, logo: form.logo });
+            ? await send('/boosts/prepare', { ...inCamp, postId: target.post.id, draft, total: String(form.total), days: form.days, who: form.where === 'near' ? { where: 'near', place: form.place, km: form.km } : { where: 'malaysia' } })
+            : await send('/app-ads/prepare', { ...inCamp, app, draft, text, total: String(form.total), days: form.days, link: form.link.trim(), spark: form.spark.trim(), landing: form.landing.trim(), headline: form.headline, description: form.description, logo: form.logo });
+          // A new campaign is made with the check: pick it from now on.
+          if (!form.campaign && out.campaign) {
+            camps = [{ id: out.campaign, name: form.camp.name, left: Number(form.camp.total || form.total) - Number(form.total), state: 'on' }, ...camps];
+            form.campaign = out.campaign;
+          }
           actionId = out.action.id;
           asked = false;
           if (!m.wrap.isConnected || !m.wrap.classList.contains('is-open')) { discard(); return; } // closed meanwhile
@@ -433,6 +536,7 @@
           <div class="bo-right">
             ${test ? testTag : ''}
             <ul class="bo-check">
+              ${row('tag', 'Campaign', `<span data-no-i18n>${esc((camps.find((x) => x.id === form.campaign) || {}).name || '')}</span>`)}
               ${row('wallet', guided ? 'Held from this month' : 'Spends up to', esc(money(c.total)))}
               ${guided ? row('store', 'You put it in on', esc(APP_NAME[app])) : row('calendar', 'Stops by itself', esc(day(c.ends)))}
               ${c.who ? row('users', 'Who sees it', `<span data-no-i18n>${esc(c.who)}</span>`) : ''}

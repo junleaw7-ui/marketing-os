@@ -210,6 +210,7 @@ function createAppAds({ root, actions, budget, adapters = {}, labelFor = (b) => 
     const was = fresh.state;
     fresh.spentSen = got.spentSen;
     fresh.reach = got.reach;
+    if (got.clicks !== undefined) fresh.clicks = got.clicks;
     fresh.checkedAt = now();
     if (fresh.endAt <= now()) fresh.state = 'finished';
     else if (was !== 'stopped') fresh.state = got.state;
@@ -263,7 +264,7 @@ function createAppAds({ root, actions, budget, adapters = {}, labelFor = (b) => 
   function view(x) {
     return {
       id: x.id, app: x.app, way: x.way, mode: x.mode, state: x.state, post: x.post, total: x.totalSen / 100, spent: x.spentSen / 100,
-      putIn: x.putInSen == null ? null : x.putInSen / 100, reach: x.reach, days: x.days,
+      putIn: x.putInSen == null ? null : x.putInSen / 100, reach: x.reach, clicks: x.clicks ?? null, messages: null, action: x.action, days: x.days,
       startAt: new Date(x.startAt).toISOString(), endAt: new Date(x.endAt).toISOString(), checkedAt: x.checkedAt ? new Date(x.checkedAt).toISOString() : '', note: x.note || '',
       canStop: x.way === 'server' && ON.includes(x.state) && Boolean(x.ext.campaign), canPutIn: x.state === 'opened', canEnd: x.way === 'guided' && x.state === 'running',
       openUrl: x.way === 'guided' ? GUIDED[x.app].url : '', manageUrl: x.way === 'server' && x.mode === 'live' && x.ext.campaign ? adapters[x.app].manageUrl() : '',

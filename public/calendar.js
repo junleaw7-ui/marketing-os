@@ -180,7 +180,6 @@
           ${p.picture ? `<img class="cal-detail-pic" src="${escapeHtml(p.picture)}" alt="">` : ''}
           <p class="cal-detail-row">${appsOf(p.platform).map((a) => brandIcon(a, 20)).join('')} <span>${escapeHtml(p.platform || 'No app picked')}</span></p>
           <p class="cal-detail-row">${licon('clock', 16)} <span>${escapeHtml(when)}</span></p>
-          ${p.campaign ? `<p class="cal-detail-row">${licon('tag', 16)} <span>${escapeHtml(p.campaign)}</span></p>` : ''}
           ${out && out.result && ['failed', 'published', 'done'].includes(out.status) ? `<p class="post-hint">${escapeHtml(out.result)}</p>` : ''}
           ${out && out.links && out.links.length ? `<p>${out.links.map((u) => `<a class="chip-btn" href="${escapeHtml(u)}" target="_blank" rel="noopener">${licon('external-link', 14)} ${/instagram/.test(u) ? 'Instagram' : 'Facebook'}</a>`).join(' ')}</p>` : ''}
           ${!['scheduled', 'posted'].includes(s) ? `<label class="cal-detail-when">Post on<input type="datetime-local" id="cal-when" value="${p.at ? escapeHtml(toLocalInput(Date.parse(p.at))) : ''}"></label>` : ''}

@@ -347,7 +347,8 @@ function competitorsHeadline(v) {
   return n ? `You wrote ${plural(n, 'note')} about ${plural(who, 'competitor')} in ${v.range.label}.` : `You follow ${plural(v.competitors.length, 'competitor')}. None checked yet.`;
 }
 
-/* ---------- Post campaigns ---------- */
+/* ---------- Posts (13 Dec 2026: posts have no campaign; campaigns are
+   groups of ads, ad-campaigns.js) ---------- */
 
 function campaignsCards(d) {
   const cards = [];
@@ -355,29 +356,13 @@ function campaignsCards(d) {
   if (missing) {
     cards.push({
       key: 'missing', kind: 'fix', title: `Add the numbers for ${plural(missing, 'post')}`,
-      why: `${plural(missing, 'post')} that went out ${missing === 1 ? 'has' : 'have'} no numbers yet, so ${missing === 1 ? 'it is' : 'they are'} not in the campaign totals.`,
+      why: `${plural(missing, 'post')} that went out ${missing === 1 ? 'has' : 'have'} no numbers yet, so ${missing === 1 ? 'it is' : 'they are'} not in the totals.`,
       action: { label: 'Add the numbers', href: '#ins-posts' },
     });
   }
   if (!d.posts.length) {
-    cards.push({ key: 'none', kind: 'try', title: 'No posts went out in this range', why: 'Give the posts you plan a campaign name, so you can compare them here later.', action: PLAN });
+    cards.push({ key: 'none', kind: 'try', title: 'No posts went out in this range', why: 'Plan the week\'s posts, so there is something to compare here later.', action: PLAN });
     return pick(cards);
-  }
-  const named = d.campaigns.filter((c) => c.name);
-  const two = bestTwo(named);
-  if (!two) {
-    cards.push({ key: 'few', kind: 'wait', title: 'Need more data', why: `Compare once two campaigns each have at least ${MIN_GROUP} posts with numbers.` });
-  } else if (two[0].avgViews >= two[1].avgViews * CLEAR_WIN) {
-    cards.push({
-      key: 'best', kind: 'keep', title: `Keep doing “${short(two[0].name, 40)}”`,
-      why: `${two[0].name}: ${fmt(two[0].avgViews)} views a post (${plural(two[0].measured, 'post')}). Next best, ${two[1].name}: ${fmt(two[1].avgViews)} (${plural(two[1].measured, 'post')}).`,
-      action: { label: 'Start another post for it', href: startPost('offer', two[0].name) },
-    });
-  } else {
-    cards.push({
-      key: 'close', kind: 'wait', title: 'No clear winner yet',
-      why: `${two[0].name} and ${two[1].name} are close: ${fmt(two[0].avgViews)} and ${fmt(two[1].avgViews)} views a post. A few more posts will tell them apart.`,
-    });
   }
   cards.push(videoCard(d.posts), ...testCards(d.posts));
   return pick(cards);
@@ -452,10 +437,9 @@ function videoCard(posts) {
 }
 
 function campaignsHeadline(d) {
-  const named = new Set(d.posts.map((p) => p.campaign).filter(Boolean)).size;
   const when = d.range ? ` in ${d.range.label}` : '';
   if (!d.posts.length) return `No posts went out${when}.`;
-  return `${plural(d.posts.length, 'post')} went out${when}, in ${plural(named, 'campaign')}. ${fmt(d.measured)} ${d.measured === 1 ? 'has' : 'have'} numbers.`;
+  return `${plural(d.posts.length, 'post')} went out${when}. ${fmt(d.measured)} ${d.measured === 1 ? 'has' : 'have'} numbers.`;
 }
 
 const RULES = {
