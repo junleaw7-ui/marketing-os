@@ -132,8 +132,16 @@ right, search, filter, sort and download icons with drop-downs and chips, a
 heading row that stays above every cell, paging) and a side sheet with their
 messages, topics, groups and a note.
 The root profile ('' in the API) is AP Hair, a real business with its
-own Facebook and Instagram; TSH Resources Berhad and IDEX Professional
-under `clients/` hold test data. This agent does not handle
+own Facebook and Instagram. Since 15 Dec 2026 (the owner's choice) AP Hair
+also holds made-up records so every page has something to show: posts with
+typed numbers, customer messages and customers, sales, website orders and
+ad results in `memory/records/` (its own records folder; `ads.json` there
+comes before the real ad account, so take it away once that works), mixed
+in with its real records, so drafts and plans read them too. Its shop
+facts and contacts were read from aphairbeauty.com.my, and its competitors
+and trend finds are real web reads. TSH Resources Berhad and IDEX
+Professional under `clients/` keep only real data (read from their
+websites, and runs made for them); their made-up records were taken out. This agent does not handle
 accounting, HR, or operations tasks, for AP Hair or any other business.
 
 Skills can use connected apps through MCP (`connectors.json`,

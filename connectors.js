@@ -25,9 +25,13 @@ function createConnectors(root) {
   // in clients/<name>/records/ (CSV tables, plus ads.json for the Ad results
   // page). Without that folder it uses the shared tables in
   // connectors/sample-data/data/. One business never reads another's folder.
+  // The root profile (AP Hair) keeps its own in memory/records/.
   function recordsDir(clientName) {
     if (clientName && /^[a-z0-9-]+$/.test(clientName)) {
       const own = path.join(root, 'clients', clientName, 'records');
+      if (fs.existsSync(own)) return own;
+    } else if (!clientName) {
+      const own = path.join(root, 'memory', 'records');
       if (fs.existsSync(own)) return own;
     }
     return path.join(root, 'connectors', 'sample-data', 'data');

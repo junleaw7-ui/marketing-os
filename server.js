@@ -3304,7 +3304,7 @@ app.get('/past-posts', async (req, res) => {
     return {
       id: t.id, topic: t.topic, platform: t.platform || '', campaign: t.campaign || '', video: Boolean(t.video),
       at: r.postedAt || t.doneAt || (out && out.scheduledAt) || t.postAt || '',
-      words: words ? postText(words.body).slice(0, 2000) : '',
+      words: words ? postText(words.body).replace(/^\s*(Platform|Language)\s*:.*$/gim, '').trim().slice(0, 2000) : '',
       picture: media ? { id: media.id, url: media.url, kind: media.kind } : null,
       link: (r.results && r.results.link) || t.link || (out && out.links && out.links[0]) || '',
       results: r.results || null, here: Boolean(r.postedHere),

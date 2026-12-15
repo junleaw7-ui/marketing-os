@@ -6210,7 +6210,7 @@ async function renderPostsAdvice(el) {
   const history = await loadHistory().catch(() => []);
   // Every text that is not a post's (15 Dec 2026): plans, advice, number
   // notes and checks. A post's own words live on the post and in Past posts.
-  const items = history.filter((h) => ADVICE_SKILLS.has(h.skillName || h.skill) || (!h.post && !STUDIO_SKILLS.has(h.skillName || h.skill))).slice(0, 12);
+  const items = history.filter((h) => ADVICE_SKILLS.has(h.skillName || h.skill) || (!h.post && !STUDIO_SKILLS.has(h.skillName || h.skill) && (h.skillName || h.skill) !== 'reply-and-route')).slice(0, 12);
   el.innerHTML = `
     <details class="learn-box advice-box">
       <summary>Advice and plans${items.length ? ` <span class="ny-count">${items.length}</span>` : ''}</summary>

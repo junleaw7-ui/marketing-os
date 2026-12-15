@@ -399,7 +399,8 @@ function createAds({ root, clientsDir, settings, connectors, adsFetch, sample })
   function sampleFor(business) {
     const dir = connectors.recordsDir ? connectors.recordsDir(business) : '';
     const own = dir && path.join(dir, 'ads.json');
-    if (own && business && fs.existsSync(own)) {
+    const ownFolder = business || /[\\/]memory[\\/]records$/.test(dir);
+    if (own && ownFolder && fs.existsSync(own)) {
       try { return JSON.parse(fs.readFileSync(own, 'utf8')); } catch (err) { /* fall back to the shared sample */ }
     }
     return sample;
@@ -466,6 +467,11 @@ function createAds({ root, clientsDir, settings, connectors, adsFetch, sample })
   // sample ad account (Sample data app switched on), or nowhere yet.
   function sourceFor(business) {
     const linked = (id) => connectors.list(business).some((a) => a.id === id && a.linked);
+    // The business's own ad results file (records/ads.json) comes first while
+    // it is there; take it away to read the real ad account instead.
+    const dir = connectors.recordsDir ? connectors.recordsDir(business) : '';
+    const ownFolder = business || /[\\/]memory[\\/]records$/.test(dir);
+    if (ownFolder && dir && fs.existsSync(path.join(dir, 'ads.json')) && linked('sample-data')) return 'sample';
     if ((business || '') === liveBusiness() && adsFetch.adsConfigured() && linked('meta')) return 'meta';
     if (linked('sample-data')) return 'sample';
     return 'none';
