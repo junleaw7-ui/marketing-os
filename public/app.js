@@ -226,7 +226,6 @@ const SEARCH_PAGES = [
   ['#/inbox', 'Messages', 'WhatsApp, Gmail, Instagram and Facebook messages, with drafted replies'],
   ['#/posts', 'Plan this week', 'Plan the posts for the week'],
   ['#/calendar', 'Calendar', 'Every post on its day: planned, scheduled and posted'],
-  ['#/studio', 'Photos & videos', 'Product photos, AI photos and videos'],
   ['#/results', 'Ads', 'Facebook and Instagram ads'],
   ['#/profile', 'Brand profile', 'How your business sounds, facts, contacts and standard answers'],
   ['#/shop', 'Shop', 'Your products and prices, from files and screenshots'],
@@ -542,7 +541,8 @@ async function router() {
     } else if (route === '/insights') {
       await renderInsights(view);
     } else if (route === '/studio') {
-      await renderStudio(view);
+      // No Photos & videos page (15 Dec 2026): photos are made on the post.
+      location.hash = '#/posts';
     } else if (route === '/calendar') {
       await renderCalendar(view);
     } else if (route === '/ideas') {
@@ -5684,7 +5684,7 @@ function postStatus(t) {
   if (rung === 'picture') {
     const pic = t.post.picture;
     if ((pic.poster && pic.poster.state === 'making') || (pic.media && pic.media.making)) return ['Making the picture', 'busy'];
-    return [pic.media ? 'Check the picture' : 'Add a photo', 'todo'];
+    return [pic.media ? (isVideoTask(t) ? 'Check the video' : 'Check the picture') : isVideoTask(t) ? 'Add a video' : 'Add a photo', 'todo'];
   }
   if (t.post.check.warnings.length) return ['Things to check', 'todo'];
   return [send ? 'Ready to send' : 'Ready to post', 'ready'];
@@ -6002,7 +6002,7 @@ function wirePostCards(el, plan, client, rerender, sched = {}) {
       // types an idea, then clicks Make.
       'make-picture': () => {
         const tall = /stor(y|ies)|reel|tiktok/i.test(t.platform || '');
-        state.studioHandoff = { client, taskId: t.id, postTopic: t.topic, skillName: '', draft: '', ...(tall ? { aspect: '9:16' } : {}) };
+        state.studioHandoff = { client, taskId: t.id, postTopic: t.topic, skillName: '', draft: '', video: isVideoTask(t), ...(tall ? { aspect: '9:16' } : {}) };
         openStudioSheet(rerender);
       },
       write: () => writePostWords(t, client, rerender),
@@ -6034,7 +6034,7 @@ function wirePostCards(el, plan, client, rerender, sched = {}) {
       },
       deeper: () => openSkillPanel('final-publish-approval', { brief: `Give this post a last check before it goes out: ${brief}`, reference: wordsDraft, ...fromPost }),
       studio: () => {
-        state.studioHandoff = { client, taskId: t.id, postTopic: t.topic, skillName: '', draft: '' };
+        state.studioHandoff = { client, taskId: t.id, postTopic: t.topic, skillName: '', draft: '', video: isVideoTask(t) };
         openStudioSheet(rerender);
       },
       'studio-brief': async () => {
@@ -6665,7 +6665,7 @@ async function openScheduleForm(draftFile, body, opts = {}) {
         <label class="brief-label" for="sched-media">Photo or video
           <input type="file" id="sched-media" accept=".jpg,.jpeg,.png,.mp4,.mov">
         </label>
-        ${library.length ? `<label class="brief-label" for="sched-library">Or one from <a href="#/studio">Photos &amp; videos</a>
+        ${library.length ? `<label class="brief-label" for="sched-library">Or one of your photos
           <select id="sched-library"><option value="">None</option>${library.map((i) => `<option value="${escapeHtml(i.id)}"${i.id === opts.mediaId ? ' selected' : ''}>${escapeHtml(`${i.source === 'upload' ? 'Your photo' : i.kind === 'video' ? 'AI video (checked)' : 'AI photo (checked)'}: ${i.title}`)}</option>`).join('')}</select>
         </label>` : ''}
         <p class="sched-note">Facebook and Instagram posts need one. Photos up to 8 MB (.jpg, .png), videos up to 100 MB (.mp4, .mov; a Reel on Instagram). Marketing OS must be running at the post time.</p>
@@ -7020,12 +7020,12 @@ function openStudioFrom({ text, skillName, draft, taskId, postTopic, card, sheet
   state.studioHandoff = { ...(brief || {}), client: state.activeClient, skillName, draft, taskId: taskId || '', postTopic: postTopic || '' };
   if (document.getElementById('skill-overlay').classList.contains('open')) closeSkillPanel();
   // From a post card: over the card, then back to it.
-  if (typeof sheet === 'function') { openStudioSheet(sheet); return; }
-  if (currentRoute() === '/studio') router(); else location.hash = '#/studio';
+  openStudioSheet(typeof sheet === 'function' ? sheet : () => { if (['/', '/posts'].includes(currentRoute())) router(); });
 }
 
-// Photos & videos over a post card (its Picture step), so the owner never
-// leaves the post. Closing it shows the card again with what was made.
+// The photo and video tools over a post card (its Picture or Video step);
+// there is no Photos & videos page any more (15 Dec 2026), so this is the
+// only place they open. The owner never leaves the post. Closing it shows the card again with what was made.
 async function openStudioSheet(onClosed) {
   const old = document.getElementById('studio-sheet');
   if (old) old.remove();
@@ -7169,13 +7169,13 @@ async function renderStudio(view, opts = {}) {
   view.innerHTML = `
     ${tabsHtml}
     <div class="hero hero-wide">
-      <h1>${opts.sheet ? 'Picture for this post' : 'Photos &amp; videos'}</h1>
+      <h1>${hand && hand.video ? 'Video for this post' : 'Picture for this post'}</h1>
     </div>
     ${handBanner}
     <div class="studio-status" id="st-status" role="status"></div>
     <div class="studio-grid">
-      <section class="studio-card" data-st-step="1">
-        <h2><span class="studio-step">1</span> Your product photo</h2>
+      <section class="studio-card">
+        <h2>Your product photo</h2>
         <div class="studio-source">
         <div id="st-selected"></div>
         <label class="studio-drop">
@@ -7184,8 +7184,8 @@ async function renderStudio(view, opts = {}) {
         </label>
         </div>
       </section>
-      <section class="studio-card" data-st-step="2">
-        <h2><span class="studio-step">2</span> New picture<span class="studio-lock" hidden>${licon('lock', 14)} Finish step 1 first</span></h2>
+      <section class="studio-card" id="st-photo-card">
+        <h2>Make a photo</h2>
         <div class="studio-split">
         <div class="studio-show" id="st-show-photo"></div>
         <div class="studio-form">
@@ -7233,8 +7233,8 @@ async function renderStudio(view, opts = {}) {
         </div>
         </div>
       </section>
-      <section class="studio-card" data-st-step="3">
-        <h2><span class="studio-step">3</span> Video<span class="studio-lock" hidden>${licon('lock', 14)} Finish step 2 first</span></h2>
+      <section class="studio-card" id="st-video-card">
+        <h2>Make a video</h2>
         <div class="studio-split">
         <div class="studio-show" id="st-show-video"></div>
         <div class="studio-form">
@@ -7266,6 +7266,7 @@ async function renderStudio(view, opts = {}) {
 
   // What is being made here is for this post or draft (or the page itself).
   const client = state.activeClient;
+  if (hand && hand.video) view.querySelector('.studio-grid').classList.add('is-video');
   const forWhat = hand ? hand.taskId || hand.draft || '' : '';
   const photosKey = `${client}|photos|${forWhat}`;
   const runFor = { client, href: opts.sheet ? '#/posts' : '#/studio', detail: (hand && hand.postTopic) || '', meta: { postId: (opts.sheet && hand && hand.taskId) || '' } };
@@ -7368,27 +7369,7 @@ async function renderStudio(view, opts = {}) {
     makeBtn.disabled = !sel || !st.gemini.ready || photoLimit() || Boolean(RUNS.running(photosKey));
     videoBtn.disabled = !sel || !st.higgsfield.ready || videoLimit();
     view.querySelector('#st-status').innerHTML = statusHtml();
-    lockSteps(sel);
   };
-  // One step at a time (15 Dec 2026, the owner's choice): step 2 opens once
-  // there is a product photo, step 3 once a new picture is made and checked.
-  // A step still locked is grey and cannot be used.
-  function lockSteps(sel) {
-    const done = [Boolean(sel), items.some((i) => i.source !== 'upload' && mediaUsable(i))];
-    view.querySelectorAll('[data-st-step]').forEach((sec) => {
-      const n = Number(sec.dataset.stStep);
-      const locked = n > 1 && !done[n - 2];
-      const finished = n < 3 && done[n - 1];
-      sec.classList.toggle('is-locked', locked);
-      sec.classList.toggle('is-done', finished && !locked);
-      sec.inert = locked;
-      sec.setAttribute('aria-disabled', String(locked));
-      const lock = sec.querySelector('.studio-lock');
-      if (lock) lock.hidden = !locked;
-      const num = sec.querySelector('.studio-step');
-      if (num) num.innerHTML = finished && !locked ? licon('check', 13) : String(n);
-    });
-  }
   function paintPreset() {
     const p = st.presets[preset()];
     sceneEl.placeholder = STUDIO_PLACEHOLDERS[preset()] || '';

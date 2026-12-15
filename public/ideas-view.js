@@ -69,10 +69,10 @@ function ideaMakeSheet(idea, { onDone } = {}) {
   }));
 }
 
-// The post's Ad film, over the page (Photos & videos as a sheet, Ad film open).
+// The post's Ad film, over the page (the post's video tools, Ad film open).
 function openAdFilm({ taskId, topic, way = 'auto', kind = 'hero', idea = null, filmId = '' }) {
   state.studioHandoff = {
-    client: state.activeClient, taskId, postTopic: topic, skillName: '', draft: '', aspect: '9:16',
+    client: state.activeClient, taskId, postTopic: topic, skillName: '', draft: '', aspect: '9:16', video: true,
     adFilm: { way, kind, filmId, idea: idea ? { id: idea.id, title: idea.title, angle: idea.angle || '', from: idea.from, ref: idea.ref || '' } : null },
   };
   openStudioSheet(() => { if (currentRoute() === '/posts') router(); });

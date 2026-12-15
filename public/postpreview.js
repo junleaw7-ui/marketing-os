@@ -42,7 +42,7 @@
     if ((m && m.making) || (pic.poster && pic.poster.state === 'making')) return `<div class="${cls} pv-nopic is-making">${licon('image-plus', 30)}<span>Making it…</span></div>`;
     if (pic.hint) return `<div class="${cls} pv-nopic is-hint">${licon('image-plus', 30)}<span>${esc(pic.hint)}</span></div>`;
     if (!pic.needed) return '';
-    return `<button type="button" class="${cls} pv-nopic" data-act="${pic.draft ? 'studio-brief' : 'make-picture'}">${licon('image-plus', 30)}<span>Add a photo</span></button>`;
+    return `<button type="button" class="${cls} pv-nopic" data-act="${pic.draft ? 'studio-brief' : 'make-picture'}">${licon('image-plus', 30)}<span>${typeof isVideoTask === 'function' && isVideoTask(t) ? 'Add a video' : 'Add a photo'}</span></button>`;
   }
 
   function frame(kind, t, text, platform) {

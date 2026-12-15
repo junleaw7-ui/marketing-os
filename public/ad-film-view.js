@@ -263,7 +263,7 @@ const AdFilm = (() => {
       if (t.dataset.check) {
         await ctx.reload();
         const item = ctx.items().find((i) => i.id === t.dataset.check);
-        if (item) ctx.compare(item); else showToast('That picture is not in Photos & videos any more.', 'error');
+        if (item) ctx.compare(item); else showToast('That picture is not in your photos any more.', 'error');
         return;
       }
       if (t.dataset.unlook) {

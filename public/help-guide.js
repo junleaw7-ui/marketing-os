@@ -17,7 +17,7 @@
       'Each row is one post: the app, the topic, its step dots and what it still needs. The soonest post day is first.',
       'Click a row to open its card. A card has four steps: Words, Picture (Video on a video post), Post and Results.',
       'In Words, change the draft if you like and press Use this.',
-      'Add a photo opens Photos & videos for that post.',
+      'Add a photo (Add a video on a video post) opens the photo tools over the post: your product photo, Make a photo and Make a video, in any order. Check every AI photo against your real product before it can go out.',
       'Post (Send for WhatsApp and email): pick Now or At a time. The brand check runs first, then Approve.',
       'For an app you post yourself, Post copies the words, opens the app and finishes the post. Undo is there for a few seconds.',
     ] },
@@ -36,12 +36,6 @@
       'Every draft the assistant wrote for this business, newest first.',
       'Click one to read it in full.',
       'A draft that belongs to a post is also on that post’s card in Posts.',
-    ] },
-    studio: { title: 'Photos & videos', shot: 'studio', steps: [
-      'Step 1: upload a real photo of your product. Steps 2 and 3 stay grey until the step before is done.',
-      'Step 2: type an idea in a few words (or none) and press Make. The real product is kept; only the scene around it is new.',
-      'Check every AI photo against your real product. Until you confirm it, it says Needs check and cannot be posted.',
-      'Step 3: make a short video from a checked photo: Moving photos (free), AI opening or All AI.',
     ] },
     profile: { title: 'Brand profile', shot: 'profile', steps: [
       'How your business sounds is what every draft follows. Change it and Save; each save is kept as a version.',

@@ -23,7 +23,6 @@ const MENU = [
       { href: '#/calendar', label: 'Calendar', on: (r) => r === '/calendar' },
       { href: '#/ideas', label: 'Ideas', on: (r) => r === '/ideas' },
       { href: '#/history', label: 'All drafts', on: (r) => r === '/history' },
-      { href: '#/studio', label: 'Photos & videos', on: (r) => r === '/studio' },
       { href: '#/profile', label: 'Brand profile', on: (r) => r === '/profile' || r === '/library' },
       { href: '#/shop', label: 'Shop', on: (r) => r === '/shop' },
       { href: '#/activity', label: 'Activity', count: 'waiting', on: (r) => r === '/activity' },
