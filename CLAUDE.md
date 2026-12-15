@@ -252,6 +252,35 @@ hooks). The server drops a hook that is too long, promises or names a
 competitor, and a competitor or trend topic whose link is not in the saved
 finds. The picked topic and hook go into the brief; `script-writing` and the
 video's Hook line use that hook word for word. Picking is optional.
+**Ideas and the Ad film** (15 Dec 2026, the owner's choices after three
+Douyin AI ad film tutorials). Insights → Competitors has a **competitor ad
+library** (`ad-library.js`): the owner saves a competitor's ad (a screen
+recording, screenshots or a link; nothing is scraped), Gemini watches it on a
+click, Claude writes the hook (words really in the ad), how it opens, when the
+product appears and the structure, and the owner marks it Winner, Testing,
+Loser or Unsure. Posts → **Ideas** (`ideas.js`) holds ideas from trends
+(Make from this), competitor points (Use this idea), saved ads (Make our
+version: the structure only, never their words, people, music, logo or name)
+and, by themselves, customer topics written about 3+ times in 30 days, Use it
+trends and Winner ads; Plan my week reads open ideas first. Make from this
+asks Do it for me / Let me choose / Change the idea first and starts a video
+post. The **Ad film** (`ad-film.js`, `public/ad-film-view.js`, Photos &
+videos → Video → Ad film) is a 15-second film in three versions with three
+openings and the same 4-shot body: Claude plans and picks the better of two
+pictures a shot, Gemini draws each with the real product (`drawPicture` in
+`media.js`), and the one stop shows every picture's product tick, the clip
+cost and **Make first clip**; the other clips are made only after **Make the
+rest**. Over the per-video limit (Settings → AI videos, the owner's) only the
+owner can make clips. ffmpeg joins each version with the hook on screen for 2
+seconds, a music bed (`music.js`: simple tones made on this computer, or the
+owner's own file) and the owner's real logo (Brand profile → Logo) on the last
+2 seconds; there is no voice-over. Version A goes on the post, B and C become
+its test posts; **Make next episode** keeps the look and the person. A picked
+person is kept as **Your model** (front, side, back) and picked scenes as
+**Your looks**. Each version stays "needs check". A video made with AI is
+marked as synthetic on YouTube, and the Post step reminds the person to switch
+on the other apps' AI label. Only tried with stand-ins for Claude, Gemini and
+Higgsfield; no Ad film has been made for real.
 Canva is retired (11 Dec 2026, `status: "retired"` in `connectors.json`): it is
 not listed, can't be switched on and no run or button uses it.
 
