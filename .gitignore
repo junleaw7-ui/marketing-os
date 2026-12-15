@@ -105,3 +105,6 @@ memory/competitor-checks.json
 memory/trend-finds.json
 memory/link-previews.json
 memory/records/
+
+# Competitors: their Instagram posts (read once a day), per machine
+memory/competitor-posts.json

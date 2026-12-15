@@ -1,0 +1,8 @@
+.mos-save { margin: 12px; font-family: system-ui, sans-serif; }
+.mos-save button { display: block; width: 100%; min-height: 44px; border: 0; border-radius: 10px; background: #161514; color: #fff; font: 600 15px/1.2 system-ui, sans-serif; cursor: pointer; }
+.mos-save button:hover { background: #38352f; }
+.mos-save button:focus-visible { outline: 3px solid #ff5a36; outline-offset: 2px; }
+.mos-save button:disabled { cursor: default; opacity: 0.75; }
+.mos-save.is-done button { background: #1f6b31; opacity: 1; }
+.mos-save p { margin: 6px 0 0; color: #43403a; font-size: 13px; line-height: 1.4; }
+.mos-save p:empty { display: none; }

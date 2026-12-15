@@ -283,7 +283,7 @@ const dayWords = (d) => { const m = String(d).match(/^(\d{4})-(\d{2})-(\d{2})$/)
 
 function competitorsCards(v) {
   if (!v.competitors.length) {
-    return [{ key: 'none', kind: 'wait', title: 'Add a competitor to follow', why: 'Add a business you compete with, or let the assistant suggest some. Check now then reads their Instagram, Facebook page and website.', action: { label: 'Add one', href: '#ins-comp-add' } }];
+    return [{ key: 'none', kind: 'wait', title: 'Add a competitor to follow', why: 'Add a business you compete with, or let the assistant suggest some. Check now then reads their Instagram, Facebook page and website.', action: { label: 'Add one', run: 'add-competitor' } }];
   }
   const checks = v.checks || {};
   const checkedOn = (c) => (checks[c.id] && checks[c.id].at ? myDay(checks[c.id].at) : '');
@@ -312,7 +312,7 @@ function competitorsCards(v) {
     cards.push({
       key: 'news', kind: 'try', title: `${fresh.c.name} has something new`,
       why: `Since the check before: “${short(item.text, 90)}” (${item.where}).${offer ? ' Customers may compare: think about reminding them of your own offer.' : ''}`,
-      action: offer ? { label: 'Post about your own offer', href: startPost('offer', '') } : { label: 'See what is new', href: '#ins-comp-grid' },
+      action: offer ? { label: 'Post about your own offer', href: startPost('offer', '') } : { label: 'See what is new', run: 'whats-new' },
     });
   }
   const promo = v.timeline.find((x) => x.price);

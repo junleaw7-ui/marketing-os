@@ -9,7 +9,7 @@ tried. Update a line when its state changes; say only what was really run.
 - **Real**: used for real, with real accounts.
 - **Not run for real**: built and tested, but never against the real service.
 
-Last updated 15 Dec 2026 (competitor ad library, Ideas, Ad film).
+Last updated 16 Dec 2026 (Competitors page, Chrome button).
 
 **Tried on a test copy**: a separate copy of the project on port 3101, with
 no `.env` keys and its own backup folder, where changes are allowed and
@@ -89,13 +89,16 @@ nothing can be posted or sent.
 | Main goal (Settings, the owner's; asked at set up): What to do next judges by it | `funnel.js`, `nextsteps.js` | Tests; tried on a test copy |
 | From seen to sold (funnel) and Where customers found you, on Overview | `funnel.js`, `dashboards.js` | Tests; looked at on a test copy, 1280 and 390 px wide |
 | One date control (quick choices, and the dates open a calendar) on Inbox overview, Insights and Ads | `public/date-range.js` | Clicked through on the look-only copy, 1280 and 390 px wide |
-| Search Facebook Ad Library, then paste or record the ad into Their ads | `public/ad-library-view.js` | Clicked through with saving and the shared tab stood in for; not yet used on a real Facebook ad |
+| Competitors: one wall of saved ads and their Instagram posts, What's new, one competitor's view | `public/competitors-view.js` | Clicked through in a test copy, 1280 and 390 px wide, light and dark |
+| Competitors' Instagram posts, read once a day | `competitor-posts.js` | Tests and a test copy with a pretend Instagram; needs a working Page token |
+| Save to Marketing OS button on Facebook Ad Library (Chrome or Edge) | `chrome-addon/`, `chrome-link.js` | Tests; run in Edge on a lookalike page with the real add-on; not yet on the real Facebook page |
+| Paste a screenshot, or record the tab and cut to the ad | `public/ad-library-view.js` | Clicked through with a stand-in shared tab; not yet used on a real Facebook ad |
 | A picture downloads as a JPEG | `toJpeg` in `media.js` | Test; a real PNG downloaded and looked at |
 | Download a table as CSV; each table remembers its sort | `public/app.js` | Looked at (download read back in the browser) |
 | Results from Meta every hour | `collectNumbers` in `server.js` | Built; not yet with AP Hair's own Page |
 | Type a post's numbers in one line (quick results) | `public/quick-results.js` | Tests; looked at |
 | Competitors and Trends from the web | `scout.js` | Tests |
-| Competitor ad library: save a recording, screenshots or link; Gemini watches on a click, Claude writes the breakdown; Winner / Testing / Loser / Unsure; hook bank | `ad-library.js`, `public/ad-library-view.js` | Tests with stand-ins; never run with real Gemini |
+| Competitor ad library: a saved ad is read by itself (Gemini watches, Claude writes the breakdown); Winner / Testing / Loser / Unsure; Make our version as a photo post or a short video | `ad-library.js`, `public/ad-library-view.js` | Tests with stand-ins |
 
 ## Owner and workers
 

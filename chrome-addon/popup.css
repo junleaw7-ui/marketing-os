@@ -1,0 +1,16 @@
+:root { color-scheme: light dark; --bg: #fff; --ink: #161514; --sub: #625d55; --line: #8d8d86; --on: #fff; --bad: #b3261e; }
+@media (prefers-color-scheme: dark) { :root { --bg: #1d1c1a; --ink: #f1ede4; --sub: #b5afa4; --line: #7c7b74; --on: #161514; --bad: #ff9592; } }
+body { width: 290px; margin: 0; padding: 18px; background: var(--bg); color: var(--ink); font: 15px/1.45 system-ui, sans-serif; box-sizing: border-box; }
+h1 { margin: 0 0 14px; font-size: 17px; }
+label { display: block; margin-bottom: 5px; font-weight: 600; }
+input, select, button, a { display: block; width: 100%; min-height: 44px; box-sizing: border-box; border-radius: 10px; font: inherit; }
+input, select { border: 1px solid var(--line); background: transparent; color: inherit; padding: 0 12px; }
+input { text-transform: uppercase; letter-spacing: 0.06em; }
+option { background: var(--bg); color: var(--ink); }
+button, a { margin-top: 12px; border: 0; background: var(--ink); color: var(--on); font-weight: 600; cursor: pointer; text-align: center; text-decoration: none; line-height: 44px; padding: 0; }
+.quiet { background: none; color: var(--sub); margin-top: 4px; }
+:focus-visible { outline: 3px solid #ff5a36; outline-offset: 2px; }
+form p { margin: 6px 0 0; color: var(--sub); font-size: 13px; }
+#say { margin: 10px 0 0; color: var(--bad); font-size: 14px; }
+#say:empty { display: none; }
+[hidden] { display: none !important; }

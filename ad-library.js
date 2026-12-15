@@ -81,8 +81,9 @@ function readLink(v) {
 
 const WATCH_ASK = [
   'You are watching a short video advert (or screenshots of one). Write down only what is really there; no opinions and no guesses.',
-  'Return JSON: {"seconds": total length in seconds (0 for screenshots), "shots": [{"start": seconds, "end": seconds, "shows": "what is on screen, in one plain sentence", "text": "words written on screen, exactly, or \\"\\"", "spoken": "words said aloud, exactly, or \\"\\""}], "product": "the product being sold, in a few words, or \\"\\"", "productFirst": seconds when the product is first clearly seen, or -1, "people": "who appears, in a few words, or \\"\\"", "music": "the kind of music or sound, in a few words, or \\"\\""}.',
+  'Return JSON: {"seconds": total length in seconds (0 for screenshots), "shots": [{"start": seconds, "end": seconds, "shows": "what is on screen, in one plain sentence", "text": "words written on screen, exactly, or \\"\\"", "spoken": "words said aloud, exactly, or \\"\\""}], "product": "the product being sold, in a few words, or \\"\\"", "productFirst": seconds when the product is first clearly seen, or -1, "people": "who appears, in a few words, or \\"\\"", "music": "the kind of music or sound, in a few words, or \\"\\"", "brand": "the shop or brand that runs the ad, exactly as its name is written (often beside Sponsored), or \\"\\""}.',
   'One entry per shot (a cut to a new picture), at most 24. Copy on-screen and spoken words exactly as they are, in their own language. For screenshots, one entry per picture with start and end 0.',
+  'Only the advert itself counts: leave out the browser, the taskbar and the buttons of the website around it. The words written above or below the picture are part of the advert: copy them into "text" of the first entry.',
 ].join('\n');
 
 function readWatch(text) {
@@ -98,13 +99,13 @@ function readWatch(text) {
   return {
     seconds: num(j.seconds), shots,
     product: clean(j.product, 120), productFirst: Number.isFinite(pf) && pf >= 0 ? Math.round(pf * 10) / 10 : null,
-    people: clean(j.people, 160), music: clean(j.music, 120),
+    people: clean(j.people, 160), music: clean(j.music, 120), brand: clean(j.brand, 60),
   };
 }
 
 /* ---------- Step 2: Claude's breakdown ---------- */
 
-function breakdownAsk({ seen, competitor = '', brand = '', business = '' }) {
+function breakdownAsk({ seen, competitor = '', words = '', brand = '', business = '' }) {
   const lines = seen.shots.map((s, i) => `${i + 1}. ${s.start}-${s.end}s: ${s.shows}${s.text ? ` | on screen: "${s.text}"` : ''}${s.spoken ? ` | said: "${s.spoken}"` : ''}`);
   return [
     `You help ${business || 'a small Malaysian business'} learn from a competitor's video advert. Below is a plain list of what is in the ad, made by another model that watched it. Use no tools.`,
@@ -128,6 +129,7 @@ function breakdownAsk({ seen, competitor = '', brand = '', business = '' }) {
     `--- WHAT IS IN THE AD [EXTERNAL]${competitor ? `, from ${clean(competitor, 60)}` : ''} ---`,
     `Length: ${seen.seconds || 'screenshots'}${seen.seconds ? ' seconds' : ''}. Product: ${seen.product || 'not named'}. First clearly seen at: ${seen.productFirst === null ? 'not seen' : `${seen.productFirst}s`}. People: ${seen.people || 'none noted'}. Sound: ${seen.music || 'not noted'}.`,
     ...lines,
+    words ? `Words above or below the ad: "${clean(words, 1500)}"` : '',
     '--- END ---',
   ].filter((l, i, all) => l !== '' || all[i - 1] !== '').join('\n');
 }
@@ -136,17 +138,20 @@ const ROLES = ['hook', 'problem', 'show', 'proof', 'story', 'ask'];
 // Claude's breakdown, checked: the hook must be words really in the ad, the
 // idea for our version may not name the competitor, and nothing may carry a
 // number about results.
-function readBreakdown(text, seen, competitor = '') {
+function readBreakdown(text, seen, competitor = '', caption = '') {
   let j = null;
   try { j = JSON.parse((String(text || '').match(/\{[\s\S]*\}/) || ['null'])[0]); } catch (e) { return null; }
   if (!j) return null;
-  const words = squash(seen.shots.map((s) => `${s.text} ${s.spoken}`).join(' '));
+  const words = squash(seen.shots.map((s) => `${s.text} ${s.spoken}`).join(' ') + ` ${caption}`);
   let hook = clean(j.hook, 160).replace(/^["“]|["”]$/g, '');
   if (hook && !(squash(hook) && words.includes(squash(hook)))) hook = '';
   const named = (s) => {
     const n = squash(competitor);
     const p = squash(seen.product);
-    return (n.length > 2 && squash(s).includes(n)) || (p.length > 3 && squash(s).includes(p));
+    // A product's own name ("Pup Caps dog hat") may not be used; a plain word
+    // for it ("hair serum") is what we sell too.
+    const ownName = /\s\p{Lu}/u.test(seen.product);
+    return (n.length > 2 && squash(s).includes(n)) || (ownName && p.length > 3 && squash(s).includes(p));
   };
   const noResults = (s) => !/\b\d[\d,.]*\s*(%|(?:k|m|million|thousand)?\s*(?:views?|sales?|sold|orders?|likes?|followers?|shares?)\b)/i.test(s);
   const whyWatch = (Array.isArray(j.whyWatch) ? j.whyWatch : []).map((x) => clean(x, 200)).filter((x) => x && noResults(x)).slice(0, 3);
@@ -169,7 +174,7 @@ function readBreakdown(text, seen, competitor = '') {
 
 /* ---------- the store ---------- */
 
-function createAdLibrary({ root, clientsDir, env = process.env, fetchFn = (...a) => fetch(...a), now = () => Date.now(), shrink = null, ask = null, brandOf = () => '', labelOf = () => '', log = () => {}, visionModel = 'gemini-flash-latest' } = {}) {
+function createAdLibrary({ root, clientsDir, env = process.env, fetchFn = (...a) => fetch(...a), now = () => Date.now(), shrink = null, ask = null, brandOf = () => '', labelOf = () => '', log = () => {}, crop = null, competitorsOf = () => [], visionModel = 'gemini-flash-latest' } = {}) {
   const geminiBase = (env.GEMINI_API_BASE || 'https://generativelanguage.googleapis.com').replace(/\/$/, '');
   const geminiKey = () => env.GEMINI_API_KEY || '';
   const dirFor = (business) => path.join(business ? path.join(clientsDir, business, 'media') : path.join(root, 'memory', 'media'), 'ads');
@@ -195,6 +200,8 @@ function createAdLibrary({ root, clientsDir, env = process.env, fetchFn = (...a)
   function view(a) {
     return {
       ...a,
+      brand: a.competitorName || a.brand || (a.seen && a.seen.brand) || '',
+      working: queued.has(a.id),
       verdictLabel: VERDICT_LABEL[a.verdict] || 'Unsure',
       kindLabel: a.breakdown ? KIND_LABEL[a.breakdown.kind] : '',
       fileUrl: a.file ? `/ad-library/file/${a.id}` : '',
@@ -204,7 +211,7 @@ function createAdLibrary({ root, clientsDir, env = process.env, fetchFn = (...a)
   const list = (business) => read(business).sort((a, b) => b.createdAt - a.createdAt).map(view);
 
   // A saved ad, from a recording, screenshots and/or a link.
-  function add(business, { competitorId = '', competitorName = '', link = '', video = null, images = [], note = '' } = {}) {
+  function add(business, { competitorId = '', competitorName = '', link = '', video = null, images = [], note = '', brand = '', words = '', adId = '', source = '' } = {}) {
     const ads = read(business);
     if (ads.length >= MAX_ADS) return { error: `The library holds ${MAX_ADS} ads. Delete some you no longer need first.` };
     const l = readLink(link);
@@ -217,7 +224,7 @@ function createAdLibrary({ root, clientsDir, env = process.env, fetchFn = (...a)
     fs.mkdirSync(dir, { recursive: true });
     const a = {
       id, competitorId: clean(competitorId, 20), competitorName: clean(competitorName, 60), link: l.url, where: l.where || (video ? 'Recording' : 'Screenshots'),
-      note: clean(note, 300), verdict: 'unsure', file: '', images: [], state: 'saved', createdAt: now(),
+      note: clean(note, 300), brand: clean(brand, 60), words: clean(words, 1500), adId: /^\d{8,25}$/.test(String(adId)) ? String(adId) : '', source: clean(source, 20), verdict: 'unsure', file: '', images: [], state: 'saved', createdAt: now(),
     };
     if (video) {
       const buf = Buffer.from(String(video.base64 || ''), 'base64');
@@ -284,6 +291,49 @@ function createAdLibrary({ root, clientsDir, env = process.env, fetchFn = (...a)
     return ((((data.candidates || [])[0] || {}).content || {}).parts || []).map((p) => p.text || '').join('');
   }
 
+  // A followed competitor with this name ("Shop (shop.com)" is Shop), or {}.
+  function matchOf(business, name) {
+    const n = squash(name);
+    if (n.length < 3) return {};
+    const c = competitorsOf(business).find((x) => {
+      const m = squash(String(x.name).replace(/\s*\([^)]*\)\s*$/, ''));
+      return m.length > 2 && (m === n || ` ${n} `.includes(` ${m} `) || (n.length > 3 && m.startsWith(`${n} `)));
+    });
+    return c ? { competitorId: c.id, competitorName: c.name } : {};
+  }
+
+  // Only the part of the recording the owner drew a box around.
+  async function cut(business, id, box = {}) {
+    const a = get(business, id);
+    const part = (v) => Math.min(1, Math.max(0, Number(v) || 0));
+    const b = { x: part(box.x), y: part(box.y), w: part(box.w), h: part(box.h) };
+    b.w = Math.min(b.w, 1 - b.x); b.h = Math.min(b.h, 1 - b.y);
+    if (!a || !a.file || !crop || b.w < 0.05 || b.h < 0.05 || (b.w > 0.98 && b.h > 0.98)) return;
+    const full = path.join(dirFor(business), a.file);
+    const out = path.join(dirFor(business), `${id}-cut.mp4`);
+    try { await crop(full, out, b); fs.renameSync(out, full); } catch (err) { log(`[ad-library] ${business || 'marketing-os'} ${id} not cut: ${err.message}`); } finally { fs.rmSync(out, { force: true }); }
+  }
+
+  // Reading starts by itself after an ad is saved (16 Dec 2026), one ad at a
+  // time. A failed one says why and has a button to try again.
+  const queued = new Set();
+  let last = Promise.resolve();
+  function watchSoon(business, id, { box = null } = {}) {
+    if (!get(business, id)) return { error: 'That ad is not in the library.' };
+    if (queued.has(id)) return { queued: true };
+    queued.add(id);
+    last = last.then(async () => {
+      let out;
+      try {
+        if (box) await cut(business, id, box);
+        out = await watch(business, id);
+      } catch (err) { out = { error: err.message }; }
+      if (out.error || out.warning) update(business, id, { watchError: clean(out.error || out.warning, 300) });
+      queued.delete(id);
+    });
+    return { queued: true, done: last };
+  }
+
   // Gemini watches the ad, then Claude writes the breakdown. The owner's
   // verdict is never changed here.
   async function watch(business, id, step = () => {}) {
@@ -318,13 +368,17 @@ function createAdLibrary({ root, clientsDir, env = process.env, fetchFn = (...a)
     let seen;
     try { seen = readWatch(await gemini(parts)); } catch (err) { return { error: err.message }; }
     if (!seen) return { error: 'Gemini could not describe this ad. Try a clearer recording.' };
-    update(business, id, { seen, watchedAt: now() });
+    // Whose ad it is: a followed competitor when the name matches, else the
+    // name written in the ad.
+    const whose = a.competitorId ? {} : matchOf(business, a.brand || seen.brand);
+    update(business, id, { seen, watchedAt: now(), watchError: '', ...(a.brand ? {} : { brand: seen.brand }), ...whose });
+    Object.assign(a, whose);
     if (!ask) return { ad: view(get(business, id)) };
     step('Working out why it works');
     let breakdown = null;
     try {
-      const text = await ask(breakdownAsk({ seen, competitor: a.competitorName, brand: brandOf(business), business: labelOf(business) }));
-      breakdown = readBreakdown(text, seen, a.competitorName);
+      const text = await ask(breakdownAsk({ seen, competitor: a.competitorName || a.brand || seen.brand, words: a.words, brand: brandOf(business), business: labelOf(business) }));
+      breakdown = readBreakdown(text, seen, a.competitorName || a.brand || seen.brand, a.words);
     } catch (err) { log(`[ad-library] ${business || 'marketing-os'} ${id} breakdown failed: ${err.message}`); }
     const next = update(business, id, { breakdown: breakdown || undefined, state: breakdown ? 'done' : 'watched' });
     log(`[ad-library] ${business || 'marketing-os'} ${id} watched, ${seen.shots.length} shots, breakdown ${breakdown ? 'ok' : 'none'}`);
@@ -352,7 +406,10 @@ function createAdLibrary({ root, clientsDir, env = process.env, fetchFn = (...a)
       .map((a) => ({ id: a.id, hook: a.breakdown.hook, competitor: a.competitorName, verdict: a.verdict, verdictLabel: a.verdictLabel, kind: a.breakdown.kind, kindLabel: a.kindLabel }));
   }
 
-  return { list, get: (b, id) => { const a = get(b, id); return a ? view(a) : null; }, add, attach, watch, setVerdict, remove, hooks, fileOf };
+  // The same Facebook ad saved before (its Ad Library number), if any.
+  const byAdId = (business, adId) => { const a = adId && read(business).find((x) => x.adId === String(adId)); return a ? view(a) : null; };
+
+  return { watchSoon, matchOf, byAdId, list, get: (b, id) => { const a = get(b, id); return a ? view(a) : null; }, add, attach, watch, setVerdict, remove, hooks, fileOf };
 }
 
 module.exports = { createAdLibrary, readLink, readWatch, readBreakdown, breakdownAsk, WATCH_ASK, VERDICTS, VERDICT_LABEL, KINDS, KIND_LABEL };

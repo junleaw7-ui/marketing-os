@@ -84,7 +84,7 @@
     });
     if (window.ResizeObserver) new ResizeObserver(place).observe(tabs[0].parentElement);
     const note = () => noteWindow(state.insView === 'topics' ? 'customers' : 'numbers');
-    bindMore(body.querySelector('.ov-more'), [
+    bindMoreMenu(body.querySelector('.ov-more'), [
       ['table', 'Your sheets', () => ctx.sheets()],
       ['list', 'Your topics', () => topicsWindow(d.customers, again, show)],
       ['pencil', 'Write a note', note],
@@ -100,7 +100,7 @@
   }
 
   /* ---- "…": set-up and notes, out of the way of the numbers ---- */
-  function bindMore(menu, items) {
+  function bindMoreMenu(menu, items) {
     const btn = menu.querySelector('.dt-icon');
     const pop = menu.querySelector('.dt-pop');
     pop.innerHTML = items.map(([ic, l], i) => `<button type="button" class="dt-opt" data-i="${i}">${licon(ic, 16)}<span>${l}</span></button>`).join('');
@@ -139,6 +139,10 @@
     const target = m.body.querySelector('.ins-report.is-open');
     if (target) requestAnimationFrame(() => target.scrollIntoView({ block: 'start' }));
   }
+
+  // Competitors has the same "…" and past reports.
+  window.bindMoreMenu = bindMoreMenu;
+  window.pastReportsWindow = reportsWindow;
 
   /* ---- Shared pieces ---- */
   // Small app logos in a row, each named for screen readers and on hover.

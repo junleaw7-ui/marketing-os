@@ -98,11 +98,11 @@
       ['#ov-pane', 'What customers ask about', 'Click a topic to read the messages.', '#ov-t-topics'],
     ] },
     competitors: { title: 'Competitors', steps: [
-      ['[data-sc-add]', 'Add a competitor', 'Type their name and their Instagram, Facebook or website.'],
-      ['[data-sc-suggest]', 'Not sure who they are?', 'It searches, and you tick the ones to follow.'],
-      ['[data-sc-check]', 'See what they are doing', 'Reads their Instagram, website and the web. Each point shows where it was seen.'],
-      ['.adl-search', 'Find their Facebook ads', 'Opens Facebook in a new tab. Copy a screenshot of the ad, come back and press Paste the ad.'],
-      ['.adl-card', 'The ads you saved', 'Open one to see why it works, then Make our version.'],
+      ['.cp-acts [data-cp-add]', 'Add an ad', 'Opens their ads on Facebook. Copy a picture of one, or record a video.'],
+      ['.cp-paste', 'Paste it here', 'Copied a picture? Press Ctrl and V on this page. It is read by itself.'],
+      ['.cp-tile', 'Ads and posts', 'Ads you saved and their newest Instagram posts. Press one to see why it works, then Make our version.'],
+      ['.cp-who', 'Look at one competitor', 'Press a name to see only theirs, or add a new one.'],
+      ['#cp-t-new', "What's new", 'What they did lately, each with a link to where it was seen.'],
     ] },
     trends: { title: 'Trends', steps: [
       ['[data-tr-find]', 'Find trends', 'Press this. It takes 2 to 4 minutes, and you can leave the page.'],

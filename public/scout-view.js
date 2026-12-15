@@ -159,7 +159,7 @@ function scSeenItem(x, { full = false } = {}) {
       <p>${escapeHtml(x.text)}${x.isNew ? ' <span class="sc-new">New</span>' : ''}</p>
       ${full && x.quote ? `<blockquote>“${escapeHtml(x.quote)}”</blockquote>` : ''}
       <a class="sc-src" href="${escapeHtml(x.url)}" target="_blank" rel="noopener noreferrer">${scIcon(SC.WHERE_ICON[x.where] || 'link', 12)}${escapeHtml(x.where)}${x.date ? ` · ${escapeHtml(shortX(x.date))}` : ''}${full ? ` · ${escapeHtml(scDomain(x.url))}` : ''}${licon('external-link', 11)}</a>
-      ${full ? `<button type="button" class="link-btn sc-use" data-use-idea="${escapeHtml(x.text)}" data-use-url="${escapeHtml(x.url)}">${licon('lightbulb', 13)} Use this idea</button>` : ''}
+      ${full ? `<button type="button" class="link-btn sc-use" data-use-idea="${escapeHtml(x.text)}" data-use-url="${escapeHtml(x.url)}">${licon('lightbulb', 13)} Make a post from this</button>` : ''}
     </div>
   </li>`;
 }
@@ -172,33 +172,6 @@ function scStats(ig) {
     ${stat(ig.last30, ig.last30Capped ? 'posts in 30 days (at least)' : 'posts in 30 days')}
     ${stat(ig.avgLikes, 'likes a post', ig.avgBasis)}
   </div>`;
-}
-
-function scCardHtml(c, check, job, i) {
-  const working = job && job.running;
-  const seen = check ? [...check.seen].sort((a, b) => Number(b.isNew) - Number(a.isNew)).slice(0, 3) : [];
-  const initials = c.name.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
-  const pic = check && check.ig && check.ig.picture;
-  let state;
-  if (working) state = `<div class="sc-working">${scLoader(28)}<div><b>${escapeHtml(job.step || 'Checking')}…</b><small>${job.seconds || 0}s · usually 1 to 2 minutes</small></div></div>`;
-  else if (check) state = `<div class="sc-state">${licon('clock', 13)}Checked ${escapeHtml(scAgo(check.at))}${check.newCount ? `<span class="sc-new">${check.newCount} new</span>` : check.firstCheck ? '<span class="sc-first">First check</span>' : ''}</div>`;
-  else state = `<div class="sc-state muted">${licon('clock', 13)}Not checked yet</div>`;
-  const err = job && job.error ? `<p class="sc-err">${escapeHtml(job.error)}</p>` : '';
-  return `<article class="sc-card sp-card${working ? ' is-working' : ''}" data-id="${escapeHtml(c.id)}" style="--i:${i}">
-    <header class="sc-head">
-      <span class="sc-ava">${pic ? `<img src="${escapeHtml(pic)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : escapeHtml(initials)}</span>
-      <div class="sc-name"><h3>${escapeHtml(c.name)}</h3><div class="sc-chips">${scPagesChips(c)}</div></div>
-    </header>
-    ${state}${err}
-    ${!working && check ? `${scStats(check.ig)}${check.igError ? `<p class="sc-note">${scIcon('instagram', 12)}${escapeHtml(check.igError)}</p>` : ''}
-      ${(() => { const pics = ((check.ig && check.ig.recent) || []).filter((p) => p.image).slice(0, 4); const other = pics.length ? [] : check.seen.filter((x) => (SC_PREV[x.url] || {}).image).slice(0, 3); return pics.length || other.length ? `<div class="sc-strip">${pics.map((p) => scPicHtml(p.url, { image: p.image, play: p.type === 'video', cls: 'sc-pic' })).join('')}${other.map((x) => scPicHtml(x.url)).join('')}</div>` : ''; })()}
-      ${check.summary ? `<p class="sc-sum">${escapeHtml(check.summary)}</p>` : ''}
-      ${seen.length ? `<ul class="sc-seen">${seen.map((x) => scSeenItem(x)).join('')}</ul>` : '<p class="sc-note">Nothing solid found this time.</p>'}` : ''}
-    <footer class="sc-foot">
-      ${scGenButton(check ? 'Check again' : 'Check now', `data-sc-check="${escapeHtml(c.id)}"`, { working, workingLabel: 'Checking' })}
-      ${check ? `<button type="button" class="dt-icon sc-open sc-full-btn" data-sc-open="${escapeHtml(c.id)}" aria-label="Open ${escapeHtml(c.name)} full screen" title="Full screen">${licon('maximize-2', 17)}</button>` : `<button type="button" class="link-btn sc-open" data-sc-open="${escapeHtml(c.id)}">Pages and notes ${licon('chevron-right', 14)}</button>`}
-    </footer>
-  </article>`;
 }
 
 // Count-up for the stat numbers (Stats Counter), once per render.
@@ -218,92 +191,8 @@ function scCountUp(root) {
   });
 }
 
-/* ---------- Competitors tab ---------- */
-
-async function renderInsCompetitors(el) {
-  let v; let s;
-  try {
-    [v, s] = await Promise.all([getDash(`/dash/competitors?${insParams()}`), getDash(`/scout/competitors?${mediaQ()}`)]);
-  } catch (err) { el.innerHTML = `<div class="empty-state">${escapeHtml(err.message)}</div>`; return; }
-  await scLoadPreviews();
-  const seenUrls = Object.values(s.checks || {}).flatMap((k) => (k.seen || []).map((x) => x.url));
-  const byId = Object.fromEntries(v.competitors.map((c) => [c.id, c]));
-  const igRows = v.competitors.map((c) => ({ c, ig: s.checks[c.id] && s.checks[c.id].ig })).filter((x) => x.ig);
-  const today = toLocalInput(Date.now()).slice(0, 10);
-  el.innerHTML = `
-    <section class="sc-bar" id="ins-comp-add">
-      <div>
-        <h2 class="sc-title">Your competitors</h2>
-      </div>
-      <div class="sc-bar-actions">
-        <button type="button" class="run-btn" data-sc-add>${licon('plus', 16)} Add a competitor</button>
-        <button type="button" class="secondary-btn" data-sc-suggest>${licon('wand-sparkles', 16)} Who are my competitors?</button>
-        ${scPreviewButton(seenUrls)}
-        ${v.competitors.length > 1 ? `<button type="button" class="link-btn" data-sc-check-all>Check all</button>` : ''}
-      </div>
-    </section>
-    ${v.competitors.length ? `<div class="sc-grid" id="ins-comp-grid">${v.competitors.map((c, i) => scCardHtml(c, s.checks[c.id], s.jobs[c.id], i)).join('')}</div>`
-    : `<div class="sc-empty">${scLoader(54)}<h3>Follow the businesses you compete with</h3><p>Add one by name, or let the assistant suggest some from your brand profile. Then Check now shows what they are posting, pricing and promoting.</p></div>`}
-    ${igRows.length ? `<div class="ins-lists">${barListHtml({
-      title: 'Instagram followers', valueHead: 'Followers',
-      rows: igRows.map(({ c, ig }) => ({ key: c.id, label: c.name, value: ig.followers, sub: `@${ig.username}` })),
-    })}${barListHtml({
-      title: 'Instagram posts in the last 30 days', valueHead: 'Posts',
-      rows: igRows.map(({ c, ig }) => ({ key: c.id, label: c.name, value: ig.last30, sub: ig.avgLikes !== null ? `${NUM(ig.avgLikes)} likes a post` : 'likes hidden' })),
-    })}</div>${v.ownPosts && v.ownPosts.now !== null ? `<p class="ins-report-meta">Your own posts in ${escapeHtml(v.range.label)}: ${NUM(v.ownPosts.now)}</p>` : ''}` : ''}
-    <div id="ins-adlib" class="adl-wrap"></div>
-    ${insNextHtml(v.next)}
-    ${v.competitors.length ? insNoteHtml('competitors') : ''}`;
-  scCountUp(el);
-  const reload = () => renderInsCompetitors(el);
-  scBindPreviewButton(el, seenUrls, reload);
-  // Competitor ad library (ad-library-view.js): their saved ads and the hook bank.
-  renderAdLibrary(el.querySelector('#ins-adlib'), { competitors: v.competitors });
-
-  el.querySelector('[data-sc-add]').addEventListener('click', () => scAddDialog({ onDone: reload }));
-  el.querySelector('[data-sc-suggest]').addEventListener('click', () => scSuggestDialog({ onDone: reload }));
-  const startCheck = async (id) => {
-    try { await postDashboard(`/scout/competitors/${encodeURIComponent(id)}/check`, { clientName: state.activeClient }); } catch (err) { showToast(err.message, 'error'); }
-  };
-  el.querySelectorAll('[data-sc-check]').forEach((b) => b.addEventListener('click', async () => { await startCheck(b.dataset.scCheck); reload(); }));
-  const all = el.querySelector('[data-sc-check-all]');
-  if (all) all.addEventListener('click', async () => { for (const c of v.competitors) await startCheck(c.id); reload(); });
-  el.querySelectorAll('[data-sc-open]').forEach((b) => b.addEventListener('click', () => {
-    const c = byId[b.dataset.scOpen];
-    scDetail(b.closest('.sc-card'), c, s.checks[c.id], v, { onChange: reload });
-  }));
-  el.querySelectorAll('[data-next-run="check"]').forEach((b) => b.addEventListener('click', async () => {
-    b.disabled = true;
-    const wanted = v.competitors.filter((c) => !s.checks[c.id] || Date.now() - new Date(s.checks[c.id].at).getTime() > 14 * 864e5);
-    for (const c of (wanted.length ? wanted : v.competitors)) await startCheck(c.id);
-    reload();
-  }));
-  bindInsNext(el);
-  bindInsNote(el, 'competitors');
-  // A search for competitors that finished while the owner was elsewhere.
-  const rivals = RUNS.get(rivalsKey(state.activeClient));
-  if (rivals && rivals.state !== 'running' && !rivals.seen) scSuggestDialog({ onDone: reload });
-  // While a check runs, ask how it is going every 3 seconds.
-  if (Object.values(s.jobs).some((j) => j.running)) scPoll(el, s, reload);
-}
-
-function scPoll(el, s, reload) {
-  const was = new Set(Object.entries(s.jobs).filter(([, j]) => j.running).map(([id]) => id));
-  const tick = async () => {
-    if (!document.body.contains(el) || state.insTab !== 'competitors') return;
-    let now;
-    try { now = await getDash(`/scout/competitors?${mediaQ()}`); } catch (e) { setTimeout(tick, 5000); return; }
-    const done = [...was].some((id) => !(now.jobs[id] && now.jobs[id].running));
-    if (done) { reload(); return; }
-    for (const id of was) {
-      const card = el.querySelector(`.sc-card[data-id="${CSS.escape(id)}"] .sc-working`);
-      const j = now.jobs[id];
-      if (card && j) card.querySelector('div').innerHTML = `<b>${escapeHtml(j.step)}…</b><small>${j.seconds}s · usually 1 to 2 minutes</small>`;
-    }
-    setTimeout(tick, 3000);
-  };
-  setTimeout(tick, 3000);
-}
+/* ---------- Competitors: adding one, finding some, one competitor's panel ----------
+   (the page itself is competitors-view.js) */
 
 function scPagesForm(c = {}) {
   return `<div class="sc-form">
@@ -339,7 +228,7 @@ async function scFindPages(root, name, btn) {
   btn.innerHTML = before;
 }
 
-function scAddDialog({ onDone, preset = {} }) {
+function scAddDialog({ onDone, preset = {}, suggest = null }) {
   const m = openModal({
     title: 'Add a competitor', size: 'md',
     html: `<label class="sc-form-name">Their name<input type="text" class="scf-name" maxlength="60" placeholder="e.g. Kopi Corner SS2" value="${escapeHtml(preset.name || '')}"></label>
@@ -347,14 +236,16 @@ function scAddDialog({ onDone, preset = {} }) {
       <div class="sc-form-foot">
         <button type="button" class="secondary-btn" data-find>${licon('search', 15)} Find their pages</button>
         <button type="button" class="run-btn" data-save>Add</button>
-      </div>`,
+      </div>
+      ${suggest ? `<button type="button" class="link-btn" data-suggest>${licon('wand-sparkles', 14)} Not sure who they are? Find some for me</button>` : ''}`,
   });
+  if (suggest) m.body.querySelector('[data-suggest]').addEventListener('click', () => { m.close(); suggest(); });
   m.body.querySelector('[data-find]').addEventListener('click', (e) => scFindPages(m.body, m.body.querySelector('.scf-name').value.trim(), e.currentTarget));
   m.body.querySelector('[data-save]').addEventListener('click', async () => {
     try {
       await postDashboard('/dash/competitors', { clientName: state.activeClient, name: m.body.querySelector('.scf-name').value.trim(), ...scFormVals(m.body) });
       m.close();
-      showToast('Added. Click Check now to see what they are doing.', 'success');
+      showToast('Added.', 'success');
       onDone();
     } catch (err) { showToast(err.message, 'error'); }
   });
@@ -389,7 +280,7 @@ function scSuggestDialog({ onDone }) {
         try { await postDashboard('/dash/competitors', { clientName: state.activeClient, name: x.name, instagram: x.instagram, facebook: x.facebook, website: x.website }); added += 1; } catch (err) { showToast(`${x.name}: ${err.message}`, 'error'); }
       }
       m.close();
-      if (added) showToast(`Added ${added}. Click Check now on each to see what they are doing.`, 'success');
+      if (added) showToast(`Added ${added}.`, 'success');
       onDone();
     });
   };
@@ -423,9 +314,8 @@ function scDetail(card, c, check, v, { onChange }) {
       ${check && check.siteError ? `<p class="sc-note">${licon('globe', 12)}Website: ${escapeHtml(check.siteError)}</p>` : ''}
       ${check && check.seen.length ? `<section class="sc-sec"><h4>${licon('eye', 15)} What we saw</h4>${Object.entries(groups).map(([k, list]) => `<ul class="sc-seen full">${list.map((x) => scSeenItem(x, { full: true })).join('')}</ul>`).join('')}</section>` : check ? '<p class="sc-note">Nothing solid was found in this check.</p>' : ''}
       ${check && check.meaning.length ? `<section class="sc-sec"><h4>${licon('lightbulb', 15)} What it could mean for you</h4><ul class="sc-mean">${check.meaning.map((x) => `<li><span class="sc-conf c-${escapeHtml(x.confidence)}">${escapeHtml(x.confidence)} confidence</span>${escapeHtml(x.text)}</li>`).join('')}</ul></section>` : ''}
-      ${check && check.ideas.length ? `<section class="sc-sec"><h4>${licon('sparkles', 15)} Ideas for you</h4><ul class="sc-ideas">${check.ideas.map((x) => `<li><span>${escapeHtml(x)}</span><span class="sc-idea-acts"><a class="link-btn" href="#/?start=news&what=${encodeURIComponent(x)}" data-close>Start a post</a><button type="button" class="link-btn" data-use-idea="${escapeHtml(x)}">Use this idea</button></span></li>`).join('')}</ul></section>` : ''}
+      ${check && check.ideas.length ? `<section class="sc-sec"><h4>${licon('sparkles', 15)} Ideas for you</h4><ul class="sc-ideas">${check.ideas.map((x) => `<li><span>${escapeHtml(x)}</span><span class="sc-idea-acts"><button type="button" class="link-btn" data-use-idea="${escapeHtml(x)}">Make a post from this</button></span></li>`).join('')}</ul></section>` : ''}
       ${check && check.dropped ? `<p class="ins-report-meta">${check.dropped} point${check.dropped === 1 ? ' was' : 's were'} left out because ${check.dropped === 1 ? 'it' : 'they'} could not be matched to a page.</p>` : ''}
-      <section class="sc-sec adl-sec" data-adl-comp></section>
       <details class="sc-sec sc-more"${check ? '' : ' open'}><summary>${licon('pencil', 14)} Their pages</summary>
         ${scPagesForm(c)}
         <div class="sc-form-foot"><button type="button" class="secondary-btn" data-find>${licon('search', 15)} Find their pages</button><button type="button" class="run-btn" data-save-pages>Save pages</button></div>
@@ -450,15 +340,13 @@ function scDetail(card, c, check, v, { onChange }) {
     stage.innerHTML = scPlayerHtml(b.dataset.play, { image: b.dataset.img });
     stage.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }));
-  adlCompetitorSection(body.querySelector('[data-adl-comp]'), c, onChange);
-  // Use this idea: a point they were seen doing, or an idea for you, goes on
-  // the Ideas list (never with their name), then How do you want to make it?
+  // A point they were seen doing, or an idea for you, goes on the Ideas list
+  // (never with their name) and becomes a photo post or a short video.
   body.querySelectorAll('[data-use-idea]').forEach((b) => b.addEventListener('click', () => {
     m.close();
     const text = b.dataset.useIdea;
-    ideaFromSource({ from: 'competitor', ref: `${c.id}:${text.slice(0, 60)}`, title: text.split(c.name).join('a competitor'), angle: 'Seen at a competitor. Make it our own, never with their name.', link: b.dataset.useUrl || '' });
+    adlMakePost({ from: 'competitor', ref: `${c.id}:${text.slice(0, 60)}`, title: text.split(c.name).join('a competitor'), angle: 'Seen at a competitor. Make it our own, never with their name.', link: b.dataset.useUrl || '' });
   }));
-  body.querySelectorAll('[data-close]').forEach((a) => a.addEventListener('click', () => m.close()));
   body.querySelector('[data-find]').addEventListener('click', (e) => scFindPages(body, c.name, e.currentTarget));
   body.querySelector('[data-save-pages]').addEventListener('click', async () => {
     try { await postDashboard(`/dash/competitors/${encodeURIComponent(c.id)}/edit`, { clientName: state.activeClient, ...scFormVals(body) }); showToast('Saved. Check again to read the new pages.', 'success'); m.close(); onChange(); } catch (err) { showToast(err.message, 'error'); }

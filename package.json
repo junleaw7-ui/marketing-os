@@ -57,7 +57,9 @@
     "test:ad-library": "node scripts/ad-library-test.js",
     "test:ideas": "node scripts/ideas-test.js",
     "test:ad-film": "node scripts/ad-film-test.js",
-    "test:link-preview": "node scripts/link-preview-test.js"
+    "test:link-preview": "node scripts/link-preview-test.js",
+    "test:competitor-posts": "node scripts/competitor-posts-test.js",
+    "test:chrome-link": "node scripts/chrome-link-test.js"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",

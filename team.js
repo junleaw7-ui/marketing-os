@@ -38,11 +38,12 @@ const OWNER = Object.freeze({ id: 'owner', name: 'owner (dashboard)', email: '',
 const ADMIN = [
   /^\/boosts\/limits$/, /^\/ad-budget$/, /^\/ads\/targets$/,
   /^\/connectors\//, /^\/clients$/, /^\/backups\//, /^\/business-type$/, /^\/business-goal$/, /^\/business-sla$/, /^\/business-instagram$/, /^\/team\/members/, /^\/ad-campaigns\/[^/]+\/add-money$/,
-  /^\/films\/limit$/,
+  /^\/films\/limit$/, /^\/chrome-link\//,
 ];
 // Open without signing in: the sign-in itself (password, Google,
-// GitHub) and webhooks (signed by Meta).
-const OPEN = [/^\/team\/(signin|signup|status|signout)$/, /^\/team\/oauth\/(google|github)(\/back)?$/, /^\/signin$/, /^\/signup$/, /^\/webhooks\//];
+// GitHub), webhooks (signed by Meta) and the Chrome add-on, which brings its
+// own code (chrome-link.js).
+const OPEN = [/^\/team\/(signin|signup|status|signout)$/, /^\/team\/oauth\/(google|github)(\/back)?$/, /^\/signin$/, /^\/signup$/, /^\/webhooks\//, /^\/from-chrome\//];
 
 const hashToken = (t) => crypto.createHash('sha256').update(String(t)).digest('hex');
 const clean = (v, max) => String(v == null ? '' : v).replace(/[\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);

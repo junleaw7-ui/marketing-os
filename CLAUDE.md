@@ -284,14 +284,21 @@ finds. The picked topic and hook go into the brief; `script-writing` and the
 video's Hook line use that hook word for word. Picking is optional.
 **Ideas and the Ad film** (15 Dec 2026, the owner's choices after three
 Douyin AI ad film tutorials). Insights → Competitors has a **competitor ad
-library** (`ad-library.js`): the owner saves a competitor's ad (a screen
-recording, screenshots or a link; nothing is scraped: **Search Facebook ads** opens
-Meta's Ad Library for Malaysia in a new tab, and the owner brings the ad in with
-Paste, Ctrl+V or **Record the ad**, which records the tab they pick), Gemini watches it on a
-click, Claude writes the hook (words really in the ad), how it opens, when the
-product appears and the structure, and the owner marks it Winner, Testing,
-Loser or Unsure. Posts → **Ideas** (`ideas.js`) holds ideas from trends
-(Make from this), competitor points (Use this idea), saved ads (Make our
+library** (`ad-library.js`): the owner saves a competitor's ad and it is read
+by itself, one at a time (`watchSoon`): Gemini watches it, Claude writes the
+hook (words really in the ad), how it opens, when the product appears, the
+structure and an idea for our own version, and the owner marks it Winner,
+Testing, Loser or Unsure. Facebook can't be read by a program, so an ad comes
+in by the person's hand: a pasted screenshot (Ctrl+V), **Record the tab** (a
+box can be dragged around the ad to cut the rest away), a file, or the **Save
+to Marketing OS** button of the Chrome add-on (`chrome-addon/`,
+`chrome-link.js`; 16 Dec 2026, the owner's choice after being told Facebook's
+terms don't allow copying by tools): one press saves that one ad's video or
+picture, words and number to this computer, with a code the owner makes in
+Settings → **Save from Chrome** (kept as a hash; the code can only add ads).
+A Facebook link alone is never saved: the page asks for a screenshot.
+Posts → **Ideas** (`ideas.js`) holds ideas from trends
+(Make from this), competitor points (Make a post from this), saved ads (Make our
 version: the structure only, never their words, people, music, logo or name)
 and, by themselves, customer topics written about 3+ times in 30 days, Use it
 trends and Winner ads; Plan my week reads open ideas first. Make from this
@@ -424,8 +431,18 @@ searches): trend cards with Use it / Maybe / Skip, the four Yes / Partly /
 No lines, timing, links to where each was seen, and **Make a post from
 this**; a trend with no link from the results is dropped. The **Check a
 trend I saw** button was removed (15 Dec 2026, the owner's choice).
-Competitors keeps the older order: number cards, ranked lists, **What to do
-next**, details, the note.
+**Competitors** (16 Dec 2026, the owner's choice from a proposal;
+`public/competitors-view.js`) opens on one wall of pictures: the saved ads and
+the competitors' own Instagram posts together, newest first. Their posts are
+read by the server once a day through Business Discovery
+(`competitor-posts.js`, `competitor-posts.json`; pictures kept in the
+business's media folder, at most 30 posts each). A name at the top narrows it
+to one competitor and opens their pages and notes. **What's new** is the other
+view: one line per point from the checks, with Make a post from this and one
+Check again for everyone. Make our version asks photo post or short video,
+then writes it. There is no date range on this page; Find competitors for me,
+What to do next, Opening lines (the hook bank), the note and past reports are
+behind the "…".
 **What to do next** (`nextsteps.js`; on Overview, Do this first) is up to 3
 cards the server picks by fixed rules from the counted numbers (Fix this / Keep doing / Try this /
 Check later, with "Need more data" when too few posts or messages have
@@ -642,7 +659,7 @@ a draft's prompt.
 **Start it**
 1. Follow "Local setup" in `README.md`. Claude Code must be installed and
    signed in, because drafts run through its `claude` command.
-2. Run `npm test`. All 48 suites should pass.
+2. Run `npm test`. All 50 suites should pass.
 3. Run `npm start` and open http://127.0.0.1:3000. Restart after changing
    `server.js` or `.env`.
 4. Read `docs/OWNER_WALKTHROUGH.md` to learn the screens, and
@@ -669,6 +686,10 @@ a draft's prompt.
   the owner decides (owner's choice: build in Test, apply later). Shopee and
   Lazada report files: typed in for now; bring them in once a real report
   from each app has been seen.
+- Competitors: the Chrome button has only been tried on a lookalike page, not
+  on the real Facebook Ad Library; if Facebook changes its page, fix
+  `chrome-addon/content.js`. Their Instagram posts come in only once a Page
+  token that works is in `.env`.
 - Online copy: the owner puts it online in their own way (`docs/ONLINE.md`).
 - Evaluation: two people still have to score the Study A and C drafts, and
   the owner sessions are not done (`evaluation/README.md`). Leave results

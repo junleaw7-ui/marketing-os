@@ -84,18 +84,26 @@ const webLink = (v) => { const s = String(v || '').trim(); return /^https?:\/\/\
 
 // Meta's business_discovery reply -> what the card shows. Likes can be
 // hidden by the account: then they are null, never 0.
-function countInstagram(bd, nowMs = Date.now()) {
+// The account's latest posts, as Instagram gives them.
+function igPosts(bd, { full = false } = {}) {
   const d = bd || {};
-  const media = ((d.media && d.media.data) || []).map((m) => ({
+  return ((d.media && d.media.data) || []).map((m) => ({
     url: String(m.permalink || ''),
-    caption: clean(m.caption, 220),
+    // The wall keeps the caption as written; a check only needs its start.
+    caption: full ? String(m.caption || '').trim().slice(0, 1500) : clean(m.caption, 220),
     likes: Number.isFinite(m.like_count) ? m.like_count : null,
     comments: Number.isFinite(m.comments_count) ? m.comments_count : null,
     day: String(m.timestamp || '').slice(0, 10),
+    at: String(m.timestamp || ''),
     type: m.media_type === 'VIDEO' ? 'video' : m.media_type === 'CAROUSEL_ALBUM' ? 'carousel' : 'photo',
     // The post's picture (a video's cover), for its preview tile.
     image: /^https:\/\//.test(String(m.thumbnail_url || m.media_url || '')) ? String(m.thumbnail_url || m.media_url) : '',
   })).filter((m) => m.url);
+}
+
+function countInstagram(bd, nowMs = Date.now()) {
+  const d = bd || {};
+  const media = igPosts(d);
   const since = new Date(nowMs - 30 * 864e5).toISOString().slice(0, 10);
   const recent = media.filter((m) => m.day >= since);
   const basis = recent.length ? recent : media.slice(0, 12);
@@ -347,7 +355,7 @@ function createScout({ root, clientsDir }) {
 }
 
 module.exports = {
-  createScout, normUrl, linksFromOutputs, igHandle, fbLink, webLink, countInstagram,
+  createScout, normUrl, linksFromOutputs, igHandle, fbLink, webLink, countInstagram, igPosts,
   checkPrompt, findPrompt, suggestPrompt, parseCheck, parseTrends, parseSuggest, markNew, quoteOn, numbersOk,
   MAX_SITE_TEXT,
 };

@@ -45,7 +45,7 @@ const { createAds } = require('./ads');
 const adsFetch = require('./connectors/meta-gateway/ads-fetch');
 const { createTokenExpiry } = require('./token-expiry');
 const { createMedia, ffmpegTools, toJpeg } = require('./media');
-const { createAdLibrary } = require('./ad-library');
+const { createAdLibrary, readLink: readAdLink } = require('./ad-library');
 const { createIdeas, KINDS: IDEAS_KINDS, suggestKind: IDEAS_SUGGEST } = require('./ideas');
 const { createFilms } = require('./ad-film');
 const { createMusic } = require('./music');
@@ -74,6 +74,8 @@ const { createBrandVersions } = require('./brand-versions');
 const { createImportIssues } = require('./import-issues');
 const { words: countWords, wordEdits, editShare } = require('./edits');
 const { createOnline } = require('./online');
+const { createChromeLink } = require('./chrome-link');
+const { createCompetitorPosts } = require('./competitor-posts');
 const TOKEN_EXPIRY = createTokenExpiry();
 
 // MOS_ROOT moves the data to another writable folder; normally it is this one.
@@ -107,6 +109,7 @@ const MEMORY_SETTINGS = { mode: 'retrieval', budget: 15, recent: 5, ...(SETTINGS
 const PREVIEW = process.env.PREVIEW === '1';
 
 const app = express();
+const CHROME_LINK = createChromeLink({ file: path.join(ROOT, 'actions', 'chrome-link.json') });
 if (PREVIEW) {
   // Sign-in can be tried here: the copy keeps its own team in a temporary
   // file (below), never the real one.
@@ -124,6 +127,16 @@ app.use('/files/upload', express.json({ limit: '70mb' }));
 // Competitor ad library: a screen recording up to 80 MB or 8 screenshots, as base64.
 app.use('/ad-library/add', express.json({ limit: '115mb' }));
 app.use(/^\/ad-library\/[a-f0-9]{12}\/attach$/, express.json({ limit: '115mb' }));
+// The Chrome add-on (chrome-link.js): its code is checked before the ad is
+// read, so nobody without it can send this computer anything big.
+app.use('/from-chrome', (req, res, next) => {
+  if (PREVIEW || ONLINE) return res.status(403).json({ error: 'This needs Marketing OS installed on your own computer.' });
+  const origin = req.get('origin') || '';
+  if (req.method !== 'POST' || !/^chrome-extension:\/\/[a-p]{32}$/.test(origin)) return res.status(403).json({ error: 'Only the Chrome add-on can do this.' });
+  const ok = CHROME_LINK.check(req.get('x-marketing-os-code'));
+  if (ok.error) return res.status(401).json(ok);
+  next();
+}, express.json({ limit: '115mb' }));
 // Ad film: the owner's own music (15 MB) and logo (4 MB), as base64.
 app.use('/music/own', express.json({ limit: '22mb' }));
 app.use('/brand/logo', express.json({ limit: '7mb' }));
@@ -147,7 +160,7 @@ app.use(express.json());
 const LIVE = createLive();
 function liveTell(business, kind) { LIVE.tell(business, kind); }
 app.use((req, res, next) => {
-  if (req.method === 'GET' || req.method === 'HEAD' || /^\/(notices\/read|runs|live)(\/|$)/.test(req.path)) return next();
+  if (req.method === 'GET' || req.method === 'HEAD' || /^\/(notices\/read|runs|live|from-chrome)(\/|$)/.test(req.path)) return next();
   res.on('finish', () => {
     if (res.statusCode >= 400) return;
     const named = req.body && typeof req.body.clientName === 'string' ? req.body.clientName : typeof req.query.client === 'string' ? req.query.client : null;
@@ -3961,8 +3974,12 @@ app.get('/dash/numbers/columns', mediaRoute((b, body, req) => DASH.sourceColumns
 app.post('/dash/numbers/sources', mediaRoute((b, body) => DASH.addSource(b, body)));
 app.post('/dash/numbers/sources/:id/delete', mediaRoute((b, body, req) => DASH.removeSource(b, req.params.id)));
 
-app.post('/dash/competitors', mediaRoute((b, body) => DASH.addCompetitor(b, body)));
-app.post('/dash/competitors/:id/delete', mediaRoute((b, body, req) => { const r = DASH.removeCompetitor(b, req.params.id); if (!r.error) SCOUT_STORE.dropScans(b, req.params.id); return r; }));
+app.post('/dash/competitors', mediaRoute((b, body) => {
+  const r = DASH.addCompetitor(b, body);
+  if (r.competitor) COMPETITOR_POSTS.refresh(b, r.competitor).catch((err) => logLine('errors.log', `[${new Date().toISOString()}] [competitor posts] ${err.message}`));
+  return r;
+}));
+app.post('/dash/competitors/:id/delete', mediaRoute((b, body, req) => { const r = DASH.removeCompetitor(b, req.params.id); if (!r.error) { SCOUT_STORE.dropScans(b, req.params.id); COMPETITOR_POSTS.drop(b, req.params.id); } return r; }));
 app.post('/dash/competitor-notes', mediaRoute((b, body) => DASH.addNote(b, body)));
 app.post('/dash/competitor-notes/:id/delete', mediaRoute((b, body, req) => DASH.removeNote(b, req.params.id)));
 
@@ -3974,6 +3991,24 @@ app.post('/dash/competitor-notes/:id/delete', mediaRoute((b, body, req) => DASH.
 // kept must show where it was seen (see scout.js for the checks).
 const SCOUT_STORE = SCOUT.createScout({ root: ROOT, clientsDir: CLIENTS_DIR });
 const PREVIEWS = require('./link-preview').createPreviews({ load: SCOUT_STORE.load, save: SCOUT_STORE.save, fetchPage: (u) => LIBIMPORT.fetchPage(u) });
+const COMPETITOR_POSTS = createCompetitorPosts({
+  root: ROOT, clientsDir: CLIENTS_DIR, load: SCOUT_STORE.load, save: SCOUT_STORE.save,
+  read: (b, name) => readInstagram(b, name), fetchImage: (u) => LIBIMPORT.fetchImage(u),
+  log: (line) => logLine('media.log', `[${new Date().toISOString()}] [competitor-posts] ${line}`),
+});
+// Once a day each (asked every hour): their newest Instagram posts. Read only.
+let readingCompetitors = false;
+async function competitorPostsDaily() {
+  if (readingCompetitors || PREVIEW || ONLINE) return;
+  readingCompetitors = true;
+  try {
+    for (const b of ['', ...listClients()]) {
+      if (!igReader(b) || !igReader(b).igUserId) continue;
+      // eslint-disable-next-line no-await-in-loop
+      await COMPETITOR_POSTS.daily(b, DASH.competitorsData(b).competitors.map((c) => DASH.competitor(b, c.id)));
+    }
+  } catch (err) { logLine('errors.log', `[${new Date().toISOString()}] [competitor posts] ${err.message}`); } finally { readingCompetitors = false; }
+}
 const SCOUT_JOBS = new Map(); // `${business}|${what}` -> { step, startedAt }
 const scoutKey = (b, what) => `${b || ''}|${what}`;
 const todayIso = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kuala_Lumpur' });
@@ -4023,7 +4058,7 @@ async function readInstagram(business, username) {
     if (e.code === 110 || e.error_subcode === 2207013 || /business|not found|cannot be found/i.test(e.message || '')) return { error: `Instagram has no public business or creator account named @${username}, so it shares no numbers for it.` };
     return { error: `Instagram said: ${String(e.error_user_msg || e.message || 'error').replace(/access_token=[^&\s]+/g, '')}` };
   }
-  return { ig: SCOUT.countInstagram(data.business_discovery) };
+  return { ig: SCOUT.countInstagram(data.business_discovery), posts: SCOUT.igPosts(data.business_discovery, { full: true }) };
 }
 // The business's own public Instagram, for a business with no Page key of
 // its own: each recent post's likes and comments (as Page posts, matched to
@@ -4067,6 +4102,7 @@ async function checkCompetitor(b, id, step) {
     step('Reading their Instagram');
     const r = await readInstagram(b, c.instagram);
     if (r.error) scan.igError = r.error; else ({ ig } = r);
+    COMPETITOR_POSTS.refresh(b, c).catch(() => {});
     scan.ig = ig;
   }
   let pages = [];
@@ -4123,7 +4159,33 @@ const jobView = (key) => {
   return f && Date.now() - f.at < 10 * 60 * 1000 ? { running: false, error: f.error } : { running: false };
 };
 
-app.post('/dash/competitors/:id/edit', mediaRoute((b, body, req) => DASH.editCompetitor(b, req.params.id, body)));
+app.post('/dash/competitors/:id/edit', mediaRoute((b, body, req) => {
+  const r = DASH.editCompetitor(b, req.params.id, body);
+  if (r.competitor && COMPETITOR_POSTS.due(b, [r.competitor]).length) COMPETITOR_POSTS.refresh(b, r.competitor).catch((err) => logLine('errors.log', `[${new Date().toISOString()}] [competitor posts] ${err.message}`));
+  return r;
+}));
+// Their Instagram posts: read once a day by the server's clock, and again on
+// a person's click. Pictures are served from this computer.
+app.get('/competitor-posts', mediaRoute((b) => ({ ...COMPETITOR_POSTS.list(b, DASH.competitorsData(b).competitors), ready: Boolean((igReader(b) || {}).igUserId) }), { write: false }));
+app.get('/competitor-posts/picture/:key', (req, res) => {
+  const business = mediaBusiness(req.query.client);
+  const f = business === null ? null : COMPETITOR_POSTS.pictureOf(business, req.params.key);
+  if (!f) return res.status(404).end();
+  res.set('X-Content-Type-Options', 'nosniff').set('Cache-Control', 'private, max-age=86400');
+  res.type(f.mime).sendFile(f.path);
+});
+// See why it works, on an Instagram post: its picture joins the saved ads and is read.
+app.post('/competitor-posts/:key/save', mediaRoute((b, body, req) => {
+  const p = COMPETITOR_POSTS.get(b, DASH.competitorsData(b).competitors, req.params.key);
+  if (!p) return { error: 'That post is not here any more.' };
+  const had = AD_LIBRARY.list(b).find((a) => a.link === p.url);
+  if (had) return { ad: had };
+  const pic = COMPETITOR_POSTS.pictureOf(b, p.key);
+  if (!pic) return { error: 'This post has no picture to read.' };
+  const out = AD_LIBRARY.add(b, { competitorId: p.competitorId, competitorName: p.competitorName, link: p.url, words: p.caption, source: 'instagram', images: [{ base64: fs.readFileSync(pic.path).toString('base64') }] });
+  if (out.ad) AD_LIBRARY.watchSoon(b, out.ad.id);
+  return out;
+}));
 app.post('/scout/competitors/:id/check', mediaRoute((b, body, req) => {
   if (!DASH.competitor(b, req.params.id)) return { error: 'That competitor is not here.' };
   const key = scoutKey(b, `comp:${req.params.id}`);
@@ -4194,11 +4256,16 @@ app.post('/video-ideas', mediaRoute((b, body) => {
 const AD_LIBRARY = createAdLibrary({
   root: ROOT, clientsDir: CLIENTS_DIR, visionModel: (SETTINGS.media && SETTINGS.media.visionModel) || 'gemini-flash-latest',
   shrink: (inFile, out, secs) => ffmpegTools.small(inFile, out, secs),
+  crop: (inFile, out, box) => ffmpegTools.crop(inFile, out, box),
+  competitorsOf: (b) => DASH.competitorsData(b).competitors,
   ask: (prompt) => askClaude(prompt, 'ad-breakdown', '', { timeoutMs: MEDIA_PROMPT_MS }),
   brandOf: (b) => brandOf(b), labelOf: (b) => (resolveProfilePaths(b) || {}).label || '',
   log: (line) => logLine('media.log', `[${new Date().toISOString()}] ${line}`),
 });
-app.get('/ad-library', mediaRoute((b, body, req) => ({
+// The business whose Competitors page was opened last: where the Chrome
+// button saves, unless a business is picked in the add-on.
+let chromeBusiness = '';
+app.get('/ad-library', mediaRoute((b, body, req) => (chromeBusiness = b, {
   ads: AD_LIBRARY.list(b).filter((a) => !req.query.competitor || a.competitorId === String(req.query.competitor)),
   hooks: AD_LIBRARY.hooks(b, { verdict: String(req.query.verdict || '') }),
 }), { write: false }));
@@ -4209,14 +4276,71 @@ app.get('/ad-library/file/:id', (req, res) => {
   res.set('X-Content-Type-Options', 'nosniff');
   res.type(f.mime).sendFile(f.path);
 });
-app.post('/ad-library/add', mediaRoute((b, body) => {
+// What a saved ad needs to be read: a picture, a recording or a YouTube link.
+// A shop's own page gives its picture; Facebook, Instagram and TikTok don't
+// let a program open a post, so the page asks for a screenshot and nothing
+// empty is saved.
+async function pictureForLink(link) {
+  const l = readAdLink(link);
+  if (l.error || !l.url || l.watchable) return { ...l };
+  const ask = { error: `${l.where === 'Web' ? 'That page has' : `${l.where} links have`} no picture this computer can read. Take a screenshot of the ad and paste it.`, need: 'screenshot' };
+  if (l.where !== 'Web') return ask;
+  try {
+    const page = await LIBIMPORT.fetchPage(l.url);
+    const src = LIBIMPORT.mainImage(page.html, page.url);
+    if (!src) return ask;
+    return { images: [{ base64: (await LIBIMPORT.fetchImage(src)).toString('base64') }] };
+  } catch (err) { return ask; }
+}
+app.post('/ad-library/add', mediaRoute(async (b, body) => {
   const c = body.competitorId ? DASH.competitor(b, String(body.competitorId)) : null;
-  return AD_LIBRARY.add(b, { ...body, competitorName: c ? c.name : String(body.competitorName || '') });
+  const empty = !body.video && !(Array.isArray(body.images) && body.images.length);
+  const found = empty ? await pictureForLink(body.link) : {};
+  if (found.error) return found;
+  const out = AD_LIBRARY.add(b, {
+    competitorId: c ? c.id : '', competitorName: c ? c.name : String(body.competitorName || ''), link: body.link, note: body.note, source: body.source,
+    video: body.video, images: found.images || body.images,
+  });
+  if (out.ad) AD_LIBRARY.watchSoon(b, out.ad.id, { box: body.box });
+  return out;
 }));
-app.post('/ad-library/:id/attach', mediaRoute((b, body, req) => AD_LIBRARY.attach(b, req.params.id, body)));
-app.post('/ad-library/:id/watch', mediaRoute((b, body, req) => AD_LIBRARY.watch(b, req.params.id, (s) => RUNS.step(s))));
+app.post('/ad-library/:id/attach', mediaRoute((b, body, req) => {
+  const out = AD_LIBRARY.attach(b, req.params.id, body);
+  if (out.ad) AD_LIBRARY.watchSoon(b, out.ad.id, { box: body.box });
+  return out;
+}));
+app.post('/ad-library/:id/watch', mediaRoute((b, body, req) => { const { error } = AD_LIBRARY.watchSoon(b, String(req.params.id)); return error ? { error } : { ok: true }; }));
 app.post('/ad-library/:id/verdict', mediaRoute((b, body, req) => AD_LIBRARY.setVerdict(b, req.params.id, String(body.verdict || ''))));
 app.post('/ad-library/:id/delete', mediaRoute((b, body, req) => AD_LIBRARY.remove(b, req.params.id)));
+
+/* ---------- Save to Marketing OS, the Chrome add-on (chrome-link.js) ----------
+ * The owner makes the code; the add-on may only say hello and add an ad. */
+app.get('/chrome-link', (req, res) => res.json({ ...CHROME_LINK.status(), folder: path.join(ROOT, 'chrome-addon'), address: `http://127.0.0.1:${PORT}` }));
+app.post('/chrome-link/code', mediaRoute((b, body, req) => {
+  teamLog({ event: 'chrome-code', title: 'A new code for the Chrome button', by: who(req) });
+  return CHROME_LINK.newCode(memberName(req));
+}));
+app.post('/chrome-link/off', mediaRoute(() => CHROME_LINK.off()));
+app.post('/from-chrome/hello', (req, res) => res.json({
+  ok: true,
+  businesses: ['', ...listClients().filter((id) => !isHidden(id))].map((id) => ({ id, name: (resolveProfilePaths(id) || {}).label || id })),
+  current: (resolveProfilePaths(chromeBusiness) || {}).label || '',
+}));
+app.post('/from-chrome/ad', (req, res) => {
+  const body = req.body || {};
+  const b = body.business === undefined || body.business === null ? chromeBusiness : mediaBusiness(String(body.business));
+  if (b === null) return res.status(400).json({ error: 'Unknown business.' });
+  const business = (resolveProfilePaths(b) || {}).label || 'Marketing OS';
+  const had = AD_LIBRARY.byAdId(b, body.adId);
+  if (had) return res.json({ ok: true, already: true, business });
+  if (!body.video && !(Array.isArray(body.images) && body.images.length)) return res.status(400).json({ error: 'The picture or video did not come through. Use Record instead.' });
+  const link = /^https:\/\/www\.facebook\.com\/ads\/library\//.test(String(body.link || '')) ? body.link : '';
+  const out = AD_LIBRARY.add(b, { ...AD_LIBRARY.matchOf(b, body.brand), brand: body.brand, words: body.words, adId: body.adId, link, source: 'chrome', video: body.video, images: body.images });
+  if (out.error) return res.status(400).json(out);
+  AD_LIBRARY.watchSoon(b, out.ad.id);
+  liveTell(b, 'change');
+  res.json({ ok: true, business, competitor: out.ad.competitorName || '' });
+});
 
 /* ---------- Ideas (ideas.js): Posts → Ideas ---------- */
 const IDEAS = createIdeas({ root: ROOT, clientsDir: CLIENTS_DIR });
@@ -4239,6 +4363,17 @@ app.post('/ideas/:id/make', mediaRoute((b, body, req) => {
   if (!idea) return { error: 'That idea is not on the list.' };
   const kind = IDEAS_KINDS[body.kind] ? body.kind : idea.kind;
   const topic = oneLine(idea.title, 200);
+  // From the Competitors page: a photo post or a video, and its words are
+  // written straight away. Only the idea is used, never their words or name.
+  if (body.format === 'photo' || body.format === 'video') {
+    const video = body.format === 'video';
+    const words = [`${video ? 'Short video' : 'Photo post'}: ${idea.title.replace(/[.\s]+$/, '')}.`, idea.angle || '', 'Use our own words, people, place and product. Never name the competitor.'].filter(Boolean).join(' ').slice(0, 1500);
+    const made = PLANS.addTask(b, { by: memberName(req), skill: 'caption-writing', video, topic, platform: video ? 'Instagram Reels' : 'Instagram, Facebook', brief: words });
+    if (made.error) return made;
+    const post = made.plan.tasks[made.plan.tasks.length - 1];
+    IDEAS.setStatus(b, idea.id, 'used', { postId: post.id, kind });
+    return { taskId: post.id, topic: post.topic };
+  }
   const brief = [`Ad film (${IDEAS_KINDS[kind]}): ${idea.title}.`, idea.angle ? `Angle: ${idea.angle}` : '', `Idea from: ${idea.fromLabel}.`].filter(Boolean).join(' ').slice(0, 1500);
   const out = PLANS.addTask(b, { by: memberName(req), skill: 'caption-writing', video: true, topic, platform: 'Instagram Reels', brief });
   if (out.error) return out;
@@ -4688,6 +4823,9 @@ if (!PREVIEW) setInterval(() => { syncScheduled(); }, 60 * 1000).unref();
 // Meta's post numbers and followers, every hour (and 2 minutes after a start).
 if (!PREVIEW) setTimeout(() => { collectNumbers(); }, 2 * 60 * 1000).unref();
 if (!PREVIEW) setInterval(() => { collectNumbers(); }, 60 * 60 * 1000).unref();
+// Competitors' new Instagram posts: each is read once a day.
+if (!PREVIEW) setTimeout(() => { competitorPostsDaily(); }, 3 * 60 * 1000).unref();
+if (!PREVIEW) setInterval(() => { competitorPostsDaily(); }, 60 * 60 * 1000).unref();
 if (!PREVIEW) setInterval(() => { BOOSTS.sync().catch((err) => logLine('errors.log', `[${new Date().toISOString()}] [advertise] ${err.message}`)); }, 10 * 60 * 1000).unref();
 if (!PREVIEW) setInterval(() => { APP_ADS.sync().catch((err) => adLog(err.message)); }, 10 * 60 * 1000).unref();
 if (!PREVIEW && !ONLINE) setInterval(() => { FX.refresh().catch(() => {}); }, 6 * 3600 * 1000).unref();

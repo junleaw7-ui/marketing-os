@@ -154,6 +154,27 @@ You need a phone number that is **not** used in the WhatsApp or WhatsApp Busines
 
 WhatsApp's own rules: a reply from here works within 24 hours of the customer's last message. After that Send opens WhatsApp with the reply ready instead. Sending to a broadcast list needs message templates that Meta approves and a fee for each message, so broadcasts stay a guided send (Posts → Who gets it).
 
+## Save from Chrome (competitors' ads)
+
+Puts a **Save to Marketing OS** button on each ad in Facebook Ad Library. It
+works in Chrome and Edge on the computer where Marketing OS runs, while it is
+running. You press Save on one ad at a time; it never collects ads by itself.
+Facebook's terms don't allow tools to copy its pages, so use it at your own
+choice.
+
+1. In Marketing OS: Settings → **Save from Chrome** → **Get my code**.
+2. In Chrome, open `chrome://extensions` and switch on **Developer mode**.
+3. **Load unpacked** → pick the `chrome-addon` folder (Settings shows where).
+4. Press the Marketing OS icon at the top right of Chrome, type the code,
+   **Connect**.
+5. Open Facebook Ad Library and press **Save to Marketing OS** under an ad. It
+   shows on Insights → Competitors.
+
+If a video does not come through, only its cover is saved: use **Record the
+tab** in Marketing OS. **Disconnect Chrome** in Settings ends the code. After
+Marketing OS is updated, press the round arrow on the add-on in
+`chrome://extensions`.
+
 ## Sign in with Google or GitHub
 
 Not an app in the list: these are extra ways for people already on the team

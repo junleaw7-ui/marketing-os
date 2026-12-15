@@ -445,12 +445,14 @@ who saved your number.
    its posts), with **Replies** and **Orders
    or enquiries**. A WhatsApp broadcast or email counts **Sent to**,
    replies and orders instead of views and likes.
-8. **Competitors**: add a competitor, then **Write down what you saw**: the
-   date, posts seen since last time, a price or promo, a link, a note.
-   **Their ads**: type a name and click **Search Facebook ads**. Facebook's Ad
-   Library opens in a new tab. Copy a screenshot or the ad's link and click
-   **Paste the ad** (or press Ctrl+V), or click **Record the ad**, pick that tab,
-   play it and press Stop sharing. The ad is kept here to look at again.
+8. **Competitors** opens on a wall of pictures: the ads you saved and your
+   competitors' newest Instagram posts. Press a name at the top to see only
+   theirs. To add an ad: **Add an ad** → type their name → **Open** Facebook →
+   Win+Shift+S over the ad → come back and press Ctrl+V. For a video, use
+   **Record the tab**, or the Save button in Chrome (Settings → **Save from
+   Chrome**). It is read by itself. Press the ad to see why it works, then
+   **Make our version** → Photo post or Short video. **What's new** lists what
+   they did lately, with links.
 9. **Trends**: click **Find trends for me**. Each card says Fits our brand,
    Fits our customers, Easy to make, Good timing (Yes, Partly or No, with
    why), and Use it / Maybe / Skip.

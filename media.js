@@ -446,6 +446,13 @@ const ffmpegTools = {
     await runFfmpeg(['-i', inFile, '-t', String(maxSecs), '-vf', 'scale=-2:480,fps=2', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '32', '-pix_fmt', 'yuv420p',
       '-c:a', 'aac', '-ac', '1', '-b:a', '32k', '-movflags', '+faststart', out]);
   },
+  // Only the part of a screen recording the person drew a box around
+  // (fractions of the picture), for a competitor's ad.
+  async crop(inFile, out, { x, y, w, h }) {
+    const f = (n) => Number(n).toFixed(4);
+    await runFfmpeg(['-i', inFile, '-vf', `crop=trunc(iw*${f(w)}/2)*2:trunc(ih*${f(h)}/2)*2:iw*${f(x)}:ih*${f(y)}`, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-pix_fmt', 'yuv420p',
+      '-c:a', 'aac', '-movflags', '+faststart', out]);
+  },
   // The last edit of an Ad film (ad-film.js): joined shots (each already
   // made by shot(), so 1080x1920 30 fps), the hook on screen for the first
   // 2 seconds, the owner's real logo on the last 2, and a music bed with the

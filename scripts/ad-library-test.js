@@ -54,6 +54,36 @@ test('watch reply: shots kept, empty ones dropped, not JSON gives nothing', () =
   assert.strictEqual(readWatch('no'), null);
 });
 
+test('breakdown: a plain product word stays in our version; its own name does not', () => {
+  const say = JSON.stringify({ opening: 'x', ourVersion: 'Our hair serum on a wet stone' });
+  assert.ok(readBreakdown(say, { ...SEEN, product: 'hair serum' }, 'Shop X').ourVersion);
+  assert.strictEqual(readBreakdown(JSON.stringify({ opening: 'x', ourVersion: 'Our Silky Drop serum' }), { ...SEEN, product: 'Silky Drop' }, 'Shop X').ourVersion, '');
+});
+
+test('reading starts by itself, finds whose ad it is, and a failure can be tried again', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'adlib-'));
+  let fail = true;
+  const cuts = [];
+  const l = createAdLibrary({
+    root, clientsDir: path.join(root, 'clients'), env: { GEMINI_API_KEY: 'k' }, competitorsOf: () => [{ id: 'c9', name: 'Pup Caps (pupcaps.example)' }],
+    crop: async (a, b, box) => { cuts.push(box); fs.copyFileSync(a, b); }, shrink: async (a, b) => fs.copyFileSync(a, b),
+    fetchFn: async () => (fail ? { ok: false, status: 429, json: async () => ({}) } : { ok: true, status: 200, json: async () => ({ candidates: [{ content: { parts: [{ text: JSON.stringify({ ...SEEN, brand: 'Pup Caps Malaysia' }) }] } }] }) }),
+    ask: async () => JSON.stringify({ hook: 'You two match!', opening: 'x' }),
+  });
+  const { ad } = l.add('', { video: { base64: mp4.toString('base64') }, adId: '1870301420659429', words: 'Two lines' });
+  await l.watchSoon('', ad.id, { box: { x: 0.2, y: 0.1, w: 0.5, h: 0.5 } }).done;
+  assert.deepStrictEqual(cuts, [{ x: 0.2, y: 0.1, w: 0.5, h: 0.5 }]);
+  assert.match(l.get('', ad.id).watchError, /busy/);
+  fail = false;
+  const run = l.watchSoon('', ad.id);
+  assert.strictEqual(l.get('', ad.id).working, true);
+  await run.done;
+  const now = l.get('', ad.id);
+  assert.deepStrictEqual([now.working, now.watchError, now.competitorId, now.brand, now.breakdown.hook], [false, '', 'c9', 'Pup Caps (pupcaps.example)', 'You two match!']);
+  assert.strictEqual(l.byAdId('', '1870301420659429').id, ad.id);
+  assert.deepStrictEqual(l.matchOf('', 'Someone Else'), {});
+});
+
 test('breakdown: a hook not in the ad is emptied; ourVersion naming the competitor is dropped', () => {
   const b = readBreakdown(JSON.stringify({ hook: 'Best hats in Malaysia', opening: 'x', ourVersion: 'Copy Pup Caps dog hat style' }), SEEN, 'Doggo Drip');
   assert.strictEqual(b.hook, '');

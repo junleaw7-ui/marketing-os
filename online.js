@@ -27,7 +27,7 @@ const CHILD_ENV = /^(PATH|HOME|USER|SHELL|LANG|LC_[A-Z]+|TZ|TMPDIR|TEMP|TMP|TERM
 const OFF = [
   /^\/connectors\/./i, /^\/webhooks\//i, /^\/schedule\/prepare/i, /^\/email-post\//i,
   /^\/actions\/[^/]+\/(decide|reschedule)/i, /^\/inbox\/[^/]+\/send/i, /^\/inbox\/check-gmail/i,
-  /^\/canva\//i, /^\/media\/canva/i, /^\/media\/video/i, /^\/media\/clip/i, /^\/media\/join/i, /^\/media\/make-video/i, /^\/boosts/i, /^\/app-ads/i, /^\/app-posts/i, /^\/ad-budget/i,
+  /^\/canva\//i, /^\/media\/canva/i, /^\/media\/video/i, /^\/media\/clip/i, /^\/media\/join/i, /^\/media\/make-video/i, /^\/boosts/i, /^\/app-ads/i, /^\/app-posts/i, /^\/ad-budget/i, /^\/chrome-link/i, /^\/from-chrome/i,
 ];
 
 // The owner's words (13 Dec 2026): what the online copy cannot do.

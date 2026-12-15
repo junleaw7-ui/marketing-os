@@ -1652,6 +1652,7 @@ async function renderSettingsPage(view) {
         <h2>Connected apps</h2>
         <p>Loading…</p>
       </div>
+      <div class="settings-card" id="settings-chrome"></div>
       <div class="settings-card" id="settings-team">
         <h2>Team</h2>
         <p>Loading…</p>
@@ -1690,6 +1691,7 @@ async function renderSettingsPage(view) {
   renderBackupCard(document.getElementById('settings-backup'));
   renderTeamCard(document.getElementById('settings-team'));
   renderAppsCard(document.getElementById('settings-apps'));
+  renderChromeCard(document.getElementById('settings-chrome'));
   if (state.settingsFocus) {
     const card = document.getElementById(state.settingsFocus);
     state.settingsFocus = '';
@@ -4081,7 +4083,7 @@ async function renderInsights(view) {
   }
   const tab = state.insTab;
   const q = insightsQuery();
-  const ranged = !['trends'].includes(tab);
+  const ranged = tab === 'numbers';
   view.innerHTML = `
     <div class="hero hero-wide">
       <h1>${escapeHtml((INS_TABS.find(([t]) => t === tab) || [])[2] || 'Insights')}</h1>
@@ -4091,7 +4093,7 @@ async function renderInsights(view) {
     </div>
     ${ranged ? DATE_RANGE.html(q, { compare: true }) : ''}
     <div id="ins-body" role="tabpanel"><div class="empty-state">Loading...</div></div>
-    ${tab === 'numbers' ? '' : insPastReportsHtml(reports, open)}`;
+    ${tab === 'trends' ? insPastReportsHtml(reports, open) : ''}`;
   view.querySelectorAll('button.ins-tab').forEach((b) => b.addEventListener('click', () => {
     state.insTab = b.dataset.tab;
     if (params.get('tab') || open) history.replaceState(null, '', '#/insights');
@@ -4103,7 +4105,7 @@ async function renderInsights(view) {
   if (ranged && insNeedsDates(q)) {
     body.innerHTML = '<div class="empty-state">Pick the dates.</div>';
   } else if (tab === 'numbers') await renderInsOverview(body, { reports, open });
-  else if (tab === 'competitors') await renderInsCompetitors(body);
+  else if (tab === 'competitors') await renderInsCompetitors(body, { reports, open });
   else renderInsTrends(body, reports, open);
   const target = open && view.querySelector('.ins-report.is-open');
   if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });

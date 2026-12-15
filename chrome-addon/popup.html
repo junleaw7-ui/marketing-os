@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Save to Marketing OS</title>
+<link rel="stylesheet" href="popup.css">
+</head>
+<body>
+<h1>Save to Marketing OS</h1>
+<form id="connect" hidden>
+  <label for="code">Your code</label>
+  <input id="code" autocomplete="off" spellcheck="false" placeholder="XXXX-XXXX-XXXX">
+  <p>Marketing OS, Settings, Save from Chrome.</p>
+  <button type="submit">Connect</button>
+</form>
+<div id="ready" hidden>
+  <label for="business">Save ads to</label>
+  <select id="business"></select>
+  <a href="https://www.facebook.com/ads/library/?active_status=active&ad_type=all&country=MY" target="_blank" rel="noopener">Open Facebook Ad Library</a>
+  <button type="button" class="quiet" id="off">Disconnect</button>
+</div>
+<p id="say" role="status"></p>
+<script src="popup.js"></script>
+</body>
+</html>
