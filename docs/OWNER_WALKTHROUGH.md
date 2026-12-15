@@ -404,19 +404,19 @@ who saved your number.
 
 ### Insights: what your numbers and customers say
 
-1. Click **Insights** in the menu. Pick a page: **Numbers**,
-   **Customer topics**, **Competitors**, **Post campaigns** or **Trends**.
+1. Click **Insights** in the menu. Pick a page: **Overview**,
+   **Competitors** or **Trends**. Overview has three views on a switch:
+   **Summary**, **Posts** and **Customer topics**.
 2. Pick the range (**Last 7 days**, **Last 30 days**, **This month**, **Last
    month**, **This quarter** or **Custom range**) and **Compare with**
-   (**Previous period**, **Custom range** or **No comparison**). Each number
-   card shows the change, e.g. "+12%", and a small bar for each day. A
-   number with nothing behind it shows "No numbers yet", never 0.
-3. Every tab reads the same way: one sentence at the top that sums up the
-   range, the number cards, the main chart, ranked lists, **What to do
-   next**, then the details. Click a row in a list (a topic, a channel, a
-   platform, a competitor or a campaign) to see only that; click it again,
-   or the × on the chip at the top, to see everything.
-4. **What to do next**: up to three cards, picked by fixed rules from the
+   (**Previous period**, **Custom range** or **No comparison**). A number
+   with nothing behind it shows "No numbers yet", never 0.
+3. **Summary** starts with **Do this first**, then four numbers, **From seen
+   to sold** and up to two more things worth doing. Charts are under **More
+   charts**. **Posts** lists every post that went out, best first: click **Add
+   the numbers** on a row to type them.
+4. **Do this first** and **Also worth doing** (**What to do next** on
+   Competitors): up to three cards, picked by fixed rules from the
    numbers on the page, never by the assistant. **Fix this** (posts with no
    numbers yet, messages not replied to), **Keep doing** (a platform or
    campaign is clearly ahead), **Try this** (answer what customers ask most
@@ -428,12 +428,11 @@ who saved your number.
    goal** of more enquiries or more sales, a post is not called a success
    for its views alone: the cards look at where the customers who asked (or
    bought) found you, and ask you to mark it in the Inbox when too few say.
-5. **Overview**: posts out, views, likes, comments, customer messages and
-   recorded enquiries, with a chart per day. **From seen to sold** shows
-   five steps: saw a post, liked or commented, asked you, bought, and sales
-   in RM. A step with nothing behind it says what to add instead of 0.
-   **Where customers found you** lists the apps your customers named. To add your sales: open **Your
-   own sheets**, pick where the sheet is (an attached Excel/CSV, Business
+5. **From seen to sold** shows four steps: saw a post, liked or commented,
+   asked you and bought. A step with nothing behind it says so instead of 0.
+   Customer messages count Messages and recorded enquiries together.
+   **Where customers found you** lists the apps your customers named. To add your sales: click **…**
+   beside the switch, then **Your sheets**, pick where the sheet is (an attached Excel/CSV, Business
    records or Google Sheets), click **Show its columns**, name it, pick the
    date column and the number column (or "count the rows"), tick **It's
    money (RM)** if it is, and click **Add this sheet**.
@@ -543,7 +542,7 @@ this draft** chips that open the natural next tool with this draft attached.
   Production**.
 
 **3. Audience Analysis** (fully autonomous)
-- *Where*: **Insights → Customer topics → Write the note**, or All tools.
+- *Where*: **Insights → Overview → Customer topics → … → Write a note**, or All tools.
 - *Type*: what customers ask, say and review. Example: "Most WhatsApp
   questions are about delivery to Subang and whether we do custom cards.
   Shopee reviews mention packaging a lot. Who are our main customers?"

@@ -114,7 +114,7 @@ test('with no goal, the views rules stand as before, each with why it matters', 
 
 test('goal enquiries: views alone are not a success; too few sources asks to mark them', () => {
   const r = nextSteps('numbers', view({ goal: 'enquiries' }));
-  assert.ok(r.next.some((c) => c.key === 'found-few' && /Open the Inbox/.test(c.action.label)));
+  assert.ok(r.next.some((c) => c.key === 'found-few' && /Open Messages/.test(c.action.label)));
   const views = r.next.find((c) => c.key === 'views-not-sales');
   assert.ok(views && views.kind === 'try' && /^Most views on Instagram/.test(views.title));
   assert.match(r.headline, /^Your goal: more enquiries\./);

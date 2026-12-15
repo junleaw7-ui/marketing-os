@@ -87,7 +87,7 @@ function buildFunnel({ posts = [], asked = [], enquiries = null, marked = false,
   const steps = [
     { key: 'seen', label: 'Saw a post', value: views, from: views === null ? '' : 'views of posts' },
     { key: 'reacted', label: 'Liked or commented', value: reacted, from: reacted === null ? '' : 'likes and comments' },
-    { key: 'asked', label: 'Asked you', value: askedCount, from: [asked.length ? 'Inbox messages' : '', enquiries ? 'recorded enquiries' : ''].filter(Boolean).join(' and ') },
+    { key: 'asked', label: 'Asked you', value: askedCount, from: [asked.length ? 'messages' : '', enquiries ? 'recorded enquiries' : ''].filter(Boolean).join(' and ') },
     { key: 'bought', label: 'Bought', value: bought, from: bought === null ? '' : [marked ? 'messages marked Bought' : '', has(orders) ? 'orders typed on posts' : ''].filter(Boolean).join(' and ') },
     { key: 'rm', label: 'Sales (RM)', value: rm, money: true, from: sheets.map((s) => s.label).join(', ') },
   ];

@@ -82,10 +82,11 @@
     ] },
     overview: { title: 'Overview', shot: 'overview', steps: [
       'Pick the period at the top. Every number is counted from your own records; "no numbers yet" means none came in, never 0.',
-      'The jump bar takes you to Overview, Posts or Customer topics.',
-      'By app: click an app to see only its numbers. The list icon shows its posts and the step each is on.',
-      'What to do next gives up to 3 cards picked by fixed rules from these numbers.',
-      'Write the note: the assistant explains only the numbers on this page.',
+      'Summary, Posts and Customer topics are three views: click one to switch.',
+      'Do this first is the most useful next step, picked by fixed rules from these numbers.',
+      'In Posts, press Add the numbers on a row to type its views, likes and comments.',
+      'In Customer topics, click a topic to read its messages.',
+      'The … button has Your sheets, Your topics, Write a note and Past reports.',
     ] },
     competitors: { title: 'Competitors', shot: 'competitors', steps: [
       'Add a competitor, or press Who are my competitors? and tick the ones to follow.',

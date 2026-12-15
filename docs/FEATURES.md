@@ -83,7 +83,8 @@ nothing can be posted or sent.
 
 | Feature | Where | State |
 |---|---|---|
-| Overview, Posts, Customer topics, Competitors, Trends, Sales, Ads | `dashboards.js` | Tests, looked at |
+| Overview (Summary, Posts and Customer topics, one at a time), Competitors, Trends, Sales, Ads | `dashboards.js`, `public/overview-view.js` | Tests; Overview looked at on the look-only copy, 1280 and 390 px wide, light and dark |
+| Overview's Do this first and Also worth doing, from all three views | `overviewSteps` in `nextsteps.js` | Tests, looked at |
 | What to do next (fixed rules), with What happened and Why it matters | `nextsteps.js` | Tests; looked at on a test copy |
 | Main goal (Settings, the owner's; asked at set up): What to do next judges by it | `funnel.js`, `nextsteps.js` | Tests; tried on a test copy |
 | From seen to sold (funnel) and Where customers found you, on Overview | `funnel.js`, `dashboards.js` | Tests; looked at on a test copy, 1280 and 390 px wide |

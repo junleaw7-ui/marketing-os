@@ -2,7 +2,7 @@
 // counted numbers, "Need more data" when there is too little, no numbers
 // that are not in the view. Run: npm run test:nextsteps
 const assert = require('assert');
-const { nextSteps } = require('../nextsteps');
+const { nextSteps, overviewSteps } = require('../nextsteps');
 
 let passed = 0;
 function test(name, fn) {
@@ -133,6 +133,34 @@ test('posts: no campaign comparison (13 Dec 2026), only missing numbers', () => 
   assert.ok(!kinds(win).some((k) => /best|close|few/.test(k)));
   const missing = nextSteps('campaigns', campaignsView([], [...posts, { results: null }]));
   assert.deepStrictEqual(kinds(missing), ['fix:missing']);
+});
+
+test('overview: a waiting customer first, then missing numbers, each once, at most two more', () => {
+  const card = (key, kind, extra = {}) => ({ key, kind, ...extra });
+  const out = overviewSteps({
+    numbers: [card('missing', 'fix'), card('few', 'wait')],
+    campaigns: [card('missing', 'fix')],
+    customers: [card('untagged', 'fix'), card('waiting', 'fix'), card('topic', 'try')],
+  });
+  assert.strictEqual(out.first.key, 'waiting');
+  assert.deepStrictEqual(out.also.map((c) => c.key), ['missing', 'untagged']);
+  const goal = overviewSteps({ numbers: [card('missing', 'fix'), card('found', 'keep', { goal: true })], customers: [card('waiting', 'fix'), card('untagged', 'fix')] });
+  assert.deepStrictEqual(goal.also.map((c) => c.key), ['missing', 'found']);
+  const only = overviewSteps({ numbers: [card('missing', 'fix')] });
+  assert.deepStrictEqual([only.first.key, only.also.length, only.rest], ['missing', 0, null]);
+});
+
+test('overview: with only Check later cards nothing is called to do', () => {
+  const out = overviewSteps({ numbers: [{ key: 'few', kind: 'wait', why: 'Need more' }] });
+  assert.strictEqual(out.first, null);
+  assert.strictEqual(out.rest.key, 'few');
+});
+
+test('numbers: a drop from fewer than 3 posts with numbers is not called a drop', () => {
+  const posts = { ...numbersView().posts, measured: 3, measuredBefore: 1, views: { now: 100, before: 1000 }, top: [] };
+  const out = nextSteps('numbers', numbersView({ posts }));
+  assert.ok(!out.next.some((c) => c.key === 'views-down'));
+  assert.ok(!/down/.test(out.headline.split('.')[0]));
 });
 
 test('unknown tab or an error view gives nothing', () => {

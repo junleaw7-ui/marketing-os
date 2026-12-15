@@ -109,7 +109,10 @@ window.addEventListener('scroll', paintPagebar, { passive: true });
 // Is this menu row the page on screen?
 function menuIsOn(it, route) {
   const params = new URLSearchParams(location.hash.split('?')[1] || '');
-  if (it.tab) return route === '/insights' && (params.get('tab') || state.insTab || 'numbers') === it.tab;
+  if (it.tab) {
+    const tab = params.get('tab') || state.insTab || 'numbers';
+    return route === '/insights' && (insViewOf(tab) ? 'numbers' : tab) === it.tab; // Posts and Customer topics are views of Overview
+  }
   return Boolean(it.on && it.on(route, params));
 }
 

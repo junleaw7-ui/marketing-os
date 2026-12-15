@@ -115,7 +115,7 @@ function goalCards(v) {
     return [{
       key: 'found-few', kind: 'fix', title: sales ? 'Mark where buyers found you' : 'Mark where customers found you',
       why: `${plural(marked, 'message')} in this range ${marked === 1 ? 'says' : 'say'} where ${sales ? 'a buyer' : 'the customer'} found you. Comparisons start once ${MIN_MEASURED} do.`,
-      action: { label: 'Open the Inbox', href: '#/inbox' },
+      action: { label: 'Open Messages', href: '#/inbox' },
     }];
   }
   const top = rows[0];
@@ -141,7 +141,7 @@ function numbersCards(v) {
   if (missing > 0) {
     cards.push({
       key: 'missing', kind: 'fix', title: `Add the numbers for ${plural(missing, 'post')}`,
-      why: `${fmt(missing)} of the ${plural(p.out.now, 'post')} that went out in this range ${missing === 1 ? 'has' : 'have'} no views yet, so ${missing === 1 ? 'it is' : 'they are'} not counted below.`,
+      why: `${fmt(missing)} of the ${plural(p.out.now, 'post')} that went out in this range ${missing === 1 ? 'has' : 'have'} no views yet, so ${missing === 1 ? 'it is' : 'they are'} not counted.`,
       action: { label: 'Add the numbers', href: '#/insights?tab=posts' },
     });
   }
@@ -187,7 +187,8 @@ function numbersCards(v) {
     });
   }
   const drop = pct(p.views.now, p.views.before);
-  if (drop !== null && drop <= -20) {
+  // Too few posts with views before: the drop could be one lucky post.
+  if (drop !== null && drop <= -20 && !(has(p.measuredBefore) && p.measuredBefore < MIN_MEASURED)) {
     cards.push({
       key: 'views-down', kind: 'try', title: `Views are down ${Math.abs(drop)}%`,
       why: `${fmt(p.views.now)} views in this range, compared with ${fmt(p.views.before)} in ${v.compare.label}. Try a different kind of post this week.`,
@@ -207,7 +208,8 @@ function numbersHeadline(v) {
   if (!p.out.now) bits.push(`No posts went out in ${v.range.label}`);
   else {
     let line = `${plural(p.out.now, 'post')} went out in ${v.range.label}`;
-    if (has(p.views.now)) line += ` and ${p.out.now === 1 ? 'was' : 'were'} seen ${plural(p.views.now, 'time')}${change(p.views.now, p.views.before, v.compare)}`;
+    const enough = p.measured >= MIN_MEASURED && !(has(p.measuredBefore) && p.measuredBefore < MIN_MEASURED);
+    if (has(p.views.now)) line += ` and ${p.out.now === 1 ? 'was' : 'were'} seen ${plural(p.views.now, 'time')}${enough ? change(p.views.now, p.views.before, v.compare) : ''}`;
     bits.push(line);
   }
   const m = v.messages.now + (v.hasEnquiries ? v.enquiries.now : 0);
@@ -225,7 +227,7 @@ function customersCards(v) {
     cards.push({
       key: 'waiting', kind: 'fix', title: `Reply to ${plural(k.waiting, 'message')}`,
       why: `${plural(k.waiting, 'customer message')} in this range ${k.waiting === 1 ? 'has' : 'have'} no reply sent yet.`,
-      action: { label: 'Open the Inbox', href: '#/inbox' },
+      action: { label: 'Open Messages', href: '#/inbox' },
     });
   }
   if (v.topics.length && v.untaggedNow > 0) {
@@ -243,7 +245,7 @@ function customersCards(v) {
   if (t && t.now >= 3) {
     const before = has(t.before) && v.compare ? ` (${fmt(t.before)} in ${v.compare.label})` : '';
     cards.push({
-      key: 'topic', kind: 'try', title: `Answer “${t.name}” in a post`,
+      key: 'topic', kind: 'try', topic: t.name, title: `Answer “${t.name}” in a post`,
       why: `${fmt(t.now)} of ${plural(k.messages.now, 'message')} in this range were about ${t.name}${before}. A post that answers it may save you replies.`,
       action: { label: 'Start the post', href: startPost('news', `Answers to what customers ask about ${t.name}`) },
       action2: { label: 'Add a standard answer to the library', href: '#/library' },
@@ -252,7 +254,7 @@ function customersCards(v) {
   const rising = (v.byTopic || []).find((x) => x.name !== 'Other' && (!t || x.name !== t.name) && x.now >= 3 && has(x.before) && x.before >= 1 && x.now >= x.before * 2);
   if (rising) {
     cards.push({
-      key: 'rising', kind: 'try', title: `More messages about “${rising.name}”`,
+      key: 'rising', kind: 'try', topic: rising.name, title: `More messages about “${rising.name}”`,
       why: `${fmt(rising.now)} in this range, up from ${fmt(rising.before)} in ${v.compare.label}.`,
       action: { label: 'Start the post', href: startPost('news', `Answers to what customers ask about ${rising.name}`) },
     });
@@ -456,4 +458,21 @@ function nextSteps(tab, v) {
   return { headline: r[1](v), next: r[0](v) };
 }
 
-module.exports = { nextSteps, MIN_MEASURED, MIN_GROUP, CLEAR_WIN, TEST_MIN_DAYS, MATTERS };
+/* ---------- Overview: one thing first (15 Dec 2026) ----------
+ * The cards of all three views as one list: the first to do, and at most two
+ * more. A customer waiting comes before anything else, then posts without
+ * numbers; the goal's own card keeps a place; "Check later" cards are not
+ * something to do, so they only show (rest) when there is nothing else. */
+function overviewSteps({ numbers = [], campaigns = [], customers = [] } = {}) {
+  const seen = new Set();
+  const all = [...customers, ...numbers, ...campaigns].filter((c) => c && !seen.has(c.key) && seen.add(c.key));
+  const rank = (c) => (c.key === 'waiting' ? 0 : c.key === 'missing' ? 1 : 2 + ORDER[c.kind]);
+  const todo = all.filter((c) => c.kind !== 'wait').sort((a, b) => rank(a) - rank(b));
+  const first = todo[0] || null;
+  const also = todo.slice(1, 3);
+  const goal = todo.find((c) => c.goal);
+  if (goal && goal !== first && !also.includes(goal)) also[also.length - 1] = goal;
+  return { first, also, rest: first ? null : all.find((c) => c.kind === 'wait') || null };
+}
+
+module.exports = { nextSteps, overviewSteps, MIN_MEASURED, MIN_GROUP, CLEAR_WIN, TEST_MIN_DAYS, MATTERS };

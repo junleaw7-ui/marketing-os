@@ -39,42 +39,7 @@ function leadPickPaint(sel) {
   if (sel.value) sel.classList.add(`tp-${sel.value}`);
 }
 
-/* ---- The funnel on Insights → Overview ---- */
-const FUNNEL_FILL = {
-  seen: 'Add the numbers for posts that went out',
-  reacted: 'Add the likes and comments for posts that went out',
-  asked: '',
-  bought: 'Mark Bought on Inbox messages, or type orders on a post',
-  rm: 'Add a sheet with your sales (tick "It\'s money") below',
-};
-function funnelHtml(f) {
-  if (!f || !f.steps) return '';
-  const vals = f.steps.map((s) => s.value).filter((v) => v !== null && v !== undefined);
-  const max = Math.max(1, ...f.steps.filter((s) => !s.money).map((s) => s.value || 0));
-  const fmtV = (s) => (s.money ? `RM${NUM(s.value)}` : NUM(s.value));
-  const rows = f.steps.map((s, i) => {
-    const none = s.value === null || s.value === undefined;
-    const w = none || s.money ? 0 : s.value ? Math.max(1, Math.round((s.value / max) * 1000) / 10) : 0;
-    const closed = s.key === 'bought' && f.closed ? `<span class="fn-closed">${NUM(f.closed.bought)} of ${NUM(f.closed.asked)} message${f.closed.asked === 1 ? '' : 's'} ended in a sale</span>` : '';
-    return `<li class="fn-step${none ? ' is-none' : ''}" style="--i:${i}">
-      <span class="fn-dot" aria-hidden="true">${i + 1}</span>
-      <div class="fn-main">
-        <div class="fn-top"><b class="fn-label">${escapeHtml(s.label)}</b><span class="fn-val">${none ? 'no numbers yet' : escapeHtml(fmtV(s))}</span></div>
-        ${s.money ? '' : `<span class="fn-track"><span class="fn-bar" style="width:${w}%"></span></span>`}
-        <small class="fn-from">${none ? escapeHtml(FUNNEL_FILL[s.key] || '') : s.from ? `From ${escapeHtml(s.from)}` : ''}</small>
-        ${closed}
-      </div>
-    </li>`;
-  }).join('');
-  const c = f.customers || {};
-  const known = Object.values(c).reduce((a, b) => a + b, 0);
-  return `
-    <section class="ic-card fn-card" id="ins-funnel">
-      <div class="bl-head"><h3 class="ic-title">From seen to sold</h3>${vals.length ? '' : '<span class="bl-vh">no numbers yet</span>'}</div>
-      <ol class="fn-steps">${rows}</ol>
-      ${known ? `<p class="fn-cust"><a href="#/customers">Customers</a>: ${['bought', 'repeat', 'talking', 'lost'].filter((k) => c[k]).map((k) => `${NUM(c[k])} ${escapeHtml(LEAD_STAGES[k].toLowerCase())}`).join(' · ')}</p>` : ''}
-    </section>`;
-}
+/* ---- Insights → Overview → More charts ---- */
 // Where the customers who asked (and bought) found the business.
 function foundListHtml(f) {
   if (!f || !f.byFound || !f.byFound.length) return '';

@@ -57,7 +57,7 @@ function sideBySide(range, compare, items, value) {
   const now = perDay(range, items, value);
   const before = compare && !compare.error ? perDay(compare, items, value) : null;
   return {
-    columns: ['Day', 'This range', ...(before ? ['Compare range'] : [])],
+    columns: ['Day', 'These days', ...(before ? ['The days before'] : [])],
     rows: now.map((d, i) => [d.day, String(d.n), ...(before ? [before[i] ? String(before[i].n) : ''] : [])]),
   };
 }
@@ -554,6 +554,8 @@ function createDashboards({ root, clientsDir, inbox, plans, postResults, insight
       posts: {
         out: { now: nowPosts.length, before: beforePosts ? beforePosts.length : null },
         measured: nowPosts.filter((p) => p.results).length,
+        measuredBefore: beforePosts ? beforePosts.filter((p) => p.results).length : null,
+        withViews: withViews(nowPosts).length,
         views: { now: metric(nowPosts, 'views'), before: metric(beforePosts, 'views') },
         likes: { now: metric(nowPosts, 'likes'), before: metric(beforePosts, 'likes') },
         comments: { now: metric(nowPosts, 'comments'), before: metric(beforePosts, 'comments') },
@@ -561,6 +563,9 @@ function createDashboards({ root, clientsDir, inbox, plans, postResults, insight
           .sort((a, b) => b.results.views - a.results.views).slice(0, 5)
           .map((p) => ({ day: p.day, platform: p.platform, topic: p.topic, campaign: p.campaign, views: p.results.views, likes: p.results.likes, comments: p.results.comments, source: p.results.source })),
       },
+      // Customer messages, the one count every view shows: Messages and
+      // recorded enquiries together, as in Customer topics and the funnel.
+      asked: pair(items, range, compare),
       messages: pair(items.filter((i) => i.source === 'inbox'), range, compare),
       enquiries: pair(items.filter((i) => i.source === 'records'), range, compare),
       hasEnquiries: items.some((i) => i.source === 'records'),

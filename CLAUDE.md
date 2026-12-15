@@ -368,18 +368,24 @@ A post with no numbers is "no numbers yet", never 0.
 
 Insights is a set of dashboards (`dashboards.js`, `ranges.js`), opening on
 the last 7 days (12 Dec 2026): **Overview · Competitors · Trends** (Sales
-and Ads have their own menu items). Overview is one page with three
-sections, Overview, Posts and Customer topics, and a jump bar (15 Dec 2026;
-the old tab links open their section). Each section has at most 4 number
-cards; its charts share their row with no empty gap. The no-line rule was
-lifted on 15 Dec: Views per day is a line, weekdays are bars, kinds a donut,
-topics a share bar, and **By app** shows each app's posts by step (fixed
-colours a step), filters the page on a click, and its list icon opens the
-posts behind it with their step. Overview: views, likes and comments
-(and their share of views), followers, customer messages, views per day,
-views by app, best posts, the team's own sheets. Posts: every post in one
-table (views, likes, comments, engagement, Meta or typed), views a post by
-weekday, kind and campaign. Customer topics adds the typical reply time. The server counts
+and Ads have their own menu items). Overview is one menu item with three
+views, one at a time, on a switch under the title (15 Dec 2026, the owner's
+choice after finding the one long page messy; `public/overview-view.js`,
+`GET /dash/overview`; the old tab links open their view). **Summary**: one
+**Do this first** card and at most two under Also worth doing
+(`overviewSteps` in `nextsteps.js`: a customer waiting, then posts without
+numbers; the goal's card keeps a place), four numbers (views, likes and
+comments, customer messages, sales from the money sheets), From seen to
+sold, and **More charts**, closed until clicked (followers, views and sales
+per day, **By app** with the posts of the picked days only, where customers
+found you). **Posts**: one list, best first, with Add the numbers on the row,
+See as a table (with CSV), and What works best (day, kind, app) only once 3
+posts have numbers. **Customer topics**: one ranked list; a topic opens its
+messages, the top one has Answer in a post, unsorted ones Sort them now, and
+the typical reply time. "Customer messages" is one count everywhere:
+Messages plus recorded enquiries. No % change is shown for views when either
+side rests on fewer than 3 posts. Your sheets, Your topics, Write a note and
+Past reports are behind the "…" beside the switch. The server counts
 every number from the business's own records: Inbox messages, the
 enquiries table, posts and their results, the owner's own sheets (the date
 and number columns are picked once), and competitor notes the owner wrote
@@ -387,7 +393,7 @@ down. The model never supplies
 a number. It only drafts a topic list the owner edits, sorts each customer
 message into one topic from that fixed list (`reply-and-route` adds a
 `Topic:` line; older messages are sorted once in the background; the owner
-can change any topic), and on the owner's click **Write the note** runs
+can change any topic), and on the owner's click **Write a note** runs
 `performance-mining`, `audience-analysis` or `competitor-analysis` with
 only the numbers on screen.
 **Competitors** and **Trends** read the public web, only on the owner's
@@ -415,11 +421,10 @@ searches): trend cards with Use it / Maybe / Skip, the four Yes / Partly /
 No lines, timing, links to where each was seen, and **Make a post from
 this**; a trend with no link from the results is dropped. **Check a
 trend I saw** still runs the skill on a pasted trend.
-Every tab has the same order: number cards with a
-change badge, the main chart, ranked bar lists
-where a click filters the tab, **What to do next**, details, the note.
-**What to do next** (`nextsteps.js`) is up to 3 cards the server picks by
-fixed rules from the counted numbers (Fix this / Keep doing / Try this /
+Competitors keeps the older order: number cards, ranked lists, **What to do
+next**, details, the note.
+**What to do next** (`nextsteps.js`; on Overview, Do this first) is up to 3
+cards the server picks by fixed rules from the counted numbers (Fix this / Keep doing / Try this /
 Check later, with "Need more data" when too few posts or messages have
 numbers). No model is asked and no new number appears; each card's button
 only opens an existing page (a post started on Home with its first answer

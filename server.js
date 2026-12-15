@@ -58,7 +58,7 @@ const { buildActivity } = require('./activity');
 const { createFiles } = require('./files');
 const { createInsights } = require('./insights');
 const { createDashboards, NOTE_SKILLS } = require('./dashboards');
-const { nextSteps } = require('./nextsteps');
+const { nextSteps, overviewSteps } = require('./nextsteps');
 const FUNNEL = require('./funnel');
 const { festiveLine, upcoming: festiveUpcoming } = require('./festive');
 const RANGES = require('./ranges');
@@ -3905,6 +3905,18 @@ const withNext = (tab, v) => (v && !v.error ? { ...v, ...nextSteps(tab, v) } : v
 const qs = (v, max = 60) => (typeof v === 'string' ? v.slice(0, max) : '');
 app.get('/dash/customers', mediaRoute((b, body, req) => withNext('customers', { ...DASH.customers(b, rangeQuery(req.query), { topic: qs(req.query.topic), channel: qs(req.query.channel) }), tagging: TAGGING.has(b) }), { write: false }));
 app.get('/dash/numbers', mediaRoute(async (b, body, req) => withNext('numbers', await DASH.numbers(b, rangeQuery(req.query), { platform: qs(req.query.platform), campaign: qs(req.query.campaign) })), { write: false }));
+// Insights → Overview in one read: its three views and the one thing to do
+// first. A platform narrows only the Posts view (/dash/numbers).
+app.get('/dash/overview', mediaRoute(async (b, body, req) => {
+  const q = rangeQuery(req.query);
+  const numbers = withNext('numbers', await DASH.numbers(b, q));
+  if (numbers.error) return numbers;
+  const customers = withNext('customers', { ...DASH.customers(b, q), tagging: TAGGING.has(b) });
+  const st = SCHEDULER.status(b);
+  const campaigns = withNext('campaigns', campaignsView(b, req.query, metaInsightsCached(b), Boolean(st.enabled && st.allowed)));
+  if (campaigns.error) return campaigns;
+  return { numbers, customers, campaigns, steps: overviewSteps({ numbers: numbers.next, customers: customers.next, campaigns: campaigns.next }) };
+}, { write: false }));
 app.get('/dash/competitors', mediaRoute(async (b, body, req) => {
   const v = DASH.competitors(b, rangeQuery(req.query));
   if (v.error) return v;
