@@ -3517,6 +3517,16 @@ const MEDIA = createMedia({
   cutTools: { cutOut: (inFile, outFile) => CUTOUT.cutOutInWorker(inFile, outFile), paste: CUTOUT.pasteInto, place: CUTOUT.placeOnCanvas },
 });
 MEDIA.resume(['', ...listClients()]);
+// Old video posts: the script leaves Words and feeds the video's lines.
+if (!PREVIEW) {
+  const sends = sendsByDraft();
+  for (const b of ['', ...listClients()]) {
+    try {
+      const n = PLANS.moveScripts(b, (d) => Boolean(sends[d] && (sends[d].sent || sends[d].scheduled || sends[d].waiting)));
+      if (n) logLine('invocations.log', `${new Date().toISOString()} scripts-to-captions ${b || 'root'} ${n}`);
+    } catch (err) { /* leave that business as it was */ }
+  }
+}
 
 function mediaBusiness(value) {
   const business = typeof value === 'string' ? value : '';
@@ -3535,7 +3545,12 @@ function writeMediaPrompts(business, { kind, idea, count, aspect, label, look, o
   try { brand = profile ? fs.readFileSync(profile.brandMdPath, 'utf8').slice(0, 4000) : ''; } catch { /* no brand profile: write without it */ }
   const task = postId ? PLANS.allTasks(business).find((t) => t.id === postId) : null;
   const next = festive && !idea ? festiveUpcoming(new Date(), 60).find((d) => !/online sale/i.test(d.name)) : null;
-  const post = task ? `${task.platform ? `${task.platform}: ` : ''}${task.topic}${kind === 'videoplan' && task.brief ? `. Brief: ${task.brief.slice(0, 800)}` : ''}` : '';
+  // A video post's old script (scriptDraft) gives the video's lines.
+  let script = '';
+  if (task && kind === 'videoplan' && task.scriptDraft) {
+    try { script = String((readDraft(task.scriptDraft) || {}).body || '').replace(/\s+/g, ' ').trim().slice(0, 1500); } catch (err) { script = ''; }
+  }
+  const post = task ? `${task.platform ? `${task.platform}: ` : ''}${task.topic}${kind === 'videoplan' && task.brief ? `. Brief: ${task.brief.slice(0, 800)}` : ''}${script ? `. Its script, to take the three lines from: ${script}` : ''}` : '';
   const ask = kind === 'videoplan'
     ? MEDIA_PROMPTS.buildPlanAsk({ idea, title, photoPath, post, brand, avoid: Array.isArray(avoid) ? avoid : [] })
     : MEDIA_PROMPTS.buildAsk({

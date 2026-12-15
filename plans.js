@@ -26,7 +26,9 @@ const MEDIA_ID_RE = /^[a-f0-9]{12}$/;
 // the words; a few others fill their own step. Anything else run from the
 // post (e.g. a carousel from the caption) stays a normal draft.
 const PICTURE_SKILLS = new Set(['image-generation', 'thumbnail-and-cover-design', 'video-production']);
-const SLOT_FOR = { 'final-publish-approval': 'checkDraft', publishing: 'whenDraft' };
+// A video post's words are its caption; a script written for it is kept
+// apart and only feeds the video's Hook, Show and Ask lines (15 Dec 2026).
+const SLOT_FOR = { 'final-publish-approval': 'checkDraft', publishing: 'whenDraft', 'script-writing': 'scriptDraft' };
 function slotFor(task, skill) {
   if (!skill || skill === task.skill) return 'draft';
   if (PICTURE_SKILLS.has(skill)) return 'pictureDraft';
@@ -351,7 +353,27 @@ function createPlans({ root, clientsDir }) {
     return {};
   }
 
-  return { campaignDates, setCampaignDate, current, previous, savePlan, addTask, addTestTask, updateTask, removeTask, linkDraft, postsByDraft, setResults, allTasks };
+  // Video posts made before 15 Dec 2026 had a script as their words. Each
+  // one not out yet becomes a caption post: the script moves to scriptDraft
+  // (for the video's lines) and Words waits for the caption. isOut(draft)
+  // says a draft already went out or is waiting to; those are left alone.
+  function moveScripts(business, isOut = () => false) {
+    const all = readAll(business);
+    let moved = 0;
+    for (const plan of Object.values(all)) {
+      for (const t of plan.tasks || []) {
+        if (t.skill !== 'script-writing' || t.done || (t.draft && isOut(t.draft))) continue;
+        t.video = true;
+        t.skill = 'caption-writing';
+        if (t.draft) { t.scriptDraft = t.draft; t.draft = ''; }
+        moved += 1;
+      }
+    }
+    if (moved) writeAll(business, all);
+    return moved;
+  }
+
+  return { moveScripts, campaignDates, setCampaignDate, current, previous, savePlan, addTask, addTestTask, updateTask, removeTask, linkDraft, postsByDraft, setResults, allTasks };
 }
 
 module.exports = { createPlans, parsePlanTasks, weekStart, planningWeekStart, weekLabel, isoDate, slotFor, PICTURE_SKILLS };

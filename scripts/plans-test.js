@@ -33,7 +33,7 @@ function setup() {
     review: '', planDraft: '', posts: 3, notes: '',
   });
   const tasks = () => plans.current('sunrise-cafe').plan.tasks;
-  return { plans, tasks };
+  return { plans, tasks, root };
 }
 
 test('each skill fills its own step of the post', () => {
@@ -140,6 +140,28 @@ test('a campaign date is kept per business, can be cleared, and bad ones are ref
   assert.strictEqual({}.date, undefined);
   plans.setCampaignDate('sunrise-cafe', 'Christmas', '');
   assert.strictEqual(plans.campaignDates('sunrise-cafe').Christmas, undefined);
+});
+
+test('an old video post: its script leaves Words for the video, unless it went out', () => {
+  const { plans, root } = setup();
+  const file = path.join(root, 'clients', 'sunrise-cafe', 'weekly-plans.json');
+  const all = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const week = Object.keys(all)[0];
+  all[week].tasks.push(
+    { id: 'old-reel', platform: 'Instagram Reels', topic: 'Latte art', skill: 'script-writing', draft: 'sunrise-cafe__script-writing-1.md' },
+    { id: 'out-reel', platform: 'TikTok', topic: 'Brunch', skill: 'script-writing', draft: 'sunrise-cafe__script-writing-2.md' },
+  );
+  fs.writeFileSync(file, JSON.stringify(all));
+  assert.strictEqual(plans.moveScripts('sunrise-cafe', (d) => d.endsWith('-2.md')), 1);
+  const old = plans.allTasks('sunrise-cafe').find((t) => t.id === 'old-reel');
+  assert.strictEqual(old.skill, 'caption-writing');
+  assert.strictEqual(old.video, true);
+  assert.strictEqual(old.draft, '');
+  assert.strictEqual(old.scriptDraft, 'sunrise-cafe__script-writing-1.md');
+  assert.strictEqual(plans.allTasks('sunrise-cafe').find((t) => t.id === 'out-reel').skill, 'script-writing');
+  assert.strictEqual(plans.moveScripts('sunrise-cafe'), 1);
+  assert.strictEqual(plans.moveScripts('sunrise-cafe'), 0);
+  assert.strictEqual(slotFor({ skill: 'caption-writing', draft: 'x.md' }, 'script-writing'), 'scriptDraft');
 });
 
 console.log(`\n${passed} passed`);

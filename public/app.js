@@ -5432,7 +5432,7 @@ function postWordsStep(t) {
   if (writing) {
     return postStepHtml('Words', 'now', `<p class="pw-loading" aria-live="polite">Writing<span class="dots"><span>.</span><span>.</span><span>.</span></span> <span class="pw-time" data-started="${writing}"></span></p>${RUNS.stepsHtml(job)}`);
   }
-  if (!w.draft) return postStepHtml('Words', 'now', `<p>Not written yet.</p>${postBtn('write', 'Write it', true)}`);
+  if (!w.draft) return postStepHtml('Words', 'now', `<p>Not written yet.</p>${postBtn('write', isVideoTask(t) ? 'Write the caption' : 'Write it', true)}`);
   const editing = w.stage === 'draft' || (state.postEditing || {})[t.id];
   if (editing) {
     return postStepHtml('Words', 'now', `
@@ -5680,7 +5680,7 @@ function postStatus(t) {
   const rung = postRung(t);
   if (rung === 'done' || rung === 'results') return [send ? 'Sent' : 'Posted', 'good'];
   if (t.stage === 'waiting') return ['Waiting for your OK', 'todo'];
-  if (rung === 'words') return [t.post.words.draft ? 'Read the words' : 'Write the words', 'todo'];
+  if (rung === 'words') return [t.post.words.draft ? 'Read the words' : isVideoTask(t) ? 'Write the caption' : 'Write the words', 'todo'];
   if (rung === 'picture') {
     const pic = t.post.picture;
     if ((pic.poster && pic.poster.state === 'making') || (pic.media && pic.media.making)) return ['Making the picture', 'busy'];
@@ -5776,7 +5776,8 @@ function writePostWords(t, client, rerender, files = []) {
     url: '/run-skill',
     body: {
       skillName: t.skill, clientName: client, taskId: t.id, referenceFile: '', files,
-      brief: t.brief || (t.platform ? `${t.platform} — ${t.topic}` : t.topic),
+      // A video post's words are only its caption; the script is in its Video step.
+      brief: `${isVideoTask(t) && !/^A caption for/i.test(t.brief || '') ? 'A caption (no script, no scenes) for this video post. ' : ''}${t.brief || (t.platform ? `${t.platform} — ${t.topic}` : t.topic)}`,
     },
   });
   rerender();
