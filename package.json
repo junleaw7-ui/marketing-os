@@ -53,7 +53,8 @@
     "test:business-context": "node scripts/business-context-test.js",
     "test:cloud-store": "node scripts/cloud-store-test.js",
     "test:claude-api-run": "node scripts/claude-api-run-test.js",
-    "test:ad-library": "node scripts/ad-library-test.js"
+    "test:ad-library": "node scripts/ad-library-test.js",
+    "test:ideas": "node scripts/ideas-test.js"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",

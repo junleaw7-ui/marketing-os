@@ -44,6 +44,7 @@ const adsFetch = require('./connectors/meta-gateway/ads-fetch');
 const { createTokenExpiry } = require('./token-expiry');
 const { createMedia, ffmpegTools } = require('./media');
 const { createAdLibrary } = require('./ad-library');
+const { createIdeas, KINDS: IDEAS_KINDS } = require('./ideas');
 const MEDIA_PROMPTS = require('./media-prompts');
 const MAKECARDS = require('./makecards');
 const { createRuns } = require('./runs');
@@ -3178,6 +3179,7 @@ app.post('/plan', async (req, res) => {
     note ? `Happening ${which}: ${note}` : '',
     lastWeekLine(business),
     festiveLine(new Date()),
+    IDEAS.forPlan(business, ideasCtx(business)),
     performance ? 'My latest Performance Mining draft is attached: build on what it found.' : '',
   ].filter(Boolean).join(' ') + (learn && learn.block ? `
 
@@ -4089,6 +4091,35 @@ app.post('/ad-library/:id/attach', mediaRoute((b, body, req) => AD_LIBRARY.attac
 app.post('/ad-library/:id/watch', mediaRoute((b, body, req) => AD_LIBRARY.watch(b, req.params.id, (s) => RUNS.step(s))));
 app.post('/ad-library/:id/verdict', mediaRoute((b, body, req) => AD_LIBRARY.setVerdict(b, req.params.id, String(body.verdict || ''))));
 app.post('/ad-library/:id/delete', mediaRoute((b, body, req) => AD_LIBRARY.remove(b, req.params.id)));
+
+/* ---------- Ideas (ideas.js): Posts → Ideas ---------- */
+const IDEAS = createIdeas({ root: ROOT, clientsDir: CLIENTS_DIR });
+function customerTopics(b) {
+  try { return DASH.customers(b, { period: 'last_30', compare: 'none' }).byTopic || []; } catch (err) { return []; }
+}
+// What derived ideas are made from: customer topics, the newest trend
+// search and the ad library.
+function ideasCtx(b) {
+  const run = SCOUT_STORE.runs(b)[0];
+  return { topics: customerTopics(b), trends: run ? run.trends || [] : [], ads: AD_LIBRARY.list(b) };
+}
+app.get('/ideas', mediaRoute((b) => ({ ideas: IDEAS.list(b, ideasCtx(b)) }), { write: false }));
+app.post('/ideas', mediaRoute((b, body) => IDEAS.add(b, body)));
+app.post('/ideas/:id/status', mediaRoute((b, body, req) => IDEAS.setStatus(b, String(req.params.id), String(body.status || ''), ideasCtx(b))));
+// Make from this: a new video post for the idea, then the page opens its
+// Ad film (or, for a post, New post). The idea is marked used.
+app.post('/ideas/:id/make', mediaRoute((b, body, req) => {
+  const idea = IDEAS.get(b, String(req.params.id), ideasCtx(b));
+  if (!idea) return { error: 'That idea is not on the list.' };
+  const kind = IDEAS_KINDS[body.kind] ? body.kind : idea.kind;
+  const topic = oneLine(idea.title, 200);
+  const brief = [`Ad film (${IDEAS_KINDS[kind]}): ${idea.title}.`, idea.angle ? `Angle: ${idea.angle}` : '', `Idea from: ${idea.fromLabel}.`].filter(Boolean).join(' ').slice(0, 1500);
+  const out = PLANS.addTask(b, { by: memberName(req), skill: 'script-writing', topic, platform: 'Instagram Reels', brief });
+  if (out.error) return out;
+  const task = out.plan.tasks[out.plan.tasks.length - 1];
+  IDEAS.setStatus(b, idea.id, 'used', { postId: task.id, kind });
+  return { taskId: task.id, topic: task.topic, kind, idea: { ...idea, kind } };
+}));
 
 // Write the note: the tab's skill explains the numbers on screen (only
 // those). Saved like any draft, so it also shows under Past reports.

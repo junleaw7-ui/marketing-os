@@ -465,7 +465,7 @@ function currentRoute() {
 const PAGE_NAMES = {
   '/': 'Home', '/posts': 'Posts', '/insights': 'Insights', '/profile': 'Brand profile', '/more': 'More',
   '/create': 'All tools', '/studio': 'Photos & videos', '/results': 'Ads', '/how': 'Help',
-  '/history': 'All drafts', '/calendar': 'Calendar', '/activity': 'Activity', '/settings': 'Settings', '/library': 'Brand profile', '/inbox': 'Messages', '/customers': 'Customers', '/shop': 'Shop', '/sales': 'Sales',
+  '/history': 'All drafts', '/calendar': 'Calendar', '/ideas': 'Ideas', '/activity': 'Activity', '/settings': 'Settings', '/library': 'Brand profile', '/inbox': 'Messages', '/customers': 'Customers', '/shop': 'Shop', '/sales': 'Sales',
   '/onboard': 'Set up my business', '/welcome': 'Welcome',
 };
 function addBackButton(view, route, prev, viaNav) {
@@ -549,6 +549,8 @@ async function router() {
       await renderStudio(view);
     } else if (route === '/calendar') {
       await renderCalendar(view);
+    } else if (route === '/ideas') {
+      await renderIdeas(view);
     } else if (route === '/history') {
       await renderHistory(view);
     } else if (route === '/settings') {

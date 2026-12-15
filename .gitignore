@@ -96,3 +96,6 @@ memory/brand-versions.json
 memory/import-issues.json
 
 vercel-static/
+
+# Ideas list (Posts → Ideas): per machine
+memory/ideas.json

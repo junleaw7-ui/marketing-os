@@ -18,6 +18,7 @@ const MENU = [
     items: [
       { href: '#/posts', label: 'This week', count: 'posts', on: (r) => r === '/posts' },
       { href: '#/calendar', label: 'Calendar', on: (r) => r === '/calendar' },
+      { href: '#/ideas', label: 'Ideas', on: (r) => r === '/ideas' },
       { href: '#/history', label: 'All drafts', on: (r) => r === '/history' },
     ],
   },

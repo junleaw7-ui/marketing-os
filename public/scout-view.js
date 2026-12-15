@@ -102,6 +102,7 @@ function scSeenItem(x, { full = false } = {}) {
       <p>${escapeHtml(x.text)}${x.isNew ? ' <span class="sc-new">New</span>' : ''}</p>
       ${full && x.quote ? `<blockquote>“${escapeHtml(x.quote)}”</blockquote>` : ''}
       <a class="sc-src" href="${escapeHtml(x.url)}" target="_blank" rel="noopener noreferrer">${scIcon(SC.WHERE_ICON[x.where] || 'link', 12)}${escapeHtml(x.where)}${x.date ? ` · ${escapeHtml(shortX(x.date))}` : ''}${full ? ` · ${escapeHtml(scDomain(x.url))}` : ''}${licon('external-link', 11)}</a>
+      ${full ? `<button type="button" class="link-btn sc-use" data-use-idea="${escapeHtml(x.text)}" data-use-url="${escapeHtml(x.url)}">${licon('lightbulb', 13)} Use this idea</button>` : ''}
     </div>
   </li>`;
 }
@@ -358,7 +359,7 @@ function scDetail(card, c, check, v, { onChange }) {
       ${check && check.siteError ? `<p class="sc-note">${licon('globe', 12)}Website: ${escapeHtml(check.siteError)}</p>` : ''}
       ${check && check.seen.length ? `<section class="sc-sec"><h4>${licon('eye', 15)} What we saw</h4>${Object.entries(groups).map(([k, list]) => `<ul class="sc-seen full">${list.map((x) => scSeenItem(x, { full: true })).join('')}</ul>`).join('')}</section>` : check ? '<p class="sc-note">Nothing solid was found in this check.</p>' : ''}
       ${check && check.meaning.length ? `<section class="sc-sec"><h4>${licon('lightbulb', 15)} What it could mean for you</h4><ul class="sc-mean">${check.meaning.map((x) => `<li><span class="sc-conf c-${escapeHtml(x.confidence)}">${escapeHtml(x.confidence)} confidence</span>${escapeHtml(x.text)}</li>`).join('')}</ul></section>` : ''}
-      ${check && check.ideas.length ? `<section class="sc-sec"><h4>${licon('sparkles', 15)} Ideas for you</h4><ul class="sc-ideas">${check.ideas.map((x) => `<li><span>${escapeHtml(x)}</span><a class="link-btn" href="#/?start=news&what=${encodeURIComponent(x)}" data-close>Start a post</a></li>`).join('')}</ul></section>` : ''}
+      ${check && check.ideas.length ? `<section class="sc-sec"><h4>${licon('sparkles', 15)} Ideas for you</h4><ul class="sc-ideas">${check.ideas.map((x) => `<li><span>${escapeHtml(x)}</span><span class="sc-idea-acts"><a class="link-btn" href="#/?start=news&what=${encodeURIComponent(x)}" data-close>Start a post</a><button type="button" class="link-btn" data-use-idea="${escapeHtml(x)}">Use this idea</button></span></li>`).join('')}</ul></section>` : ''}
       ${check && check.dropped ? `<p class="ins-report-meta">${check.dropped} point${check.dropped === 1 ? ' was' : 's were'} left out because ${check.dropped === 1 ? 'it' : 'they'} could not be matched to a page.</p>` : ''}
       <section class="sc-sec adl-sec" data-adl-comp></section>
       <details class="sc-sec sc-more"${check ? '' : ' open'}><summary>${licon('pencil', 14)} Their pages</summary>
@@ -380,6 +381,13 @@ function scDetail(card, c, check, v, { onChange }) {
   const body = m.body;
   scCountUp(body);
   adlCompetitorSection(body.querySelector('[data-adl-comp]'), c, onChange);
+  // Use this idea: a point they were seen doing, or an idea for you, goes on
+  // the Ideas list (never with their name), then How do you want to make it?
+  body.querySelectorAll('[data-use-idea]').forEach((b) => b.addEventListener('click', () => {
+    m.close();
+    const text = b.dataset.useIdea;
+    ideaFromSource({ from: 'competitor', ref: `${c.id}:${text.slice(0, 60)}`, title: text.split(c.name).join('a competitor'), angle: 'Seen at a competitor. Make it our own, never with their name.', link: b.dataset.useUrl || '' });
+  }));
   body.querySelectorAll('[data-close]').forEach((a) => a.addEventListener('click', () => m.close()));
   body.querySelector('[data-find]').addEventListener('click', (e) => scFindPages(body, c.name, e.currentTarget));
   body.querySelector('[data-save-pages]').addEventListener('click', async () => {
@@ -427,7 +435,7 @@ function scTrendCard(t, i) {
     ${t.platforms.length || t.evidence ? `<div class="tr-plat">${t.platforms.map((p) => `<span>${p === 'Web' ? licon('globe', 12) : brandIcon(platformId(p), 16)}${escapeHtml(p)}</span>`).join('')}${t.evidence ? `<em>${escapeHtml(t.evidence)}</em>` : ''}</div>` : ''}
     ${t.what ? `<p class="tr-what">${escapeHtml(t.what)}</p>` : ''}
     <ul class="tr-fit">${SC.FIT.map(([k, label]) => { const x = t.scores[k]; return x ? `<li class="f-${SC.SCORE[x.score] || 'partly'}" title="${escapeHtml(x.why || '')}"><i></i>${label}</li>` : ''; }).join('')}</ul>
-    <footer>${t.verdict !== 'Skip' && (t.postIdea || t.how) ? `<a class="run-btn tr-make" href="#/?start=${t.format === 'video' ? 'video' : 'news'}&what=${encodeURIComponent(t.postIdea || t.how)}" data-stop>Make a post from this</a>` : ''}<span class="tr-more">${t.verdict === 'Skip' ? 'Why skip it' : 'See why'} ${licon('chevron-right', 14)}</span></footer>
+    <footer>${t.verdict !== 'Skip' && (t.postIdea || t.how) ? `<button type="button" class="run-btn tr-make" data-stop data-tr-make>Make from this</button>` : ''}<span class="tr-more">${t.verdict === 'Skip' ? 'Why skip it' : 'See why'} ${licon('chevron-right', 14)}</span></footer>
   </article>`;
 }
 
@@ -444,15 +452,37 @@ function scTrendDetail(card, t) {
       ${t.how ? `<section class="sc-sec"><h4>${licon('lightbulb', 15)} How to join in</h4><p>${escapeHtml(t.how)}</p></section>` : ''}
       ${t.sources.length ? `<section class="sc-sec"><h4>${licon('link', 15)} Where it was seen</h4><ul class="tr-src">${t.sources.map((x) => `<li><a href="${escapeHtml(x.url)}" target="_blank" rel="noopener noreferrer"><b>${escapeHtml(scDomain(x.url))}</b>${x.title ? `<span>${escapeHtml(x.title)}</span>` : ''}${licon('external-link', 12)}</a></li>`).join('')}</ul></section>` : ''}
       ${t.checked ? `<details class="ins-findings"><summary>Read the full check</summary><div class="ins-body">${findingsHtml(t.checked.body)}</div></details>` : ''}
-      ${t.verdict !== 'Skip' && (t.postIdea || t.how) ? `<div class="sc-form-foot"><a class="run-btn" href="#/?start=${t.format === 'video' ? 'video' : 'news'}&what=${encodeURIComponent(t.postIdea || t.how)}" data-close>Make a post from this</a></div>` : ''}`,
+      ${t.verdict !== 'Skip' && (t.postIdea || t.how) ? `<div class="sc-form-foot"><button type="button" class="run-btn" data-tr-make>Make from this</button></div>` : ''}`,
   });
   m.body.querySelectorAll('[data-close]').forEach((a) => a.addEventListener('click', () => m.close()));
+  const make = m.body.querySelector('[data-tr-make]');
+  if (make) make.addEventListener('click', () => { m.close(); scTrendMake(t); });
+}
+
+// Make from this on a trend: a post as before, or an Ad film (the trend goes
+// on the Ideas list first), or only save it for later.
+function scTrendMake(t) {
+  const what = t.postIdea || t.how;
+  const m = openModal({
+    title: 'Make from this trend', eyebrow: t.name, size: 'md',
+    html: `<div class="idea-ways idea-ways-2">
+        <a class="idea-way" href="#/?start=${t.format === 'video' ? 'video' : 'news'}&what=${encodeURIComponent(what)}" data-close style="--i:0"><span class="idea-way-ico">${licon('pen-line', 22)}</span><b>A post</b><small>Words and a picture, written from the trend.</small></a>
+        <button type="button" class="idea-way is-marked" data-film style="--i:1"><em>New</em><span class="idea-way-ico">${licon('clapperboard', 22)}</span><b>An Ad film</b><small>A 15-second video that ties the trend to your product.</small></button>
+      </div>
+      <div class="sc-form-foot"><button type="button" class="link-btn" data-save>Save to Ideas for later</button></div>`,
+  });
+  const src = { from: 'trend', ref: t.name, title: what || t.name, angle: `${t.what || ''}${t.how ? ` How to join in: ${t.how}` : ''}`, link: ((t.sources || [])[0] || {}).url || '' };
+  m.body.querySelector('[data-close]').addEventListener('click', () => m.close());
+  m.body.querySelector('[data-film]').addEventListener('click', () => { m.close(); ideaFromSource(src); });
+  m.body.querySelector('[data-save]').addEventListener('click', () => { m.close(); ideaFromSource(src, { ask: false }); });
 }
 
 function scBindTrendCards(root, list) {
   const byId = Object.fromEntries(list.map((t) => [t.id, t]));
   root.querySelectorAll('.tr-card').forEach((card) => {
     const open = (e) => { if (e.target.closest('[data-stop]')) return; scTrendDetail(card, byId[card.dataset.trend]); };
+    const make = card.querySelector('[data-tr-make]');
+    if (make) make.addEventListener('click', () => scTrendMake(byId[card.dataset.trend]));
     card.addEventListener('click', open);
     card.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(e); } });
   });
