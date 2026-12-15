@@ -1,115 +1,127 @@
 /* ---- Help on every page (15 Dec 2026, the owner's choice) ----
- * The small ? by each page title opens a window that shows how the page
- * works as a tower: one floating platform a step, with a big number, the
- * thing the step is about hovering above it and what to do beside it, joined
- * by a dashed path from the first step to the last. After the Procedures
- * tower in Ben's DLMI spare-parts system (ZenBen5173, ProcedureTower.tsx),
- * rebuilt in plain JS with this dashboard's own colours. "See the page" shows
- * a real screenshot, taken from the look-only copy (PREVIEW=1).
- * Screenshots live in /guides/<key>.webp. A step is [icon, title, text]. */
+ * The small ? by each page title starts a guide on the real page: the page
+ * dims, one part is lit up with what to do beside it, and Next moves the light
+ * to the next part. Nothing can be pressed while it runs, so it never sends,
+ * saves or deletes; it only opens a post or a view to show what is inside.
+ * It replaced a window of pictured steps the same day.
+ *
+ * A step is [what to light up, title, what to do, what to open first]. A step
+ * whose part is not on the page now (no posts yet, say) is left out. */
 (function () {
+  const POST = '.post-card.is-open ';
+  const ROW = '.post-row';
   const G = {
     home: { title: 'Home', steps: [
-      ['bell', 'Look at the three numbers', 'What needs you, the posts out this week and the customer messages waiting.'],
-      ['zap', 'Do this first', 'The most urgent thing. Its button does it, or opens the page where you do it.'],
-      ['list-checks', 'Clear the boxes', 'Also needs you holds the rest. Check all shows the AI photos and videos one after another.'],
-      ['calendar-days', 'See the week', 'Each post sits on its day. Click one to open it, or Add on an empty day. Its next step is written under the days.'],
-      ['chart-column', 'How did it do?', 'Posts that are out and need you to type their numbers.'],
+      ['#home-body > :first-child:not(.hm-first)', 'Your day in three numbers', 'What needs you, the posts out this week and the customers waiting.'],
+      ['.hm-first', 'Start here', 'This is the most urgent thing. Press its button and you go straight to it.'],
+      ['.hm-box', 'Then clear the boxes', 'Everything else that needs you, sorted. Click a line to open it.'],
+      ['.home-week', 'See your week', 'Click a post to open it. Press Add on an empty day to start one.'],
+      ['[data-new-post]', 'Make a new post', 'Press this any time.'],
     ] },
     posts: { title: 'Posts', steps: [
-      ['rows-3', 'Open a post', 'One row is one post, the soonest first. The dots show how far it is. Click the row to open its card.'],
-      ['pen-line', 'Words', 'Change the draft if you like, then press Use this.'],
-      ['image', 'Picture or Video', 'Add a photo opens the photo tools. Check every AI photo against your real product before it can go out.'],
-      ['send', 'Post', 'Pick Now or At a time. The brand check runs first, then Approve. For an app you post yourself, Post copies the words and opens the app.'],
-      ['chart-line', 'Results', 'Views, likes and comments come in by themselves for Facebook and Instagram. Type them for the other apps.'],
+      [ROW, 'Click a post to open it', 'Each row is one post, the soonest first. The dots show how far it is.'],
+      [`${POST}.post-step`, 'Check the words', 'Change them if you like, then press Use this.', ROW],
+      [`${POST}.post-left`, 'Check the picture', 'This is how it will look in the app. Press the button under it to add or change the picture.', ROW],
+      [`${POST}.po`, 'Send it out', 'Pick Now or At a time, then press Post. You approve it once more before it goes out.', ROW],
+      [`${POST}.ptrail`, 'See where it is', 'Who did each step, and when. After it is out, its results show here too.', ROW],
+      ['#plan-again', 'Plan a whole week', 'It writes a list of posts for you to pick from.'],
     ] },
     calendar: { title: 'Calendar', steps: [
-      ['calendar-days', 'Read the month', 'Every post sits on its day, coloured by the step it is on. Festive and sales dates are marked.'],
-      ['calendar-plus', 'Add on a day', 'Starts a post for that day.'],
-      ['calendar-range', 'Move a post', 'Drag a post that is not scheduled yet to another day.'],
-      ['calendar-clock', 'Change a scheduled post', 'Click it: Change the time, or Cancel.'],
+      ['.cal-grid', 'Every post on its day', 'Click one to open it. Drag one that is not scheduled yet to another day.'],
+      ['.cal-leg', 'What the colours mean', 'Click a colour to show only those posts.'],
+      ['.cal-add', 'Add a post on a day', 'Press Add on the day you want.'],
+      ['.cal-noday-list', 'Posts with no day yet', 'Drag them onto the calendar.'],
     ] },
     ideas: { title: 'Ideas', steps: [
-      ['lightbulb', 'Where ideas come from', 'Trends, competitor points, saved ads, and the topics customers write about often.'],
-      ['wand-sparkles', 'Make from this', 'Pick Do it for me, Let me choose, or Change the idea first.'],
-      ['calendar-check', 'Plan my week', 'Reads your open ideas first.'],
+      ['.idea-card', 'One card is one idea', 'From trends, competitors, saved ads and what customers ask.'],
+      ['.idea-card [data-make]', 'Turn it into a post', 'Press Make from this, then pick Do it for me or Let me choose.'],
+      ['.idea-card [data-notnow]', 'Not for you?', 'Press Not now to put it away.'],
+      ['.tr-pill.active', 'Show one kind', 'Pick where the ideas came from.'],
     ] },
     past: { title: 'Past posts', steps: [
-      ['history', 'Look back', 'Every post that went out, newest first, with its picture, app, day and numbers.'],
-      ['filter', 'Find the best', 'Pick an app or a time, sort by views, likes or comments, or search the words.'],
-      ['repeat', 'Use again', 'Makes a new post with the same words and picture. Change what you need, then Use this.'],
+      ['.pp-card', 'Posts that went out', 'With their picture, day and the numbers they got.'],
+      ['.pp-bar', 'Find the best ones', 'Pick an app or a time, or sort by the most views or likes.'],
+      ['.pp-again', 'Use it again', 'Makes a new post with the same words and picture.'],
     ] },
     profile: { title: 'Brand profile', steps: [
-      ['message-square-quote', 'How your business sounds', 'Every draft follows this. Change it and Save; each save is kept as a version.'],
-      ['file-up', 'Fill it in for me', 'Drop photos, a PDF or a price list, or paste your website. You tick what to keep.'],
-      ['badge-check', 'Add your logo', 'Videos end with it.'],
+      ['#pf-about-drop', 'Let it fill itself in', 'Drop photos, a PDF or a price list here. You tick what to keep.'],
+      ['#pf-about-url', 'Or use your website', 'Paste your address and press Read my website.'],
+      ['#pf-brand-card', 'How your business sounds', 'Every draft follows this. Click the words to change them.'],
+      ['#pf-save', 'Save', 'Each save is kept, so you can go back to an older one.'],
+      ['#pf-logo', 'Add your logo', 'Videos end with it.'],
     ] },
     shop: { title: 'Shop', steps: [
-      ['plus', 'Add your products', 'One at a time, or from a sheet or your website. You tick what to keep.'],
-      ['tag', 'Keep prices right', 'Drafts use them exactly as written here.'],
-      ['circle-check', 'Check every 90 days', 'Press All still right if nothing changed.'],
+      ['#shop-drop', 'Add many at once', 'Drop photos or a price list here. You tick what to keep.'],
+      ['#shop-new', 'Or add one', 'Type its name, price and photo.'],
+      ['.cat-card', 'Your product', 'Drafts use the name and price exactly as they are here. Click it to change them.'],
+      ['.cat-card [data-post]', 'Post about it', 'Starts a new post for this product.'],
+      ['#shop-checked', 'Prices still right?', 'Press this when you have checked them.'],
     ] },
     sales: { title: 'Sales', steps: [
-      ['file-spreadsheet', 'Add a sales report', 'From your shop or marketplace.'],
-      ['chart-column', 'See what sells', 'Sales by channel and your top items, counted from the reports you added.'],
+      ['#sales-add', 'Add a sales report', 'The file from your shop, Shopee or Lazada.'],
+      ['#sales-fix .fix-list', 'Fix the rows it could not read', 'Fill the missing box and press Add it, or Leave it out.'],
+      ['.kpi-row', 'Your sales', 'Counted from the reports you added.'],
+      ['.chart-card', 'What sells', 'Your top items and where they sold.'],
     ] },
     activity: { title: 'Activity', steps: [
-      ['list-checks', 'See what went out', 'When, where, who prepared it and who approved it.'],
-      ['calendar-range', 'Pick a period', 'At the top of the list.'],
-      ['download', 'Keep a copy', 'Download CSV, or Print report.'],
+      ['.act-list section', 'What went out', 'Click a line to see who prepared it and who approved it.'],
+      ['.ar-tab.on', 'Show one kind', 'All, or only what was sent, posted or stopped.'],
+      ['.act-period', 'Pick a period', 'This week, this month, and so on.'],
+      ['.act-print', 'Keep a copy', 'Print it, or use the icon beside it for a spreadsheet file.'],
     ] },
     settings: { title: 'Settings', steps: [
-      ['target', 'Main goal', 'What your posts should bring: people seeing you, messages, sales or repeat customers.'],
-      ['clock', 'Reply standard', 'How fast you want to answer customers, in your opening hours. Inbox overview counts against it.'],
-      ['pause', 'Stop everything', 'The pause switch stops all sending and posting at once.'],
-      ['plug', 'Connected apps and Ads', 'Switch an app on for this business, and set your money limits.'],
-      ['users-round', 'Team and backup', 'Let a person in as Owner or Worker. Daily backup keeps 14 days of copies.'],
+      ['#settings-goal', 'Your main goal', 'Pick what your posts should bring. The advice follows it.'],
+      ['#settings-sla', 'How fast you reply', 'Set the time and your opening hours. Inbox overview counts against it.'],
+      ['#settings-sending', 'Stop everything', 'The pause switch stops all sending and posting at once.'],
+      ['#settings-ads', 'Your ad money', 'Set the most you spend in a month and on one ad.'],
+      ['#settings-apps', 'Connect an app', 'Switch it on for this business.'],
+      ['#settings-team', 'Let a person in', 'As Owner or Worker.'],
     ] },
     inbox: { title: 'Inbox overview', steps: [
-      ['calendar-range', 'Pick the dates', 'A quick choice like Last 7 days, or click the dates to pick your own.'],
-      ['clock', 'Read the four numbers', 'Waiting now, replied on time, typical reply time and late, in your opening hours only.'],
-      ['smartphone', 'Compare the apps', 'Click an app to open its chats.'],
-      ['reply', 'Answer the late ones', 'Needs a reply lists the most overdue first. Reply opens that chat.'],
-      ['message-circle-more', 'Add a message', 'Paste one from anywhere and pick its app.'],
+      ['.rg-bar', 'Pick the dates', 'A quick choice, or click the dates for your own.'],
+      ['.ms-kpis', 'How fast you reply', 'Who is waiting now, how many you answered on time, and what is late.'],
+      ['.ms-apps', 'Compare the apps', 'Click an app to open its chats.'],
+      ['.ms-needs', 'Answer these first', 'The most late is at the top. Press Reply to open the chat.'],
+      ['#ib-add-btn', 'Add a message', 'Paste one from an app that is not connected.'],
     ] },
     chats: { title: 'Chats', steps: [
-      ['messages-square', 'Open a chat', 'Newest first, on the left.'],
-      ['sparkles', 'Draft a reply', 'It writes one for you. Fill any [gaps] it marks.'],
-      ['send', 'Send', 'Gmail and your linked WhatsApp number send from here after Yes, send now. For other apps it copies the reply and opens the app.'],
-      ['user-round-check', 'Set Status and Found us on', 'They go on the customer’s line too.'],
-      ['mail-open', 'Tidy your Gmail', 'Archive, read, star and label change your real Gmail. Delete only removes the email from here.'],
+      ['.ibx-items', 'Pick a chat', 'The newest is at the top.'],
+      ['.inbox-draft', 'Let it write the reply', 'Press Draft a reply. Fill in any [gap] it leaves.'],
+      ['.ib-send', 'Send it', 'Gmail and your linked WhatsApp number send from here after you say yes. For other apps it copies the reply and opens the app.'],
+      ['.gm-bar', 'Tidy your Gmail', 'Archive, mark as read, star or label. It changes your real Gmail.'],
     ] },
     overview: { title: 'Overview', steps: [
-      ['calendar-range', 'Pick the dates', 'A quick choice, or click the dates to pick your own. Compare them with another period if you like.'],
-      ['zap', 'Do this first', 'The most useful next step, picked from these numbers.'],
-      ['chart-line', 'Summary', 'Views, likes and comments, messages and sales, all counted from your own records.'],
-      ['newspaper', 'Posts', 'Best first. Press Add the numbers on a row to type its results.'],
-      ['message-circle', 'Customer topics', 'What people write about. Click a topic to read its messages.'],
+      ['.rg-bar', 'Pick the dates', 'A quick choice, or click the dates for your own.', '#ov-t-summary'],
+      ['.ov .hm-first', 'Do this first', 'The most useful next step from these numbers.', '#ov-t-summary'],
+      ['.ov .ov-card', 'From seen to sold', 'How many saw you, wrote to you and bought.', '#ov-t-summary'],
+      ['#ov-pane', 'Your posts, best first', 'Press Add the numbers on a post to type its results.', '#ov-t-posts'],
+      ['#ov-pane', 'What customers ask about', 'Click a topic to read the messages.', '#ov-t-topics'],
     ] },
     competitors: { title: 'Competitors', steps: [
-      ['user-plus', 'Add a competitor', 'Or press Who are my competitors? and tick the ones to follow.'],
-      ['search', 'Check now', 'Reads their Instagram, website and the web. Every point shows where it was seen.'],
-      ['external-link', 'Search Facebook ads', 'Type a name. Facebook Ad Library opens with the ads they run in Malaysia.'],
-      ['clipboard', 'Bring the ad in', 'Paste a screenshot or its link, or Record the ad from the tab. It is kept under Their ads.'],
-      ['eye', 'Watch it', 'Says why the ad works. Make our version keeps only its structure.'],
+      ['[data-sc-add]', 'Add a competitor', 'Type their name and their Instagram, Facebook or website.'],
+      ['[data-sc-suggest]', 'Not sure who they are?', 'It searches, and you tick the ones to follow.'],
+      ['[data-sc-check]', 'See what they are doing', 'Reads their Instagram, website and the web. Each point shows where it was seen.'],
+      ['.adl-search', 'Find their Facebook ads', 'Opens Facebook in a new tab. Copy a screenshot of the ad, come back and press Paste the ad.'],
+      ['.adl-card', 'The ads you saved', 'Open one to see why it works, then Make our version.'],
     ] },
     trends: { title: 'Trends', steps: [
-      ['trending-up', 'Find trends for me', 'Searches for trends that could fit your business.'],
-      ['filter', 'Pick the good ones', 'Filter by Use it, Maybe or Skip.'],
-      ['maximize-2', 'Look closer', 'The full-screen icon shows why, how to join in, and where it was seen.'],
-      ['clapperboard', 'Make from this', 'Starts a post or an Ad film from the trend.'],
+      ['[data-tr-find]', 'Find trends', 'Press this. It takes 2 to 4 minutes, and you can leave the page.'],
+      ['.tr-filter', 'Keep the good ones', 'Show only Use it, Maybe or Skip.'],
+      ['.tr-card', 'Read a trend', 'What it is, where it was seen and if it fits you.'],
+      ['.tr-card [data-tr-make]', 'Use it', 'Starts a post from this trend.'],
     ] },
     ads: { title: 'Ads', steps: [
-      ['megaphone', 'Advertise a post', 'One that is already out. Set how much, how many days and who sees it, check it and approve.'],
-      ['folder-open', 'Group them in a campaign', 'Each has its own money and dates.'],
-      ['chart-column', 'Read the results', 'Spend and results come from the apps, with Keep, Stop or Add money.'],
-      ['wallet', 'Set the limits', 'Settings → Ads holds the money limits and Test or Real (owner only).'],
+      ['[data-bo]', 'Advertise a post', 'Pick a post that is already out, how much and how many days. You approve before any money is used.'],
+      ['.cp-card', 'Your campaigns', 'Each shows what it spent and what it brought.'],
+      ['.bo-card', 'Your ads', 'See where each one is. Press Stop to end it.'],
+      ['.rg-bar', 'Pick the dates', 'The results below follow them.'],
+      ['.ar-next', 'What to do next', 'Which ad to fix, keep or stop.'],
     ] },
     customers: { title: 'Customers', steps: [
-      ['user-plus', 'They add themselves', 'Everyone who wrote to you is here. Import or Add customer is at the top right.'],
-      ['list-filter', 'Find someone', 'The icons above the table search, filter, sort and download.'],
-      ['refresh-cw', 'Status moves by itself', 'Talking on a reply, Bought when they paid, Lost after 30 quiet days. A change you make always wins.'],
-      ['user-round', 'Open a customer', 'Their messages, groups and a note.'],
+      ['#cu-body tr', 'Click a customer', 'See their messages, groups and a note. People who write to you are added by themselves.'],
+      ['.dt-bar', 'Find someone', 'Search, filter, sort or download.'],
+      ['#cu-fix', 'Fix the rows it could not read', 'Fill the missing box and press Add it, or Leave it out.'],
+      ['#cu-imp', 'Bring in a list', 'A contacts file or a spreadsheet.'],
     ] },
   };
 
@@ -136,79 +148,138 @@
     h1.insertAdjacentHTML('beforeend', `<button type="button" class="help-q" aria-label="How to use ${G[key].title}" title="How to use this page" data-help="${key}">${licon('circle-help', 18)}</button>`);
   }
 
+  /* ---- The guide itself ---- */
+  const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // The first one on the page that can really be seen.
+  const find = (sel) => [...document.querySelectorAll(`#view ${sel}`)].find((e) => e.offsetParent && e.getBoundingClientRect().width > 4 && e.getBoundingClientRect().height > 4) || null;
+  const isOpen = (b) => ['aria-selected', 'aria-expanded', 'aria-pressed'].some((a) => b.getAttribute(a) === 'true') || b.classList.contains('on');
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
   let open = null;
-  function close() { if (open) { const m = open; open = null; m.close(); } }
-
-  // One platform, drawn: white top, two sides, a coloured edge and a few boxes.
-  function slab(i) {
-    const W = 320; const H = 160; const T = 22;
-    const box = ([x, y, s]) => { const h = s / 2; return `<g transform="translate(${x - s} ${y - s})"><polygon class="tw-b1" points="${s},0 ${2 * s},${h} ${s},${2 * h} 0,${h}"/><polygon class="tw-b2" points="0,${h} ${s},${2 * h} ${s},${2 * h + s} 0,${h + s}"/><polygon class="tw-b3" points="${s},${2 * h} ${2 * s},${h} ${2 * s},${h + s} ${s},${2 * h + s}"/></g>`; };
-    const boxes = [[W * 0.74, H * 0.42, 22], [W * 0.82, H * 0.5, 15], [W * 0.2, H * 0.47, 18]].filter((_, k) => (i + k) % 3 !== 0);
-    return `<svg class="tw-slab" viewBox="-2 -2 ${W + 4} ${H + T + 4}" aria-hidden="true">
-      <polygon class="tw-left" points="0,${H / 2} ${W / 2},${H} ${W / 2},${H + T} 0,${H / 2 + T}"/>
-      <polygon class="tw-right" points="${W / 2},${H} ${W},${H / 2} ${W},${H / 2 + T} ${W / 2},${H + T}"/>
-      <polygon class="tw-top" points="${W / 2},0 ${W},${H / 2} ${W / 2},${H} 0,${H / 2}"/>
-      <line class="tw-edge" x1="4" y1="${H / 2 + 2}" x2="${W / 2}" y2="${H - 1}"/>
-      ${boxes.map(box).join('')}
-    </svg>`;
+  function close() {
+    if (!open) return;
+    const o = open;
+    open = null;
+    cancelAnimationFrame(o.raf);
+    document.removeEventListener('keydown', onKey, true);
+    o.el.classList.remove('is-on');
+    setTimeout(() => o.el.remove(), still() ? 0 : 200);
+    const back = document.querySelector('#view .help-q');
+    if (back) back.focus({ preventScroll: true });
   }
-  const level = ([ic, title, text], i) => `<li class="tw-level${i % 2 ? ' is-flip' : ''} c${i % 4}">
-    <div class="tw-plat" aria-hidden="true"><div class="tw-lift">${slab(i)}<span class="tw-shade"></span><span class="tw-obj">${licon(ic, 28)}</span></div><b class="tw-n">${i + 1}</b></div>
-    <div class="tw-say"><h3>${escapeHtml(title)}</h3><p>${escapeHtml(text)}</p></div>
-  </li>`;
+  function onKey(e) {
+    if (!open) return;
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); return; }
+    if (e.key === 'ArrowRight') { e.preventDefault(); go(1); return; }
+    if (e.key === 'ArrowLeft') { e.preventDefault(); go(-1); return; }
+    if (e.key === 'Tab') { // stays in the guide
+      const all = [...open.el.querySelectorAll('button:not([disabled])')];
+      const at = all.indexOf(document.activeElement);
+      e.preventDefault();
+      all[(at + (e.shiftKey ? -1 : 1) + all.length) % all.length].focus();
+    }
+  }
 
-  // The dashed path through the middle of every platform, measured again
-  // whenever the window changes size.
-  function drawPath(tower) {
-    const box = tower.getBoundingClientRect();
-    const pts = [...tower.querySelectorAll('.tw-plat')].map((p) => {
-      // offsets, not the rectangle: a platform still rising must not bend it
-      let x = p.offsetWidth / 2; let y = p.offsetHeight * 0.45;
-      for (let n = p; n && n !== tower; n = n.offsetParent) { x += n.offsetLeft; y += n.offsetTop; }
-      return [Math.round(x), Math.round(y)];
-    });
-    const svg = tower.querySelector('.tw-path');
-    if (pts.length < 2 || !box.width) { svg.innerHTML = ''; return; }
-    const d = pts.slice(1).reduce((s, [x, y], i) => { const [px, py] = pts[i]; const my = (py + y) / 2; return `${s} C${px} ${my} ${x} ${my} ${x} ${y}`; }, `M${pts[0][0]} ${pts[0][1]}`);
-    svg.setAttribute('width', tower.offsetWidth);
-    svg.setAttribute('height', tower.offsetHeight);
-    svg.innerHTML = `<path class="tw-road" d="${d}"/><path class="tw-dash" d="${d}"/><circle class="tw-dot" r="6" style="offset-path:path('${d}')"/>`;
+  // Puts the light on the part and the words beside it, where there is room.
+  function place(o) {
+    if (o.i < 0) return;
+    if (!o.at.isConnected) o.at = find(o.steps[o.i][0]) || o.at;
+
+    const r = o.at.getBoundingClientRect();
+    const W = document.documentElement.clientWidth;
+    const H = window.innerHeight;
+    const pad = 8;
+    const x = Math.max(4, r.left - pad); const y = Math.max(4, r.top - pad);
+    const w = Math.min(W - 4, r.right + pad) - x; const h = Math.min(H - 4, r.bottom + pad) - y;
+    const key = [x, y, w, h, W, H, o.i].map(Math.round).join();
+    if (key === o.key) return;
+    o.key = key;
+    const hole = o.el.querySelector('.tour-hole').style;
+    hole.transform = `translate(${x}px, ${y}px)`; hole.width = `${Math.max(0, w)}px`; hole.height = `${Math.max(0, h)}px`;
+    const say = o.el.querySelector('.tour-say');
+    if (W <= 640) { say.style.transform = ''; say.dataset.side = 'sheet'; say.classList.toggle('is-top', y + h / 2 > H * 0.6); return; }
+    const sw = say.offsetWidth; const sh = say.offsetHeight; const gap = 16;
+    const clampX = (v) => Math.max(12, Math.min(W - sw - 12, v)); const clampY = (v) => Math.max(12, Math.min(H - sh - 12, v));
+    const spot = H - (y + h) >= sh + gap + 8 ? ['below', clampX(x), y + h + gap]
+      : y >= sh + gap + 8 ? ['above', clampX(x), y - sh - gap]
+        : W - (x + w) >= sw + gap + 8 ? ['right', x + w + gap, clampY(y + 12)]
+          : x >= sw + gap + 8 ? ['left', x - sw - gap, clampY(y + 12)]
+            : ['in', clampX(x + w - sw - 16), clampY(y + h - sh - 16)];
+    say.dataset.side = spot[0];
+    say.style.transform = `translate(${Math.round(spot[1])}px, ${Math.round(spot[2])}px)`;
+    say.style.setProperty('--nib', `${Math.round(Math.max(22, Math.min(sw - 22, x + Math.min(w, 120) / 2 - spot[1])))}px`);
+  }
+
+  async function go(by) {
+    const o = open;
+    if (!o || o.busy) return;
+    let n = o.i + by;
+    if (n >= o.steps.length) { close(); return; }
+    o.busy = true;
+    while (n >= 0 && n < o.steps.length) {
+      const [sel, , , first] = o.steps[n];
+      const opener = first && find(first);
+      if (opener && !isOpen(opener)) { o.opened = Date.now(); opener.click(); await wait(350); }
+      let at = find(sel);
+      for (let t = 0; !at && t < 8; t += 1) { await wait(150); if (open !== o) return; at = find(sel); }
+      if (open !== o) return;
+      if (at) {
+        o.i = n; o.at = at; o.key = '';
+        const r = at.getBoundingClientRect();
+        const tall = r.height > window.innerHeight * 0.55;
+        const y = window.scrollY + r.top - (tall ? 90 : (window.innerHeight - r.height) / 2);
+        window.scrollTo({ top: Math.max(0, y), behavior: still() ? 'auto' : 'smooth' });
+        write(o);
+        o.busy = false;
+        return;
+      }
+      n += by < 0 ? -1 : 1; // not on the page now: the next one
+    }
+    o.busy = false;
+    if (by > 0) close();
+  }
+
+  function write(o) {
+    const [, title, text] = o.steps[o.i];
+    const say = o.el.querySelector('.tour-say');
+    const last = o.i === o.steps.length - 1;
+    say.innerHTML = `
+      <button type="button" class="tour-x" data-t="x" aria-label="Close the guide">${licon('x', 16)}</button>
+      <div class="tour-words" aria-live="polite"><h2>${escapeHtml(title)}</h2><p>${escapeHtml(text)}</p></div>
+      <footer><span class="tour-dots" role="img" aria-label="Step ${o.i + 1} of ${o.steps.length}">${o.steps.map((s, i) => `<i class="${i === o.i ? 'on' : ''}"></i>`).join('')}</span>
+        <button type="button" class="secondary-btn" data-t="back"${o.i ? '' : ' disabled'}>Back</button>
+        <button type="button" class="run-btn" data-t="next">${last ? 'Done' : 'Next'}</button></footer>`;
+    say.querySelector('[data-t="next"]').focus({ preventScroll: true });
   }
 
   function show(key) {
     const g = G[key];
     if (!g) return;
     close();
-    const m = openModal({
-      title: `How to use ${g.title}`, size: 'lg',
-      html: `<div class="tw">
-        <div class="tw-bar"><button type="button" class="secondary-btn" data-tw-shot aria-expanded="false">${licon('image', 15)} <span>See the page</span></button></div>
-        <figure class="tw-shot" hidden><img src="/guides/${key}.webp" alt="The ${escapeHtml(g.title)} page" loading="lazy"></figure>
-        <div class="tw-tower"><svg class="tw-path" aria-hidden="true"></svg><ol>${g.steps.map(level).join('')}</ol></div>
-      </div>`,
-      onClose: () => { ro.disconnect(); io.disconnect(); if (open === m) open = null; },
+    const steps = g.steps.filter(([sel, , , first]) => find(sel) || (first && find(first)));
+    if (!steps.length) { showToast('There is nothing on this page to show yet.', 'info'); return; }
+    const el = document.createElement('div');
+    el.className = 'tour';
+    el.innerHTML = `<div class="tour-hole"></div><div class="tour-say" role="dialog" aria-modal="true" aria-label="How to use ${escapeHtml(g.title)}"></div>`;
+    document.body.appendChild(el);
+    const o = { el, steps, i: -1, at: null, key: '', busy: false, opened: 0, raf: 0 };
+    open = o;
+    el.querySelector('.tour-say').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-t]');
+      if (b) { if (b.dataset.t === 'x') close(); else go(b.dataset.t === 'next' ? 1 : -1); }
     });
-    open = m;
-    const tower = m.body.querySelector('.tw-tower');
-    const ro = new ResizeObserver(() => drawPath(tower));
-    ro.observe(tower);
-    const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold: 0.2 });
-    tower.querySelectorAll('.tw-level').forEach((l) => io.observe(l));
-    const btn = m.body.querySelector('[data-tw-shot]');
-    const fig = m.body.querySelector('.tw-shot');
-    fig.querySelector('img').addEventListener('error', () => { fig.remove(); btn.remove(); });
-    btn.addEventListener('click', () => {
-      fig.hidden = !fig.hidden;
-      btn.setAttribute('aria-expanded', String(!fig.hidden));
-      btn.querySelector('span').textContent = fig.hidden ? 'See the page' : 'Hide the page';
-    });
+    document.addEventListener('keydown', onKey, true);
+    const follow = () => { if (open !== o) return; place(o); o.raf = requestAnimationFrame(follow); };
+    follow();
+    go(1).then(() => { if (open === o) requestAnimationFrame(() => el.classList.add('is-on')); });
   }
 
   document.addEventListener('click', (e) => {
     const b = e.target.closest && e.target.closest('[data-help]');
     if (b) { e.preventDefault(); e.stopPropagation(); show(b.dataset.help); }
   });
-  window.addEventListener('hashchange', close);
+  // Another page ends it, but not a view the guide opened itself.
+  window.addEventListener('hashchange', () => { if (open && Date.now() - open.opened > 800) close(); });
 
   // Pages redraw themselves (tabs, chats), and opening a page puts a new
   // #view in place of the old one (router in app.js). So watch what holds

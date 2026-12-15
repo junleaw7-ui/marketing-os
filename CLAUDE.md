@@ -462,11 +462,11 @@ only, the last competitor checks and trend finds. Every number in it was
 counted by the server.
 Pages carry no explanation lines: no text under a title saying what the
 page does or how it works: the small ? by each page title is the place for
-that (15 Dec 2026, `public/help-guide.js`): a window with 2 to 5 steps as a
-tower of floating platforms, after Procedures in Ben's DLMI spare-parts system
-(the owner's choice), and **See the page** for a real screenshot
-(`public/guides/`, taken from the look-only copy with test data). Retake a page's
-screenshot when that page changes. Errors,
+that (15 Dec 2026, `public/help-guide.js`): a guide on the real page (the
+owner's choice): the page dims, one part is lit up with what to do beside it, and
+Next moves to the next part. Nothing can be pressed while it runs. Each step names
+a part of the page by its CSS selector, so change the step when that part changes;
+a part that is not there is left out. Errors,
 reasons a post can't go out, empty states and the AI photo check stay.
 
 One menu on the left holds every page (`shell.js`, after the Component
