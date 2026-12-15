@@ -66,10 +66,22 @@ const VideoPlan = (() => {
       }).join('');
     }
 
+    // With ctx.kindsBox the four kinds of video sit above the maker, the Ad
+    // film (ad-film-view.js) as the fourth: picking it hands over to ctx.onKind.
+    const FILM = ['film', 'Ad film', -1, 'Three 15-second versions with your real product, music and your logo.'];
+    const filmOn = () => Boolean(ctx.kindsBox && ctx.kind && ctx.kind() === 'film');
     function tiersHtml() {
-      return `<div class="vm-tiers" role="radiogroup" aria-label="How it moves">${MODES.map(([id, label, n, hint], i) => `
-        <label class="vm-tier${st.mode === id ? ' is-on' : ''}${id === 'opening' ? ' is-marked' : ''}${n && !ctx.aiReady() ? ' is-off' : ''}" style="--i:${i}">
-          <input type="radio" name="vm-mode" value="${id}"${st.mode === id ? ' checked' : ''}${n && !ctx.aiReady() ? ' disabled' : ''}>
+      const all = ctx.kindsBox && ctx.onKind ? [...MODES, FILM] : MODES;
+      const on = (id) => (filmOn() ? id === 'film' : ctx.kind && ctx.kind() === 'one' ? false : st.mode === id);
+      return `<div class="vm-tiers${all.length > 3 ? ' is-four' : ''}${first ? ' is-first' : ''}" role="radiogroup" aria-label="Kind of video">${all.map(([id, label, n, hint], i) => n < 0 ? `
+        <label class="vm-tier${on(id) ? ' is-on' : ''}" style="--i:${i}">
+          <input type="radio" name="vm-mode" value="${id}"${on(id) ? ' checked' : ''}>
+          <b>${label}</b>
+          <span class="vm-price">Price shown first</span>
+          <small>${hint}</small>
+        </label>` : `
+        <label class="vm-tier${on(id) ? ' is-on' : ''}${id === 'opening' ? ' is-marked' : ''}${n && !ctx.aiReady() ? ' is-off' : ''}" style="--i:${i}">
+          <input type="radio" name="vm-mode" value="${id}"${on(id) ? ' checked' : ''}${n && !ctx.aiReady() ? ' disabled' : ''}>
           ${id === 'opening' ? '<em>Suggested</em>' : ''}
           <b>${label}</b>
           <span class="vm-price">${priceOf(n)}</span>
@@ -124,16 +136,17 @@ const VideoPlan = (() => {
         <label class="brief-label" for="vm-idea">What is the video about?
           <input class="brief-input" id="vm-idea" maxlength="300" value="${esc(st.idea)}" placeholder='a few words, e.g. "oily scalp by lunchtime"'>
         </label>
-        ${tiersHtml()}
+        ${ctx.kindsBox ? '' : tiersHtml()}
         <details class="vm-own"${st.own ? ' open' : ''}><summary>Write the words myself</summary>
           <div class="vm-lines">${wordsHtml('vm-own', st.lines)}</div>
         </details>
         ${confirming === 'make' ? confirmHtml('make', n) : `<div class="vp-foot">
           <button type="button" class="run-btn" id="vm-make"${makeDisabled() ? ' disabled' : ''}>${busy ? `Making${DOTS}` : `Make my video · ${priceOf(n)}`}</button>
         </div>`}
-        ${ctx.photo() ? '' : '<p class="vp-warn">Pick your product photo in step 1 first.</p>'}
+        ${ctx.photo() ? '' : '<p class="vp-warn">Pick your product photo first.</p>'}
         ${v && v.status === 'done' && !busy ? madeHtml(v) : ''}
       </div>`;
+      paintKinds();
       first = false;
     }
 
@@ -142,7 +155,7 @@ const VideoPlan = (() => {
     }
     function make() {
       const photo = ctx.photo();
-      if (!photo) { showToast('Pick your product photo in step 1 first.', 'error'); return; }
+      if (!photo) { showToast('Pick your product photo first.', 'error'); return; }
       confirming = '';
       start({ sourceId: photo.id, idea: st.idea.trim(), motion: st.mode, ...(st.own ? { lines: st.lines } : {}) }, 'Making your video');
     }
@@ -176,9 +189,16 @@ const VideoPlan = (() => {
       if (own) { const go = box.querySelector('#vm-make'); if (go) go.disabled = makeDisabled(); }
       if (ed && v) { const go = box.querySelector('[data-vm-words]'); if (go) go.disabled = Boolean(running()) || !linesOk(edits) || !ROLES.some(([r]) => String(edits[r]).trim() !== v.lines[r]); }
     });
-    box.addEventListener('change', (e) => {
-      if (e.target.name === 'vm-mode') { st.mode = e.target.value; confirming = ''; persist(); paint(); }
-    });
+    const pickKind = (e) => {
+      if (e.target.name !== 'vm-mode') return;
+      if (e.target.value === 'film') { if (ctx.onKind) ctx.onKind('film'); paintKinds(); return; }
+      st.mode = e.target.value; confirming = ''; persist();
+      if (ctx.onKind) ctx.onKind('plan');
+      paint();
+    };
+    box.addEventListener('change', pickKind);
+    if (ctx.kindsBox) ctx.kindsBox.addEventListener('change', pickKind);
+    function paintKinds() { if (ctx.kindsBox) ctx.kindsBox.innerHTML = tiersHtml(); }
     box.addEventListener('toggle', (e) => {
       if (!e.target.classList || !e.target.classList.contains('vm-own')) return;
       st.own = e.target.open;
@@ -214,7 +234,7 @@ const VideoPlan = (() => {
 
     persist();
     paint();
-    return { paint };
+    return { paint, paintKinds };
   }
 
   return { mount, fromCard };

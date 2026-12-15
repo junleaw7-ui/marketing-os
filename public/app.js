@@ -7239,7 +7239,8 @@ async function renderStudio(view, opts = {}) {
         <div class="studio-split">
         <div class="studio-show" id="st-show-video"></div>
         <div class="studio-form">
-        ${st.shots ? `<div class="studio-chips vp-mode" role="radiogroup" aria-label="Kind of video">${radio('st-vmode', [['plan', `${st.shots.secs * 3}-second video`], ['film', 'Ad film'], ['one', 'One clip']])}</div>
+        ${st.shots ? `<div id="st-vkinds"></div>
+        <button type="button" class="link-btn st-oneclip" id="st-oneclip">Or make one short clip</button>
         <div id="st-vplan"></div><div id="st-vfilm" hidden></div>` : ''}
         <div id="st-vone">
         <div class="studio-chips" role="radiogroup" aria-label="Camera movement">${radio('st-motion', Object.entries(st.motions))}</div>
@@ -7576,26 +7577,33 @@ async function renderStudio(view, opts = {}) {
         canMake: () => st.gemini.ready, aiReady: () => st.higgsfield.ready && !videoLimit(),
       });
     };
+    // Four kinds of video (Moving photos, AI opening, All AI, Ad film) sit in
+    // one row painted by video-plan.js; one short clip is a link under it.
     // The storyboard needs the whole width: the preview beside it steps aside.
+    let mode = 'plan';
+    const oneLink = view.querySelector('#st-oneclip');
     const setMode = (m) => {
+      mode = m;
       planBox.hidden = m !== 'plan'; filmBox.hidden = m !== 'film'; oneBox.hidden = m !== 'one';
+      if (oneLink) oneLink.textContent = m === 'one' ? 'Back to a 15-second video' : 'Or make one short clip';
+      if (plan) plan.paintKinds();
       const split = filmBox.closest('.studio-split');
       if (split) split.classList.toggle('af-wide', m === 'film');
       if (m === 'film') mountFilm();
     };
     const start = hand && hand.adFilm ? 'film' : hand && hand.videoPlan ? 'plan' : hand && hand.motion ? 'one' : 'plan';
-    setRadio('st-vmode', start);
     setMode(start);
-    view.querySelectorAll('input[name="st-vmode"]').forEach((r) => r.addEventListener('change', () => setMode(r.value)));
+    if (oneLink) oneLink.addEventListener('click', () => setMode(mode === 'one' ? 'plan' : 'one'));
     // A post that already has an Ad film (Make the videos for me) opens on it.
     if (start === 'plan' && hand && hand.taskId && !hand.videoPlan) {
       fetchJson(`/films?${mediaQ()}`).then((d) => {
-        if (filmBox.isConnected && d.films.some((f) => f.postId === hand.taskId)) { setRadio('st-vmode', 'film'); setMode('film'); }
+        if (filmBox.isConnected && d.films.some((f) => f.postId === hand.taskId)) setMode('film');
       }).catch(() => {});
     }
     plan = VideoPlan.mount(planBox, {
       client, forWhat: forWhat || 'studio', card: hand && hand.videoPlan, postId: (hand && hand.taskId) || '',
       items: () => items, photo: pick, reload, madeFor, runFor, rateUsd: vModel.rateUsd || null,
+      kindsBox: view.querySelector('#st-vkinds'), kind: () => mode, onKind: (k) => setMode(k),
       canMake: () => st.gemini.ready,
       aiReady: () => st.higgsfield.ready && !videoLimit(),
       showVideo: (id) => { shown.video.id = id; paintShow('video'); },

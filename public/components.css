@@ -2652,3 +2652,10 @@ fieldset > .bo-money { margin-top: 10px; }
 .side-settings { flex: none; color: var(--text-secondary); text-decoration: none; }
 .side-settings:hover { color: var(--ink); }
 .side-settings.active { color: var(--ink); background: var(--paper); box-shadow: 0 0 0 1.5px var(--ink); }
+
+/* Four kinds of video in one row (Moving photos, AI opening, All AI, Ad film). */
+.vm-tiers.is-four { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 6px; }
+.vm-tiers.is-first .vm-tier { animation: lv-rise 0.45s var(--ease-out) both; animation-delay: calc(var(--i, 0) * 70ms); }
+.st-oneclip { display: inline-block; margin: 0 0 12px; font-size: var(--fs-sm); }
+@media (max-width: 1280px) { .vm-tiers.is-four { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (prefers-reduced-motion: reduce) { .vm-tiers.is-first .vm-tier { animation: none; } }

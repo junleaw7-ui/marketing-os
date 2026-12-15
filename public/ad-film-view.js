@@ -84,7 +84,7 @@ const AdFilm = (() => {
 
     function startFilm() {
       const photo = ctx.photo();
-      if (!photo) { showToast('Add a photo of your product first (step 1).', 'error'); return; }
+      if (!photo) { showToast('Add a photo of your product first.', 'error'); return; }
       if (st.way === 'own' && !st.script.trim()) { showToast('Write what you want to see first.', 'error'); return; }
       if (!ctx.postId) { showToast('Open the Ad film from a post or an idea (Posts → Ideas → Make from this).', 'error'); return; }
       run(st.way === 'auto' ? 'Planning and drawing your Ad film' : 'Planning your Ad film', '/films/start', {
