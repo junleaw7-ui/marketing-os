@@ -28,6 +28,7 @@ const FOUND = {
   facebook: 'Facebook',
   tiktok: 'TikTok',
   whatsapp: 'WhatsApp',
+  linkedin: 'LinkedIn',
   xiaohongshu: 'Xiaohongshu',
   shopee: 'Shopee',
   lazada: 'Lazada',
@@ -52,6 +53,7 @@ function foundFromChannel(source = '', channel = '') {
   if (/instagram|\big\b/.test(c)) return 'instagram';
   if (/facebook|messenger|\bfb\b/.test(c)) return 'facebook';
   if (/tiktok/.test(c)) return 'tiktok';
+  if (/linkedin/.test(c)) return 'linkedin';
   if (/xiaohongshu|xhs|rednote|小红书/.test(c)) return 'xiaohongshu';
   if (/shopee/.test(c)) return 'shopee';
   if (/lazada/.test(c)) return 'lazada';
