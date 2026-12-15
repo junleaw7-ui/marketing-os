@@ -99,12 +99,11 @@ const { appFiles } = require('./try-online');
   assert.deepStrictEqual(copied.filter((f) => /^(MEMORY|logs\/|clients\/|actions\/|\.env|memory\/(?!active-todos|business))/.test(f)), []);
 
   {
-  // Open copy (OPEN=1, the owner's choice for the Vercel demo): no code, no
-  // cap unless DAILY_RUNS is set, and Vercel's own address is allowed.
-  const openEnv = { ONLINE: '1', OPEN: '1', VERCEL_PROJECT_PRODUCTION_URL: 'mos.vercel.app', VERCEL_URL: 'mos-abc.vercel.app' };
+  // Open copy (OPEN=1): no code, no cap unless DAILY_RUNS is set.
+  const openEnv = { ONLINE: '1', OPEN: '1', PUBLIC_URL: 'https://mos.example.com,https://mos-2.example.com' };
   const opened = createOnline({ env: openEnv, root: tmp });
   assert(opened.open);
-  assert.deepStrictEqual(opened.origins, ['https://mos.vercel.app', 'https://mos-abc.vercel.app']);
+  assert.deepStrictEqual(opened.origins, ['https://mos.example.com', 'https://mos-2.example.com']);
   for (let i = 0; i < 100; i += 1) assert(opened.takeRun(), 'no cap');
   const capped = createOnline({ env: { ...openEnv, DAILY_RUNS: '1' }, root: fs.mkdtempSync(path.join(os.tmpdir(), 'mos-cap-')) });
   assert(capped.takeRun() && !capped.takeRun());
@@ -115,7 +114,7 @@ const { appFiles } = require('./try-online');
   await new Promise((r) => { openServer.once('listening', r); });
   const openBase = `http://127.0.0.1:${openServer.address().port}`;
   assert.deepStrictEqual(await (await fetch(`${openBase}/anything`)).json(), { in: true }, 'no access code asked');
-  const off = await fetch(`${openBase}/media/make-video`, { method: 'POST', headers: { origin: 'https://mos.vercel.app' } });
+  const off = await fetch(`${openBase}/media/make-video`, { method: 'POST', headers: { origin: 'https://mos.example.com' } });
   assert.strictEqual(off.status, 403);
   assert.match((await off.json()).error, /installed on your own computer/);
   openServer.close();

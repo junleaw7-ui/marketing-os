@@ -5,9 +5,8 @@
  * staying open, but its answer did: it went to a page that was gone. Here
  * the answer is also kept for a while, so the dashboard can ask for it
  * again after the owner opened another page or refreshed the browser.
- * Kept in memory on this computer. The online copy on Vercel also saves
- * each run's start and answer through persist ({ save, load }), because the
- * page may ask another instance for it.
+ * Kept in memory. A host that runs several copies of the server can also
+ * keep each run's start and answer through persist ({ save, load }).
  */
 const { AsyncLocalStorage } = require('async_hooks');
 

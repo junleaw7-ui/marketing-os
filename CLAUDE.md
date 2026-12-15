@@ -507,20 +507,18 @@ what is still working (with the real step it is on) and what is ready, with
 **Open**. The server keeps
 each answer for 2 hours in memory; only restarting the server stops a run.
 
-The online copy (`online.js`, `docs/ONLINE.md`) is a link anyone can try
-(13 Dec 2026, the owner's choice): Vercel alone runs it (`api/index.js`,
-`vercel.json`), updated from GitHub, and Supabase keeps what people make
-(`cloud-store.js`: text files in the table `mos_files`, photos in Storage,
-brought in before each request and saved after it; run answers also as
-`actions/runs/<id>.json`). Drafts go through Claude's API with the owner's
-key (`claude-api-run.js`, `CLAUDE_VIA_API=1`: attached photos and PDFs
-sent along, only the API's web search for competitor and trend finds). No
-access code and no daily cap (`OPEN=1`, on Vercel unless `ACCESS_CODE` is
-set; `DAILY_RUNS` brings a cap back), no sign-in; posting, sending,
-connected apps, ads, videos and the cut-out say "This needs Marketing OS
-installed on your own computer". It starts without the owner's customers,
-posts or photos. The owner's computer is not affected. Not yet run on
-Vercel or Supabase. The Railway set-up (`Dockerfile`) still works;
+The online copy (`online.js`, `docs/ONLINE.md`) is a link others can try,
+put online by the owner in their own way (15 Dec 2026, the owner's choice:
+the Vercel + Supabase set-up was removed, and pushing to GitHub puts nothing
+online). It runs only with `ONLINE=1` on the host: an access code
+(`ACCESS_CODE`) or none (`OPEN=1`), `DAILY_RUNS` for a cap, `PUBLIC_URL`
+for its address, no sign-in. Drafts can go through Claude's API with the
+owner's key (`claude-api-run.js`, `CLAUDE_VIA_API=1`: attached photos and
+PDFs sent along, only the API's web search for competitor and trend finds).
+Posting, sending, connected apps, ads, videos and the cut-out say "This
+needs Marketing OS installed on your own computer". It starts without the
+owner's customers, posts or photos. The owner's computer is not affected.
+Not yet run on a real host. The Railway set-up (`Dockerfile`) still works;
 `npm run try` (`scripts/try-online.js`) is a short try on the owner's
 computer, through a cloudflared link.
 
@@ -555,7 +553,7 @@ a draft's prompt.
 **Start it**
 1. Follow "Local setup" in `README.md`. Claude Code must be installed and
    signed in, because drafts run through its `claude` command.
-2. Run `npm test`. All 39 suites should pass.
+2. Run `npm test`. All 45 suites should pass.
 3. Run `npm start` and open http://127.0.0.1:3000. Restart after changing
    `server.js` or `.env`.
 4. Read `docs/OWNER_WALKTHROUGH.md` to learn the screens, and
@@ -582,8 +580,7 @@ a draft's prompt.
   the owner decides (owner's choice: build in Test, apply later). Shopee and
   Lazada report files: typed in for now; bring them in once a real report
   from each app has been seen.
-- Online copy: never run on a real host. Follow `docs/ONLINE.md` (Vercel +
-  Supabase; the owner adds the keys there).
+- Online copy: the owner puts it online in their own way (`docs/ONLINE.md`).
 - Evaluation: two people still have to score the Study A and C drafts, and
   the owner sessions are not done (`evaluation/README.md`). Leave results
   as [PENDING] until there is real data.

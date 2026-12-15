@@ -168,7 +168,7 @@ to sign in. They never add anyone; invite people in Settings → Team first.
    Callback URL `http://localhost:3000/team/oauth/github/back`. Put the
    Client ID and a new client secret in `.env` as `GITHUB_SIGNIN_CLIENT_ID`
    and `GITHUB_SIGNIN_CLIENT_SECRET`.
-3. Online, set `PUBLIC_URL` (for example `https://your-link.vercel.app`) so
+3. Online, set `PUBLIC_URL` (for example `https://your-link.example.com`) so
    the redirect address matches.
 4. Restart Marketing OS. Open it at `http://localhost:3000` (not
    127.0.0.1) for these and for fingerprint sign-in.

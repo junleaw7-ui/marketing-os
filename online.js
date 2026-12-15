@@ -1,5 +1,5 @@
-// The online copy of Marketing OS: the one friends open through the Vercel
-// link. Used only when the host sets ONLINE=1; on the owner's computer this
+// The online copy of Marketing OS: the one friends open through a link.
+// Used only when the host sets ONLINE=1; on the owner's computer this
 // module does nothing.
 //
 // - Nothing is shown before the access code (ACCESS_CODE) is typed, unless
@@ -54,10 +54,8 @@ function createOnline({ env = process.env, root, now = Date.now, teamOn = () => 
   const open = env.OPEN === '1';
   const code = String(env.ACCESS_CODE || '').trim();
   if (!open && code.length < MIN_CODE) throw new Error(`ONLINE=1 needs ACCESS_CODE with at least ${MIN_CODE} characters (or OPEN=1 for a copy anyone with the link can use).`);
-  // On Vercel its own addresses are known: the main one and this deployment's.
-  const vercel = [env.VERCEL_PROJECT_PRODUCTION_URL, env.VERCEL_BRANCH_URL, env.VERCEL_URL].filter(Boolean).map((h) => `https://${h}`);
-  const origins = [...String(env.PUBLIC_URL || '').split(','), ...vercel].map((u) => u.trim()).filter(Boolean).map((u) => new URL(u).origin);
-  if (!origins.length) throw new Error('ONLINE=1 needs PUBLIC_URL, the address people open (https://....vercel.app).');
+  const origins = String(env.PUBLIC_URL || '').split(',').map((u) => u.trim()).filter(Boolean).map((u) => new URL(u).origin);
+  if (!origins.length) throw new Error('ONLINE=1 needs PUBLIC_URL, the address people open (https://...).');
   const dailyRuns = Number(env.DAILY_RUNS) > 0 ? Number(env.DAILY_RUNS) : (open ? Infinity : 60);
   const usageFile = path.join(root, 'memory', 'online-usage.json');
 

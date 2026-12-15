@@ -1,6 +1,6 @@
 // Runs the assistant through Claude's API instead of the claude program
-// (13 Dec 2026): the online copy on Vercel cannot start a program, so with
-// CLAUDE_VIA_API=1 (set by api/index.js) server.js sends the same prompt here.
+// (13 Dec 2026): for a host that cannot start a program; with
+// CLAUDE_VIA_API=1 server.js sends the same prompt here.
 //
 // What the claude program could do there, and how it is done here:
 // - Read a photo or PDF the owner attached: files.js names its path in the
@@ -43,7 +43,7 @@ function createApiRunner({ root, client = null, timeoutMs = 280000 } = {}) {
   const sdk = () => {
     if (!api) {
       const Anthropic = require('@anthropic-ai/sdk');
-      // Reads ANTHROPIC_API_KEY from the host's settings (Vercel).
+      // Reads ANTHROPIC_API_KEY from the host's settings.
       api = new Anthropic({ timeout: timeoutMs, maxRetries: 1 });
     }
     return api;

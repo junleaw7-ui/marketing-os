@@ -6463,7 +6463,7 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 });
 
-// The online copy on Vercel takes at most 4.5 MB a request: a big photo is
+// The online copy may sit behind a host with a small request limit: a big photo is
 // made smaller first (longest side 2400 px, JPEG). On the owner's computer
 // every file goes as it is.
 const ONLINE_MAX_BYTES = 3 * 1024 * 1024;
