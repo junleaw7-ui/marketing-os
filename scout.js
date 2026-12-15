@@ -93,6 +93,8 @@ function countInstagram(bd, nowMs = Date.now()) {
     comments: Number.isFinite(m.comments_count) ? m.comments_count : null,
     day: String(m.timestamp || '').slice(0, 10),
     type: m.media_type === 'VIDEO' ? 'video' : m.media_type === 'CAROUSEL_ALBUM' ? 'carousel' : 'photo',
+    // The post's picture (a video's cover), for its preview tile.
+    image: /^https:\/\//.test(String(m.thumbnail_url || m.media_url || '')) ? String(m.thumbnail_url || m.media_url) : '',
   })).filter((m) => m.url);
   const since = new Date(nowMs - 30 * 864e5).toISOString().slice(0, 10);
   const recent = media.filter((m) => m.day >= since);
@@ -341,7 +343,7 @@ function createScout({ root, clientsDir }) {
     return r;
   }
 
-  return { scansFor, addScan, dropScans, latest, runs, addRun };
+  return { scansFor, addScan, dropScans, latest, runs, addRun, load, save };
 }
 
 module.exports = {

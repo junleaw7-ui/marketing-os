@@ -3879,6 +3879,7 @@ app.post('/dash/competitor-notes/:id/delete', mediaRoute((b, body, req) => DASH.
 // searched by the assistant with WebSearch and nothing else. Each point
 // kept must show where it was seen (see scout.js for the checks).
 const SCOUT_STORE = SCOUT.createScout({ root: ROOT, clientsDir: CLIENTS_DIR });
+const PREVIEWS = require('./link-preview').createPreviews({ load: SCOUT_STORE.load, save: SCOUT_STORE.save, fetchPage: (u) => LIBIMPORT.fetchPage(u) });
 const SCOUT_JOBS = new Map(); // `${business}|${what}` -> { step, startedAt }
 const scoutKey = (b, what) => `${b || ''}|${what}`;
 const todayIso = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kuala_Lumpur' });
@@ -3916,7 +3917,7 @@ function igReader(business) {
 async function readInstagram(business, username) {
   const creds = igReader(business);
   if (!creds || !creds.igUserId) return { error: 'Instagram numbers need a connected Facebook Page with an Instagram account (switch on Facebook and Instagram posting with Connected apps in the menu).' };
-  const fields = `business_discovery.username(${username}){username,name,biography,followers_count,media_count,profile_picture_url,media.limit(20){caption,like_count,comments_count,timestamp,permalink,media_type}}`;
+  const fields = `business_discovery.username(${username}){username,name,biography,followers_count,media_count,profile_picture_url,media.limit(20){caption,like_count,comments_count,timestamp,permalink,media_type,media_url,thumbnail_url}}`;
   const url = `https://graph.facebook.com/${process.env.META_GRAPH_VERSION || 'v23.0'}/${creds.igUserId}?fields=${encodeURIComponent(fields)}&access_token=${encodeURIComponent(creds.token)}`;
   let data;
   try {
@@ -3989,7 +3990,10 @@ async function checkCompetitor(b, id, step) {
   const out = await askClaudeWeb(SCOUT.checkPrompt({ skill, business: label, brand: brandOf(b), name: c.name, links: c, ig, pages, today: todayIso() }), 'competitor-check', b);
   step('Putting it together');
   const found = SCOUT.parseCheck(out.text, { pages, ig, searchLinks: out.links });
-  return SCOUT_STORE.addScan(b, id, { ...scan, ...found, searches: out.searches });
+  const saved = SCOUT_STORE.addScan(b, id, { ...scan, ...found, searches: out.searches });
+  // Previews of what it found, read now as part of the owner's Check.
+  PREVIEWS.fill(b, (saved.seen || []).map((x) => x.url)).catch(() => {});
+  return saved;
 }
 
 async function findTrends(b, step) {
@@ -4001,7 +4005,10 @@ async function findTrends(b, step) {
   const out = await askClaudeWeb(SCOUT.findPrompt({ skill, business: label, brand: brandOf(b), products, festive: festiveLine(new Date()), today: todayIso(), kind }), 'trend-find', b, { timeoutMs: 420000 });
   step('Judging each trend for you');
   const found = SCOUT.parseTrends(out.text, out.links);
-  return SCOUT_STORE.addRun(b, { trends: found.trends, dropped: found.dropped, searches: out.searches });
+  const saved = SCOUT_STORE.addRun(b, { trends: found.trends, dropped: found.dropped, searches: out.searches });
+  // Previews of where each trend was seen, read now as part of Find trends.
+  PREVIEWS.fill(b, (saved.trends || []).flatMap((t) => (t.sources || []).map((x) => x.url)), { max: 24 }).catch(() => {});
+  return saved;
 }
 
 // One job per business and thing at a time; the page asks how it is going.
@@ -4047,6 +4054,15 @@ app.post('/scout/competitors/suggest', mediaRoute(async (b, body) => {
   const have = new Set(DASH.competitorsData(b).competitors.map((c) => c.name.toLowerCase()));
   return { suggestions: SCOUT.parseSuggest(out.text, out.links).filter((s) => name || !have.has(s.name.toLowerCase())) };
 }));
+// Link previews (link-preview.js): the kept ones, and on the owner's click
+// the ones not read yet. Public addresses only; nothing goes to a model.
+app.get('/scout/previews', mediaRoute((b) => ({ previews: PREVIEWS.all(b) }), { write: false }));
+app.post('/scout/previews', mediaRoute(async (b, body) => {
+  if (PREVIEW) return { error: 'This is a look-only copy.' };
+  const urls = Array.isArray(body.urls) ? body.urls.filter((u) => typeof u === 'string').slice(0, 40) : [];
+  return PREVIEWS.fill(b, urls);
+}));
+
 app.post('/scout/trends/find', mediaRoute((b) => {
   const key = scoutKey(b, 'trends');
   SCOUT_FAILED.delete(key);

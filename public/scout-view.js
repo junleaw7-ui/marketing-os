@@ -57,10 +57,66 @@ function scGenButton(label, attrs = '', { working = false, workingLabel = '' } =
 }
 
 // Expandable Bento Grid: the panel grows out of the card it came from.
+/* ---- Previews (15 Dec 2026, link-preview.js on the server) ----
+ * The picture of a link a check or a find really found, read on the owner's
+ * click and kept. Full screen plays the original where the app lets its
+ * player be framed (YouTube, Instagram, TikTok, Facebook); else the picture
+ * and a link to open it there. */
+let SC_PREV = {};
+async function scLoadPreviews() {
+  try { SC_PREV = (await getDash(`/scout/previews?${mediaQ()}`)).previews || {}; } catch (e) { SC_PREV = {}; }
+}
+const scAppOf = (url) => { const h = scDomain(url); return /instagram/.test(h) ? 'Instagram' : /tiktok/.test(h) ? 'TikTok' : /youtu/.test(h) ? 'YouTube' : /facebook|fb\.watch/.test(h) ? 'Facebook' : h; };
+function scPicHtml(url, { image = '', cls = 'sc-pic', play = false } = {}) {
+  const p = SC_PREV[url] || {};
+  const img = image || p.image;
+  if (!img) return '';
+  return `<span class="${cls}"><img src="${escapeHtml(img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.remove()">${play || p.embed ? `<i class="sc-play">${licon('play', 18)}</i>` : ''}</span>`;
+}
+// The app's own player for a link, as link-preview.js's embedOf does.
+function scEmbedOf(url) {
+  let u;
+  try { u = new URL(url); } catch (e) { return ''; }
+  const host = u.hostname.replace(/^www\.|^m\./, '');
+  const ig = host === 'instagram.com' && u.pathname.match(/^\/(?:[\w.]+\/)?(p|reel|tv)\/([\w-]+)/);
+  if (ig) return `https://www.instagram.com/${ig[1] === 'tv' ? 'p' : ig[1]}/${ig[2]}/embed`;
+  const yt = host === 'youtu.be' ? u.pathname.slice(1).split('/')[0] : host === 'youtube.com' ? (u.searchParams.get('v') || (u.pathname.match(/^\/(?:shorts|embed|live)\/([\w-]+)/) || [])[1]) : '';
+  if (yt && /^[\w-]{6,20}$/.test(yt)) return `https://www.youtube.com/embed/${yt}`;
+  const tt = host === 'tiktok.com' && (u.pathname.match(/\/video\/(\d{8,25})/) || [])[1];
+  return tt ? `https://www.tiktok.com/embed/v2/${tt}` : '';
+}
+// The big view: the app's own player, or the picture and Open on <app>.
+function scPlayerHtml(url, { image = '', embed = '' } = {}) {
+  const p = SC_PREV[url] || {};
+  const frame = embed || p.embed || scEmbedOf(url);
+  const tall = /instagram|tiktok|\/shorts\//.test(frame);
+  const open = `<a class="secondary-btn sc-open-app" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${licon('external-link', 15)} Open on ${escapeHtml(scAppOf(url))}</a>`;
+  if (frame) return `<div class="sc-player${tall ? ' is-tall' : ''}"><iframe src="${escapeHtml(frame)}" title="The original post" loading="lazy" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen sandbox="allow-scripts allow-same-origin allow-popups allow-presentation" referrerpolicy="no-referrer"></iframe></div><div class="sc-player-foot">${p.title ? `<b>${escapeHtml(p.title)}</b>` : ''}${open}</div>`;
+  const img = image || p.image;
+  if (img) return `<div class="sc-player is-pic"><img src="${escapeHtml(img)}" alt="" referrerpolicy="no-referrer"></div><div class="sc-player-foot">${p.title ? `<b>${escapeHtml(p.title)}</b>` : ''}${open}</div>`;
+  return '';
+}
+// Links that have no kept preview yet: Show previews reads them.
+function scMissing(urls) { return [...new Set(urls.filter(Boolean))].filter((u) => !SC_PREV[u]); }
+function scPreviewButton(urls) {
+  const n = scMissing(urls).length;
+  return n ? `<button type="button" class="secondary-btn sc-prev-btn" data-sc-previews>${licon('image', 15)} Show previews (${n})</button>` : '';
+}
+function scBindPreviewButton(root, urls, reload) {
+  const b = root.querySelector('[data-sc-previews]');
+  if (!b) return;
+  b.addEventListener('click', async () => {
+    b.disabled = true;
+    b.innerHTML = `${licon('image', 15)} Reading the pages…`;
+    try { await postDashboard('/scout/previews', { clientName: state.activeClient, urls: scMissing(urls) }); } catch (err) { showToast(err.message, 'error'); }
+    reload();
+  });
+}
+
 function scExpand(card, opts) {
   const from = card ? card.getBoundingClientRect() : null;
   const m = openModal({ size: 'lg', ...opts });
-  m.wrap.classList.add('sc-expand');
+  m.wrap.classList.add('sc-expand', 'sc-fullscreen');
   const box = m.box;
   if (from && !matchMedia('(prefers-reduced-motion: reduce)').matches && box.animate) {
     const to = box.getBoundingClientRect();
@@ -97,6 +153,7 @@ const scPagesChips = (c) => {
 function scSeenItem(x, { full = false } = {}) {
   const [kindLabel, kindIcon] = SC.KIND[x.kind] || SC.KIND.other;
   return `<li class="sc-seen-item${x.isNew ? ' is-new' : ''}">
+    ${full ? scPicHtml(x.url, { cls: 'sc-pic sc-seen-pic' }) : ''}
     <span class="sc-kind k-${escapeHtml(x.kind)}">${licon(kindIcon, 13)}${kindLabel}</span>
     <div class="sc-seen-body">
       <p>${escapeHtml(x.text)}${x.isNew ? ' <span class="sc-new">New</span>' : ''}</p>
@@ -134,11 +191,12 @@ function scCardHtml(c, check, job, i) {
     </header>
     ${state}${err}
     ${!working && check ? `${scStats(check.ig)}${check.igError ? `<p class="sc-note">${scIcon('instagram', 12)}${escapeHtml(check.igError)}</p>` : ''}
+      ${(() => { const pics = ((check.ig && check.ig.recent) || []).filter((p) => p.image).slice(0, 4); const other = pics.length ? [] : check.seen.filter((x) => (SC_PREV[x.url] || {}).image).slice(0, 3); return pics.length || other.length ? `<div class="sc-strip">${pics.map((p) => scPicHtml(p.url, { image: p.image, play: p.type === 'video', cls: 'sc-pic' })).join('')}${other.map((x) => scPicHtml(x.url)).join('')}</div>` : ''; })()}
       ${check.summary ? `<p class="sc-sum">${escapeHtml(check.summary)}</p>` : ''}
       ${seen.length ? `<ul class="sc-seen">${seen.map((x) => scSeenItem(x)).join('')}</ul>` : '<p class="sc-note">Nothing solid found this time.</p>'}` : ''}
     <footer class="sc-foot">
       ${scGenButton(check ? 'Check again' : 'Check now', `data-sc-check="${escapeHtml(c.id)}"`, { working, workingLabel: 'Checking' })}
-      <button type="button" class="link-btn sc-open" data-sc-open="${escapeHtml(c.id)}">${check ? 'See everything' : 'Pages and notes'} ${licon('chevron-right', 14)}</button>
+      ${check ? `<button type="button" class="dt-icon sc-open sc-full-btn" data-sc-open="${escapeHtml(c.id)}" aria-label="Open ${escapeHtml(c.name)} full screen" title="Full screen">${licon('maximize-2', 17)}</button>` : `<button type="button" class="link-btn sc-open" data-sc-open="${escapeHtml(c.id)}">Pages and notes ${licon('chevron-right', 14)}</button>`}
     </footer>
   </article>`;
 }
@@ -167,6 +225,8 @@ async function renderInsCompetitors(el) {
   try {
     [v, s] = await Promise.all([getDash(`/dash/competitors?${insParams()}`), getDash(`/scout/competitors?${mediaQ()}`)]);
   } catch (err) { el.innerHTML = `<div class="empty-state">${escapeHtml(err.message)}</div>`; return; }
+  await scLoadPreviews();
+  const seenUrls = Object.values(s.checks || {}).flatMap((k) => (k.seen || []).map((x) => x.url));
   const byId = Object.fromEntries(v.competitors.map((c) => [c.id, c]));
   const igRows = v.competitors.map((c) => ({ c, ig: s.checks[c.id] && s.checks[c.id].ig })).filter((x) => x.ig);
   const today = toLocalInput(Date.now()).slice(0, 10);
@@ -178,6 +238,7 @@ async function renderInsCompetitors(el) {
       <div class="sc-bar-actions">
         <button type="button" class="run-btn" data-sc-add>${licon('plus', 16)} Add a competitor</button>
         <button type="button" class="secondary-btn" data-sc-suggest>${licon('wand-sparkles', 16)} Who are my competitors?</button>
+        ${scPreviewButton(seenUrls)}
         ${v.competitors.length > 1 ? `<button type="button" class="link-btn" data-sc-check-all>Check all</button>` : ''}
       </div>
     </section>
@@ -195,6 +256,7 @@ async function renderInsCompetitors(el) {
     ${v.competitors.length ? insNoteHtml('competitors') : ''}`;
   scCountUp(el);
   const reload = () => renderInsCompetitors(el);
+  scBindPreviewButton(el, seenUrls, reload);
   // Competitor ad library (ad-library-view.js): their saved ads and the hook bank.
   renderAdLibrary(el.querySelector('#ins-adlib'), { competitors: v.competitors });
 
@@ -353,7 +415,9 @@ function scDetail(card, c, check, v, { onChange }) {
     html: `
       <div class="sc-chips sc-detail-chips">${scPagesChips(c)}</div>
       ${check && check.summary ? `<p class="sc-detail-sum">${escapeHtml(check.summary)}</p>` : ''}
+      <div class="sc-stage" data-stage>${ig && ig.recent[0] ? scPlayerHtml(ig.recent[0].url, { image: ig.recent[0].image }) : ''}</div>
       ${ig ? `<section class="sc-sec"><h4>${scIcon('instagram', 15)} Instagram <small>counted from Meta</small></h4>${scStats(ig)}
+        ${ig.recent.some((p) => p.image) ? `<div class="sc-ig-grid">${ig.recent.filter((p) => p.image).map((p) => `<button type="button" class="sc-ig-tile" data-play="${escapeHtml(p.url)}" data-img="${escapeHtml(p.image)}" aria-label="Play this post here">${scPicHtml(p.url, { image: p.image, play: p.type === 'video' })}<span>${licon('heart', 12)}${p.likes === null ? '–' : NUM(p.likes)} ${licon('message-circle', 12)}${p.comments === null ? '–' : NUM(p.comments)}</span></button>`).join('')}</div>` : ''}
         ${ig.recent.length ? `<ul class="sc-posts">${ig.recent.map((p) => `<li><a href="${escapeHtml(p.url)}" target="_blank" rel="noopener noreferrer"><span class="sc-post-meta">${escapeHtml(shortX(p.day))} · ${p.type}</span><span class="sc-post-cap">${escapeHtml(p.caption || '(no caption)')}</span><span class="sc-post-n">${licon('heart', 12)}${p.likes === null ? '–' : NUM(p.likes)} ${licon('message-circle', 12)}${p.comments === null ? '–' : NUM(p.comments)}</span></a></li>`).join('')}</ul>` : ''}</section>` : ''}
       ${check && check.igError ? `<p class="sc-note">${escapeHtml(check.igError)}</p>` : ''}
       ${check && check.siteError ? `<p class="sc-note">${licon('globe', 12)}Website: ${escapeHtml(check.siteError)}</p>` : ''}
@@ -380,6 +444,12 @@ function scDetail(card, c, check, v, { onChange }) {
   });
   const body = m.body;
   scCountUp(body);
+  // A tile plays that post in the player at the top.
+  body.querySelectorAll('[data-play]').forEach((b) => b.addEventListener('click', () => {
+    const stage = body.querySelector('[data-stage]');
+    stage.innerHTML = scPlayerHtml(b.dataset.play, { image: b.dataset.img });
+    stage.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }));
   adlCompetitorSection(body.querySelector('[data-adl-comp]'), c, onChange);
   // Use this idea: a point they were seen doing, or an idea for you, goes on
   // the Ideas list (never with their name), then How do you want to make it?
@@ -429,13 +499,15 @@ function scTrendFromReport(r) {
 
 function scTrendCard(t, i) {
   const v = SC.VERDICT[t.verdict] || 'maybe';
-  return `<article class="tr-card sp-card v-${v}" data-trend="${escapeHtml(t.id)}" style="--i:${i}" tabindex="0" role="button" aria-label="${escapeHtml(t.name)}: ${escapeHtml(t.verdict)}. Open for details.">
+  const lead = (t.sources || []).find((x) => (SC_PREV[x.url] || {}).image);
+  return `<article class="tr-card sp-card v-${v}${lead ? ' has-pic' : ''}" data-trend="${escapeHtml(t.id)}" style="--i:${i}" tabindex="0" role="button" aria-label="${escapeHtml(t.name)}: ${escapeHtml(t.verdict)}. Open full screen.">
+    ${lead ? scPicHtml(lead.url, { cls: 'sc-pic tr-pic' }) : ''}
     <div class="tr-top"><span class="tr-verdict">${escapeHtml(t.verdict || 'Checked')}</span>${t.timing ? `<span class="tr-timing">${licon('clock', 12)}${escapeHtml(SC.TIMING[t.timing] || t.timing)}</span>` : ''}</div>
     <h3>${escapeHtml(t.name)}</h3>
     ${t.platforms.length || t.evidence ? `<div class="tr-plat">${t.platforms.map((p) => `<span>${p === 'Web' ? licon('globe', 12) : brandIcon(platformId(p), 16)}${escapeHtml(p)}</span>`).join('')}${t.evidence ? `<em>${escapeHtml(t.evidence)}</em>` : ''}</div>` : ''}
     ${t.what ? `<p class="tr-what">${escapeHtml(t.what)}</p>` : ''}
     <ul class="tr-fit">${SC.FIT.map(([k, label]) => { const x = t.scores[k]; return x ? `<li class="f-${SC.SCORE[x.score] || 'partly'}" title="${escapeHtml(x.why || '')}"><i></i>${label}</li>` : ''; }).join('')}</ul>
-    <footer>${t.verdict !== 'Skip' && (t.postIdea || t.how) ? `<button type="button" class="run-btn tr-make" data-stop data-tr-make>Make from this</button>` : ''}<span class="tr-more">${t.verdict === 'Skip' ? 'Why skip it' : 'See why'} ${licon('chevron-right', 14)}</span></footer>
+    <footer>${t.verdict !== 'Skip' && (t.postIdea || t.how) ? `<button type="button" class="run-btn tr-make" data-stop data-tr-make>Make from this</button>` : ''}<span class="dt-icon tr-more sc-full-btn" title="Full screen" aria-hidden="true">${licon('maximize-2', 17)}</span></footer>
   </article>`;
 }
 
@@ -443,6 +515,7 @@ function scTrendDetail(card, t) {
   const m = scExpand(card, {
     title: t.name, eyebrow: `${t.verdict}${t.timing ? ` · ${SC.TIMING[t.timing] || t.timing}` : ''}`,
     html: `
+      <div class="sc-stage" data-stage>${(() => { const src = (t.sources || []).find((x) => (SC_PREV[x.url] || {}).embed) || (t.sources || []).find((x) => (SC_PREV[x.url] || {}).image); return src ? scPlayerHtml(src.url) : ''; })()}</div>
       ${t.what ? `<p class="sc-detail-sum">${escapeHtml(t.what)}</p>` : ''}
       ${t.why ? `<p><b>Why it works:</b> ${escapeHtml(t.why)}</p>` : ''}
       ${t.platforms.length || t.evidence ? `<div class="tr-plat">${t.platforms.map((p) => `<span>${p === 'Web' ? licon('globe', 12) : brandIcon(platformId(p), 16)}${escapeHtml(p)}</span>`).join('')}${t.evidence ? `<em>Seen on ${escapeHtml(t.evidence)}</em>` : ''}</div>` : ''}
@@ -450,11 +523,16 @@ function scTrendDetail(card, t) {
         <ul class="tr-score">${SC.FIT.map(([k, label]) => { const x = t.scores[k]; return x ? `<li><span class="tr-score-l">${label}</span><span class="score-pill ${SC.SCORE[x.score] || ''}">${escapeHtml(x.score)}</span><span class="tr-score-why">${escapeHtml(x.why || '')}</span></li>` : ''; }).join('')}</ul>
       </section>
       ${t.how ? `<section class="sc-sec"><h4>${licon('lightbulb', 15)} How to join in</h4><p>${escapeHtml(t.how)}</p></section>` : ''}
-      ${t.sources.length ? `<section class="sc-sec"><h4>${licon('link', 15)} Where it was seen</h4><ul class="tr-src">${t.sources.map((x) => `<li><a href="${escapeHtml(x.url)}" target="_blank" rel="noopener noreferrer"><b>${escapeHtml(scDomain(x.url))}</b>${x.title ? `<span>${escapeHtml(x.title)}</span>` : ''}${licon('external-link', 12)}</a></li>`).join('')}</ul></section>` : ''}
+      ${t.sources.length ? `<section class="sc-sec"><h4>${licon('link', 15)} Where it was seen</h4><ul class="tr-src">${t.sources.map((x) => `<li>${(SC_PREV[x.url] || {}).image || (SC_PREV[x.url] || {}).embed ? `<button type="button" class="tr-src-play" data-play="${escapeHtml(x.url)}" aria-label="Show it here">${scPicHtml(x.url) || licon('play', 18)}</button>` : ''}<a href="${escapeHtml(x.url)}" target="_blank" rel="noopener noreferrer"><b>${escapeHtml(scDomain(x.url))}</b>${x.title ? `<span>${escapeHtml(x.title)}</span>` : ''}${licon('external-link', 12)}</a></li>`).join('')}</ul></section>` : ''}
       ${t.checked ? `<details class="ins-findings"><summary>Read the full check</summary><div class="ins-body">${findingsHtml(t.checked.body)}</div></details>` : ''}
       ${t.verdict !== 'Skip' && (t.postIdea || t.how) ? `<div class="sc-form-foot"><button type="button" class="run-btn" data-tr-make>Make from this</button></div>` : ''}`,
   });
   m.body.querySelectorAll('[data-close]').forEach((a) => a.addEventListener('click', () => m.close()));
+  m.body.querySelectorAll('[data-play]').forEach((b) => b.addEventListener('click', () => {
+    const stage = m.body.querySelector('[data-stage]');
+    stage.innerHTML = scPlayerHtml(b.dataset.play);
+    stage.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }));
   const make = m.body.querySelector('[data-tr-make]');
   if (make) make.addEventListener('click', () => { m.close(); scTrendMake(t); });
 }
@@ -491,6 +569,7 @@ function scBindTrendCards(root, list) {
 async function renderInsTrends(el, reports) {
   let d;
   try { d = await getDash(`/scout/trends?${mediaQ()}`); } catch (err) { el.innerHTML = `<div class="empty-state">${escapeHtml(err.message)}</div>`; return; }
+  await scLoadPreviews();
   const run = d.runs[0];
   const job = d.job || {};
   const f = insFilter('trends');
@@ -507,6 +586,7 @@ async function renderInsTrends(el, reports) {
         <div class="tr-actions">
           ${scGenButton('Find trends for me', 'data-tr-find', { working: job.running, workingLabel: 'Searching' })}
           <button type="button" class="secondary-btn" data-tr-check>Check a trend I saw</button>
+          ${job.running ? '' : scPreviewButton(d.runs.flatMap((x) => x.trends || []).flatMap((t) => (t.sources || []).map((y) => y.url)))}
         </div>
         ${job.error ? `<p class="sc-err">${escapeHtml(job.error)}</p>` : ''}
       </div>
@@ -534,6 +614,7 @@ async function renderInsTrends(el, reports) {
     bar.addEventListener('mouseleave', () => place(bar.querySelector('.tr-pill.active')));
   }
   el.querySelector('[data-tr-check]').addEventListener('click', () => openSkillPanel('trend-monitoring'));
+  scBindPreviewButton(el, d.runs.flatMap((x) => x.trends || []).flatMap((t) => (t.sources || []).map((y) => y.url)), () => renderInsTrends(el, reports));
   const find = el.querySelector('[data-tr-find]');
   if (find) find.addEventListener('click', async () => {
     try { await postDashboard('/scout/trends/find', { clientName: state.activeClient }); } catch (err) { showToast(err.message, 'error'); return; }

@@ -99,3 +99,8 @@ vercel-static/
 
 # Ideas list (Posts → Ideas): per machine
 memory/ideas.json
+
+# Competitor checks, trend finds and their link previews (business data)
+memory/competitor-checks.json
+memory/trend-finds.json
+memory/link-previews.json

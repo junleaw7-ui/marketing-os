@@ -378,4 +378,4 @@ function parseSuggestions(out, pages) {
   return res;
 }
 
-module.exports = { readSheets, guessHeader, guessColumns, formatPrice, toProducts, checkUrl, isPrivateIp, htmlToText, usefulLinks, productLinks, dropRepeated, mainImage, fetchImage, readSite, sitePrompt, parseSuggestions };
+module.exports = { fetchPage, readSheets, guessHeader, guessColumns, formatPrice, toProducts, checkUrl, isPrivateIp, htmlToText, usefulLinks, productLinks, dropRepeated, mainImage, fetchImage, readSite, sitePrompt, parseSuggestions };
