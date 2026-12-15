@@ -1651,7 +1651,7 @@ async function renderHistory(view) {
 /* ---------- My business: Profile, Apps, Settings ---------- */
 
 function businessTabs(active) {
-  const tabs = [['/profile', 'Brand profile'], ['/shop', 'Shop'], ['/settings', 'Settings']];
+  const tabs = [['/profile', 'Brand profile'], ['/shop', 'Shop']];
   return `<nav class="sub-tabs" aria-label="My business">${tabs.map(([route, label]) => `<a href="#${route}" class="sub-tab${route === active ? ' active' : ''}">${escapeHtml(label)}</a>`).join('')}<a href="#/onboard" class="sub-tab sub-tab-add">+ Add a business</a></nav>`;
 }
 
@@ -1738,7 +1738,6 @@ async function renderSettingsPage(view) {
   const [settings, skills, history] = await Promise.all([fetchJson(`/settings?client=${q}`), loadSkills().catch(() => []), loadHistory().catch(() => [])]);
   state.settings = settings;
   view.innerHTML = `
-    ${businessTabs('/settings')}
     <div class="hero">
       <h1>Settings</h1>
     </div>

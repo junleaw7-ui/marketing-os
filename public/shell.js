@@ -27,7 +27,6 @@ const MENU = [
       { href: '#/profile', label: 'Brand profile', on: (r) => r === '/profile' || r === '/library' },
       { href: '#/shop', label: 'Shop', on: (r) => r === '/shop' },
       { href: '#/activity', label: 'Activity', count: 'waiting', on: (r) => r === '/activity' },
-      { href: '#/settings', label: 'Settings', on: (r) => r === '/settings' },
     ],
   },
   {
@@ -185,6 +184,9 @@ function renderSidebar(route) {
     if (row) setTimeout(() => row.scrollIntoView({ block: 'nearest' }), 260); // once its group is open
   }
   menuPage = now;
+  // Settings is the gear at the bottom of the menu (15 Dec 2026).
+  const gear = document.getElementById('side-settings');
+  if (gear) { gear.classList.toggle('active', route === '/settings'); if (route === '/settings') gear.setAttribute('aria-current', 'page'); else gear.removeAttribute('aria-current'); }
   paintTabbar(route);
 }
 
