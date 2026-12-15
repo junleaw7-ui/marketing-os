@@ -25,8 +25,8 @@ const LEAD_FOUND = {
 // A Tag Select: kind 'stage' or 'found'. The select itself is the tag.
 function leadPickHtml(kind, value, who = '') {
   const list = kind === 'stage' ? LEAD_STAGES : LEAD_FOUND;
-  const empty = kind === 'stage' ? 'How far?' : 'Found us on?';
-  const label = kind === 'stage' ? `How far ${who || 'this customer'} got` : `Where ${who || 'this customer'} found you`;
+  const empty = kind === 'stage' ? 'Status?' : 'Found us on?';
+  const label = kind === 'stage' ? `Status of ${who || 'this customer'}` : `Where ${who || 'this customer'} found you`;
   return `<select class="tag-pick tag-${kind}${value ? ` is-set tp-${escapeHtml(value)}` : ''}" data-lead="${kind}" aria-label="${escapeHtml(label)}">
     <option value="">${escapeHtml(empty)}</option>
     ${Object.entries(list).map(([k, v]) => `<option value="${k}"${value === k ? ' selected' : ''}>${escapeHtml(v)}</option>`).join('')}

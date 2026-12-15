@@ -118,11 +118,11 @@ test('the list as shown: messages, topics, Lost after 30 days with no reply, Sam
     msg({ id: 'm1', source: 'whatsapp', channel: 'WhatsApp', from: 'Mei', replyTo: '60111111111', text: 'Price for 400ml?', status: 'replied', repliedAt: '2026-10-01T05:00:00.000Z', receivedAt: '2026-10-01T03:00:00.000Z' }),
     msg({ id: 'm2', source: 'gmail', channel: 'Email', from: 'Mei <mei@x.com>', replyTo: 'mei@x.com', receivedAt: '2026-12-10T03:00:00.000Z' }),
   ];
-  cu.syncFromInbox('', inbox);
-  const now = Date.parse('2026-12-13T00:00:00Z');
+  const now = Date.parse('2026-10-20T00:00:00Z');
+  cu.syncFromInbox('', inbox, { now });
   let view = cu.detailed('', inbox, { topicOf: (id) => (id === 'm1' ? 'Price' : ''), now });
   const wa = view.find((c) => c.phone);
-  assert.deepStrictEqual([wa.stage, wa.count, wa.topics, wa.lostHint, wa.lastText], ['talking', 1, ['Price'], true, 'Price for 400ml?']);
+  assert.deepStrictEqual([wa.stage, wa.count, wa.topics, wa.lostHint, wa.lastText], ['talking', 1, ['Price'], false, 'Price for 400ml?']);
   const em = view.find((c) => c.email);
   assert.strictEqual(em.lostHint, false, 'a recent message is not quiet');
   assert.strictEqual(em.mergeWith, wa.key, 'same name on two lines is offered as one person');
@@ -136,6 +136,55 @@ test('the list as shown: messages, topics, Lost after 30 days with no reply, Sam
   cu.importMany('', [{ name: 'Ali', phone: '0122222222' }, { name: 'Ali', phone: '0133333333' }]);
   assert.match(cu.merge('', '60122222222', '60133333333').error, /different numbers/);
   assert.strictEqual(cu.detailed('', [], { now }).filter((c) => c.mergeWith).length, 0);
+});
+
+test('status by itself: paid in a chat, Lost after 30 days, a person\'s pick is kept', () => {
+  const cu = fresh();
+  const wa = (id, text, at, extra = {}) => msg({ id, source: 'whatsapp', channel: 'WhatsApp', from: 'Aisyah', replyTo: '60123456789', text, receivedAt: at, ...extra });
+  let inbox = [wa('p1', 'Hi, do you have the scalp serum?', '2026-11-01T03:00:00.000Z', { status: 'replied', repliedAt: '2026-11-01T04:00:00.000Z' })];
+  cu.syncFromInbox('', inbox, { now: Date.parse('2026-11-02T00:00:00Z') });
+  assert.strictEqual(cu.list('')[0].stage, 'talking');
+  assert.strictEqual(cu.list('')[0].stageBy, 'reply');
+  inbox = [...inbox, wa('p2', 'Ok I have paid, receipt attached', '2026-11-03T03:00:00.000Z')];
+  cu.syncFromInbox('', inbox, { now: Date.parse('2026-11-04T00:00:00Z') });
+  let c = cu.list('')[0];
+  assert.deepStrictEqual([c.stage, c.stageBy], ['bought', 'chat']);
+  assert.match(c.stageWhy, /paid/);
+  // The person puts it back: the same old message does not move it again.
+  cu.update('', '60123456789', { stage: 'talking' });
+  cu.syncFromInbox('', inbox, { now: Date.parse('2026-11-05T00:00:00Z') });
+  c = cu.list('')[0];
+  assert.deepStrictEqual([c.stage, c.stageBy], ['talking', 'person']);
+  // 30 quiet days after that: Lost by itself.
+  cu.syncFromInbox('', inbox, { now: Date.now() + 40 * 86400000 });
+  c = cu.list('')[0];
+  assert.deepStrictEqual([c.stage, c.stageBy], ['lost', 'quiet']);
+  // Malay and Chinese too.
+  for (const t of ['Saya dah bayar ya', '已付款了']) assert.ok(C.PAID_RE.test(t), t);
+  for (const t of ['How do I pay?', 'Is the price paid in RM?']) assert.ok(!C.PAID_RE.test(t), t);
+});
+
+test('status by itself: Bought from a sales sheet by phone or email; a name alone is only suggested', () => {
+  const cu = fresh();
+  cu.importMany('', [{ name: 'Salon Ayu', phone: '0123456789' }, { name: 'Mei Ling', email: 'mei@x.com' }, { name: 'Kak Ros', phone: '0199999999' }]);
+  cu.syncFromSales('', [
+    { who: '012-345 6789', day: '2026-12-01', sheet: 'Shopee orders' },
+    { who: 'MEI@x.com', day: '2026-12-02', sheet: 'Shopee orders' },
+    { who: 'Kak Ros', day: '2026-12-03', sheet: 'Shopee orders' },
+    { who: 'Nobody Here', day: '2026-12-03', sheet: 'Shopee orders' },
+  ]);
+  const by = (n) => cu.list('').find((c) => c.name === n);
+  assert.deepStrictEqual([by('Salon Ayu').stage, by('Salon Ayu').stageBy], ['bought', 'sales']);
+  assert.strictEqual(by('Mei Ling').stage, 'bought');
+  assert.strictEqual(by('Kak Ros').stage, '', 'a name only never sets Bought');
+  assert.match(by('Kak Ros').boughtHint, /Kak Ros/);
+  // A later order: Bought again. The same rows again change nothing.
+  cu.syncFromSales('', [{ who: '0123456789', day: '2026-12-09', sheet: 'Shopee orders' }]);
+  assert.strictEqual(by('Salon Ayu').stage, 'repeat');
+  assert.strictEqual(cu.syncFromSales('', [{ who: '0123456789', day: '2026-12-09' }]).changed, 0);
+  // Picking a status by hand clears the suggestion.
+  cu.update('', '60199999999', { stage: 'talking' });
+  assert.strictEqual(by('Kak Ros').boughtHint, '');
 });
 
 (async () => {

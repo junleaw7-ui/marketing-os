@@ -376,6 +376,9 @@ function createDashboards({ root, clientsDir, inbox, plans, postResults, insight
     if (list.length >= MAX_SOURCES) return { error: `You can add up to ${MAX_SOURCES} sheets.` };
     const app = body.app; const table = clean(body.table, 200);
     const dateCol = clean(body.dateCol, 80); const valueCol = clean(body.valueCol, 80);
+    // Optional: the column naming who bought (phone, email or name), so a
+    // customer's status can move to Bought by itself (customers.js).
+    const customerCol = clean(body.customerCol, 80);
     const how = body.how === 'count' ? 'count' : 'sum';
     const label = clean(body.label, 40);
     if (!APPS[app] || !table) return { error: 'Pick the sheet first.' };
@@ -385,8 +388,8 @@ function createDashboards({ root, clientsDir, inbox, plans, postResults, insight
     const cols = await sourceColumns(business, { app, table });
     if (cols.error) return cols;
     const has = (c) => cols.columns.some((x) => x.toLowerCase() === c.toLowerCase());
-    if (!has(dateCol) || (how === 'sum' && !has(valueCol))) return { error: 'Those columns are not in that sheet any more.' };
-    const entry = { id: newId(), label, app, table, dateCol, valueCol: how === 'sum' ? valueCol : '', how, money: Boolean(body.money), at: now().toISOString() };
+    if (!has(dateCol) || (how === 'sum' && !has(valueCol)) || (customerCol && !has(customerCol))) return { error: 'Those columns are not in that sheet any more.' };
+    const entry = { id: newId(), label, app, table, dateCol, valueCol: how === 'sum' ? valueCol : '', customerCol, how, money: Boolean(body.money), at: now().toISOString() };
     save(business, 'numbers-sources.json', [...list, entry]);
     return { source: entry };
   }
@@ -418,6 +421,29 @@ function createDashboards({ root, clientsDir, inbox, plans, postResults, insight
       items.push({ day, v });
     }
     return { items, label: src.label, skipped };
+  }
+
+  // Who bought on which day, from every sheet with a customer column:
+  // [{ who, day, sheet }]. Sheets that cannot be read are left out.
+  async function customerSales(business) {
+    const out = [];
+    for (const s of sourcesOf(business).filter((x) => x.customerCol)) {
+      // eslint-disable-next-line no-await-in-loop
+      const src = await insights.readSource(business, { app: s.app, table: s.table }).catch(() => ({ error: 'unread' }));
+      if (!src || src.error) continue;
+      const rows = (src.rows || []).filter((r) => Array.isArray(r));
+      if (!rows.length) continue;
+      const head = rows[0].map((h) => String(h ?? '').trim().toLowerCase());
+      const di = head.indexOf(s.dateCol.toLowerCase());
+      const ci = head.indexOf(s.customerCol.toLowerCase());
+      if (di < 0 || ci < 0) continue;
+      for (const r of rows.slice(1)) {
+        const day = R.dayOf(r[di]);
+        const who = String(r[ci] ?? '').trim();
+        if (day && who) out.push({ who: who.slice(0, 120), day, sheet: s.label });
+      }
+    }
+    return out;
   }
 
   // Each post that is out, with the day it went out (the Post on date, else
@@ -540,7 +566,7 @@ function createDashboards({ root, clientsDir, inbox, plans, postResults, insight
       hasEnquiries: items.some((i) => i.source === 'records'),
       perDay: sideBySide(range, compare, items),
       sheets,
-      sources: sourcesOf(business).map((s) => ({ id: s.id, label: s.label, app: APPS[s.app], table: s.table, dateCol: s.dateCol, valueCol: s.valueCol, how: s.how })),
+      sources: sourcesOf(business).map((s) => ({ id: s.id, label: s.label, app: APPS[s.app], table: s.table, dateCol: s.dateCol, valueCol: s.valueCol, customerCol: s.customerCol || "", how: s.how })),
     };
   }
 
@@ -709,7 +735,7 @@ function createDashboards({ root, clientsDir, inbox, plans, postResults, insight
 
   return {
     ranges, topicsOf, saveTopics, setTag, draftTopics, tagMessages, untagged, customerItems,
-    customers, numbers, postsOut, sourcesOf, sourceColumns, sheetChoices, addSource, removeSource,
+    customers, numbers, postsOut, sourcesOf, sourceColumns, sheetChoices, addSource, removeSource, customerSales,
     competitorsData, addCompetitor, editCompetitor, competitor, removeCompetitor, addNote, removeNote, competitors, noteBrief,
   };
 }

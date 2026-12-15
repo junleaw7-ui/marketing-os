@@ -2620,10 +2620,6 @@ function postDashboard(url, body) {
 /* ---------- Inbox ---------- */
 // Messages people sent the business. reply-and-route says what each one is
 // and who handles it, and drafts a reply; nothing is sent from here.
-function messageTabs(active) {
-  const tabs = [['/inbox', 'Inbox'], ['/customers', 'Customers']];
-  return `<nav class="sub-tabs" aria-label="Messages">${tabs.map(([route, label]) => `<a href="#${route}" class="sub-tab${route === active ? ' active' : ''}">${escapeHtml(label)}</a>`).join('')}</nav>`;
-}
 
 /* ---------- Customers: who may get a broadcast (customers.js) ---------- */
 // listmonk-style list: each contact says whether they agreed to updates;
@@ -2634,40 +2630,47 @@ async function renderCustomers(view) {
   view.innerHTML = '<div class="empty-state">Loading customers...</div>';
   const client = state.activeClient;
   const data = await fetchJson(`/customers?client=${encodeURIComponent(client)}`);
-  const sm = data.summary;
-  let filter = '';
-  let only = '';
+  // The table follows the Component Library's Data Table (15 Dec 2026): the
+  // title with Import and Add on its right, then a toolbar of icons (search
+  // that grows into a box, filter, sort, download), each opening its own
+  // drop-down; what is applied shows as chips under it. The heading row
+  // stays on top inside the table's own scroll box, above every cell.
+  const ui = state.cuTable = state.cuTable && state.cuTable.client === client ? state.cuTable
+    : { client, q: '', status: [], apps: [], updates: [], hint: '', sort: 'last', dir: -1, page: 0 };
+  const PAGE = 25;
+  const UPDATES = { yes: 'Agreed', unknown: 'Not asked yet', no: 'Said no', stop: 'Do not send' };
+  const HINTS = { quiet: 'No reply for 30 days', twins: 'Same person?' };
+  const SORTS = { last: 'Last message', name: 'Name', status: 'Status', added: 'Date added' };
   view.innerHTML = `
-    ${messageTabs('/customers')}
-    <div class="hero hero-wide">
+    <div class="hero hero-wide hero-actions">
       <h1>Customers</h1>
-    </div>
-    <section class="onboard-section">
-      <p class="lib-health-line"><b>${sm.total}</b> customers · <b>${sm.agreed}</b> agreed to updates (${sm.whatsapp} on WhatsApp, ${sm.email} by email) · ${sm.unknown} not asked yet · ${sm.stopped} on the do-not-send list</p>
-      <div class="cu-stages" id="cu-stages"></div>
-      <div class="lib-import-btns">
-        <button type="button" class="secondary-btn" id="cu-imp">Import a customer list (Excel or CSV)</button>
-        <button type="button" class="secondary-btn" id="cu-add-open">+ Add one customer</button>
+      <div class="hero-btns">
+        <button type="button" class="secondary-btn" id="cu-imp">${licon('upload', 16)} Import</button>
+        <button type="button" class="run-btn" id="cu-add-open">${licon('user-plus', 16)} Add customer</button>
       </div>
-      <form id="cu-add" class="lib-imp" hidden>
-        <div class="lib-match">
-          <label class="brief-label">Name<input type="text" class="brief-input" id="cu-name" maxlength="100"></label>
-          <label class="brief-label">Phone<input type="tel" class="brief-input" id="cu-phone" placeholder="e.g. 012-345 6789"></label>
-          <label class="brief-label">Email<input type="email" class="brief-input" id="cu-email"></label>
-          <label class="brief-label">Groups<input type="text" class="brief-input" id="cu-tags" placeholder="e.g. salon, ipoh"></label>
-        </div>
-        <label class="app-toggle"><input type="checkbox" id="cu-agreed"> <span>They agreed to get updates from us</span></label>
-        <button type="submit" class="run-btn">Add</button>
-      </form>
-      <div id="cu-imp-panel" hidden></div>
-    </section>
+    </div>
     <div id="cu-fix" hidden></div>
-    <section class="onboard-section">
-      <input type="search" class="brief-input" id="cu-search" placeholder="Find a name, number, email or group">
-      <div class="lib-rows-wrap cu-table"><table class="lib-rows cu-list">
-        <thead><tr><th>Customer</th><th>Apps</th><th>How far</th><th>Last message</th><th>Updates</th></tr></thead>
-        <tbody id="cu-body"></tbody>
-      </table></div>
+    <section class="dt" aria-label="Customers">
+      <div class="dt-bar">
+        <div class="dt-search${ui.q ? ' is-open' : ''}">
+          <button type="button" class="dt-icon" id="cu-q-btn" aria-label="Search">${licon('search', 17)}</button>
+          <input type="search" id="cu-search" placeholder="Name, number, email or group" value="${escapeHtml(ui.q)}" aria-label="Search customers">
+        </div>
+        <span class="dt-count" id="cu-count"></span>
+        <div class="dt-tools">
+          <div class="dt-menu"><button type="button" class="dt-icon" data-pop="filter" aria-expanded="false" aria-label="Filter" title="Filter">${licon('filter', 17)}<span class="dt-dot" hidden></span></button><div class="dt-pop" data-pop-box="filter" hidden></div></div>
+          <div class="dt-menu"><button type="button" class="dt-icon" data-pop="sort" aria-expanded="false" aria-label="Sort" title="Sort">${licon('arrow-up-down', 17)}</button><div class="dt-pop" data-pop-box="sort" hidden></div></div>
+          <button type="button" class="dt-icon" id="cu-csv" aria-label="Download as CSV" title="Download as CSV">${licon('download', 17)}</button>
+        </div>
+      </div>
+      <div class="dt-chips" id="cu-chips"></div>
+      <div class="dt-scroll">
+        <table class="dt-table cu-list">
+          <thead><tr><th scope="col">Customer</th><th scope="col">Apps</th><th scope="col">Status</th><th scope="col">Groups</th><th scope="col">Last message</th><th scope="col">Updates</th></tr></thead>
+          <tbody id="cu-body"></tbody>
+        </table>
+      </div>
+      <div class="dt-foot" id="cu-pager"></div>
     </section>
     <div class="cu-sheet" id="cu-sheet" hidden>
       <div class="cu-sheet-scrim" data-close></div>
@@ -2680,36 +2683,74 @@ async function renderCustomers(view) {
   const appIcons = (c, size = 22) => c.apps.map((a) => brandIcon(a === 'email' ? 'gmail' : a, size, { label: LEAD_FOUND[a] || a })).join('');
   const who = (c) => c.name || (c.phone ? `+${c.phone}` : c.email) || 'Customer';
   const contactLine = (c) => [c.phone ? `+${c.phone}` : '', c.email].filter(Boolean).join(' · ');
-  const updatesText = (c) => (c.stopped ? 'Do not send' : AGREED_LABEL[c.agreed]);
+  const updatesKey = (c) => (c.stopped ? 'stop' : c.agreed);
+  const updatesText = (c) => UPDATES[updatesKey(c)] || '';
+  const allApps = [...new Set(data.contacts.flatMap((c) => c.apps))];
+  const STAGE_ORDER = Object.keys(LEAD_STAGES);
+  const collator = new Intl.Collator('en', { sensitivity: 'base', numeric: true });
 
-  // Filter chips: every stage, then the two hints (Component Library's Tag Select colours).
+  const kept = () => {
+    const f = ui.q.toLowerCase();
+    return data.contacts.filter((c) => (!ui.status.length || ui.status.includes(c.stage || ''))
+      && (!ui.apps.length || c.apps.some((a) => ui.apps.includes(a)))
+      && (!ui.updates.length || ui.updates.includes(updatesKey(c)))
+      && (!ui.hint || (ui.hint === 'quiet' ? c.lostHint : c.mergeWith))
+      && (!f || [c.name, c.phone, c.email, c.tags.join(' '), c.topics.join(' ')].join(' ').toLowerCase().includes(f)));
+  };
+  const sorted = (rows) => {
+    const by = {
+      last: (a, b) => String(a.lastAt || a.addedAt).localeCompare(String(b.lastAt || b.addedAt)),
+      added: (a, b) => String(a.addedAt || '').localeCompare(String(b.addedAt || '')),
+      name: (a, b) => collator.compare(who(a), who(b)),
+      status: (a, b) => STAGE_ORDER.indexOf(a.stage) - STAGE_ORDER.indexOf(b.stage),
+    }[ui.sort];
+    return rows.slice().sort((a, b) => by(a, b) * ui.dir);
+  };
+
+  // The filter drop-down: Status, App, Updates, and the two hints.
+  const checks = (group, entries) => entries.map(([k, label, n]) => `<label class="dt-opt"><input type="checkbox" data-f="${group}" value="${escapeHtml(k)}"${ui[group].includes(k) ? ' checked' : ''}><span>${group === 'status' && k ? `<span class="lead-dot tp-${escapeHtml(k)}" aria-hidden="true"></span>` : ''}${escapeHtml(label)}</span><b>${n}</b></label>`).join('');
+  const count = (fn) => data.contacts.filter(fn).length;
+  const filterHtml = () => `
+    <div class="dt-pop-sec"><h4>Status</h4>${checks('status', Object.entries(LEAD_STAGES).map(([k, l]) => [k, l, count((c) => c.stage === k)]))}</div>
+    ${allApps.length ? `<div class="dt-pop-sec"><h4>App</h4>${checks('apps', allApps.map((a) => [a, LEAD_FOUND[a] || a, count((c) => c.apps.includes(a))]))}</div>` : ''}
+    <div class="dt-pop-sec"><h4>Updates</h4>${checks('updates', Object.entries(UPDATES).map(([k, l]) => [k, l, count((c) => updatesKey(c) === k)]))}</div>
+    <div class="dt-pop-sec"><h4>Needs a look</h4>${Object.entries(HINTS).map(([k, l]) => `<label class="dt-opt"><input type="radio" name="cu-hint" data-f="hint" value="${k}"${ui.hint === k ? ' checked' : ''}><span>${escapeHtml(l)}</span><b>${count((c) => (k === 'quiet' ? c.lostHint : c.mergeWith))}</b></label>`).join('')}</div>
+    <button type="button" class="link-btn dt-clear" data-clear>Clear all</button>`;
+  const sortHtml = () => `${Object.entries(SORTS).map(([k, l]) => `<button type="button" class="dt-opt dt-sort${ui.sort === k ? ' on' : ''}" data-sort="${k}">${escapeHtml(l)}${ui.sort === k ? licon(ui.dir < 0 ? 'arrow-down' : 'arrow-up', 15) : ''}</button>`).join('')}`;
+
   const drawChips = () => {
-    const counts = Object.keys(LEAD_STAGES).map((k) => [k, data.contacts.filter((c) => c.stage === k).length]).filter(([, n]) => n);
-    const quiet = data.contacts.filter((c) => c.lostHint).length;
-    const twins = data.contacts.filter((c) => c.mergeWith).length;
-    const chips = [['', 'Everyone', data.contacts.length], ...counts.map(([k, n]) => [k, LEAD_STAGES[k], n])];
-    if (quiet) chips.push(['quiet', 'No reply for 30 days', quiet]);
-    if (twins) chips.push(['twins', 'Same person?', twins]);
-    document.getElementById('cu-stages').innerHTML = data.contacts.length ? chips
-      .map(([k, label, n]) => `<button type="button" class="chip-btn${only === k ? ' on' : ''}" data-only="${k}">${LEAD_STAGES[k] ? `<span class="lead-dot tp-${k}" aria-hidden="true"></span>` : ''}${escapeHtml(label)} <b>${n}</b></button>`).join('') : '';
+    const chips = [
+      ...ui.status.map((k) => ['status', k, LEAD_STAGES[k]]),
+      ...ui.apps.map((k) => ['apps', k, LEAD_FOUND[k] || k]),
+      ...ui.updates.map((k) => ['updates', k, UPDATES[k]]),
+      ...(ui.hint ? [['hint', ui.hint, HINTS[ui.hint]]] : []),
+    ];
+    document.getElementById('cu-chips').innerHTML = chips.map(([g, k, l]) => `<button type="button" class="dt-chip" data-chip="${g}" data-v="${escapeHtml(k)}" aria-label="Remove filter ${escapeHtml(l)}">${escapeHtml(l)} ${licon('x', 13)}</button>`).join('');
+    view.querySelector('[data-pop="filter"] .dt-dot').hidden = !chips.length;
   };
   const draw = () => {
     drawChips();
-    const f = filter.toLowerCase();
-    const keep = (c) => (!only || (only === 'quiet' ? c.lostHint : only === 'twins' ? c.mergeWith : c.stage === only))
-      && (!f || [c.name, c.phone, c.email, c.tags.join(' '), c.topics.join(' ')].join(' ').toLowerCase().includes(f));
-    const rows = data.contacts.filter(keep)
-      .sort((a, b) => String(b.lastAt || b.addedAt).localeCompare(String(a.lastAt || a.addedAt))).slice(0, 300);
-    body.innerHTML = rows.map((c, i) => `
+    const rows = sorted(kept());
+    const pages = Math.max(1, Math.ceil(rows.length / PAGE));
+    ui.page = Math.min(ui.page, pages - 1);
+    const shown = rows.slice(ui.page * PAGE, ui.page * PAGE + PAGE);
+    document.getElementById('cu-count').textContent = `${rows.length} of ${data.contacts.length}`;
+    body.innerHTML = shown.map((c, i) => `
       <tr data-key="${escapeHtml(c.key)}" class="cu-row${c.stopped ? ' is-skip' : ''}" style="--i:${Math.min(i, 12)}" tabindex="0">
         <td><b class="cu-who">${escapeHtml(who(c))}</b>${contactLine(c) && c.name ? `<small class="cu-sub">${escapeHtml(contactLine(c))}</small>` : ''}
           ${c.lostHint ? '<span class="cu-hint">No reply for 30 days <button type="button" class="link-btn cu-lost">Mark Lost</button></span>' : ''}
-          ${c.mergeWith ? `<span class="cu-hint">Same as ${escapeHtml(who(byKey(c.mergeWith) || {}))}? <button type="button" class="link-btn cu-merge">Merge</button></span>` : ''}</td>
+          ${c.mergeWith ? `<span class="cu-hint">Same as ${escapeHtml(who(byKey(c.mergeWith) || {}))}? <button type="button" class="link-btn cu-merge">Merge</button></span>` : ''}
+          ${c.boughtHint ? `<span class="cu-hint">${escapeHtml(c.boughtHint)} <button type="button" class="link-btn cu-bought">Mark Bought</button></span>` : ''}</td>
         <td><span class="cu-apps">${appIcons(c)}</span></td>
-        <td>${leadPickHtml('stage', c.stage || '', c.name)}</td>
+        <td>${leadPickHtml('stage', c.stage || '', c.name)}${c.stageBy && c.stageBy !== 'person' ? `<small class="cu-auto" title="${escapeHtml(c.stageWhy || '')}">${licon('sparkle', 11)} by itself</small>` : ''}</td>
+        <td>${c.tags.length ? c.tags.map((t) => `<span class="dt-tag">${escapeHtml(t)}</span>`).join('') : '<small class="cu-none">–</small>'}</td>
         <td class="cu-last">${c.lastAt ? `<small>${escapeHtml(day(c.lastAt))}</small><span>${escapeHtml(c.lastText)}</span>` : '<small>No messages yet</small>'}</td>
         <td><span class="cu-upd is-${c.stopped ? 'stop' : c.agreed}">${escapeHtml(updatesText(c))}</span></td>
-      </tr>`).join('') || `<tr><td colspan="5">${data.contacts.length ? 'Nobody matches.' : 'No customers yet. They appear here when someone messages you in the Inbox, or import your list.'}</td></tr>`;
+      </tr>`).join('') || `<tr><td colspan="6" class="dt-empty">${data.contacts.length ? 'Nobody matches.' : 'No customers yet. They appear here when someone messages you in the Inbox, or import your list.'}</td></tr>`;
+    document.getElementById('cu-pager').innerHTML = rows.length > PAGE ? `
+      <span>${ui.page * PAGE + 1}–${Math.min(rows.length, ui.page * PAGE + PAGE)} of ${rows.length}</span>
+      <button type="button" class="dt-icon" data-page="-1" aria-label="Previous page"${ui.page ? '' : ' disabled'}>${licon('chevron-left', 16)}</button>
+      <button type="button" class="dt-icon" data-page="1" aria-label="Next page"${ui.page < pages - 1 ? '' : ' disabled'}>${licon('chevron-right', 16)}</button>` : '';
   };
   draw();
 
@@ -2747,7 +2788,7 @@ async function renderCustomers(view) {
         <span class="cu-apps">${appIcons(c, 24)}</span>
       </header>
       <div class="cu-sheet-grid">
-        <label class="brief-label">How far${leadPickHtml('stage', c.stage || '', c.name)}</label>
+        <label class="brief-label">Status${leadPickHtml('stage', c.stage || '', c.name)}</label>
         <label class="brief-label">Found us on${leadPickHtml('found', c.found || '', c.name)}</label>
         <label class="brief-label">Updates
           ${c.stopped ? '<span class="cu-upd is-stop">Do not send (said STOP)</span>' : `<select class="cu-agreed">${Object.entries(AGREED_LABEL).map(([k, v]) => `<option value="${k}"${c.agreed === k ? ' selected' : ''}>${v}</option>`).join('')}</select>`}</label>
@@ -2791,12 +2832,82 @@ async function renderCustomers(view) {
     }
   });
 
-  /* ---- The table ---- */
-  document.getElementById('cu-stages').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-only]');
-    if (b) { only = b.dataset.only; draw(); }
+  /* ---- The toolbar: search grows from its icon; filter and sort drop down ---- */
+  const searchBox = view.querySelector('.dt-search');
+  const searchIn = document.getElementById('cu-search');
+  document.getElementById('cu-q-btn').addEventListener('click', () => { searchBox.classList.add('is-open'); searchIn.focus(); });
+  searchIn.addEventListener('input', () => { ui.q = searchIn.value; ui.page = 0; draw(); });
+  searchIn.addEventListener('blur', () => { if (!searchIn.value) searchBox.classList.remove('is-open'); });
+  const pops = [...view.querySelectorAll('[data-pop]')];
+  const closePops = (except) => pops.forEach((b) => {
+    if (b === except) return;
+    b.setAttribute('aria-expanded', 'false');
+    b.nextElementSibling.hidden = true;
   });
-  document.getElementById('cu-search').addEventListener('input', (e) => { filter = e.target.value; draw(); });
+  pops.forEach((b) => b.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const box = b.nextElementSibling;
+    const open = box.hidden;
+    closePops(b);
+    if (open) box.innerHTML = b.dataset.pop === 'filter' ? filterHtml() : sortHtml();
+    box.hidden = !open;
+    b.setAttribute('aria-expanded', String(open));
+    if (open) { const first = box.querySelector('input, button'); if (first) first.focus(); }
+  }));
+  const outside = (e) => { if (!document.body.contains(body)) { document.removeEventListener('click', outside); return; } if (!e.target.closest('.dt-menu')) closePops(); };
+  document.addEventListener('click', outside);
+  view.addEventListener('keydown', (e) => { if (e.key === 'Escape' && pops.some((b) => b.getAttribute('aria-expanded') === 'true')) { closePops(); e.stopPropagation(); } });
+  view.querySelector('[data-pop-box="filter"]').addEventListener('change', (e) => {
+    const g = e.target.dataset.f;
+    if (!g) return;
+    if (g === 'hint') ui.hint = e.target.value;
+    else ui[g] = [...view.querySelectorAll(`[data-pop-box="filter"] input[data-f="${g}"]:checked`)].map((x) => x.value);
+    ui.page = 0;
+    draw();
+  });
+  view.querySelector('[data-pop-box="filter"]').addEventListener('click', (e) => {
+    if (!e.target.closest('[data-clear]')) return;
+    Object.assign(ui, { status: [], apps: [], updates: [], hint: '', page: 0 });
+    e.currentTarget.innerHTML = filterHtml();
+    draw();
+  });
+  view.querySelector('[data-pop-box="sort"]').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-sort]');
+    if (!b) return;
+    if (ui.sort === b.dataset.sort) ui.dir = -ui.dir;
+    else { ui.sort = b.dataset.sort; ui.dir = b.dataset.sort === 'name' || b.dataset.sort === 'status' ? 1 : -1; }
+    e.currentTarget.innerHTML = sortHtml();
+    draw();
+  });
+  document.getElementById('cu-chips').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-chip]');
+    if (!b) return;
+    const g = b.dataset.chip;
+    if (g === 'hint') ui.hint = ''; else ui[g] = ui[g].filter((k) => k !== b.dataset.v);
+    ui.page = 0;
+    draw();
+  });
+  document.getElementById('cu-pager').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-page]');
+    if (!b) return;
+    ui.page += Number(b.dataset.page);
+    draw();
+    view.querySelector('.dt-scroll').scrollTop = 0;
+  });
+  // Download what is on screen (after the filters), as CSV. A cell that
+  // starts like a formula is quoted so a spreadsheet does not run it.
+  document.getElementById('cu-csv').addEventListener('click', () => {
+    const cell = (v) => { let s = String(v == null ? '' : v); if (/^[=+\-@]/.test(s)) s = `'${s}`; return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+    const rows = sorted(kept()).map((c) => [c.name, c.phone ? `+${c.phone}` : '', c.email, c.apps.map((a) => LEAD_FOUND[a] || a).join(' '), LEAD_STAGES[c.stage] || '', c.tags.join(', '), c.lastAt ? c.lastAt.slice(0, 10) : '', updatesText(c)]);
+    const csv = [['Name', 'Phone', 'Email', 'Apps', 'Status', 'Groups', 'Last message', 'Updates'], ...rows].map((r) => r.map(cell).join(',')).join('\r\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([`﻿${csv}`], { type: 'text/csv' }));
+    a.download = `customers-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  });
+
+  /* ---- The rows ---- */
   body.addEventListener('change', async (e) => {
     const lead = e.target.closest('[data-lead]');
     if (!lead) return;
@@ -2808,6 +2919,7 @@ async function renderCustomers(view) {
     if (!tr) return;
     const key = tr.dataset.key;
     if (e.target.closest('.cu-lost')) { if (await save(key, { stage: 'lost' }, 'Marked Lost.')) { byKey(key).lostHint = false; draw(); } return; }
+    if (e.target.closest('.cu-bought')) { if (await save(key, { stage: 'bought' }, 'Marked Bought.')) { byKey(key).boughtHint = ''; draw(); } return; }
     if (e.target.closest('.cu-merge')) {
       const c = byKey(key);
       try {
@@ -2824,18 +2936,37 @@ async function renderCustomers(view) {
     const tr = e.target.closest('tr[data-key]');
     if (tr && e.target === tr && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openSheet(tr.dataset.key); }
   });
-  const addForm = document.getElementById('cu-add');
-  document.getElementById('cu-add-open').addEventListener('click', () => { addForm.hidden = !addForm.hidden; });
-  addForm.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const v = (id) => document.getElementById(id).value.trim();
-    try {
-      await postDashboard('/customers/add', { clientName: client, contact: { name: v('cu-name'), phone: v('cu-phone'), email: v('cu-email'), tags: v('cu-tags'), agreed: document.getElementById('cu-agreed').checked ? 'yes' : 'unknown' } });
-      showToast('Added.', 'success');
-      reload();
-    } catch (err) { showToast(err.message, 'error'); }
+
+  /* ---- Add and Import open over the page ---- */
+  document.getElementById('cu-add-open').addEventListener('click', () => {
+    const mdl = openModal({
+      title: 'Add customer', size: 'md',
+      html: `<form id="cu-add" class="cu-add-form">
+        <label class="brief-label">Name<input type="text" class="brief-input" id="cu-name" maxlength="100" autocomplete="off"></label>
+        <label class="brief-label">Phone<input type="tel" class="brief-input" id="cu-phone" placeholder="e.g. 012-345 6789"></label>
+        <label class="brief-label">Email<input type="email" class="brief-input" id="cu-email"></label>
+        <label class="brief-label">Groups<input type="text" class="brief-input" id="cu-tags" placeholder="e.g. salon, ipoh"></label>
+        <label class="app-toggle"><input type="checkbox" id="cu-agreed"> <span>They agreed to get updates from us</span></label>
+        <div class="modal-acts"><button type="submit" class="run-btn">Add</button></div>
+      </form>`,
+    });
+    const form = mdl.body.querySelector('#cu-add');
+    mdl.body.querySelector('#cu-name').focus();
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const v = (id) => mdl.body.querySelector(`#${id}`).value.trim();
+      try {
+        await postDashboard('/customers/add', { clientName: client, contact: { name: v('cu-name'), phone: v('cu-phone'), email: v('cu-email'), tags: v('cu-tags'), agreed: mdl.body.querySelector('#cu-agreed').checked ? 'yes' : 'unknown' } });
+        showToast('Added.', 'success');
+        mdl.close();
+        reload();
+      } catch (err) { showToast(err.message, 'error'); }
+    });
   });
-  document.getElementById('cu-imp').addEventListener('click', () => customerImport(document.getElementById('cu-imp-panel'), client, reload));
+  document.getElementById('cu-imp').addEventListener('click', () => {
+    const mdl = openModal({ title: 'Import customers', size: 'lg', html: '<div id="cu-imp-panel"></div>' });
+    customerImport(mdl.body.querySelector('#cu-imp-panel'), client, () => { mdl.close(); reload(); });
+  });
 }
 
 // Customer list import: file, heading row and columns, check, import.
@@ -4564,6 +4695,7 @@ function bindInsSheets(el, reload) {
         <label>Date column<select class="src-date">${opt(guessDate)}</select></label>
         <label>What to count<select class="src-how"><option value="sum">Add up a number column</option><option value="count">Count the rows (one row = one order)</option></select></label>
         <label class="src-val-wrap">Number column<select class="src-val">${opt((n) => !guessDate(n) && /sales|rm|amount|total|revenue|orders|qty|jualan/i.test(n))}</select></label>
+        <label>Who bought (optional)<select class="src-cust"><option value="">No customer column</option>${opt((n) => /phone|mobile|email|e-mail|customer|buyer|pelanggan|telefon|电话|客户/i.test(n))}</select></label>
         <label class="ins-check"><input type="checkbox" class="src-money"> It's money (RM)</label>
       </div>
       <button type="button" class="run-btn src-save">Add this sheet</button>`;
@@ -4573,7 +4705,7 @@ function bindInsSheets(el, reload) {
       try {
         await postDashboard('/dash/numbers/sources', {
           clientName: state.activeClient, app, table, label: cols.querySelector('.src-label').value.trim(),
-          dateCol: cols.querySelector('.src-date').value, valueCol: cols.querySelector('.src-val').value, how: how.value, money: cols.querySelector('.src-money').checked,
+          dateCol: cols.querySelector('.src-date').value, valueCol: cols.querySelector('.src-val').value, customerCol: cols.querySelector('.src-cust').value, how: how.value, money: cols.querySelector('.src-money').checked,
         });
         showToast('Added. Its numbers now show at the top.', 'success');
         reload();

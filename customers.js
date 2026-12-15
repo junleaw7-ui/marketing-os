@@ -14,9 +14,15 @@
 // business (Chatwoot keeps "the people who have ever messaged you, plus any
 // list you upload"). How far they got moves by itself only from New to
 // Talking when the business replies (respond.io puts a new contact in a
-// default stage); Bought is always a person's click, because no app reports
-// a sale, and Lost is only suggested after 30 days with no reply. The same
-// name on two lines is offered as Merge?, never merged by itself.
+// default stage). Since 15 Dec 2026 (the owner's choice) the status also
+// moves by itself, by fixed rules and never by a model: Bought (or Bought
+// again) when the customer writes that they paid or ordered, or when their
+// phone or email is on a row of the owner's sales sheet (a name alone is
+// only suggested), and Lost after 30 days with no reply. A status only moves
+// on something newer than its last change, so a person's own pick is never
+// undone by older messages; each move keeps how it was made (stageBy) and
+// why (stageWhy), and the person can change it back. The same name on two
+// lines is offered as Merge?, never merged by itself.
 //
 // Personal data: kept per business on this computer only
 // (memory/customers.json, clients/<name>/customers.json; git-ignored).
@@ -28,6 +34,10 @@ const { stageOf, foundOf, foundFromChannel } = require('./funnel');
 const MAX = 5000;
 const LIST_SIZE = 256; // WhatsApp Business app: contacts per broadcast list
 const LOST_DAYS = 30;
+const STAGE_BY = ['person', 'reply', 'chat', 'sales', 'quiet'];
+// A customer saying they paid or ordered (English, Malay, Chinese).
+const PAID_RE = /\b(i(?:'ve| have)? paid|paid already|already paid|have paid|payment (?:done|made|sent)|transferr?ed|bank(?:ed)? in|receipt attached|here(?:'s| is) the receipt|i(?:'ve| have)? ordered|order placed|placed (?:an|my|the) order|checked out|dah bayar|sudah bayar|telah bayar|dah transfer|sudah transfer|resit)\b|已付款|已经付款|付款了|已转账|转账了|已下单|下单了/i;
+const DAY_MS = 86400000;
 const DAY = 864e5;
 // Someone known only by name on one app (an Instagram DM pasted in): no
 // phone or email, so they never get a broadcast.
@@ -77,6 +87,11 @@ function normaliseContact(c) {
     // How far they got and where they found the business (funnel.js).
     stage: stageOf(c.stage),
     stageAt: stageOf(c.stage) ? clean(c.stageAt, 30) : '',
+    // person | reply | chat | sales | quiet: what moved the status last.
+    stageBy: STAGE_BY.includes(c.stageBy) ? c.stageBy : '',
+    stageWhy: clean(c.stageWhy, 160),
+    // A sales-sheet row with only their name: suggested, never set.
+    boughtHint: clean(c.boughtHint, 160),
     found: foundOf(c.found),
   };
 }
@@ -164,6 +179,9 @@ function createCustomers({ root, clientsDir }) {
       if (changes.stage && !st) return { error: 'Unknown stage.' };
       if (st !== c.stage) c.stageAt = st ? new Date().toISOString() : '';
       c.stage = st;
+      c.stageBy = st ? 'person' : '';
+      c.stageWhy = '';
+      c.boughtHint = '';
     }
     if ('found' in changes) {
       const f = foundOf(changes.found);
@@ -236,7 +254,7 @@ function createCustomers({ root, clientsDir }) {
   // Customers from the Inbox (oldest message first). A new sender is added
   // as New, found on the app they used; a reply sent to someone at New moves
   // them to Talking. Nothing else is changed by itself. Writes only on change.
-  function syncFromInbox(business, messages = []) {
+  function syncFromInbox(business, messages = [], { now = Date.now() } = {}) {
     const all = list(business);
     let changed = 0;
     const msgs = [...messages].sort((a, b) => String(a.receivedAt).localeCompare(String(b.receivedAt)));
@@ -256,7 +274,68 @@ function createCustomers({ root, clientsDir }) {
         if (!c.name && p.name) { c.name = p.name; changed += 1; }
         if (!c.stage) { c.stage = 'new'; c.stageAt = m.receivedAt; changed += 1; }
       }
-      if (c.stage === 'new' && m.status === 'replied') { c.stage = 'talking'; c.stageAt = m.repliedAt || m.updatedAt || m.receivedAt; changed += 1; }
+      const after = (iso) => (Date.parse(iso) || 0) > (Date.parse(c.stageAt) || 0) || (c.stage === 'new' && c.stageBy !== 'person');
+      if (c.stage === 'new' && m.status === 'replied') { setStage(c, 'talking', m.repliedAt || m.updatedAt || m.receivedAt, 'reply', ''); changed += 1; }
+      // They wrote that they paid or ordered: Bought, or Bought again when
+      // they had bought before and this is at least a week later.
+      if (PAID_RE.test(String(m.text || '')) && after(m.receivedAt)) {
+        const again = ['bought', 'repeat'].includes(c.stage);
+        if (!again || (Date.parse(m.receivedAt) || 0) - (Date.parse(c.stageAt) || 0) >= 7 * DAY_MS) {
+          setStage(c, again ? 'repeat' : 'bought', m.receivedAt, 'chat', `They wrote: "${clean(m.text, 80)}"`);
+          changed += 1;
+        }
+      }
+    }
+    // Talking with no word either way for 30 days: Lost.
+    for (const c of all) {
+      if (c.stage !== 'talking') continue;
+      const mine = msgs.filter(sentBy(c));
+      const quiet = Math.max(Date.parse(c.stageAt) || 0, ...mine.map((m) => Math.max(Date.parse(m.receivedAt) || 0, Date.parse(m.repliedAt) || 0)));
+      if (quiet && now - quiet >= LOST_DAYS * DAY_MS) {
+        setStage(c, 'lost', new Date(now).toISOString(), 'quiet', `No reply for ${LOST_DAYS} days`);
+        changed += 1;
+      }
+    }
+    if (changed) write(business, all);
+    return { changed };
+  }
+  function setStage(c, stage, at, by, why) {
+    c.stage = stage;
+    c.stageAt = at || new Date().toISOString();
+    c.stageBy = by;
+    c.stageWhy = why;
+    c.boughtHint = '';
+  }
+
+  // Rows of the owner's sales sheets that name a customer (the column is
+  // picked once on Insights → Sales sheets): [{ who, day }]. A phone number
+  // or email on a row newer than the status sets Bought (Bought again if
+  // they had bought before, on a later day); a name alone is a suggestion.
+  function syncFromSales(business, rows = []) {
+    const all = list(business);
+    let changed = 0;
+    const sorted = [...rows].filter((r) => r && r.who && r.day).sort((a, b) => String(a.day).localeCompare(String(b.day)));
+    for (const r of sorted) {
+      const raw = String(r.who).trim();
+      const email = normaliseEmail(raw);
+      const phone = email ? '' : normalisePhone(raw);
+      const at = `${r.day}T12:00:00.000Z`;
+      const sheet = clean(r.sheet || 'your sales sheet', 60);
+      const hit = (phone || email) ? all.find((c) => (phone && c.phone === phone) || (email && c.email === email)) : null;
+      if (hit) {
+        if ((Date.parse(at) || 0) <= (Date.parse(hit.stageAt) || 0)) continue;
+        const again = ['bought', 'repeat'].includes(hit.stage);
+        setStage(hit, again ? 'repeat' : 'bought', at, 'sales', `On ${sheet}, ${r.day}`);
+        changed += 1;
+        continue;
+      }
+      if (phone || email || raw.length < 3) continue;
+      const named = all.filter((c) => c.name && c.name.trim().toLowerCase() === raw.toLowerCase());
+      if (named.length !== 1) continue;
+      const c = named[0];
+      if (['bought', 'repeat'].includes(c.stage) || (Date.parse(at) || 0) <= (Date.parse(c.stageAt) || 0)) continue;
+      const hint = `"${clean(raw, 40)}" bought on ${r.day} (${sheet})?`;
+      if (c.boughtHint !== hint) { c.boughtHint = hint; changed += 1; }
     }
     if (changed) write(business, all);
     return { changed };
@@ -323,7 +402,7 @@ function createCustomers({ root, clientsDir }) {
     return { contact: a };
   }
 
-  return { list, importMany, update, remove, stopFrom, summary, broadcastLists, fileFor, keyFor, syncFromInbox, detailed, merge };
+  return { list, importMany, update, remove, stopFrom, summary, broadcastLists, fileFor, keyFor, syncFromInbox, syncFromSales, detailed, merge };
 }
 
 // One list as a contacts file (vCard 3.0) the owner imports on their
@@ -340,4 +419,4 @@ function toVcf(contacts, label = '') {
   ].filter(Boolean).join('\r\n')).join('\r\n') + '\r\n';
 }
 
-module.exports = { createCustomers, personOf, LOST_DAYS, normalisePhone, normaliseEmail, parseAgreed, isStop, canGet, toVcf, LIST_SIZE };
+module.exports = { createCustomers, personOf, LOST_DAYS, PAID_RE, normalisePhone, normaliseEmail, parseAgreed, isStop, canGet, toVcf, LIST_SIZE };

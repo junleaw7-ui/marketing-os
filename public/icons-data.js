@@ -6,3 +6,9 @@ window.BRAND_ICONS = {"instagram":{"name":"Instagram","color":"#FF0069","path":"
 // Added 13 Dec 2026 from lucide (ISC) for the zoom view and the photo picker.
 window.LUCIDE['maximize-2'] = '<path d="M15 3h6v6" /><path d="m21 3-7 7" /><path d="m3 21 7-7" /><path d="M9 21H3v-6" />';
 window.LUCIDE['chevrons-up-down'] = '<path d="m7 15 5 5 5-5" /><path d="m7 9 5-5 5 5" />';
+
+// Added by hand on 15 Dec 2026 (lucide, ISC): icons the new tables and inbox use.
+Object.assign(window.LUCIDE, {
+  "arrow-down": "<path d=\"M12 5v14\" /><path d=\"m19 12-7 7-7-7\" />",
+  "arrow-up": "<path d=\"m5 12 7-7 7 7\" /><path d=\"M12 19V5\" />",
+});

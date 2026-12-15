@@ -184,7 +184,6 @@
     const openCount = shown.filter((m) => !['done', 'replied'].includes(m.status)).length;
 
     view.innerHTML = `
-      ${messageTabs('/inbox')}
       <div class="page-head">
         <div>
           <h1 class="page-title">${only ? esc(APPS[only] ? APPS[only].name : only) : 'Messages'}</h1>

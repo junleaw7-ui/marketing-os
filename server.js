@@ -1987,8 +1987,14 @@ function syncCustomers(business) {
   if (PREVIEW) return;
   try { CUSTOMERS.syncFromInbox(business, INBOX.list(business)); } catch (err) { logLine('errors.log', `[${new Date().toISOString()}] [customers from inbox] ${err.message}`); }
 }
-app.get('/customers', mediaRoute((business) => {
+// Bought from the owner's sales sheets (a customer column picked once).
+async function syncCustomerSales(business) {
+  if (PREVIEW) return;
+  try { CUSTOMERS.syncFromSales(business, await DASH.customerSales(business)); } catch (err) { logLine('errors.log', `[${new Date().toISOString()}] [customers from sales] ${err.message}`); }
+}
+app.get('/customers', mediaRoute(async (business) => {
   syncCustomers(business);
+  await syncCustomerSales(business);
   const tags = DASH.topicsOf(business).tags;
   const contacts = CUSTOMERS.detailed(business, INBOX.list(business), { topicOf: (id) => tags[`m:${id}`] || '' });
   return { summary: { ...CUSTOMERS.summary(business), lost: contacts.filter((c) => c.lostHint).length }, contacts };
