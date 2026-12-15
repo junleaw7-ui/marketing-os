@@ -164,4 +164,21 @@ test('an old video post: its script leaves Words for the video, unless it went o
   assert.strictEqual(slotFor({ skill: 'caption-writing', draft: 'x.md' }, 'script-writing'), 'scriptDraft');
 });
 
+test('Use again: a new post with the same app, a copy of the words and the same picture', () => {
+  const { plans } = setup();
+  const src = plans.allTasks('sunrise-cafe')[0];
+  const out = plans.addCopyTask('sunrise-cafe', { ...src, video: true }, { draft: 'sunrise-cafe__caption-writing-9.md', media: 'abcdef123456', by: 'Aina' });
+  assert.ok(!out.error, out.error);
+  const made = plans.allTasks('sunrise-cafe').find((t) => t.id === out.newId);
+  assert.strictEqual(made.platform, src.platform);
+  assert.strictEqual(made.topic, src.topic);
+  assert.strictEqual(made.againOf, src.id);
+  assert.strictEqual(made.draft, 'sunrise-cafe__caption-writing-9.md');
+  assert.strictEqual(made.media, 'abcdef123456');
+  assert.strictEqual(made.video, true);
+  assert.strictEqual(made.done, false);
+  assert.ok(plans.addCopyTask('sunrise-cafe', src, { media: '../x' }).error);
+  assert.ok(plans.addCopyTask('sunrise-cafe', { id: 'no such' }).error);
+});
+
 console.log(`\n${passed} passed`);

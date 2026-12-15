@@ -220,6 +220,25 @@ function createPlans({ root, clientsDir }) {
     return out.error ? out : { ...out, testId: made.id };
   }
 
+  // Use again (Past posts, 15 Dec 2026): a new post with the same app, topic
+  // and kind as post `src`, holding a copy of its words (`draft`, written
+  // by the server and not yet accepted) and its photo or video.
+  function addCopyTask(business, src, { draft = '', media = '', by = '' } = {}) {
+    if (!src || !TASK_ID_RE.test(src.id || '')) return { error: 'Unknown task.' };
+    if (media && !MEDIA_ID_RE.test(String(media))) return { error: 'Unknown photo or video.' };
+    let made = null;
+    const out = withPlan(business, (plan) => {
+      if (plan.tasks.length >= MAX_TASKS) return { error: `A week holds at most ${MAX_TASKS} tasks.` };
+      made = newTask({ platform: src.platform, topic: src.topic, skill: src.skill, video: src.video, campaign: src.campaign, brief: src.brief || src.topic, source: 'owner', by });
+      made.againOf = src.id;
+      if (draft) made.draft = String(draft);
+      if (media) made.media = String(media);
+      plan.tasks.push(made);
+      return null;
+    });
+    return out.error ? out : { ...out, newId: made.id };
+  }
+
   // link: where the post is, typed by a person for an app Marketing OS
   // can't post to itself (a TikTok or YouTube link), so it can be advertised.
   function updateTask(business, id, { done, media, campaign, postAt, link } = {}) {
@@ -373,7 +392,7 @@ function createPlans({ root, clientsDir }) {
     return moved;
   }
 
-  return { moveScripts, campaignDates, setCampaignDate, current, previous, savePlan, addTask, addTestTask, updateTask, removeTask, linkDraft, postsByDraft, setResults, allTasks };
+  return { moveScripts, campaignDates, setCampaignDate, current, previous, savePlan, addTask, addTestTask, addCopyTask, updateTask, removeTask, linkDraft, postsByDraft, setResults, allTasks };
 }
 
 module.exports = { createPlans, parsePlanTasks, weekStart, planningWeekStart, weekLabel, isoDate, slotFor, PICTURE_SKILLS };

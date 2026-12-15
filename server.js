@@ -3282,6 +3282,62 @@ app.post('/plan/tasks/:id/test', (req, res) => {
   res.json({ ...planView(business), testId: out.testId });
 });
 
+// Past posts (15 Dec 2026, the owner's choice; it replaced All drafts): only
+// posts that went out, newest first, each with its picture, app, day, words
+// and numbers. Numbers come from Meta or what a person typed; none is made up.
+app.get('/past-posts', async (req, res) => {
+  await syncScheduled();
+  const business = planBusiness(req.query.client);
+  if (business === null) return res.status(400).json({ error: 'Unknown business.' });
+  const sends = sendsByDraft();
+  const actions = ACTIONS.list(business);
+  let items = [];
+  try { items = MEDIA.list(business); } catch (err) { /* no media yet */ }
+  const byId = allPostResults(business, actions);
+  const posts = PLANS.allTasks(business).map((t) => {
+    const v = postView(business, t, sends, actions, items, byId);
+    const r = byId.get(t.id) || {};
+    if (!(r.posted || v.stage === 'sent' || v.stage === 'done')) return null;
+    const words = v.post.words.draft ? readDraft(v.post.words.draft) : null;
+    const media = v.post.picture.media;
+    const out = v.post.when.out;
+    return {
+      id: t.id, topic: t.topic, platform: t.platform || '', campaign: t.campaign || '', video: Boolean(t.video),
+      at: r.postedAt || t.doneAt || (out && out.scheduledAt) || t.postAt || '',
+      words: words ? postText(words.body).slice(0, 2000) : '',
+      picture: media ? { id: media.id, url: media.url, kind: media.kind } : null,
+      link: (r.results && r.results.link) || t.link || (out && out.links && out.links[0]) || '',
+      results: r.results || null, here: Boolean(r.postedHere),
+    };
+  }).filter(Boolean).sort((a, b) => String(b.at).localeCompare(String(a.at)));
+  res.json({ posts });
+});
+
+// Use again: a new post with a copy of a past post's words (waiting at Words
+// for Use this) and the same photo or video.
+app.post('/plan/tasks/:id/again', (req, res) => {
+  if (!fromDashboard(req)) return res.status(403).json({ error: 'Only the dashboard can do this.' });
+  const business = planBusiness(req.body && req.body.clientName);
+  if (business === null) return res.status(400).json({ error: 'Unknown business.' });
+  const src = PLANS.allTasks(business).find((t) => t.id === req.params.id);
+  if (!src) return res.status(404).json({ error: 'That post is not there any more.' });
+  let items = [];
+  try { items = MEDIA.list(business); } catch (err) { /* no media yet */ }
+  const media = postMedia(src, items);
+  const words = src.draft ? readDraft(src.draft) : null;
+  let draft = '';
+  if (words) {
+    const ts = Date.now();
+    const skill = words.skill || src.skill;
+    draft = `${business ? `${business}__` : ''}${skill}-${ts}.md`;
+    if (!draftPath(draft)) return res.status(400).json({ error: 'That post\'s words could not be copied.' });
+    writeSafe(draftPath(draft), buildOutputFrontmatter({ status: 'draft', skill, client: business || null, timestamp: ts, brief: oneLine(`Used again from the post "${src.topic}"`, 300) }) + words.body);
+  }
+  const out = PLANS.addCopyTask(business, src, { draft, media: media && media.usable ? media.id : '', by: memberName(req) });
+  if (out.error) return res.status(400).json(out);
+  res.json({ ...planView(business), newId: out.newId });
+});
+
 // The day a campaign is for ('' goes back to its last post's day).
 app.post('/plan/campaign-date', (req, res) => {
   if (!fromDashboard(req)) return res.status(403).json({ error: 'Only the dashboard can do this.' });

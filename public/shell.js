@@ -22,7 +22,7 @@ const MENU = [
       { href: '#/posts', label: 'Posts', count: 'posts', on: (r) => r === '/posts' },
       { href: '#/calendar', label: 'Calendar', on: (r) => r === '/calendar' },
       { href: '#/ideas', label: 'Ideas', on: (r) => r === '/ideas' },
-      { href: '#/history', label: 'All drafts', on: (r) => r === '/history' },
+      { href: '#/past', label: 'Past posts', on: (r) => r === '/past' || r === '/history' },
       { href: '#/profile', label: 'Brand profile', on: (r) => r === '/profile' || r === '/library' },
       { href: '#/shop', label: 'Shop', on: (r) => r === '/shop' },
       { href: '#/activity', label: 'Activity', count: 'waiting', on: (r) => r === '/activity' },
@@ -191,7 +191,7 @@ function renderSidebar(route) {
 
 // Phones: a bar of the four most used pages along the bottom, and Menu for
 // the rest. Posts covers every post page; Messages the Inbox and Customers.
-const TAB_OF = { '/': 'home', '/posts': 'posts', '/history': 'posts', '/calendar': 'posts', '/inbox': 'inbox', '/customers': 'inbox', '/activity': 'activity' };
+const TAB_OF = { '/': 'home', '/posts': 'posts', '/history': 'posts', '/past': 'posts', '/calendar': 'posts', '/inbox': 'inbox', '/customers': 'inbox', '/activity': 'activity' };
 function paintTabbar(route) {
   const tab = TAB_OF[route] || '';
   document.querySelectorAll('#tabbar [data-tab]').forEach((a) => {

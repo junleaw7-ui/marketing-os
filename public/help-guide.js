@@ -32,10 +32,11 @@
       'Make from this asks how: Do it for me, Let me choose, or Change the idea first.',
       'Plan my week reads the open ideas first.',
     ] },
-    history: { title: 'All drafts', shot: 'history', steps: [
-      'Every draft the assistant wrote for this business, newest first.',
-      'Click one to read it in full.',
-      'A draft that belongs to a post is also on that post’s card in Posts.',
+    past: { title: 'Past posts', shot: 'past', steps: [
+      'Every post that went out, newest first, with its picture, app, day and the numbers it got.',
+      'Pick an app or a time, sort by the most views, likes or comments, or search the words.',
+      'Use again makes a new post with the same words and picture. Change what you need, then Use this.',
+      'Plans, advice and number notes are in Posts, under Advice and plans.',
     ] },
     profile: { title: 'Brand profile', shot: 'profile', steps: [
       'How your business sounds is what every draft follows. Change it and Save; each save is kept as a version.',

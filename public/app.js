@@ -231,7 +231,7 @@ const SEARCH_PAGES = [
   ['#/shop', 'Shop', 'Your products and prices, from files and screenshots'],
   ['#/sales', 'Sales', 'Units and sales per item from Shopee, Lazada and your website'],
   ['#/settings', 'Settings', 'Language, speech, pause sending'],
-  ['#/history', 'All drafts', 'Everything written so far'],
+  ['#/past', 'Past posts', 'Posts that went out, with their numbers; use one again'],
 ];
 
 function pickSearchResult(item) {
@@ -462,7 +462,7 @@ function currentRoute() {
 const PAGE_NAMES = {
   '/': 'Home', '/posts': 'Posts', '/insights': 'Insights', '/profile': 'Brand profile', '/more': 'More',
   '/create': 'All tools', '/studio': 'Photos & videos', '/results': 'Ads', '/how': 'Help',
-  '/history': 'All drafts', '/calendar': 'Calendar', '/ideas': 'Ideas', '/activity': 'Activity', '/settings': 'Settings', '/library': 'Brand profile', '/inbox': 'Messages', '/customers': 'Customers', '/shop': 'Shop', '/sales': 'Sales',
+  '/history': 'Drafts', '/past': 'Past posts', '/calendar': 'Calendar', '/ideas': 'Ideas', '/activity': 'Activity', '/settings': 'Settings', '/library': 'Brand profile', '/inbox': 'Messages', '/customers': 'Customers', '/shop': 'Shop', '/sales': 'Sales',
   '/onboard': 'Set up my business', '/welcome': 'Welcome',
 };
 function addBackButton(view, route, prev, viaNav) {
@@ -549,6 +549,8 @@ async function router() {
       await renderIdeas(view);
     } else if (route === '/history') {
       await renderHistory(view);
+    } else if (route === '/past') {
+      await renderPastPosts(view);
     } else if (route === '/settings') {
       await renderSettingsPage(view);
     } else if (route === '/onboard') {
@@ -1304,7 +1306,7 @@ async function renderHistory(view) {
 
   view.innerHTML = `
     <div class="hero">
-      <h1>All drafts</h1>
+      <h1>Drafts</h1>
     </div>
     <div class="history-controls">
       <div class="filter-tabs" id="history-stage-tabs">
@@ -3769,7 +3771,7 @@ function bindPanelRun(key) {
       renderMakeCards(skillName, panelDraft.filename);
       renderNeedFill();
       renderNextSteps(skillName, panelDraft.filename);
-      if (!late) showToast('Draft written. It\'s saved in All drafts.', 'success');
+      if (!late) showToast('Draft written.', 'success');
       onDraftWritten();
     },
     fail: (err, { run }) => {
@@ -6206,12 +6208,14 @@ const ADVICE_NAMES = {
 async function renderPostsAdvice(el) {
   if (!el) return;
   const history = await loadHistory().catch(() => []);
-  const items = history.filter((h) => ADVICE_SKILLS.has(h.skillName || h.skill)).slice(0, 8);
+  // Every text that is not a post's (15 Dec 2026): plans, advice, number
+  // notes and checks. A post's own words live on the post and in Past posts.
+  const items = history.filter((h) => ADVICE_SKILLS.has(h.skillName || h.skill) || (!h.post && !STUDIO_SKILLS.has(h.skillName || h.skill))).slice(0, 12);
   el.innerHTML = `
     <details class="learn-box advice-box">
       <summary>Advice and plans${items.length ? ` <span class="ny-count">${items.length}</span>` : ''}</summary>
       ${items.length ? `<ul class="advice-list">${items.map((h) => `<li><a href="#/history?open=${encodeURIComponent(h.filename)}">${escapeHtml(ADVICE_NAMES[h.skillName || h.skill] || 'Advice')}</a> <span>${escapeHtml(h.brief ? oneLineText(h.brief, 90) : '')}</span></li>`).join('')}</ul>` : '<p class="learn-note">Plans, reports and checks show here. They are for reading, not posting.</p>'}
-      <p class="learn-src">Every draft, in or out of a post, is in <a href="#/history">All drafts</a>.</p>
+      <p class="learn-src">Posts that went out are in <a href="#/past">Past posts</a>.</p>
     </details>`;
 }
 const oneLineText = (v, max) => { const t = String(v || '').replace(/\s+/g, ' ').trim(); return t.length > max ? `${t.slice(0, max - 1)}…` : t; };
