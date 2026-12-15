@@ -333,6 +333,7 @@
     if (auto && $('#em-subject').value.trim() && cleanText) $('#em-check').click();
   }
 
+  window.CALENDAR = { STATUS, statusOf, appsOf, badgeHtml, openPostDetails }; // Home's week
   window.renderCalendar = renderCalendar;
   window.openMoveScheduled = openMoveScheduled;
   window.cancelScheduled = cancelScheduled;

@@ -15,14 +15,14 @@ const time = (v) => (typeof v === 'number' ? v : Date.parse(v) || 0);
 // followUps: people left at Talking for 3 days or more (funnel.js).
 // library: { items, checkedAt } for the 90-day price and facts reminder.
 const CHECK_DAYS = 90;
-function buildNeeds({ messages = [], actions = [], media = [], designs = [], posts = [], unfinished = null, tokens = [], metaLinked = false, paused = false, postOf = () => '', backup = null, role = 'admin', joining = 0, followUps = 0, library = null, now = Date.now() }) {
+function collect({ messages = [], actions = [], media = [], designs = [], posts = [], unfinished = null, tokens = [], metaLinked = false, paused = false, postOf = () => '', backup = null, role = 'admin', joining = 0, followUps = 0, library = null, now = Date.now() } = {}) {
   const out = [];
   const admin = role === 'admin';
   // Where a send or post is looked at: its post (this week's), the message
   // it answers, else its line on the Activity page.
   const placeOf = (a) => {
     // Waiting for an OK: the Activity page has its check and Approve.
-    if (a.status === 'pending') return { type: 'link', href: `#/activity?show=waiting&open=${a.id}`, label: 'Look and approve' };
+    if (a.status === 'pending') return { type: 'link', href: `#/activity?show=waiting&open=${a.id}`, label: 'Look and approve', approve: a.id };
     const post = a.draft ? postOf(a.draft) : '';
     if (post) return { type: 'link', href: `#/posts?open=${post}`, label: 'Open the post' };
     if (a.action === 'send_reply' && a.status === 'pending') return { type: 'link', href: '#/inbox', label: 'Open Messages' };
@@ -52,7 +52,7 @@ function buildNeeds({ messages = [], actions = [], media = [], designs = [], pos
     const n = unfinished.idle;
     out.push({
       kind: 'idle', urgent: false, at: now - 2,
-      title: `${n} saved post${n === 1 ? '' : 's'} still waiting for words`,
+      n, title: `${n} saved post${n === 1 ? '' : 's'} still waiting for words`,
       detail: 'Saved more than two days ago. Write them or take them off.',
       go: { type: 'link', href: '#/posts', label: 'Open Posts' },
     });
@@ -64,7 +64,7 @@ function buildNeeds({ messages = [], actions = [], media = [], designs = [], pos
     const soonest = Math.min(...pending.map((a) => (a.expiresAt ? hoursLeft(a.expiresAt, now) : Infinity)));
     out.push({
       kind: 'outbox', urgent: soonest < 24, at: Math.max(...pending.map((a) => time(a.createdAt))),
-      title: `${pending.length} things waiting for your OK`,
+      n: pending.length, title: `${pending.length} things waiting for your OK`,
       detail: Number.isFinite(soonest) ? `The first expires in ${soonest < 1 ? 'under an hour' : `${soonest} hour${soonest === 1 ? '' : 's'}`} if you don't decide.` : 'Nothing goes out until you say yes.',
       go: { type: 'link', href: '#/activity?show=waiting', label: 'See them' },
     });
@@ -96,9 +96,9 @@ function buildNeeds({ messages = [], actions = [], media = [], designs = [], pos
     const n = unanswered.length;
     out.push({
       kind: 'inbox', urgent: urgent.length > 0, at: newest,
-      title: `${n} message${n === 1 ? '' : 's'} to answer${urgent.length ? ` (${urgent.length} urgent)` : ''}`,
-      detail: unanswered.filter((m) => m.status === 'drafted').length ? 'Replies are drafted: check them and send.' : 'Draft a reply in the Inbox.',
-      go: { type: 'link', href: '#/inbox', label: 'Open Inbox' },
+      n, title: `${n} message${n === 1 ? '' : 's'} to answer${urgent.length ? ` (${urgent.length} urgent)` : ''}`,
+      detail: unanswered.filter((m) => m.status === 'drafted').length ? 'Replies are drafted: check them and send.' : '',
+      go: { type: 'link', href: '#/inbox', label: 'Open Messages' },
     });
   }
 
@@ -106,7 +106,7 @@ function buildNeeds({ messages = [], actions = [], media = [], designs = [], pos
   if (joining > 0 && role === 'admin') {
     out.push({
       kind: 'team', urgent: false, at: now,
-      title: `${joining} ${joining === 1 ? 'person asks' : 'people ask'} to join the team`,
+      n: joining, title: `${joining} ${joining === 1 ? 'person asks' : 'people ask'} to join the team`,
       detail: 'Let them in as Owner or Worker, or say no.',
       go: { type: 'link', href: '#/settings?team=1', label: 'Open Team' },
     });
@@ -116,9 +116,9 @@ function buildNeeds({ messages = [], actions = [], media = [], designs = [], pos
   if (followUps > 0) {
     out.push({
       kind: 'followup', urgent: false, at: now - 3,
-      title: `Follow up ${followUps} customer${followUps === 1 ? '' : 's'} you were talking to`,
+      n: followUps, title: `Follow up ${followUps} customer${followUps === 1 ? '' : 's'} you were talking to`,
       detail: 'Marked Talking 3 or more days ago.',
-      go: { type: 'link', href: '#/inbox?stage=talking', label: 'Open Inbox' },
+      go: { type: 'link', href: '#/inbox?stage=talking', label: 'Open Messages' },
     });
   }
 
@@ -159,6 +159,7 @@ function buildNeeds({ messages = [], actions = [], media = [], designs = [], pos
         kind: 'check', urgent: false, at: time(m.createdAt),
         title: m.source === 'canva' ? `Check this Canva picture: ${m.title || 'untitled'}` : `Check this AI ${m.kind === 'video' ? 'video' : 'photo'}: ${m.title || 'untitled'}`,
         detail: m.source === 'canva' && m.canvaKind !== 'ai-product' ? 'Check every word, price and picture on it before it can be posted.' : 'Compare it with your real product before it can be posted.',
+        media: m.kind === 'video' ? 'video' : 'photo',
         go: { type: 'check', id: m.id, label: m.source === 'canva' && m.canvaKind !== 'ai-product' ? 'Check it' : 'Compare and check' },
         thumb: m.kind === 'photo' ? m.url : '',
       });
@@ -189,8 +190,8 @@ function buildNeeds({ messages = [], actions = [], media = [], designs = [], pos
     out.push({
       kind: 'post', urgent: at <= now, at,
       title: `${late ? 'Not posted yet' : 'Post today'}: ${p.platform ? `${p.platform} — ` : ''}${p.topic}`,
-      detail: late ? `It was planned for ${new Date(at).toLocaleDateString('en-MY', { weekday: 'short', day: 'numeric', month: 'short' })}. Post it, then tick it on Posts.` : `Planned for ${when}. Post it, then tick it on Posts.`,
-      go: { type: 'link', href: '#/posts', label: 'Open Posts' },
+      detail: late ? `It was planned for ${new Date(at).toLocaleDateString('en-MY', { weekday: 'short', day: 'numeric', month: 'short' })}.` : `Planned for ${when}.`,
+      go: p.id ? { type: 'link', href: `#/posts?open=${p.id}`, label: 'Open the post' } : { type: 'link', href: '#/posts', label: 'Open Posts' },
     });
   }
 
@@ -207,9 +208,47 @@ function buildNeeds({ messages = [], actions = [], media = [], designs = [], pos
     }
   }
 
-  const ORDER = { failed: 0, paused: 1, backup: 1, token: 2, outbox: 3, post: 4, week: 5, idle: 5, inbox: 6, followup: 6, check: 7, library: 8, canva: 8 };
+  const ORDER = { failed: 0, paused: 1, backup: 1, token: 2, outbox: 3, post: 4, week: 5, idle: 5, team: 6, inbox: 6, followup: 6.5, check: 7, library: 8, canva: 8 };
   out.sort((a, b) => (b.urgent - a.urgent) || (ORDER[a.kind] - ORDER[b.kind]) || (b.at - a.at));
+  return out;
+}
+
+function buildNeeds(input) {
+  const out = collect(input);
   return { total: out.length, items: out.slice(0, MAX) };
 }
 
-module.exports = { buildNeeds, MAX, CHECK_DAYS };
+// Home (15 Dec 2026): the one thing to do first, then the rest in up to four
+// boxes. onPosts: AI photos and videos whose check is already the next step
+// of one of this week's posts; that post's row asks for it, so it is not
+// asked twice. Set-up (keys, backup, team, prices) is the owner's only.
+const GROUPS = [
+  ['posts', 'Posts', ['failed', 'paused', 'outbox', 'post', 'idle']],
+  ['checks', 'Check AI work', ['check', 'canva']],
+  ['customers', 'Customers', ['inbox', 'followup']],
+  ['setup', 'Set-up', ['token', 'backup', 'team', 'library']],
+];
+const groupOf = (kind) => (GROUPS.find(([, , kinds]) => kinds.includes(kind)) || [''])[0];
+const STALE = 3 * DAY; // a post that failed longer ago no longer comes first
+function buildHome(input = {}, { onPosts = [] } = {}) {
+  const now = input.now || Date.now();
+  const admin = (input.role || 'admin') === 'admin';
+  const skip = new Set(onPosts);
+  const all = collect(input)
+    .filter((i) => i.kind !== 'week' && !(i.kind === 'check' && skip.has(i.go.id)) && (admin || groupOf(i.kind) !== 'setup'))
+    .map((i) => ({ ...i, n: i.n || 1 }));
+  const count = (list) => list.reduce((sum, i) => sum + i.n, 0);
+  const first = all.find((i) => !(i.kind === 'failed' && now - i.at > STALE)) || all[0] || null;
+  const rest = all.filter((i) => i !== first);
+  return {
+    total: count(all),
+    waiting: count(all.filter((i) => i.kind === 'inbox')),
+    first,
+    groups: GROUPS.map(([id, title]) => {
+      const items = rest.filter((i) => groupOf(i.kind) === id);
+      return { id, title, count: count(items), items };
+    }).filter((g) => g.items.length),
+  };
+}
+
+module.exports = { buildNeeds, buildHome, MAX, CHECK_DAYS };

@@ -773,85 +773,7 @@ const DASHBOARD_DEFS = [
   },
 ];
 
-async function renderHome(view) {
-  view.innerHTML = `<div class="empty-state">Loading dashboard...</div>`;
-  const [, bizType] = await Promise.all([
-    // The heading uses the business's own name, not its folder name.
-    state.clients ? null : loadClients().catch(() => []),
-    loadBusinessType(),
-  ]);
-  const company = bizType.type === 'company';
-  const business = clientLabel(state.activeClient);
-
-  // Home is This week (12 Dec 2026): Needs you, then this week's posts with
-  // the step each is on, then posts that are out and still need their
-  // numbers. Every kind of post starts from the one New post button.
-  view.innerHTML = `
-    <div class="home-head">
-      <div>
-        <h1 class="home-title">${escapeHtml(business)}</h1>
-      </div>
-      <div class="posts-acts">
-        <button type="button" class="run-btn home-create" data-new-post>${licon('plus', 18)} New post</button>
-      </div>
-    </div>
-    <section class="needs-you" id="home-needs" aria-labelledby="needs-you-title" aria-busy="true"></section>
-    <section class="home-week" id="home-week" aria-busy="true"></section>
-  `;
-  // ?start=<card>&what=<text>: opened from Insights' What to do next. The
-  // picker opens with its first answer filled in; the owner edits and sends.
-  const params = new URLSearchParams(location.hash.split('?')[1] || '');
-  if (params.get('start')) {
-    const ok = postStartsFor(bizType.type).some((s) => s.id === params.get('start') && !s.link);
-    history.replaceState(null, '', '#/');
-    openNewPost({ start: ok ? params.get('start') : (company ? 'company-news' : 'news'), what: params.get('what') || '' });
-  }
-  renderHomeNeeds(document.getElementById('home-needs'));
-  renderHomeThisWeek(document.getElementById('home-week'));
-}
-
-// This week on Home: each post is a short row that opens it on Posts. The
-// rows reuse the Posts list (post row, step dots), which follows the
-// Component Library's App Shell list and Stepper.
-async function renderHomeThisWeek(el) {
-  const client = state.activeClient;
-  let data;
-  try { data = await fetchJson(`/plan?client=${encodeURIComponent(client)}`); } catch (err) { el.hidden = true; return; }
-  const sched = await loadScheduleStatus().catch(() => null);
-  if (client !== state.activeClient || !document.body.contains(el)) return;
-  el.removeAttribute('aria-busy');
-  const tasks = (data.plan && data.plan.tasks) || [];
-  const row = (t, words, tone) => `
-    <li class="post-card">
-      <a class="post-row" href="#/posts?open=${encodeURIComponent(t.id)}">
-        <span class="post-apps">${postApps(t.platform).slice(0, 2).map((a) => brandIcon(a, 26)).join('')}</span>
-        <span class="post-name"><b>${escapeHtml(t.topic)}</b>${t.platform ? `<small>${escapeHtml(t.platform)}</small>` : ''}</span>
-        ${postDotsHtml(t, sched)}
-        <span class="post-state is-${tone}">${escapeHtml(words)}</span>
-        ${licon('chevron-right', 18, 'post-chev')}
-      </a>
-    </li>`;
-  // Still to do first (a failed one at the top), then scheduled.
-  const order = { bad: 0, todo: 1, busy: 2, ready: 3, set: 4 };
-  const open = tasks.map((t) => [t, ...postStatus(t)]).filter(([t]) => !['results', 'done'].includes(postRung(t)))
-    .sort((a, b) => (order[a[2]] ?? 5) - (order[b[2]] ?? 5));
-  // Out, with no numbers yet: how did it do?
-  const noNumbers = tasks.filter((t) => postRung(t) === 'results');
-  const week = `<span>${data.upcoming ? 'Next week' : 'This week'}</span>${data.label ? `: ${escapeHtml(data.label)}` : ''}`;
-  el.innerHTML = `
-    <h2 class="home-week-title">${week}</h2>
-    ${open.length ? `<ul class="week-tasks">${open.map(([t, w, tone]) => row(t, w, tone)).join('')}</ul>`
-      : `<p class="ny-clear">${tasks.length ? 'Every post this week is out.' : 'No posts planned yet.'}</p>`}
-    <div class="studio-row home-week-acts">
-      ${tasks.length ? '<a class="secondary-btn" href="#/posts">All posts</a>' : '<a class="run-btn" href="#/posts?plan=1">Plan my week</a>'}
-    </div>
-    ${noNumbers.length ? `
-      <h2 class="home-week-title">How did it do?</h2>
-      ${quickResultsHtml()}
-      <ul class="week-tasks">${noNumbers.map((t) => (t.post.results && t.post.results.auto ? row(t, 'Comes by itself', 'busy') : row(t, 'Add the numbers', 'todo'))).join('')}</ul>` : ''}`;
-  const qr = el.querySelector('.qr');
-  if (qr) bindQuickResults(qr, tasks.filter((t) => ['results', 'done'].includes(postRung(t))), () => renderHomeThisWeek(el));
-}
+// Home is in home-view.js.
 
 /* ---------- Quick results: one line of numbers (public/quick-results.js) ----------
  * "serum post 1.2k views 40 likes" is read by fixed rules, shown back as
@@ -862,7 +784,7 @@ const QR_LABEL = { views: 'views', likes: 'likes', comments: 'comments', replies
 function quickResultsHtml() {
   return `<div class="qr">
     <form class="qr-form">
-      <input type="text" class="qr-input" aria-label="Type a post's numbers" placeholder="e.g. serum post 1.2k views 40 likes" autocomplete="off" maxlength="200">
+      <input type="text" class="qr-input" aria-label="Type a post's numbers" placeholder="e.g. 1.2k views 40 likes" autocomplete="off" maxlength="200">
       <button type="submit" class="secondary-btn">Read it</button>
     </form>
     <div class="qr-check" aria-live="polite" hidden></div>
@@ -909,52 +831,6 @@ function bindQuickResults(box, outPosts, done) {
       }
     });
   });
-}
-
-/* ---------- Needs you (needs.js) ---------- */
-
-// The things only the owner can do, most urgent first, each with the one
-// button that does it: approve on the post, check an AI photo right here,
-// finish a Canva design, renew a Meta token.
-const NEEDS_ICON = { inbox: 'message', outbox: 'send', failed: 'shield', paused: 'bolt', check: 'image', canva: 'layers', token: 'shield', post: 'send', week: 'layers' };
-
-async function renderHomeNeeds(el) {
-  const client = state.activeClient;
-  let data;
-  try { data = await fetchJson(`/needs?${mediaQ()}`); } catch (err) { el.hidden = true; return; }
-  if (client !== state.activeClient || !document.body.contains(el)) return;
-  el.removeAttribute('aria-busy');
-  // This week's posts have their own list under Needs you on Home.
-  const weekLines = data.items.filter((n) => n.kind === 'week').length;
-  data = { ...data, items: data.items.filter((n) => n.kind !== 'week'), total: data.total - weekLines };
-  if (!data.total) {
-    el.innerHTML = `<h2 class="needs-you-title" id="needs-you-title">Needs you</h2><p class="ny-clear">${icon('check', 18)} Nothing needs you right now.</p>`;
-    return;
-  }
-  el.innerHTML = `
-    <h2 class="needs-you-title" id="needs-you-title">Needs you <span class="ny-count">${data.total}</span></h2>
-    <ul class="ny-list">
-      ${data.items.map((n, i) => `
-        <li class="ny-item${n.urgent ? ' is-urgent' : ''}">
-          ${n.thumb ? `<img class="ny-thumb" src="${escapeHtml(`${n.thumb}?${mediaQ()}`)}" alt="">` : `<span class="make-icon" aria-hidden="true">${icon(NEEDS_ICON[n.kind] || 'sparkle', 18)}</span>`}
-          <div class="ny-body">
-            <p class="ny-title">${n.urgent ? '<span class="ny-flag">Now</span> ' : ''}${escapeHtml(n.title)}</p>
-          </div>
-          ${n.go.type === 'link' ? `<a class="secondary-btn ny-go" href="${escapeHtml(n.go.href)}">${escapeHtml(n.go.label)}</a>` : ''}
-          ${n.go.type === 'open' ? `<a class="secondary-btn ny-go" href="${escapeHtml(n.go.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(n.go.label)}</a>` : ''}
-          ${n.go.type === 'check' ? `<button type="button" class="run-btn ny-go" data-ny="${i}">${escapeHtml(n.go.label)}</button>` : ''}
-        </li>`).join('')}
-    </ul>
-    ${data.total > data.items.length ? `<p class="ny-more">And ${data.total - data.items.length} more</p>` : ''}`;
-  el.querySelectorAll('[data-ny]').forEach((b) => b.addEventListener('click', async () => {
-    const n = data.items[Number(b.dataset.ny)];
-    try {
-      const { items } = await fetchJson(`/media?${mediaQ()}`);
-      const item = items.find((m) => m.id === n.go.id);
-      if (!item) { showToast('That photo is no longer there.', 'error'); renderHomeNeeds(el); return; }
-      openMediaCompare(item, items, () => renderHomeNeeds(el));
-    } catch (err) { showToast('Could not open the photo. Try again.', 'error'); }
-  }));
 }
 
 /* ---------- New post from Home: a goal, a few questions, a draft ---------- */
@@ -2620,7 +2496,7 @@ async function loadMenuCounts() {
 }
 
 // Live updates (live.js): the server says when something changed for this
-// business; the counts and the bell are fetched again, and Needs you on
+// business; the counts and the bell are fetched again, and what is on
 // Home. Pages being worked on are not redrawn under the owner's hands.
 // If the line drops, the browser reconnects, and the minute refresh stays.
 let liveSource = null;
@@ -2636,8 +2512,8 @@ function startLive() {
     clearTimeout(liveTimer);
     liveTimer = setTimeout(() => {
       refreshMenuCounts();
-      const needs = document.getElementById('home-needs');
-      if (needs && !needs.contains(document.activeElement)) renderHomeNeeds(needs);
+      const home = document.getElementById('home-body');
+      if (home && !home.hasAttribute('aria-busy') && !home.contains(document.activeElement)) paintHome(home);
     }, 400);
   });
 }
@@ -5602,7 +5478,7 @@ function postResultsStep(t) {
     return postStepHtml('Results', 'now', `<p>Its views, likes and comments come from your Page by themselves, every hour.</p>${linkBox}<button type="button" class="link-btn" data-act="results">Type them myself</button>${form}`);
   }
   const intro = '<p>After a few days, type the views, likes and comments from the app you posted on.</p>';
-  return postStepHtml('Results', 'now', `${intro}<button type="button" class="secondary-btn post-btn" data-act="results">Add the numbers</button>${form}`);
+  return postStepHtml('Results', 'now', `${intro}<button type="button" class="secondary-btn post-btn" data-act="results">Add the numbers</button>${quickResultsHtml()}${form}`);
 }
 
 // One status ladder for every post, four steps (12 Dec 2026): Words, Picture
@@ -6095,6 +5971,9 @@ function wirePostCards(el, plan, client, rerender, sched = {}) {
       if (!btn || !actions[btn.dataset.act]) return;
       try { await actions[btn.dataset.act](); } catch (err) { showToast(err.message || 'Something went wrong.', 'error'); }
     });
+    // The numbers in one typed line, on this post's Results step.
+    const qr = card.querySelector('.qr');
+    if (qr) bindQuickResults(qr, [t], rerender);
     card.querySelector('.post-row').addEventListener('click', () => {
       const now = !card.classList.contains('is-open');
       const top = card.getBoundingClientRect().top;
@@ -7625,7 +7504,8 @@ async function renderStudio(view, opts = {}) {
 
 // Side by side with the owner's real photo; the owner ticks that the
 // product matches before the AI photo or video can be used.
-function openMediaCompare(item, items, onDone) {
+// queue: { at, of, onSkip, onClose } when several are checked one after another.
+function openMediaCompare(item, items, onDone, queue = null) {
   const real = items.find((i) => i.id === item.rootId) || items.find((i) => i.id === item.parentId);
   const old = document.getElementById('media-modal');
   if (old) old.remove();
@@ -7635,12 +7515,14 @@ function openMediaCompare(item, items, onDone) {
   const show = (i) => (i.kind === 'video'
     ? `<video src="${escapeHtml(mediaSrc(i))}" controls autoplay muted loop playsinline></video>`
     : `<img src="${escapeHtml(mediaSrc(i))}" alt="${escapeHtml(i.title)}">`);
+  const count = queue ? ` <small class="mc-count">${queue.at} / ${queue.of}</small>` : '';
+  const skip = queue ? '<button type="button" class="secondary-btn" id="mc-skip">Skip</button>' : '';
   // A Canva poster has no product photo to compare with: check its words.
   wrap.innerHTML = item.source === 'canva' && item.canvaKind !== 'ai-product' ? `
     <div class="sched-backdrop"></div>
     <div class="sched-box media-compare-box" role="dialog" aria-modal="true" aria-labelledby="mc-title">
       <div class="sched-head">
-        <h3 id="mc-title">Is everything on it right?</h3>
+        <h3 id="mc-title">Is everything on it right?${count}</h3>
         <button type="button" class="ref-modal-close" id="mc-close" aria-label="Close">&times;</button>
       </div>
       <div class="media-compare media-compare-one">
@@ -7648,12 +7530,12 @@ function openMediaCompare(item, items, onDone) {
       </div>
       <p class="studio-note">Read every word, price and date. Canva's AI may have added a picture: make sure it doesn't show a product you don't sell or look like your product when it isn't. To change anything, click Edit in Canva, then Get the latest from Canva.</p>
       <label class="media-confirm"><input type="checkbox" id="mc-ok"${item.check === 'ok' ? ' checked' : ''}> The words, prices and pictures are right</label>
-      <div class="studio-row"><button type="button" class="run-btn" id="mc-save">Save</button></div>
+      <div class="studio-row"><button type="button" class="run-btn" id="mc-save">Save</button>${skip}</div>
     </div>` : `
     <div class="sched-backdrop"></div>
     <div class="sched-box media-compare-box" role="dialog" aria-modal="true" aria-labelledby="mc-title">
       <div class="sched-head">
-        <h3 id="mc-title">Does the product still look like yours?</h3>
+        <h3 id="mc-title">Does the product still look like yours?${count}</h3>
         <button type="button" class="ref-modal-close" id="mc-close" aria-label="Close">&times;</button>
       </div>
       <div class="media-compare">
@@ -7663,14 +7545,16 @@ function openMediaCompare(item, items, onDone) {
       ${item.realProduct ? '<p class="studio-note">Your real product was cut out of your photo and put into this scene. Check its size and place, and that nothing of the AI\'s copy shows around its edges.</p>' : item.realNote ? `<p class="vp-warn">${escapeHtml(item.realNote)}</p>` : ''}
       <p class="studio-note">Look closely at the shape, colours, label, logo and any printed words. Customers must get exactly what the picture shows. If anything changed, delete it and make another.</p>
       <label class="media-confirm"><input type="checkbox" id="mc-ok"${item.check === 'ok' ? ' checked' : ''}> The product looks the same as my real one</label>
-      <div class="studio-row"><button type="button" class="run-btn" id="mc-save">Save</button></div>
+      <div class="studio-row"><button type="button" class="run-btn" id="mc-save">Save</button>${skip}</div>
     </div>`;
   layerHost().appendChild(wrap);
   let release = () => {};
   const close = () => { wrap.remove(); release(); };
-  release = trapDialog(wrap.querySelector('.sched-box'), { onEscape: close, initialFocus: '#mc-close' });
-  wrap.querySelector('#mc-close').addEventListener('click', close);
-  wrap.querySelector('.sched-backdrop').addEventListener('click', close);
+  const leave = () => { close(); if (queue) queue.onClose(); };
+  release = trapDialog(wrap.querySelector('.sched-box'), { onEscape: leave, initialFocus: '#mc-close' });
+  wrap.querySelector('#mc-close').addEventListener('click', leave);
+  wrap.querySelector('.sched-backdrop').addEventListener('click', leave);
+  if (queue) wrap.querySelector('#mc-skip').addEventListener('click', () => { close(); queue.onSkip(); });
   wrap.querySelector('#mc-save').addEventListener('click', async () => {
     const ok = wrap.querySelector('#mc-ok').checked;
     try {

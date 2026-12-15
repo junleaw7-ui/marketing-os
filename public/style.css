@@ -1925,24 +1925,7 @@ a { color: inherit; text-decoration: none; }
 .mc-pages { margin: 4px 0 0; padding-left: 18px; text-align: left; font-size: var(--fs-xs); color: var(--text-primary); display: grid; gap: 3px; }
 
 /* ---------- Needs you (Home) ---------- */
-.needs-you { margin: 0 0 18px; }
-.needs-you-title { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: var(--fs-lg); }
 .ny-count { font-size: var(--fs-xs); font-weight: 700; padding: 1px 8px; border-radius: 999px; background: var(--warning); color: #1c1c1e; }
-.ny-clear { display: flex; align-items: center; gap: 8px; margin: 0; padding: 12px 14px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); color: var(--text-secondary); font-size: var(--fs-md); }
-.ny-clear svg { color: var(--success); }
-.ny-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-.ny-item { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 4px 12px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
-.ny-item.is-urgent { border-color: var(--warning); }
-.ny-thumb { width: 34px; height: 34px; border-radius: 10px; object-fit: cover; }
-.ny-body { min-width: 0; }
-.ny-title { margin: 0; font-weight: 600; font-size: var(--fs-md); color: var(--text-primary); overflow-wrap: anywhere; }
-.ny-flag { display: inline-block; font-size: var(--fs-xs); font-weight: 700; padding: 1px 6px; border-radius: 6px; background: var(--sun); color: #161514; vertical-align: 1px; }
-.ny-go { white-space: nowrap; text-decoration: none; }
-.ny-more { margin: 8px 0 0; font-size: var(--fs-sm); color: var(--text-secondary); }
-@media (max-width: 560px) {
-  .ny-item { grid-template-columns: auto 1fr; }
-  .ny-go { grid-column: 1 / 3; justify-self: start; }
-}
 .post-hint { margin: 6px 0 0; font-size: var(--fs-sm); color: var(--text-secondary); }
 
 /* Business library */

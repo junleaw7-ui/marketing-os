@@ -202,8 +202,8 @@ fix** (`import-issues.js`); Activity has a period, CSV and **Print report**;
 Insights tables download as CSV; open pages
 refresh their counts by themselves (`live.js`, off in the online copy); phones
 get a tab bar along the bottom and an app manifest; **Save for later** on New
-post, with a Needs you reminder after two days; and Home reads a post's
-numbers from one typed line by fixed rules (`public/quick-results.js`), shown
+post, with a Needs you reminder after two days; and a post's Results
+step reads its numbers from one typed line by fixed rules (`public/quick-results.js`), shown
 back before Save. The Skill map and Pipeline chart pages were removed, and
 View as, team chat alerts and the Insights Team tab (built for a department)
 were removed on 13 Dec.
@@ -464,9 +464,14 @@ One menu on the left holds every page (`shell.js`, after the Component
 Library's Sidebar 3.0): search (Ctrl K), Home, New post, then groups that
 open to their pages, then Customers, then the business being worked on.
 Its button or Ctrl B hides it completely, and a slim bar with the page name
-takes its place. The menu (15 Dec 2026): Home (This week, 12 Dec 2026: Needs you,
-this week's posts with the step each is on, then **How did it do?** for posts
-out with no numbers) · New post · **Business** (Posts, Calendar, Ideas, Past
+takes its place. The menu (15 Dec 2026): Home (This week; `public/home-view.js`, `buildHome`
+in `needs.js`, redone 15 Dec after the owner found it messy: three numbers,
+**Do this first** (the most urgent thing; approve and AI checks open over Home),
+**Also needs you** in boxes Posts, Check AI work, Customers and Set-up (the
+owner's only), the week as seven days in the Calendar's colours, each post with
+its next step in words, then **How did it do?** for posts whose numbers a person
+types; New post is the only black button; an AI check that is a post's next step
+shows on that post only) · New post · **Business** (Posts, Calendar, Ideas, Past
 posts, Brand profile, Shop, Activity) ·
 **Messages** (All messages, WhatsApp, Instagram, Messenger, Gmail, LinkedIn) ·
 **Insights** (Overview, Competitors, Trends, Sales, Ads) · **Customers**. Help,

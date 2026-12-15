@@ -67,7 +67,7 @@ const { createTeamLogin, oauthMessage } = require('./team-login');
 const { unwrapLines } = require('./unwrap');
 const { createSheetsReader } = require('./sheets-read');
 const { createCanvaMaker } = require('./canva');
-const { buildNeeds } = require('./needs');
+const { buildNeeds, buildHome } = require('./needs');
 const { buildNotices, createNoticeReads } = require('./notices');
 const { createLive } = require('./live');
 const { createBrandVersions } = require('./brand-versions');
@@ -4494,8 +4494,7 @@ app.post('/backups/run', async (req, res) => {
 
 // Needs you (needs.js): what only the owner can do, gathered for Home.
 // What each of this week's posts needs next, from the post cards.
-function unfinishedPosts(b) {
-  const tasks = (planView(b).plan || {}).tasks || [];
+function unfinishedPosts(b, tasks = (planView(b).plan || {}).tasks || []) {
   const open = tasks.filter((t) => !t.done && !['sent', 'scheduled', 'waiting'].includes(t.stage));
   const needsWords = (t) => t.post.words.needed && !['ready'].includes(t.post.words.stage);
   const needsPicture = (t) => t.post.picture.needed && !(t.post.picture.media && t.post.picture.media.usable);
@@ -4542,7 +4541,8 @@ app.get('/counts', mediaRoute((b, body, req) => {
 
 app.get('/needs', mediaRoute((b, body, req) => {
   const meta = CONNECTORS.list(b).find((a) => a.id === 'meta');
-  return buildNeeds({
+  const week = (planView(b).plan || {}).tasks || [];
+  const input = {
     messages: INBOX.list(b),
     actions: ACTIONS.list(b),
     media: MEDIA.list(b),
@@ -4550,11 +4550,11 @@ app.get('/needs', mediaRoute((b, body, req) => {
     posts: (() => {
       const actions = ACTIONS.list(b);
       return ((PLANS.current(b).plan || {}).tasks || []).filter((t) => t.postAt).map((t) => ({
-        topic: t.topic, platform: t.platform, postAt: t.postAt, done: t.done,
+        id: t.id, topic: t.topic, platform: t.platform, postAt: t.postAt, done: t.done,
         scheduled: Boolean(t.draft) && actions.some((a) => a.draft === t.draft && ['pending', 'scheduled', 'done', 'published', 'sent'].includes(a.status)),
       }));
     })(),
-    unfinished: unfinishedPosts(b),
+    unfinished: unfinishedPosts(b, week),
     tokens: TOKEN_EXPIRY.forApp('meta') || [],
     metaLinked: Boolean(meta && meta.linked),
     paused: actionsPaused(),
@@ -4564,7 +4564,12 @@ app.get('/needs', mediaRoute((b, body, req) => {
     joining: TEAM.list().filter((m) => m.waiting).length,
     followUps: FUNNEL.followUps({ messages: INBOX.list(b), contacts: CUSTOMERS.list(b) }),
     library: (() => { const lib = LIBRARY.get(b); return { items: lib.products.length + lib.facts.length, checkedAt: lib.updatedAt }; })(),
-  });
+  };
+  // A post whose words are ready and whose AI picture waits for its check
+  // asks for that check on its own row.
+  const onPosts = week.filter((t) => !t.done && ['ready'].includes(t.stage) && t.post.picture.media && t.post.picture.media.check === 'pending' && !t.post.picture.media.making)
+    .map((t) => t.post.picture.media.id);
+  return { ...buildNeeds(input), home: buildHome(input, { onPosts }) };
 }, { write: false }));
 app.get('/canva/thumb/:id', (req, res) => {
   const business = mediaBusiness(req.query.client);

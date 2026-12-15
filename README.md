@@ -146,10 +146,10 @@ Taking over the project: read "Next person: start here" at the end of
   drafts, profiles and briefs are never translated):
   - **Welcome**: shown until a business is picked in that browser. Set up
     my business, or open an existing one.
-  - **Home** is This week: **Needs you** first (messages to answer, AI
-    photos to check, anything that failed or waits for an OK), then this
-    week's posts as rows with the step each is on, then **How did it do?**
-    (posts that are out with no numbers yet). Every post starts from **New
+  - **Home** is This week: three numbers, **Do this first** (the most urgent
+    thing), **Also needs you** (Posts, Check AI work, Customers, Set-up), the
+    week as seven days, this week's posts with their next step, then **How
+    did it do?** (posts that are out and need their numbers typed). Every post starts from **New
     post**, which offers starts that follow the kind of business set at set up: a
     shop gets offer, news, short video, answer a customer; a company
     selling to other businesses gets company news, report,

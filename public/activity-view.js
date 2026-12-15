@@ -102,6 +102,43 @@
     w.document.close();
   }
 
+  // A waiting send: its brand check, then Approve or Not this time. Used on
+  // its Activity line and over Home (whole: with the words that go out).
+  async function mountApprove(box, id, client, done, { whole = false } = {}) {
+    let a;
+    try { a = ((await fetchJson(`/actions?client=${encodeURIComponent(client)}`)).actions || []).find((y) => y.id === id); } catch (err) { a = null; }
+    if (!a || a.status !== 'pending') { box.innerHTML = '<p class="ic-note">This is no longer waiting.</p>'; return; }
+    const warn = (a.warnings || []).map((w) => `<li class="warn">! ${esc(w)}</li>`).join('');
+    const what = whole ? `<div class="sched-summary">${esc(a.summary || '')}</div>${a.preview ? `<div class="approval-preview-label">Exactly what will go out</div><pre class="approval-preview" data-no-i18n>${esc(a.preview)}</pre>` : ''}` : '';
+    box.innerHTML = `
+      ${what}
+      ${a.proposedBy ? `<p class="ins-report-meta">Prepared by ${esc(a.proposedBy)}</p>` : ''}
+      <ul class="sched-results">${warn || '<li class="good">✓ Brand check: nothing flagged</li>'}</ul>
+      ${warn ? '<label class="approval-ack"><input type="checkbox" class="aa-ack"> I\'ve read the brand check and still want this to go out.</label>' : ''}
+      ${a.signOff ? `<label class="approval-ack signoff-ack"><input type="checkbox" class="aa-sign"> ${esc(a.signOff)}</label>` : ''}
+      <div class="approval-actions"><button type="button" class="confirm-btn aa-yes">Approve</button><button type="button" class="secondary-btn aa-no">Not this time</button></div>`;
+    const yes = box.querySelector('.aa-yes');
+    const decide = async (decision) => {
+      const ack = box.querySelector('.aa-ack'); const sign = box.querySelector('.aa-sign');
+      if (decision === 'approve' && ack && !ack.checked) { showToast('Tick that you read the brand check.', 'error'); return; }
+      if (decision === 'approve' && sign && !sign.checked) { showToast('Tick the sign-off box first.', 'error'); return; }
+      yes.disabled = true;
+      try {
+        const out = await postDashboard(`/actions/${encodeURIComponent(a.id)}/decide`, { decision, confirm: true, acknowledgeWarnings: Boolean(ack && ack.checked), signedOff: Boolean(sign && sign.checked) });
+        showToast(decision === 'reject' ? 'Not sent.' : (out.action.result || (out.action.status === 'scheduled' ? 'Approved. It goes out at its time.' : 'Approved.')), ['failed'].includes(out.action.status) ? 'error' : 'success');
+        refreshMenuCounts();
+        done();
+      } catch (err) { showToast(err.message, 'error'); yes.disabled = false; }
+    };
+    yes.addEventListener('click', () => decide('approve'));
+    box.querySelector('.aa-no').addEventListener('click', () => decide('reject'));
+  }
+  // The same, over the page it was opened from (Home).
+  function openApproval(id, done) {
+    const m = openModal({ title: 'Look and approve', size: 'md', html: '<div class="act-approve"><p class="ic-note">Loading the check…</p></div>' });
+    mountApprove(m.body.querySelector('.act-approve'), id, state.activeClient, () => { m.close(); done(); }, { whole: true });
+  }
+
   async function renderActivity(view) {
     const params = new URLSearchParams(location.hash.split('?')[1] || '');
     const client = state.activeClient;
@@ -166,37 +203,10 @@
       list.innerHTML = [...days].map(([k, xs]) => `<section><h2 class="act-day">${esc(dayName(k))}</h2><ul>${xs.map((x) => rowHtml(x, i++)).join('')}</ul></section>`).join('')
         || '<div class="empty-state">Nothing found</div>';
     }
-    // A waiting send, opened: its brand check, then Approve or Not this time.
-    async function fillApprove() {
+    const fillApprove = () => {
       const box = list.querySelector('.act-approve');
-      if (!box) return;
-      let a;
-      try { a = ((await fetchJson(`/actions?client=${encodeURIComponent(client)}`)).actions || []).find((y) => y.id === box.dataset.action); } catch (err) { a = null; }
-      if (!a || a.status !== 'pending') { box.innerHTML = '<p class="ic-note">This is no longer waiting.</p>'; return; }
-      const warn = (a.warnings || []).map((w) => `<li class="warn">! ${esc(w)}</li>`).join('');
-      box.innerHTML = `
-        ${a.proposedBy ? `<p class="ins-report-meta">Prepared by ${esc(a.proposedBy)}</p>` : ''}
-        <ul class="sched-results">${warn || '<li class="good">✓ Brand check: nothing flagged</li>'}</ul>
-        ${warn ? '<label class="approval-ack"><input type="checkbox" class="aa-ack"> I\'ve read the brand check and still want this to go out.</label>' : ''}
-        ${a.signOff ? `<label class="approval-ack signoff-ack"><input type="checkbox" class="aa-sign"> ${esc(a.signOff)}</label>` : ''}
-        <div class="approval-actions"><button type="button" class="confirm-btn aa-yes">Approve</button><button type="button" class="secondary-btn aa-no">Not this time</button></div>`;
-      const yes = box.querySelector('.aa-yes');
-      if (!yes) return;
-      const decide = async (decision) => {
-        const ack = box.querySelector('.aa-ack'); const sign = box.querySelector('.aa-sign');
-        if (decision === 'approve' && ack && !ack.checked) { showToast('Tick that you read the brand check.', 'error'); return; }
-        if (decision === 'approve' && sign && !sign.checked) { showToast('Tick the sign-off box first.', 'error'); return; }
-        yes.disabled = true;
-        try {
-          const out = await postDashboard(`/actions/${encodeURIComponent(a.id)}/decide`, { decision, confirm: true, acknowledgeWarnings: Boolean(ack && ack.checked), signedOff: Boolean(sign && sign.checked) });
-          showToast(decision === 'reject' ? 'Not sent.' : (out.action.result || (out.action.status === 'scheduled' ? 'Approved. It goes out at its time.' : 'Approved.')), ['failed'].includes(out.action.status) ? 'error' : 'success');
-          refreshMenuCounts();
-          renderActivity(view);
-        } catch (err) { showToast(err.message, 'error'); yes.disabled = false; }
-      };
-      yes.addEventListener('click', () => decide('approve'));
-      box.querySelector('.aa-no').addEventListener('click', () => decide('reject'));
-    }
+      if (box) mountApprove(box, box.dataset.action, client, () => renderActivity(view));
+    };
     const paintOld = paint;
     paint = (animate) => { paintOld(animate); fillApprove(); };
     paint(true);
@@ -227,5 +237,6 @@
     if (at) at.scrollIntoView({ block: 'center' });
   }
 
+  window.openApproval = openApproval;
   window.renderActivity = renderActivity;
 })();

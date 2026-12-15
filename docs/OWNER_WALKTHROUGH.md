@@ -152,9 +152,9 @@ days before a Meta token ends, and again once it has ended.
 
 ### Step A. Start the post (New post)
 
-Home shows **Needs you**, then this week's posts, each with the step it is
-on, then **How did it do?**: posts that are out and still need their
-numbers. Click a post to open it on **Posts**.
+Home shows three numbers, **Do this first**, what else needs you, the week
+day by day, then this week's posts, each with its next step in words. Click a
+post to open it on **Posts**.
 
 1. Click **New post** (top of Home or Posts, or in the menu), then
    **Promote an offer or product**.
@@ -251,16 +251,19 @@ off-brand lines. It suggests fixes; you decide.
 
 ### Step G. What needs you (Home)
 
-**Needs you** lists what only you can do, most urgent first (marked
-**Now**), each with one button: a post that didn't go out (**See why**),
-anything waiting for your OK, messages to answer (**Open
-Inbox**), an AI photo to check (**Compare and check**), a Meta token ending (**Settings**). When
-it says **Nothing needs you right now**, you are done.
+**Do this first** is the most urgent thing only you can do, with one button: a
+post that didn't go out (**See why**), something waiting for your OK (**Look
+and approve** opens it over Home), messages to answer (**Open Messages**).
+**Also needs you** holds the rest in up to four boxes: Posts, Check AI work,
+Customers and Set-up (the owner only). **Check all** shows the AI photos and
+videos one after another; **Skip** leaves one for later. When it says **All
+clear**, you are done.
 
-Under **How did it do?** you can type a post's numbers in one line, for
-example `serum post 1.2k views 40 likes`, and click **Read it**. It shows
-what it read (1,200 views · 40 likes) and which post; pick the post if more
-than one fits, then **Save**. A number with no word beside it is not read.
+**How did it do?** lists posts that are out and need their numbers typed.
+**Add the numbers** opens the post: type them in one line, for example
+`1.2k views 40 likes`, and click **Read it**. It shows what it read
+(1,200 views · 40 likes), then **Save**. A number with no word beside it is
+not read.
 
 ---
 

@@ -100,6 +100,7 @@ nothing can be posted or sent.
 | Sign-in, sign-up with the owner letting people in, two roles (Owner, Worker) | `team.js` | Tests; a worker signed in and was refused an owner-only change on the look-only copy; sign-up, waiting, Let in and Say no tried in a throwaway copy (13 Dec) |
 | Sign-in page: one card, show password, Caps Lock, GitHub and Google | `team-pages.js`, `team-login.js`, `public/signin.js` | Tests with stand-ins for Google and GitHub. Not tried with real Google or GitHub keys |
 | The bell (the owner hears what went out or did not; a worker, what they prepared) | `notices.js`, `public/notices-view.js` | Tests, looked at |
+| Home: three numbers, Do this first, boxes for the rest, the week as seven days, next steps in words, Check all one after another, approve over Home | `needs.js` `buildHome`, `public/home-view.js` | Tests; looked at on the look-only copy, 1280 and 390 px wide, light and dark. The approve window was looked at with a made-up send; no approval was pressed from it |
 | Counts on the menu (messages, posts to finish, waiting for an OK) | `GET /counts` | Looked at |
 | Live updates (counts, bell and Needs you catch up by themselves) | `live.js` | Tests; the page's connection looked at. A change reaching another open page was not tried, because the look-only copy refuses changes |
 | Activity: what went out, who prepared and approved it | `activity.js`, `public/activity-view.js` | Tests, looked at |

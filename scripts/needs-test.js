@@ -1,7 +1,7 @@
 // Needs you: only things the owner must act on, urgent first, capped.
 // Run: npm run test:needs
 const assert = require('assert');
-const { buildNeeds, MAX } = require('../needs');
+const { buildNeeds, buildHome, MAX } = require('../needs');
 
 let passed = 0;
 function test(name, fn) {
@@ -158,6 +158,57 @@ test('posts saved for later with no words come back after two days', () => {
   assert.match(idle.title, /^2 saved posts still waiting for words/);
   assert.strictEqual(idle.urgent, false);
   assert.strictEqual(buildNeeds({ now, unfinished: { total: 1, words: 1, picture: 0, when: 0, idle: 0 } }).items.some((i) => i.kind === 'idle'), false);
+});
+
+test('Home: one thing first, the rest in boxes, and the counts add up', () => {
+  const media = (id, kind) => ({ id, kind, source: 'gemini', check: 'pending', status: 'done', file: 'x', createdAt: now });
+  const h = buildHome({ now,
+    actions: [{ id: 'p1', status: 'pending', summary: 'Instagram post', createdAt: iso(-1), expiresAt: iso(5) }],
+    messages: [{ status: 'new', receivedAt: iso(-2) }, { status: 'new', receivedAt: iso(-1) }],
+    followUps: 3, joining: 1,
+    media: [media('a', 'photo'), media('b', 'video'), media('c', 'video')],
+  });
+  assert.strictEqual(h.first.go.approve, 'p1');
+  assert.deepStrictEqual(h.groups.map((g) => [g.id, g.count]), [['checks', 3], ['customers', 5], ['setup', 1]]);
+  assert.strictEqual(h.total, 1 + 3 + 5 + 1);
+  assert.strictEqual(h.waiting, 2);
+  assert.deepStrictEqual(h.groups[0].items.map((i) => i.media).sort(), ['photo', 'video', 'video']);
+  assert.deepStrictEqual(h.groups[1].items.map((i) => i.kind), ['inbox', 'followup']); // messages before follow-ups
+});
+
+test('Home: nothing to do has no first thing and no boxes', () => {
+  assert.deepStrictEqual(buildHome({ now }), { total: 0, waiting: 0, first: null, groups: [] });
+  // Posts still being made have their own rows, so they are not counted here.
+  assert.strictEqual(buildHome({ now, unfinished: { total: 2, words: 2, picture: 0, when: 0, idle: 0 } }).total, 0);
+});
+
+test('Home: more than the cap is still counted in full', () => {
+  const media = Array.from({ length: 12 }, (_, i) => ({ id: `m${i}`, kind: 'photo', source: 'gemini', check: 'pending', file: 'x.png', createdAt: now - i }));
+  const h = buildHome({ now, media });
+  assert.strictEqual(h.total, 12);
+  assert.strictEqual(h.groups[0].items.length, 11); // the first one is the top card
+});
+
+test('Home: a check that is a post\'s next step is asked on the post only', () => {
+  const media = [{ id: 'a', kind: 'photo', source: 'gemini', check: 'pending', file: 'x.png', createdAt: now }];
+  assert.strictEqual(buildHome({ now, media }).total, 1);
+  assert.strictEqual(buildHome({ now, media }, { onPosts: ['a'] }).total, 0);
+});
+
+test('Home: a post that failed days ago does not stay first', () => {
+  const messages = [{ status: 'new', receivedAt: iso(-1) }];
+  const failed = (h) => [{ id: 'f', status: 'failed', summary: 'x', createdAt: iso(h) }];
+  assert.strictEqual(buildHome({ now, messages, actions: failed(-5) }).first.kind, 'failed');
+  const old = buildHome({ now, messages, actions: failed(-24 * 5) });
+  assert.strictEqual(old.first.kind, 'inbox');
+  assert.deepStrictEqual(old.groups.map((g) => g.id), ['posts']);
+  assert.strictEqual(buildHome({ now, actions: failed(-24 * 5) }).first.kind, 'failed'); // unless it is all there is
+});
+
+test('Home: the Set-up box is the owner\'s', () => {
+  const input = { now, library: { items: 3, checkedAt: '' }, messages: [{ status: 'new', receivedAt: iso(-1) }] };
+  assert.deepStrictEqual(buildHome({ ...input, role: 'admin' }).groups.map((g) => g.id), ['setup']);
+  assert.deepStrictEqual(buildHome({ ...input, role: 'worker' }).groups, []);
 });
 
 console.log(`\n${passed} passed`);

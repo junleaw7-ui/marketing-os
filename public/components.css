@@ -2007,12 +2007,116 @@ fieldset > .bo-money { margin-top: 10px; }
   .vt-glow { display: none; }
 }
 
-/* Home = This week (12 Dec 2026): the Posts rows, each opening its post. */
-.home-week { margin: 0 0 24px; }
-.home-week-title { margin: 22px 0 6px; font-size: var(--fs-lg); }
-.home-week .post-row { text-decoration: none; }
-.home-week-acts { margin-top: 12px; }
-.home-week-acts a { width: auto; text-decoration: none; }
+/* ---------- Home (home-view.js) ----------
+   One black button (New post), one dark card (Do this first), the rest calm. */
+.hm { display: flex; flex-direction: column; gap: 24px; }
+.hm > * { min-width: 0; }
+#view .hm-h { margin: 0 0 10px; font-size: var(--fs-lg); }
+.hm-h-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.hm-link { color: var(--accent); font-size: var(--fs-sm); font-weight: 600; text-decoration: none; padding: 6px 0; }
+.hm-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+.hm-tiles { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 10px; }
+.hm-tile { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 12px 16px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); color: var(--ink); text-decoration: none; }
+a.hm-tile { transition: border-color 160ms ease, transform 160ms var(--ease-out); }
+a.hm-tile:hover { border-color: var(--ink); transform: translateY(-1px); }
+.hm-tile b { font: 700 var(--fs-2xl)/1.15 var(--font-display); font-variant-numeric: tabular-nums; }
+.hm-tile b i { color: var(--text-secondary); font: 500 var(--fs-md) var(--font); }
+.hm-tile > span { color: var(--text-secondary); font-size: var(--fs-sm); }
+
+.hm-first { display: flex; align-items: center; gap: 16px; padding: 18px 20px; border-radius: 18px; background: #161514; color: #fff; }
+html.dark .hm-first { background: #2a2825; }
+.hm-first > div { flex: 1; min-width: 0; }
+.hm-first img { width: 56px; height: 56px; border-radius: 12px; object-fit: cover; }
+.hm-first small { color: #ffb39f; font-size: var(--fs-sm); font-weight: 600; }
+#view .hm-first h2 { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; margin: 2px 0 0; color: #fff; font-size: var(--fs-xl); line-height: 1.3; overflow-wrap: anywhere; }
+.hm-first p { margin: 4px 0 0; color: #d8d2c6; font-size: var(--fs-sm); }
+.hm-first-go { flex: none; display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 18px; border: 0; border-radius: 12px; background: var(--tomato); color: #161514; font: 700 var(--fs-md) var(--font); text-decoration: none; cursor: pointer; transition: transform 160ms var(--ease-out), background 160ms ease; }
+.hm-first-go:hover { background: #ff7354; transform: translateY(-1px); }
+.hm-first-go:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.hm-clear { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 14px 16px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); font-size: var(--fs-md); }
+.hm-clear svg { color: var(--success); }
+.hm-clear em { font-style: normal; font-weight: 600; }
+.hm-clear .hm-link { margin-left: auto; }
+
+.hm-boxes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 10px; }
+.hm-box { min-width: 0; padding: 12px 8px 8px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
+#view .hm-box h3 { display: flex; align-items: center; justify-content: space-between; margin: 0 8px 4px; font-size: var(--fs-md); }
+.hm-box h3 b { color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.hm-box ul { margin: 0; padding: 0; list-style: none; }
+.hm-line { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: 6px 8px; border: 0; border-radius: 9px; background: none; color: var(--ink); font: 400 var(--fs-sm)/1.35 var(--font); text-align: left; text-decoration: none; cursor: pointer; transition: background 140ms ease; }
+.hm-line:hover { background: var(--fill); }
+.hm-line > span { flex: 1; min-width: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.hm-line em { color: var(--accent); font-style: normal; font-weight: 600; white-space: nowrap; }
+.hm-line svg { flex: none; color: var(--text-secondary); transition: transform 160ms var(--ease-out); }
+.hm-line:hover svg { transform: translateX(2px); }
+
+.home-week { margin: 0; }
+.hm-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; margin: 0 0 12px; padding: 0; list-style: none; }
+.hm-day { position: relative; display: flex; flex-direction: column; gap: 4px; min-height: 92px; padding: 7px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.hm-day.is-today { border: 2px solid var(--ink); padding: 6px; }
+.hm-day.is-past { background: none; }
+.hm-day-n { display: flex; justify-content: space-between; padding: 0 2px; color: var(--text-secondary); font-size: var(--fs-xs); }
+.hm-day.is-today .hm-day-n, .hm-day-n b { color: var(--ink); font-weight: 700; }
+.hm-day .cal-ev { text-decoration: none; cursor: pointer; }
+.hm-day .cal-ev-dot { display: none; }
+.hm-add, .hm-more { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 28px; border: 0; border-radius: 8px; background: none; color: var(--text-secondary); font: 600 var(--fs-xs) var(--font); cursor: pointer; }
+.hm-add { margin: auto 0; transition: color 140ms ease, background 140ms ease; }
+.hm-add:hover, .hm-more:hover, .hm-add:focus-visible { background: var(--fill); color: var(--ink); }
+.hm-tap { display: none; }
+.hm-none { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 0; color: var(--text-secondary); font-size: var(--fs-md); }
+
+#view .hm-row { grid-template-columns: auto minmax(0, 1fr) auto 18px; text-decoration: none; }
+.hm-step { display: inline-flex; align-items: baseline; gap: 6px; padding: 4px 11px; border-radius: 999px; background: var(--fill); color: var(--ink); font-size: var(--fs-sm); font-weight: 600; white-space: nowrap; }
+.hm-step small { color: inherit; font-size: var(--fs-xs); font-weight: 500; }
+.hm-step.is-todo { background: var(--tomato-soft); color: var(--tomato-ink); }
+/* Ready and Goes out wear the Calendar's colours, as on the days above. */
+.hm-step.is-ready { background: var(--sky); color: var(--blue-ink); }
+.hm-step.is-good { background: var(--mint); color: var(--grass); }
+.hm-step.is-set { background: var(--violet-soft); color: var(--ink); }
+.hm-step.is-bad { background: var(--danger); color: #fff; }
+html.dark .hm-step.is-bad { color: #161514; }
+.hm-step.is-link { background: none; color: var(--accent); padding: 4px 0; }
+#media-modal .studio-row:has(#mc-skip) { display: flex; flex-wrap: nowrap; gap: 10px; }
+#media-modal .studio-row:has(#mc-skip) .run-btn { flex: 1; width: auto; }
+#media-modal #mc-skip { width: auto; }
+.mos-modal .act-approve { display: flex; flex-direction: column; gap: 12px; }
+.mos-modal .act-approve > * { margin: 0; }
+.mc-count { margin-left: 8px; color: var(--text-secondary); font: 500 var(--fs-sm) var(--font); }
+
+/* The first time only: each part rises in turn. */
+.hm.is-in > * { animation: lv-rise 0.4s var(--ease-out) both; }
+.hm.is-in > :nth-child(2) { animation-delay: 60ms; }
+.hm.is-in > :nth-child(3) { animation-delay: 120ms; }
+.hm.is-in > :nth-child(n + 4) { animation-delay: 180ms; }
+
+@container page (max-width: 640px) {
+  .hm { gap: 20px; }
+  .hm-tiles { gap: 6px; }
+  .hm-tile { padding: 10px 11px; }
+  .hm-tile > span { font-size: var(--fs-xs); line-height: 1.3; }
+  .hm-first { flex-wrap: wrap; padding: 16px; }
+  .hm-first-go { width: 100%; }
+  .hm-line { min-height: 44px; }
+  /* Seven small days; the whole day is the button, its posts are dots. */
+  .hm-days { gap: 4px; }
+  #view .hm-day { flex-flow: row wrap; align-content: flex-start; justify-content: center; min-height: 66px; padding: 6px 2px; }
+  .hm-day-n { flex: 0 0 100%; flex-direction: column; align-items: center; gap: 1px; padding: 0; }
+  .hm-day-n b { font-size: var(--fs-md); }
+  .hm-day .cal-ev { width: auto; padding: 0; border: 0; background: none; pointer-events: none; }
+  .hm-day .cal-ev-dot { display: block; }
+  .hm-day .cal-ev-apps, .hm-day .cal-ev-t, .hm-more, .hm-add span { display: none; }
+  .hm-add { min-height: 0; margin: 0; }
+  .hm-tap { display: block; position: absolute; inset: 0; border: 0; border-radius: 12px; background: none; cursor: pointer; }
+  #view .hm-row { grid-template-columns: auto minmax(0, 1fr) 18px; }
+  .hm-row .hm-step { grid-column: 2 / 4; justify-self: start; }
+  .hm-row .post-chev { grid-column: 3; grid-row: 1; }
+  .hm-row .post-name b { white-space: normal; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hm.is-in > * { animation: none; }
+  a.hm-tile:hover, .hm-first-go:hover, .hm-line:hover svg { transform: none; }
+}
 
 /* ---------- The team (team-view.js) ---------- */
 .sb-me { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px 4px; border-top: 1px solid var(--border); margin-top: 6px; }

@@ -8,10 +8,12 @@
 (function () {
   const G = {
     home: { title: 'Home', shot: 'home', steps: [
-      'Needs you, at the top, lists what is waiting for you: posts to approve, messages to answer, follow-ups.',
-      'Press New post to start one, or Plan my week to get the week planned for you.',
-      'Each post this week shows the step it is on. Click it to carry on where it stopped.',
-      'How did it do? asks for the numbers of posts that are out but have none yet.',
+      'The three numbers show what needs you, the posts out this week and the customer messages waiting.',
+      'Do this first is the most urgent thing. Its button does it, or opens the page where you do it.',
+      'Also needs you holds the rest in boxes. Check all shows the AI photos and videos one after another.',
+      'This week shows each post on its day. Click a post to open it, or Add on an empty day.',
+      'Under the days, each post says its next step. Click it to carry on where it stopped.',
+      'How did it do? lists posts that are out and need you to type their numbers.',
     ] },
     posts: { title: 'Posts', shot: 'posts', steps: [
       'Each row is one post: the app, the topic, its step dots and what it still needs. The soonest post day is first.',
