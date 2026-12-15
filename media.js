@@ -435,6 +435,43 @@ const ffmpegTools = {
     await runFfmpeg(['-i', inFile, '-t', String(maxSecs), '-vf', 'scale=-2:480,fps=2', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '32', '-pix_fmt', 'yuv420p',
       '-c:a', 'aac', '-ac', '1', '-b:a', '32k', '-movflags', '+faststart', out]);
   },
+  // The last edit of an Ad film (ad-film.js): joined shots (each already
+  // made by shot(), so 1080x1920 30 fps), the hook on screen for the first
+  // 2 seconds, the owner's real logo on the last 2, and a music bed with the
+  // clips' own sound turned down under it. The AI never draws the logo.
+  async film(joined, out, { hook = '', music = '', logo = '', secs = 15 } = {}) {
+    const args = ['-i', joined];
+    let n = 1;
+    const musicIn = music ? n++ : -1;
+    if (music) args.push('-stream_loop', '-1', '-i', music);
+    const logoIn = logo ? n++ : -1;
+    if (logo) args.push('-i', logo);
+    const textFile = `${out}.hook.txt`;
+    let vf = '[0:v]setsar=1';
+    if (hook) {
+      fs.writeFileSync(textFile, wrapSubtitle(hook, 20));
+      const font = subtitleFont();
+      const esc = (p) => p.replace(/\\/g, '/').replace(/:/g, '\\:').replace(/'/g, "\\'");
+      vf += `,drawtext=${font ? `fontfile='${esc(font)}':` : ''}textfile='${esc(textFile)}':fontsize=76:fontcolor=white:text_align=C:line_spacing=12:box=1:boxcolor=black@0.55:boxborderw=26:x=(w-text_w)/2:y=h*${SUBTITLE_Y}:enable='lt(t,2)'`;
+    }
+    vf += '[v0]';
+    let last = '[v0]';
+    if (logo) {
+      const from = Math.max(0, secs - 2);
+      vf += `;[${logoIn}:v]scale=420:-1[lg];[v0][lg]overlay=x=(W-w)/2:y=H*0.72:enable='gte(t,${from})'[v1]`;
+      last = '[v1]';
+    }
+    const af = music
+      ? `;[0:a]volume=0.35[ca];[${musicIn}:a]aresample=48000,aformat=channel_layouts=stereo,volume=0.8,afade=t=out:st=${Math.max(0, secs - 1.5)}:d=1.5[mu];[ca][mu]amix=inputs=2:duration=first:normalize=0[a]`
+      : ';[0:a]anull[a]';
+    try {
+      await runFfmpeg([...args, '-filter_complex', `${vf}${af}`, '-map', last, '-map', '[a]', '-t', String(secs),
+        '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-pix_fmt', 'yuv420p', '-r', '30',
+        '-c:a', 'aac', '-ar', '48000', '-ac', '2', '-b:a', '128k', '-movflags', '+faststart', out]);
+    } finally {
+      fs.rmSync(textFile, { force: true });
+    }
+  },
   // A photo cut to 9:16 around its middle, for an AI clip that becomes a shot.
   async portrait(photo, out) {
     await runFfmpeg(['-i', photo, '-vf', "crop='min(iw,ih*9/16)':'min(ih,iw*16/9)',scale=-2:1920", '-frames:v', '1', '-q:v', '2', out]);
@@ -1471,6 +1508,151 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
     return { item: view(item) };
   }
 
+  /* ---------- Ad film pictures and clips (ad-film.js, 15 Dec 2026) ---------- */
+  // One picture for an Ad film: a keyframe, a scene, a mood, a pose, a person
+  // or Your model's sheet. Pictures sent to Gemini, in this order:
+  // - base: a picture to change (a new light on a chosen scene),
+  // - the product: placed alone on an empty picture (exact) or the owner's
+  //   photo (ai, when a hand holds it), never redrawn from words,
+  // - refs: pictures to follow (Your model's sheet, the chosen place).
+  // A picture with the product starts as "needs check" and gets the real
+  // product put back over the drawn one; one with no product needs no check.
+  const PERSON_RULES = 'Any person is a believable adult, natural and respectful, dressed modestly for Malaysia, with a calm, natural expression; no celebrity or real person. No words, letters, logos or watermarks anywhere.';
+  async function drawPicture(business, { prompt, aspect = '9:16', productId = '', productMode = 'exact', base = '', refs = [], title = '', meta = {} } = {}) {
+    if (!geminiKey()) return { error: 'Gemini is not set up: add GEMINI_API_KEY to .env and restart the dashboard.' };
+    if (!CANVAS[aspect]) return { error: 'Pick a size.' };
+    const u = usage();
+    if (u.images + 1 > cfg.dailyImages) return { error: `Today's limit of ${cfg.dailyImages} AI photos is reached (${u.images} made). It resets tomorrow, or change media.dailyImages in settings.json.` };
+    const parts = [];
+    const notes = [];
+    let n = 0;
+    const baseItem = base ? getItem(business, base) : null;
+    if (base && (!baseItem || !baseItem.file)) return { error: 'The picture to change is gone.' };
+    if (baseItem) {
+      const buf = fs.readFileSync(path.join(dirFor(business), baseItem.file));
+      parts.push({ inlineData: { mimeType: (sniffImage(buf) || {}).mime || 'image/jpeg', data: buf.toString('base64') } });
+      n += 1; notes.push(`Picture ${n} is the scene to change: keep its place, objects, people and framing exactly the same.`);
+    }
+    let s = null;
+    let placed = null;
+    if (productId && !baseItem) {
+      s = usableSource(business, productId);
+      if (s.error) return s;
+      let sendBuf = s.buf; let sendMime = s.type.mime;
+      if (keepReal && productMode === 'exact' && cutTools.place) {
+        const real = realOf(business, s.src);
+        if (!cutReady(business, getItem(business, real && real.id))) step('Cutting your product out of your photo (the first time takes a few minutes)');
+        const cut = await ensureCutout(business, real);
+        if (cut) {
+          const [W, H] = CANVAS[aspect];
+          const placedFile = path.join(dirFor(business), `${real.id}-placed-${aspect.replace(':', 'x')}.jpg`);
+          try {
+            const r = await cutTools.place({ cutoutFile: path.join(dirFor(business), cut.file), cutBox: cut.box, W, H, outFile: placedFile });
+            placed = r.box; sendBuf = fs.readFileSync(placedFile); sendMime = 'image/jpeg';
+          } catch (err) { log(`[film-picture] could not place the product, the AI poses it: ${err.message}`); }
+        }
+      }
+      parts.push({ inlineData: { mimeType: sendMime, data: sendBuf.toString('base64') } });
+      n += 1;
+      notes.push(placed ? `Picture ${n}: ${KEEP_PLACED}` : `Picture ${n} is the real product. ${KEEP_PRODUCT.replace('No people unless the setting asks for them, and never show a face clearly.', 'A person may hold or use it as the scene says, without covering the front label.')}`);
+    }
+    for (const id of refs.filter(Boolean).slice(0, 2)) {
+      const r = getItem(business, id);
+      if (!r || !r.file) continue;
+      const buf = fs.readFileSync(path.join(dirFor(business), r.file));
+      parts.push({ inlineData: { mimeType: (sniffImage(buf) || {}).mime || 'image/jpeg', data: buf.toString('base64') } });
+      n += 1;
+      notes.push(r.role === 'model' ? `Picture ${n} is the person to show: the same face, hair and build in every picture.` : `Picture ${n} shows the place and light to match.`);
+    }
+    const text = [clean(prompt, 1600), ...notes, PERSON_RULES].join(' ');
+    addUsage('images', 1);
+    let r;
+    try {
+      const res = await fetchFn(`${geminiBase}/v1beta/models/${encodeURIComponent(cfg.imageModel)}:generateContent`, {
+        method: 'POST', headers: { 'x-goog-api-key': geminiKey(), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text }, ...parts] }], generationConfig: { responseModalities: ['TEXT', 'IMAGE'], imageConfig: { aspectRatio: aspect } } }),
+      });
+      const data = await res.json().catch(() => ({}));
+      r = res.ok ? readGeminiImage(data) : { error: res.status === 429 ? 'Gemini is busy or the quota is used up. Wait a minute and try again.' : `Gemini said: ${(data.error && data.error.message) || `HTTP ${res.status}`}` };
+    } catch (err) { r = { error: `Couldn't reach Gemini: ${err.message}` }; }
+    if (r.error) { addUsage('images', -1); log(`[film-picture] ${business || 'marketing-os'} failed: ${r.reason || ''} ${r.error}`); return { error: r.error }; }
+    const buf = Buffer.from(r.base64, 'base64');
+    const type = sniffImage(buf);
+    if (!type) { addUsage('images', -1); return { error: 'Gemini sent back a file that is not a picture.' }; }
+    const { id, file } = saveFile(business, type.ext, buf);
+    const product = Boolean(s || (baseItem && baseItem.rootId));
+    const rootFrom = s ? s.src : baseItem && baseItem.rootId ? getItem(business, baseItem.rootId) : null;
+    const item = {
+      id, kind: 'photo', source: 'gemini', file, title: clean(title, 80) || 'Ad film picture', aspect, model: cfg.imageModel, prompt: text,
+      ...(rootFrom ? { parentId: rootFrom.id, rootId: rootFrom.rootId || rootFrom.id } : {}),
+      pose: placed ? 'exact' : 'ai', check: product ? 'pending' : 'ok', ...(product ? {} : { noProduct: true, checkedAt: now() }),
+      createdAt: now(), ...meta,
+    };
+    const idx = readIndex(business);
+    idx.items.push(item);
+    writeIndex(business, idx);
+    log(`[film-picture] ${business || 'marketing-os'} ${id} ${product ? `product ${placed ? 'exact' : 'ai'}` : 'no product'}${base ? ` from ${base}` : ''}`);
+    if (!keepReal || !rootFrom) return { item: view(item) };
+    const fields = await putRealBack(business, rootFrom, item, placed || (baseItem && baseItem.realProduct ? baseItem.productBox : null))
+      .catch((err) => ({ realProduct: false, realNote: `Your real product could not be put in (${err.message}). This is the AI's copy of it.` }));
+    return { item: view(update(business, id, fields) || item) };
+  }
+
+  // One clip for an Ad film shot: a checked keyframe, made to move for
+  // `secs` seconds (Kling's own sound kept), saved as `out`. Waits for it.
+  async function filmClip(business, { frameId, prompt, secs = 3, out } = {}) {
+    if (!hfKey()) throw new Error('Higgsfield is not set up: add HF_CREDENTIALS to .env.local and restart.');
+    const f = getItem(business, frameId);
+    if (!f || !f.file) throw new Error('A picture for this shot is missing.');
+    if (f.check !== 'ok' && f.check !== 'real') throw new Error('Tick "The product looks the same as my real one" on every picture first.');
+    const u = usage();
+    if ((u.videoSeconds || 0) + secs > cfg.dailyVideoSeconds) throw new Error(`This would go over today's limit of ${cfg.dailyVideoSeconds} seconds of AI video. It resets tomorrow.`);
+    const m = VIDEO_MODELS[cfg.videoModel];
+    const sound = Boolean(m.alwaysSound || m.sound);
+    const buf = fs.readFileSync(path.join(dirFor(business), f.file));
+    const full = [clean(prompt, 450), f.noProduct ? 'Realistic, calm motion. No text or captions on screen.' : KEEP_PRODUCT_VIDEO_PERSON, sound ? VIDEO_SOUND : ''].filter(Boolean).join(' ');
+    addUsage('videos', 1);
+    addUsage('videoSeconds', secs);
+    let part;
+    try {
+      part = await submitPart(cfg.videoModel, buf, (sniffImage(buf) || {}).mime || 'image/jpeg', full, Math.max(3, secs), { aspect: m.aspects ? '9:16' : undefined, sound });
+    } catch (err) { addUsage('videos', -1); addUsage('videoSeconds', -secs); throw err; }
+    log(`[film-clip] ${business || 'marketing-os'} submitted request=${part.requestId} from ${frameId}`);
+    const until = now() + cfg.videoTimeoutMin * 60000;
+    for (;;) {
+      await wait(pollMs);
+      if (now() > until) throw new Error(`a clip was not ready after ${cfg.videoTimeoutMin} minutes (request ${part.requestId})`);
+      const res = await fetchFn(part.statusUrl, { headers: hfHeaders() }).catch(() => null);
+      const data = res && res.ok ? await res.json().catch(() => ({})) : {};
+      if (data.status === 'completed') {
+        const url = data.video && data.video.url;
+        if (!url || !/^https:\/\//.test(url)) throw new Error('Higgsfield finished but sent no video link');
+        const vid = await fetchFn(url);
+        const clip = Buffer.from(await vid.arrayBuffer());
+        if (!vid.ok || !isMp4(clip)) throw new Error('a clip could not be downloaded');
+        fs.writeFileSync(out, clip);
+        fetchFn(`${hfBase}/requests/${encodeURIComponent(part.requestId)}`, { method: 'DELETE', headers: hfHeaders() }).catch(() => {});
+        return { requestId: part.requestId, model: cfg.videoModel, prompt: full };
+      }
+      if (['failed', 'nsfw', 'canceled'].includes(data.status)) {
+        addUsage('videos', -1); addUsage('videoSeconds', -secs);
+        throw new Error(data.status === 'nsfw' ? NSFW_MSG : 'Higgsfield could not make a clip. You were not charged for it.');
+      }
+    }
+  }
+
+  // A finished file made elsewhere (an Ad film version, a logo, music)
+  // added to Photos & videos. fields: kind, file (already in dirFor), etc.
+  function register(business, fields) {
+    const item = { createdAt: now(), ...fields, id: ID_RE.test(String(fields.id || '')) ? fields.id : newId() };
+    const idx = readIndex(business);
+    idx.items.push(item);
+    writeIndex(business, idx);
+    return view(item);
+  }
+  const rateUsd = () => (VIDEO_MODELS[cfg.videoModel] || {}).rateUsd || null;
+  const itemOf = (business, id) => getItem(business, id);
+
   // After a restart, keep checking videos that were still being made.
   function resume(businesses) {
     for (const b of businesses) {
@@ -1480,7 +1662,7 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
     }
   }
 
-  return { status, list, fileOf, addUpload, addCanva, canvaSource, setCanvaMedia, generateImages, setCheck, remove, estimateVideo, startVideo, cancelVideo, pollOnce, resume, addClip, joinShots, makeVideo, estimateMake, isId: (id) => ID_RE.test(String(id)) };
+  return { status, list, fileOf, addUpload, addCanva, canvaSource, setCanvaMedia, generateImages, setCheck, remove, estimateVideo, startVideo, cancelVideo, pollOnce, resume, addClip, joinShots, makeVideo, estimateMake, drawPicture, filmClip, register, rateUsd, itemOf, dirFor, newId, isId: (id) => ID_RE.test(String(id)) };
 }
 
 module.exports = { createMedia, ffmpegTools, priceFrom, planParts, LENGTHS, buildImagePrompt, buildWrittenImagePrompt, buildVideoPrompt, buildWrittenVideoPrompt, readGeminiImage, sniffImage, wrapSubtitle, checkSpeech, PRESETS, MOTIONS, VIDEO_MODELS, SHOTS, SHOT_SECS, MAX_SPOKEN_WORDS };

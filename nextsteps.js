@@ -380,7 +380,7 @@ const ageDays = (p) => {
   const at = Date.parse((p.results && p.results.at) || '');
   return Number.isNaN(from) || Number.isNaN(at) ? null : (at - from) / DAY;
 };
-const WHAT = { hook: 'hook', show: 'middle shot', ask: 'last shot' };
+const WHAT = { hook: 'hook', 'hook-c': 'hook', show: 'middle shot', ask: 'last shot' };
 
 function testCards(posts) {
   const byId = new Map(posts.map((p) => [p.id, p]));

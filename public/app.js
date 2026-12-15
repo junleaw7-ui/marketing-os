@@ -1913,6 +1913,7 @@ async function renderSettingsPage(view) {
         <h2>Ads</h2>
         <p>Loading…</p>
       </div>
+      <div class="settings-card" id="settings-films"></div>
       <div class="settings-card" id="settings-team">
         <h2>Team</h2>
         <p>Loading…</p>
@@ -1947,6 +1948,7 @@ async function renderSettingsPage(view) {
   renderCommandCenters(document.getElementById('settings-usage'), history, Object.fromEntries(skills.map((s) => [s.skillName, s])));
   renderSendingCard(document.getElementById('settings-sending'));
   renderAdsCard(document.getElementById('settings-ads'));
+  if (typeof renderFilmLimitCard === 'function') renderFilmLimitCard(document.getElementById('settings-films'));
   renderBackupCard(document.getElementById('settings-backup'));
   renderTeamCard(document.getElementById('settings-team'));
   loadBusinessType().then((t) => {
@@ -3141,6 +3143,8 @@ async function renderProfile(view) {
         </div>
       </div>
 
+      <div class="onboard-section" id="pf-logo"></div>
+
       <div class="onboard-section" id="pf-versions">
         <h2>${licon('history', 20)} Versions</h2>
         <div id="pf-version-list"><p class="ins-report-meta">Loading…</p></div>
@@ -3159,6 +3163,7 @@ async function renderProfile(view) {
   `;
 
   renderBrandVersions(client, savedText);
+  if (typeof renderLogoCard === 'function') renderLogoCard(document.getElementById('pf-logo'));
 
   // The profile text on the page: changed by ticked facts or an AI
   // suggestion, and kept only when the owner clicks Save.
@@ -6101,6 +6106,33 @@ function planFormHtml(plan, again) {
       <div id="week-steps"></div>
     </div>`;
 }
+// Make the videos for me: an Ad film for each video post of the week that
+// has no video, planned and drawn up to its one stop (ad-film.js). No clip
+// is made and nothing is paid until the owner opens each one.
+const isVideoTask = (t) => /script-writing|video-production/.test(t.skill || '') || /reels|tiktok|youtube|shorts|video/i.test(`${t.platform || ''} ${t.topic || ''}`);
+function filmWeekHtml(plan) {
+  const n = plan.tasks.filter((t) => isVideoTask(t) && !t.testOf && !t.done && !t.media).length;
+  if (!n) return '';
+  return `<div class="week-films" id="week-films">${licon('clapperboard', 16)} <span>${n} video ${n === 1 ? 'post has' : 'posts have'} no video yet.</span>
+    <button type="button" class="secondary-btn" data-film-week>Make the videos for me</button><div data-film-week-step></div></div>`;
+}
+function wireFilmWeek(el, client, rerender) {
+  const box = el.querySelector('#week-films');
+  if (!box) return;
+  const key = `${client}|film-week`;
+  const btn = box.querySelector('[data-film-week]');
+  btn.addEventListener('click', () => RUNS.start({ key, client, label: 'Making this week\'s Ad films', href: '#/posts', url: '/films/week', body: { clientName: client } }));
+  RUNS.bind(key, box, {
+    busy: (run) => { btn.disabled = true; box.querySelector('[data-film-week-step]').innerHTML = run ? RUNS.stepsHtml(run) : ''; },
+    idle: () => { btn.disabled = false; box.querySelector('[data-film-week-step]').innerHTML = ''; },
+    done: (out) => {
+      const n = (out.films || []).length;
+      showToast(`${n} Ad film${n === 1 ? '' : 's'} drawn. Open each video post's Add a video to check the pictures and the cost.${out.stopped ? ` One stopped: ${out.stopped}` : ''}`, 'success');
+      rerender();
+    },
+    fail: (err) => { btn.disabled = false; showToast(err.message, 'error'); },
+  });
+}
 function wirePlanForm(root, client) {
   root.querySelector('#week-plan-btn').addEventListener('click', () => {
     const posts = Number(root.querySelector('#week-hours').value);
@@ -6188,6 +6220,7 @@ async function renderHomeWeek(el) {
           </div>
         </div>
         ${learnHtml(data.learn, false)}
+        ${filmWeekHtml(plan)}
         ${postListHtml(plan, sched)}
       </section>`;
   }
@@ -6230,6 +6263,7 @@ async function renderHomeWeek(el) {
 
   if (!hasPlan) return;
 
+  wireFilmWeek(el, client, rerender);
   wirePostCards(el, plan, client, rerender, sched);
   bindPostWords(el, plan, client, rerender);
   // While Canva makes a poster for a post, look again every 10 seconds.
@@ -7076,8 +7110,8 @@ async function renderStudio(view, opts = {}) {
         <div class="studio-split">
         <div class="studio-show" id="st-show-video"></div>
         <div class="studio-form">
-        ${st.shots ? `<div class="studio-chips vp-mode" role="radiogroup" aria-label="Kind of video">${radio('st-vmode', [['plan', `${st.shots.secs * 3}-second video`], ['one', 'One clip']])}</div>
-        <div id="st-vplan"></div>` : ''}
+        ${st.shots ? `<div class="studio-chips vp-mode" role="radiogroup" aria-label="Kind of video">${radio('st-vmode', [['plan', `${st.shots.secs * 3}-second video`], ['film', 'Ad film'], ['one', 'One clip']])}</div>
+        <div id="st-vplan"></div><div id="st-vfilm" hidden></div>` : ''}
         <div id="st-vone">
         <div class="studio-chips" role="radiogroup" aria-label="Camera movement">${radio('st-motion', Object.entries(st.motions))}</div>
         <div class="studio-row">
@@ -7397,14 +7431,38 @@ async function renderStudio(view, opts = {}) {
   // One idea, one 15-second video (video-plan.js). It opens first unless a
   // draft brought single-clip settings.
   let plan = null;
+  let film = null;
   const planBox = view.querySelector('#st-vplan');
   if (planBox) {
     const oneBox = view.querySelector('#st-vone');
-    const setMode = (m) => { planBox.hidden = m !== 'plan'; oneBox.hidden = m === 'plan'; };
-    const start = hand && hand.videoPlan ? 'plan' : hand && hand.motion ? 'one' : 'plan';
+    const filmBox = view.querySelector('#st-vfilm');
+    // Ad film (ad-film-view.js): mounted the first time it is picked, or
+    // straight away when Make from this on an idea opened this page.
+    const mountFilm = () => {
+      if (film || typeof AdFilm === 'undefined') return;
+      film = AdFilm.mount(filmBox, {
+        client, postId: (hand && hand.taskId) || '', hand: hand && hand.adFilm, items: () => items, photo: pick, reload,
+        compare: (item) => openMediaCompare(item, items, reload), runFor,
+        canMake: () => st.gemini.ready, aiReady: () => st.higgsfield.ready && !videoLimit(),
+      });
+    };
+    // The storyboard needs the whole width: the preview beside it steps aside.
+    const setMode = (m) => {
+      planBox.hidden = m !== 'plan'; filmBox.hidden = m !== 'film'; oneBox.hidden = m !== 'one';
+      const split = filmBox.closest('.studio-split');
+      if (split) split.classList.toggle('af-wide', m === 'film');
+      if (m === 'film') mountFilm();
+    };
+    const start = hand && hand.adFilm ? 'film' : hand && hand.videoPlan ? 'plan' : hand && hand.motion ? 'one' : 'plan';
     setRadio('st-vmode', start);
     setMode(start);
     view.querySelectorAll('input[name="st-vmode"]').forEach((r) => r.addEventListener('change', () => setMode(r.value)));
+    // A post that already has an Ad film (Make the videos for me) opens on it.
+    if (start === 'plan' && hand && hand.taskId && !hand.videoPlan) {
+      fetchJson(`/films?${mediaQ()}`).then((d) => {
+        if (filmBox.isConnected && d.films.some((f) => f.postId === hand.taskId)) { setRadio('st-vmode', 'film'); setMode('film'); }
+      }).catch(() => {});
+    }
     plan = VideoPlan.mount(planBox, {
       client, forWhat: forWhat || 'studio', card: hand && hand.videoPlan, postId: (hand && hand.taskId) || '',
       items: () => items, photo: pick, reload, madeFor, runFor, rateUsd: vModel.rateUsd || null,
@@ -7416,7 +7474,7 @@ async function renderStudio(view, opts = {}) {
   }
   // A shot finishing (or being checked) shows on the plan too.
   const paintAll = paint;
-  paint = () => { paintAll(); if (plan) plan.paint(); };
+  paint = () => { paintAll(); if (plan) plan.paint(); if (film) film.paint(); };
 
   paintPreset();
   paint();

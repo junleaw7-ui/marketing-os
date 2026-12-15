@@ -198,10 +198,12 @@ function createPlans({ root, clientsDir }) {
       if (a.testOf) return { error: 'This post is already a test. Start the test from the first post.' };
       if (plan.tasks.some((t) => t.testOf === id && t.test === changed)) return { error: 'This post already has a test post for that.' };
       if (plan.tasks.length >= MAX_TASKS) return { error: `A week holds at most ${MAX_TASKS} tasks.` };
-      const what = changed === 'hook' ? 'the hook (the first shot of the video)' : 'one thing';
+      const what = /^hook/.test(changed) ? 'the hook (the first shot of the video)' : 'one thing';
+      // An Ad film has three openings: the second test of the hook is C.
+      const letter = changed === 'hook-c' ? 'C' : 'B';
       made = newTask({
-        platform: a.platform, topic: `${a.topic} (test B)`.slice(0, 200), skill: a.skill, campaign: a.campaign,
-        brief: `${a.brief || a.topic}\n\nThis is test post B. Use the same words as the first post; only ${what} is different.`.slice(0, 1500),
+        platform: a.platform, topic: `${a.topic} (test ${letter})`.slice(0, 200), skill: a.skill, campaign: a.campaign,
+        brief: `${a.brief || a.topic}\n\nThis is test post ${letter}. Use the same words as the first post; only ${what} is different.`.slice(0, 1500),
         source: 'owner', testOf: id, test: changed,
       });
       made.media = String(media);

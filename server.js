@@ -44,7 +44,9 @@ const adsFetch = require('./connectors/meta-gateway/ads-fetch');
 const { createTokenExpiry } = require('./token-expiry');
 const { createMedia, ffmpegTools } = require('./media');
 const { createAdLibrary } = require('./ad-library');
-const { createIdeas, KINDS: IDEAS_KINDS } = require('./ideas');
+const { createIdeas, KINDS: IDEAS_KINDS, suggestKind: IDEAS_SUGGEST } = require('./ideas');
+const { createFilms } = require('./ad-film');
+const { createMusic } = require('./music');
 const MEDIA_PROMPTS = require('./media-prompts');
 const MAKECARDS = require('./makecards');
 const { createRuns } = require('./runs');
@@ -122,6 +124,9 @@ app.use('/files/upload', express.json({ limit: '70mb' }));
 // Competitor ad library: a screen recording up to 80 MB or 8 screenshots, as base64.
 app.use('/ad-library/add', express.json({ limit: '115mb' }));
 app.use(/^\/ad-library\/[a-f0-9]{12}\/attach$/, express.json({ limit: '115mb' }));
+// Ad film: the owner's own music (15 MB) and logo (4 MB), as base64.
+app.use('/music/own', express.json({ limit: '22mb' }));
+app.use('/brand/logo', express.json({ limit: '7mb' }));
 // Set up my business: screenshots of posts the owner liked or disliked.
 app.use('/onboard/files/upload', express.json({ limit: '70mb' }));
 // WhatsApp webhook: the raw body is needed to check Meta's signature.
@@ -3243,7 +3248,7 @@ app.post('/plan/tasks/:id/test', (req, res) => {
   const business = planBusiness(req.body && req.body.clientName);
   if (business === null) return res.status(400).json({ error: 'Unknown business.' });
   const { media, changed } = req.body;
-  if (!['hook', 'show', 'ask'].includes(changed)) return res.status(400).json({ error: 'Say what the test changes.' });
+  if (!['hook', 'hook-c', 'show', 'ask'].includes(changed)) return res.status(400).json({ error: 'Say what the test changes.' });
   const item = MEDIA.list(business).find((i) => i.id === media && i.file);
   if (!item) return res.status(400).json({ error: 'That photo or video is not in this business\'s Photos & videos.' });
   if (item.check !== 'ok' && item.check !== 'real') return res.status(400).json({ error: 'Check that video first: tick "The product looks the same as my real one".' });
@@ -3497,6 +3502,7 @@ function mediaBusiness(value) {
 // looks at the product photo, the owner's few words, the post and the brand.
 // Throws when it can't, and media.js then uses the owner's own words.
 const MEDIA_PROMPT_MS = 75 * 1000;
+const FILM_ASK_MS = 4 * 60 * 1000; // an Ad film plan, or picking between two pictures
 function writeMediaPrompts(business, { kind, idea, count, aspect, label, look, open, festive, photoPath, postId, title, avoid }) {
   RUNS.step(kind === 'videoplan' ? 'Writing the words' : 'Looking at your product photo');
   const profile = resolveProfilePaths(business);
@@ -4046,21 +4052,6 @@ app.post('/video-ideas', mediaRoute((b, body) => {
   });
 }));
 
-// One plain Claude run (no tools besides reading files it is told to open),
-// for the Ad library breakdown and the Ad film planner. Resolves the text.
-function askClaude(prompt, tag, business, timeoutMs = MEDIA_PROMPT_MS) {
-  const startedAt = Date.now();
-  return new Promise((resolve, reject) => {
-    runClaude(prompt, { timeoutMs }, (err, stdout) => {
-      const at = new Date().toISOString();
-      logLine('timing.log', `${at} ${tag} ${Date.now() - startedAt}ms`);
-      logLine('invocations.log', `${at} ${tag} ${business || 'marketing-os'} ${err ? 'FAIL' : 'SUCCESS'}`);
-      if (err) return reject(err);
-      resolve(String(stdout || ''));
-    });
-  });
-}
-
 /* ---------- Competitor ad library (ad-library.js) ----------
  * The owner saves a competitor's ad (recording, screenshots or link); on the
  * owner's click Gemini watches it and Claude writes why it works. Nothing is
@@ -4068,7 +4059,7 @@ function askClaude(prompt, tag, business, timeoutMs = MEDIA_PROMPT_MS) {
 const AD_LIBRARY = createAdLibrary({
   root: ROOT, clientsDir: CLIENTS_DIR, visionModel: (SETTINGS.media && SETTINGS.media.visionModel) || 'gemini-flash-latest',
   shrink: (inFile, out, secs) => ffmpegTools.small(inFile, out, secs),
-  ask: (prompt) => askClaude(prompt, 'ad-breakdown', '', MEDIA_PROMPT_MS),
+  ask: (prompt) => askClaude(prompt, 'ad-breakdown', '', { timeoutMs: MEDIA_PROMPT_MS }),
   brandOf: (b) => brandOf(b), labelOf: (b) => (resolveProfilePaths(b) || {}).label || '',
   log: (line) => logLine('media.log', `[${new Date().toISOString()}] ${line}`),
 });
@@ -4119,6 +4110,192 @@ app.post('/ideas/:id/make', mediaRoute((b, body, req) => {
   const task = out.plan.tasks[out.plan.tasks.length - 1];
   IDEAS.setStatus(b, idea.id, 'used', { postId: task.id, kind });
   return { taskId: task.id, topic: task.topic, kind, idea: { ...idea, kind } };
+}));
+
+/* ---------- Ad film (ad-film.js, music.js): one idea, three versions ----------
+ * Claude plans and picks, Gemini draws with the real product, Kling moves
+ * each picture only after the owner's click at the one stop. Over the
+ * business's limit a video needs the owner. No skill or model gets any of it. */
+const MUSIC = createMusic({ root: ROOT, dirFor: (b) => MEDIA.dirFor(b) });
+const LOGO_EXT = ['png', 'jpg'];
+const logoFile = (b) => LOGO_EXT.map((e) => path.join(MEDIA.dirFor(b), `logo.${e}`)).find((f) => fs.existsSync(f)) || '';
+let filmMusicFile = {};
+const FILMS = createFilms({
+  media: MEDIA, videoTools: ffmpegTools,
+  ask: (prompt, tag, b) => askClaude(prompt, tag, b, { timeoutMs: FILM_ASK_MS }),
+  brandOf: (b) => brandOf(b),
+  competitorsOf: (b) => DASH.competitorsData(b).competitors.map((c) => c.name).filter(Boolean),
+  contextOf: (b) => { try { return businessContextFor(b); } catch (err) { return ''; } },
+  musicOf: (b, id) => filmMusicFile[`${b}|${id}`] || '',
+  logoOf: (b) => logoFile(b),
+  candidates: Number((SETTINGS.media && SETTINGS.media.filmCandidates) || 2),
+  log: (line) => logLine('media.log', `[${new Date().toISOString()}] ${line}`),
+});
+const VIDEO_TASK = (t) => /script-writing|video-production/.test(t.skill || '') || /reels|tiktok|youtube|shorts|video/i.test(`${t.platform || ''} ${t.topic || ''}`);
+const taskOf = (b, id) => PLANS.allTasks(b).find((t) => t.id === id) || null;
+// The product photo a film is about: the one asked for, else the newest upload.
+function filmProduct(b, id) {
+  const items = MEDIA.list(b);
+  const asked = items.find((i) => i.id === id && i.kind === 'photo' && i.file);
+  if (asked) return asked.id;
+  const up = items.filter((i) => i.kind === 'photo' && i.source === 'upload' && i.file).sort((x, y) => (y.createdAt || 0) - (x.createdAt || 0))[0];
+  return up ? up.id : '';
+}
+function overLimitWhy(b, id, req, which) {
+  const c = FILMS.estimate(b, id);
+  if (!c || shownRole(req) === 'admin') return '';
+  const usd = which === 'first' ? c.firstUsd : c.usd;
+  return c.usd > c.limitUsd ? `This film's clips cost about US$${c.usd.toFixed(2)}, over the limit of US$${c.limitUsd.toFixed(2)} a video. Only the owner can make ${usd === c.firstUsd ? 'its clips' : 'them'}.` : '';
+}
+// After the versions are made: version A goes on the film's post, B and C
+// become its test posts (compared on Insights after the same days).
+function filmPosts(b, film) {
+  if (!film || !film.versions || !film.postId || !taskOf(b, film.postId)) return film;
+  const [a, bb, c] = film.versions;
+  if (a) PLANS.updateTask(b, film.postId, { media: a.mediaId });
+  const tests = PLANS.allTasks(b).filter((t) => t.testOf === film.postId);
+  for (const [v, test] of [[bb, 'hook'], [c, 'hook-c']]) {
+    if (!v) continue;
+    const had = tests.find((t) => t.test === test);
+    if (had) { PLANS.updateTask(b, had.id, { media: v.mediaId }); FILMS.setVersionPost(b, film.id, v.label, had.id); continue; }
+    const out = PLANS.addTestTask(b, film.postId, { media: v.mediaId, changed: test });
+    if (!out.error) FILMS.setVersionPost(b, film.id, v.label, out.testId);
+  }
+  if (a) FILMS.setVersionPost(b, film.id, 'A', film.postId);
+  return FILMS.get(b, film.id);
+}
+const filmOut = (b, r) => (r && r.film && r.film.stage === 'done' && !r.error ? { ...r, film: filmPosts(b, r.film) } : r);
+const stepper = () => (s) => RUNS.step(s);
+
+app.get('/films', mediaRoute((b) => ({
+  films: FILMS.list(b), ...FILMS.limit(b), looks: FILMS.looks(b), music: MUSIC.list(b), logo: logoFile(b) ? `/brand/logo/file?client=${encodeURIComponent(b)}` : '',
+  products: MEDIA.list(b).filter((i) => i.kind === 'photo' && i.source === 'upload' && i.file).map((i) => ({ id: i.id, title: i.title, url: i.url })),
+}), { write: false }));
+app.get('/films/limit', mediaRoute((b) => FILMS.limit(b), { write: false }));
+app.put('/films/limit', mediaRoute((b, body) => FILMS.setLimit(b, body.limitUsd)));
+app.post('/films/model', mediaRoute((b, body) => FILMS.makeModel(b, { fromId: String(body.fromId || ''), desc: body.desc })));
+app.post('/films/looks/:id/delete', mediaRoute((b, body, req) => FILMS.removeLook(b, String(req.params.id))));
+app.post('/films/start', mediaRoute(async (b, body) => {
+  const task = taskOf(b, String(body.taskId || ''));
+  if (!task) return { error: 'That post is gone. Start again from Ideas or New post.' };
+  const idea = body.ideaId ? IDEAS.get(b, String(body.ideaId), ideasCtx(b)) : null;
+  const productId = filmProduct(b, String(body.productId || ''));
+  if (!productId) return { error: 'Add a photo of your product first (Photos & videos → Your product).' };
+  return FILMS.start(b, {
+    postId: task.id, kind: String(body.kind || ''), way: String(body.way || ''), ideaId: idea ? idea.id : '', productId,
+    topic: (idea && idea.title) || task.topic, angle: (idea && idea.angle) || '', script: body.script,
+  }, stepper());
+}));
+// Plan my week: an Ad film for each video post of the week that has none,
+// planned and drawn up to the one stop (no clip is made here).
+app.post('/films/week', mediaRoute(async (b, body) => {
+  const cur = PLANS.current(b);
+  const tasks = ((cur.plan && cur.plan.tasks) || []).filter((t) => VIDEO_TASK(t) && !t.testOf && !t.done && !t.media && !FILMS.byPost(b, t.id));
+  if (!tasks.length) return { error: 'This week has no video posts waiting for a video.' };
+  const productId = filmProduct(b, String(body.productId || ''));
+  if (!productId) return { error: 'Add a photo of your product first (Photos & videos → Your product).' };
+  const made = [];
+  for (const [i, t] of tasks.slice(0, 3).entries()) {
+    RUNS.step(`Film ${i + 1} of ${Math.min(3, tasks.length)}: planning`);
+    const kind = ['hero', 'model', 'story'].includes(body.kind) ? body.kind : IDEAS_SUGGEST(`${t.topic} ${t.brief || ''}`);
+    const r = await FILMS.start(b, { postId: t.id, kind, way: 'auto', productId, topic: t.topic, angle: '' }, (s) => RUNS.step(`Film ${i + 1}: ${s}`));
+    if (r.error) return made.length ? { films: made, error: '' , stopped: r.error } : r;
+    made.push(r.film);
+  }
+  return { films: made };
+}));
+app.get('/films/:id', mediaRoute((b, body, req) => FILMS.get(b, req.params.id) || { error: 'That film is gone.' }, { write: false }));
+app.post('/films/:id/options', mediaRoute((b, body, req) => FILMS.drawOptions(b, req.params.id, { what: String(body.what || ''), more: Boolean(body.more) }, stepper())));
+app.post('/films/:id/choose', mediaRoute((b, body, req) => FILMS.choose(b, req.params.id, body)));
+app.post('/films/:id/again', mediaRoute((b, body, req) => FILMS.chooseAgain(b, req.params.id, String(body.what || ''))));
+app.post('/films/:id/shot', mediaRoute((b, body, req) => FILMS.editShot(b, req.params.id, String(body.key || ''), body)));
+app.post('/films/:id/move', mediaRoute((b, body, req) => FILMS.moveShot(b, req.params.id, String(body.key || ''), body.dir === 'up' ? 'up' : 'down')));
+app.post('/films/:id/drop', mediaRoute((b, body, req) => FILMS.dropShot(b, req.params.id, String(body.key || ''))));
+app.post('/films/:id/add', mediaRoute((b, body, req) => FILMS.addShot(b, req.params.id, body)));
+app.post('/films/:id/frames', mediaRoute((b, body, req) => FILMS.drawFrames(b, req.params.id, stepper())));
+app.post('/films/:id/redo', mediaRoute((b, body, req) => FILMS.redo(b, req.params.id, String(body.key || ''), stepper())));
+app.post('/films/:id/pick', mediaRoute((b, body, req) => FILMS.pick(b, req.params.id, String(body.key || ''), String(body.mediaId || ''))));
+app.post('/films/:id/music', mediaRoute((b, body, req) => FILMS.setMusic(b, req.params.id, String(body.music || ''))));
+async function filmMusic(b, id) {
+  const f = FILMS.get(b, id);
+  const key = f ? f.music || 'calm' : 'none';
+  filmMusicFile[`${b}|${key}`] = await MUSIC.fileFor(b, key).catch(() => '');
+}
+app.post('/films/:id/first', mediaRoute(async (b, body, req) => {
+  if (ONLINE) return { error: 'This needs Marketing OS installed on your own computer.' };
+  const why = overLimitWhy(b, req.params.id, req, 'first');
+  if (why) return { error: why };
+  return FILMS.firstClip(b, req.params.id, stepper());
+}));
+app.post('/films/:id/rest', mediaRoute(async (b, body, req) => {
+  if (ONLINE) return { error: 'This needs Marketing OS installed on your own computer.' };
+  const why = overLimitWhy(b, req.params.id, req, 'rest');
+  if (why) return { error: why };
+  await filmMusic(b, req.params.id);
+  return filmOut(b, await FILMS.rest(b, req.params.id, stepper()));
+}));
+// Join again (new music, a new logo): no new clips, nothing is paid.
+app.post('/films/:id/join', mediaRoute(async (b, body, req) => {
+  await filmMusic(b, req.params.id);
+  return filmOut(b, await FILMS.assemble(b, req.params.id, stepper()));
+}));
+// Make next episode: a new video post that keeps the look and the person,
+// planned and drawn up to the stop, written after the opening that did best.
+app.post('/films/:id/next', mediaRoute(async (b, body, req) => {
+  const ep = FILMS.episodeOf(b, req.params.id, ['A', 'B', 'C'].includes(body.label) ? body.label : 'A');
+  if (!ep) return { error: 'That film is gone.' };
+  const first = FILMS.get(b, req.params.id);
+  const parent = first && taskOf(b, first.postId);
+  const topic = `${String(ep.topic || 'Ad film').replace(/\s*\(episode \d+\)$/, '')} (episode ${ep.episode})`.slice(0, 200);
+  const out = PLANS.addTask(b, { by: memberName(req), skill: 'script-writing', topic, platform: (parent && parent.platform) || 'Instagram Reels', brief: `Ad film, episode ${ep.episode}: what happens next after "${ep.previous.hook}".` });
+  if (out.error) return out;
+  const task = out.plan.tasks[out.plan.tasks.length - 1];
+  return FILMS.start(b, { ...ep, postId: task.id, way: 'auto' }, stepper());
+}));
+app.post('/films/:id/delete', mediaRoute((b, body, req) => FILMS.remove(b, req.params.id)));
+app.get('/films/:id/zip', (req, res) => {
+  const b = mediaBusiness(req.query.client);
+  const buf = b === null ? null : FILMS.zip(b, req.params.id);
+  if (!buf) return res.status(404).end();
+  res.set('Content-Disposition', `attachment; filename="ad-film-${req.params.id}.zip"`);
+  res.type('application/zip').send(buf);
+});
+app.get('/films/:id/clip/:key', (req, res) => {
+  const b = mediaBusiness(req.query.client);
+  const f = b === null ? null : FILMS.clipFile(b, req.params.id, req.params.key);
+  if (!f) return res.status(404).end();
+  res.type('video/mp4').sendFile(f);
+});
+app.get('/music', mediaRoute((b) => ({ music: MUSIC.list(b) }), { write: false }));
+app.post('/music/own', mediaRoute((b, body) => MUSIC.saveOwn(b, body.base64)));
+app.post('/music/own/delete', mediaRoute((b) => MUSIC.removeOwn(b)));
+app.get('/music/:id/file', async (req, res) => {
+  const b = mediaBusiness(req.query.client);
+  const f = b === null ? '' : await MUSIC.fileFor(b, String(req.params.id)).catch(() => '');
+  if (!f) return res.status(404).end();
+  res.sendFile(f);
+});
+// The owner's real logo, put on the end of every Ad film (never drawn by AI).
+app.get('/brand/logo/file', (req, res) => {
+  const b = mediaBusiness(req.query.client);
+  const f = b === null ? '' : logoFile(b);
+  if (!f) return res.status(404).end();
+  res.set('Cache-Control', 'no-store');
+  res.sendFile(f);
+});
+app.post('/brand/logo', mediaRoute((b, body) => {
+  const buf = Buffer.from(String(body.base64 || ''), 'base64');
+  if (!buf.length || buf.length > 4 * 1024 * 1024) return { error: 'Pick a PNG or JPG logo, 4 MB at most.' };
+  const ext = buf.slice(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) ? 'png' : buf[0] === 0xff && buf[1] === 0xd8 ? 'jpg' : '';
+  if (!ext) return { error: 'Use a PNG (best with a see-through background) or a JPG.' };
+  fs.mkdirSync(MEDIA.dirFor(b), { recursive: true });
+  for (const e of LOGO_EXT) fs.rmSync(path.join(MEDIA.dirFor(b), `logo.${e}`), { force: true });
+  fs.writeFileSync(path.join(MEDIA.dirFor(b), `logo.${ext}`), buf);
+  return { logo: `/brand/logo/file?client=${encodeURIComponent(b)}` };
+}));
+app.post('/brand/logo/delete', mediaRoute((b) => {
+  for (const e of LOGO_EXT) fs.rmSync(path.join(MEDIA.dirFor(b), `logo.${e}`), { force: true });
+  return { logo: '' };
 }));
 
 // Write the note: the tab's skill explains the numbers on screen (only

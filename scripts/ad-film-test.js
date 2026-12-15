@@ -1,0 +1,232 @@
+// Ad film (ad-film.js, music.js): Claude's plan is checked, the three ways
+// in, the storyboard, the one stop (ticks and cost), clips only after a
+// click, three versions with the same body, Your model and looks, the zip.
+// Gemini, Higgsfield and Claude are stand-ins; ffmpeg is a stand-in too
+// (the real join was tried by hand: 15 s, 1080x1920, hook and logo).
+// Run: npm run test:ad-film
+const assert = require('assert');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { createFilms, readFilmPlan, zipStore } = require('../ad-film');
+const { sniffAudio } = require('../music');
+
+let passed = 0;
+const tests = [];
+const test = (name, fn) => tests.push([name, fn]);
+
+const PLAN = JSON.stringify({
+  angle: 'Calm hair for busy mornings',
+  hooks: [
+    { text: 'Frizz before your 8am meeting?', shot: 'A woman at a mirror touching frizzy ends', motion: 'Slow push in', product: 'none' },
+    { text: 'Best oil in Malaysia, guaranteed', shot: 'x', product: 'exact' },
+    { text: 'For hair that hates humidity', shot: 'The bottle on a wet window sill', motion: 'Light moves', product: 'exact' },
+    { text: 'Three drops, one calm morning', shot: 'A hand pours three drops', motion: 'Drops fall', product: 'ai' },
+  ],
+  shots: [
+    { words: 'Rain on a KL window, morning light', motion: 'Pan', product: 'none', person: false },
+    { words: 'A hand smooths the oil through the ends', motion: 'Hand moves', product: 'ai', person: true },
+    { words: 'She walks out, hair moving', motion: 'Follow', product: 'none', person: true },
+    { words: 'HairCo bottle next to ours', motion: 'Pan', product: 'exact', person: false },
+    { words: 'The bottle on marble, soft light', motion: 'Slow turn', product: 'exact', person: false },
+  ],
+  options: { scene: ['A bright KL condo bathroom', 'A café table by a window', 'A HairCo store', 'A garden at dawn', 'A hotel room', 'A rooftop', 'A car seat', 'A desk'], person: ['A woman in her 30s'], mood: ['Warm morning gold'], pose: ['Held in one hand'] },
+});
+
+function stand() {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'film-'));
+  const items = new Map();
+  let n = 0;
+  const id = () => (++n).toString(16).padStart(12, 'a');
+  const dir = path.join(root, 'memory', 'media');
+  fs.mkdirSync(dir, { recursive: true });
+  const add = (fields) => { const it = { id: id(), ...fields }; if (it.file) fs.writeFileSync(path.join(dir, it.file), 'x'); items.set(it.id, it); return it; };
+  const product = add({ kind: 'photo', source: 'upload', file: 'p.jpg', title: 'Hair oil', check: 'ok' });
+  const calls = { draw: [], clip: [], asks: [] };
+  const media = {
+    dirFor: () => dir,
+    itemOf: (b, i) => items.get(i) || null,
+    rateUsd: () => 0.1257,
+    newId: id,
+    drawPicture: async (b, o) => {
+      calls.draw.push(o);
+      const it = add({ kind: 'photo', source: 'gemini', file: `d${n + 1}.jpg`, check: o.productId ? 'pending' : 'ok', noProduct: !o.productId, realProduct: Boolean(o.productId), ...(o.meta || {}) });
+      return { item: it };
+    },
+    filmClip: async (b, o) => { calls.clip.push(o); fs.writeFileSync(o.out, 'clip'); return {}; },
+    register: (b, f) => add(f),
+  };
+  const videoTools = {
+    shot: async (i, o) => fs.writeFileSync(o, 'n'),
+    join: async (list, o) => fs.writeFileSync(o, list.join('|')),
+    film: async (j, o, opt) => { calls.film = [...(calls.film || []), { joined: fs.readFileSync(j, 'utf8'), ...opt }]; fs.writeFileSync(o, 'film'); },
+  };
+  const ask = async (prompt, tag) => { calls.asks.push(tag); return tag === 'ad-film-pick' ? '{"pick": 2, "why": "Label matches"}' : PLAN; };
+  const films = createFilms({ media, ask, videoTools, competitorsOf: () => ['HairCo'], brandOf: () => 'Warm, plain words.', logoOf: () => 'logo.png', musicOf: () => 'calm.m4a', now: () => 1000 });
+  const tickAll = () => { for (const it of items.values()) if (it.check === 'pending') it.check = 'ok'; };
+  return { films, items, product, calls, tickAll, dir };
+}
+
+test('plan: promises and other brands are dropped, 3 openings and 4 shots kept', () => {
+  const p = readFilmPlan(PLAN, { kind: 'story', competitors: ['HairCo'] });
+  assert.strictEqual(p.hooks.length, 3);
+  assert.ok(!p.hooks.some((h) => /guaranteed/.test(h.text)));
+  assert.ok(!p.shots.some((s) => /HairCo/.test(s.words)), 'the competitor shot is gone');
+  assert.strictEqual(p.shots.length, 4);
+  assert.ok(!p.lines.scene.some((l) => /HairCo/.test(l)));
+  assert.deepStrictEqual(p.hooks.map((h) => h.key), ['h0', 'h1', 'h2']);
+});
+
+test('plan: too few usable openings is an error, a hero film has no person', () => {
+  assert.ok(readFilmPlan('{"hooks":[{"text":"Cures hair loss in 7 days","shot":"x"}],"shots":[]}').error);
+  const p = readFilmPlan(PLAN, { kind: 'hero' });
+  assert.ok(p.shots.every((s) => !s.person));
+  assert.deepStrictEqual(p.lines.person, []);
+});
+
+test('plan: a plan with no product close-up gets one on its last shot', () => {
+  const j = JSON.parse(PLAN);
+  j.shots = j.shots.slice(0, 3);
+  const p = readFilmPlan(JSON.stringify(j), { kind: 'story' });
+  assert.strictEqual(p.shots[p.shots.length - 1].product, 'exact');
+});
+
+test('Do it for me: planned and drawn to the stop, two pictures a shot, Claude picks', async () => {
+  const s = stand();
+  const r = await s.films.start('', { postId: 'p1', kind: 'story', way: 'auto', productId: s.product.id, topic: 'Morning frizz' });
+  assert.ok(!r.error, r.error);
+  assert.strictEqual(r.film.stage, 'stop');
+  assert.strictEqual(s.calls.draw.length, 14, '7 shots x 2 pictures');
+  assert.ok(r.film.hooks.every((h) => h.pick && h.candidates.length === 2));
+  assert.strictEqual(r.film.hooks[0].pick.id, r.film.hooks[0].candidates[1].id, 'Claude picked picture 2');
+  assert.ok(s.calls.draw.filter((d) => d.productId).every((d) => ['exact', 'ai'].includes(d.productMode)));
+  assert.ok(s.calls.draw.some((d) => !d.productId), 'a shot without the product has none');
+  assert.strictEqual(r.film.cost.clips, 7);
+  assert.strictEqual(r.film.cost.usd, Math.round(7 * 3 * 0.1257 * 100) / 100);
+  assert.strictEqual(s.calls.clip.length, 0, 'no clip before a click');
+});
+
+test('the stop: no clip until every product picture is ticked', async () => {
+  const s = stand();
+  const { film } = await s.films.start('', { postId: 'p1', kind: 'hero', way: 'auto', productId: s.product.id });
+  const r = await s.films.firstClip('', film.id);
+  assert.match(r.error, /Tick/);
+  assert.strictEqual(s.calls.clip.length, 0);
+});
+
+test('first clip, then the rest: 3 versions share the body, each with its hook, music and logo', async () => {
+  const s = stand();
+  const { film } = await s.films.start('', { postId: 'p1', kind: 'story', way: 'auto', productId: s.product.id });
+  s.tickAll();
+  const one = await s.films.firstClip('', film.id);
+  assert.strictEqual(one.film.stage, 'first');
+  assert.strictEqual(s.calls.clip.length, 1);
+  assert.strictEqual(one.film.cost.left, 6);
+  const all = await s.films.rest('', film.id);
+  assert.ok(!all.error, all.error);
+  assert.strictEqual(s.calls.clip.length, 7, 'the first clip is not made again');
+  assert.strictEqual(all.film.stage, 'done');
+  assert.deepStrictEqual(all.film.versions.map((v) => v.label), ['A', 'B', 'C']);
+  const bodies = s.calls.film.map((f) => f.joined.split('|').slice(1).join('|'));
+  assert.ok(bodies.every((x) => x === bodies[0]), 'the same body');
+  assert.deepStrictEqual(s.calls.film.map((f) => f.hook), all.film.hooks.map((h) => h.text));
+  assert.ok(s.calls.film.every((f) => f.logo === 'logo.png' && f.music === 'calm.m4a' && f.secs === 15));
+  const made = all.film.versions.map((v) => s.items.get(v.mediaId));
+  assert.ok(made.every((m) => m.check === 'pending' && m.aiMade && m.source === 'film'), 'each version needs its check');
+});
+
+test('Let me choose: 4 pictures at a time, a pick is kept as a look, then the storyboard', async () => {
+  const s = stand();
+  const { film } = await s.films.start('', { postId: 'p1', kind: 'story', way: 'choose', productId: s.product.id });
+  assert.strictEqual(film.stage, 'choose');
+  assert.strictEqual(film.chooseAt, 'scene');
+  let r = await s.films.drawOptions('', film.id, { what: 'scene' });
+  assert.strictEqual(r.film.options.scene.length, 4);
+  r = await s.films.drawOptions('', film.id, { what: 'scene', more: true });
+  assert.strictEqual(r.film.options.scene.length, 7, 'Draw 4 more uses the lines left (7 kept after the competitor one)');
+  const pickScene = r.film.options.scene[1];
+  r = s.films.choose('', film.id, { what: 'scene', mediaId: pickScene.mediaId });
+  assert.strictEqual(r.film.chooseAt, 'person');
+  assert.strictEqual(s.films.looks('').looks[0].text, pickScene.text);
+  r = s.films.choose('', film.id, { what: 'person', text: 'A woman in her 30s with a bob' });
+  r = s.films.choose('', film.id, { what: 'mood', skip: true });
+  r = s.films.choose('', film.id, { what: 'pose', text: 'Held in one hand' });
+  assert.strictEqual(r.film.stage, 'board');
+  const drawn = await s.films.drawFrames('', film.id);
+  const frame = s.calls.draw[s.calls.draw.length - 1];
+  assert.ok(frame.refs.includes(pickScene.mediaId), 'the chosen scene is shown to Gemini');
+  assert.strictEqual(drawn.film.stage, 'stop');
+});
+
+test('storyboard: hook words checked, shots move and drop, never below 2', async () => {
+  const s = stand();
+  const { film } = await s.films.start('', { postId: 'p1', kind: 'story', way: 'own', productId: s.product.id, script: 'Rain, then her hair, then the bottle' });
+  assert.strictEqual(film.stage, 'board');
+  assert.match(s.films.editShot('', film.id, 'h0', { text: 'Better than HairCo for sure' }).error, /other business/);
+  assert.match(s.films.editShot('', film.id, 'h0', { text: 'one two three four five six seven eight nine' }).error, /words/);
+  assert.ok(!s.films.editShot('', film.id, 'h0', { text: 'Rainy morning hair?' }).error);
+  const keys = film.shots.map((x) => x.key);
+  const moved = s.films.moveShot('', film.id, keys[1], 'up');
+  assert.strictEqual(moved.film.shots[0].key, keys[1]);
+  s.films.dropShot('', film.id, keys[0]);
+  s.films.dropShot('', film.id, keys[2]);
+  assert.match(s.films.dropShot('', film.id, keys[3]).error, /at least 2/);
+  assert.match(s.films.dropShot('', film.id, 'h1').error, /openings/);
+});
+
+test('redo and pick stay within the shot\'s own pictures', async () => {
+  const s = stand();
+  const { film } = await s.films.start('', { postId: 'p1', kind: 'hero', way: 'auto', productId: s.product.id });
+  const r = await s.films.redo('', film.id, 'h1');
+  assert.strictEqual(r.film.hooks[1].candidates.length, 3);
+  assert.strictEqual(r.film.hooks[1].pick.id, r.film.hooks[1].candidates[0].id);
+  assert.match(s.films.pick('', film.id, 'h1', film.hooks[0].pick.id).error, /this shot/);
+});
+
+test('limit and Your model: kept per business, used in the next film', async () => {
+  const s = stand();
+  assert.match(s.films.setLimit('', 0).error, /limit/);
+  assert.strictEqual(s.films.setLimit('', 2).limitUsd, 2);
+  const { film } = await s.films.start('', { postId: 'p1', kind: 'model', way: 'auto', productId: s.product.id });
+  assert.ok(film.cost.over, 'US$2.64 is over US$2');
+  const m = await s.films.makeModel('', { desc: 'A man in his 20s, short hair' });
+  assert.ok(m.model && m.model.mediaId);
+  const second = await s.films.start('', { postId: 'p2', kind: 'model', way: 'auto', productId: s.product.id });
+  assert.strictEqual(second.film.model.id, m.model.mediaId);
+  const withPerson = s.calls.draw.slice(-14).filter((d) => /person picture/.test(d.prompt));
+  assert.ok(withPerson.length && withPerson.every((d) => d.refs.includes(m.model.mediaId)));
+});
+
+test('next episode keeps the look and the opening that did best', async () => {
+  const s = stand();
+  const { film } = await s.films.start('', { postId: 'p1', kind: 'story', way: 'auto', productId: s.product.id });
+  const ep = s.films.episodeOf('', film.id, 'C');
+  assert.strictEqual(ep.episode, 2);
+  assert.strictEqual(ep.previous.hook, film.hooks[2].text);
+  assert.strictEqual(ep.parentId, film.id);
+});
+
+test('zip: a readable stored zip of the clips and the words', async () => {
+  const z = zipStore([{ name: 'a.txt', buf: Buffer.from('hello') }]);
+  assert.strictEqual(z.readUInt32LE(0), 0x04034b50);
+  assert.strictEqual(z.readUInt32LE(14), 0x3610a686, 'crc32 of "hello"');
+  const s = stand();
+  const { film } = await s.films.start('', { postId: 'p1', kind: 'hero', way: 'auto', productId: s.product.id });
+  s.tickAll();
+  await s.films.rest('', film.id);
+  const buf = s.films.zip('', film.id);
+  assert.ok(buf.includes(Buffer.from('shots.txt')) && buf.includes(Buffer.from('version-C.mp4')) && buf.includes(Buffer.from('clips/01-opening-A.mp4')));
+});
+
+test('music: only MP3, M4A or WAV files are kept', () => {
+  assert.strictEqual(sniffAudio(Buffer.from('ID3\u0004\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000')), 'mp3');
+  assert.strictEqual(sniffAudio(Buffer.from('RIFF\u0000\u0000\u0000\u0000WAVEfmt ')), 'wav');
+  assert.strictEqual(sniffAudio(Buffer.from('<html><body>hi</body>')), '');
+});
+
+(async () => {
+  for (const [name, fn] of tests) {
+    try { await fn(); passed += 1; console.log(`ok   ${name}`); } catch (err) { console.log(`FAIL ${name}\n     ${err.stack.split('\n').slice(0, 3).join('\n     ')}`); process.exitCode = 1; }
+  }
+  console.log(`\n${passed} passed, ${tests.length - passed} failed`);
+})();
