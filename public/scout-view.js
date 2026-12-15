@@ -189,10 +189,13 @@ async function renderInsCompetitors(el) {
       title: 'Instagram posts in the last 30 days', valueHead: 'Posts',
       rows: igRows.map(({ c, ig }) => ({ key: c.id, label: c.name, value: ig.last30, sub: ig.avgLikes !== null ? `${NUM(ig.avgLikes)} likes a post` : 'likes hidden' })),
     })}</div>${v.ownPosts && v.ownPosts.now !== null ? `<p class="ins-report-meta">Your own posts in ${escapeHtml(v.range.label)}: ${NUM(v.ownPosts.now)}</p>` : ''}` : ''}
+    <div id="ins-adlib" class="adl-wrap"></div>
     ${insNextHtml(v.next)}
     ${v.competitors.length ? insNoteHtml('competitors') : ''}`;
   scCountUp(el);
   const reload = () => renderInsCompetitors(el);
+  // Competitor ad library (ad-library-view.js): their saved ads and the hook bank.
+  renderAdLibrary(el.querySelector('#ins-adlib'), { competitors: v.competitors });
 
   el.querySelector('[data-sc-add]').addEventListener('click', () => scAddDialog({ onDone: reload }));
   el.querySelector('[data-sc-suggest]').addEventListener('click', () => scSuggestDialog({ onDone: reload }));
@@ -357,6 +360,7 @@ function scDetail(card, c, check, v, { onChange }) {
       ${check && check.meaning.length ? `<section class="sc-sec"><h4>${licon('lightbulb', 15)} What it could mean for you</h4><ul class="sc-mean">${check.meaning.map((x) => `<li><span class="sc-conf c-${escapeHtml(x.confidence)}">${escapeHtml(x.confidence)} confidence</span>${escapeHtml(x.text)}</li>`).join('')}</ul></section>` : ''}
       ${check && check.ideas.length ? `<section class="sc-sec"><h4>${licon('sparkles', 15)} Ideas for you</h4><ul class="sc-ideas">${check.ideas.map((x) => `<li><span>${escapeHtml(x)}</span><a class="link-btn" href="#/?start=news&what=${encodeURIComponent(x)}" data-close>Start a post</a></li>`).join('')}</ul></section>` : ''}
       ${check && check.dropped ? `<p class="ins-report-meta">${check.dropped} point${check.dropped === 1 ? ' was' : 's were'} left out because ${check.dropped === 1 ? 'it' : 'they'} could not be matched to a page.</p>` : ''}
+      <section class="sc-sec adl-sec" data-adl-comp></section>
       <details class="sc-sec sc-more"${check ? '' : ' open'}><summary>${licon('pencil', 14)} Their pages</summary>
         ${scPagesForm(c)}
         <div class="sc-form-foot"><button type="button" class="secondary-btn" data-find>${licon('search', 15)} Find their pages</button><button type="button" class="run-btn" data-save-pages>Save pages</button></div>
@@ -375,6 +379,7 @@ function scDetail(card, c, check, v, { onChange }) {
   });
   const body = m.body;
   scCountUp(body);
+  adlCompetitorSection(body.querySelector('[data-adl-comp]'), c, onChange);
   body.querySelectorAll('[data-close]').forEach((a) => a.addEventListener('click', () => m.close()));
   body.querySelector('[data-find]').addEventListener('click', (e) => scFindPages(body, c.name, e.currentTarget));
   body.querySelector('[data-save-pages]').addEventListener('click', async () => {

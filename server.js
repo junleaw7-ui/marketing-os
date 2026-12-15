@@ -42,7 +42,8 @@ const RESULTS = require('./results');
 const { createAds } = require('./ads');
 const adsFetch = require('./connectors/meta-gateway/ads-fetch');
 const { createTokenExpiry } = require('./token-expiry');
-const { createMedia } = require('./media');
+const { createMedia, ffmpegTools } = require('./media');
+const { createAdLibrary } = require('./ad-library');
 const MEDIA_PROMPTS = require('./media-prompts');
 const MAKECARDS = require('./makecards');
 const { createRuns } = require('./runs');
@@ -117,6 +118,9 @@ app.use('/media/upload', express.json({ limit: '12mb' }));
 app.use('/media/clip', express.json({ limit: '56mb' }));
 // Add file: up to a 50 MB short video, sent as base64.
 app.use('/files/upload', express.json({ limit: '70mb' }));
+// Competitor ad library: a screen recording up to 80 MB or 8 screenshots, as base64.
+app.use('/ad-library/add', express.json({ limit: '115mb' }));
+app.use(/^\/ad-library\/[a-f0-9]{12}\/attach$/, express.json({ limit: '115mb' }));
 // Set up my business: screenshots of posts the owner liked or disliked.
 app.use('/onboard/files/upload', express.json({ limit: '70mb' }));
 // WhatsApp webhook: the raw body is needed to check Meta's signature.
@@ -4039,6 +4043,52 @@ app.post('/video-ideas', mediaRoute((b, body) => {
     });
   });
 }));
+
+// One plain Claude run (no tools besides reading files it is told to open),
+// for the Ad library breakdown and the Ad film planner. Resolves the text.
+function askClaude(prompt, tag, business, timeoutMs = MEDIA_PROMPT_MS) {
+  const startedAt = Date.now();
+  return new Promise((resolve, reject) => {
+    runClaude(prompt, { timeoutMs }, (err, stdout) => {
+      const at = new Date().toISOString();
+      logLine('timing.log', `${at} ${tag} ${Date.now() - startedAt}ms`);
+      logLine('invocations.log', `${at} ${tag} ${business || 'marketing-os'} ${err ? 'FAIL' : 'SUCCESS'}`);
+      if (err) return reject(err);
+      resolve(String(stdout || ''));
+    });
+  });
+}
+
+/* ---------- Competitor ad library (ad-library.js) ----------
+ * The owner saves a competitor's ad (recording, screenshots or link); on the
+ * owner's click Gemini watches it and Claude writes why it works. Nothing is
+ * scraped and nothing is posted. */
+const AD_LIBRARY = createAdLibrary({
+  root: ROOT, clientsDir: CLIENTS_DIR, visionModel: (SETTINGS.media && SETTINGS.media.visionModel) || 'gemini-flash-latest',
+  shrink: (inFile, out, secs) => ffmpegTools.small(inFile, out, secs),
+  ask: (prompt) => askClaude(prompt, 'ad-breakdown', '', MEDIA_PROMPT_MS),
+  brandOf: (b) => brandOf(b), labelOf: (b) => (resolveProfilePaths(b) || {}).label || '',
+  log: (line) => logLine('media.log', `[${new Date().toISOString()}] ${line}`),
+});
+app.get('/ad-library', mediaRoute((b, body, req) => ({
+  ads: AD_LIBRARY.list(b).filter((a) => !req.query.competitor || a.competitorId === String(req.query.competitor)),
+  hooks: AD_LIBRARY.hooks(b, { verdict: String(req.query.verdict || '') }),
+}), { write: false }));
+app.get('/ad-library/file/:id', (req, res) => {
+  const business = mediaBusiness(req.query.client);
+  const f = business === null ? null : AD_LIBRARY.fileOf(business, req.params.id, req.query.n);
+  if (!f) return res.status(404).end();
+  res.set('X-Content-Type-Options', 'nosniff');
+  res.type(f.mime).sendFile(f.path);
+});
+app.post('/ad-library/add', mediaRoute((b, body) => {
+  const c = body.competitorId ? DASH.competitor(b, String(body.competitorId)) : null;
+  return AD_LIBRARY.add(b, { ...body, competitorName: c ? c.name : String(body.competitorName || '') });
+}));
+app.post('/ad-library/:id/attach', mediaRoute((b, body, req) => AD_LIBRARY.attach(b, req.params.id, body)));
+app.post('/ad-library/:id/watch', mediaRoute((b, body, req) => AD_LIBRARY.watch(b, req.params.id, (s) => RUNS.step(s))));
+app.post('/ad-library/:id/verdict', mediaRoute((b, body, req) => AD_LIBRARY.setVerdict(b, req.params.id, String(body.verdict || ''))));
+app.post('/ad-library/:id/delete', mediaRoute((b, body, req) => AD_LIBRARY.remove(b, req.params.id)));
 
 // Write the note: the tab's skill explains the numbers on screen (only
 // those). Saved like any draft, so it also shows under Past reports.

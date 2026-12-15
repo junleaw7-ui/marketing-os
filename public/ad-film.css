@@ -1,0 +1,67 @@
+/* Competitor ad library, Ideas and Ad film (15 Dec 2026).
+   Uses the theme's tokens and type sizes (--fs-*) only. */
+
+/* ---------- Competitor ad library ---------- */
+.adl-wrap { margin: 8px 0 18px; }
+.adl-bar { margin-top: 10px; }
+.adl-filter { margin: 4px 0 14px; }
+.adl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: 14px; margin: 0 0 16px; }
+.adl-grid-sm { grid-template-columns: repeat(auto-fill, minmax(min(100%, 190px), 1fr)); }
+.adl-card { --vc: var(--text-tertiary); background: var(--surface); border: 1px solid var(--border); border-radius: 16px; overflow: hidden; display: flex; flex-direction: column;
+  transition: transform 0.25s cubic-bezier(0.2, 0.9, 0.25, 1), box-shadow 0.25s, border-color 0.25s; animation: adl-in 0.45s cubic-bezier(0.2, 0.9, 0.25, 1) both; animation-delay: calc(var(--i, 0) * 50ms); }
+.adl-card.v-winner { --vc: var(--series-3); }
+.adl-card.v-testing { --vc: var(--series-4); }
+.adl-card.v-loser { --vc: var(--series-5); }
+.adl-card:hover { transform: translateY(-2px); box-shadow: 0 14px 30px -16px rgba(20, 20, 30, 0.28); border-color: color-mix(in srgb, var(--vc) 45%, var(--border)); }
+@keyframes adl-in { from { opacity: 0; transform: translateY(10px); } }
+.adl-pic { position: relative; aspect-ratio: 9 / 12; background: var(--surface-2); cursor: zoom-in; overflow: hidden; }
+.adl-pic video, .adl-pic img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 0.5s; }
+.adl-card:hover .adl-pic video, .adl-card:hover .adl-pic img { transform: scale(1.04); }
+.adl-nopic { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; height: 100%; color: var(--text-tertiary); }
+.adl-verdict { position: absolute; top: 10px; left: 10px; padding: 3px 9px; border-radius: 999px; font-size: var(--fs-xs); font-weight: 600; color: #fff; background: color-mix(in srgb, var(--vc) 88%, #000); }
+.adl-body { padding: 12px 14px 4px; display: flex; flex-direction: column; gap: 6px; }
+.adl-who { color: var(--text-tertiary); font-size: var(--fs-xs); }
+.adl-hook { margin: 0; font-weight: 600; font-size: var(--fs-md); line-height: 1.35; }
+.adl-open { margin: 0; color: var(--text-secondary); font-size: var(--fs-sm); line-height: 1.4; }
+.adl-kind { font-size: var(--fs-xs); color: var(--text-tertiary); }
+.adl-need { margin: 0; color: var(--text-tertiary); font-size: var(--fs-sm); }
+.adl-working { display: flex; align-items: center; gap: 8px; font-size: var(--fs-sm); }
+.adl-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 14px 14px; margin-top: auto; flex-wrap: wrap; }
+.adl-foot .run-btn, .adl-foot .secondary-btn { padding: 6px 12px; font-size: var(--fs-sm); }
+.adl-hooks { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 14px 16px; }
+.adl-hooks h4 { display: flex; align-items: center; gap: 6px; margin: 0 0 10px; font-size: var(--fs-sm); letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-secondary); }
+.adl-hooks h4 small { text-transform: none; letter-spacing: 0; font-weight: 400; color: var(--text-tertiary); }
+.adl-hooks ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.adl-hooks li { display: grid; grid-template-columns: auto 1fr auto auto; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 10px; font-size: var(--fs-md); transition: background 0.2s; }
+.adl-hooks li:hover { background: color-mix(in srgb, var(--series-1) 6%, transparent); }
+.adl-hooks li small { color: var(--text-tertiary); font-size: var(--fs-xs); }
+.adl-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--text-tertiary); }
+.adl-dot.v-winner { background: var(--series-3); } .adl-dot.v-testing { background: var(--series-4); } .adl-dot.v-loser { background: var(--series-5); }
+.adl-detail { display: grid; grid-template-columns: minmax(0, 300px) 1fr; gap: 20px; }
+@media (max-width: 768px) { .adl-detail { grid-template-columns: 1fr; } }
+.adl-player { display: flex; flex-direction: column; gap: 8px; }
+.adl-player video, .adl-player img { width: 100%; border-radius: 12px; background: #000; max-height: 560px; object-fit: contain; }
+.adl-verdicts { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+.adl-vbtn { --vc: var(--text-tertiary); border: 1px solid var(--border); background: var(--surface); color: var(--text-secondary); border-radius: 999px; padding: 5px 12px; font: inherit; font-size: var(--fs-sm); cursor: pointer; transition: background 0.2s, color 0.2s, border-color 0.2s, transform 0.15s; }
+.adl-vbtn.v-winner { --vc: var(--series-3); } .adl-vbtn.v-testing { --vc: var(--series-4); } .adl-vbtn.v-loser { --vc: var(--series-5); }
+.adl-vbtn:hover { border-color: var(--vc); transform: translateY(-1px); }
+.adl-vbtn.is-on { background: var(--vc); border-color: var(--vc); color: #fff; }
+.adl-struct { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; counter-reset: s; }
+.adl-struct li { display: grid; grid-template-columns: 76px 1fr auto; gap: 10px; align-items: baseline; font-size: var(--fs-md); }
+.adl-struct small { color: var(--text-tertiary); }
+.adl-role { font-size: var(--fs-xs); font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--accent); }
+.adl-seen { margin: 8px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; font-size: var(--fs-sm); }
+.adl-seen em { display: block; color: var(--text-secondary); font-style: normal; }
+.adl-drop { display: block; border: 2px dashed var(--border); border-radius: 14px; padding: 22px; text-align: center; cursor: pointer; margin: 10px 0; transition: border-color 0.2s, background 0.2s; }
+.adl-drop:hover, .adl-drop.is-over, .adl-drop:focus-visible { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 5%, transparent); }
+.adl-drop.is-full { border-style: solid; }
+.adl-drop input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.adl-drop-empty { display: flex; flex-direction: column; align-items: center; gap: 6px; color: var(--text-secondary); }
+.adl-drop-empty small { color: var(--text-tertiary); }
+.adl-drop-full { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; font-size: var(--fs-sm); }
+.adl-drop-full small { color: var(--text-tertiary); }
+.adl-empty svg { color: var(--text-tertiary); }
+
+@media (prefers-reduced-motion: reduce) {
+  .adl-card, .adl-card:hover, .adl-pic video, .adl-pic img { animation: none; transition: none; transform: none; }
+}

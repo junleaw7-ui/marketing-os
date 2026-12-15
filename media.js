@@ -429,6 +429,12 @@ const ffmpegTools = {
       '-map', '[v]', '-map', '1:a', '-t', String(secs), '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-pix_fmt', 'yuv420p', '-r', '30',
       '-c:a', 'aac', '-ar', '48000', '-ac', '2', '-movflags', '+faststart', out]);
   },
+  // A small copy of a long recording for Gemini to watch (Competitor ad
+  // library): 480p, 2 frames a second, mono sound, at most maxSecs.
+  async small(inFile, out, maxSecs = 240) {
+    await runFfmpeg(['-i', inFile, '-t', String(maxSecs), '-vf', 'scale=-2:480,fps=2', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '32', '-pix_fmt', 'yuv420p',
+      '-c:a', 'aac', '-ac', '1', '-b:a', '32k', '-movflags', '+faststart', out]);
+  },
   // A photo cut to 9:16 around its middle, for an AI clip that becomes a shot.
   async portrait(photo, out) {
     await runFfmpeg(['-i', photo, '-vf', "crop='min(iw,ih*9/16)':'min(ih,iw*16/9)',scale=-2:1920", '-frames:v', '1', '-q:v', '2', out]);
