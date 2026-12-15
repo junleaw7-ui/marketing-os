@@ -1758,6 +1758,10 @@ async function renderSettingsPage(view) {
         <h2>Main goal</h2>
         <p>Loading…</p>
       </div>
+      <div class="settings-card" id="settings-sla">
+        <h2>Reply standard</h2>
+        <p>Loading…</p>
+      </div>
       <div class="settings-card" id="settings-sending">
         <h2>Sending and posting</h2>
         <p>Loading…</p>
@@ -1819,8 +1823,40 @@ async function renderSettingsPage(view) {
     if (!box) return;
     box.innerHTML = goalSettingsHtml(t.goal || '', typeof isOwner !== 'function' || isOwner());
     bindGoalSettings(box, state.activeClient);
+    const slaBox = document.getElementById('settings-sla');
+    if (slaBox) renderSlaCard(slaBox, t.sla, typeof isOwner !== 'function' || isOwner());
     const ig = document.getElementById('settings-instagram');
     if (ig) { ig.innerHTML = instagramSettingsHtml(t.instagram || '', typeof isOwner !== 'function' || isOwner()); bindInstagramSettings(ig, state.activeClient); }
+  });
+}
+
+// The service standard All messages is counted against (sla.js): one
+// "reply within" time, counted only in opening hours. The owner's to change.
+function renderSlaCard(box, sla, owner) {
+  const s = sla || { minutes: 60, days: [1, 2, 3, 4, 5, 6], start: '09:00', end: '18:00' };
+  const MINS = [[15, '15 minutes'], [30, '30 minutes'], [60, '1 hour'], [120, '2 hours'], [240, '4 hours'], [480, '8 hours'], [1440, '1 day']];
+  if (!MINS.some(([m]) => m === s.minutes)) MINS.push([s.minutes, `${s.minutes} minutes`]);
+  const DAYS = [[1, 'Mon'], [2, 'Tue'], [3, 'Wed'], [4, 'Thu'], [5, 'Fri'], [6, 'Sat'], [0, 'Sun']];
+  const dis = owner ? '' : ' disabled';
+  box.innerHTML = `
+    <h2>Reply standard</h2>
+    <form class="sla-form">
+      <label class="brief-label"><span>Reply within</span><select name="minutes"${dis}>${MINS.map(([m, l]) => `<option value="${m}"${m === s.minutes ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
+      <fieldset class="sla-days"><legend>Open on</legend>${DAYS.map(([d, l]) => `<label><input type="checkbox" name="day" value="${d}"${s.days.includes(d) ? ' checked' : ''}${dis}> ${l}</label>`).join('')}</fieldset>
+      <div class="sla-hours"><label class="brief-label"><span>From</span><input type="time" name="start" value="${escapeHtml(s.start)}"${dis}></label><label class="brief-label"><span>To</span><input type="time" name="end" value="${escapeHtml(s.end)}"${dis}></label></div>
+      ${owner ? '<button type="submit" class="secondary-btn">Save</button>' : '<p class="ic-note">Only the owner can change this.</p>'}
+    </form>`;
+  if (!owner) return;
+  box.querySelector('form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = e.currentTarget;
+    const days = [...f.querySelectorAll('[name=day]:checked')].map((x) => Number(x.value));
+    if (!days.length) { showToast('Pick at least one day.', 'error'); return; }
+    if (f.start.value >= f.end.value) { showToast('The closing time must be after the opening time.', 'error'); return; }
+    try {
+      await putDashboard('/business-sla', { clientName: state.activeClient, sla: { minutes: Number(f.minutes.value), days, start: f.start.value, end: f.end.value } });
+      showToast('Reply standard saved.', 'success');
+    } catch (err) { showToast(err.message, 'error'); }
   });
 }
 

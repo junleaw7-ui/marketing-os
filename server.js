@@ -21,6 +21,8 @@ const { libraryGaps } = require('./library-gaps');
 const CUST = require('./customers');
 const { createInbox, replyBrief, parseReply } = require('./inbox');
 const { readRecent: readGmail } = require('./connectors/gmail/read');
+const { gmailAct } = require('./connectors/gmail/act');
+const SLA = require('./sla');
 const WHATSAPP_HOOK = require('./connectors/whatsapp/webhook');
 const { createPublisher } = require('./connectors/meta-post/publisher');
 const { createBoosts } = require('./connectors/meta-ads/boosts');
@@ -392,7 +394,7 @@ function readBusinessFile(business) {
 function readBusinessType(business) {
   const j = readBusinessFile(business);
   const type = BUSINESS_TYPES.includes(j.type) ? j.type : 'shop';
-  return { type, listed: type === 'company' && j.listed === true, goal: FUNNEL.goalOf(j.goal), instagram: instagramName(j.instagram) };
+  return { type, listed: type === 'company' && j.listed === true, goal: FUNNEL.goalOf(j.goal), instagram: instagramName(j.instagram), sla: SLA.slaOf(j.sla) };
 }
 // The business's own public Instagram name (13 Dec 2026): without a Page key
 // of its own, its likes, comments and followers are read every hour through
@@ -1767,6 +1769,49 @@ app.get('/inbox', (req, res) => {
   res.json({ messages: INBOX.list(business), gmail: gmailOn(business), gmailReady: CONNECTORS.list(business).some((a) => a.id === 'gmail' && a.status === 'ready') });
 });
 
+// All messages as a dashboard: waiting, late, on time and the typical reply
+// against the owner's standard, for the last `days` days (sla.js).
+app.get('/inbox/sla', (req, res) => {
+  const business = inboxBusiness(req, res);
+  if (business === null) return;
+  const days = [7, 30, 90].includes(Number(req.query.days)) ? Number(req.query.days) : 7;
+  const now = Date.now();
+  const sla = readBusinessType(business).sla;
+  res.json({ days, ...SLA.summary(INBOX.list(business), sla, { now, from: now - days * 86400000 }) });
+});
+
+// The Gmail icons on an email: star, read or unread, archive, back to the
+// inbox, add or take off a label, in the real Gmail. Run by the server on a
+// person's click only, logged with who did it; never by a skill or model.
+// Delete stays inside Marketing OS.
+app.post('/inbox/:id/gmail', async (req, res) => {
+  if (!fromDashboard(req)) return res.status(403).json({ error: 'Only the dashboard can do this.' });
+  const business = inboxBusiness(req, res);
+  if (business === null) return;
+  if (PREVIEW) return res.status(403).json({ error: 'This is a look-only copy.' });
+  if (!gmailOn(business)) return res.status(400).json({ error: 'Switch Gmail on for this business first, in Settings → Connected apps.' });
+  const m = INBOX.get(business, String(req.params.id));
+  if (!m || m.source !== 'gmail') return res.status(400).json({ error: 'That is not an email from Gmail.' });
+  const { action, label } = req.body || {};
+  try {
+    const out = await gmailAct({ user: process.env.GMAIL_USER, pass: process.env.GMAIL_APP_PASSWORD, messageId: m.externalId, action, label });
+    const labels = Array.isArray(m.labels) ? m.labels : [];
+    const change = {
+      star: { starred: true }, unstar: { starred: false }, read: { read: true }, unread: { read: false },
+      archive: { archived: true }, inbox: { archived: false },
+      label: { labels: [...labels, out.label] }, unlabel: { labels: labels.filter((l) => l !== out.label) },
+    }[action];
+    const message = INBOX.update(business, m.id, change);
+    const named = out.label ? ` "${out.label}"` : '';
+    logLine('connectors.log', `${new Date().toISOString()} gmail-${action} ${business || 'root'} ${m.id}${named} by ${who(req)}`);
+    res.json({ message });
+  } catch (err) {
+    logLine('errors.log', `[${new Date().toISOString()}] [gmail ${action}] ${err.message}`);
+    const msg = /auth|credentials|login/i.test(err.message || '') ? 'Gmail refused the sign-in. Check GMAIL_USER and the App Password in .env.' : err.message;
+    res.status(/cannot be found|Unknown|Type a label/.test(err.message) ? 400 : 502).json({ error: msg });
+  }
+});
+
 // Reads the last 7 days of Gmail (read-only) into this business's Inbox.
 const gmailChecked = {};
 app.post('/inbox/check-gmail', async (req, res) => {
@@ -1929,6 +1974,21 @@ app.put('/business-instagram', (req, res) => {
   logLine('invocations.log', `${new Date().toISOString()} business-instagram ${business || 'root'} ${name || '(none)'}`);
   res.json(readBusinessType(business));
   if (name) collectPublicInstagram(business).catch((err) => logLine('errors.log', `[${new Date().toISOString()}] [public instagram] ${business || 'root'}: ${err.message}`));
+});
+
+// The messages service standard (Settings, the owner's): reply within a
+// time, counted in the opening hours set here (sla.js).
+app.put('/business-sla', (req, res) => {
+  const { clientName, sla } = req.body || {};
+  const business = typeof clientName === 'string' ? clientName : '';
+  if (!isKnownBusiness(business)) return res.status(400).json({ error: 'Unknown business.' });
+  if (!sla || typeof sla !== 'object') return res.status(400).json({ error: 'Set how fast to reply.' });
+  if (PREVIEW) return res.status(403).json({ error: 'This is a look-only copy.' });
+  const value = { ...readBusinessFile(business), sla: SLA.slaOf(sla) };
+  if (!value.type) value.type = 'shop';
+  writeSafe(businessTypePath(business), `${JSON.stringify(value, null, 2)}\n`);
+  logLine('invocations.log', `${new Date().toISOString()} business-sla ${business || 'root'} ${value.sla.minutes}min by ${who(req)}`);
+  res.json(readBusinessType(business));
 });
 
 // The main goal (Settings, the owner's): awareness, enquiries, sales or repeat.
@@ -4379,7 +4439,7 @@ app.get('/counts', mediaRoute((b, body, req) => {
   // The same sorting as inboxAppId in public/shell.js.
   const inboxApp = (m) => {
     const ch = String(m.channel || m.source || '').toLowerCase();
-    return /whatsapp/.test(ch) ? 'whatsapp' : /gmail|email/.test(ch) ? 'gmail' : /insta/.test(ch) ? 'instagram' : /facebook|messenger/.test(ch) ? 'facebook' : 'pasted';
+    return /whatsapp/.test(ch) ? 'whatsapp' : /gmail|email/.test(ch) ? 'gmail' : /insta/.test(ch) ? 'instagram' : /facebook|messenger/.test(ch) ? 'facebook' : /linkedin/.test(ch) ? 'linkedin' : 'pasted';
   };
   const open = INBOX.list(b).filter((m) => m.status === 'new' || m.status === 'drafted');
   const messages = { all: open.length };

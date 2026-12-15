@@ -103,6 +103,11 @@ function createInbox({ root, clientsDir }) {
     for (const key of ['draft', 'type', 'urgency', 'handler', 'actionId']) {
       if (changes[key] !== undefined) m[key] = clean(changes[key], 200);
     }
+    // The Gmail icons (15 Dec 2026): what was done in Gmail, shown here too.
+    for (const key of ['starred', 'read', 'archived']) {
+      if (changes[key] !== undefined) m[key] = Boolean(changes[key]);
+    }
+    if (Array.isArray(changes.labels)) m.labels = [...new Set(changes.labels.map((l) => clean(l, 60)).filter(Boolean))].slice(0, 20);
     // How far this customer got (funnel.js), and where they found the business.
     if (changes.stage !== undefined) {
       const st = stageOf(changes.stage);

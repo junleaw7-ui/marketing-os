@@ -24,6 +24,8 @@
     "test:business-read": "node scripts/business-read-test.js",
     "test:scout": "node scripts/scout-test.js",
     "test:customers": "node scripts/customers-test.js",
+    "test:sla": "node scripts/sla-test.js",
+    "test:gmail-act": "node scripts/gmail-act-test.js",
     "measure:library": "node scripts/library-growth.js",
     "test:makecards": "node scripts/makecards-test.js",
     "test:files": "node scripts/files-test.js",

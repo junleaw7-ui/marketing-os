@@ -302,6 +302,7 @@ function inboxAppId(m) {
   if (/gmail|email/.test(ch)) return 'gmail';
   if (/insta/.test(ch)) return 'instagram';
   if (/facebook|messenger/.test(ch)) return 'facebook';
+  if (/linkedin/.test(ch)) return 'linkedin';
   return 'pasted';
 }
 
