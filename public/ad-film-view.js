@@ -111,7 +111,15 @@ const AdFilm = (() => {
         ${ctx.postId ? `<div class="studio-make-row"><button type="button" class="run-btn" data-act="start"${ctx.canMake() ? '' : ' disabled'}>${st.way === 'auto' ? 'Make the pictures' : 'Plan it'}</button></div>`
     : `<div class="af-empty">${licon('clapperboard', 15)} <span>An Ad film is made for a video post.</span> <a class="secondary-btn" href="#/ideas">Pick an idea</a> <a class="link-btn" href="#/posts">Open Posts</a></div>`}
         ${ctx.canMake() ? '' : '<p class="studio-hint">Photos (Gemini) are not set up.</p>'}
+        ${keptHtml()}
         ${st.mine.length ? `<div class="af-label">Your films</div><ul class="af-mine">${st.mine.map((f) => `<li><button type="button" class="link-btn" data-open="${esc(f.id)}">${esc(f.topic || f.kindLabel)}</button> <span class="af-muted">${esc(f.kindLabel)} · ${esc((STEPS.find(([k]) => k === (f.stage === 'frames' ? 'board' : f.stage)) || ['', ''])[1])}</span></li>`).join('')}</ul>` : ''}`;
+    }
+    // Your model and Your looks, kept for every film; each can be removed.
+    function keptHtml() {
+      const lk = st.extra && st.extra.looks;
+      if (!lk || (!lk.model && !lk.looks.length)) return '';
+      const one = (p, text, id, tag) => `<figure class="af-kept">${p ? `<img src="${esc(src(p))}" alt="" loading="lazy">` : ''}<figcaption><b>${esc(tag)}</b> ${esc(text)}</figcaption><button type="button" class="icon-btn" data-unlook="${esc(id)}" title="Remove">${licon('x', 13)}</button></figure>`;
+      return `<div class="af-label">Your model and looks</div><div class="af-kepts">${lk.model ? one(lk.model.pic, lk.model.desc || '', 'model', 'Your model') : ''}${lk.looks.slice(0, 11).map((l) => one(l.pic, l.text, l.id, OPTION[l.what] ? OPTION[l.what][0] : '')).join('')}</div>`;
     }
     function chooseHtml(f) {
       const what = f.chooseAt;
@@ -256,6 +264,10 @@ const AdFilm = (() => {
         await ctx.reload();
         const item = ctx.items().find((i) => i.id === t.dataset.check);
         if (item) ctx.compare(item); else showToast('That picture is not in Photos & videos any more.', 'error');
+        return;
+      }
+      if (t.dataset.unlook) {
+        try { st.extra.looks = await postDashboard(`/films/looks/${encodeURIComponent(t.dataset.unlook)}/delete`, { clientName: ctx.client }); paint(); } catch (err) { showToast(err.message, 'error'); }
         return;
       }
       if (t.dataset.pick && key) { call(fu('pick'), { key, mediaId: t.dataset.pick }); return; }

@@ -21,6 +21,14 @@ const APPS = {
   youtube: { label: 'YouTube', connector: 'youtube-post', env: 'YOUTUBE_REFRESH_TOKEN', open: 'https://studio.youtube.com/', finish: 'Open YouTube Studio, check it and make it public.' },
 };
 // The video id in a YouTube or TikTok link ('' when it is not one).
+// A video made with AI: an Ad film version, an AI clip, or a video whose
+// shots include AI ones (media.js items).
+function isAiVideo(item) {
+  if (!item) return false;
+  if (item.aiMade || ['film', 'higgsfield'].includes(item.source)) return true;
+  return Array.isArray(item.shots) && item.shots.some((s) => s && (s.ai || s.source === 'higgsfield'));
+}
+
 function youtubeId(link) {
   try {
     const u = new URL(String(link));
@@ -72,15 +80,21 @@ function createAppPosts({ actions, media, settings = {}, tokens, labelFor = (b) 
     if (fs.statSync(file.path).size > MAX_BYTES) return { error: 'The video is over 64 MB. Make a shorter one.' };
     const words = clip(text, 4900);
     const name = clip(title, 95) || clip(words.split('\n')[0], 95) || `${labelFor(business)} video`;
+    // Made with AI (an Ad film, an AI clip or a video with AI shots): YouTube
+    // is told so (its "altered or synthetic content" box); TikTok has no such
+    // field for inbox drafts, so the preview reminds the person to switch on
+    // its AI-generated label when they post it.
+    const ai = isAiVideo(item);
     const action = actions.propose({
       business, connector: CONNECTOR, action: ACTION, source: 'owner', draft,
       summary: app === 'tiktok' ? 'Video to your TikTok inbox, as a draft' : 'Video to YouTube, as private',
       preview: [
         app === 'tiktok' ? 'Goes to your TikTok inbox as a draft. Nobody sees it until you post it in TikTok.' : 'Uploaded to YouTube as private. Nobody sees it until you make it public in YouTube Studio.',
         app === 'youtube' ? `Title: ${name}` : '',
+        ai ? (app === 'youtube' ? 'Marked on YouTube as altered or synthetic content (made with AI).' : 'Made with AI: switch on TikTok\'s "AI-generated content" label when you post it.') : '',
         words ? `\n${words}` : '',
       ].filter(Boolean).join('\n'),
-      payload: { app, mediaId: item.id, title: name, text: words },
+      payload: { app, mediaId: item.id, title: name, text: words, ai },
     });
     return { action };
   }
@@ -124,7 +138,7 @@ function createAppPosts({ actions, media, settings = {}, tokens, labelFor = (b) 
     const start = await fetchImpl('https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status', {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json; charset=UTF-8', 'X-Upload-Content-Type': 'video/mp4', 'X-Upload-Content-Length': String(bytes.length) },
-      body: JSON.stringify({ snippet: { title: p.title, description: p.text, categoryId: '22' }, status: { privacyStatus: 'private', selfDeclaredMadeForKids: false } }),
+      body: JSON.stringify({ snippet: { title: p.title, description: p.text, categoryId: '22' }, status: { privacyStatus: 'private', selfDeclaredMadeForKids: false, ...(p.ai ? { containsSyntheticMedia: true } : {}) } }),
     });
     if (!start.ok) await answer(start, 'YouTube');
     const where = start.headers.get('location');
@@ -178,4 +192,4 @@ function createAppPosts({ actions, media, settings = {}, tokens, labelFor = (b) 
   return { status, ready, prepare, run, isAppPost, readViews };
 }
 
-module.exports = { createAppPosts, youtubeId, tiktokId };
+module.exports = { createAppPosts, youtubeId, tiktokId, isAiVideo };

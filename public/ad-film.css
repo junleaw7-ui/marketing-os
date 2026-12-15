@@ -204,3 +204,10 @@ figcaption .af-letter { position: static; margin-right: 4px; }
 .af-more { margin: 2px 0 10px; }
 .af-more[open] { padding-bottom: 6px; }
 .af-ver .af-muted:empty { display: none; }
+.af-kepts { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 96px), 1fr)); gap: 8px; }
+.af-kept { position: relative; margin: 0; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: var(--surface); }
+.af-kept img { display: block; width: 100%; aspect-ratio: 3 / 4; object-fit: cover; }
+.af-kept figcaption { padding: 4px 6px; font-size: var(--fs-xs); line-height: 1.3; color: var(--text-secondary); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.af-kept .icon-btn { position: absolute; top: 4px; right: 4px; background: var(--surface); border-radius: 999px; opacity: 0; transition: opacity 0.2s; }
+.af-kept:hover .icon-btn, .af-kept .icon-btn:focus-visible { opacity: 1; }
+@media (hover: none) { .af-kept .icon-btn { opacity: 1; } }

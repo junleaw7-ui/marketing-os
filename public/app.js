@@ -6513,7 +6513,7 @@ async function openScheduleForm(draftFile, body, opts = {}) {
   const platformLine = opts.platform || ((String(body || '').match(/^\s*\**\s*Platform\s*\**\s*:\s*(.+)$/im) || [])[1] || '');
   let pf = { facebook: /facebook|\bfb\b/i.test(platformLine), instagram: /instagram|\big\b/i.test(platformLine) };
   if (!pf.facebook && !pf.instagram) pf = { facebook: true, instagram: false };
-  const modeLine = st.allowed ? '<p class="pp-mode pp-live">Posts for real on your Page, only after you approve it below.</p>' : '';
+  const modeLine = `${st.allowed ? '<p class="pp-mode pp-live">Posts for real on your Page, only after you approve it below.</p>' : ''}${opts.ai ? '<p class="pp-mode">Made with AI. Posting from here can\'t switch on Meta\'s "AI info" label: to show it, post this one from the Facebook or Instagram app and turn the label on there.</p>' : ''}`;
   const form = `
       <div id="sched-edit">
         <label class="brief-label" for="sched-text">Text to post <span class="sched-count" id="sched-count"></span></label>

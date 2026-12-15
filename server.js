@@ -26,7 +26,7 @@ const { createPublisher } = require('./connectors/meta-post/publisher');
 const { createBoosts } = require('./connectors/meta-ads/boosts');
 const { createAdBudget } = require('./ad-budget');
 const { createAppAds } = require('./app-ads');
-const { createAppPosts } = require('./app-posts');
+const { createAppPosts, isAiVideo } = require('./app-posts');
 const { createAdCampaigns } = require('./ad-campaigns');
 const { businessContextBlock } = require('./business-context');
 const { igKind } = require('./connectors/meta-post/graph');
@@ -2826,6 +2826,8 @@ function postMedia(t, items) {
   const making = item.kind === 'video' && ['queued', 'in_progress'].includes(item.status);
   return {
     id: item.id, kind: item.kind, title: item.title, url: item.url, source: item.source, check: item.check, making, editUrl: item.editUrl || '',
+    // Made with AI: the Post step reminds the person of the app's AI label.
+    ai: item.source === 'gemini' || isAiVideo(item),
     usable: Boolean(item.file) && (item.check === 'real' || item.check === 'ok'),
     // When it became usable: an upload at once, an AI one when it was checked.
     readyAt: item.check === 'real' ? item.createdAt : item.check === 'ok' ? item.checkedAt || '' : '',

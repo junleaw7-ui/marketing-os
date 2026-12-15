@@ -291,6 +291,17 @@ const googleAd = (f = {}) => ({ app: 'google', link: YT, landing: 'https://aphai
     const yt2 = posts.prepare('', { app: 'youtube', mediaId: 'vid1' });
     const yt2Done = await actions.decide(yt2.action.id, 'approve', (a) => posts.run(a), 'owner');
     check('YouTube kept it public: the person is told to look now', yt2Done.action.status === 'failed' && /not private/.test(yt2Done.action.result));
+    check('a video not made with AI is not marked', JSON.parse(start.body).status.containsSyntheticMedia === undefined);
+    // An Ad film version (15 Dec 2026): YouTube is told it is made with AI,
+    // and the TikTok preview reminds the person to switch on its AI label.
+    ytPrivacy = 'private';
+    items.push({ id: 'film1', kind: 'video', file: 'v.mp4', check: 'ok', source: 'film', aiMade: true });
+    const yt3 = posts.prepare('', { app: 'youtube', mediaId: 'film1' });
+    check('AI video: the YouTube preview says it is marked', /altered or synthetic/.test(yt3.action.preview));
+    await actions.decide(yt3.action.id, 'approve', (a) => posts.run(a), 'owner');
+    const start3 = calls.filter((c) => /uploadType=resumable/.test(c.url)).pop();
+    check('AI video: YouTube is asked to mark it as synthetic', JSON.parse(start3.body).status.containsSyntheticMedia === true);
+    check('AI video: the TikTok preview asks for its AI label', /AI-generated content/.test(posts.prepare('', { app: 'tiktok', mediaId: 'film1' }).action.preview));
 
     // Views of pasted video links, read only (13 Dec 2026).
     const { youtubeId, tiktokId } = require('../app-posts');

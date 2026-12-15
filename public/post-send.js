@@ -124,7 +124,7 @@
     const m = t.post.picture.media;
     if (m && !m.usable && !m.making) { showToast('Check the picture first: compare it with your real product.', 'error'); return; }
     if (go.kind === 'meta') {
-      await openScheduleForm(draft, body, { mediaId: m && m.usable ? m.id : '', platform: t.platform, postAt: at, now: !at, auto: true });
+      await openScheduleForm(draft, body, { mediaId: m && m.usable ? m.id : '', ai: Boolean(m && m.usable && m.ai), platform: t.platform, postAt: at, now: !at, auto: true });
       return;
     }
     if (go.kind === 'email') {
@@ -144,7 +144,10 @@
 
   const pictureOf = (t) => { const m = t.post.picture.media; return m && m.usable && m.url ? m : null; };
   const pictureLink = (t) => { const m = pictureOf(t); return m ? `<a class="secondary-btn" href="${esc(m.url)}?${mediaQ()}&download=1" download>${licon('download', 16)} Save the ${m.kind === 'video' ? 'video' : 'picture'}</a>` : ''; };
-  const warningsHtml = (t) => (t.post.check.warnings.length ? `<ul class="sched-results">${t.post.check.warnings.map((w) => `<li class="warn">! ${esc(w)}</li>`).join('')}</ul>` : '');
+  // Made with AI: the apps ask for their AI label to be switched on when
+  // a person posts it (TikTok's AI-generated content, Meta's AI info).
+  const aiLine = (t) => { const m = t.post.picture.media; return m && m.ai ? `<li class="warn">! Made with AI: switch on the app's AI label when you post it.</li>` : ''; };
+  const warningsHtml = (t) => (t.post.check.warnings.length || aiLine(t) ? `<ul class="sched-results">${t.post.check.warnings.map((w) => `<li class="warn">! ${esc(w)}</li>`).join('')}${aiLine(t)}</ul>` : '');
   // A step ticks itself once it has been done.
   const tickStep = (el) => el.closest('li').classList.add('is-done');
   async function markOut(t, client, results, link = '') {
