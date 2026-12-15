@@ -154,6 +154,26 @@
     await planFetch(`/plan/tasks/${encodeURIComponent(t.id)}`, 'PATCH', { clientName: client, done: true, ...(link ? { link } : {}) });
     if (results) await postDashboard(`/plan/tasks/${encodeURIComponent(t.id)}/results`, { clientName: client, results });
   }
+  // Pressing Post (Copy and open) is what finishes a post the person posts
+  // by hand (15 Dec 2026, the owner's choice: no Posted tick). An Undo
+  // stays for 8 seconds in case it did not go out; numbers are kept only
+  // once the Undo has gone.
+  async function finishByHand({ t, client, done, results, label }) {
+    await markOut(t, client, null);
+    let undone = false;
+    const keepNumbers = setTimeout(() => {
+      if (!undone && results) postDashboard(`/plan/tasks/${encodeURIComponent(t.id)}/results`, { clientName: client, results }).catch(() => {});
+    }, 8000);
+    showToast(label, 'success', {
+      label: 'Undo', ms: 8000,
+      onClick: async () => {
+        undone = true;
+        clearTimeout(keepNumbers);
+        try { await planFetch(`/plan/tasks/${encodeURIComponent(t.id)}`, 'PATCH', { clientName: client, done: false }); done(); } catch (err) { showToast(err.message, 'error'); }
+      },
+    });
+    done();
+  }
 
   /* ---- WhatsApp: guided send ---- */
   async function openBroadcastSend({ t, text, client, done }) {
@@ -173,8 +193,7 @@
             ${warningsHtml(t)}
             <ol class="bs-steps">
               <li><b>Save the contacts on your phone</b><div class="bs-acts">${lists.map((n, i) => `<a class="secondary-btn" data-bs="vcf" href="/customers/lists/${i + 1}.vcf?client=${encodeURIComponent(client)}&tag=${encodeURIComponent(tag)}" download>${licon('download', 16)} ${lists.length > 1 ? `List ${i + 1}: ${people(n)}` : 'Save contacts'}</a>`).join('')}</div></li>
-              <li><b>Send it in WhatsApp</b><small>WhatsApp Business: ⋮ → New broadcast, pick these people, paste.</small><div class="bs-acts"><button type="button" class="run-btn" data-bs="open">${brandIcon('whatsapp', 18)} Copy and open WhatsApp</button>${pictureLink(t)}</div></li>
-              <li><b>Sent?</b><div class="bs-acts"><button type="button" class="secondary-btn" data-bs="sent">${licon('check-check', 16)} Yes, sent to ${people(list.length)}</button></div></li>
+              <li><b>Send it in WhatsApp</b><small>WhatsApp Business: ⋮ → New broadcast, pick these people, paste.</small><div class="bs-acts">${pictureLink(t)}<button type="button" class="run-btn" data-bs="open">${brandIcon('whatsapp', 18)} Copy, open WhatsApp and finish</button></div></li>
             </ol>
           </div>
         </div>`,
@@ -186,15 +205,10 @@
       if (b.dataset.bs === 'open') {
         copyText(text);
         window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
-        tickStep(b);
-      }
-      if (b.dataset.bs === 'sent') {
         b.disabled = true;
         try {
-          await markOut(t, client, { views: list.length });
-          showToast(`Noted: sent to ${people(list.length)}.`, 'success');
+          await finishByHand({ t, client, done, results: { views: list.length }, label: `Done: sent to ${people(list.length)}.` });
           mdl.close();
-          done();
         } catch (err) { b.disabled = false; showToast(err.message, 'error'); }
       }
     });
@@ -218,15 +232,23 @@
         ${text ? `<pre class="approval-preview">${esc(text)}</pre>` : ''}
         <ol class="bs-steps">
           ${upStep || (pictureLink(t) ? `<li><b>Save the picture</b><div class="bs-acts">${pictureLink(t)}</div></li>` : '')}
-          <li><b>${upStep ? `Finish it in ${esc(name)}` : `Post it on ${esc(name)}`}</b><div class="bs-acts"><button type="button" class="run-btn" data-ho="open">${licon(url ? 'external-link' : 'copy', 16)} ${text ? (url ? `Copy and open ${esc(name)}` : 'Copy the words') : `Open ${esc(name)}`}</button></div></li>
-          <li><b>Posted?</b><input type="url" class="bo-place ho-link" placeholder="Paste the post's link (https://…)" aria-label="The post's link"><div class="bs-acts"><button type="button" class="secondary-btn" data-ho="done">${licon('check', 16)} Yes, it is posted</button></div></li>
+          <li><b>${upStep ? `Finish it in ${esc(name)}` : `Post it on ${esc(name)}`}</b><input type="url" class="bo-place ho-link" placeholder="The post's link, if you have it (https://…)" aria-label="The post's link"><div class="bs-acts"><button type="button" class="run-btn" data-ho="open">${licon(url ? 'external-link' : 'copy', 16)} ${text ? (url ? `Copy, open ${esc(name)} and finish` : 'Copy the words and finish') : `Open ${esc(name)} and finish`}</button></div></li>
         </ol>`,
     });
     mdl.body.querySelectorAll('a[download]').forEach((a) => a.addEventListener('click', () => tickStep(a)));
-    mdl.body.querySelector('[data-ho="open"]').addEventListener('click', (e) => {
+    mdl.body.querySelector('[data-ho="open"]').addEventListener('click', async (e) => {
+      const b = e.currentTarget;
+      const box = mdl.body.querySelector('.ho-link');
+      const link = box.value.trim();
+      if (link && !/^https:\/\/\S+$/.test(link)) { fieldError(box, 'The link must start with https://'); return; }
       if (text) copyText(text);
       if (url) window.open(url, '_blank', 'noopener');
-      tickStep(e.currentTarget);
+      b.disabled = true;
+      try {
+        if (link) await planFetch(`/plan/tasks/${encodeURIComponent(t.id)}`, 'PATCH', { clientName: client, link });
+        await finishByHand({ t, client, done, label: `Done: posted on ${name}.` });
+        mdl.close();
+      } catch (err) { b.disabled = false; showToast(err.message, 'error'); }
     });
     const upBtn = mdl.body.querySelector('[data-ho="up"]');
     if (upBtn) {
@@ -259,13 +281,6 @@
         } catch (err) { upBtn.disabled = false; upBtn.textContent = 'Try again'; note.textContent = err.message; note.hidden = false; }
       });
     }
-    mdl.body.querySelector('[data-ho="done"]').addEventListener('click', async (e) => {
-      const b = e.currentTarget;
-      const link = mdl.body.querySelector('.ho-link').value.trim();
-      if (link && !/^https:\/\/\S+$/.test(link)) { fieldError(mdl.body.querySelector('.ho-link'), 'The link must start with https://'); return; }
-      b.disabled = true;
-      try { await markOut(t, client, null, link); showToast('Noted as posted.', 'success'); mdl.close(); done(); } catch (err) { b.disabled = false; showToast(err.message, 'error'); }
-    });
   }
 
   window.broadcastText = broadcastText;

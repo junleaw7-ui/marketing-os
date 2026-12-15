@@ -1005,9 +1005,12 @@ const POST_STARTS = [
       { id: 'length', label: 'How long?', options: ['15 seconds', '30 seconds', '60 seconds'] },
       { id: 'extra', label: 'Anything you want said or shown?', multiline: true, placeholder: 'e.g. end on the finished jar, mention we open at 8 am' },
     ],
-    skill: () => 'script-writing',
+    // The words are the video's caption (15 Dec 2026); the lines said in the
+    // video are written in its Video step.
+    skill: () => 'caption-writing',
+    video: true,
     brief: (v) => [
-      `A ${v.length || '30 seconds'} ${v.platform} video script about: ${v.what}.`,
+      `A caption for a ${v.length || '30 seconds'} ${v.platform} video about: ${v.what}.`,
       v.extra && `Also: ${v.extra}`,
     ],
   },
@@ -5206,7 +5209,7 @@ function postPictureStep(t) {
 
 // How a post leaves the business: Marketing OS posts or sends it after the
 // owner approves (Facebook and Instagram with the business's own Page, email
-// with its Gmail), or it is ticked as posted on the card.
+// with its Gmail), or a person pressed Post for an app they post on by hand.
 function goesOut(t, sched) {
   const pf = t.platform || '';
   if (/facebook|instagram/i.test(pf) && sched && sched.linked) return { system: true, kind: 'meta' };
@@ -5360,7 +5363,7 @@ function postRungs(t) {
   // A post that needs no picture has no Picture rung.
   return LADDER.filter(([k]) => !(k === 'picture' && !t.post.picture.needed))
     .map(([k, l]) => (k === 'post' && isSendPost(t) ? [k, 'Send'] : [k, l]))
-    .map(([k, l]) => (k === 'picture' && /video|reel|short/i.test(`${t.platform || ''} ${t.skill || ''}`) ? [k, 'Video'] : [k, l]));
+    .map(([k, l]) => (k === 'picture' && isVideoTask(t) ? [k, 'Video'] : [k, l]));
 }
 // The ladder as joined dots on the post's row: done, now, still to come.
 function postDotsHtml(t, sched) {
@@ -5471,7 +5474,6 @@ function postBodyHtml(t, sched) {
             ${postWordsStep(t)}${postWhenStep(t, sched)}${postResultsStep(t)}
           </div>
           <div class="post-foot">
-            <label class="week-check"><input type="checkbox" class="week-done" ${t.done ? 'checked' : ''} aria-label="Posted: ${escapeHtml(t.topic)}"> <span>Posted</span></label>
             <button type="button" class="link-btn week-remove">Remove this post</button>
           </div>
         </div>
@@ -5872,12 +5874,6 @@ function wirePostCards(el, plan, client, rerender, sched = {}) {
           } catch (err) { showToast(err.message, 'error'); }
         });
       }
-      card.querySelector('.week-done').addEventListener('change', async (e) => {
-        try {
-          await patch(t.id, { done: e.target.checked });
-          rerender();
-        } catch (err) { showToast(err.message, 'error'); }
-      });
       // Remove waits 8 s with an Undo, so a slip of the mouse loses nothing.
       // The post is only deleted on the server once the Undo has gone.
       // Meanwhile the post is kept off any redraw of the list (removingPosts).
@@ -5974,7 +5970,7 @@ function planFormHtml(plan, again) {
           <input type="text" id="week-notes" autocomplete="off" placeholder="e.g. new Christmas brunch set from 1 Dec, closed 25 Dec" value="${escapeHtml((plan && plan.notes) || '')}">
         </label>
       </div>
-      ${again ? '<p class="week-note">Planning again adds new posts. Posts you already started or ticked as posted are kept.</p>' : ''}
+      ${again ? '<p class="week-note">Planning again adds new posts. Posts you already started or posted are kept.</p>' : ''}
       <button type="button" class="run-btn" id="week-plan-btn">Plan my week</button>
       <div class="loading-state" id="week-loading" hidden>Planning your week<span class="dots"><span>.</span><span>.</span><span>.</span></span></div>
       <div id="week-steps"></div>
@@ -5983,7 +5979,7 @@ function planFormHtml(plan, again) {
 // Make the videos for me: an Ad film for each video post of the week that
 // has no video, planned and drawn up to its one stop (ad-film.js). No clip
 // is made and nothing is paid until the owner opens each one.
-const isVideoTask = (t) => /script-writing|video-production/.test(t.skill || '') || /reels|tiktok|youtube|shorts|video/i.test(`${t.platform || ''} ${t.topic || ''}`);
+const isVideoTask = (t) => Boolean(t.video) || /script-writing|video-production/.test(t.skill || '') || /reels|tiktok|youtube|shorts|video/i.test(`${t.platform || ''} ${t.topic || ''}`);
 function filmWeekHtml(plan) {
   const n = plan.tasks.filter((t) => isVideoTask(t) && !t.testOf && !t.done && !t.media).length;
   if (!n) return '';
@@ -6920,7 +6916,7 @@ async function renderStudio(view, opts = {}) {
     ${handBanner}
     <div class="studio-status" id="st-status" role="status"></div>
     <div class="studio-grid">
-      <section class="studio-card">
+      <section class="studio-card" data-st-step="1">
         <h2><span class="studio-step">1</span> Your product photo</h2>
         <div class="studio-source">
         <div id="st-selected"></div>
@@ -6930,8 +6926,8 @@ async function renderStudio(view, opts = {}) {
         </label>
         </div>
       </section>
-      <section class="studio-card">
-        <h2><span class="studio-step">2</span> New picture</h2>
+      <section class="studio-card" data-st-step="2">
+        <h2><span class="studio-step">2</span> New picture<span class="studio-lock" hidden>${licon('lock', 14)} Finish step 1 first</span></h2>
         <div class="studio-split">
         <div class="studio-show" id="st-show-photo"></div>
         <div class="studio-form">
@@ -6979,8 +6975,8 @@ async function renderStudio(view, opts = {}) {
         </div>
         </div>
       </section>
-      <section class="studio-card">
-        <h2><span class="studio-step">3</span> Video</h2>
+      <section class="studio-card" data-st-step="3">
+        <h2><span class="studio-step">3</span> Video<span class="studio-lock" hidden>${licon('lock', 14)} Finish step 2 first</span></h2>
         <div class="studio-split">
         <div class="studio-show" id="st-show-video"></div>
         <div class="studio-form">
@@ -7114,7 +7110,27 @@ async function renderStudio(view, opts = {}) {
     makeBtn.disabled = !sel || !st.gemini.ready || photoLimit() || Boolean(RUNS.running(photosKey));
     videoBtn.disabled = !sel || !st.higgsfield.ready || videoLimit();
     view.querySelector('#st-status').innerHTML = statusHtml();
+    lockSteps(sel);
   };
+  // One step at a time (15 Dec 2026, the owner's choice): step 2 opens once
+  // there is a product photo, step 3 once a new picture is made and checked.
+  // A step still locked is grey and cannot be used.
+  function lockSteps(sel) {
+    const done = [Boolean(sel), items.some((i) => i.source !== 'upload' && mediaUsable(i))];
+    view.querySelectorAll('[data-st-step]').forEach((sec) => {
+      const n = Number(sec.dataset.stStep);
+      const locked = n > 1 && !done[n - 2];
+      const finished = n < 3 && done[n - 1];
+      sec.classList.toggle('is-locked', locked);
+      sec.classList.toggle('is-done', finished && !locked);
+      sec.inert = locked;
+      sec.setAttribute('aria-disabled', String(locked));
+      const lock = sec.querySelector('.studio-lock');
+      if (lock) lock.hidden = !locked;
+      const num = sec.querySelector('.studio-step');
+      if (num) num.innerHTML = finished && !locked ? licon('check', 13) : String(n);
+    });
+  }
   function paintPreset() {
     const p = st.presets[preset()];
     sceneEl.placeholder = STUDIO_PLACEHOLDERS[preset()] || '';

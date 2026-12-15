@@ -2764,7 +2764,7 @@ function postText(body) {
 function needsPicture(t) {
   const where = `${t.platform} ${t.skill}`;
   if (/whatsapp|email|newsletter|telegram|sms|broadcast/i.test(where)) return false;
-  if (PICTURE_SKILLS.has(t.skill)) return true;
+  if (PICTURE_SKILLS.has(t.skill) || t.video) return true;
   return /instagram|facebook|tiktok|reel|stor(y|ies)|xiaohongshu|shopee|lazada|google business/i.test(t.platform)
     || ['caption-writing', 'ad-creative', 'carousel-production'].includes(t.skill);
 }
@@ -3168,12 +3168,12 @@ ${learn.block}` : '');
 app.get('/festive', (req, res) => res.json({ dates: festiveUpcoming(new Date(), 56) }));
 
 app.post('/plan/tasks', (req, res) => {
-  const { clientName, skill, topic, platform, campaign, brief } = req.body || {};
+  const { clientName, skill, topic, platform, campaign, brief, video } = req.body || {};
   const business = planBusiness(clientName);
   if (business === null) return res.status(400).json({ error: 'Unknown business.' });
   if (!isValidSkillName(skill)) return res.status(400).json({ error: 'Pick a skill for this task.' });
   if (typeof topic !== 'string' || !topic.trim()) return res.status(400).json({ error: 'Say what the task is about.' });
-  const out = PLANS.addTask(business, { by: memberName(req), skill, topic: oneLine(topic, 200), platform: oneLine(platform, 60), campaign: oneLine(campaign, 60), brief: typeof brief === 'string' ? brief.slice(0, 1500) : '' });
+  const out = PLANS.addTask(business, { by: memberName(req), skill, video: video === true, topic: oneLine(topic, 200), platform: oneLine(platform, 60), campaign: oneLine(campaign, 60), brief: typeof brief === 'string' ? brief.slice(0, 1500) : '' });
   if (out.error) return res.status(400).json(out);
   res.json(planView(business));
 });
@@ -4064,7 +4064,7 @@ app.post('/ideas/:id/make', mediaRoute((b, body, req) => {
   const kind = IDEAS_KINDS[body.kind] ? body.kind : idea.kind;
   const topic = oneLine(idea.title, 200);
   const brief = [`Ad film (${IDEAS_KINDS[kind]}): ${idea.title}.`, idea.angle ? `Angle: ${idea.angle}` : '', `Idea from: ${idea.fromLabel}.`].filter(Boolean).join(' ').slice(0, 1500);
-  const out = PLANS.addTask(b, { by: memberName(req), skill: 'script-writing', topic, platform: 'Instagram Reels', brief });
+  const out = PLANS.addTask(b, { by: memberName(req), skill: 'caption-writing', video: true, topic, platform: 'Instagram Reels', brief });
   if (out.error) return out;
   const task = out.plan.tasks[out.plan.tasks.length - 1];
   IDEAS.setStatus(b, idea.id, 'used', { postId: task.id, kind });
@@ -4090,7 +4090,7 @@ const FILMS = createFilms({
   candidates: Number((SETTINGS.media && SETTINGS.media.filmCandidates) || 2),
   log: (line) => logLine('media.log', `[${new Date().toISOString()}] ${line}`),
 });
-const VIDEO_TASK = (t) => /script-writing|video-production/.test(t.skill || '') || /reels|tiktok|youtube|shorts|video/i.test(`${t.platform || ''} ${t.topic || ''}`);
+const VIDEO_TASK = (t) => Boolean(t.video) || /script-writing|video-production/.test(t.skill || '') || /reels|tiktok|youtube|shorts|video/i.test(`${t.platform || ''} ${t.topic || ''}`);
 const taskOf = (b, id) => PLANS.allTasks(b).find((t) => t.id === id) || null;
 // The product photo a film is about: the one asked for, else the newest upload.
 function filmProduct(b, id) {
@@ -4206,7 +4206,7 @@ app.post('/films/:id/next', mediaRoute(async (b, body, req) => {
   const first = FILMS.get(b, req.params.id);
   const parent = first && taskOf(b, first.postId);
   const topic = `${String(ep.topic || 'Ad film').replace(/\s*\(episode \d+\)$/, '')} (episode ${ep.episode})`.slice(0, 200);
-  const out = PLANS.addTask(b, { by: memberName(req), skill: 'script-writing', topic, platform: (parent && parent.platform) || 'Instagram Reels', brief: `Ad film, episode ${ep.episode}: what happens next after "${ep.previous.hook}".` });
+  const out = PLANS.addTask(b, { by: memberName(req), skill: 'caption-writing', video: true, topic, platform: (parent && parent.platform) || 'Instagram Reels', brief: `Ad film, episode ${ep.episode}: what happens next after "${ep.previous.hook}".` });
   if (out.error) return out;
   const task = out.plan.tasks[out.plan.tasks.length - 1];
   return FILMS.start(b, { ...ep, postId: task.id, way: 'auto' }, stepper());

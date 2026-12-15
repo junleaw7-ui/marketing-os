@@ -338,7 +338,7 @@
             const brief = [...s.brief(pv), v.extraFacts, picked && picked.brief].filter(Boolean).join(' ');
             const topic = picked ? `${v.what}: ${picked.title}` : v.what;
             // eslint-disable-next-line no-await-in-loop
-            const out = await planFetch('/plan/tasks', 'POST', { clientName: client, skill: g.skill, topic: topic.slice(0, 200), platform, campaign: '', brief });
+            const out = await planFetch('/plan/tasks', 'POST', { clientName: client, skill: g.skill, video: Boolean(s.video), topic: topic.slice(0, 200), platform, campaign: '', brief });
             const tasks = (out.plan && out.plan.tasks) || [];
             const made = tasks[tasks.length - 1];
             if (!firstTask) firstTask = made;

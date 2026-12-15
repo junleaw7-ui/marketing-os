@@ -2132,3 +2132,11 @@ details.ins-report[open] > summary.ic-title { margin-bottom: 8px; }
 
 /* Outbox heading counts sit apart from the words, so the words translate. */
 .approvals-n { font-weight: 500; color: var(--text-secondary); }
+
+/* Photos & videos, one step at a time (15 Dec 2026): a step not yet open is
+   grey and cannot be used; a finished step's number turns into a tick. */
+.studio-card { transition: opacity 0.25s ease, filter 0.25s ease; }
+.studio-card.is-locked { opacity: 0.5; filter: grayscale(1); background: var(--surface-2, var(--background)); pointer-events: none; user-select: none; }
+.studio-card.is-done .studio-step { background: var(--success, #2a7e3b); }
+.studio-lock { margin-left: auto; display: inline-flex; align-items: center; gap: 5px; font-size: var(--fs-sm); font-weight: 600; color: var(--text-secondary); }
+@media (prefers-reduced-motion: reduce) { .studio-card { transition: none; } }

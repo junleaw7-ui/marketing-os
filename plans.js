@@ -111,7 +111,12 @@ function createPlans({ root, clientsDir }) {
     writeSafe(file, JSON.stringify(all, null, 2) + '\n');
   }
 
+  // A video post's Words step is its caption (15 Dec 2026, the owner's
+  // choice): a task asked for with script-writing is written by
+  // caption-writing and keeps `video` so it still gets the Video step.
+  const VIDEO_RE = /reels|tiktok|youtube|shorts|video/i;
   const newTask = (t) => ({
+    video: Boolean(t.video || /script-writing|video-production/.test(t.skill || '') || VIDEO_RE.test(String(t.platform || ''))),
     id: crypto.randomBytes(6).toString('hex'),
     platform: String(t.platform || '').slice(0, 60),
     topic: String(t.topic || '').slice(0, 200),
@@ -119,7 +124,7 @@ function createPlans({ root, clientsDir }) {
     // from), and why the plan picked this post.
     brief: String(t.brief || '').slice(0, 1500),
     why: String(t.why || '').slice(0, 200),
-    skill: t.skill,
+    skill: t.skill === 'script-writing' ? 'caption-writing' : t.skill,
     draft: '',
     pictureDraft: '',
     checkDraft: '',
@@ -202,7 +207,7 @@ function createPlans({ root, clientsDir }) {
       // An Ad film has three openings: the second test of the hook is C.
       const letter = changed === 'hook-c' ? 'C' : 'B';
       made = newTask({
-        platform: a.platform, topic: `${a.topic} (test ${letter})`.slice(0, 200), skill: a.skill, campaign: a.campaign,
+        platform: a.platform, topic: `${a.topic} (test ${letter})`.slice(0, 200), skill: a.skill, video: a.video, campaign: a.campaign,
         brief: `${a.brief || a.topic}\n\nThis is test post ${letter}. Use the same words as the first post; only ${what} is different.`.slice(0, 1500),
         source: 'owner', testOf: id, test: changed,
       });
