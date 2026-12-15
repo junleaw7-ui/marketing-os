@@ -25,7 +25,7 @@
     ] },
     calendar: { title: 'Calendar', shot: 'calendar', steps: [
       'Every post sits on its day, coloured by the step it is on. Festive and sales dates are marked.',
-      'Switch between Month, Week and Agenda at the top.',
+      'The arrows at the top go to the month before or after. Today brings you back.',
       'Add on a day starts a post for that day.',
       'Drag a post that is not scheduled yet to another day. A scheduled post has Change the time and Cancel.',
     ] },
@@ -175,16 +175,20 @@
   });
   window.addEventListener('hashchange', close);
 
-  // Pages redraw themselves (tabs, chats), so watch the page area.
+  // Pages redraw themselves (tabs, chats), and opening a page puts a new
+  // #view in place of the old one (router in app.js). So watch what holds
+  // it, which stays, and look #view up again each time.
   function watch() {
-    const view = document.getElementById('view');
-    if (!view) return;
+    const first = document.getElementById('view');
+    if (!first) return;
     let queued = false;
+    const add = () => { queued = false; const view = document.getElementById('view'); if (view) addHelp(view); };
     new MutationObserver(() => {
       if (queued) return;
       queued = true;
-      requestAnimationFrame(() => { queued = false; addHelp(view); });
-    }).observe(view, { childList: true, subtree: true });
+      requestAnimationFrame(add);
+    }).observe(first.parentElement, { childList: true, subtree: true });
+    add();
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', watch); else watch();
   window.HELP = { show, keys: Object.keys(G) };
