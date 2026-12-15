@@ -31,7 +31,7 @@ const MENU = [
   {
     id: 'messages', icon: 'message-circle', label: 'Messages', open: true, count: 'all',
     items: [
-      { href: '#/inbox', label: 'All messages', count: 'all', on: (r, p) => r === '/inbox' && !p.get('app') },
+      { href: '#/inbox', label: 'Inbox overview', count: 'all', on: (r, p) => r === '/inbox' && !p.get('app') },
       { href: '#/inbox?app=whatsapp', label: 'WhatsApp', count: 'whatsapp', on: (r, p) => r === '/inbox' && p.get('app') === 'whatsapp' },
       { href: '#/inbox?app=instagram', label: 'Instagram', count: 'instagram', on: (r, p) => r === '/inbox' && p.get('app') === 'instagram' },
       { href: '#/inbox?app=facebook', label: 'Messenger', count: 'facebook', on: (r, p) => r === '/inbox' && p.get('app') === 'facebook' },

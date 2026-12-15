@@ -88,6 +88,9 @@ nothing can be posted or sent.
 | What to do next (fixed rules), with What happened and Why it matters | `nextsteps.js` | Tests; looked at on a test copy |
 | Main goal (Settings, the owner's; asked at set up): What to do next judges by it | `funnel.js`, `nextsteps.js` | Tests; tried on a test copy |
 | From seen to sold (funnel) and Where customers found you, on Overview | `funnel.js`, `dashboards.js` | Tests; looked at on a test copy, 1280 and 390 px wide |
+| One date control (quick choices, and the dates open a calendar) on Inbox overview, Insights and Ads | `public/date-range.js` | Clicked through on the look-only copy, 1280 and 390 px wide |
+| Search Facebook Ad Library, then paste or record the ad into Their ads | `public/ad-library-view.js` | Clicked through with saving and the shared tab stood in for; not yet used on a real Facebook ad |
+| A picture downloads as a JPEG | `toJpeg` in `media.js` | Test; a real PNG downloaded and looked at |
 | Download a table as CSV; each table remembers its sort | `public/app.js` | Looked at (download read back in the browser) |
 | Results from Meta every hour | `collectNumbers` in `server.js` | Built; not yet with AP Hair's own Page |
 | Type a post's numbers in one line (quick results) | `public/quick-results.js` | Tests; looked at |

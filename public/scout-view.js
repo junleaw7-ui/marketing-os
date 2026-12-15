@@ -585,7 +585,6 @@ async function renderInsTrends(el, reports) {
         <h2>What's trending that you could join</h2>
         <div class="tr-actions">
           ${scGenButton('Find trends for me', 'data-tr-find', { working: job.running, workingLabel: 'Searching' })}
-          <button type="button" class="secondary-btn" data-tr-check>Check a trend I saw</button>
           ${job.running ? '' : scPreviewButton(d.runs.flatMap((x) => x.trends || []).flatMap((t) => (t.sources || []).map((y) => y.url)))}
         </div>
         ${job.error ? `<p class="sc-err">${escapeHtml(job.error)}</p>` : ''}
@@ -613,7 +612,6 @@ async function renderInsTrends(el, reports) {
     });
     bar.addEventListener('mouseleave', () => place(bar.querySelector('.tr-pill.active')));
   }
-  el.querySelector('[data-tr-check]').addEventListener('click', () => openSkillPanel('trend-monitoring'));
   scBindPreviewButton(el, d.runs.flatMap((x) => x.trends || []).flatMap((t) => (t.sources || []).map((y) => y.url)), () => renderInsTrends(el, reports));
   const find = el.querySelector('[data-tr-find]');
   if (find) find.addEventListener('click', async () => {

@@ -69,7 +69,7 @@ function median(list) {
   return s.length % 2 ? s[mid] : Math.round((s[mid - 1] + s[mid]) / 2);
 }
 
-// Everything the All messages page shows, for messages received in
+// Everything the Inbox overview page shows, for messages received in
 // [from, to) (ms). Messages still waiting are counted whenever they came in.
 function summary(messages, rawSla, { now = Date.now(), from = 0, to = Infinity } = {}) {
   const sla = slaOf(rawSla);

@@ -8,7 +8,7 @@
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const PERIODS = { this_month: 'This month', last_month: 'Last month', this_quarter: 'This quarter', last_quarter: 'Last quarter', custom: 'Custom range' };
-const DASHBOARD_PERIODS = { last_7: 'Last 7 days', last_30: 'Last 30 days', ...PERIODS };
+const DASHBOARD_PERIODS = { last_7: 'Last 7 days', last_30: 'Last 30 days', last_90: 'Last 90 days', ...PERIODS };
 
 const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const dayNum = (d) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000;
@@ -53,6 +53,7 @@ function resolveRange(q = {}, now = new Date(), { periods = PERIODS, limit } = {
   const check = (p, a, b) => checkRange(p, a, b, now, limit);
   if (period === 'last_7') return check(period, addDays(today, -6), today);
   if (period === 'last_30') return check(period, addDays(today, -29), today);
+  if (period === 'last_90') return check(period, addDays(today, -89), today);
   if (period === 'this_month') return check(period, new Date(today.getFullYear(), today.getMonth(), 1), today);
   if (period === 'last_month') return check(period, new Date(today.getFullYear(), today.getMonth() - 1, 1), new Date(today.getFullYear(), today.getMonth(), 0));
   if (period === 'this_quarter') return check(period, qStart(today), today);

@@ -5,7 +5,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { buildAsk, checkPrompt, readReply, asksForPerson } = require('../media-prompts');
-const { createMedia, buildImagePrompt, buildVideoPrompt, buildWrittenVideoPrompt, readGeminiImage, priceFrom, planParts, wrapSubtitle, checkSpeech } = require('../media');
+const { createMedia, toJpeg, buildImagePrompt, buildVideoPrompt, buildWrittenVideoPrompt, readGeminiImage, priceFrom, planParts, wrapSubtitle, checkSpeech } = require('../media');
 
 const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(40, 1)]);
 const JPG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(40, 2)]);
@@ -958,6 +958,19 @@ async function pollUntilDone(m, id, max = 100) {
     assert.deepStrictEqual(r.box, { x0: 15, y0: 6, x1: 24, y1: 37 });
     assert.strictEqual(r.alpha[2 * w + 3], 0, 'logo dropped');
     assert.strictEqual(r.alpha[7 * w + 19], 255, 'pump kept');
+  });
+
+  await test('a picture downloads as a JPEG, see-through parts white', async () => {
+    const { execFileSync } = require('child_process');
+    const ff = require('ffmpeg-static');
+    const png = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'mos-jpg-')), 'a.png');
+    execFileSync(ff, ['-loglevel', 'error', '-f', 'lavfi', '-i', 'color=red@0.0:s=32x32,format=rgba', '-frames:v', '1', png]);
+    const jpg = await toJpeg(png);
+    assert.strictEqual(jpg.slice(0, 3).toString('hex'), 'ffd8ff');
+    fs.writeFileSync(`${png}.jpg`, jpg);
+    const px = execFileSync(ff, ['-loglevel', 'error', '-i', `${png}.jpg`, '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-']);
+    assert.ok(px[0] > 250 && px[1] > 250 && px[2] > 250, 'white, not red or black');
+    fs.rmSync(path.dirname(png), { recursive: true, force: true });
   });
 
   await test('subtitles wrap at about 22 letters, at most 4 lines', async () => {

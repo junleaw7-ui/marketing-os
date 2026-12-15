@@ -25,6 +25,7 @@
 //   submit, poll status (queued, in_progress, completed, failed, nsfw,
 //   canceled), download the result before Higgsfield deletes it (7 days).
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const { writeSafe } = require('./safe-write');
 const { asksForPerson } = require('./media-prompts');
@@ -318,6 +319,16 @@ function runFfmpeg(args) {
       else resolve();
     });
   });
+}
+
+// A picture as JPEG, for a download. See-through parts become white, as a
+// JPEG has none.
+async function toJpeg(file) {
+  const out = path.join(os.tmpdir(), `mos-${crypto.randomBytes(6).toString('hex')}.jpg`);
+  try {
+    await runFfmpeg(['-i', file, '-filter_complex', '[0:v]format=rgba,split[a][b];[a]drawbox=t=fill:c=white:replace=1[w];[w][b]overlay=format=auto,format=yuvj444p', '-frames:v', '1', '-q:v', '2', out]);
+    return fs.readFileSync(out);
+  } finally { fs.rmSync(out, { force: true }); }
 }
 
 // What ffmpeg says about a file's streams (there is no ffprobe in
@@ -1665,4 +1676,4 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
   return { status, list, fileOf, addUpload, addCanva, canvaSource, setCanvaMedia, generateImages, setCheck, remove, estimateVideo, startVideo, cancelVideo, pollOnce, resume, addClip, joinShots, makeVideo, estimateMake, drawPicture, filmClip, register, rateUsd, itemOf, dirFor, newId, isId: (id) => ID_RE.test(String(id)) };
 }
 
-module.exports = { createMedia, ffmpegTools, priceFrom, planParts, LENGTHS, buildImagePrompt, buildWrittenImagePrompt, buildVideoPrompt, buildWrittenVideoPrompt, readGeminiImage, sniffImage, wrapSubtitle, checkSpeech, PRESETS, MOTIONS, VIDEO_MODELS, SHOTS, SHOT_SECS, MAX_SPOKEN_WORDS };
+module.exports = { createMedia, ffmpegTools, toJpeg, priceFrom, planParts, LENGTHS, buildImagePrompt, buildWrittenImagePrompt, buildVideoPrompt, buildWrittenVideoPrompt, readGeminiImage, sniffImage, wrapSubtitle, checkSpeech, PRESETS, MOTIONS, VIDEO_MODELS, SHOTS, SHOT_SECS, MAX_SPOKEN_WORDS };

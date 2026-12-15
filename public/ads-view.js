@@ -232,70 +232,22 @@
     const q = resultsQuery();
     let r = null;
     const client = state.activeClient;
-    const today = toLocalInput(Date.now()).slice(0, 10);
-    const tab = (p, label) => `<button type="button" class="filter-tab${q.period === p ? ' active' : ''}" data-p="${p}">${label}</button>`;
-    const dates = (prefix, since, until, hidden) => `
-      <div class="range-dates" id="${prefix}-dates"${hidden ? ' hidden' : ''}>
-        <label>From <input type="date" id="${prefix}-since" max="${today}" value="${esc(since)}"></label>
-        <label>To <input type="date" id="${prefix}-until" max="${today}" value="${esc(until)}"></label>
-        <button type="button" class="secondary-btn" id="${prefix}-apply">Apply</button>
-      </div>`;
     const controls = (badge) => `
       <div class="hero hero-wide"><h1>Ads</h1></div>
       <section class="bo" id="my-ads"></section>
-      <div class="results-bar">
-        <div class="range-pick">
-          <div class="filter-tabs" id="res-period">
-            ${tab('last_7', 'Last 7 days')}${tab('last_30', 'Last 30 days')}${tab('this_month', 'This month')}${tab('last_month', 'Last month')}${tab('this_quarter', 'This quarter')}${tab('last_quarter', 'Last quarter')}${tab('custom', 'Custom range')}
-          </div>
-          ${dates('rg', q.since, q.until, q.period !== 'custom')}
-        </div>
-        <div class="range-pick">
-          <label class="range-compare">Compare with
-            <select id="res-compare">
-              <option value="previous"${q.compare === 'previous' ? ' selected' : ''}>Previous period</option>
-              <option value="custom"${q.compare === 'custom' ? ' selected' : ''}>Custom range</option>
-              <option value="none"${q.compare === 'none' ? ' selected' : ''}>No comparison</option>
-            </select>
-          </label>
-          ${dates('cp', q.cSince, q.cUntil, q.compare !== 'custom')}
-        </div>
-        ${badge || ''}
-      </div>`;
+      ${DATE_RANGE.html(q, { periods: ['last_7', 'last_30', 'this_month', 'last_month', 'this_quarter', 'last_quarter'], compare: true })}
+      ${badge || ''}`;
 
     function bindControls() {
       mountAds(view);
-      view.querySelectorAll('#res-period .filter-tab').forEach((btn) => btn.addEventListener('click', () => {
-        q.period = btn.dataset.p;
-        // Start from the range on screen, so the owner only adjusts it.
-        if (q.period === 'custom' && !q.since && r && r.range) { q.since = r.range.since; q.until = r.range.until; }
-        renderResults(view);
-      }));
-      const apply = (prefix, a, b) => view.querySelector(`#${prefix}-apply`).addEventListener('click', () => {
-        const since = view.querySelector(`#${prefix}-since`).value;
-        const until = view.querySelector(`#${prefix}-until`).value;
-        if (!since || !until) { showToast('Pick both dates.', 'error'); return; }
-        if (since > until) { showToast('The start date is after the end date.', 'error'); return; }
-        q[a] = since;
-        q[b] = until;
-        renderResults(view);
-      });
-      apply('rg', 'since', 'until');
-      apply('cp', 'cSince', 'cUntil');
-      const cmp = view.querySelector('#res-compare');
-      cmp.addEventListener('change', () => {
-        q.compare = cmp.value;
-        if (q.compare === 'custom' && !q.cSince && r && r.compare) { q.cSince = r.compare.since; q.cUntil = r.compare.until; }
-        renderResults(view);
-      });
+      DATE_RANGE.bind(view, q, () => renderResults(view));
     }
 
-    // Custom ranges wait for Apply; presets load straight away. The numbers
-    // on screen stay, dimmed, while a new range loads.
+    // The numbers on screen stay, dimmed, while a new range loads.
     const needsDates = (q.period === 'custom' && !(q.since && q.until)) || (q.compare === 'custom' && !(q.cSince && q.cUntil));
     const shown = view.querySelector('.ar-body');
     const keep = shown && shown.dataset.client === client && !needsDates ? shown : null;
-    view.innerHTML = `${controls()}${keep ? '' : `<div class="empty-state">${needsDates ? 'Pick the dates, then Apply.' : 'Loading ad results...'}</div>`}`;
+    view.innerHTML = `${controls()}${keep ? '' : `<div class="empty-state">${needsDates ? 'Pick the dates.' : 'Loading ad results...'}</div>`}`;
     if (keep) { keep.classList.add('is-stale'); view.appendChild(keep); }
     bindControls();
     if (needsDates) return;

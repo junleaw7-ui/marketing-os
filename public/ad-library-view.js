@@ -19,6 +19,70 @@ const ADL = {
 const adlKey = (client, id) => `${client}|adwatch|${id}`;
 const adlQ = () => mediaQ();
 
+/* Facebook Ad Library (15 Dec 2026). Meta gives no way for a program to read
+ * Malaysian ads (its API covers political ads, and ads shown in the EU) and
+ * forbids copying them by robot. So Search opens the real library, already
+ * filtered to Malaysia and the name, and the ad comes back by the person's
+ * own hand: Paste (a screenshot or the ad's link, also Ctrl+V anywhere on the
+ * page) or Record (the browser records the tab they pick, with its sound). */
+const adlSearchUrl = (words) => `https://www.facebook.com/ads/library/?${new URLSearchParams({ active_status: 'active', ad_type: 'all', country: 'MY', q: words, search_type: 'keyword_unordered', media_type: 'all' })}`;
+// A name saved with a note in brackets, "Shop (shop.com)", is searched without it.
+const adlName = (c) => c.name.replace(/\s*\([^)]*\)\s*$/, '') || c.name;
+const ADL_REC = { secs: 120, type: () => (typeof MediaRecorder === 'undefined' || !navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia ? '' : ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4'].find((t) => MediaRecorder.isTypeSupported(t)) || '') };
+function adlOpenSearch(words, competitorId = '') {
+  ADL.from = competitorId; // whose ad the next paste most likely is
+  window.open(adlSearchUrl(words), '_blank', 'noopener');
+}
+const adlLinkIn = (text) => ((String(text || '').match(/https?:\/\/\S+/) || [])[0] || '');
+function adlFromPaste(dt) {
+  return { files: [...(dt.files || [])].filter((f) => /^(image|video)\//.test(f.type)), link: adlLinkIn(dt.getData('text')) };
+}
+// The Paste button: what was copied, read from the clipboard on the click.
+async function adlClipboard() {
+  const got = { files: [], link: '' };
+  for (const it of await navigator.clipboard.read()) {
+    const type = it.types.find((t) => t.startsWith('image/'));
+    if (type) got.files.push(new File([await it.getType(type)], `screenshot.${type.split('/')[1]}`, { type }));
+    else if (it.types.includes('text/plain')) got.link = adlLinkIn(await (await it.getType('text/plain')).text());
+  }
+  return got;
+}
+
+// Record: the person picks the tab with the ad, plays it and presses the
+// browser's own Stop sharing. The recording then waits in the Save window.
+function adlRecord(opts) {
+  const m = openModal({
+    title: 'Record an ad', size: 'sm',
+    html: `<ol class="adl-rec-steps"><li>Pick the tab with the ad, and keep its sound on.</li><li>Play the ad.</li><li>Press <b>Stop sharing</b> at the top. It stops by itself after 2 minutes.</li></ol>
+      <div class="sc-form-foot"><button type="button" class="run-btn" data-go>${licon('circle-dot', 16)} Pick the tab</button></div>`,
+  });
+  m.body.querySelector('[data-go]').addEventListener('click', async () => {
+    let stream;
+    try { stream = await navigator.mediaDevices.getDisplayMedia({ video: { displaySurface: 'browser', frameRate: 30 }, audio: true }); } catch (err) {
+      if (err.name !== 'NotAllowedError') showToast('This browser could not record the tab.', 'error');
+      return;
+    }
+    m.close();
+    const parts = [];
+    const type = ADL_REC.type();
+    const stop = () => stream.getTracks().forEach((t) => t.stop());
+    let rec;
+    try { rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 4e6 }); rec.start(1000); } catch (err) { stop(); showToast('This browser could not record the tab.', 'error'); return; }
+    const title = document.title;
+    document.title = '● Recording the ad';
+    const timer = setTimeout(() => { if (rec.state !== 'inactive') rec.stop(); }, ADL_REC.secs * 1000);
+    rec.ondataavailable = (e) => { if (e.data.size) parts.push(e.data); };
+    stream.getVideoTracks()[0].addEventListener('ended', () => { if (rec.state !== 'inactive') rec.stop(); });
+    rec.onstop = () => {
+      clearTimeout(timer);
+      stop();
+      document.title = title;
+      if (!parts.length) { showToast('Nothing was recorded. Try again.', 'error'); return; }
+      adlAddDialog({ ...opts, files: [new File(parts, 'recording.mp4', { type: 'video/mp4' })] });
+    };
+  });
+}
+
 function adlCardHtml(a, i, { withCompetitor = true } = {}) {
   const b = a.breakdown;
   const watching = RUNS.running(adlKey(state.activeClient, a.id));
@@ -62,12 +126,48 @@ async function renderAdLibrary(el, { competitors = [] } = {}) {
       <div><h2 class="sc-title">Their ads</h2></div>
       <div class="sc-bar-actions"><button type="button" class="run-btn" data-adl-add>${licon('plus', 16)} Save an ad</button></div>
     </section>
+    <form class="adl-search" role="search">
+      <div class="adl-search-row">${brandIcon('facebook', 22)}<input type="search" name="q" placeholder="A brand, or a word like hair serum" aria-label="Search Facebook Ad Library" autocomplete="off"><button type="submit" class="run-btn">Search Facebook ads ${licon('arrow-up-right', 15)}</button></div>
+      <div class="adl-search-more">
+        ${competitors.slice(0, 6).map((c) => `<button type="button" class="adl-chip" data-adl-find="${escapeHtml(c.id)}">${licon('search', 13)} ${escapeHtml(adlName(c))}</button>`).join('')}
+        <span class="adl-bring"><button type="button" class="secondary-btn" data-adl-paste title="A screenshot or the ad's link. Ctrl+V works too.">${licon('clipboard', 15)} Paste the ad</button>${ADL_REC.type() ? `<button type="button" class="secondary-btn" data-adl-rec>${licon('video', 15)} Record the ad</button>` : ''}</span>
+      </div>
+    </form>
     ${d.ads.length ? `<div class="tr-filter adl-filter" role="group" aria-label="Show">${[['', `All ${d.ads.length}`], ...ADL.VERDICTS.map(([v, l]) => [v, `${l} ${count(v)}`])].map(([v, l]) => `<button type="button" class="tr-pill${ADL.filter === v ? ' active' : ''}" data-v="${v}" aria-pressed="${ADL.filter === v}">${escapeHtml(l)}</button>`).join('')}<span class="tr-pill-glide" aria-hidden="true"></span></div>
       <div class="adl-grid">${ads.map((a, i) => adlCardHtml(a, i)).join('') || '<p class="ic-note">None in this group.</p>'}</div>
       ${adlHooksHtml(d.hooks)}`
-    : `<div class="sc-empty adl-empty">${licon('clapperboard', 40)}<h3>Save the ads you see them run</h3><p>Screen-record an ad on your phone, or take screenshots, and drop them here. Gemini watches it and you see why it works.</p></div>`}`;
+    : `<div class="sc-empty adl-empty">${licon('clapperboard', 40)}<h3>Save the ads you see them run</h3><p>Search above, then paste or record the ad. Gemini watches it and you see why it works.</p></div>`}`;
   const reload = () => renderAdLibrary(el, { competitors });
   adlBind(el, d.ads, { competitors, reload });
+  const form = el.querySelector('.adl-search');
+  const save = (got) => adlAddDialog({ competitors, from: ADL.from, ...got, onDone: reload });
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const words = form.elements.q.value.trim();
+    if (!words) { form.elements.q.focus(); return; }
+    adlOpenSearch(words, (competitors.find((c) => adlName(c).toLowerCase() === words.toLowerCase()) || {}).id || '');
+  });
+  form.querySelectorAll('[data-adl-find]').forEach((b) => b.addEventListener('click', () => {
+    const c = competitors.find((x) => x.id === b.dataset.adlFind);
+    if (c) adlOpenSearch(adlName(c), c.id);
+  }));
+  form.querySelector('[data-adl-paste]').addEventListener('click', async () => {
+    let got;
+    try { got = await adlClipboard(); } catch (err) { showToast('Press Ctrl+V to paste it instead.', 'info'); return; }
+    if (!got.files.length && !got.link) { showToast('Copy a screenshot or the ad\'s link first.', 'info'); return; }
+    save(got);
+  });
+  const rec = form.querySelector('[data-adl-rec]');
+  if (rec) rec.addEventListener('click', () => adlRecord({ competitors, from: ADL.from, onDone: reload }));
+  // Ctrl+V anywhere on the page, unless a box or a window has it.
+  if (ADL.onPaste) document.removeEventListener('paste', ADL.onPaste);
+  ADL.onPaste = (e) => {
+    if (!form.isConnected) { document.removeEventListener('paste', ADL.onPaste); return; }
+    if (e.target.closest('input, textarea, [contenteditable]') || document.body.classList.contains('modal-open')) return;
+    const got = adlFromPaste(e.clipboardData);
+    if (got.files.length || got.link) { e.preventDefault(); save(got); }
+  };
+  document.addEventListener('paste', ADL.onPaste);
   const bar = el.querySelector('.adl-filter');
   if (bar) {
     const glide = bar.querySelector('.tr-pill-glide');
@@ -158,33 +258,50 @@ function adlDetail(card, a, reload) {
 }
 
 // Save an ad: a recording or screenshots (File Upload's dropzone) and/or a link.
-function adlAddDialog({ competitors = [], competitor = null, attachTo = null, onDone }) {
+function adlAddDialog({ competitors = [], competitor = null, attachTo = null, from = '', files: first = [], link = '', onDone }) {
   const m = openModal({
     title: attachTo ? 'Add a recording of this ad' : 'Save a competitor\'s ad', size: 'md',
     html: `
-      ${attachTo || competitor ? '' : `<label class="sc-form-name">Whose ad<select class="adl-comp"><option value="">Someone else</option>${competitors.map((c) => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)}</option>`).join('')}</select></label>`}
+      ${attachTo || competitor ? '' : `<label class="sc-form-name">Whose ad<select class="adl-comp"><option value="">Someone else</option>${competitors.map((c) => `<option value="${escapeHtml(c.id)}"${c.id === from ? ' selected' : ''}>${escapeHtml(c.name)}</option>`).join('')}</select></label>`}
       <label class="adl-drop" tabindex="0">
         <input type="file" class="adl-file" accept="video/mp4,video/quicktime,.mp4,.mov,image/jpeg,image/png,image/webp" multiple>
-        <span class="adl-drop-empty">${licon('upload', 26)}<b>Drop a screen recording or screenshots</b><small>One MP4/MOV up to 80 MB, or up to 8 pictures</small></span>
+        <span class="adl-drop-empty">${licon('upload', 26)}<b>Drop or paste a recording or screenshots</b><small>One MP4/MOV up to 80 MB, or up to 8 pictures</small></span>
         <span class="adl-drop-full" hidden></span>
       </label>
-      ${attachTo ? '' : '<label class="sc-form-name">Link (optional)<input type="url" class="adl-link" placeholder="Ad Library, TikTok or YouTube link"></label><p class="sc-note">Gemini can watch YouTube links. Other links are kept as where you saw it, so add a recording too.</p>'}
+      ${attachTo ? '' : '<label class="sc-form-name">Link (optional)<input type="url" class="adl-link" value="${escapeHtml(link)}" placeholder="Ad Library, TikTok or YouTube link"></label><p class="sc-note">Gemini can watch YouTube links. Other links are kept as where you saw it, so add a recording too.</p>'}
       <div class="sc-form-foot"><button type="button" class="run-btn" data-save>Save</button></div>`,
   });
   const fileEl = m.body.querySelector('.adl-file');
   const drop = m.body.querySelector('.adl-drop');
   let files = [];
+  const urls = [];
+  // A recording takes the place of everything; screenshots add up.
+  const take = (list) => {
+    const vid = list.find((f) => /^video\//.test(f.type) || /\.(mp4|mov)$/i.test(f.name));
+    files = vid ? [vid] : [...files.filter((f) => /^image\//.test(f.type)), ...list].slice(0, 8);
+    show();
+  };
   const show = () => {
     const full = m.body.querySelector('.adl-drop-full');
     full.hidden = !files.length;
     m.body.querySelector('.adl-drop-empty').hidden = Boolean(files.length);
-    full.innerHTML = files.map((f) => `<span>${licon(f.type.startsWith('video') ? 'video' : 'image', 14)} ${escapeHtml(f.name)} <small>${(f.size / 1048576).toFixed(1)} MB</small></span>`).join('');
+    urls.splice(0).forEach((u) => URL.revokeObjectURL(u));
+    full.innerHTML = files.map((f) => { const u = URL.createObjectURL(f); urls.push(u); return f.type.startsWith('video') ? `<video src="${u}" muted playsinline controls></video>` : `<img src="${u}" alt="">`; }).join('') + files.map((f) => `<span>${licon(f.type.startsWith('video') ? 'video' : 'image', 14)} ${escapeHtml(f.name)} <small>${(f.size / 1048576).toFixed(1)} MB</small></span>`).join('');
     drop.classList.toggle('is-full', Boolean(files.length));
   };
-  fileEl.addEventListener('change', () => { files = [...fileEl.files]; show(); });
+  fileEl.addEventListener('change', () => { take([...fileEl.files]); fileEl.value = ''; });
   drop.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('is-over'); });
   drop.addEventListener('dragleave', () => drop.classList.remove('is-over'));
-  drop.addEventListener('drop', (e) => { e.preventDefault(); drop.classList.remove('is-over'); files = [...e.dataTransfer.files]; show(); });
+  drop.addEventListener('drop', (e) => { e.preventDefault(); drop.classList.remove('is-over'); take([...e.dataTransfer.files]); });
+  m.body.tabIndex = -1;
+  const onPaste = (e) => {
+    if (!m.body.isConnected) { document.removeEventListener('paste', onPaste); return; }
+    const got = adlFromPaste(e.clipboardData);
+    const linkEl = m.body.querySelector('.adl-link');
+    if (got.files.length) { e.preventDefault(); take(got.files); } else if (got.link && linkEl && e.target !== linkEl) { e.preventDefault(); linkEl.value = got.link; }
+  };
+  document.addEventListener('paste', onPaste);
+  if (first.length) take(first);
   m.body.querySelector('[data-save]').addEventListener('click', async (e) => {
     const btn = e.currentTarget;
     const vids = files.filter((f) => /^video\//.test(f.type) || /\.(mp4|mov)$/i.test(f.name));
@@ -214,6 +331,7 @@ async function adlCompetitorSection(box, competitor, reloadAll) {
   try { d = await getDash(`/ad-library?${adlQ()}&competitor=${encodeURIComponent(competitor.id)}`); } catch (err) { box.innerHTML = ''; return; }
   box.innerHTML = `<h4>${licon('clapperboard', 15)} Their ads <small>${d.ads.length ? `${d.ads.length} saved` : 'none saved yet'}</small></h4>
     ${d.ads.length ? `<div class="adl-grid adl-grid-sm">${d.ads.map((a, i) => adlCardHtml(a, i, { withCompetitor: false })).join('')}</div>` : ''}
-    <div class="sc-form-foot"><button type="button" class="secondary-btn" data-adl-add>${licon('plus', 15)} Save one of their ads</button></div>`;
+    <div class="sc-form-foot"><button type="button" class="secondary-btn" data-adl-fb>${brandIcon('facebook', 16)} Search Facebook ads</button><button type="button" class="secondary-btn" data-adl-add>${licon('plus', 15)} Save one of their ads</button></div>`;
+  box.querySelector('[data-adl-fb]').addEventListener('click', () => adlOpenSearch(adlName(competitor), competitor.id));
   adlBind(box, d.ads, { competitor, reload: () => { adlCompetitorSection(box, competitor, reloadAll); if (reloadAll) reloadAll(); } });
 }

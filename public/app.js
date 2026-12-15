@@ -1707,7 +1707,7 @@ async function renderSettingsPage(view) {
   });
 }
 
-// The service standard All messages is counted against (sla.js): one
+// The service standard Inbox overview is counted against (sla.js): one
 // "reply within" time, counted only in opening hours. The owner's to change.
 function renderSlaCard(box, sla, owner) {
   const s = sla || { minutes: 60, days: [1, 2, 3, 4, 5, 6], start: '09:00', end: '18:00' };
@@ -3799,7 +3799,6 @@ const INS_TABS = [
   ['competitors', 'eye', 'Competitors'],
   ['trends', 'trending', 'Trends'],
 ];
-const INS_PERIODS = [['last_7', 'Last 7 days'], ['last_30', 'Last 30 days'], ['this_month', 'This month'], ['last_month', 'Last month'], ['this_quarter', 'This quarter'], ['custom', 'Custom range']];
 const INS_RANGE_KEYS = ['period', 'since', 'until', 'compare', 'cSince', 'cUntil'];
 
 function insightsQuery() {
@@ -4000,60 +3999,7 @@ function findingsHtml(body) {
     .replace(/^#{1,4}\s+(.+)$/gm, '<b>$1</b>');
 }
 
-/* Range bar: the same choices and wording as Ad results. */
-function insRangeBarHtml(q, { compare = true } = {}) {
-  const today = toLocalInput(Date.now()).slice(0, 10);
-  const dates = (prefix, since, until, hidden) => `
-    <div class="range-dates" id="${prefix}-dates"${hidden ? ' hidden' : ''}>
-      <label>From <input type="date" id="${prefix}-since" max="${today}" value="${escapeHtml(since || '')}"></label>
-      <label>To <input type="date" id="${prefix}-until" max="${today}" value="${escapeHtml(until || '')}"></label>
-      <button type="button" class="secondary-btn" id="${prefix}-apply">Apply</button>
-    </div>`;
-  return `
-    <div class="results-bar ins-range">
-      <div class="range-pick">
-        <div class="filter-tabs" id="ins-period" role="group" aria-label="Date range">
-          ${INS_PERIODS.map(([p, label]) => `<button type="button" class="filter-tab${q.period === p ? ' active' : ''}" data-p="${p}" aria-pressed="${q.period === p}">${label}</button>`).join('')}
-        </div>
-        ${dates('ins-rg', q.since, q.until, q.period !== 'custom')}
-      </div>
-      ${compare ? `<div class="range-pick">
-        <label class="range-compare">Compare with
-          <select id="ins-compare">
-            <option value="previous"${q.compare === 'previous' ? ' selected' : ''}>Previous period</option>
-            <option value="custom"${q.compare === 'custom' ? ' selected' : ''}>Custom range</option>
-            <option value="none"${q.compare === 'none' ? ' selected' : ''}>No comparison</option>
-          </select>
-        </label>
-        ${dates('ins-cp', q.cSince, q.cUntil, q.compare !== 'custom')}
-      </div>` : ''}
-    </div>`;
-}
-
-function bindInsRangeBar(view, rerender) {
-  const q = insightsQuery();
-  view.querySelectorAll('#ins-period .filter-tab').forEach((b) => b.addEventListener('click', () => {
-    q.period = b.dataset.p;
-    rerender();
-  }));
-  const apply = (prefix, a, b) => {
-    const btn = view.querySelector(`#${prefix}-apply`);
-    if (!btn) return;
-    btn.addEventListener('click', () => {
-      const since = view.querySelector(`#${prefix}-since`).value;
-      const until = view.querySelector(`#${prefix}-until`).value;
-      if (!since || !until) { showToast('Pick both dates.', 'error'); return; }
-      if (since > until) { showToast('The start date is after the end date.', 'error'); return; }
-      q[a] = since; q[b] = until;
-      rerender();
-    });
-  };
-  apply('ins-rg', 'since', 'until');
-  apply('ins-cp', 'cSince', 'cUntil');
-  const cmp = view.querySelector('#ins-compare');
-  if (cmp) cmp.addEventListener('change', () => { q.compare = cmp.value; rerender(); });
-}
-
+// The range bar itself is date-range.js, shared with Inbox overview and Ads.
 
 // The day the compare line stands for at point i (day 1 with day 1).
 function compareTip(v) {
@@ -4143,7 +4089,7 @@ async function renderInsights(view) {
     <div class="ins-tabs filter-tabs" role="tablist" aria-label="Insights">
       ${INS_TABS.map(([t, ic, label]) => `<button type="button" role="tab" class="filter-tab ins-tab${t === tab ? ' active' : ''}" aria-selected="${t === tab}" data-tab="${t}">${icon(ic, 15)}<span>${label}</span></button>`).join('')}
     </div>
-    ${ranged ? insRangeBarHtml(q) : ''}
+    ${ranged ? DATE_RANGE.html(q, { compare: true }) : ''}
     <div id="ins-body" role="tabpanel"><div class="empty-state">Loading...</div></div>
     ${tab === 'numbers' ? '' : insPastReportsHtml(reports, open)}`;
   view.querySelectorAll('button.ins-tab').forEach((b) => b.addEventListener('click', () => {
@@ -4151,11 +4097,11 @@ async function renderInsights(view) {
     if (params.get('tab') || open) history.replaceState(null, '', '#/insights');
     renderInsights(view);
   }));
-  if (ranged) bindInsRangeBar(view, () => renderInsights(view));
+  if (ranged) DATE_RANGE.bind(view, q, () => renderInsights(view));
   bindPastReports(view);
   const body = view.querySelector('#ins-body');
   if (ranged && insNeedsDates(q)) {
-    body.innerHTML = '<div class="empty-state">Pick the dates, then Apply.</div>';
+    body.innerHTML = '<div class="empty-state">Pick the dates.</div>';
   } else if (tab === 'numbers') await renderInsOverview(body, { reports, open });
   else if (tab === 'competitors') await renderInsCompetitors(body);
   else renderInsTrends(body, reports, open);

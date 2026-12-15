@@ -1,5 +1,5 @@
 /* ---------- Inbox: each app in its own look ----------
- All messages (15 Dec 2026) is a dashboard against the owner's service
+ Inbox overview (15 Dec 2026, first called All messages) is a dashboard against the owner's service
  * standard (sla.js on the server): waiting, late, on time and the typical
  * reply, by app, and the chats that need a reply first. Each app (?app=)
  * opens in that app's own look: its chat list on the left and the open chat
@@ -205,13 +205,13 @@
     return renderApp(view, only, opts);
   }
 
-  /* ---- All messages: a dashboard against the owner's service standard ---- */
+  /* ---- Inbox overview: a dashboard against the owner's service standard ---- */
   async function renderDashboard(view, opts = {}) {
     view.innerHTML = `<div class="empty-state">Loading your messages${DOTS}</div>`;
     const client = state.activeClient;
-    const days = state.msgDays || 7;
+    const q = state.msgQuery || (state.msgQuery = { period: 'last_7', since: '', until: '' });
     const [s, inbox] = await Promise.all([
-      fetchJson(`/inbox/sla?client=${encodeURIComponent(client)}&days=${days}`),
+      fetchJson(`/inbox/sla?client=${encodeURIComponent(client)}&${new URLSearchParams({ period: q.period, since: q.since, until: q.until })}`),
       fetchJson(`/inbox?client=${encodeURIComponent(client)}`),
     ]);
     refreshMenuCounts();
@@ -242,15 +242,15 @@
       : `<div class="ms-clear">${licon('circle-check', 22)}<b>Nothing waiting for a reply.</b></div>`;
     view.innerHTML = `
       <div class="page-head">
-        <div><h1 class="page-title">All messages</h1></div>
+        <div><h1 class="page-title">Inbox overview</h1></div>
         <div class="ib-head-tools">
-          <div class="seg" role="group" aria-label="Period">${[7, 30, 90].map((d) => `<button type="button" class="seg-btn${d === days ? ' on' : ''}" data-days="${d}" aria-pressed="${d === days}">${d} days</button>`).join('')}</div>
           <button type="button" class="run-btn" id="ib-add-btn">${licon('plus', 16)} Add a message</button>
         </div>
       </div>
       <p class="ms-standard">${licon('clock', 15)} ${esc(slaLine(s.sla))}${owner ? ' · <a href="#/settings" data-sla-edit>Change</a>' : ''}</p>
+      ${DATE_RANGE.html(q, { periods: ['last_7', 'last_30', 'last_90', 'this_month', 'last_month'] })}
       <div class="kpi-row ms-kpis">
-        <div class="kpi${s.lateWaiting ? ' is-bad' : ''}"><div class="l">Waiting for a reply</div><div class="n">${s.waiting}</div><div class="t">${s.lateWaiting ? `${s.lateWaiting} past the standard` : 'None past the standard'}</div></div>
+        <div class="kpi${s.lateWaiting ? ' is-bad' : ''}"><div class="l">Waiting now</div><div class="n">${s.waiting}</div><div class="t">${s.lateWaiting ? `${s.lateWaiting} past the standard` : 'None past the standard'}</div></div>
         <div class="kpi"><div class="l">Replied on time</div><div class="n">${s.onTimePct === null ? '–' : `${s.onTimePct}%`}</div><div class="t">${s.replied ? `${s.onTime} of ${s.replied} replies` : 'No replies yet'}</div></div>
         <div class="kpi"><div class="l">Typical reply time</div><div class="n">${fmtMins(s.typical)}</div><div class="t">In opening hours</div></div>
         <div class="kpi${s.late ? ' is-bad' : ''}"><div class="l">Late</div><div class="n">${s.late}</div><div class="t">Waiting or replied past ${fmtMins(s.sla.minutes)}</div></div>
@@ -274,7 +274,7 @@
         <div class="bl-head"><h3 class="ic-title">Needs a reply</h3><span class="bl-vh">${s.queue.length}</span></div>
         ${queue}
       </section>`;
-    view.querySelectorAll('[data-days]').forEach((b) => b.addEventListener('click', () => { state.msgDays = Number(b.dataset.days); renderDashboard(view); }));
+    DATE_RANGE.bind(view, q, () => renderDashboard(view));
     const edit = view.querySelector('[data-sla-edit]');
     if (edit) edit.addEventListener('click', () => { state.settingsFocus = 'settings-sla'; });
     document.getElementById('ib-add-btn').addEventListener('click', () => openAddMessage(view, client, () => renderDashboard(view)));
@@ -316,7 +316,7 @@
     };
     // Earlier messages in the chat sit above the one the reply box answers.
     const earlier = cur ? cur.msgs.filter((m) => m !== cur.focus) : [];
-    const before = earlier.map((m) => `<div class="ib-bubble ib-in"><span class="ib-old">${bodyHtml(m.text)}</span><span class="ib-btime">${esc(shortWhen(m.receivedAt))}</span></div>${statusOf(m).key === 'sent' ? `<div class="ib-bubble ib-out is-past"><span class="ib-btime">replied ${licon('check-check', 13)}</span></div>` : ''}`).join('');
+    const before = earlier.map((m) => `<div class="ib-bubble ib-in"><span class="ib-old">${bodyHtml(m.text)}</span><span class="ib-btime">${esc(shortWhen(m.receivedAt))}</span></div>`).join('');
     const tabs = mail ? `<div class="gm-boxes" role="tablist">${[['inbox', 'Inbox', 'inbox'], ['starred', 'Starred', 'star'], ['archived', 'Archived', 'archive']].map(([k, l, ic]) => `<button type="button" role="tab" class="gm-box${box === k ? ' on' : ''}" data-box="${k}" aria-selected="${box === k}">${licon(ic, 15)} ${l}</button>`).join('')}</div>` : '';
     view.innerHTML = `
       <div class="page-head">
@@ -664,7 +664,7 @@
       try {
         const { message } = await postDashboard('/inbox', { clientName: client, text, from: mdl.body.querySelector('#ib-from').value, channel });
         mdl.close();
-        // From All messages, the new message opens in its own app's chat.
+        // From Inbox overview, the new message opens in its own app's chat.
         if (!only) {
           const app = CH.find(([c]) => c === channel)[1];
           const id = { messenger: 'facebook', pasted: 'other', website: 'other' }[app] || app;

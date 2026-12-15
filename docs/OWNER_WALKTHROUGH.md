@@ -408,7 +408,8 @@ who saved your number.
    **Competitors** or **Trends**. Overview has three views on a switch:
    **Summary**, **Posts** and **Customer topics**.
 2. Pick the range (**Last 7 days**, **Last 30 days**, **This month**, **Last
-   month**, **This quarter** or **Custom range**) and **Compare with**
+   month** or **This quarter**), or click the dates beside them and pick the
+   first and last day on the calendar. Then **Compare with**
    (**Previous period**, **Custom range** or **No comparison**). A number
    with nothing behind it shows "No numbers yet", never 0.
 3. **Summary** starts with **Do this first**, then four numbers, **From seen
@@ -446,9 +447,13 @@ who saved your number.
    replies and orders instead of views and likes.
 8. **Competitors**: add a competitor, then **Write down what you saw**: the
    date, posts seen since last time, a price or promo, a link, a note.
-9. **Trends**: click **Is this trend for us?**, paste the trend. The result
-   is a scorecard: Fits our brand, Fits our customers, Easy to make, Good
-   timing (Yes, Partly or No, with why), and Use it / Maybe / Skip.
+   **Their ads**: type a name and click **Search Facebook ads**. Facebook's Ad
+   Library opens in a new tab. Copy a screenshot or the ad's link and click
+   **Paste the ad** (or press Ctrl+V), or click **Record the ad**, pick that tab,
+   play it and press Stop sharing. The ad is kept here to look at again.
+9. **Trends**: click **Find trends for me**. Each card says Fits our brand,
+   Fits our customers, Easy to make, Good timing (Yes, Partly or No, with
+   why), and Use it / Maybe / Skip.
 10. Under Numbers, Customers or Competitors, click **Write the note** for a
    short note on what the numbers on screen mean. It is also kept under
    **Past reports** at the bottom, with older write-ups and their charts.
@@ -573,7 +578,8 @@ this draft** chips that open the natural next tool with this draft attached.
   Google Sheets on, ask "add this to my calendar" to save draft rows.
 
 **6. Trend Monitoring** (fully autonomous)
-- *Where*: **Insights → Trends → Is this trend for us?**
+- *Where*: press **Ctrl K** and search Trend Monitoring (**Insights → Trends**
+  finds trends for you)
 - *Type*: the trend you spotted. Example: "Lots of florists on Instagram are
   doing 'guess the price' Reels this week. Should we try it?"
 - *Attach*: a screenshot of the trend; switch on Web search to check it.
@@ -730,7 +736,7 @@ this draft** chips that open the natural next tool with this draft attached.
   follow-up.
 
 **24. Reply and Route** (human-assisted)
-- *Where*: **Messages → Inbox** (or **New post → Answer a customer / Handle an
+- *Where*: **Messages → Inbox overview** (or **New post → Answer a customer / Handle an
   enquiry**), **+ Add a message**, or All tools → Answer a message.
 - *Type*: paste the message and say where it came from. Example: "Hi, my
   hair very frizzy after rebonding. Which treatment should I buy? Can COD?"

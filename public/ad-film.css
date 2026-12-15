@@ -4,6 +4,19 @@
 /* ---------- Competitor ad library ---------- */
 .adl-wrap { margin: 8px 0 18px; }
 .adl-bar { margin-top: 10px; }
+/* Search Facebook Ad Library, then bring the ad in. */
+.adl-search { display: flex; flex-direction: column; gap: 12px; margin: 0 0 16px; padding: 14px; border: 1px solid var(--border); border-radius: 14px; background: var(--paper); }
+.adl-search-row { display: flex; align-items: center; gap: 10px; }
+.adl-search-row input { flex: 1; min-width: 0; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--background); color: var(--text-primary); font: inherit; font-size: var(--fs-md); }
+.adl-search-row input:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+.adl-search .run-btn, .adl-search .secondary-btn { display: inline-flex; align-items: center; gap: 6px; width: auto; white-space: nowrap; }
+.adl-search-more { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.adl-chip { display: inline-flex; align-items: center; gap: 5px; padding: 5px 11px; border: 1px solid var(--border); border-radius: 999px; background: none; color: var(--text-primary); font: 500 var(--fs-sm) var(--font); cursor: pointer; }
+.adl-chip:hover { border-color: var(--ink); }
+.adl-bring { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+.adl-rec-steps { display: flex; flex-direction: column; gap: 8px; margin: 4px 0 14px; padding-left: 20px; font-size: var(--fs-md); line-height: 1.5; }
+.adl-drop-full img, .adl-drop-full video { max-width: 100%; max-height: 200px; border-radius: 10px; border: 1px solid var(--border); }
+@media (max-width: 640px) { .adl-search-row { flex-wrap: wrap; } .adl-search-row .run-btn { flex: 1 1 100%; justify-content: center; } .adl-bring { margin-left: 0; } }
 .adl-filter { margin: 4px 0 14px; }
 .adl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: 14px; margin: 0 0 16px; }
 .adl-grid-sm { grid-template-columns: repeat(auto-fill, minmax(min(100%, 190px), 1fr)); }

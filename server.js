@@ -44,7 +44,7 @@ const RESULTS = require('./results');
 const { createAds } = require('./ads');
 const adsFetch = require('./connectors/meta-gateway/ads-fetch');
 const { createTokenExpiry } = require('./token-expiry');
-const { createMedia, ffmpegTools } = require('./media');
+const { createMedia, ffmpegTools, toJpeg } = require('./media');
 const { createAdLibrary } = require('./ad-library');
 const { createIdeas, KINDS: IDEAS_KINDS, suggestKind: IDEAS_SUGGEST } = require('./ideas');
 const { createFilms } = require('./ad-film');
@@ -1769,15 +1769,18 @@ app.get('/inbox', (req, res) => {
   res.json({ messages: INBOX.list(business), gmail: gmailOn(business), gmailReady: CONNECTORS.list(business).some((a) => a.id === 'gmail' && a.status === 'ready') });
 });
 
-// All messages as a dashboard: waiting, late, on time and the typical reply
-// against the owner's standard, for the last `days` days (sla.js).
+// Inbox overview: waiting, late, on time and the typical reply against the
+// owner's standard, for the dates picked (sla.js; dates as in ranges.js).
 app.get('/inbox/sla', (req, res) => {
   const business = inboxBusiness(req, res);
   if (business === null) return;
-  const days = [7, 30, 90].includes(Number(req.query.days)) ? Number(req.query.days) : 7;
-  const now = Date.now();
+  const { period = 'last_7', since, until } = req.query;
+  const range = RANGES.resolveRange({ period, since, until }, new Date(), { periods: RANGES.DASHBOARD_PERIODS });
+  if (range.error) return res.status(400).json({ error: range.error });
+  const from = RANGES.parseDate(range.since).getTime();
+  const to = RANGES.addDays(RANGES.parseDate(range.until), 1).getTime();
   const sla = readBusinessType(business).sla;
-  res.json({ days, ...SLA.summary(INBOX.list(business), sla, { now, from: now - days * 86400000 }) });
+  res.json({ range, ...SLA.summary(INBOX.list(business), sla, { now: Date.now(), from, to }) });
 });
 
 // The Gmail icons on an email: star, read or unread, archive, back to the
@@ -3735,13 +3738,21 @@ app.get('/media/status', mediaRoute((b) => {
   return { ...MEDIA.status(), canva: { offered: Boolean(canva), ready: Boolean(canva && canva.linked), setUp: Boolean(canva && canva.status === 'ready') } };
 }, { write: false }));
 app.get('/media', mediaRoute((b) => ({ items: MEDIA.list(b) }), { write: false }));
-app.get('/media/file/:id', (req, res) => {
+app.get('/media/file/:id', async (req, res) => {
   const business = mediaBusiness(req.query.client);
   const f = business === null || !MEDIA.isId(req.params.id) ? null : MEDIA.fileOf(business, req.params.id);
   if (!f) return res.status(404).end();
   res.set('X-Content-Type-Options', 'nosniff');
   res.set('Cache-Control', 'private, max-age=31536000, immutable');
-  if (req.query.download) res.attachment(f.name);
+  // A picture downloads as a JPEG, whatever it was saved as. If it can't be
+  // changed, the picture itself is better than nothing.
+  if (req.query.download && f.mime.startsWith('image/')) {
+    const name = `${path.parse(f.name).name}.jpg`;
+    if (f.mime === 'image/jpeg') res.attachment(name);
+    else {
+      try { const jpg = await toJpeg(f.path); return res.attachment(name).type('image/jpeg').send(jpg); } catch (err) { logLine('errors.log', `${new Date().toISOString()} jpeg download: ${err.message}`); res.attachment(f.name); }
+    }
+  } else if (req.query.download) res.attachment(f.name);
   res.type(f.mime).sendFile(f.path);
 });
 app.post('/media/upload', mediaRoute((b, body) => MEDIA.addUpload(b, body)));

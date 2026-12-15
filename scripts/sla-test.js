@@ -45,6 +45,9 @@ test('summary: waiting, late, on time and the typical reply, all counted', () =>
   assert.strictEqual(s.typical, 70, 'median of 20 and 120');
   assert.deepStrictEqual(s.queue.map((r) => r.id), ['c', 'd'], 'the most overdue first');
   assert.strictEqual(s.byApp.find((a) => a.app === 'whatsapp').onTime, 1);
+  // Picked dates: replies outside them are left out, waiting always counts.
+  const past = S.summary(msgs, sla, { now, from: my('2026-12-01T00:00:00'), to: my('2026-12-11T00:00:00') });
+  assert.deepStrictEqual([past.replied, past.waiting, past.onTimePct], [0, 2, null]);
   // Nothing replied yet: no percentage, never 0%.
   assert.strictEqual(S.summary([msgs[2]], sla, { now }).onTimePct, null);
 });

@@ -230,7 +230,7 @@ first on a video post; uploaded photos stay saved and every post's photo
 picker shows them. In short: the owner uploads a real product
 photo, and on the owner's click Gemini puts that product in a new scene
 and Higgsfield turns a photo into a short clip. No skill gets these
-tools. Every AI photo or video stays "needs check" until the owner
+tools. A picture downloads as a JPEG (`toJpeg`). Every AI photo or video stays "needs check" until the owner
 confirms the product looks the same as the real one; only then can it be
 scheduled or animated. Image Generation's rule still holds: the product
 itself is never invented, only the scene around it. The owner types one
@@ -285,7 +285,9 @@ video's Hook line use that hook word for word. Picking is optional.
 **Ideas and the Ad film** (15 Dec 2026, the owner's choices after three
 Douyin AI ad film tutorials). Insights → Competitors has a **competitor ad
 library** (`ad-library.js`): the owner saves a competitor's ad (a screen
-recording, screenshots or a link; nothing is scraped), Gemini watches it on a
+recording, screenshots or a link; nothing is scraped: **Search Facebook ads** opens
+Meta's Ad Library for Malaysia in a new tab, and the owner brings the ad in with
+Paste, Ctrl+V or **Record the ad**, which records the tab they pick), Gemini watches it on a
 click, Claude writes the hook (words really in the ad), how it opens, when the
 product appears and the structure, and the owner marks it Winner, Testing,
 Loser or Unsure. Posts → **Ideas** (`ideas.js`) holds ideas from trends
@@ -420,8 +422,8 @@ businesses with links from a search; the owner ticks which to add.
 **Find trends for me** runs `trend-monitoring` (Find mode, up to 6
 searches): trend cards with Use it / Maybe / Skip, the four Yes / Partly /
 No lines, timing, links to where each was seen, and **Make a post from
-this**; a trend with no link from the results is dropped. **Check a
-trend I saw** still runs the skill on a pasted trend.
+this**; a trend with no link from the results is dropped. The **Check a
+trend I saw** button was removed (15 Dec 2026, the owner's choice).
 Competitors keeps the older order: number cards, ranked lists, **What to do
 next**, details, the note.
 **What to do next** (`nextsteps.js`; on Overview, Do this first) is up to 3
@@ -460,9 +462,10 @@ only, the last competitor checks and trend finds. Every number in it was
 counted by the server.
 Pages carry no explanation lines: no text under a title saying what the
 page does or how it works: the small ? by each page title is the place for
-that (15 Dec 2026, `public/help-guide.js`): a side panel after the Component
-Library's Drawer, with a real screenshot of the page (`public/guides/`, taken
-from the look-only copy with test data) and 3 to 6 steps. Retake a page's
+that (15 Dec 2026, `public/help-guide.js`): a window with 2 to 5 steps as a
+tower of floating platforms, after Procedures in Ben's DLMI spare-parts system
+(the owner's choice), and **See the page** for a real screenshot
+(`public/guides/`, taken from the look-only copy with test data). Retake a page's
 screenshot when that page changes. Errors,
 reasons a post can't go out, empty states and the AI photo check stay.
 
@@ -479,7 +482,7 @@ its next step in words, then **How did it do?** for posts whose numbers a person
 types; New post is the only black button; an AI check that is a post's next step
 shows on that post only) · New post · **Business** (Posts, Calendar, Ideas, Past
 posts, Brand profile, Shop, Activity) ·
-**Messages** (All messages, WhatsApp, Instagram, Messenger, Gmail, LinkedIn) ·
+**Messages** (Inbox overview, WhatsApp, Instagram, Messenger, Gmail, LinkedIn) ·
 **Insights** (Overview, Competitors, Trends, Sales, Ads) · **Customers**. Help,
 How it works and All tools were removed; Search finds any tool. Settings is
 a gear at the bottom of the menu, beside the business name. **Past posts**
@@ -513,11 +516,14 @@ in `shell.js`). In the Inbox the reply box itself says Drafting…, and a short
 tag under it counts the gaps to fill. **Send** goes out from here for Gmail and
 the linked WhatsApp number (after the check and "Yes, send now"); for other
 messages it copies the reply, opens that app and marks it sent, with an undo.
-Copy is only an icon in the box. **All messages** is a dashboard against the
+Copy is only an icon in the box. **Inbox overview** (first called All
+messages; renamed 15 Dec 2026, as Insights has an Overview) is a dashboard against the
 owner's reply standard (15 Dec 2026, `sla.js`, Settings → **Reply standard**,
 the owner's: one "reply within" time, counted only in opening hours, Malaysian
 time): waiting, replied on time, typical reply and late, by app, and Needs a
-reply with the most overdue first. Each app opens as its own two-pane chat in
+reply with the most overdue first. Its dates, like those of Insights and Ads, are
+one control (`public/date-range.js`): quick choices, and the real dates beside them
+that open a two-month calendar for a custom range. Each app opens as its own two-pane chat in
 that app's look (WhatsApp Web, Instagram and Messenger direct messages,
 LinkedIn messaging, which is pasted in). In Gmail, archive, read or unread,
 star and label change the real Gmail (`connectors/gmail/act.js`, IMAP with the
