@@ -36,7 +36,9 @@ nothing can be posted or sent.
 | Who did each step and when, on the card | `postTrail` in `server.js` | Looked at with made-up data |
 | Plan my week (festive dates, What your posts show) | `festive.js`, `learn.js` | Tests |
 | Calendar (Month, Week, Agenda) | `calendar.js` | Tests, looked at |
-| Photos & videos (AI scene, real product pasted back) | `media.js`, `cutout.js` | Tests |
+| Photo and video tools over a post (AI scene, real product pasted back) | `media.js`, `cutout.js` | Tests |
+| Four kinds of video in a video post (Moving photos, AI opening, All AI, Ad film) | `public/video-plan.js` | Looked at on the look-only copy |
+| Past posts: posts that went out, filters, best results, Use again | `public/past-posts.js`, `GET /past-posts` | Tests for Use again; the page looked at on the look-only copy. Use again itself not clicked there, because the look-only copy refuses changes |
 | Keep it exact: the real product placed first, the AI draws around it, pasted back on the same spot (Let the AI pose it as second choice) | `cutout.js` `placeOnCanvas`, `media.js` | Tests; one real Gemini photo on a copy of IDEX's photos, 13 Dec 2026 |
 | Short video (Moving photos) | `public/video-plan.js` | Real (Study E7 v2) |
 | Short video (paid AI opening) | `media.js` | Not run for real (no Higgsfield credit) |
@@ -116,6 +118,10 @@ nothing can be posted or sent.
 
 ## Removed
 
+- The Photos & videos page, its numbered and locked steps, and All drafts
+  (15 Dec 2026, the owner's choice): the tools open over a post, and Past
+  posts shows what went out. Settings left the Business group for a gear at
+  the bottom of the menu.
 - Fingerprint or face sign-in, the Help pages (How it works, All tools) and
   the Connected apps menu button (15 Dec 2026, the owner's choice): sign-in is
   faster, each page has a ? guide instead, and Connected apps is in Settings.

@@ -103,8 +103,8 @@ also reads each product page (from the sitemap or product links, up to 60,
 `readSite(url, { shop: true })` in `library-import.js`) and drops menu text
 that repeats on every page. An item read from a product page keeps that
 page's address and main photo (`og:image`); a ticked photo is downloaded
-by the server (public addresses only) into Photos & videos as the
-business's own real photo and set as the Shop item's photo, unless the item
+by the server (public addresses only) into the business's photos as its
+own real photo and set as the Shop item's photo, unless the item
 already has one. The owner ticks what to keep:
 at set up it fills the form, ticked facts go into "How your business
 sounds" (`BRAND.md`, under "## About the business") and ticked items into
@@ -203,8 +203,12 @@ and no Outbox page. Anything cut off half-way by a stop is marked failed on
 the next start, never sent again by itself. The design follows pendpost (github.com/pendpost/pendpost, MIT),
 except that approving is never a tool the model can call.
 
-Product photos and videos (Create → Photos & videos, `media.js`) are
-made by the server, not by skills: the owner uploads a real product
+Product photos and videos (`media.js`) are made by the server, not by
+skills. There is no Photos & videos page (15 Dec 2026, the owner's choice):
+the photo and video tools open only over a post (**Add a photo**, or **Add a
+video** on a video post), with no numbered or locked steps, video tools
+first on a video post; uploaded photos stay saved and every post's photo
+picker shows them. In short: the owner uploads a real product
 photo, and on the owner's click Gemini puts that product in a new scene
 and Higgsfield turns a photo into a short clip. No skill gets these
 tools. Every AI photo or video stays "needs check" until the owner
@@ -222,7 +226,7 @@ step inside an Instagram or Facebook frame (`appFrameHtml` in
 small pictures of earlier ones; there is no list at the bottom of the page.
 The `image-generation` skill writes an idea for that box,
 and the empty photo area in a post's preview (**Add a photo**, only on posts
-that need one) opens Photos & videos for that post. There is
+that need one) opens the photo tools over that post. There is
 no Picture box on the card; once an AI picture is there, its check is.
 AI photos keep the real product (12 Dec 2026, `cutout.js`): the product is cut
 out of the owner's photo once (BiRefNet_lite through `onnxruntime-node`, in a
@@ -233,7 +237,7 @@ exact** is the default (13 Dec 2026, the owner's choice; `placeOnCanvas` in
 `cutout.js`, after replacer and Yahoo's background model): the cut-out is
 placed on an empty grey picture, Gemini draws only the scene around it, and
 the real product goes back on the same spot (or where the model moved its
-copy). **Let the AI pose it** (Photos & videos → Your product) is the old way:
+copy). **Let the AI pose it** (the photo tools → Your product) is the old way:
 when the product there is turned or partly hidden, the AI's copy is kept with
 a reason for the check. Videos only use uploads or photos with the real product back.
 A short video is **one idea, one video** (12 Dec 2026, `public/video-plan.js`,
@@ -271,8 +275,9 @@ version: the structure only, never their words, people, music, logo or name)
 and, by themselves, customer topics written about 3+ times in 30 days, Use it
 trends and Winner ads; Plan my week reads open ideas first. Make from this
 asks Do it for me / Let me choose / Change the idea first and starts a video
-post. The **Ad film** (`ad-film.js`, `public/ad-film-view.js`, Photos &
-videos → Video → Ad film) is a 15-second film in three versions with three
+post. The **Ad film** (`ad-film.js`, `public/ad-film-view.js`; in a video
+post's Video step, the fourth kind beside Moving photos, AI opening and All
+AI, with one short clip as a link under them) is a 15-second film in three versions with three
 openings and the same 4-shot body: Claude plans and picks the better of two
 pictures a shot, Gemini draws each with the real product (`drawPicture` in
 `media.js`), and the one stop shows every picture's product tick, the clip
@@ -301,8 +306,9 @@ There is no Posted tick (15 Dec 2026): pressing Post for an app the person
 posts by hand copies the words, opens the app and finishes the post, with an
 Undo for a few seconds. A video post's Words step is its caption only; the
 Hook, Show and Ask lines live only in its Video step (`video: true` on the
-task). Photos & videos opens one step at a time: a step stays grey and
-locked until the one before it is done.
+task). An older video post whose Words held a script (not yet out) becomes a
+caption post on start (`moveScripts` in `plans.js`): the script is kept as
+`scriptDraft` and the Video step takes its three lines from it.
 WhatsApp and email posts ask **Who gets it**: everyone who agreed, or one group. Posts → **Calendar**
 (`calendar.js`, `GET /calendar`) shows every post on its day (scheduled
 time, else Post on date), coloured by where it is, with Month / Week /
@@ -441,14 +447,22 @@ open to their pages, then Customers, then the business being worked on.
 Its button or Ctrl B hides it completely, and a slim bar with the page name
 takes its place. The menu (15 Dec 2026): Home (This week, 12 Dec 2026: Needs you,
 this week's posts with the step each is on, then **How did it do?** for posts
-out with no numbers) · New post · **Business** (Posts, Calendar, Ideas, All
-drafts, Photos & videos, Brand profile, Shop, Activity, Settings) ·
+out with no numbers) · New post · **Business** (Posts, Calendar, Ideas, Past
+posts, Brand profile, Shop, Activity) ·
 **Messages** (All messages, WhatsApp, Instagram, Messenger, Gmail, LinkedIn) ·
 **Insights** (Overview, Competitors, Trends, Sales, Ads) · **Customers**. Help,
-How it works and All tools were removed; Search finds any tool. A post is made on its own card: **New post**'s **Write my draft**
+How it works and All tools were removed; Search finds any tool. Settings is
+a gear at the bottom of the menu, beside the business name. **Past posts**
+(`public/past-posts.js`, `GET /past-posts`; it replaced All drafts on 15
+Dec 2026) shows only posts that went out, newest first, with picture, app,
+day, words and numbers, filters for app and time, a best-results sort and
+search; **Use again** (`POST /plan/tasks/:id/again`) makes a new post with a
+copy of the words (waiting at Words for Use this) and the same picture.
+Plans, advice and number notes are in Posts → **Advice and plans**; a
+draft's own page (`#/history?open=`) is still there for links. A post is made on its own card: **New post**'s **Write my draft**
 saves the brief on the post and opens Posts, where the words are written,
-edited and accepted with **Use this**; **Add a photo** opens Photos &
-videos over the card. On Posts each post is one short row (app, topic, step
+edited and accepted with **Use this**; **Add a photo** opens the photo
+tools over the card. On Posts each post is one short row (app, topic, step
 dots, what it needs) that opens the card under it, one at a time. A card has
 four steps: Words, Picture (Video on a video post), Post, Results; the brand
 check is inside Post (above the button, run again before anything goes out),
