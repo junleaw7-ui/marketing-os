@@ -5,7 +5,7 @@ structured AI agents as accessible marketing infrastructure for Malaysian
 SMEs. Malaysian SME owners use it self-serve: each owner adds their
 business through an onboarding form, approves an AI-drafted brand
 profile, and then runs marketing skills that write in their own voice.
-AP Hair, a hair care business in Subang, is the default profile. It all
+AP Hair, a hair care business in Ipoh, is the default profile. It all
 runs on a library of Claude Code skills, a persistent Obsidian memory
 layer, and a non-technical web dashboard.
 

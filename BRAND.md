@@ -1,5 +1,13 @@
 # AP Hair — Brand Guide
 
+## About the business
+- AP Hair & Beauty Supplier Sdn. Bhd., in the hairdressing products business since 1994
+- Shop: 55A-C, Jalan Sultan Abdul Jalil, 30300 Ipoh, Perak
+- Serves hairdressing salons, and sells online to everyone
+- Brands carried: IDEX Professional, Essenza, Naraxis, Inebrya, Expressmatic, plus its own in-house professional haircare brand
+- Free shipping within Peninsular Malaysia above RM200
+- Phone and WhatsApp 012-560 5388 · info@aphairbeauty.com.my · aphairbeauty.com.my
+
 ## Voice
 Honest and knowledgeable, like someone who actually understands hair and
 tells you what it needs — not just what sounds good. Friendly without

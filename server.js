@@ -4472,11 +4472,14 @@ app.get('/activity', async (req, res) => {
   if (b === null) return res.status(400).json({ error: 'Unknown business.' });
   const actions = ACTIONS.list(b);
   const sentHere = new Set(actions.filter((a) => a.action === 'send_reply').map((a) => a.id));
+  // A post that went out from Marketing OS is shown once, with its approval,
+  // not again as posted by hand.
+  const outHere = new Set(actions.filter((a) => a.draft && ['published', 'done'].includes(a.status) && a.action !== 'boost_post').map((a) => a.draft));
   res.json({
     items: buildActivity({
       entries: actionLog(b), actions, postOf: thisWeekPost(b),
       replies: INBOX.list(b).filter((m) => m.repliedAt && !sentHere.has(m.actionId)).map((m) => ({ id: m.id, from: m.from, channel: m.channel, at: m.repliedAt })),
-      posts: PLANS.allTasks(b).filter((t) => t.done && t.doneAt).map((t) => ({ id: t.id, topic: t.topic, platform: t.platform, at: t.doneAt })),
+      posts: PLANS.allTasks(b).filter((t) => t.done && t.doneAt && !(t.draft && outHere.has(t.draft))).map((t) => ({ id: t.id, topic: t.topic, platform: t.platform, at: t.doneAt })),
     }),
   });
 });
