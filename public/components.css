@@ -2300,7 +2300,11 @@ fieldset > .bo-money { margin-top: 10px; }
 .hero-actions { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .hero-btns { display: flex; gap: 8px; align-items: center; }
 .hero-btns .secondary-btn, .hero-btns .run-btn { display: inline-flex; align-items: center; gap: 6px; }
-.dt { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow); overflow: clip; }
+.dt { position: relative; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow); }
+/* The drop-downs float over the page, so only the scroll box clips its corners. */
+.dt-scroll:last-child, .dt-foot:empty ~ * { border-radius: 0 0 13px 13px; }
+.dt-scroll { border-radius: 0 0 13px 13px; }
+.dt-foot:not(:empty) { border-radius: 0 0 13px 13px; }
 .dt-bar { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--border); }
 .dt-tools { margin-left: auto; display: flex; gap: 4px; }
 .dt-count { font-size: var(--fs-sm); color: var(--text-secondary); font-variant-numeric: tabular-nums; }
