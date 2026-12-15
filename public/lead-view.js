@@ -45,7 +45,7 @@ function foundListHtml(f) {
   if (!f || !f.byFound || !f.byFound.length) return '';
   return barListHtml({
     title: 'Where customers found you', valueHead: 'Asked',
-    rows: f.byFound.map((x) => ({ key: x.key, label: x.name, value: x.asked, sub: x.bought ? `${NUM(x.bought)} bought` : '' })),
+    rows: f.byFound.map((x) => ({ key: x.key, label: x.name, app: ['walk-in', 'friend', 'other'].includes(x.key) ? '' : x.key, value: x.asked, sub: x.bought ? `${NUM(x.bought)} bought` : '' })),
   });
 }
 

@@ -383,7 +383,8 @@ See as a table (with CSV), and What works best (day, kind, app) only once 3
 posts have numbers. **Customer topics**: one ranked list; a topic opens its
 messages, the top one has Answer in a post, unsorted ones Sort them now, and
 the typical reply time. "Customer messages" is one count everywhere:
-Messages plus recorded enquiries. No % change is shown for views when either
+Messages plus recorded enquiries, one written down that is also in Messages
+(same day, app and words) counted once. Apps show with their logo. No % change is shown for views when either
 side rests on fewer than 3 posts. Your sheets, Your topics, Write a note and
 Past reports are behind the "…" beside the switch. The server counts
 every number from the business's own records: Inbox messages, the

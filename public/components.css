@@ -2662,6 +2662,13 @@ html.dark .hm-step.is-bad { color: #161514; }
 .ov-num.is-none b { color: var(--text-secondary); }
 .ov-num small { color: var(--text-secondary); font-size: var(--fs-sm); }
 .ov-num .link-btn { padding: 0; text-align: left; }
+.ov-logos { display: flex; align-items: center; gap: 4px; margin-top: auto; padding-top: 8px; }
+.ov-logos > span { display: inline-flex; }
+.ov-logos .brand-icon, .ov-msg-meta .brand-icon { border-radius: 5px; }
+.ov-msg-meta { display: flex; align-items: center; gap: 6px; }
+.bl-label.has-app { display: grid; grid-template-columns: 22px minmax(0, 1fr); column-gap: 9px; align-items: center; }
+.bl-label.has-app .brand-icon { grid-row: span 2; border-radius: 6px; }
+.bl-label.has-app small { grid-column: 2; }
 .ov-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 .ov-two.is-one { grid-template-columns: minmax(0, 1fr); }
 .ov-rows, .ov-also, .ov-posts { margin: 0; list-style: none; }
@@ -2686,7 +2693,7 @@ html.dark .hm-step.is-bad { color: #161514; }
 .ov-posts > li { border-top: 1px solid var(--border); }
 .ov-posts > li:first-child { border-top: 0; }
 .ov-post { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 0; }
-.ov-post > div:first-child { min-width: 0; }
+.ov-post-m { flex: 1; min-width: 0; }
 #view .ov-post-t { display: block; color: var(--ink); font-weight: 600; text-decoration: none; overflow-wrap: anywhere; }
 #view a.ov-post-t:hover { text-decoration: underline; text-underline-offset: 3px; }
 .ov-post-r { display: flex; flex: none; align-items: center; gap: 6px; }
@@ -2732,6 +2739,10 @@ html.dark .hm-step.is-bad { color: #161514; }
   .ov-topic .ov-row, .ov-topic .ov-row:last-child { flex: 1 0 100%; margin-right: 0; }
   .ov-topic > .link-btn, .ov-busy { width: auto; min-height: 40px; padding-left: 21px; text-align: left; }
   .ov-also li { flex-wrap: wrap; }
+  .ov-post { gap: 8px 12px; }
+  .ov-post:has(.ov-need) { flex-wrap: wrap; }
+  .ov-post:has(.ov-need) .ov-post-m { flex: 1 1 calc(100% - 60px); }
+  .ov-post-r:has(.ov-need) { padding-left: 40px; }
   .ov-foot-row > span { margin-left: 0; }
 }
 @media (prefers-reduced-motion: reduce) { .ov-bar i { animation: none; } .ov-pill, .ov-need, .ov-topic svg, .ov-charts summary svg { transition: none; } }
@@ -2739,11 +2750,12 @@ html.dark .hm-step.is-bad { color: #161514; }
 /* By app: a row a app, its posts by step, views a post; click filters. */
 .ac-rows { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .ac-rows li { display: flex; align-items: center; gap: 4px; animation: ms-in 0.4s cubic-bezier(0.16, 1, 0.3, 1) both; animation-delay: calc(var(--i) * 60ms); }
-.ac-row { flex: 1; min-width: 0; display: grid; grid-template-columns: 110px minmax(0, 1fr) 56px; align-items: center; gap: 10px; padding: 8px; border: 0; border-radius: 10px; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; transition: background 0.15s; }
+.ac-row { flex: 1; min-width: 0; display: grid; grid-template-columns: 140px minmax(0, 1fr) 56px; align-items: center; gap: 10px; padding: 8px; border: 0; border-radius: 10px; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; transition: background 0.15s; }
 .ac-row:hover { background: var(--hover, #f4f4f2); }
 .ac-row.active { background: var(--sunken, #f1f0ec); box-shadow: inset 3px 0 0 var(--ink); }
-.ac-name { display: flex; flex-direction: column; font-weight: 600; font-size: var(--fs-sm); }
-.ac-name small { font-weight: 400; color: var(--text-secondary); font-size: var(--fs-xs); }
+.ac-name { display: grid; grid-template-columns: 24px minmax(0, 1fr); column-gap: 9px; align-items: center; font-weight: 600; font-size: var(--fs-sm); }
+.ac-name .brand-icon { grid-row: span 2; border-radius: 7px; }
+.ac-name small { grid-column: 2; font-weight: 400; color: var(--text-secondary); font-size: var(--fs-xs); }
 .ac-bar { display: flex; gap: 2px; width: var(--w); min-width: 8px; height: 16px; transform-origin: left; animation: ms-grow 0.6s cubic-bezier(0.16, 1, 0.3, 1) both; }
 .ac-seg { border-radius: 2px; }
 .ac-seg:first-child { border-radius: 4px 2px 2px 4px; }

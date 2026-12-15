@@ -108,6 +108,15 @@ test('tag once: the model sorts untagged messages into the fixed list; others be
   assert.strictEqual(dash.topicsOf('shop').tags['m:aaaaaaaaaaaa'], 'Other');
 });
 
+test('customers: an enquiry written down that is also in Messages counts once', async () => {
+  const { dash } = setup({
+    messages: [{ id: 'm1', receivedAt: '2026-12-03T02:00:00Z', channel: 'WhatsApp', text: 'Still RM128?', status: 'new' }],
+    enquiries: 'date,channel,from_type,question\n2026-12-03,WhatsApp,Customer,still RM128\n2026-12-03,Instagram,Customer,Still RM128?\n2026-12-04,WhatsApp,Customer,Still RM128?\n',
+  });
+  const items = dash.customerItems('shop');
+  assert.deepStrictEqual(items.map((i) => i.source), ['inbox', 'records', 'records']); // another app or day is another message
+});
+
 test('numbers: posts by Post on date, "no numbers" stays null, sheets summed by the picked columns', async () => {
   const posts = [
     { id: '1', posted: true, postAt: '2026-12-02T02:00:00Z', week: '2026-11-30', topic: 'A', platform: 'Instagram', results: { views: 500, likes: 20, comments: null, source: 'owner' } },

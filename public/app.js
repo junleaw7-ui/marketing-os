@@ -4214,14 +4214,14 @@ function bindInsFilters(el, tab, rerender) {
 
 // Ranked rows with a bar behind each label (Plausible and Umami's lists):
 // long names stay readable. With filter set, each row is a button.
-// rows: [{ key, label, value, before?, sub? }]
+// rows: [{ key, label, value, before?, sub?, app? }]; app puts its logo first.
 function barListHtml({ title, rows, fmt = NUM, valueHead = '', filter = '', active = '', empty = '' }) {
   const max = Math.max(1, ...rows.map((r) => r.value || 0));
   const items = rows.map((r, idx) => {
     const w = r.value ? Math.max(2, Math.round((r.value / max) * 100)) : 0;
     const before = r.before !== null && r.before !== undefined ? `<small>${fmt(r.before)} before</small>` : '';
     const inner = `<span class="bl-bar" style="width:${w}%;--i:${idx}"></span>
-      <span class="bl-label">${escapeHtml(r.label)}${r.sub ? `<small>${escapeHtml(r.sub)}</small>` : ''}</span>
+      <span class="bl-label${r.app ? ' has-app' : ''}">${r.app ? brandIcon(r.app, 22) : ''}${escapeHtml(r.label)}${r.sub ? `<small>${escapeHtml(r.sub)}</small>` : ''}</span>
       <span class="bl-val">${r.value === null || r.value === undefined ? '–' : fmt(r.value)}${before}</span>`;
     return filter
       ? `<li><button type="button" class="bl-row is-btn${active === r.key ? ' active' : ''}" data-filter="${escapeHtml(filter)}" data-value="${escapeHtml(r.key)}" aria-pressed="${active === r.key}">${inner}</button></li>`
@@ -4412,7 +4412,7 @@ function appChartHtml(byPlatform, posts, active) {
     <div class="lv-card-head"><div><h3 class="ic-title lv-eyebrow">By app</h3></div><span class="bl-vh">Views a post</span></div>
     <ul class="ac-rows">${rows.map((r, i) => `<li style="--i:${i}">
       <button type="button" class="ac-row${sameApp(active, r.name) ? ' active' : ''}" data-filter="platform" data-value="${escapeHtml(r.name)}" aria-pressed="${sameApp(active, r.name)}">
-        <span class="ac-name">${escapeHtml(r.name)}<small>${r.mine.length} post${r.mine.length === 1 ? '' : 's'}</small></span>
+        <span class="ac-name">${brandIcon(platformId(r.name), 24)}<span>${escapeHtml(r.name)}</span><small>${r.mine.length} post${r.mine.length === 1 ? '' : 's'}</small></span>
         <span class="ac-bar" style="--w:${(r.mine.length / max) * 100}%">${r.counts.filter((c) => c.n).map((c) => `<i class="ac-seg st-${c.k}" style="flex:${c.n}" title="${c.l}: ${c.n}"></i>`).join('')}</span>
         <span class="ac-val">${r.stats.avgViews === null || r.stats.avgViews === undefined ? '–' : NUM(r.stats.avgViews)}</span>
       </button>

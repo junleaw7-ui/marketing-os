@@ -141,6 +141,11 @@
   }
 
   /* ---- Shared pieces ---- */
+  // Small app logos in a row, each named for screen readers and on hover.
+  const logosHtml = (names) => {
+    const ids = [...new Map(names.map((n) => [platformId(n), n]))];
+    return ids.length ? `<span class="ov-logos">${ids.slice(0, 5).map(([id, n]) => `<span title="${esc(n)}">${brandIcon(id, 18, { label: esc(n) })}</span>`).join('')}${ids.length > 5 ? `<small>+${ids.length - 5}</small>` : ''}</span>` : '';
+  };
   // A next step's control. A link to a view of this page only switches it.
   function control(a, cls) {
     if (!a) return '';
@@ -199,7 +204,7 @@
     const sale = { now: add('now'), before: add('before') };
     const RMS = (n) => `RM${NUM(Math.round(n * 100) / 100)}`;
     const rate = has(v.engagementRate.now) ? `${PCT1(v.engagementRate.now)} of views` : '';
-    const card = (label, value, sub) => `<div class="ov-num${has(value) ? '' : ' is-none'}"><span>${label}</span><b>${has(value) ? value : '–'}</b><small>${sub}</small></div>`;
+    const card = (label, value, sub, logos = '') => `<div class="ov-num${has(value) ? '' : ' is-none'}"><span>${label}</span><b>${has(value) ? value : '–'}</b><small>${sub}</small>${logos}</div>`;
     const join = (...bits) => bits.filter(Boolean).join(' · ');
 
     const rows = v.funnel.steps.filter((x) => !x.money);
@@ -210,9 +215,9 @@
     el.innerHTML = `
       ${steps.first ? firstHtml(steps.first) : `<section class="hm-clear">${licon('check', 20)}<b>Nothing to fix</b>${steps.rest ? `<span>${esc(steps.rest.why)}</span>` : ''}</section>`}
       <div class="ov-nums">
-        ${card('Views', has(p.views.now) ? NUM(p.views.now) : null, join(from, enough && before(p.views)))}
+        ${card('Views', has(p.views.now) ? NUM(p.views.now) : null, join(from, enough && before(p.views)), logosHtml(v.byPlatform.map((x) => x.name)))}
         ${card('Likes and comments', has(v.engagement.now) ? NUM(v.engagement.now) : null, join(rate, enough && before(v.engagement)) || 'No numbers yet')}
-        ${card('Customer messages', NUM(v.asked.now), before(v.asked))}
+        ${card('Customer messages', NUM(v.asked.now), before(v.asked), logosHtml(ctx.d.customers.byChannel.filter((x) => x.now).map((x) => x.name)))}
         ${card(readable.length === 1 ? esc(readable[0].label.replace(/\s*\(RM\)\s*$/i, '')) : 'Sales', has(sale.now) ? RMS(sale.now) : null,
     !money.length ? '<button type="button" class="link-btn" data-sheets>Add your sales sheet</button>'
       : !readable.length ? '<button type="button" class="link-btn" data-sheets>The sheet can’t be read</button>'
@@ -292,7 +297,8 @@
       const title = esc(x.topic || 'Untitled post');
       return `<li data-id="${esc(x.id)}">
         <div class="ov-post">
-          <div>${post ? `<a href="#/posts?open=${encodeURIComponent(x.id)}" class="ov-post-t" data-no-i18n>${title}</a>` : `<span class="ov-post-t" data-no-i18n>${title}</span>`}<small>${esc(sub)}</small></div>
+          <span class="post-apps">${postApps(x.platform).slice(0, 2).map((a) => brandIcon(a, 28)).join('')}</span>
+          <div class="ov-post-m">${post ? `<a href="#/posts?open=${encodeURIComponent(x.id)}" class="ov-post-t" data-no-i18n>${title}</a>` : `<span class="ov-post-t" data-no-i18n>${title}</span>`}<small>${esc(sub)}</small></div>
           <div class="ov-post-r">${views}${edit}</div>
         </div>
         ${edit ? `<div class="post-results-form" hidden>
@@ -306,10 +312,10 @@
     // What the fixed rules say about posts (tests, videos, best app, best post).
     const found = f.platform ? [] : [...(c.next || []), ...(v.next || [])].filter((x) => /^(test|video|platform|views-not-sales|top)(-|$)/.test(x.key));
     const enough = v.posts.withViews >= MIN_POSTS;
-    const ranked = (title, rows) => (rows.filter((x) => has(x.avgViews)).length > 1
-      ? barListHtml({ title, valueHead: 'Views a post', rows: rows.map((x) => ({ key: x.name, label: x.name, value: x.avgViews, sub: `${x.measured} of ${x.posts} with views` })) }) : '');
+    const ranked = (title, rows, apps = false) => (rows.filter((x) => has(x.avgViews)).length > 1
+      ? barListHtml({ title, valueHead: 'Views a post', rows: rows.map((x) => ({ key: x.name, label: x.name, app: apps ? platformId(x.name) : '', value: x.avgViews, sub: `${x.measured} of ${x.posts} with views` })) }) : '');
     const groups = [
-      f.platform ? '' : ranked('By app', v.byPlatform),
+      f.platform ? '' : ranked('By app', v.byPlatform, true),
       ranked('By kind', v.byFormat),
       v.byWeekday.filter((x) => x.posts).length > 1 ? '<div class="ic-card" data-chart="weekday"></div>' : '',
     ].filter(Boolean);
@@ -414,7 +420,7 @@
           ${v.topics.length ? '' : row('*', 'Read the messages', { now: n }, 0)}
         </ul>
       </section>
-      ${foldHtml(`<div class="ic-card" data-chart="day"></div>${barListHtml({ title: 'By app', valueHead: 'Messages', rows: v.byChannel.filter((c) => c.now || c.before).map((c) => ({ key: c.name, label: c.name, value: c.now, before: v.compare ? (c.before ?? 0) : null })) })}`)}`}`;
+      ${foldHtml(`<div class="ic-card" data-chart="day"></div>${barListHtml({ title: 'By app', valueHead: 'Messages', rows: v.byChannel.filter((c) => c.now || c.before).map((c) => ({ key: c.name, label: c.name, app: platformId(c.name), value: c.now, before: v.compare ? (c.before ?? 0) : null })) })}`)}`}`;
     bindControls(el, ctx);
     if (!v.topics.length) bindTopicEditor(el, v.topics, ctx.again);
     bindCharts(el, 'topics', () => drawInsightChart(el.querySelector('[data-chart="day"]'), { kind: 'bar', title: 'Messages per day', columns: v.perDay.columns, rows: v.perDay.rows }, { tipLabel: compareTip(v) }));
@@ -446,7 +452,7 @@
     const opt = (sel) => v.topics.map((t) => `<option${t === sel ? ' selected' : ''}>${esc(t)}</option>`).join('');
     box.innerHTML = `<ul class="ins-msg-list">${list.map((m) => `
       <li>
-        <div class="ins-msg-meta">${esc(shortX(m.day))} · ${esc(m.channel)}${m.from ? ` · ${esc(m.from)}` : ''}${m.source === 'records' ? ' · recorded enquiry' : ''}</div>
+        <div class="ins-msg-meta ov-msg-meta">${brandIcon(platformId(m.channel), 18)}<span>${esc(shortX(m.day))} · ${esc(m.channel)}${m.from ? ` · ${esc(m.from)}` : ''}${m.source === 'records' ? ' · recorded enquiry' : ''}</span></div>
         <div class="ins-msg-text" data-no-i18n>${esc(m.text)}</div>
         ${v.topics.length ? `<label class="ins-msg-topic">Topic <select data-tag="${esc(m.key)}">${m.topic ? '' : '<option value="" selected>Not sorted yet</option>'}${opt(m.topic)}</select></label>` : ''}
       </li>`).join('')}</ul>`;

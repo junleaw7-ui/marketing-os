@@ -29,6 +29,7 @@
     x: { bg: '#000', fg: '#fff' },
     linkedin: { bg: '#0A66C2', fg: '#fff', text: 'in' },
     lazada: { bg: '#0F146D', fg: '#fff', text: 'Laz' },
+    xiaohongshu: { bg: '#FF2442', fg: '#fff', text: '小' },
     website: { bg: '#161514', fg: '#fff', lucide: 'globe' },
     email: { bg: '#3d6cf5', fg: '#fff', lucide: 'mail' },
     canva: { bg: '#7D2AE8', fg: '#fff', text: 'C' },
@@ -56,6 +57,7 @@
   function platformId(name) {
     const p = String(name || '').toLowerCase();
     if (/insta|\big\b|reel/.test(p) && !/facebook/.test(p)) return 'instagram';
+    if (/messenger/.test(p)) return 'messenger'; // "Facebook Messenger" too
     if (/facebook|\bfb\b/.test(p)) return 'facebook';
     if (/whatsapp|\bwa\b/.test(p)) return 'whatsapp';
     if (/gmail/.test(p)) return 'gmail';
@@ -65,7 +67,7 @@
     if (/youtube/.test(p)) return 'youtube';
     if (/shopee/.test(p)) return 'shopee';
     if (/lazada/.test(p)) return 'lazada';
-    if (/messenger/.test(p)) return 'messenger';
+    if (/xiaohongshu|\bxhs\b|rednote|小红书/.test(p)) return 'xiaohongshu';
     if (/paste|manual/.test(p)) return 'pasted';
     return 'website';
   }

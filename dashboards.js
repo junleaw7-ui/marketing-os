@@ -238,12 +238,17 @@ function createDashboards({ root, clientsDir, inbox, plans, postResults, insight
   // with its day and its saved topic ('' until tagged).
   function customerItems(business) {
     const { tags } = topicsOf(business);
-    const fromInbox = inbox.list(business).map((m) => ({
+    const messages = inbox.list(business);
+    const fromInbox = messages.map((m) => ({
       key: `m:${m.id}`, source: 'inbox', day: R.dayOf(m.receivedAt), channel: m.channel || m.source || 'Other', from: m.from || '',
       text: m.subject ? `${m.subject}: ${m.text}` : m.text, status: m.status || 'new', topic: tags[`m:${m.id}`] || '',
       replyHours: m.repliedAt && m.receivedAt ? Math.max(0, (Date.parse(m.repliedAt) - Date.parse(m.receivedAt)) / 3600000) : null,
     }));
-    const fromRecords = enquiryRows(business).map((r) => {
+    // An enquiry written down that is also in Messages (same day, app and
+    // words) is one message, not two: the one in Messages is kept.
+    const same = (day, channel, text) => `${day}|${String(channel || 'Other').toLowerCase()}|${String(text || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '')}`;
+    const have = new Set(messages.map((m) => same(R.dayOf(m.receivedAt), m.channel || m.source, m.text)));
+    const fromRecords = enquiryRows(business).filter((r) => !have.has(same(R.dayOf(r.date), r.channel, r.text))).map((r) => {
       const key = rowKey(r);
       return { key, source: 'records', day: R.dayOf(r.date), channel: r.channel || 'Other', from: r.from, text: r.text, status: '', topic: tags[key] || '' };
     });
