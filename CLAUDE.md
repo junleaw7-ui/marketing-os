@@ -120,24 +120,32 @@ contacts for the WhatsApp Business app. Customers are made from the Inbox
 `syncFromInbox`/`detailed`/`merge` in `customers.js`): each new sender is
 added as New, found on the app they used (`foundFromChannel` in `funnel.js`;
 someone with only a name is kept by a handle and never gets a broadcast), a
-reply moves New to Talking, Bought is always a person's click, Lost is only
-suggested after 30 days with no reply, and the same name on two lines offers
-Merge. The page is one table and a side sheet with their messages, topics,
-groups and a note.
+status moves by itself by fixed rules (15 Dec 2026, the owner's choice;
+`syncFromInbox`/`syncFromSales`, `stageBy`): Talking on a reply, Bought or
+Bought again when they write they paid or ordered, or when a sales sheet's
+customer column (picked once in Insights → sheets) matches their phone or
+email (a name alone is only suggested), Lost after 30 days with no reply;
+never over a person's newer pick, and each says why. The same name on two
+lines offers Merge. Customers is its own menu item, last. The page is one data
+table (after the Component Library's Data Table: Import and Add customer top
+right, search, filter, sort and download icons with drop-downs and chips, a
+heading row that stays above every cell, paging) and a side sheet with their
+messages, topics, groups and a note.
 The root profile ('' in the API) is AP Hair, a real business with its
 own Facebook and Instagram; TSH Resources Berhad and IDEX Professional
 under `clients/` hold test data. This agent does not handle
 accounting, HR, or operations tasks, for AP Hair or any other business.
 
 Skills can use connected apps through MCP (`connectors.json`,
-`connectors.js`). An app is switched on per business with **Connected apps** at the
-bottom of the menu (a small list: icon, name, on/off switch; there is no apps
+`connectors.js`). An app is switched on per business with **Connected apps** in
+Settings (15 Dec 2026; a small list: icon, name, on/off switch; there is no apps
 page, and set-up steps are in `docs/APP_SETUP.md`), and only then feeds that business's runs. Connected apps may
 only read data and save drafts inside the app (e.g. a calendar row marked
 for owner review). Publish, send, share, overwrite, and spend tools are
 removed with `--disallowedTools`, and only listed read and draft tools
 are allowed with `--allowedTools`, so this holds even if a prompt asks
-otherwise. Data from apps is `[EXTERNAL]`.
+otherwise. Data from apps is `[EXTERNAL]`. (The Inbox's Gmail icons are not
+MCP tools: the server runs them on a person's click; see Messages below.)
 
 The users are the owners of small businesses without a proper marketing
 team, alone or with a few workers (13 Dec 2026, the owner's choice; it
@@ -162,10 +170,9 @@ everyone (the account decides the role, and the dashboard says "Signed in as
 **Google**, which only let in an email already on the team and never add
 anyone (`team-login.js`, keys `GOOGLE_SIGNIN_CLIENT_ID`/`_SECRET` and
 `GITHUB_SIGNIN_CLIENT_ID`/`_SECRET` in `.env`; without keys the button says
-it is not set up). A fingerprint or face (passkeys, SimpleWebAuthn, MIT) is
-offered once after a password sign-in, and on or off in Settings → Team;
-browsers allow it on localhost, not 127.0.0.1. Google, GitHub and fingerprint
-have only been tried with stand-ins and a virtual device, not real accounts.
+it is not set up). Fingerprint sign-in was removed on 15 Dec 2026 (the
+owner's choice, for a faster sign-in). Google and GitHub have only been tried
+with stand-ins, not real accounts.
 From the DLMI spare-parts system (13 Dec 2026, `docs/FEATURES.md`): a bell
 (`notices.js`) tells the owner what went out or did not and when a worker
 changed the brand profile, and a worker about what they prepared; the menu
@@ -290,12 +297,18 @@ email go out from the server after one check and one approval, now or when
 the time comes (email: `email-posts.js`, which leaves out anyone who said STOP
 since). WhatsApp is a guided send (contacts, words, sent) and other apps open
 with the words copied; At a time is a reminder in Needs you for those.
+There is no Posted tick (15 Dec 2026): pressing Post for an app the person
+posts by hand copies the words, opens the app and finishes the post, with an
+Undo for a few seconds. A video post's Words step is its caption only; the
+Hook, Show and Ask lines live only in its Video step (`video: true` on the
+task). Photos & videos opens one step at a time: a step stays grey and
+locked until the one before it is done.
 WhatsApp and email posts ask **Who gets it**: everyone who agreed, or one group. Posts → **Calendar**
 (`calendar.js`, `GET /calendar`) shows every post on its day (scheduled
 time, else Post on date), coloured by where it is, with Month / Week /
 Agenda views, festive dates, Add on a day, dragging an unscheduled post to
 another day, and Change the time / Cancel for scheduled ones. The
-`publishing` skill stays in All tools for advice but is not on the post.
+`publishing` skill is found through Search for advice but is not on the post.
 
 Posts have no campaign (13 Dec 2026). A **campaign** is a group of ads on
 any app (`ad-campaigns.js`, `actions/ad-campaigns.json`): a name, a goal
@@ -329,10 +342,15 @@ tried with stand-in answers: the test Page has no posts yet.
 A post with no numbers is "no numbers yet", never 0.
 
 Insights is a set of dashboards (`dashboards.js`, `ranges.js`), opening on
-the last 7 days (12 Dec 2026): **Overview ·
-Posts · Customer topics · Competitors · Trends · Sales · Ads**. Each tab
-has at most 4 number cards, then bar charts, donuts and sortable tables
-only: no line charts or sparklines. Overview: views, likes and comments
+the last 7 days (12 Dec 2026): **Overview · Competitors · Trends** (Sales
+and Ads have their own menu items). Overview is one page with three
+sections, Overview, Posts and Customer topics, and a jump bar (15 Dec 2026;
+the old tab links open their section). Each section has at most 4 number
+cards; its charts share their row with no empty gap. The no-line rule was
+lifted on 15 Dec: Views per day is a line, weekdays are bars, kinds a donut,
+topics a share bar, and **By app** shows each app's posts by step (fixed
+colours a step), filters the page on a click, and its list icon opens the
+posts behind it with their step. Overview: views, likes and comments
 (and their share of views), followers, customer messages, views per day,
 views by app, best posts, the team's own sheets. Posts: every post in one
 table (views, likes, comments, engagement, Meta or typed), views a post by
@@ -358,7 +376,14 @@ WebSearch only. Every point kept shows where it was seen: a website or
 Instagram point must quote the page or caption, a web point must use a
 link that was really in the search results; the rest is dropped. Each
 check is kept, and points not in the check before are marked New
-(changedetection.io's pattern). **Who are my competitors?** suggests
+(changedetection.io's pattern). Cards show previews (15 Dec 2026,
+`link-preview.js`): the picture of each link a check or find really found,
+read on the owner's click (after Check now or Find trends, or **Show
+previews**) from public addresses only and kept per business in
+`link-previews.json`, and the competitor's Instagram post pictures from Meta.
+The full-screen icon (it replaced See everything) shows the details and plays
+the original where the app lets its player be framed (YouTube, Instagram,
+TikTok, Facebook), else the picture and Open on the app. No model sees them. **Who are my competitors?** suggests
 businesses with links from a search; the owner ticks which to add.
 **Find trends for me** runs `trend-monitoring` (Find mode, up to 6
 searches): trend cards with Use it / Maybe / Skip, the four Yes / Partly /
@@ -403,20 +428,24 @@ already out lately, festive dates, and, marked [EXTERNAL] and as background
 only, the last competitor checks and trend finds. Every number in it was
 counted by the server.
 Pages carry no explanation lines: no text under a title saying what the
-page does or how it works (How it works is the one page for that). Errors,
+page does or how it works: the small ? by each page title is the place for
+that (15 Dec 2026, `public/help-guide.js`): a side panel after the Component
+Library's Drawer, with a real screenshot of the page (`public/guides/`, taken
+from the look-only copy with test data) and 3 to 6 steps. Retake a page's
+screenshot when that page changes. Errors,
 reasons a post can't go out, empty states and the AI photo check stay.
 
 One menu on the left holds every page (`shell.js`, after the Component
 Library's Sidebar 3.0): search (Ctrl K), Home, New post, then groups that
-open to their pages, then Connected apps and the business being worked on.
+open to their pages, then Customers, then the business being worked on.
 Its button or Ctrl B hides it completely, and a slim bar with the page name
-takes its place. The dashboard has five tabs: Home (This week, 12 Dec 2026: Needs you,
+takes its place. The menu (15 Dec 2026): Home (This week, 12 Dec 2026: Needs you,
 this week's posts with the step each is on, then **How did it do?** for posts
-out with no numbers) · Posts (incl. Calendar, All drafts) · Messages (Inbox,
-Customers) · Insights (incl. Ad results; its message-topic tab is **Customer
-topics**) · Business (Brand profile, Shop, Photos & videos, Activity,
-Settings, **Help**: How it works and All tools on one tab strip; Search also
-finds any tool). A post is made on its own card: **New post**'s **Write my draft**
+out with no numbers) · New post · **Business** (Posts, Calendar, Ideas, All
+drafts, Photos & videos, Brand profile, Shop, Activity, Settings) ·
+**Messages** (All messages, WhatsApp, Instagram, Messenger, Gmail, LinkedIn) ·
+**Insights** (Overview, Competitors, Trends, Sales, Ads) · **Customers**. Help,
+How it works and All tools were removed; Search finds any tool. A post is made on its own card: **New post**'s **Write my draft**
 saves the brief on the post and opens Posts, where the words are written,
 edited and accepted with **Use this**; **Add a photo** opens Photos &
 videos over the card. On Posts each post is one short row (app, topic, step
@@ -440,7 +469,17 @@ in `shell.js`). In the Inbox the reply box itself says Drafting…, and a short
 tag under it counts the gaps to fill. **Send** goes out from here for Gmail and
 the linked WhatsApp number (after the check and "Yes, send now"); for other
 messages it copies the reply, opens that app and marks it sent, with an undo.
-Copy is only an icon in the box. Ad results is `public/ads-view.js`. Charts follow the
+Copy is only an icon in the box. **All messages** is a dashboard against the
+owner's reply standard (15 Dec 2026, `sla.js`, Settings → **Reply standard**,
+the owner's: one "reply within" time, counted only in opening hours, Malaysian
+time): waiting, replied on time, typical reply and late, by app, and Needs a
+reply with the most overdue first. Each app opens as its own two-pane chat in
+that app's look (WhatsApp Web, Instagram and Messenger direct messages,
+LinkedIn messaging, which is pasted in). In Gmail, archive, read or unread,
+star and label change the real Gmail (`connectors/gmail/act.js`, IMAP with the
+App Password), only on a person's click and run by the server, never a model;
+Delete only takes the email off Marketing OS. Only tried with a stand-in mail
+server. Ad results is `public/ads-view.js`. Charts follow the
 Component Library's Living Charts (`charts.js`: a light travels along the
 line, hover snaps to the nearest day; bars always rest at their true
 values; reduced motion stops all of it). `layout.css` holds the page
@@ -553,7 +592,7 @@ a draft's prompt.
 **Start it**
 1. Follow "Local setup" in `README.md`. Claude Code must be installed and
    signed in, because drafts run through its `claude` command.
-2. Run `npm test`. All 45 suites should pass.
+2. Run `npm test`. All 48 suites should pass.
 3. Run `npm start` and open http://127.0.0.1:3000. Restart after changing
    `server.js` or `.env`.
 4. Read `docs/OWNER_WALKTHROUGH.md` to learn the screens, and
