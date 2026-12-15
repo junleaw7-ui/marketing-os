@@ -14,7 +14,6 @@ const I = {
   mail: '<svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>',
   lock: '<svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>',
   eye: '<svg viewBox="0 0 24 24" class="i-eye"><path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0"/><circle cx="12" cy="12" r="3"/></svg><svg viewBox="0 0 24 24" class="i-eye-off"><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.53 13.53 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/><path d="m2 2 20 20"/></svg>',
-  finger: '<svg viewBox="0 0 24 24"><path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4"/><path d="M14 13.12c0 2.38 0 6.38-1 8.88"/><path d="M17.29 21.02c.12-.6.43-2.3.5-3.02"/><path d="M2 12a10 10 0 0 1 18-6"/><path d="M2 16h.01"/><path d="M21.8 16c.2-2 .131-5.354 0-6"/><path d="M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2"/><path d="M8.65 22c.21-.66.45-1.32.57-2"/><path d="M9 6.8a6 6 0 0 1 9 5.2v2"/></svg>',
   arrow: '<svg viewBox="0 0 24 24" class="i-arrow"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>',
   check: '<svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>',
 };
@@ -35,7 +34,7 @@ function shell(title, body, { script = false } = {}) {
 <div class="si-brand si-rise" style="--i:0"><span class="si-logo">${LOGO}</span><span>Marketing OS</span></div>
 ${body}
 </main>
-${script ? '<script src="/vendor/webauthn.js" defer></script><script src="/signin.js" defer></script>' : ''}
+${script ? '<script src="/signin.js" defer></script>' : ''}
 </body></html>`;
 }
 
@@ -61,8 +60,7 @@ function signinPage(message = '', email = '', providers = {}) {
 <section id="pane-form">
 <h1 class="si-rise" style="--i:1">Welcome back</h1>
 <form class="si-form si-rise" style="--i:2" method="post" action="/team/signin" id="form" novalidate>
-${field({ id: 'email', name: 'email', type: 'email', label: 'Email', icon: I.mail, auto: 'username webauthn', value: email, attrs: 'autocapitalize="none" spellcheck="false" autofocus',
-    extra: `<button type="button" class="si-in-btn si-finger" id="finger" aria-label="Sign in with fingerprint or face" title="Fingerprint or face" hidden>${I.finger}</button>` })}
+${field({ id: 'email', name: 'email', type: 'email', label: 'Email', icon: I.mail, auto: 'username', value: email, attrs: 'autocapitalize="none" spellcheck="false" autofocus' })}
 ${passwordField('current-password')}
 ${errorBox(message)}
 ${submit('Sign in')}
@@ -74,16 +72,6 @@ ${submit('Sign in')}
   <p class="si-status" id="status" role="status"></p>
   <p class="si-switch">New here? <a href="/signup">Sign up</a></p>
 </div>
-</section>
-<section id="pane-offer" class="si-offer" hidden>
-  <div class="si-ring"><span class="si-pulse"></span><span class="si-disc">${I.finger}<span class="si-done">${I.check}</span></span></div>
-  <h1 id="offer-title">Faster sign-in?</h1>
-  <p class="si-sub" id="offer-sub">Use your fingerprint or face next time.</p>
-  <p class="si-error is-empty" id="offer-error" role="alert"></p>
-  <div class="si-offer-btns" id="offer-btns">
-    <button type="button" class="si-primary" id="offer-on"><span class="si-go-label">Turn on</span><span class="si-spin" aria-hidden="true"></span></button>
-    <button type="button" class="si-ghost" id="offer-skip">Not now</button>
-  </div>
 </section>`, { script: true });
 }
 

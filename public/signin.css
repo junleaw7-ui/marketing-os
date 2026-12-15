@@ -88,7 +88,6 @@ svg.mark, .si-logo svg { stroke: none; }
 .si-in-btn:active { transform: translateY(-50%) scale(0.92); }
 .si-in-btn .i-eye-off, .si-in-btn[aria-pressed="true"] .i-eye { display: none; }
 .si-in-btn[aria-pressed="true"] .i-eye-off { display: block; }
-.si-finger { color: var(--tomato-ink); }
 .si-caps { margin: -8px 0 0 4px; font-size: var(--fs-sm); color: var(--warn); font-weight: 600; }
 .si-hint { margin: -6px 0 0 4px; font-size: var(--fs-sm); color: var(--soft); }
 
@@ -144,25 +143,6 @@ svg.mark, .si-logo svg { stroke: none; }
 .si-switch { margin: 14px 0 0; text-align: center; font-size: var(--fs-sm); color: var(--soft); }
 .si-switch a { color: var(--tomato-ink); font-weight: 600; text-underline-offset: 3px; }
 
-/* After a password sign-in: set up a fingerprint for next time. */
-.si-offer { display: flex; flex-direction: column; align-items: center; text-align: center; padding-top: 4px; }
-.si-offer .si-sub { margin: -14px 0 20px; }
-.si-offer .si-error { width: 100%; margin-bottom: 14px; }
-.si-ring { position: relative; width: 104px; height: 104px; display: grid; place-items: center; margin-bottom: 20px; }
-.si-pulse { position: absolute; inset: 0; border-radius: 50%; background: var(--tomato-soft); animation: si-pulse 2.2s ease-out infinite; }
-@keyframes si-pulse { 0%, 100% { transform: scale(1); opacity: 0.8; } 60% { transform: scale(1.25); opacity: 0; } }
-.si-disc {
-  position: relative; width: 84px; height: 84px; border-radius: 50%; display: grid; place-items: center; padding: 22px;
-  background: var(--tomato); color: #fff; box-shadow: 0 14px 28px -12px rgba(200, 56, 26, 0.6); transition: background-color 0.35s var(--ease);
-}
-.si-disc > svg, .si-done svg { width: 40px; height: 40px; }
-.si-done { position: absolute; inset: 0; display: grid; place-items: center; opacity: 0; transform: scale(0.6); transition: opacity 0.3s var(--ease), transform 0.4s var(--ease); }
-.si-offer.is-done .si-disc { background: var(--ok); box-shadow: 0 14px 28px -12px rgba(42, 126, 59, 0.55); }
-.si-offer.is-done .si-disc > svg { opacity: 0; }
-.si-offer.is-done .si-done { opacity: 1; transform: none; }
-.si-offer.is-done .si-pulse { animation: none; opacity: 0; }
-.si-offer.is-done .si-offer-btns { display: none; }
-.si-offer-btns { width: 100%; display: grid; gap: 8px; }
 .si-ghost {
   height: 46px; border: 0; border-radius: 13px; background: transparent; color: var(--soft); cursor: pointer;
   font: 500 var(--fs-md)/1 var(--font-display); transition: background-color 0.15s, color 0.15s;

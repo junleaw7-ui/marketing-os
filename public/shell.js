@@ -1,8 +1,8 @@
 /* ---------- App shell: the menu, search, profile, shortcuts ----------
  * Follows the Component Library's Sidebar 3.0: one menu holds everything.
- * Name and hide button on top, then search, then the groups (Posts, Messages,
- * Insights, Business) that open to their pages, then Connected apps and the
- * business being worked on. On a wide screen (1024px and up) the menu hides
+ * Name and hide button on top, then search, then the groups (Business,
+ * Messages, Insights) that open to their pages and Customers, then the
+ * business being worked on. Connected apps are in Settings (15 Dec 2026). On a wide screen (1024px and up) the menu hides
  * completely, and a slim bar with the page name takes its place; below that
  * it slides over the page. Shown or hidden, and which groups are open, are
  * kept in this browser.
@@ -13,13 +13,21 @@
 const MENU = [
   { id: 'home', icon: 'house', label: 'Home', href: '#/', on: (r) => r === '/' },
   { id: 'new', icon: 'circle-plus', label: 'New post', newPost: true },
+  // Business holds the posts and everything about the business (15 Dec 2026,
+  // the owner's choice): it comes first, then Messages, Insights, Customers.
+  // Help left the menu: each page has its own ? guide (help.js).
   {
-    id: 'posts', icon: 'images', label: 'Posts', open: true, count: 'posts',
+    id: 'business', icon: 'store', label: 'Business', open: true, count: 'posts',
     items: [
-      { href: '#/posts', label: 'This week', count: 'posts', on: (r) => r === '/posts' },
+      { href: '#/posts', label: 'Posts', count: 'posts', on: (r) => r === '/posts' },
       { href: '#/calendar', label: 'Calendar', on: (r) => r === '/calendar' },
       { href: '#/ideas', label: 'Ideas', on: (r) => r === '/ideas' },
       { href: '#/history', label: 'All drafts', on: (r) => r === '/history' },
+      { href: '#/studio', label: 'Photos & videos', on: (r) => r === '/studio' },
+      { href: '#/profile', label: 'Brand profile', on: (r) => r === '/profile' || r === '/library' },
+      { href: '#/shop', label: 'Shop', on: (r) => r === '/shop' },
+      { href: '#/activity', label: 'Activity', count: 'waiting', on: (r) => r === '/activity' },
+      { href: '#/settings', label: 'Settings', on: (r) => r === '/settings' },
     ],
   },
   {
@@ -27,36 +35,23 @@ const MENU = [
     items: [
       { href: '#/inbox', label: 'All messages', count: 'all', on: (r, p) => r === '/inbox' && !p.get('app') },
       { href: '#/inbox?app=whatsapp', label: 'WhatsApp', count: 'whatsapp', on: (r, p) => r === '/inbox' && p.get('app') === 'whatsapp' },
-      { href: '#/inbox?app=gmail', label: 'Gmail', count: 'gmail', on: (r, p) => r === '/inbox' && p.get('app') === 'gmail' },
       { href: '#/inbox?app=instagram', label: 'Instagram', count: 'instagram', on: (r, p) => r === '/inbox' && p.get('app') === 'instagram' },
-      { href: '#/inbox?app=facebook', label: 'Facebook', count: 'facebook', on: (r, p) => r === '/inbox' && p.get('app') === 'facebook' },
-      { href: '#/customers', label: 'Customers', on: (r) => r === '/customers' },
+      { href: '#/inbox?app=facebook', label: 'Messenger', count: 'facebook', on: (r, p) => r === '/inbox' && p.get('app') === 'facebook' },
+      { href: '#/inbox?app=gmail', label: 'Gmail', count: 'gmail', on: (r, p) => r === '/inbox' && p.get('app') === 'gmail' },
+      { href: '#/inbox?app=linkedin', label: 'LinkedIn', count: 'linkedin', on: (r, p) => r === '/inbox' && p.get('app') === 'linkedin' },
     ],
   },
   {
     id: 'insights', icon: 'chart-column', label: 'Insights',
     items: [
       { href: '#/insights?tab=numbers', label: 'Overview', tab: 'numbers' },
-      { href: '#/insights?tab=posts', label: 'Posts', tab: 'posts' },
-      { href: '#/insights?tab=customers', label: 'Customer topics', tab: 'customers' },
       { href: '#/insights?tab=competitors', label: 'Competitors', tab: 'competitors' },
       { href: '#/insights?tab=trends', label: 'Trends', tab: 'trends' },
       { href: '#/sales', label: 'Sales', on: (r) => r === '/sales' },
       { href: '#/results', label: 'Ads', on: (r) => r === '/results' },
     ],
   },
-  {
-    id: 'business', icon: 'store', label: 'Business', count: 'waiting',
-    items: [
-      { href: '#/profile', label: 'Brand profile', on: (r) => r === '/profile' || r === '/library' },
-      { href: '#/shop', label: 'Shop', on: (r) => r === '/shop' },
-      { href: '#/studio', label: 'Photos & videos', on: (r) => r === '/studio' },
-      { href: '#/activity', label: 'Activity', count: 'waiting', on: (r) => r === '/activity' },
-      { href: '#/settings', label: 'Settings', on: (r) => r === '/settings' },
-      // Help holds How it works and All tools (12 Dec 2026); tools are also in Search.
-      { href: '#/how', label: 'Help', on: (r) => ['/how', '/create', '/more'].includes(r) },
-    ],
-  },
+  { id: 'customers', icon: 'users', label: 'Customers', href: '#/customers', on: (r) => r === '/customers' },
 ];
 
 const menuStore = {
@@ -124,7 +119,7 @@ function menuIsOn(it, route) {
  * Home › the menu group › the page, read from the menu above so both always
  * say the same. The crumbs stagger in, each separator sliding in with its
  * crumb, and only when the trail changes. The last one is the page itself. */
-const GROUP_PAGE = { posts: '#/posts', messages: '#/inbox', insights: '#/insights?tab=numbers', business: '#/profile' };
+const GROUP_PAGE = { messages: '#/inbox', insights: '#/insights?tab=numbers', business: '#/posts' };
 function crumbsOf(route) {
   if (!state.businessChosen || route === '/' || route === '/welcome') return [];
   const list = [{ label: 'Home', href: '#/' }];
@@ -133,10 +128,8 @@ function crumbsOf(route) {
   const item = group.items.find((it) => menuIsOn(it, route));
   const home = GROUP_PAGE[group.id];
   list.push({ label: group.label, href: item && item.href === home ? '' : home });
-  if (['/create', '/more', '/onboard'].includes(route)) {
-    if (item && route !== '/more') list.push({ label: item.label, href: item.href });
-    list.push({ label: PAGE_NAMES[route] });
-  } else if (!['#/posts', '#/inbox'].includes(item.href)) list.push({ label: item.label });
+  if (route === '/onboard') list.push({ label: PAGE_NAMES[route] || 'Add a business' });
+  else if (item && item.href !== '#/inbox') list.push({ label: item.label });
   return list;
 }
 function paintCrumbs(route) {
@@ -267,7 +260,6 @@ function syncMenu() {
 function setMenu(show, focus) {
   if (show === menuShown()) return;
   closeProfileMenu();
-  closeAppsMenu();
   if (wideScreen.matches) {
     document.documentElement.classList.toggle('menu-hidden', !show);
     menuStore.set('menuHidden', show ? '0' : '1');
@@ -365,53 +357,29 @@ function closeProfileMenu() {
   if (releaseProfileMenu) { releaseProfileMenu(); releaseProfileMenu = null; }
 }
 
-/* ---------- Apps menu: switch apps on or off from any page ---------- */
-
-let releaseAppsMenu = null;
-async function openAppsMenu() {
-  const menu = document.getElementById('apps-menu');
-  const client = state.activeClient;
-  closeProfileMenu();
-  setMenu(true);
-  menu.innerHTML = '<p class="apps-menu-note">Loading apps...</p>';
-  menu.hidden = false;
-  document.getElementById('apps-btn').setAttribute('aria-expanded', 'true');
-  releaseAppsMenu = trapDialog(menu, { onEscape: closeAppsMenu });
-  try {
-    const apps = await loadConnectors();
-    if (menu.hidden || state.activeClient !== client) return;
-    menu.innerHTML = appRowsHtml(apps);
-    wireAppRows(menu);
-    const first = menu.querySelector('input');
-    if (first) first.focus({ preventScroll: true });
-  } catch (err) {
-    menu.innerHTML = `<p class="apps-menu-note">${escapeHtml(err.message || 'Could not load your apps.')}</p>`;
+/* ---------- Connected apps live in Settings (15 Dec 2026) ----------
+ * A link anywhere that says Connected apps opens Settings at that card. */
+function openAppsMenu() {
+  if (currentRoute() === '/settings') {
+    const card = document.getElementById('settings-apps');
+    if (card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    return;
   }
+  state.settingsFocus = 'settings-apps';
+  location.hash = '#/settings';
 }
-function closeAppsMenu() {
-  const menu = document.getElementById('apps-menu');
-  if (!menu || menu.hidden) return;
-  menu.hidden = true;
-  document.getElementById('apps-btn').setAttribute('aria-expanded', 'false');
-  if (releaseAppsMenu) { releaseAppsMenu(); releaseAppsMenu = null; }
-}
+function closeAppsMenu() {}
 
 document.addEventListener('DOMContentLoaded', () => {
   hydrateIcons(document);
-  document.getElementById('apps-btn').addEventListener('click', () => {
-    if (document.getElementById('apps-menu').hidden) openAppsMenu(); else closeAppsMenu();
-  });
-  window.addEventListener('hashchange', closeAppsMenu);
   document.getElementById('profile-btn').addEventListener('click', (e) => {
     e.stopPropagation();
-    closeAppsMenu();
     if (document.getElementById('profile-menu').hidden) openProfileMenu(); else closeProfileMenu();
   });
   document.addEventListener('click', (e) => {
     if (e.target.closest('[data-open-apps]')) { openAppsMenu(); return; }
     if (e.target.closest('[data-open-profile]')) { e.stopPropagation(); openProfileMenu(); return; }
     if (!e.target.closest('.profile')) closeProfileMenu();
-    if (!e.target.closest('.apps-quick')) closeAppsMenu();
     const np = e.target.closest('[data-new-post]');
     if (np && window.openNewPost) { e.preventDefault(); window.openNewPost(); }
   });

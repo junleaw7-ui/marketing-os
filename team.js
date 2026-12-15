@@ -40,9 +40,9 @@ const ADMIN = [
   /^\/connectors\//, /^\/clients$/, /^\/backups\//, /^\/business-type$/, /^\/business-goal$/, /^\/business-instagram$/, /^\/team\/members/, /^\/ad-campaigns\/[^/]+\/add-money$/,
   /^\/films\/limit$/,
 ];
-// Open without signing in: the sign-in itself (password, fingerprint,
-// Google, GitHub) and webhooks (signed by Meta).
-const OPEN = [/^\/team\/(signin|signup|status|signout)$/, /^\/team\/passkey\/(options|signin)$/, /^\/team\/oauth\/(google|github)(\/back)?$/, /^\/signin$/, /^\/signup$/, /^\/webhooks\//];
+// Open without signing in: the sign-in itself (password, Google,
+// GitHub) and webhooks (signed by Meta).
+const OPEN = [/^\/team\/(signin|signup|status|signout)$/, /^\/team\/oauth\/(google|github)(\/back)?$/, /^\/signin$/, /^\/signup$/, /^\/webhooks\//];
 
 const hashToken = (t) => crypto.createHash('sha256').update(String(t)).digest('hex');
 const clean = (v, max) => String(v == null ? '' : v).replace(/[\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
@@ -80,7 +80,7 @@ function createTeam({ file, now = () => Date.now() }) {
     const t = now();
     writeSafe(file, `${JSON.stringify({ members: d.members, sessions: d.sessions.filter((s) => s.until > t) }, null, 2)}\n`);
   }
-  const view = (m) => ({ id: m.id, name: m.name, email: m.email, role: m.role, roleLabel: ROLE_LABEL[m.role], joined: Boolean(m.hash), waiting: Boolean(m.waiting), askedAt: m.askedAt || '', at: m.at || '', passkeys: Array.isArray(m.passkeys) ? m.passkeys.length : 0 });
+  const view = (m) => ({ id: m.id, name: m.name, email: m.email, role: m.role, roleLabel: ROLE_LABEL[m.role], joined: Boolean(m.hash), waiting: Boolean(m.waiting), askedAt: m.askedAt || '', at: m.at || '' });
   const on = () => load().members.some((m) => m.hash);
   const admins = (d) => d.members.filter((m) => m.hash && m.role === 'admin');
 
@@ -209,9 +209,9 @@ function createTeam({ file, now = () => Date.now() }) {
     return { ok: true };
   }
 
-  // Other ways in (team-login.js): a fingerprint or face (a passkey) kept on
-  // the member, or Google or GitHub for an email already on the team. They
-  // never add anyone: only people who joined with a password can use them.
+  // Other ways in (team-login.js): Google or GitHub for an email already on
+  // the team. They never add anyone: only people who joined with a password
+  // can use them.
   const joinedBy = (d, id) => d.members.find((x) => x.id === id && x.hash);
   function sessionForEmail(email) {
     const d = load();
@@ -221,47 +221,6 @@ function createTeam({ file, now = () => Date.now() }) {
     save(d);
     return { member: view(m), token };
   }
-  function passkeysOf(id) {
-    const m = joinedBy(load(), id);
-    return m && Array.isArray(m.passkeys) ? m.passkeys : [];
-  }
-  function addPasskey(id, key) {
-    const d = load();
-    const m = joinedBy(d, id);
-    if (!m) return { error: 'That person is not on the team.' };
-    m.passkeys = [...(Array.isArray(m.passkeys) ? m.passkeys : []).filter((k) => k.id !== key.id), { ...key, at: new Date(now()).toISOString() }].slice(-10);
-    save(d);
-    return { member: view(m) };
-  }
-  // The member a passkey belongs to, and their saved key.
-  function passkeyOwner(keyId) {
-    const d = load();
-    for (const m of d.members) {
-      const k = m.hash && Array.isArray(m.passkeys) && m.passkeys.find((x) => x.id === keyId);
-      if (k) return { member: view(m), key: k };
-    }
-    return null;
-  }
-  // After a passkey sign-in: its new counter, then a session.
-  function passkeySession(memberId, keyId, counter) {
-    const d = load();
-    const m = joinedBy(d, memberId);
-    const k = m && Array.isArray(m.passkeys) && m.passkeys.find((x) => x.id === keyId);
-    if (!k) return { error: 'That fingerprint is not on this team any more.' };
-    k.counter = counter;
-    k.used = new Date(now()).toISOString();
-    const token = newSession(d, m);
-    save(d);
-    return { member: view(m), token };
-  }
-  function removePasskeys(id) {
-    const d = load();
-    const m = joinedBy(d, id);
-    if (!m) return { error: 'That person is not on the team.' };
-    delete m.passkeys;
-    save(d);
-    return { member: view(m) };
-  }
 
   const list = () => load().members.map(view);
   const tokenOf = (req) => {
@@ -270,7 +229,7 @@ function createTeam({ file, now = () => Date.now() }) {
   };
   const cookie = (token, secure) => `${COOKIE}=${token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${token ? SESSION_DAYS * 86400 : 0}${secure ? '; Secure' : ''}`;
 
-  return { on, setup, signup, approve, decline, signIn, signOut, whoFor, setRole, remove, list, tokenOf, cookie, sessionForEmail, passkeysOf, addPasskey, passkeyOwner, passkeySession, removePasskeys };
+  return { on, setup, signup, approve, decline, signIn, signOut, whoFor, setRole, remove, list, tokenOf, cookie, sessionForEmail };
 }
 
 // The sign-in and sign-up pages (team-pages.js).

@@ -1,6 +1,5 @@
-// Other ways to sign in (team-login.js): fingerprint or face (passkeys) and
-// Google / GitHub. A stand-in for SimpleWebAuthn's checks and for the two
-// sites; temporary folder; nothing leaves this computer. Plus the sign-in
+// Other ways to sign in (team-login.js): Google / GitHub. A stand-in for the
+// two sites; temporary folder; nothing leaves this computer. Plus the sign-in
 // page's parts (team-pages.js).
 // Run: npm run test:team-login
 const assert = require('assert');
@@ -20,74 +19,15 @@ const PW = 'a-long-password-1';
 const req = ({ origin = 'http://localhost:3000', host = 'localhost:3000', cookie = '', query = {} } = {}) => ({
   get: (h) => ({ origin, host, cookie }[h.toLowerCase()] || ''), protocol: 'http', query,
 });
-// SimpleWebAuthn stand-in: a "device" signs with the challenge it was given.
-const fakeWebauthn = () => ({
-  generateRegistrationOptions: async (o) => ({ challenge: `reg-${o.userName}`, rp: { id: o.rpID }, exclude: o.excludeCredentials }),
-  verifyRegistrationResponse: async ({ response, expectedChallenge, expectedOrigin, expectedRPID }) => ({
-    verified: response.challenge === expectedChallenge && response.origin === expectedOrigin && response.rpID === expectedRPID,
-    registrationInfo: { credential: { id: response.keyId, publicKey: Buffer.from('pk'), counter: 0, transports: ['internal'] } },
-  }),
-  generateAuthenticationOptions: async (o) => ({ challenge: `auth-${o.rpID}-${Math.random()}`, allowCredentials: o.allowCredentials }),
-  verifyAuthenticationResponse: async ({ response, expectedChallenge, credential }) => ({
-    verified: response.challenge === expectedChallenge && response.id === credential.id && Buffer.from(credential.publicKey).toString() === 'pk',
-    authenticationInfo: { newCounter: 7 },
-  }),
-});
 const fresh = (env = {}, fetchImpl) => {
   let t = Date.UTC(2026, 11, 13);
   const clock = { now: () => t, add: (ms) => { t += ms; } };
   const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'team-login-test-')), 'team.json');
   const team = createTeam({ file, now: clock.now });
   const owner = team.setup({ name: 'Aisyah', email: 'a@shop.my', password: PW }).member;
-  const login = createTeamLogin({ team, env, now: clock.now, webauthn: fakeWebauthn(), fetchImpl });
+  const login = createTeamLogin({ team, env, now: clock.now, fetchImpl });
   return { team, login, clock, owner, file };
 };
-
-test('fingerprint: set up while signed in, then sign in with it; the counter is kept', async () => {
-  const { team, login, owner, file } = fresh();
-  const reg = await login.registerOptions(req(), owner);
-  assert.ok(reg.id && reg.optionsJSON.challenge === 'reg-a@shop.my');
-  const added = await login.registerFinish(req(), owner, { id: reg.id, response: { challenge: reg.optionsJSON.challenge, origin: 'http://localhost:3000', rpID: 'localhost', keyId: 'key-1' } });
-  assert.strictEqual(added.member.passkeys, 1);
-  assert.ok(!fs.readFileSync(file, 'utf8').includes(PW));
-  const opt = await login.signinOptions(req());
-  assert.deepStrictEqual(opt.optionsJSON.allowCredentials, []); // the page names nobody
-  const out = await login.signinFinish(req(), { id: opt.id, response: { id: 'key-1', challenge: opt.optionsJSON.challenge } });
-  assert.strictEqual(team.whoFor(out.token).name, 'Aisyah');
-  assert.strictEqual(team.passkeysOf(owner.id)[0].counter, 7);
-  // A challenge works once.
-  assert.ok((await login.signinFinish(req(), { id: opt.id, response: { id: 'key-1', challenge: opt.optionsJSON.challenge } })).error);
-});
-
-test('fingerprint: wrong challenge, unknown key, expired challenge and other people are refused', async () => {
-  const { team, login, owner, clock } = fresh();
-  const reg = await login.registerOptions(req(), owner);
-  const asked = team.signup({ name: 'Ben', email: 'ben@shop.my', password: PW });
-  const ben = team.approve(asked.member.id, 'worker').member;
-  assert.ok((await login.registerFinish(req(), ben, { id: reg.id, response: {} })).error); // not Ben's challenge
-  const reg2 = await login.registerOptions(req(), owner);
-  assert.ok((await login.registerFinish(req(), owner, { id: reg2.id, response: { challenge: 'other', origin: 'http://localhost:3000', rpID: 'localhost', keyId: 'k' } })).error);
-  const reg3 = await login.registerOptions(req(), owner);
-  await login.registerFinish(req(), owner, { id: reg3.id, response: { challenge: reg3.optionsJSON.challenge, origin: 'http://localhost:3000', rpID: 'localhost', keyId: 'key-1' } });
-  const opt = await login.signinOptions(req());
-  assert.ok(/not set up/.test((await login.signinFinish(req(), { id: opt.id, response: { id: 'nope', challenge: opt.optionsJSON.challenge } })).error));
-  const late = await login.signinOptions(req());
-  clock.add(6 * 60000);
-  assert.ok(/too long/.test((await login.signinFinish(req(), { id: late.id, response: { id: 'key-1', challenge: late.optionsJSON.challenge } })).error));
-  // Turned off: the key no longer signs in.
-  team.removePasskeys(owner.id);
-  const again = await login.signinOptions(req());
-  assert.ok((await login.signinFinish(req(), { id: again.id, response: { id: 'key-1', challenge: again.optionsJSON.challenge } })).error);
-  // A person taken off the team loses theirs too.
-  assert.strictEqual(team.passkeysOf('missing').length, 0);
-});
-
-test('fingerprint: only on the page\'s own host, never on 127.0.0.1', async () => {
-  const { login } = fresh();
-  assert.ok(/localhost:3000/.test((await login.signinOptions(req({ origin: 'http://127.0.0.1:3000', host: '127.0.0.1:3000' }))).error));
-  assert.ok((await login.signinOptions(req({ origin: 'https://evil.example', host: 'localhost:3000' }))).error);
-  assert.ok((await login.signinOptions(req({ origin: '' }))).error);
-});
 
 test('Google: off without keys; a team email signs in; others and a bad state do not', async () => {
   const off = fresh();
@@ -145,10 +85,10 @@ test('GitHub: only verified emails count, primary first', async () => {
 
 test('the pages: fields, providers, escaping, no explanation under the title', () => {
   const html = signinPage('Wrong <b>', 'x"@y.my', { google: true, github: false });
-  assert.ok(html.includes('autocomplete="username webauthn"'));
+  assert.ok(html.includes('autocomplete="username"'));
   assert.ok(html.includes('Wrong &lt;b&gt;') && html.includes('x&quot;@y.my'));
   assert.ok(/si-google"[^>]*data-ready="1"/.test(html) && /si-github"[^>]*data-ready="0"/.test(html));
-  assert.ok(html.includes('id="eye"') && html.includes('Caps Lock is on') && html.includes('Faster sign-in?'));
+  assert.ok(html.includes('id="eye"') && html.includes('Caps Lock is on') && !html.includes('Faster sign-in?') && !html.includes('webauthn'));
   assert.ok(/<h1[^>]*>Welcome back<\/h1>\s*<form/.test(html));
   assert.ok(html.includes('href="/signup"'));
   const first = signupPage({ first: true, name: 'Ben <x>', minPassword: 10 });

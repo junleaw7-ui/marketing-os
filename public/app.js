@@ -233,8 +233,6 @@ const SEARCH_PAGES = [
   ['#/sales', 'Sales', 'Units and sales per item from Shopee, Lazada and your website'],
   ['#/settings', 'Settings', 'Language, speech, pause sending'],
   ['#/history', 'All drafts', 'Everything written so far'],
-  ['#/create', 'All tools', 'Every writing and planning tool, by goal'],
-  ['#/how', 'Help', 'How it works, stages and tiers'],
 ];
 
 function pickSearchResult(item) {
@@ -535,16 +533,14 @@ async function router() {
       await renderWelcome(view);
     } else if (route === '/posts') {
       await renderPosts(view);
-    } else if (route === '/more') {
-      renderMore(view);
-    } else if (route === '/how') {
-      await renderHow(view);
+    } else if (['/more', '/how', '/create'].includes(route)) {
+      // Help, More and All tools were removed (15 Dec 2026): each page has its own ? guide.
+      location.hash = '#/';
+      return;
     } else if (route === '/results') {
       await renderResults(view);
     } else if (route === '/insights') {
       await renderInsights(view);
-    } else if (route === '/create') {
-      await renderCreate(view);
     } else if (route === '/studio') {
       await renderStudio(view);
     } else if (route === '/calendar') {
@@ -1193,54 +1189,6 @@ async function renderPosts(view) {
   }
 }
 
-/* ---------- More: everything that isn't the daily path ---------- */
-
-function renderMore(view) {
-  const items = [
-    ['#/create', 'layers', 'All tools'],
-    ['#/studio', 'video', 'Photos & videos'],
-    ['#/history', 'file', 'All drafts'],
-    ['#/how', 'infinity', 'How it works'],
-  ];
-  view.innerHTML = `
-    ${businessTabs('/more')}
-    <div class="hero hero-wide">
-      <h1>More</h1>
-    </div>
-    <div class="more-grid">
-      ${items.map(([href, ic, title]) => `
-        <a class="more-card" href="${href}">
-          <span class="post-start-icon">${icon(ic, 20)}</span>
-          <span class="more-title">${escapeHtml(title)}</span>
-        </a>`).join('')}
-    </div>`;
-}
-
-/* ---------- How it works: the pipeline and tiers, for the curious and for assessment ---------- */
-
-async function renderHow(view) {
-  view.innerHTML = `<div class="empty-state">Loading...</div>`;
-  const [skills, history] = await Promise.all([loadSkills(), loadHistory().catch(() => [])]);
-  view.innerHTML = `
-    ${createTabs('/how')}
-    <div class="hero hero-wide">
-      <h1>Help</h1>
-    </div>
-    ${startGuideHtml(history, skills)}
-    <section class="how-tiers">
-      <h2>How much of the work the AI does</h2>
-      <div class="how-tier-grid">
-        ${TIER_ORDER.map((t) => `
-          <div class="how-tier">
-            <span class="tier-badge tier-${escapeHtml(t)}">${escapeHtml(TIER_META[t].label)}</span>
-            <p>${escapeHtml(TIER_META[t].desc)}</p>
-            <p class="how-tier-count">${skills.filter((s) => s.tier === t).length} tools</p>
-          </div>`).join('')}
-      </div>
-    </section>
-    `;
-}
-
 
 // How the tool is used (runs, skills, maturity tiers) for the business
 // picked in the menu: evidence for the project report, shown in Settings.
@@ -1321,104 +1269,6 @@ function renderCommandCenters(analytics, history, skillMap) {
 
 
 
-/* ---------- Create: start from a goal, or browse every skill ---------- */
-
-// What owners come to do, each mapped to the skills that do it. A fixed list
-// (no model call): predictable, instant, and the same in every session. The
-// first skill of each goal is where to start. Brand Voice & Taste is in the
-// start guide (step 1) instead, since it's done at setup.
-const GOALS = [
-  { title: 'Promote an offer or product', hint: 'A new set, a sale, a festive special.', skills: ['caption-writing', 'hook-writing', 'newsletter-and-broadcast', 'ad-creative'] },
-  { title: 'Tell customers some news', hint: 'New opening hours, a closure, a new item, an event.', skills: ['newsletter-and-broadcast', 'caption-writing', 'image-generation'] },
-  { title: 'Make a short video', hint: 'AI shots from your product photo, clips you film, or both.', skills: ['script-writing', 'video-production', 'clip-extraction'] },
-  { title: 'Plan what to post', hint: 'A month of posts that fits the time you have.', skills: ['content-strategy-and-bets', 'trend-monitoring'] },
-  { title: 'See what is working', hint: 'Your numbers, your customers, a competitor.', skills: ['performance-mining', 'audience-analysis', 'competitor-analysis'] },
-  { title: 'Plan a photo or design', hint: 'Post images, carousels, video covers.', skills: ['image-generation', 'carousel-production', 'thumbnail-and-cover-design'] },
-  { title: 'Get more enquiries', hint: 'A free guide for sign-ups, or a simple order page.', skills: ['lead-magnet-builds', 'landing-page-copy'] },
-  { title: 'Answer a message', hint: 'A customer, buyer, supplier or reporter wrote in.', skills: ['reply-and-route'] },
-  { title: 'Work with partners', hint: 'Other shops, small influencers (KOLs), malls, organisers.', skills: ['sponsor-relationships', 'deck-production'] },
-  { title: 'Check or reuse a finished post', hint: 'A last check, other platforms, when to post.', skills: ['final-publish-approval', 'cross-platform-adaptation', 'publishing'] },
-];
-
-// Where to start: the four pipeline stages in order (Foundation → Capture →
-// Generate → Orchestrate), each with the one or two skills to use first.
-// A step is ticked once this business has a draft from that stage.
-const START_STEPS = [
-  { stage: 'foundation', title: 'Know how you sound', text: 'Your brand profile. Written when you set up; change it any time in My business.', skills: ['brand-voice-and-taste'] },
-  { stage: 'capture', title: 'Plan before you post', text: 'Plan the week or month around your time and the season. Add Performance Mining once you have numbers.', skills: ['content-strategy-and-bets', 'performance-mining'] },
-  { stage: 'generate', title: 'Write the posts', text: 'Start with captions and WhatsApp broadcasts. The other writing skills are there when you need them.', skills: ['caption-writing', 'newsletter-and-broadcast'] },
-  { stage: 'orchestrate', title: 'Check, then send', text: 'Give a finished post a last check. Nothing is sent or posted until you approve it on the post.', skills: ['final-publish-approval'] },
-];
-
-function startGuideHtml(history, skills) {
-  const stageOf = Object.fromEntries(skills.map((s) => [s.skillName, s.stage]));
-  const done = START_STEPS.map((step) => step.stage === 'foundation'
-    || history.some((h) => stageOf[h.skillName] === step.stage)
-    || (step.stage === 'orchestrate' && history.some((h) => h.stage === 'sent')));
-  const next = done.indexOf(false);
-  const skillBtn = (name) => `<button type="button" class="guide-skill" data-open-skill="${escapeHtml(name)}">${escapeHtml(toLabel(name))}</button>`;
-  return `
-    <section class="start-guide" aria-labelledby="start-guide-title">
-      <div class="start-guide-head">
-        <h2 id="start-guide-title">The four stages</h2>
-        <p>The stages run in this order. A stage is ticked once this business has a draft from it.</p>
-      </div>
-      <ol class="start-steps">
-        ${START_STEPS.map((step, i) => `
-          <li class="start-step${done[i] ? ' done' : ''}${i === next ? ' next' : ''}">
-            <div class="start-step-top">
-              <span class="start-num">${done[i] ? '✓' : i + 1}</span>
-              <span class="start-stage">${escapeHtml(DOMAIN_META[step.stage].label)}</span>
-              ${i === next ? '<span class="start-next">Next</span>' : ''}
-            </div>
-            <h3>${escapeHtml(step.title)}</h3>
-            <p>${escapeHtml(step.text)}</p>
-            <div class="start-skills">${step.skills.map(skillBtn).join('')}</div>
-          </li>`).join('')}
-      </ol>
-    </section>`;
-}
-
-// Two tab sets: the tools (All tools, Photos & videos) and How it works
-// (stages, Map, Chart). The page's own route picks the set.
-// Help (12 Dec 2026): How it works and All tools share one tab strip; All
-// tools left the menu and is also found through Search. Photos & videos has
-// its own menu item, so it has no tabs.
-function createTabs(active) {
-  const HELP = [['/how', 'How it works'], ['/create', 'All tools']];
-  if (!HELP.some(([r]) => r === active)) return '';
-  const tabs = HELP;
-  return `<nav class="sub-tabs keep-tabs" aria-label="Help">${tabs.map(([route, label]) => `<a href="#${route}" class="sub-tab${route === active ? ' active' : ''}">${escapeHtml(label)}</a>`).join('')}</nav>`;
-}
-
-async function renderCreate(view) {
-  view.innerHTML = `<div class="empty-state">Loading...</div>`;
-  const [skills, history] = await Promise.all([loadSkills(), loadHistory().catch(() => [])]);
-  const byName = Object.fromEntries(skills.map((s) => [s.skillName, s]));
-  const skillRow = (name, first) => {
-    const s = byName[name];
-    if (!s) return '';
-    const tier = TIER_META[s.tier];
-    return `
-      <button type="button" class="goal-skill" data-open-skill="${escapeHtml(name)}" title="${escapeHtml(s.summary || '')}">
-        <span class="goal-skill-name">${skillIcon(name, 14)} ${escapeHtml(toLabel(name))}${first ? ' <span class="goal-first">Start here</span>' : ''}</span>
-        ${tier ? `<span class="goal-skill-tier tier-text-${escapeHtml(s.tier)}">${escapeHtml(tier.label)}</span>` : ''}
-      </button>`;
-  };
-  view.innerHTML = `
-    ${createTabs('/create')}
-    <div class="hero hero-wide">
-      <h1>All tools</h1>
-    </div>
-    <div class="goal-grid">
-      ${GOALS.map((g) => `
-        <article class="goal-card">
-          <h3>${escapeHtml(g.title)}</h3>
-          <div class="goal-skills">${g.skills.map((n, i) => skillRow(n, i === 0)).join('')}</div>
-        </article>`).join('')}
-    </div>
-  `;
-}
 
 // Any element with data-open-skill opens that skill's panel.
 document.addEventListener('click', (e) => {
@@ -1798,7 +1648,7 @@ async function renderHistory(view) {
 /* ---------- My business: Profile, Apps, Settings ---------- */
 
 function businessTabs(active) {
-  const tabs = [['/profile', 'Brand profile'], ['/shop', 'Shop'], ['/settings', 'Settings'], ['/more', 'More']];
+  const tabs = [['/profile', 'Brand profile'], ['/shop', 'Shop'], ['/settings', 'Settings']];
   return `<nav class="sub-tabs" aria-label="My business">${tabs.map(([route, label]) => `<a href="#${route}" class="sub-tab${route === active ? ' active' : ''}">${escapeHtml(label)}</a>`).join('')}<a href="#/onboard" class="sub-tab sub-tab-add">+ Add a business</a></nav>`;
 }
 
@@ -1914,6 +1764,10 @@ async function renderSettingsPage(view) {
         <p>Loading…</p>
       </div>
       <div class="settings-card" id="settings-films"></div>
+      <div class="settings-card" id="settings-apps">
+        <h2>Connected apps</h2>
+        <p>Loading…</p>
+      </div>
       <div class="settings-card" id="settings-team">
         <h2>Team</h2>
         <p>Loading…</p>
@@ -1951,6 +1805,12 @@ async function renderSettingsPage(view) {
   if (typeof renderFilmLimitCard === 'function') renderFilmLimitCard(document.getElementById('settings-films'));
   renderBackupCard(document.getElementById('settings-backup'));
   renderTeamCard(document.getElementById('settings-team'));
+  renderAppsCard(document.getElementById('settings-apps'));
+  if (state.settingsFocus) {
+    const card = document.getElementById(state.settingsFocus);
+    state.settingsFocus = '';
+    if (card) requestAnimationFrame(() => card.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  }
   loadBusinessType().then((t) => {
     const box = document.getElementById('settings-goal');
     if (!box) return;
@@ -2642,6 +2502,20 @@ function appRowsHtml(apps) {
       <span class="app-row-name">${escapeHtml(a.name)}</span>
       <input type="checkbox" role="switch" data-app-switch="${escapeHtml(a.id)}" ${a.linked ? 'checked' : ''}>
     </label>`).join('')}</div>`;
+}
+
+// Settings → Connected apps (15 Dec 2026: moved out of the menu).
+async function renderAppsCard(box) {
+  if (!box) return;
+  const client = state.activeClient;
+  try {
+    const apps = await loadConnectors();
+    if (!box.isConnected || state.activeClient !== client) return;
+    box.innerHTML = `<h2>Connected apps</h2>${appRowsHtml(apps)}`;
+    wireAppRows(box);
+  } catch (err) {
+    box.innerHTML = `<h2>Connected apps</h2><p>${escapeHtml(err.message || 'Could not load your apps.')}</p>`;
+  }
 }
 
 // An app that is not set up cannot go on: the server says why and the
@@ -7006,7 +6880,7 @@ function openZoom(src, kind) {
 // opts.sheet: shown over a post card (Picture step) instead of as a page;
 // opts.onClose takes the owner back to the card.
 async function renderStudio(view, opts = {}) {
-  const tabsHtml = opts.sheet ? '' : createTabs('/studio');
+  const tabsHtml = '';
   view.innerHTML = `${tabsHtml}<div class="empty-state">Loading...</div>`;
   const [st, data] = await Promise.all([fetchJson(`/media/status?${mediaQ()}`), fetchJson(`/media?${mediaQ()}`)]);
   state.studioSel = state.studioSel || {};
