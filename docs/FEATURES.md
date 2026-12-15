@@ -90,7 +90,7 @@ nothing can be posted or sent.
 | From seen to sold (funnel) and Where customers found you, on Overview | `funnel.js`, `dashboards.js` | Tests; looked at on a test copy, 1280 and 390 px wide |
 | One date control (quick choices, and the dates open a calendar) on Inbox overview, Insights and Ads | `public/date-range.js` | Clicked through on the look-only copy, 1280 and 390 px wide |
 | Competitors: one wall of saved ads and their Instagram posts, What's new, one competitor's view | `public/competitors-view.js` | Clicked through in a test copy, 1280 and 390 px wide, light and dark |
-| Competitors' Instagram posts, read once a day | `competitor-posts.js` | Tests and a test copy with a pretend Instagram; needs a working Page token |
+| Competitors' Instagram posts, read once a day | `competitor-posts.js` | Tests; run for real on 16 Dec 2026 (3 of AP Hair's competitors, 20 posts each) |
 | Save to Marketing OS button on Facebook Ad Library (Chrome or Edge) | `chrome-addon/`, `chrome-link.js` | Tests; run in Edge on a lookalike page with the real add-on; not yet on the real Facebook page |
 | Paste a screenshot, or record the tab and cut to the ad | `public/ad-library-view.js` | Clicked through with a stand-in shared tab; not yet used on a real Facebook ad |
 | A picture downloads as a JPEG | `toJpeg` in `media.js` | Test; a real PNG downloaded and looked at |

@@ -688,8 +688,8 @@ a draft's prompt.
   from each app has been seen.
 - Competitors: the Chrome button has only been tried on a lookalike page, not
   on the real Facebook Ad Library; if Facebook changes its page, fix
-  `chrome-addon/content.js`. Their Instagram posts come in only once a Page
-  token that works is in `.env`.
+  `chrome-addon/content.js`. Their Instagram posts were read for real on
+  16 Dec with the Page token in `.env`.
 - Online copy: the owner puts it online in their own way (`docs/ONLINE.md`).
 - Evaluation: two people still have to score the Study A and C drafts, and
   the owner sessions are not done (`evaluation/README.md`). Leave results
