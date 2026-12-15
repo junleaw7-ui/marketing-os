@@ -2527,3 +2527,65 @@ fieldset > .bo-money { margin-top: 10px; }
 .ibx-whatsapp .ib-chat .ib-tools { padding-bottom: 10px; }
 .ibx-list-head { justify-content: flex-start; text-align: left; }
 .ibx-linkedin .ibx-pane .ib-btime { position: static; display: block; text-align: left; margin-top: 2px; }
+
+/* ---- Insights: one Overview page, three sections; every row filled (15 Dec 2026) ---- */
+.ins-jump { position: sticky; top: 0; z-index: 5; display: flex; gap: 4px; margin: 0 0 14px; padding: 6px; width: max-content; max-width: 100%; overflow-x: auto; background: color-mix(in srgb, var(--surface) 88%, transparent); backdrop-filter: blur(8px); border: 1px solid var(--border); border-radius: 999px; }
+.ins-jump a { padding: 6px 14px; border-radius: 999px; font: 600 var(--fs-sm) var(--font); color: var(--text-secondary); text-decoration: none; white-space: nowrap; }
+.ins-jump a:hover { background: var(--hover, #f4f4f2); color: var(--ink); }
+.ins-sec { scroll-margin-top: 64px; margin-bottom: 34px; }
+.ins-sec + .ins-sec { padding-top: 26px; border-top: 1px solid var(--border); }
+.ins-sec-h { font: 700 var(--fs-xl, 22px) var(--font); margin: 0 0 14px; }
+/* Charts in a row fill it: one alone takes the row, two share it 1.7 : 1,
+   three share it 1.5 : 1 : 1. No card is left beside an empty gap. */
+.ins-charts > .ic-card:first-child { grid-column: auto; }
+.ins-charts { grid-template-columns: minmax(0, 1fr); align-items: stretch; }
+.ins-charts:has(> :nth-child(2)) { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); }
+.ins-charts:has(> :nth-child(3)) { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr); }
+.ins-charts > .bl-card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 18px 18px 14px; }
+.ins-lists:has(> :only-child) { grid-template-columns: 1fr; }
+@media (max-width: 1100px) { .ins-charts:has(> :nth-child(3)) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .ins-charts:has(> :nth-child(3)) > :first-child { grid-column: 1 / -1; } }
+@media (max-width: 860px) { .ins-charts:has(> :nth-child(2)), .ins-charts:has(> :nth-child(3)) { grid-template-columns: minmax(0, 1fr); } }
+
+/* By app: a row a app, its posts by step, views a post; click filters. */
+.ac-rows { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.ac-rows li { display: flex; align-items: center; gap: 4px; animation: ms-in 0.4s cubic-bezier(0.16, 1, 0.3, 1) both; animation-delay: calc(var(--i) * 60ms); }
+.ac-row { flex: 1; min-width: 0; display: grid; grid-template-columns: 110px minmax(0, 1fr) 56px; align-items: center; gap: 10px; padding: 8px; border: 0; border-radius: 10px; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; transition: background 0.15s; }
+.ac-row:hover { background: var(--hover, #f4f4f2); }
+.ac-row.active { background: var(--sunken, #f1f0ec); box-shadow: inset 3px 0 0 var(--ink); }
+.ac-name { display: flex; flex-direction: column; font-weight: 600; font-size: var(--fs-sm); }
+.ac-name small { font-weight: 400; color: var(--text-secondary); font-size: var(--fs-xs); }
+.ac-bar { display: flex; gap: 2px; width: var(--w); min-width: 8px; height: 16px; transform-origin: left; animation: ms-grow 0.6s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.ac-seg { border-radius: 2px; }
+.ac-seg:first-child { border-radius: 4px 2px 2px 4px; }
+.ac-seg:last-child { border-radius: 2px 4px 4px 2px; }
+.ac-seg:only-child { border-radius: 4px; }
+.ac-val { text-align: right; font: 600 var(--fs-sm) var(--mono); }
+.ac-legend { flex-wrap: wrap; }
+.st-out { background: var(--series-3); }
+.st-scheduled { background: var(--series-1); }
+.st-making { background: var(--series-4); }
+.st-failed { background: var(--tomato, #d9482b); }
+.st-todo { background: #c9c6bd; }
+.ac-posts { list-style: none; margin: 8px 0 0; padding: 0; }
+.ac-posts a { display: grid; grid-template-columns: 116px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 10px 6px; border-bottom: 1px solid var(--border); color: inherit; text-decoration: none; }
+.ac-posts a:hover { background: var(--hover, #f4f4f2); }
+.ac-posts b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ac-posts small { color: var(--text-secondary); }
+.ac-st { justify-self: start; padding: 2px 8px; border-radius: 999px; font: 600 var(--fs-xs) var(--font); color: #fff; }
+.ac-st.st-making, .ac-st.st-todo { color: var(--ink); }
+
+/* Share bar (Customer topics) */
+.share-bar { display: flex; gap: 2px; height: 20px; margin: 14px 0 12px; }
+.share-bar i { border-radius: 2px; transform-origin: left; animation: ms-grow 0.7s cubic-bezier(0.16, 1, 0.3, 1) both; animation-delay: calc(var(--i) * 50ms); }
+.share-bar i:first-child { border-radius: 4px 2px 2px 4px; }
+.share-bar i:last-child { border-radius: 2px 4px 4px 2px; }
+.share-key { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: var(--fs-sm); }
+.share-key li { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto 40px; align-items: center; gap: 8px; }
+.share-key li > i { width: 10px; height: 10px; border-radius: 3px; }
+.share-key span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.share-key small { text-align: right; color: var(--text-secondary); font-family: var(--mono); }
+@media (prefers-reduced-motion: reduce) { .ac-rows li, .ac-bar, .share-bar i { animation: none; } }
+/* What to do next: one card or three, they share the whole row. */
+.ins-next-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); }
+.ins-jump a[data-jump] { text-decoration: none; color: var(--text-secondary); }
+.ins-jump a[data-jump]:hover { color: var(--ink); }

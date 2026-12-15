@@ -3915,10 +3915,10 @@ function nextSkillsFor(skillName, skills) {
 // Tabs (12 Dec 2026, for a marketing team): Overview first, then every
 // post, customers, competitors and trends; Sales and Ad results are their
 // own pages, reached from the same tab strip.
+// 15 Dec 2026: Overview, Posts and Customer topics are one page with three
+// sections (the owner's choice); the old tab names open their section.
 const INS_TABS = [
   ['numbers', 'chart', 'Overview'],
-  ['posts', 'layers', 'Posts'],
-  ['customers', 'users', 'Customer topics'],
   ['competitors', 'eye', 'Competitors'],
   ['trends', 'trending', 'Trends'],
 ];
@@ -4245,7 +4245,9 @@ async function renderInsights(view) {
   const open = params.get('open');
   const asked = params.get('tab');
   if (INS_TABS.some(([t]) => t === asked)) state.insTab = asked;
-  if (asked === 'campaigns') state.insTab = 'posts'; // the old Post campaigns tab
+  // The old Posts, Post campaigns and Customer topics tabs: their section.
+  const SECTION = { posts: 'ins-sec-posts', campaigns: 'ins-sec-posts', customers: 'ins-sec-topics' };
+  if (SECTION[asked]) { state.insTab = 'numbers'; state.insJump = SECTION[asked]; }
   if (!state.insTab) state.insTab = 'numbers';
   const business = clientLabel(state.activeClient);
   view.innerHTML = '<div class="empty-state">Loading insights...</div>';
@@ -4278,10 +4280,8 @@ async function renderInsights(view) {
   const body = view.querySelector('#ins-body');
   if (ranged && insNeedsDates(q)) {
     body.innerHTML = '<div class="empty-state">Pick the dates, then Apply.</div>';
-  } else if (tab === 'numbers') await renderInsNumbers(body);
-  else if (tab === 'customers') await renderInsCustomers(body);
+  } else if (tab === 'numbers') await renderInsOverview(body);
   else if (tab === 'competitors') await renderInsCompetitors(body);
-  else if (tab === 'posts') await renderInsPosts(body);
   else renderInsTrends(body, reports, open);
   const target = open && view.querySelector('.ins-report.is-open');
   if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -4348,6 +4348,23 @@ function insDonutHtml({ title, parts, unit }) {
   return `<section class="ic-card lv-card lv-card-donut">
       <div class="lv-card-head"><div><h3 class="ic-title lv-eyebrow">${escapeHtml(title)}</h3></div></div>
       ${CHARTS.donut(shown.map((x, i) => ({ label: x.label, value: x.value, color: `var(--series-${i + 1})` })), { size: 156, center: `${Math.round((lead.value / total) * 100)}%`, sub: lead.label })}
+      <p class="ic-sub">${NUM(total)} ${escapeHtml(unit)} in this range</p>
+    </section>`;
+}
+
+// A share bar: one 100% bar split by part, 2px gaps between parts, each part
+// keeping its colour by its place in the fixed list (never by rank), and a
+// labelled key with count and share, so colour is never alone.
+function insShareBarHtml({ title, parts, unit }) {
+  const coloured = parts.map((x, i) => ({ ...x, color: `var(--series-${(i % 6) + 1})` })).filter((x) => x.value > 0);
+  const total = coloured.reduce((a, x) => a + x.value, 0);
+  if (coloured.length < 2 || !total) return '';
+  const pct = (n) => Math.round((n / total) * 100);
+  const ranked = coloured.slice().sort((a, b) => b.value - a.value);
+  return `<section class="ic-card lv-card share-card">
+      <div class="lv-card-head"><div><h3 class="ic-title lv-eyebrow">${escapeHtml(title)}</h3><div class="lv-total">${pct(ranked[0].value)}%</div><p class="ic-sub">${escapeHtml(ranked[0].label)}</p></div></div>
+      <div class="share-bar" role="img" aria-label="${escapeHtml(ranked.map((x) => `${x.label} ${pct(x.value)}%`).join(', '))}">${coloured.map((x, i) => `<i style="flex:${x.value};background:${x.color};--i:${i}" title="${escapeHtml(x.label)}: ${NUM(x.value)} (${pct(x.value)}%)"></i>`).join('')}</div>
+      <ul class="share-key">${ranked.map((x) => `<li><i style="background:${x.color}"></i><span>${escapeHtml(x.label)}</span><b>${NUM(x.value)}</b><small>${pct(x.value)}%</small></li>`).join('')}</ul>
       <p class="ic-sub">${NUM(total)} ${escapeHtml(unit)} in this range</p>
     </section>`;
 }
@@ -4527,11 +4544,91 @@ const POST_COLS = [
   { key: 'source', label: 'From', fmt: (s) => (s === 'meta' ? 'Meta' : s === 'page' ? 'Your Page' : s === 'owner' ? 'Typed' : '–') },
 ];
 
+/* Overview (15 Dec 2026): one page, three sections. A jump bar on top;
+   an app picked in By app filters the Overview and Posts sections. */
+const INS_SECTIONS = [['ins-sec-over', 'Overview'], ['ins-sec-posts', 'Posts'], ['ins-sec-topics', 'Customer topics']];
+async function renderInsOverview(body) {
+  const again = () => renderInsOverview(body);
+  body.innerHTML = `
+    <nav class="ins-jump" aria-label="Sections">${INS_SECTIONS.map(([id, l]) => `<a href="#${id}" data-jump="${id}">${l}</a>`).join('')}</nav>
+    ${INS_SECTIONS.map(([id, l]) => `<section class="ins-sec" id="${id}"><h2 class="ins-sec-h">${l}</h2><div class="ins-sec-body"><div class="empty-state">Loading...</div></div></section>`).join('')}`;
+  body.querySelectorAll('[data-jump]').forEach((a) => a.addEventListener('click', (e) => {
+    e.preventDefault();
+    const t = body.querySelector(`#${a.dataset.jump}`);
+    if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }));
+  const box = (id) => body.querySelector(`#${id} .ins-sec-body`);
+  await Promise.all([renderInsNumbers(box('ins-sec-over'), again), renderInsPosts(box('ins-sec-posts'), again), renderInsCustomers(box('ins-sec-topics'))]);
+  if (state.insJump) {
+    const t = body.querySelector(`#${state.insJump}`);
+    state.insJump = '';
+    if (t) requestAnimationFrame(() => t.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  }
+}
+
+// What step a post is on, in the words the Posts page uses.
+const POST_STATUS = [
+  ['out', 'Out', (p) => p.done || p.stage === 'sent' || p.stage === 'done'],
+  ['scheduled', 'Scheduled', (p) => p.stage === 'scheduled' || p.stage === 'waiting'],
+  ['failed', 'Did not go out', (p) => p.stage === 'failed'],
+  ['making', 'Being made', (p) => p.stage === 'draft' || p.stage === 'ready'],
+  ['todo', 'Not started', () => true],
+];
+const postStatusOf = (p) => POST_STATUS.find(([, , test]) => test(p));
+const sameApp = (a, b) => String(a || '').toLowerCase().trim() === String(b || '').toLowerCase().trim();
+
+// By app: one row an app (Component Library Data Table's row, as a chart).
+// The bar is that app's posts by step, in fixed colours (one per step, never
+// by rank); the number is views a post. Clicking the row filters the page;
+// the list icon opens the posts behind it with their step.
+function appChartHtml(byPlatform, posts, active) {
+  const names = [...new Set([...byPlatform.map((x) => x.name), ...posts.map((p) => p.platform).filter(Boolean)])];
+  if (!names.length) return '';
+  const rows = names.map((name) => {
+    const stats = byPlatform.find((x) => sameApp(x.name, name)) || {};
+    const mine = posts.filter((p) => sameApp(p.platform, name));
+    const counts = POST_STATUS.map(([k, l]) => ({ k, l, n: mine.filter((p) => postStatusOf(p)[0] === k).length }));
+    return { name, stats, mine, counts };
+  }).sort((a, b) => b.mine.length - a.mine.length || (b.stats.avgViews || 0) - (a.stats.avgViews || 0));
+  const max = Math.max(1, ...rows.map((r) => r.mine.length));
+  return `<section class="ic-card lv-card app-chart">
+    <div class="lv-card-head"><div><h3 class="ic-title lv-eyebrow">By app</h3></div><span class="bl-vh">Views a post</span></div>
+    <ul class="ac-rows">${rows.map((r, i) => `<li style="--i:${i}">
+      <button type="button" class="ac-row${sameApp(active, r.name) ? ' active' : ''}" data-filter="platform" data-value="${escapeHtml(r.name)}" aria-pressed="${sameApp(active, r.name)}">
+        <span class="ac-name">${escapeHtml(r.name)}<small>${r.mine.length} post${r.mine.length === 1 ? '' : 's'}</small></span>
+        <span class="ac-bar" style="--w:${(r.mine.length / max) * 100}%">${r.counts.filter((c) => c.n).map((c) => `<i class="ac-seg st-${c.k}" style="flex:${c.n}" title="${c.l}: ${c.n}"></i>`).join('')}</span>
+        <span class="ac-val">${r.stats.avgViews === null || r.stats.avgViews === undefined ? '–' : NUM(r.stats.avgViews)}</span>
+      </button>
+      <button type="button" class="dt-icon ac-list" data-app-posts="${escapeHtml(r.name)}" aria-label="See the ${escapeHtml(r.name)} posts" title="See the posts">${licon('list', 16)}</button>
+    </li>`).join('')}</ul>
+    <div class="ms-legend ac-legend">${POST_STATUS.filter(([k]) => rows.some((r) => r.counts.find((c) => c.k === k).n)).map(([k, l]) => `<span><i class="st-${k}"></i>${l}</span>`).join('')}</div>
+  </section>`;
+}
+function bindAppChart(el, byPlatform, posts) {
+  el.querySelectorAll('[data-app-posts]').forEach((b) => b.addEventListener('click', () => {
+    const name = b.dataset.appPosts;
+    const mine = posts.filter((p) => sameApp(p.platform, name));
+    const stats = byPlatform.find((x) => sameApp(x.name, name)) || {};
+    const sorted = mine.slice().sort((a, c) => String(c.at || c.week || '').localeCompare(String(a.at || a.week || '')));
+    openModal({
+      title: `${name} posts`, size: 'md',
+      html: `${stats.posts ? `<p class="ins-report-meta">${NUM(stats.posts)} out in this range${stats.avgViews !== null && stats.avgViews !== undefined ? `, ${NUM(stats.avgViews)} views a post` : ''}.</p>` : ''}
+        ${sorted.length ? `<ul class="ac-posts">${sorted.map((p) => { const [k, l] = postStatusOf(p); return `<li><a href="#/posts?open=${encodeURIComponent(p.id)}"><span class="ac-st st-${k}">${l}</span><b>${escapeHtml(p.topic || 'Untitled post')}</b><small>${escapeHtml(p.at ? shortX(String(p.at).slice(0, 10)) : p.week ? `Week of ${shortX(p.week)}` : '')}</small></a></li>`; }).join('')}</ul>` : '<p class="ic-note">No posts for this app yet.</p>'}`,
+    });
+  }));
+}
+
 /* Overview: the few numbers a team checks first. */
-async function renderInsNumbers(el) {
+async function renderInsNumbers(el, again = () => renderInsNumbers(el)) {
   const f = insFilter('numbers');
-  let v;
-  try { v = await getDash(`/dash/numbers?${insParams()}${f.platform ? `&platform=${encodeURIComponent(f.platform)}` : ''}`); } catch (err) { el.innerHTML = `<div class="empty-state">${escapeHtml(err.message)}</div>`; return; }
+  let v; let cal;
+  try {
+    [v, cal] = await Promise.all([
+      getDash(`/dash/numbers?${insParams()}${f.platform ? `&platform=${encodeURIComponent(f.platform)}` : ''}`),
+      fetchJson(`/calendar?client=${encodeURIComponent(state.activeClient || '')}`).catch(() => ({ posts: [] })),
+    ]);
+  } catch (err) { el.innerHTML = `<div class="empty-state">${escapeHtml(err.message)}</div>`; return; }
+  const allPosts = cal.posts || [];
   const p = v.posts;
   const fol = v.followers;
   const kpis = [
@@ -4544,41 +4641,38 @@ async function renderInsNumbers(el) {
   // The chart only when this range has views (a range of zero bars would
   // read as 0 views, while the card says there are no numbers yet).
   const hasViews = p.views.now !== null && p.views.now !== undefined;
-  const platformParts = v.byPlatform.some((x) => x.views) ? v.byPlatform.map((x) => ({ label: x.name, value: x.views || 0 })) : v.byPlatform.map((x) => ({ label: x.name, value: x.posts }));
   const best = v.table.filter((x) => x.views !== null).sort((a, b) => b.views - a.views).slice(0, 5);
   const bestSpec = { id: 'best', title: 'Best posts', cols: POST_COLS.filter((c) => ['day', 'platform', 'topic', 'views', 'likes', 'comments', 'rate'].includes(c.key)), rows: best, sort: 'views', empty: '' };
   el.innerHTML = `
     ${insChipsHtml(f)}
     <div class="kpis ins-kpis">${kpis}</div>
-    ${hasViews || v.byPlatform.length ? `<div class="ins-charts">
+    ${hasViews || v.byPlatform.length || allPosts.length ? `<div class="ins-charts">
       ${hasViews ? '<div class="ic-card" data-chart="views"></div>' : ''}
-      ${insDonutHtml({ title: v.byPlatform.some((x) => x.views) ? 'Views by app' : 'Posts by app', unit: v.byPlatform.some((x) => x.views) ? 'views' : 'posts', parts: platformParts })}
+      ${appChartHtml(v.byPlatform, allPosts, f.platform)}
     </div>` : '<p class="ic-note">No posts went out in this range yet, so there is nothing to chart.</p>'}
-    ${v.byPlatform.length > 1 || f.platform ? `<div class="ins-lists ins-lists-one">${barListHtml({
-      title: 'By app', valueHead: 'Views a post', filter: 'platform', active: f.platform,
-      rows: v.byPlatform.map((x) => ({ key: x.name, label: x.name, value: x.avgViews, sub: `${x.posts} post${x.posts === 1 ? '' : 's'}${x.avgViews === null ? ' · no numbers yet' : x.measured < x.posts ? ` · ${x.measured} with views` : ''}` })),
-    })}</div>` : ''}
     ${f.platform ? '' : `<div class="ins-charts fn-row">${funnelHtml(v.funnel)}${foundListHtml(v.funnel)}</div>`}
     ${best.length ? insTableHtml(bestSpec) : ''}
     ${insReadLine(v)}
     ${insNextHtml(v.next)}
     ${insSheetsHtml(v.sources, v.sheets)}
     ${insNoteHtml('numbers')}`;
-  if (hasViews) drawInsightChart(el.querySelector('[data-chart="views"]'), { kind: 'bar', title: 'Views per day', columns: v.viewsPerDay.columns, rows: v.viewsPerDay.rows }, { sub: 'Views of posts, on the day each went out', tipLabel: compareTip({ ...v, perDay: v.viewsPerDay }) });
+  if (hasViews) drawInsightChart(el.querySelector('[data-chart="views"]'), { kind: 'line', title: 'Views per day', columns: v.viewsPerDay.columns, rows: v.viewsPerDay.rows }, { sub: 'Views of posts, on the day each went out', tipLabel: compareTip({ ...v, perDay: v.viewsPerDay }) });
   el.querySelectorAll('[data-chart^="s-"]').forEach((c) => {
     const s = v.sheets.find((x) => `s-${x.id}` === c.dataset.chart);
     if (s) drawInsightChart(c, { kind: 'bar', title: `${s.label} per day`, columns: s.perDay.columns, rows: s.perDay.rows }, { tipLabel: compareTip({ ...v, perDay: s.perDay }) });
   });
   if (best.length) bindInsTable(el, 'best', bestSpec);
-  bindInsFilters(el, 'numbers', () => renderInsNumbers(el));
+  bindInsFilters(el, 'numbers', again);
+  bindAppChart(el, v.byPlatform, allPosts);
   bindInsNext(el);
-  bindInsSheets(el, () => renderInsNumbers(el));
+  bindInsSheets(el, again);
   bindInsNote(el, 'numbers');
 }
 
 /* Posts: every post that went out, with its numbers. */
-async function renderInsPosts(el) {
-  const f = insFilter('posts');
+async function renderInsPosts(el, again = () => renderInsPosts(el)) {
+  // The app picked in By app (Overview) filters this section too.
+  const f = insFilter('numbers');
   let v; let c;
   try {
     [v, c] = await Promise.all([
@@ -4597,14 +4691,11 @@ async function renderInsPosts(el) {
   const days = v.byWeekday.filter((d) => d.posts);
   const tableSpec = { id: 'posts', title: 'Every post', cols: POST_COLS, rows: v.table, sort: 'day', empty: 'No posts went out in this range.' };
   el.innerHTML = `
-    ${insChipsHtml(f)}
     <div class="kpis ins-kpis">${kpis}</div>
     ${days.length >= 2 || v.byFormat.length > 1 ? `<div class="ins-charts">
       ${days.length >= 2 ? '<div class="ic-card" data-chart="weekday"></div>' : ''}
       ${insDonutHtml({ title: 'Posts by kind', unit: 'posts', parts: v.byFormat.map((x) => ({ label: x.name, value: x.posts })) })}
-    </div>` : ''}
-    ${v.byFormat.filter((x) => x.avgViews !== null).length > 1 ? `<div class="ins-lists ins-lists-one">
-      ${barListHtml({ title: 'Views a post, by kind', valueHead: 'Views a post', rows: v.byFormat.map((x) => ({ key: x.name, label: x.name, value: x.avgViews, sub: `${x.measured} of ${x.posts} with views` })) })}
+      ${v.byFormat.filter((x) => x.avgViews !== null).length > 1 ? barListHtml({ title: 'Views a post, by kind', valueHead: 'Views a post', rows: v.byFormat.map((x) => ({ key: x.name, label: x.name, value: x.avgViews, sub: `${x.measured} of ${x.posts} with views` })) }) : ''}
     </div>` : ''}
     ${insTableHtml(tableSpec)}
     ${insReadLine(v)}
@@ -4614,7 +4705,7 @@ async function renderInsPosts(el) {
     drawInsightChart(el.querySelector('[data-chart="weekday"]'), { kind: 'bar', title: 'Views a post, by day of the week', columns: ['Day', 'Views a post'], rows: v.byWeekday.map((d) => [d.name, d.avgViews === null ? '' : String(d.avgViews)]) }, { sub: 'Posts with views, by the day each went out', showTotal: false, tipLabel: (i) => `${v.byWeekday[i].name} · ${v.byWeekday[i].posts} post${v.byWeekday[i].posts === 1 ? '' : 's'}` });
   }
   bindInsTable(el, 'posts', tableSpec);
-  bindInsFilters(el, 'posts', () => renderInsPosts(el));
+  bindInsFilters(el, 'numbers', again);
   bindInsNext(el);
   renderPostNumbersEdit(el.querySelector('#ins-edit-box'), c.posts, () => renderInsPosts(el));
 }
@@ -4788,7 +4879,7 @@ async function renderInsCustomers(el) {
     ${insChipsHtml(f)}
     ${topicsBox}${tagLine}
     <div class="kpis ins-kpis">${kpis}</div>
-    ${hasAny ? `<div class="ins-charts"><div class="ic-card" data-chart="day"></div>${v.topics.length && v.byTopic.some((t) => t.now) ? insDonutHtml({ title: 'What they asked about', unit: 'sorted messages', parts: v.byTopic.map((t) => ({ label: t.name, value: t.now || 0 })) }) : insDonutHtml({ title: 'Messages by channel', unit: 'messages', parts: v.byChannel.map((c) => ({ label: c.name, value: c.now || 0 })) })}</div>`
+    ${hasAny ? `<div class="ins-charts"><div class="ic-card" data-chart="day"></div>${v.topics.length && v.byTopic.some((t) => t.now) ? insShareBarHtml({ title: 'Share of messages, by topic', unit: 'sorted messages', parts: v.byTopic.map((t) => ({ label: t.name, value: t.now || 0 })) }) : insShareBarHtml({ title: 'Share of messages, by channel', unit: 'messages', parts: v.byChannel.map((c) => ({ label: c.name, value: c.now || 0 })) })}</div>`
     : '<div class="empty-state">No customer messages in this range. Messages come from the <a href="#/inbox">Inbox</a> (pasted, Gmail or WhatsApp) and the enquiries table in Business records.</div>'}
     ${lists.length ? `<div class="ins-lists">${lists.join('')}</div>` : ''}
     ${insNextHtml(v.next)}
@@ -4811,7 +4902,7 @@ async function renderInsCustomers(el) {
     try { await postDashboard('/dash/tag', { clientName: state.activeClient, key: s.dataset.tag, topic: s.value }); showToast('Topic saved.', 'success'); renderInsCustomers(el); } catch (err) { showToast(err.message, 'error'); }
   }));
   // While messages are being sorted, look again every 8 seconds.
-  if (v.tagging) setTimeout(() => { if (document.body.contains(el) && state.insTab === 'customers') renderInsCustomers(el); }, 8000);
+  if (v.tagging) setTimeout(() => { if (document.body.contains(el) && state.insTab === 'numbers') renderInsCustomers(el); }, 8000);
   bindInsFilters(el, 'customers', () => renderInsCustomers(el));
   bindInsNext(el, { tag: () => renderInsCustomers(el) });
   bindTopicEditor(el, v.topics, () => renderInsCustomers(el));
