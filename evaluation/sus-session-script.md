@@ -49,21 +49,21 @@ yes / assisted / no, time, hesitations, errors, and quotes.
 2. **Plan your week.** "You want to put out 3 posts next week. Get the
    tool to plan them."
    - Note whether they find Plan my week without help (Home when nothing
-     is planned, the Posts page, or the menu under Posts).
+     is planned, the Posts page, or the menu under Business).
 3. **Get a draft.** "Get the tool to write a post you might really use
    this month for your business."
    - Whatever they choose is fine. Note how they started it: New post
      (on Home, on Posts or in the menu), a planned post on Home or Posts,
-     Help → All tools, or Search. Note whether they follow the post card's
+     or Search. Note whether they follow the post card's
      steps: Words, Picture (or Video), Post.
 4. **Ask for a change.** "You want that draft to be shorter (or any change
    you like). Ask the tool to change it, then mark it ready."
-   - Note whether they do it on the post card (Ask for changes) or in
-     All drafts.
+   - Note whether they do it on the post card (Ask for changes) or
+     elsewhere.
 5. **Find a skill.** "Find the part of the tool that writes a WhatsApp
    broadcast to your customers."
    - Any route is fine; note which one (New post → Share some news or
-     Promote an offer with WhatsApp, Search, or Help → All tools).
+     Promote an offer with WhatsApp, or Search).
 6. **Adjust your voice.** "You feel the tool sounds a bit too formal for
    you. Change that for future drafts."
 
@@ -139,7 +139,7 @@ project is marked. Note the delete date in the results folder.
 `participant, owner or staff, task, completed (yes/assisted/no), seconds, hesitations, errors, route, first menu item, quotes`
 
 - **route**: how they started (New post, a planned post on Home, Posts,
-  Search, Help → All tools, other).
+  Search, other).
 - **first menu item**: the first item they opened in the left menu for
   that task, or "none" if they stayed on the page.
 
