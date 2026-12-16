@@ -479,10 +479,13 @@ only, the last competitor checks and trend finds. Every number in it was
 counted by the server.
 Pages carry no explanation lines: no text under a title saying what the
 page does or how it works: the small ? by each page title is the place for
-that (15 Dec 2026, `public/help-guide.js`): a guide on the real page (the
-owner's choice): the page dims, one part is lit up with what to do beside it, and
-Next moves to the next part. Nothing can be pressed while it runs. Each step names
-a part of the page by its CSS selector, so change the step when that part changes;
+that (`public/help-guide.js`; "do it with me" since 16 Dec 2026, the owner's
+choice): the page dims, one part is lit up with short numbered steps beside it,
+and the person presses and types in the lit part themselves; the guide moves on
+when they have, follows them into the windows a button opens and on to the next
+page. Only the lit part can be used, and the guide never presses anything, so
+sending, making and spending stay the person's own click. Each step names a part
+of the page by its CSS selector, so change the step when that part changes;
 a part that is not there is left out. Errors,
 reasons a post can't go out, empty states and the AI photo check stay.
 

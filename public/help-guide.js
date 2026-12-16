@@ -1,127 +1,220 @@
-/* ---- Help on every page (15 Dec 2026, the owner's choice) ----
+/* ---- Help on every page (15 Dec 2026; "do it with me" since 16 Dec, the owner's choice) ----
  * The small ? by each page title starts a guide on the real page: the page
- * dims, one part is lit up with what to do beside it, and Next moves the light
- * to the next part. Nothing can be pressed while it runs, so it never sends,
- * saves or deletes; it only opens a post or a view to show what is inside.
- * It replaced a window of pictured steps the same day.
+ * dims, one part is lit up, and the card beside it says what to do in short
+ * numbered lines. The person presses and types in the lit part themselves,
+ * and the guide moves on when they have. It follows them into the windows a
+ * button opens and on to the next page. Only the lit part can be used. The
+ * guide itself never presses anything, so whatever goes out, is made or costs
+ * money is still the person's own click and their own Approve.
  *
- * A step is [what to light up, title, what to do, what to open first]. A step
- * whose part is not on the page now (no posts yet, say) is left out. */
+ * A step is s(what to light up, title, what to do, options):
+ *   press  done by pressing the lit part; the card says Skip, not Next
+ *   until  ... and done only once this is on the page
+ *   gone   ... and done only once this has left the page
+ *   opens  it opens something that can take a few seconds
+ *   skip   leave the step out when this is already on the page
+ *   when   show the step only when this is on the page (a selector or a function)
+ * A line that starts with ~ is a note, not something to do.
+ * w(...) is the same for a part in a window over the page. A step whose part
+ * is not there is left out. */
 (function () {
-  const POST = '.post-card.is-open ';
-  const ROW = '.post-row';
+  const s = (sel, title, lines, opt = {}) => ({ sel, title, lines: [].concat(lines), ...opt });
+  const w = (sel, title, lines, opt = {}) => s(sel, title, lines, { win: true, ...opt });
+  const OPEN = '.post-card.is-open ';
+  const NEWPOST = { press: true, until: '.np-tiles, .np-form', opens: true };
+  const tab = (id) => ({ press: true, until: `${id}[aria-selected="true"]`, skip: `${id}[aria-selected="true"]` });
+
+  // New post, from the first tile to Write my draft.
+  const NEW = [
+    w('.np-tiles', 'Pick what to make', 'Press the one closest to what you want to say.', { press: '.np-tile', until: '.np-form', opens: true }),
+    w('.np-sec:has(.np-apps)', 'Pick the apps', ['Press every app you want it on. The first one is picked for you.', 'Press a picked one again to take it off.']),
+    w('#np-items', 'Pick your product', ['Press the product this post is about.', '~You can pick more than one. Not in your shop? Press Next.']),
+    w('#np-other', 'Or type what it is about', 'A few words are enough. Leave it empty if you picked a product.', { when: '#np-items' }),
+    w('.np-sec:has(#np-other)', 'Say what it is about', 'Type it in the box. A few words are enough.', { when: () => !document.querySelector('#np-items') }),
+    w('.np-sec:has(#np-topics)', 'Pick a topic, if you like', 'It suggests topics with opening lines. You can leave this out.'),
+    w('.np-sec:has(#np-deals)', 'Add a price or deal', ['Press the deal, or leave it on No price.', '~Only what you pick here goes in the post.']),
+    w('.np-sec:has(#np-dates)', 'Add the dates', 'Press how long it runs, or leave it on No dates.'),
+    w('.np-sec:has(#np-extra)', 'Anything else to say?', ['Press what customers should know.', 'Type anything that is missing.']),
+    w('#np-go', 'Write it', ['Press Write my draft.', '~Your post opens, and the words are written there.'], { press: true, gone: '.np-form', opens: true }),
+  ];
+  // The photo and video tools over a post: to check what is already on the
+  // post, or to make something new.
+  const toolsTitle = () => (document.querySelector('#studio-sheet h1') || {}).textContent || '';
+  const checking = () => Boolean(document.querySelector(`${OPEN}.post-pic-step [data-act="studio"]`));
+  const making = () => !checking();
+  const videoTools = () => making() && /^Video/.test(toolsTitle());
+  const photoTools = () => making() && /^Picture/.test(toolsTitle());
+  const COMPARE = [
+    ['#studio-sheet .run-btn[data-m-check]', 'Compare it', 'Press Compare and check. It shows beside your real photo.', { press: true, until: '#media-modal .sched-box', opens: true }],
+    ['#media-modal .sched-box', 'Is the product the same?', ['Look at the label, the shape and the colour.', 'Tick the box only if they match your real product.', 'Then press the main button.']],
+  ];
+
   const G = {
     home: { title: 'Home', steps: [
-      ['#home-body > :first-child:not(.hm-first)', 'Your day in three numbers', 'What needs you, the posts out this week and the customers waiting.'],
-      ['.hm-first', 'Start here', 'This is the most urgent thing. Press its button and you go straight to it.'],
-      ['.hm-box', 'Then clear the boxes', 'Everything else that needs you, sorted. Click a line to open it.'],
-      ['.home-week', 'See your week', 'Click a post to open it. Press Add on an empty day to start one.'],
-      ['[data-new-post]', 'Make a new post', 'Press this any time.'],
+      s('#home-body > :first-child:not(.hm-first)', 'Your day in three numbers', 'What needs you, the posts out this week and the customers waiting.'),
+      s('.hm-first', 'Start with this', ['Read what it is. It is the most urgent thing today.', 'Press its button, and the guide goes there with you.', 'Or press Next to see the rest of Home.']),
+      s('.hm-box', 'Then clear the boxes', ['Press a line to open it.', '~It leaves the box once it is done.']),
+      s('.home-week', 'Look at your week', ['Press a post to open it.', 'Press Add on an empty day to start one for that day.']),
+      s('[data-new-post]', 'Make a new post', 'Press New post. The guide goes through it with you.', NEWPOST),
+      ...NEW,
     ] },
-    posts: { title: 'Posts', steps: [
-      [ROW, 'Click a post to open it', 'Each row is one post, the soonest first. The dots show how far it is.'],
-      [`${POST}.post-step`, 'Check the words', 'Change them if you like, then press Use this.', ROW],
-      [`${POST}.post-left`, 'Check the picture', 'This is how it will look in the app. Press the button under it to add or change the picture.', ROW],
-      [`${POST}.po`, 'Send it out', 'Pick Now or At a time, then press Post. You approve it once more before it goes out.', ROW],
-      [`${POST}.ptrail`, 'See where it is', 'Who did each step, and when. After it is out, its results show here too.', ROW],
-      ['#plan-again', 'Plan a whole week', 'It writes a list of posts for you to pick from.'],
+    posts: { title: 'Posts', ready: '.post-card, .empty-state', steps: [
+      s('.post-row', 'Open a post', ['Press this post. It is the first one on your list.', '~The dots show how far it is.'], { press: true, until: `${OPEN}.post-inner`, skip: `${OPEN}.post-inner` }),
+      s(`${OPEN}.run-btn[data-act="write"]`, 'Write the words', ['Press the button.', '~Writing takes a minute or two.'], { press: true, gone: `${OPEN}.run-btn[data-act="write"]`, opens: true }),
+      s(`${OPEN}.post-step:has(.pw-loading)`, 'It is writing', 'Wait here, and the guide goes on by itself when the words are ready. You can also close the guide and use other pages.', { gone: `${OPEN}.pw-loading`, opens: true }),
+      s(`${OPEN}.post-step:has(.pw-editor)`, 'Read the words', ['Read them once.', 'Click in the box to change anything.', 'Fill in every [NEED: …] with the real detail.', 'Want it different? Press Ask for changes and say how, like "shorter".']),
+      s(`${OPEN}[data-act="use-words"]`, 'Happy with the words?', 'Press this to keep them for the post.', { press: true, gone: `${OPEN}[data-act="use-words"]`, opens: true }),
+      s(`${OPEN}.pv-nopic`, 'Add the picture', 'Press here to open the photo and video tools.', { press: true, until: '#studio-sheet .studio-source', opens: true }),
+      s(`${OPEN}.post-pic-step [data-act="studio"]`, 'Check the AI picture', ['Press Compare and check.', '~It can go out only after you say the product looks right.'], { press: true, until: '#studio-sheet .studio-source', opens: true }),
+      w(...COMPARE[0].slice(0, 3), { ...COMPARE[0][3], when: checking }),
+      w(...COMPARE[1]),
+      w('#studio-sheet .studio-source', 'Pick your product photo', ['Press the name to see your photos, or upload a new one.', 'Happy with it as it is? Press Add to this post.', 'Want a new scene or a video from it? Press Next.'], { when: making }),
+      w('#studio-sheet #st-vkinds', 'Pick the kind of video', 'Moving photos is free. The kinds with AI clips show their price first.', { when: videoTools }),
+      w('#studio-sheet #st-vplan', 'Make the video', ['Type your idea in a few words.', 'Check the three lines.', 'Press the make button.'], { when: videoTools }),
+      w('#studio-sheet [for="st-scene"]', 'Say your idea', 'A few words are enough, like "on a bathroom shelf". Or leave it empty.', { when: photoTools }),
+      w('#studio-sheet #st-make', 'Make the photo', ['Press this when you are ready.', '~It takes up to a minute.'], { press: true, when: photoTools }),
+      w('#studio-sheet #st-show-photo', 'Look at it closely', ['~Your photos show here.', 'Compare the label and the shape with your real product.', 'Press Next if you like one.'], { when: photoTools }),
+      w(...COMPARE[0].slice(0, 3), { ...COMPARE[0][3], when: photoTools }),
+      w(...COMPARE[1]),
+      w('#studio-sheet .studio-sheet-close', 'Go back to the post', 'Press the cross. What you made is kept.', { press: true, gone: '#studio-sheet' }),
+      s(`${OPEN}.post-step-now .au`, 'Pick who gets it', 'Everyone who agreed to updates, or one group.', { when: `${OPEN}.au-groups` }),
+      s(`${OPEN}.post-step-now .post-check`, 'Look at these first', ['Read each line.', 'If it is right, change the words or the picture.']),
+      s(`${OPEN}.post-step-now .po`, 'Pick when', ['Press Now, or At a time.', 'For At a time, set the day and the time.']),
+      s(`${OPEN}.post-step-now .po-go`, 'Get it ready to go out', ['Press this button.', '~You see it once more first. Nothing goes out yet.'], { press: true, until: '.sched-modal .sched-box, .mos-modal .bs-steps', opens: true }),
+      w('.sched-modal .sched-box', 'The last check', ['Read exactly what will go out.', 'Tick the box if there is one.', 'Press the main button only if you want it to go out.', 'Not yet? Press the cross.']),
+      w('.mos-modal-box:has(.bs-steps)', 'Finish it in the app', ['Do the numbered steps from top to bottom.', '~The last one copies your words, opens the app and marks the post as out.', 'Not yet? Press the cross.']),
+      s(`${OPEN}.post-step:has([data-act^="results"])`, 'Add how it did', ['Wait a few days after it is out.', 'Type what the app shows, if the numbers do not come by themselves.']),
+      s(`${OPEN}.ptrail`, 'See who did what', 'Each step, with who did it and when.'),
+      s('#plan-again', 'Plan a whole week', 'Press this any time for a list of posts to pick from.'),
+      s('[data-new-post]', 'Make a new post', 'Press New post and the guide goes through it with you. Or press Skip to finish.', NEWPOST),
+      ...NEW,
     ] },
     calendar: { title: 'Calendar', steps: [
-      ['.cal-grid', 'Every post on its day', 'Click one to open it. Drag one that is not scheduled yet to another day.'],
-      ['.cal-leg', 'What the colours mean', 'Click a colour to show only those posts.'],
-      ['.cal-add', 'Add a post on a day', 'Press Add on the day you want.'],
-      ['.cal-noday-list', 'Posts with no day yet', 'Drag them onto the calendar.'],
+      s('.cal-grid', 'Every post on its day', ['Press a post to open it. The guide goes there with you.', 'Drag one that is not scheduled yet to another day.']),
+      s('.cal-legend', 'Show one colour', ['Press a colour to see only those posts.', 'Press it again to see all.']),
+      s('.cal-noday-list', 'Give these a day', 'Drag each one onto the day you want.'),
+      s('.cal-add', 'Add a post on a day', ['Press Add on the day you want.', '~The guide goes through the new post with you.'], NEWPOST),
+      ...NEW,
     ] },
     ideas: { title: 'Ideas', steps: [
-      ['.idea-card', 'One card is one idea', 'From trends, competitors, saved ads and what customers ask.'],
-      ['.idea-card [data-make]', 'Turn it into a post', 'Press Make from this, then pick Do it for me or Let me choose.'],
-      ['.idea-card [data-notnow]', 'Not for you?', 'Press Not now to put it away.'],
-      ['.tr-pill.active', 'Show one kind', 'Pick where the ideas came from.'],
+      s('.idea-filter', 'Pick where ideas come from', 'Press one to see only those ideas.'),
+      s('.idea-card', 'Read one idea', ['Read the idea and where it came from.', 'Not for you? Press Not now to put it away.']),
+      s('.idea-card [data-make]', 'Turn it into a post', 'Press Make from this.', { press: true, opens: true }),
+      w('.idea-kinds', 'Pick the kind of video', 'Press one. Nothing is paid for until you see the price.'),
+      w('.idea-ways', 'Pick how to make it', ['~Do it for me is the quickest.', '~Let me choose stops at each step.', 'Press one, and the guide goes to your post with you.']),
     ] },
     past: { title: 'Past posts', steps: [
-      ['.pp-card', 'Posts that went out', 'With their picture, day and the numbers they got.'],
-      ['.pp-bar', 'Find the best ones', 'Pick an app or a time, or sort by the most views or likes.'],
-      ['.pp-again', 'Use it again', 'Makes a new post with the same words and picture.'],
+      s('.pp-bar', 'Find the best ones', ['Pick an app or a time.', 'Change Newest first to Most views.']),
+      s('.pp-card', 'See how it did', 'The picture, the words, the day and the numbers it got.'),
+      s('.pp-again', 'Use it again', ['Press this to make a new post with the same words and picture.', '~The old post stays as it is.'], { press: true, opens: true }),
     ] },
     profile: { title: 'Brand profile', steps: [
-      ['#pf-about-drop', 'Let it fill itself in', 'Drop photos, a PDF or a price list here. You tick what to keep.'],
-      ['#pf-about-url', 'Or use your website', 'Paste your address and press Read my website.'],
-      ['#pf-brand-card', 'How your business sounds', 'Every draft follows this. Click the words to change them.'],
-      ['#pf-save', 'Save', 'Each save is kept, so you can go back to an older one.'],
-      ['#pf-logo', 'Add your logo', 'Videos end with it.'],
+      s('#pf-about-drop', 'Let it fill itself in', ['Drop photos, a PDF or a price list here.', 'Wait while it reads them.', 'Tick what to keep.']),
+      s('#pf-about-url', 'Or use your website', ['Paste your address here.', 'Press Next.']),
+      s('#pf-about-site', 'Read your website', ['Press this if you pasted your address.', 'Then tick what to keep.']),
+      s('#pf-brand-card', 'Say how you sound', ['Read it. Every draft follows this.', 'Click any words to change them.']),
+      s('#pf-save', 'Save it', 'Press Save if you changed something. Older versions are kept.'),
+      s('#pf-notes', 'Or say what to change', ['Type it in your own words, like "less formal".', 'Press Next.']),
+      s('#pf-refine', 'Get the changes', ['Press this if you typed something.', '~You see the changes before they are used.']),
+      s('#pf-logo', 'Add your logo', 'Pick the file here. Your videos end with it.'),
     ] },
     shop: { title: 'Shop', steps: [
-      ['#shop-drop', 'Add many at once', 'Drop photos or a price list here. You tick what to keep.'],
-      ['#shop-new', 'Or add one', 'Type its name, price and photo.'],
-      ['.cat-card', 'Your product', 'Drafts use the name and price exactly as they are here. Click it to change them.'],
-      ['.cat-card [data-post]', 'Post about it', 'Starts a new post for this product.'],
-      ['#shop-checked', 'Prices still right?', 'Press this when you have checked them.'],
+      s('#shop-drop', 'Add many at once', ['Drop photos or a price list here.', 'Wait while it reads them, then tick what to keep.']),
+      s('#shop-new', 'Or add one yourself', 'Press Add item.', { press: true, until: '.item-edit', opens: true }),
+      w('#ie-photo', 'Add its photo', 'Press here and pick a clear photo of the real product.'),
+      w('.item-fields', 'Fill in the details', ['Type the name.', 'Type the price as customers see it, like RM89.', 'Say who it is for.']),
+      w('#ie-save', 'Save it', 'Press Save. Drafts use the name and price exactly as typed.', { press: true, gone: '.item-edit', opens: true }),
+      w('.mos-modal:has(.item-edit) .mos-modal-x', 'Close the window', 'Only looking? Press the cross. Nothing is saved.', { press: true, gone: '.item-edit' }),
+      s('.cat-card', 'Change a product', 'Press it any time to change its price or photo.'),
+      s('#shop-checked', 'Are the prices still right?', ['Look through the prices.', 'Press this once they are all right.']),
+      s('.cat-card [data-post]', 'Post about it', ['Press this to start a post for this product.', '~The guide goes through it with you.'], NEWPOST),
+      ...NEW,
     ] },
     sales: { title: 'Sales', steps: [
-      ['#sales-add', 'Add a sales report', 'The file from your shop, Shopee or Lazada.'],
-      ['#sales-fix .fix-list', 'Fix the rows it could not read', 'Fill the missing box and press Add it, or Leave it out.'],
-      ['.kpi-row', 'Your sales', 'Counted from the reports you added.'],
-      ['.chart-card', 'What sells', 'Your top items and where they sold.'],
+      s('#sales-add', 'Add a sales report', ['Get the report file from your shop, Shopee or Lazada.', 'Press this and choose the file.']),
+      s('#sales-fix .fix-list', 'Fix the rows it could not read', ['Fill in the empty box.', 'Press Add it. If you do not need the row, press Leave it out.']),
+      s('.kpi-row', 'Read your sales', 'Counted from the reports you added.'),
+      s('.chart-card', 'See what sells', 'Your top item is a good one for your next post.'),
     ] },
     activity: { title: 'Activity', steps: [
-      ['.act-list section', 'What went out', 'Click a line to see who prepared it and who approved it.'],
-      ['.ar-tab.on', 'Show one kind', 'All, or only what was sent, posted or stopped.'],
-      ['.act-period', 'Pick a period', 'This week, this month, and so on.'],
-      ['.act-print', 'Keep a copy', 'Print it, or use the icon beside it for a spreadsheet file.'],
+      s('.act-period', 'Pick the dates', 'Choose this month, last month or another time.'),
+      s('.act-list section', 'See what went out', ['Press a line to open it.', '~It shows who prepared it and who approved it.']),
+      s('.act-print', 'Keep a copy', 'Press this to print it. The icon beside it saves a spreadsheet file.'),
     ] },
     settings: { title: 'Settings', steps: [
-      ['#settings-goal', 'Your main goal', 'Pick what your posts should bring. The advice follows it.'],
-      ['#settings-sla', 'How fast you reply', 'Set the time and your opening hours. Inbox overview counts against it.'],
-      ['#settings-sending', 'Stop everything', 'The pause switch stops all sending and posting at once.'],
-      ['#settings-ads', 'Your ad money', 'Set the most you spend in a month and on one ad.'],
-      ['#settings-apps', 'Connect an app', 'Switch it on for this business.'],
-      ['#settings-team', 'Let a person in', 'As Owner or Worker.'],
+      s('#settings-goal', 'Pick your main goal', ['Press what your posts should bring.', '~The advice on Overview follows it.']),
+      s('#settings-sla', 'Set how fast you reply', ['Pick the time to reply within.', 'Set the days and hours you are open.']),
+      s('#settings-apps', 'Connect your apps', ['Find the app.', 'Press its switch to turn it on for this business.']),
+      s('#settings-ads', 'Set your ad money', ['Type the most you spend in a month.', 'Type the most for each app and for one ad.', 'Stay on Test until you are ready. Test spends nothing.']),
+      s('#settings-team', 'Let a person in', ['Ask them to sign up on the sign-in page.', 'Their name shows here. Pick Owner or Worker.']),
+      s('#settings-sending', 'Know how to stop', 'This switch pauses all sending and posting at once.'),
     ] },
     inbox: { title: 'Inbox overview', steps: [
-      ['.rg-bar', 'Pick the dates', 'A quick choice, or click the dates for your own.'],
-      ['.ms-kpis', 'How fast you reply', 'Who is waiting now, how many you answered on time, and what is late.'],
-      ['.ms-apps', 'Compare the apps', 'Click an app to open its chats.'],
-      ['.ms-needs', 'Answer these first', 'The most late is at the top. Press Reply to open the chat.'],
-      ['#ib-add-btn', 'Add a message', 'Paste one from an app that is not connected.'],
+      s('.rg-bar', 'Pick the dates', 'Press a quick choice, or press the dates for your own.'),
+      s('.ms-kpis', 'See how fast you reply', 'Look at who is waiting now and what is late.'),
+      s('.ms-apps', 'Compare the apps', 'Press an app to open its chats. The guide goes there with you.'),
+      s('#ib-add-btn', 'Add a message by hand', 'For an app that is not connected. Press this, paste the message, and it drafts a reply.'),
+      s('.ms-needs', 'Answer these first', ['~The most overdue is at the top.', 'Press Reply, and the guide goes to the chat with you.']),
     ] },
     chats: { title: 'Chats', steps: [
-      ['.ibx-items', 'Pick a chat', 'The newest is at the top.'],
-      ['.inbox-draft', 'Let it write the reply', 'Press Draft a reply. Fill in any [gap] it leaves.'],
-      ['.ib-send', 'Send it', 'Gmail and your linked WhatsApp number send from here after you say yes. For other apps it copies the reply and opens the app.'],
-      ['.gm-bar', 'Tidy your Gmail', 'Archive, mark as read, star or label. It changes your real Gmail.'],
+      s('.ibx-items', 'Pick a chat', 'Press a name. The newest is at the top.', { press: '[data-conv]', skip: () => /[?&]open=/.test(location.hash) }),
+      s('.inbox-draft', 'Let it write the reply', ['Press Draft a reply.', '~It shows in the reply box in a minute or so.'], { press: true }),
+      s('.ib-reply', 'Read the reply', ['Change anything you like.', 'Fill in every [gap] it left.']),
+      s('.ib-send', 'Send it', ['Gmail and your linked WhatsApp: press Send, then say yes.', 'Other apps: it copies the reply and opens the app. Paste it there.', 'Not ready? Press Next.']),
+      s('.tag-stage', 'Say how far they are', 'New, Talking or Bought. Your follow-up reminders use this.'),
+      s('.gm-bar', 'Tidy your Gmail', 'Archive, mark as read, star or label. It changes your real Gmail.'),
     ] },
     overview: { title: 'Overview', steps: [
-      ['.rg-bar', 'Pick the dates', 'A quick choice, or click the dates for your own.', '#ov-t-summary'],
-      ['.ov .hm-first', 'Do this first', 'The most useful next step from these numbers.', '#ov-t-summary'],
-      ['.ov .ov-card', 'From seen to sold', 'How many saw you, wrote to you and bought.', '#ov-t-summary'],
-      ['#ov-pane', 'Your posts, best first', 'Press Add the numbers on a post to type its results.', '#ov-t-posts'],
-      ['#ov-pane', 'What customers ask about', 'Click a topic to read the messages.', '#ov-t-topics'],
+      s('.rg-bar', 'Pick the dates', 'Press a quick choice, or press the dates for your own.'),
+      s('#ov-t-summary', 'Start with the summary', 'Press Summary.', tab('#ov-t-summary')),
+      s('.ov .hm-first', 'Do this first', ['Read the advice and why it matters.', 'Press its button to do it now, or Next to look further.']),
+      s('.ov .ov-card', 'From seen to sold', 'Find where people drop off: they saw you, wrote to you, or bought.'),
+      s('#ov-t-posts', 'Look at your posts', 'Press Posts.', tab('#ov-t-posts')),
+      s('#ov-pane', 'Best post first', ['See what the top one did well.', 'Press Add the numbers on a post that has none.'], { when: '#ov-t-posts[aria-selected="true"]' }),
+      s('#ov-t-topics', 'See what customers ask', 'Press Customer topics.', tab('#ov-t-topics')),
+      s('#ov-pane', 'Answer the top question', ['Press a topic to read the messages.', 'Press Answer in a post to write about it.'], { when: '#ov-t-topics[aria-selected="true"]' }),
     ] },
     competitors: { title: 'Competitors', steps: [
-      ['.cp-acts [data-cp-add]', 'Add an ad', 'Opens their ads on Facebook. Copy a picture of one, or record a video.'],
-      ['.cp-paste', 'Paste it here', 'Copied a picture? Press Ctrl and V on this page. It is read by itself.'],
-      ['.cp-tile', 'Ads and posts', 'Ads you saved and their newest Instagram posts. Press one to see why it works, then Make our version.'],
-      ['.cp-who', 'Look at one competitor', 'Press a name to see only theirs, or add a new one.'],
-      ['#cp-t-new', "What's new", 'What they did lately, each with a link to where it was seen.'],
+      s('.cp-who', 'Pick a competitor', ['Press a name to see only theirs.', 'Press Add a competitor to add a new one.']),
+      s('.cp-acts [data-cp-add]', 'Save one of their ads', 'Press Add an ad.', { press: true, until: '.adl-steps', opens: true }),
+      w('.adl-steps > li:nth-child(1)', 'Find the ad', ['Type their name and press the button. Facebook opens in a new tab.', 'Find an ad there, then come back here.']),
+      w('.adl-steps > li:nth-child(2)', 'Copy it', ['Press picture or video.', 'Do what the line below says.']),
+      w('.adl-steps > li:nth-child(3)', 'Put it here', 'Press Ctrl and V, or drop the file on the box.'),
+      w('.adl-last', 'Save it', ['Pick whose ad it is.', 'Press Save. It is read by itself.']),
+      w('.mos-modal:has(.adl-steps) .mos-modal-x', 'Close the window', 'No ad right now? Press the cross and carry on.', { press: true, gone: '.adl-steps' }),
+      s('.cp-tile', 'See why an ad works', ['Press an ad to open it.', 'Read its opening line and how it is built.', 'Press Make our version to use the idea, or the cross to come back.']),
+      s('#cp-t-new', 'See what is new', "Press What's new.", tab('#cp-t-new')),
+      s('#cp-pane', 'What they did lately', ['Read a point, and open its link to see it yourself.', 'Press Make a post from this if it gives you an idea.'], { when: '#cp-t-new[aria-selected="true"]' }),
     ] },
     trends: { title: 'Trends', steps: [
-      ['[data-tr-find]', 'Find trends', 'Press this. It takes 2 to 4 minutes, and you can leave the page.'],
-      ['.tr-filter', 'Keep the good ones', 'Show only Use it, Maybe or Skip.'],
-      ['.tr-card', 'Read a trend', 'What it is, where it was seen and if it fits you.'],
-      ['.tr-card [data-tr-make]', 'Use it', 'Starts a post from this trend.'],
+      s('[data-tr-find]', 'Find new trends', ['Press this when the ones below are old.', '~It takes 2 to 4 minutes. You can leave the page.']),
+      s('.tr-filter', 'Keep the good ones', 'Press Use it to see only the ones that fit you.'),
+      s('.tr-card', 'Read one', ['Read what it is and if it fits you.', 'Open a link to see it for yourself.']),
+      s('.tr-card [data-tr-make]', 'Use it', 'Press Make from this.', { press: true, opens: true }),
+      w('.idea-kinds', 'Pick the kind of video', 'Press one. Nothing is paid for until you see the price.'),
+      w('.idea-ways', 'Pick how to make it', ['~Do it for me is the quickest.', 'Press one, and the guide goes to your post with you.']),
     ] },
     ads: { title: 'Ads', steps: [
-      ['[data-bo]', 'Advertise a post', 'Pick a post that is already out, how much and how many days. You approve before any money is used.'],
-      ['.cp-card', 'Your campaigns', 'Each shows what it spent and what it brought.'],
-      ['.bo-card', 'Your ads', 'See where each one is. Press Stop to end it.'],
-      ['.rg-bar', 'Pick the dates', 'The results below follow them.'],
-      ['.ar-next', 'What to do next', 'Which ad to fix, keep or stop.'],
+      s('.cp-card', 'Look at your campaigns', ['See what each spent and what it brought.', 'Press Add money or Stop the campaign if you need to.']),
+      s('.bo-card', 'Look at your ads', 'See where each one is. Press Stop to end it early.'),
+      s('.rg-bar', 'Pick the dates', 'The results below follow them.'),
+      s('.ar-next', 'Read the advice', 'It says which ad to fix, keep or stop.'),
+      s('[data-bo="new"]', 'Advertise a post', 'Press this. You see everything before any money is used.', { press: true, until: '.bo-apps', opens: true }),
+      w('.bo-apps', 'Pick the app', 'Press the app to advertise on. A grey one has no money set in Settings.', { opens: true }),
+      w('.bo-posts', 'Pick the post', 'Press a post that is already out. One that did well is a good choice.', { press: '.bo-post', gone: '.bo-posts', opens: true }),
+      w('.bo-right', 'Set the money and days', ['Pick the campaign, or name a new one.', 'Pick how much and for how many days.', 'Pick who sees it, if it asks.', 'Press Check. Nothing is spent yet.'], { when: '[data-go="check"]' }),
+      w('.bo-right', 'The last check', ['Read the total and the end date.', 'Tick the box if there is one.', 'Press the main button only if you want it to run.', 'Press Change it to go back.'], { when: '[data-go="yes"], [data-go="ask"]' }),
     ] },
     customers: { title: 'Customers', steps: [
-      ['#cu-body tr', 'Click a customer', 'See their messages, groups and a note. People who write to you are added by themselves.'],
-      ['.dt-bar', 'Find someone', 'Search, filter, sort or download.'],
-      ['#cu-fix', 'Fix the rows it could not read', 'Fill the missing box and press Add it, or Leave it out.'],
-      ['#cu-imp', 'Bring in a list', 'A contacts file or a spreadsheet.'],
+      s('#cu-fix', 'Fix the rows it could not read', ['Fill in the empty box.', 'Press Add it, or Leave it out.']),
+      s('.dt-bar', 'Find someone', ['Press the magnifying glass and type a name.', 'Or filter by status or group.']),
+      s('#cu-body tr', 'Open a customer', 'Press the name.', { press: true, until: '.cu-sheet.open', opens: true }),
+      w('.cu-sheet-grid', 'Keep it up to date', ['Set how far they are.', 'Under Updates, pick that they agreed only if they really said so.', 'Type a group, like "salon". You can send to a group later.']),
+      w('.cu-note', 'Write a note', 'Anything to remember, like the size they buy.'),
+      w('.cu-sheet-panel .panel-close', 'Go back to the list', 'Press the cross. What you changed is kept.', { press: true, gone: '.cu-sheet.open' }),
+      s('#cu-imp', 'Bring in a list', ['Press Import and choose an Excel or CSV file.', 'Check the columns. Nothing is saved until you say so.']),
+      s('#cu-add-open', 'Or add one person', 'Press Add customer.', { press: true, until: '#cu-add', opens: true }),
+      w('#cu-add', 'Fill in who they are', ['Type the name, and a phone number or email.', 'Tick the box only if they agreed to get updates.', 'Press Add.']),
     ] },
   };
 
@@ -150,10 +243,17 @@
 
   /* ---- The guide itself ---- */
   const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-  // The first one on the page that can really be seen.
-  const find = (sel) => [...document.querySelectorAll(`#view ${sel}`)].find((e) => e.offsetParent && e.getBoundingClientRect().width > 4 && e.getBoundingClientRect().height > 4) || null;
-  const isOpen = (b) => ['aria-selected', 'aria-expanded', 'aria-pressed'].some((a) => b.getAttribute(a) === 'true') || b.classList.contains('on');
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const seen = (e) => { const r = e.getBoundingClientRect(); return r.width > 4 && r.height > 4 && getComputedStyle(e).visibility !== 'hidden'; };
+  // The first one that can really be seen.
+  const find = (st) => [...document.querySelectorAll(st.win ? st.sel : `#view ${st.sel}`)].find(seen) || null;
+  const there = (sel) => (typeof sel === 'function' ? sel() : [...document.querySelectorAll(sel)].some(seen));
+  const ready = (st) => ((st.skip && there(st.skip)) || (st.when && !there(st.when)) ? null : find(st));
+  // The window on top of the page, if one is open.
+  const WINDOWS = '.mos-modal:not(.is-leaving), .sched-modal, .studio-sheet, .cu-sheet.open, .ref-modal:not([hidden]), .zoom-view, .media-modal';
+  const topWindow = () => [...document.querySelectorAll(WINDOWS)].filter(seen).pop() || null;
+  // Small pop-ups that hang outside the part they belong to.
+  const POPS = '.rg-pop, .dt-pop, .gm-label-pop';
 
   let open = null;
   function close() {
@@ -162,93 +262,213 @@
     open = null;
     cancelAnimationFrame(o.raf);
     document.removeEventListener('keydown', onKey, true);
+    document.removeEventListener('click', onPress, true);
     o.el.classList.remove('is-on');
     setTimeout(() => o.el.remove(), still() ? 0 : 200);
-    const back = document.querySelector('#view .help-q');
+    const back = !topWindow() && document.querySelector('#view .help-q');
     if (back) back.focus({ preventScroll: true });
   }
+  const typing = (e) => Boolean(e.matches && e.matches('input, textarea, select, [contenteditable="true"]'));
   function onKey(e) {
-    if (!open) return;
+    const o = open;
+    if (!o || o.paused) return; // the window the person opened has the keys
     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); return; }
-    if (e.key === 'ArrowRight') { e.preventDefault(); go(1); return; }
-    if (e.key === 'ArrowLeft') { e.preventDefault(); go(-1); return; }
-    if (e.key === 'Tab') { // stays in the guide
-      const all = [...open.el.querySelectorAll('button:not([disabled])')];
+    if (!typing(e.target) && e.key === 'ArrowRight') { e.preventDefault(); go(1); return; }
+    if (!typing(e.target) && e.key === 'ArrowLeft') { e.preventDefault(); go(-1); return; }
+    if (e.key === 'Tab') { // stays in the lit part and the card
+      const can = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select, textarea, summary, [tabindex="0"]';
+      const lit = o.at && o.at.isConnected ? [...(o.at.matches(can) ? [o.at] : []), ...o.at.querySelectorAll(can)].filter((x) => x.getClientRects().length) : [];
+      const all = [...lit, ...o.el.querySelectorAll('button:not([disabled])')];
       const at = all.indexOf(document.activeElement);
-      e.preventDefault();
-      all[(at + (e.shiftKey ? -1 : 1) + all.length) % all.length].focus();
+      e.preventDefault(); e.stopPropagation();
+      all[at < 0 ? (e.shiftKey ? all.length - 1 : 0) : (at + (e.shiftKey ? -1 : 1) + all.length) % all.length].focus();
     }
+  }
+  // The person pressed something. If that is what the step asks for, move on.
+  function onPress(e) {
+    const o = open;
+    if (!o || o.el.contains(e.target)) return;
+    o.pressed = Date.now();
+    const st = o.steps[o.i];
+    if (!st || !st.press || st.until || st.gone || !o.at || !o.at.contains(e.target)) return;
+    if (typeof st.press === 'string' && !e.target.closest(st.press)) return;
+    setTimeout(() => { if (open === o && o.steps[o.i] === st) go(1, true); }, 250);
   }
 
   // Puts the light on the part and the words beside it, where there is room.
   function place(o) {
-    if (o.i < 0) return;
-    if (!o.at.isConnected) o.at = find(o.steps[o.i][0]) || o.at;
-
     const r = o.at.getBoundingClientRect();
+    const box = { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
+    o.at.querySelectorAll(POPS).forEach((p) => {
+      if (!seen(p)) return;
+      const q = p.getBoundingClientRect();
+      box.left = Math.min(box.left, q.left); box.top = Math.min(box.top, q.top);
+      box.right = Math.max(box.right, q.right); box.bottom = Math.max(box.bottom, q.bottom);
+    });
     const W = document.documentElement.clientWidth;
     const H = window.innerHeight;
+    const say = o.el.querySelector('.tour-say');
+    const sw = say.offsetWidth; const sh = say.offsetHeight;
     const pad = 8;
-    const x = Math.max(4, r.left - pad); const y = Math.max(4, r.top - pad);
-    const w = Math.min(W - 4, r.right + pad) - x; const h = Math.min(H - 4, r.bottom + pad) - y;
-    const key = [x, y, w, h, W, H, o.i].map(Math.round).join();
+    const x = Math.max(4, box.left - pad); const y = Math.max(4, box.top - pad);
+    const wide = Math.max(0, Math.min(W - 4, box.right + pad) - x); const h = Math.max(0, Math.min(H - 4, box.bottom + pad) - y);
+    const key = [x, y, wide, h, W, H, sw, sh, o.i].map(Math.round).join();
     if (key === o.key) return;
     o.key = key;
     const hole = o.el.querySelector('.tour-hole').style;
-    hole.transform = `translate(${x}px, ${y}px)`; hole.width = `${Math.max(0, w)}px`; hole.height = `${Math.max(0, h)}px`;
-    const say = o.el.querySelector('.tour-say');
-    if (W <= 640) { say.style.transform = ''; say.dataset.side = 'sheet'; say.classList.toggle('is-top', y + h / 2 > H * 0.6); return; }
-    const sw = say.offsetWidth; const sh = say.offsetHeight; const gap = 16;
+    hole.transform = `translate(${x}px, ${y}px)`; hole.width = `${wide}px`; hole.height = `${h}px`;
+    // Four see-through covers around the light: only the lit part can be used.
+    const [a, b, c, d] = [...o.el.querySelectorAll('.tour-cover')].map((e) => e.style);
+    a.inset = `0 0 ${H - y}px 0`; b.inset = `${y + h}px 0 0 0`;
+    c.inset = `${y}px ${W - x}px ${H - y - h}px 0`; d.inset = `${y}px 0 ${H - y - h}px ${x + wide}px`;
+    if (W <= 640) { say.style.transform = ''; say.dataset.side = 'sheet'; say.classList.toggle('is-top', y + h / 2 > H * 0.5); return; }
+    const gap = 16;
     const clampX = (v) => Math.max(12, Math.min(W - sw - 12, v)); const clampY = (v) => Math.max(12, Math.min(H - sh - 12, v));
     const spot = H - (y + h) >= sh + gap + 8 ? ['below', clampX(x), y + h + gap]
       : y >= sh + gap + 8 ? ['above', clampX(x), y - sh - gap]
-        : W - (x + w) >= sw + gap + 8 ? ['right', x + w + gap, clampY(y + 12)]
+        : W - (x + wide) >= sw + gap + 8 ? ['right', x + wide + gap, clampY(y + 12)]
           : x >= sw + gap + 8 ? ['left', x - sw - gap, clampY(y + 12)]
-            : ['in', clampX(x + w - sw - 16), clampY(y + h - sh - 16)];
+            // No room beside it: over its edge, as far out as it can go.
+            : W - x - wide > 60 ? ['in', W - sw - 12, clampY(y + (h - sh) / 2)]
+              : ['in', clampX(x + wide - sw - 16), clampY(y + h - sh - 16)];
     say.dataset.side = spot[0];
     say.style.transform = `translate(${Math.round(spot[1])}px, ${Math.round(spot[2])}px)`;
-    say.style.setProperty('--nib', `${Math.round(Math.max(22, Math.min(sw - 22, x + Math.min(w, 120) / 2 - spot[1])))}px`);
+    say.style.setProperty('--nib', `${Math.round(Math.max(22, Math.min(sw - 22, x + Math.min(wide, 120) / 2 - spot[1])))}px`);
   }
 
-  async function go(by) {
-    const o = open;
-    if (!o || o.busy) return;
-    let n = o.i + by;
-    if (n >= o.steps.length) { close(); return; }
-    o.busy = true;
-    while (n >= 0 && n < o.steps.length) {
-      const [sel, , , first] = o.steps[n];
-      const opener = first && find(first);
-      if (opener && !isOpen(opener)) { o.opened = Date.now(); opener.click(); await wait(350); }
-      let at = find(sel);
-      for (let t = 0; !at && t < 8; t += 1) { await wait(150); if (open !== o) return; at = find(sel); }
-      if (open !== o) return;
-      if (at) {
-        o.i = n; o.at = at; o.key = '';
-        const r = at.getBoundingClientRect();
-        const tall = r.height > window.innerHeight * 0.55;
-        const y = window.scrollY + r.top - (tall ? 90 : (window.innerHeight - r.height) / 2);
-        window.scrollTo({ top: Math.max(0, y), behavior: still() ? 'auto' : 'smooth' });
-        write(o);
-        o.busy = false;
+  // Out of the way while the person uses a window the guide has no step for.
+  function setPaused(o, on) {
+    if (o.paused === on) return;
+    o.paused = on;
+    o.key = '';
+    o.el.classList.toggle('is-paused', on);
+  }
+
+  // Runs while the guide is open: follows the part, and sees when the person
+  // has done the step.
+  function follow(o) {
+    if (open !== o) return;
+    o.raf = requestAnimationFrame(() => follow(o));
+    if (o.i < 0 || o.busy) return;
+    if (o.hold) { // the rest is on the page: wait until the window is closed
+      if (topWindow()) return;
+      o.hold = false;
+      setPaused(o, false);
+      go(1, true);
+      return;
+    }
+    const st = o.steps[o.i];
+    const now = performance.now();
+    if (now - o.looked > 180) {
+      o.looked = now;
+      if ((st.until && there(st.until)) || (st.gone && !there(st.gone))) { setPaused(o, false); go(1, true); return; }
+      if (!o.at.isConnected || !seen(o.at)) o.at = find(st) || o.at;
+      // A window the person opened: go to its step, or wait until it closes.
+      const win = topWindow();
+      if (win && !win.contains(o.at)) {
+        const n = o.steps.findIndex((x) => { const at = x.win && ready(x); return at && win.contains(at); });
+        if (n >= 0) { setPaused(o, false); light(o, n, find(o.steps[n])); return; }
+        o.lost = 0;
+        setPaused(o, true);
         return;
       }
-      n += by < 0 ? -1 : 1; // not on the page now: the next one
+      setPaused(o, false);
+      // The part has gone (saved, closed, used): on to the next one.
+      if (!o.at.isConnected || !seen(o.at) || (st.when && !there(st.when))) {
+        o.lost = o.lost || now;
+        if (now - o.lost > 900) { o.lost = 0; go(1, true); return; }
+      } else {
+        o.lost = 0;
+        // Pushed off the screen by something that loaded above it.
+        const r = o.at.getBoundingClientRect();
+        const off = r.bottom < 40 || r.top > window.innerHeight - 40;
+        o.off = off ? o.off || now : 0;
+        if (off && now - o.off > 700) { o.off = 0; bring(o.at, st.win); }
+      }
     }
-    o.busy = false;
-    if (by > 0) close();
+    if (!o.paused && o.at.isConnected && seen(o.at)) place(o);
   }
 
+  // Scrolls the part to where it can be seen.
+  function bring(at, win) {
+    const r = at.getBoundingClientRect();
+    const tall = r.height > window.innerHeight * 0.55;
+    const behavior = still() ? 'auto' : 'smooth';
+    if (win) at.scrollIntoView({ block: tall ? 'start' : 'center', behavior });
+    else {
+      const y = window.scrollY + r.top - (tall ? 90 : (window.innerHeight - r.height) / 2);
+      window.scrollTo({ top: Math.max(0, y), behavior });
+    }
+  }
+
+  // Lights up one step.
+  function light(o, n, at) {
+    if (o.i >= 0 && n > o.i) o.past.push(o.i);
+    o.i = n; o.at = at; o.key = ''; o.lost = 0;
+    bring(at, o.steps[n].win);
+    write(o);
+    requestAnimationFrame(() => { if (open === o) o.el.classList.add('is-on'); });
+  }
+
+  /* To the next step, or back to one already seen. After a press the next part
+   * may still be opening, so it gets time before the guide looks further on. */
+  async function go(by, pressed) {
+    const o = open;
+    if (!o || o.busy) return;
+    if (by < 0) {
+      while (o.past.length) {
+        const n = o.past.pop();
+        const at = ready(o.steps[n]);
+        const win = topWindow();
+        if (at && (!win || win.contains(at))) { light(o, n, at); return; }
+      }
+      write(o);
+      return;
+    }
+    o.busy = true;
+    o.el.classList.add('is-busy');
+    const from = o.i + 1;
+    const now = o.i >= 0 ? o.steps[o.i] : {};
+    const proved = pressed && (now.until || now.gone); // what it opens is already there
+    const only = proved ? 300 : now.opens && (pressed || !now.press) ? 5000 : pressed ? 700 : 0; // how long only the very next step counts
+    const began = Date.now();
+    let hit = -1; let at = null;
+    while (hit < 0) {
+      const t = Date.now() - began;
+      const win = topWindow();
+      const end = t < only ? Math.min(from + 1, o.steps.length) : o.steps.length;
+      for (let n = from; n < end && hit < 0; n += 1) {
+        at = ready(o.steps[n]);
+        if (at && (!win || win.contains(at))) hit = n;
+      }
+      if (hit >= 0 || t > only + 500) break;
+      await wait(120);
+      if (open !== o) return;
+    }
+    o.busy = false;
+    o.el.classList.remove('is-busy');
+    if (hit >= 0) light(o, hit, at);
+    else if (behind(o)) { o.hold = true; setPaused(o, true); } else close();
+  }
+  // Steps still to come on the page under an open window.
+  const behind = (o) => Boolean(topWindow()) && o.steps.slice(o.i + 1).some((x) => !x.win && ready(x));
+
   function write(o) {
-    const [, title, text] = o.steps[o.i];
+    const st = o.steps[o.i];
     const say = o.el.querySelector('.tour-say');
-    const last = o.i === o.steps.length - 1;
+    const win = topWindow();
+    const more = o.steps.slice(o.i + 1).some((x) => { const at = ready(x); return at && (!win || win.contains(at)); });
+    const todo = st.lines.filter((l) => l[0] !== '~');
+    const auto = st.press || st.gone || st.until;
     say.innerHTML = `
       <button type="button" class="tour-x" data-t="x" aria-label="Close the guide">${licon('x', 16)}</button>
-      <div class="tour-words" aria-live="polite"><h2>${escapeHtml(title)}</h2><p>${escapeHtml(text)}</p></div>
-      <footer><span class="tour-dots" role="img" aria-label="Step ${o.i + 1} of ${o.steps.length}">${o.steps.map((s, i) => `<i class="${i === o.i ? 'on' : ''}"></i>`).join('')}</span>
-        <button type="button" class="secondary-btn" data-t="back"${o.i ? '' : ' disabled'}>Back</button>
-        <button type="button" class="run-btn" data-t="next">${last ? 'Done' : 'Next'}</button></footer>`;
+      <div class="tour-bar" aria-hidden="true"><i style="width:${Math.round(((o.i + 1) / o.steps.length) * 100)}%"></i></div>
+      <div class="tour-words" aria-live="polite"><small>Step ${o.past.length + 1}</small><h2>${escapeHtml(st.title)}</h2>
+        ${todo.length > 1 ? `<ol>${todo.map((l) => `<li>${escapeHtml(l)}</li>`).join('')}</ol>` : todo.map((l) => `<p>${escapeHtml(l)}</p>`).join('')}
+        ${st.lines.filter((l) => l[0] === '~').map((l) => `<p class="tour-note">${escapeHtml(l.slice(1))}</p>`).join('')}</div>
+      <footer><button type="button" class="link-btn" data-t="back"${o.past.length ? '' : ' disabled'}>Back</button>
+        ${auto ? '<button type="button" class="secondary-btn" data-t="next">Skip</button>' : `<button type="button" class="run-btn" data-t="next">${more || st.opens ? 'Next' : behind(o) ? 'Got it' : 'Done'}</button>`}</footer>`;
+    o.el.classList.toggle('is-press', Boolean(st.press));
     say.querySelector('[data-t="next"]').focus({ preventScroll: true });
   }
 
@@ -256,30 +476,45 @@
     const g = G[key];
     if (!g) return;
     close();
-    const steps = g.steps.filter(([sel, , , first]) => find(sel) || (first && find(first)));
-    if (!steps.length) { showToast('There is nothing on this page to show yet.', 'info'); return; }
     const el = document.createElement('div');
     el.className = 'tour';
-    el.innerHTML = `<div class="tour-hole"></div><div class="tour-say" role="dialog" aria-modal="true" aria-label="How to use ${escapeHtml(g.title)}"></div>`;
+    el.innerHTML = `${'<div class="tour-cover"></div>'.repeat(4)}<div class="tour-hole"></div><div class="tour-say" role="dialog" aria-label="How to use ${escapeHtml(g.title)}"></div>`;
     document.body.appendChild(el);
-    const o = { el, steps, i: -1, at: null, key: '', busy: false, opened: 0, raf: 0 };
+    const o = { el, page: key, steps: g.steps, i: -1, at: null, key: '', past: [], busy: false, paused: false, hold: false, pressed: 0, looked: 0, lost: 0, off: 0, raf: 0 };
     open = o;
     el.querySelector('.tour-say').addEventListener('click', (e) => {
       const b = e.target.closest('[data-t]');
       if (b) { if (b.dataset.t === 'x') close(); else go(b.dataset.t === 'next' ? 1 : -1); }
     });
     document.addEventListener('keydown', onKey, true);
-    const follow = () => { if (open !== o) return; place(o); o.raf = requestAnimationFrame(follow); };
-    follow();
-    go(1).then(() => { if (open === o) requestAnimationFrame(() => el.classList.add('is-on')); });
+    document.addEventListener('click', onPress, true);
+    follow(o);
+    go(1).then(() => { if (!open && o.i < 0) showToast('There is nothing on this page to show yet.', 'info'); });
+  }
+
+  // The person's press opened another page: the guide for that page goes on
+  // there, once it has drawn itself.
+  async function carryOn(key) {
+    close();
+    for (let t = 0; t < 40; t += 1) {
+      await wait(200);
+      if (open || keyOf() !== key) return;
+      if (t > 2 && document.querySelector(`#view .help-q[data-help="${key}"]`) && !topWindow() && (!G[key].ready || there(G[key].ready))) { show(key); return; }
+    }
   }
 
   document.addEventListener('click', (e) => {
     const b = e.target.closest && e.target.closest('[data-help]');
     if (b) { e.preventDefault(); e.stopPropagation(); show(b.dataset.help); }
   });
-  // Another page ends it, but not a view the guide opened itself.
-  window.addEventListener('hashchange', () => { if (open && Date.now() - open.opened > 800) close(); });
+  window.addEventListener('hashchange', () => {
+    const o = open;
+    if (!o) return;
+    const key = keyOf();
+    const post = key === 'posts' && /[?&](open|write)=/.test(location.hash);
+    if (key === o.page && !post) return; // another chat or view on the same page
+    if (G[key] && Date.now() - o.pressed < 20000) carryOn(key); else close();
+  });
 
   // Pages redraw themselves (tabs, chats), and opening a page puts a new
   // #view in place of the old one (router in app.js). So watch what holds
