@@ -1,11 +1,13 @@
-/* ---- Help on every page (15 Dec 2026; "do it with me" since 16 Dec, the owner's choice) ----
- * The small ? by each page title starts a guide on the real page: the page
- * dims, one part is lit up, and the card beside it says what to do in short
- * numbered lines. The person presses and types in the lit part themselves,
- * and the guide moves on when they have. It follows them into the windows a
- * button opens and on to the next page. Only the lit part can be used. The
- * guide itself never presses anything, so whatever goes out, is made or costs
- * money is still the person's own click and their own Approve.
+/* ---- Help on every page (15 Dec 2026; one short guide per place since 16 Dec, the owner's choice) ----
+ * The small ? by a title starts a guide on the real page: the page dims a
+ * little, one part is lit up, and the card beside it says what to do. Each
+ * guide covers only its own place: a page's guide stops at that page, and the
+ * windows used from many pages (New post, the photo tools, Make from this)
+ * have their own ?, so nothing is told twice.
+ * Nothing is locked: the light only points, and the guide never presses
+ * anything. When the person has done a step it moves on; when a box is left
+ * empty the light goes to that box, and back once it is filled in. Before a
+ * press that makes something real, the card says so.
  *
  * A step is s(what to light up, title, what to do, options):
  *   press  done by pressing the lit part; the card says Skip, not Next
@@ -21,21 +23,19 @@
   const s = (sel, title, lines, opt = {}) => ({ sel, title, lines: [].concat(lines), ...opt });
   const w = (sel, title, lines, opt = {}) => s(sel, title, lines, { win: true, ...opt });
   const OPEN = '.post-card.is-open ';
-  const NEWPOST = { press: true, until: '.np-tiles, .np-form', opens: true };
+  const NEWPOST = { press: true, until: '.np-tiles, .np-form' };
+  const OWN = '~It has its own ? inside.';
   const tab = (id) => ({ press: true, until: `${id}[aria-selected="true"]`, skip: `${id}[aria-selected="true"]` });
 
   // New post, from the first tile to Write my draft.
   const NEW = [
     w('.np-tiles', 'Pick what to make', 'Press the one closest to what you want to say.', { press: '.np-tile', until: '.np-form', opens: true }),
     w('.np-sec:has(.np-apps)', 'Pick the apps', ['Press every app you want it on. The first one is picked for you.', 'Press a picked one again to take it off.']),
-    w('#np-items', 'Pick your product', ['Press the product this post is about.', '~You can pick more than one. Not in your shop? Press Next.']),
-    w('#np-other', 'Or type what it is about', 'A few words are enough. Leave it empty if you picked a product.', { when: '#np-items' }),
+    w('#np-items', 'Pick your product', 'Press the product this post is about, or type it in the box under the list.'),
     w('.np-sec:has(#np-other)', 'Say what it is about', 'Type it in the box. A few words are enough.', { when: () => !document.querySelector('#np-items') }),
     w('.np-sec:has(#np-topics)', 'Pick a topic, if you like', 'It suggests topics with opening lines. You can leave this out.'),
-    w('.np-sec:has(#np-deals)', 'Add a price or deal', ['Press the deal, or leave it on No price.', '~Only what you pick here goes in the post.']),
-    w('.np-sec:has(#np-dates)', 'Add the dates', 'Press how long it runs, or leave it on No dates.'),
-    w('.np-sec:has(#np-extra)', 'Anything else to say?', ['Press what customers should know.', 'Type anything that is missing.']),
-    w('#np-go', 'Write it', ['Press Write my draft.', '~Your post opens, and the words are written there.'], { press: true, gone: '.np-form', opens: true }),
+    w(':is(.np-sec:has(#np-deals), .np-sec:has(#np-dates), .np-sec:has(#np-extra))', 'Leave the rest if you like', 'From here down is up to you. Only what you pick goes in the post.'),
+    w('#np-go', 'Ready to write it?', ['Press Write my draft, and your post opens.', '~This makes a real post. Only looking? Close this window instead.'], { press: true, gone: '.np-form' }),
   ];
   // The photo and video tools over a post: to check what is already on the
   // post, or to make something new.
@@ -49,34 +49,47 @@
     ['#media-modal .sched-box', 'Is the product the same?', ['Look at the label, the shape and the colour.', 'Tick the box only if they match your real product.', 'Then press the main button.']],
   ];
 
+  // The photo and video tools, over a post.
+  const PHOTOS = [
+    w(...COMPARE[0].slice(0, 3), { ...COMPARE[0][3], when: checking }),
+    w(...COMPARE[1]),
+    w('#studio-sheet .studio-source', 'Pick your product photo', ['Press the name to see your photos, or upload a new one.', 'Happy with it as it is? Press Add to this post.', 'Want a new scene or a video from it? Press Next.'], { when: making }),
+    w('#studio-sheet #st-vkinds', 'Pick the kind of video', 'Moving photos is free. The kinds with AI clips show their price first.', { when: videoTools }),
+    w('#studio-sheet #st-vplan', 'Make the video', ['Type your idea in a few words.', 'Check the three lines.', 'Press the make button.'], { when: videoTools }),
+    w('#studio-sheet [for="st-scene"]', 'Say your idea', 'A few words are enough, like "on a bathroom shelf". Or leave it empty.', { when: photoTools }),
+    w('#studio-sheet #st-make', 'Make the photo', ['Press this when you are ready.', '~It takes up to a minute.'], { press: true, when: photoTools }),
+    w('#studio-sheet #st-show-photo', 'Look at it closely', ['~Your photos show here.', 'Compare the label and the shape with your real product.', 'Press Next if you like one.'], { when: photoTools }),
+    w(...COMPARE[0].slice(0, 3), { ...COMPARE[0][3], when: photoTools }),
+    w(...COMPARE[1]),
+    w('#studio-sheet .studio-sheet-close', 'Go back to the post', 'Press the cross. What you made is kept.', { press: true, gone: '#studio-sheet' }),
+  ];
+
+  // Make from this, on an idea or a trend.
+  const MAKE = [
+    w('.idea-ways-2', 'Pick what to make', ['A post opens New post with the idea filled in.', 'An Ad film is a 15-second video with your product.', '~Not sure? Save it to Ideas for later.']),
+    w('.idea-kinds', 'Pick the kind of video', 'Press one. Nothing is paid for until you see the price.'),
+    w('.idea-ways:not(.idea-ways-2)', 'Pick how to make it', ['Do it for me is the quickest. Let me choose stops at each step.', '~This makes a real post. Only looking? Close this window instead.']),
+  ];
+
   const G = {
+    newpost: { title: 'New post', steps: NEW },
+    photos: { title: 'the photo and video tools', steps: PHOTOS },
+    make: { title: 'Make from this', steps: MAKE },
     home: { title: 'Home', steps: [
       s('#home-body > :first-child:not(.hm-first)', 'Your day in three numbers', 'What needs you, the posts out this week and the customers waiting.'),
-      s('.hm-first', 'Start with this', ['Read what it is. It is the most urgent thing today.', 'Press its button, and the guide goes there with you.', 'Or press Next to see the rest of Home.']),
+      s('.hm-first', 'Start with this', ['Read what it is. It is the most urgent thing today.', 'Press its button to do it, or Next to see the rest of Home.']),
       s('.hm-box', 'Then clear the boxes', ['Press a line to open it.', '~It leaves the box once it is done.']),
       s('.home-week', 'Look at your week', ['Press a post to open it.', 'Press Add on an empty day to start one for that day.']),
-      s('[data-new-post]', 'Make a new post', 'Press New post. The guide goes through it with you.', NEWPOST),
-      ...NEW,
+      s('[data-new-post]', 'Make a new post', ['Press New post when you want one.', OWN], NEWPOST),
     ] },
-    posts: { title: 'Posts', ready: '.post-card, .empty-state', steps: [
+    posts: { title: 'Posts', steps: [
       s('.post-row', 'Open a post', ['Press this post. It is the first one on your list.', '~The dots show how far it is.'], { press: true, until: `${OPEN}.post-inner`, skip: `${OPEN}.post-inner` }),
       s(`${OPEN}.run-btn[data-act="write"]`, 'Write the words', ['Press the button.', '~Writing takes a minute or two.'], { press: true, gone: `${OPEN}.run-btn[data-act="write"]`, opens: true }),
       s(`${OPEN}.post-step:has(.pw-loading)`, 'It is writing', 'Wait here, and the guide goes on by itself when the words are ready. You can also close the guide and use other pages.', { gone: `${OPEN}.pw-loading`, opens: true }),
       s(`${OPEN}.post-step:has(.pw-editor)`, 'Read the words', ['Read them once.', 'Click in the box to change anything.', 'Fill in every [NEED: …] with the real detail.', 'Want it different? Press Ask for changes and say how, like "shorter".']),
       s(`${OPEN}[data-act="use-words"]`, 'Happy with the words?', 'Press this to keep them for the post.', { press: true, gone: `${OPEN}[data-act="use-words"]`, opens: true }),
-      s(`${OPEN}.pv-nopic`, 'Add the picture', 'Press here to open the photo and video tools.', { press: true, until: '#studio-sheet .studio-source', opens: true }),
+      s(`${OPEN}.pv-nopic`, 'Add the picture', ['Press here to open the photo and video tools.', OWN], { press: true, until: '#studio-sheet .studio-source', opens: true }),
       s(`${OPEN}.post-pic-step [data-act="studio"]`, 'Check the AI picture', ['Press Compare and check.', '~It can go out only after you say the product looks right.'], { press: true, until: '#studio-sheet .studio-source', opens: true }),
-      w(...COMPARE[0].slice(0, 3), { ...COMPARE[0][3], when: checking }),
-      w(...COMPARE[1]),
-      w('#studio-sheet .studio-source', 'Pick your product photo', ['Press the name to see your photos, or upload a new one.', 'Happy with it as it is? Press Add to this post.', 'Want a new scene or a video from it? Press Next.'], { when: making }),
-      w('#studio-sheet #st-vkinds', 'Pick the kind of video', 'Moving photos is free. The kinds with AI clips show their price first.', { when: videoTools }),
-      w('#studio-sheet #st-vplan', 'Make the video', ['Type your idea in a few words.', 'Check the three lines.', 'Press the make button.'], { when: videoTools }),
-      w('#studio-sheet [for="st-scene"]', 'Say your idea', 'A few words are enough, like "on a bathroom shelf". Or leave it empty.', { when: photoTools }),
-      w('#studio-sheet #st-make', 'Make the photo', ['Press this when you are ready.', '~It takes up to a minute.'], { press: true, when: photoTools }),
-      w('#studio-sheet #st-show-photo', 'Look at it closely', ['~Your photos show here.', 'Compare the label and the shape with your real product.', 'Press Next if you like one.'], { when: photoTools }),
-      w(...COMPARE[0].slice(0, 3), { ...COMPARE[0][3], when: photoTools }),
-      w(...COMPARE[1]),
-      w('#studio-sheet .studio-sheet-close', 'Go back to the post', 'Press the cross. What you made is kept.', { press: true, gone: '#studio-sheet' }),
       s(`${OPEN}.post-step-now .au`, 'Pick who gets it', 'Everyone who agreed to updates, or one group.', { when: `${OPEN}.au-groups` }),
       s(`${OPEN}.post-step-now .post-check`, 'Look at these first', ['Read each line.', 'If it is right, change the words or the picture.']),
       s(`${OPEN}.post-step-now .po`, 'Pick when', ['Press Now, or At a time.', 'For At a time, set the day and the time.']),
@@ -86,27 +99,23 @@
       s(`${OPEN}.post-step:has([data-act^="results"])`, 'Add how it did', ['Wait a few days after it is out.', 'Type what the app shows, if the numbers do not come by themselves.']),
       s(`${OPEN}.ptrail`, 'See who did what', 'Each step, with who did it and when.'),
       s('#plan-again', 'Plan a whole week', 'Press this any time for a list of posts to pick from.'),
-      s('[data-new-post]', 'Make a new post', 'Press New post and the guide goes through it with you. Or press Skip to finish.', NEWPOST),
-      ...NEW,
+      s('[data-new-post]', 'Make a new post', ['Press New post when you want one.', OWN], NEWPOST),
     ] },
     calendar: { title: 'Calendar', steps: [
-      s('.cal-grid', 'Every post on its day', ['Press a post to open it. The guide goes there with you.', 'Drag one that is not scheduled yet to another day.']),
+      s('.cal-grid', 'Every post on its day', ['Press a post to open it.', 'Drag one that is not scheduled yet to another day.']),
       s('.cal-legend', 'Show one colour', ['Press a colour to see only those posts.', 'Press it again to see all.']),
       s('.cal-noday-list', 'Give these a day', 'Drag each one onto the day you want.'),
-      s('.cal-add', 'Add a post on a day', ['Press Add on the day you want.', '~The guide goes through the new post with you.'], NEWPOST),
-      ...NEW,
+      s('.cal-add', 'Add a post on a day', ['Press Add on the day you want.', OWN], NEWPOST),
     ] },
     ideas: { title: 'Ideas', steps: [
       s('.idea-filter', 'Pick where ideas come from', 'Press one to see only those ideas.'),
       s('.idea-card', 'Read one idea', ['Read the idea and where it came from.', 'Not for you? Press Not now to put it away.']),
-      s('.idea-card [data-make]', 'Turn it into a post', 'Press Make from this.', { press: true, opens: true }),
-      w('.idea-kinds', 'Pick the kind of video', 'Press one. Nothing is paid for until you see the price.'),
-      w('.idea-ways', 'Pick how to make it', ['~Do it for me is the quickest.', '~Let me choose stops at each step.', 'Press one, and the guide goes to your post with you.']),
+      s('.idea-card [data-make]', 'Turn it into a post', ['Press Make from this when you like it.', OWN], { press: true }),
     ] },
     past: { title: 'Past posts', steps: [
       s('.pp-bar', 'Find the best ones', ['Pick an app or a time.', 'Change Newest first to Most views.']),
       s('.pp-card', 'See how it did', 'The picture, the words, the day and the numbers it got.'),
-      s('.pp-again', 'Use it again', ['Press this to make a new post with the same words and picture.', '~The old post stays as it is.'], { press: true, opens: true }),
+      s('.pp-again', 'Use it again', ['Press this to make a new post with the same words and picture.', '~This makes a real post. The old one stays as it is.'], { press: true }),
     ] },
     profile: { title: 'Brand profile', steps: [
       s('#pf-about-drop', 'Let it fill itself in', ['Drop photos, a PDF or a price list here.', 'Wait while it reads them.', 'Tick what to keep.']),
@@ -127,8 +136,7 @@
       w('.mos-modal:has(.item-edit) .mos-modal-x', 'Close the window', 'Only looking? Press the cross. Nothing is saved.', { press: true, gone: '.item-edit' }),
       s('.cat-card', 'Change a product', 'Press it any time to change its price or photo.'),
       s('#shop-checked', 'Are the prices still right?', ['Look through the prices.', 'Press this once they are all right.']),
-      s('.cat-card [data-post]', 'Post about it', ['Press this to start a post for this product.', '~The guide goes through it with you.'], NEWPOST),
-      ...NEW,
+      s('.cat-card [data-post]', 'Post about it', ['Press this to start a post for this product.', OWN], NEWPOST),
     ] },
     sales: { title: 'Sales', steps: [
       s('#sales-add', 'Add a sales report', ['Get the report file from your shop, Shopee or Lazada.', 'Press this and choose the file.']),
@@ -150,11 +158,10 @@
       s('#settings-sending', 'Know how to stop', 'This switch pauses all sending and posting at once.'),
     ] },
     inbox: { title: 'Inbox overview', steps: [
-      s('.rg-bar', 'Pick the dates', 'Press a quick choice, or press the dates for your own.'),
       s('.ms-kpis', 'See how fast you reply', 'Look at who is waiting now and what is late.'),
-      s('.ms-apps', 'Compare the apps', 'Press an app to open its chats. The guide goes there with you.'),
+      s('.ms-apps', 'Compare the apps', 'Press an app to open its chats.'),
       s('#ib-add-btn', 'Add a message by hand', 'For an app that is not connected. Press this, paste the message, and it drafts a reply.'),
-      s('.ms-needs', 'Answer these first', ['~The most overdue is at the top.', 'Press Reply, and the guide goes to the chat with you.']),
+      s('.ms-needs', 'Answer these first', ['~The most overdue is at the top.', 'Press Reply to open the chat.']),
     ] },
     chats: { title: 'Chats', steps: [
       s('.ibx-items', 'Pick a chat', 'Press a name. The newest is at the top.', { press: '[data-conv]', skip: () => /[?&]open=/.test(location.hash) }),
@@ -190,14 +197,11 @@
       s('[data-tr-find]', 'Find new trends', ['Press this when the ones below are old.', '~It takes 2 to 4 minutes. You can leave the page.']),
       s('.tr-filter', 'Keep the good ones', 'Press Use it to see only the ones that fit you.'),
       s('.tr-card', 'Read one', ['Read what it is and if it fits you.', 'Open a link to see it for yourself.']),
-      s('.tr-card [data-tr-make]', 'Use it', 'Press Make from this.', { press: true, opens: true }),
-      w('.idea-kinds', 'Pick the kind of video', 'Press one. Nothing is paid for until you see the price.'),
-      w('.idea-ways', 'Pick how to make it', ['~Do it for me is the quickest.', 'Press one, and the guide goes to your post with you.']),
+      s('.tr-card [data-tr-make]', 'Use it', ['Press Make from this when you like it.', OWN], { press: true }),
     ] },
     ads: { title: 'Ads', steps: [
       s('.cp-card', 'Look at your campaigns', ['See what each spent and what it brought.', 'Press Add money or Stop the campaign if you need to.']),
       s('.bo-card', 'Look at your ads', 'See where each one is. Press Stop to end it early.'),
-      s('.rg-bar', 'Pick the dates', 'The results below follow them.'),
       s('.ar-next', 'Read the advice', 'It says which ad to fix, keep or stop.'),
       s('[data-bo="new"]', 'Advertise a post', 'Press this. You see everything before any money is used.', { press: true, until: '.bo-apps', opens: true }),
       w('.bo-apps', 'Pick the app', 'Press the app to advertise on. A grey one has no money set in Settings.', { opens: true }),
@@ -233,12 +237,15 @@
     return G[k] ? k : '';
   }
 
-  // The ? beside the page title.
-  function addHelp(view) {
-    const h1 = view.querySelector('h1');
-    const key = keyOf();
-    if (!h1 || !G[key] || h1.querySelector('.help-q')) return;
-    h1.insertAdjacentHTML('beforeend', `<button type="button" class="help-q" aria-label="How to use ${G[key].title}" title="How to use this page" data-help="${key}">${licon('circle-help', 18)}</button>`);
+  // The ? beside the page title, and beside the title of the windows that have
+  // their own guide.
+  const ASK = [['.mos-modal:has(.np-tiles, .np-form) .mos-modal-title', 'newpost'], ['.mos-modal:has(.idea-kinds, .idea-ways) .mos-modal-title', 'make'], ['#studio-sheet h1', 'photos']];
+  function addHelp() {
+    [['#view h1', keyOf()], ...ASK].forEach(([sel, key]) => {
+      const h = document.querySelector(sel);
+      if (!h || !G[key] || h.querySelector('.help-q')) return;
+      h.insertAdjacentHTML('beforeend', `<button type="button" class="help-q" aria-label="How to use ${G[key].title}" title="How to use this" data-help="${key}">${licon('circle-help', 18)}</button>`);
+    });
   }
 
   /* ---- The guide itself ---- */
@@ -265,32 +272,35 @@
     document.removeEventListener('click', onPress, true);
     o.el.classList.remove('is-on');
     setTimeout(() => o.el.remove(), still() ? 0 : 200);
-    const back = !topWindow() && document.querySelector('#view .help-q');
+    const back = (topWindow() || document.getElementById('view') || document).querySelector('.help-q');
     if (back) back.focus({ preventScroll: true });
   }
   const typing = (e) => Boolean(e.matches && e.matches('input, textarea, select, [contenteditable="true"]'));
+  // The keys are the page's own, except Escape and those pressed in the card.
   function onKey(e) {
     const o = open;
-    if (!o || o.paused) return; // the window the person opened has the keys
+    if (!o || o.paused) return;
+    o.typed = performance.now();
     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); return; }
-    if (!typing(e.target) && e.key === 'ArrowRight') { e.preventDefault(); go(1); return; }
-    if (!typing(e.target) && e.key === 'ArrowLeft') { e.preventDefault(); go(-1); return; }
-    if (e.key === 'Tab') { // stays in the lit part and the card
+    if (!o.el.contains(e.target)) return;
+    if (e.key === 'ArrowRight' && !o.miss) { e.preventDefault(); go(1); return; }
+    if (e.key === 'ArrowLeft' && !o.miss) { e.preventDefault(); go(-1); return; }
+    if (e.key === 'Tab') { // from the card into the lit part
       const can = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select, textarea, summary, [tabindex="0"]';
       const lit = o.at && o.at.isConnected ? [...(o.at.matches(can) ? [o.at] : []), ...o.at.querySelectorAll(can)].filter((x) => x.getClientRects().length) : [];
-      const all = [...lit, ...o.el.querySelectorAll('button:not([disabled])')];
+      const all = [...o.el.querySelectorAll('button:not([disabled])'), ...lit];
       const at = all.indexOf(document.activeElement);
       e.preventDefault(); e.stopPropagation();
-      all[at < 0 ? (e.shiftKey ? all.length - 1 : 0) : (at + (e.shiftKey ? -1 : 1) + all.length) % all.length].focus();
+      all[(at + (e.shiftKey ? -1 : 1) + all.length) % all.length].focus();
     }
   }
   // The person pressed something. If that is what the step asks for, move on.
   function onPress(e) {
     const o = open;
     if (!o || o.el.contains(e.target)) return;
-    o.pressed = Date.now();
+    if (e.target.closest('[type="submit"], .run-btn')) o.told = null; // asked again: an empty box may be shown again
     const st = o.steps[o.i];
-    if (!st || !st.press || st.until || st.gone || !o.at || !o.at.contains(e.target)) return;
+    if (!st || o.miss || !st.press || st.until || st.gone || !o.at || !o.at.contains(e.target)) return;
     if (typeof st.press === 'string' && !e.target.closest(st.press)) return;
     setTimeout(() => { if (open === o && o.steps[o.i] === st) go(1, true); }, 250);
   }
@@ -299,7 +309,7 @@
   function place(o) {
     const r = o.at.getBoundingClientRect();
     const box = { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
-    o.at.querySelectorAll(POPS).forEach((p) => {
+    [...o.at.querySelectorAll(POPS), ...(o.miss ? [o.miss] : [])].forEach((p) => {
       if (!seen(p)) return;
       const q = p.getBoundingClientRect();
       box.left = Math.min(box.left, q.left); box.top = Math.min(box.top, q.top);
@@ -317,10 +327,6 @@
     o.key = key;
     const hole = o.el.querySelector('.tour-hole').style;
     hole.transform = `translate(${x}px, ${y}px)`; hole.width = `${wide}px`; hole.height = `${h}px`;
-    // Four see-through covers around the light: only the lit part can be used.
-    const [a, b, c, d] = [...o.el.querySelectorAll('.tour-cover')].map((e) => e.style);
-    a.inset = `0 0 ${H - y}px 0`; b.inset = `${y + h}px 0 0 0`;
-    c.inset = `${y}px ${W - x}px ${H - y - h}px 0`; d.inset = `${y}px 0 ${H - y - h}px ${x + wide}px`;
     if (W <= 640) { say.style.transform = ''; say.dataset.side = 'sheet'; say.classList.toggle('is-top', y + h / 2 > H * 0.5); return; }
     const gap = 16;
     const clampX = (v) => Math.max(12, Math.min(W - sw - 12, v)); const clampY = (v) => Math.max(12, Math.min(H - sh - 12, v));
@@ -344,6 +350,24 @@
     o.el.classList.toggle('is-paused', on);
   }
 
+  // A box the page says is still empty: the light goes there, with the page's
+  // own words, and back to the step once it is filled in.
+  function missing(o) {
+    const win = topWindow();
+    const p = [...document.querySelectorAll('.field-error[role="alert"]')].find((e) => e !== o.told && seen(e) && (!win || win.contains(e)));
+    const at = p && document.querySelector(`[aria-describedby="${p.id}"]`);
+    if (!at) return false;
+    o.miss = p; o.told = p; o.at = at; o.key = '';
+    bring(at, Boolean(win));
+    write(o);
+    return true;
+  }
+  function filled(o) {
+    o.miss = null; o.key = '';
+    const at = ready(o.steps[o.i]);
+    if (at) light(o, o.i, at); else go(1, true);
+  }
+
   // Runs while the guide is open: follows the part, and sees when the person
   // has done the step.
   function follow(o) {
@@ -361,6 +385,12 @@
     const now = performance.now();
     if (now - o.looked > 180) {
       o.looked = now;
+      if (o.miss) {
+        if ((!o.miss.isConnected || !seen(o.miss)) && now - o.typed > 1200) { filled(o); return; }
+        if (o.at.isConnected) place(o);
+        return;
+      }
+      if (!o.paused && missing(o)) return;
       if ((st.until && there(st.until)) || (st.gone && !there(st.gone))) { setPaused(o, false); go(1, true); return; }
       if (!o.at.isConnected || !seen(o.at)) o.at = find(st) || o.at;
       // A window the person opened: go to its step, or wait until it closes.
@@ -381,7 +411,7 @@
         o.lost = 0;
         // Pushed off the screen by something that loaded above it.
         const r = o.at.getBoundingClientRect();
-        const off = r.bottom < 40 || r.top > window.innerHeight - 40;
+        const off = !o.moved && (r.bottom < 40 || r.top > window.innerHeight - 40);
         o.off = off ? o.off || now : 0;
         if (off && now - o.off > 700) { o.off = 0; bring(o.at, st.win); }
       }
@@ -404,7 +434,7 @@
   // Lights up one step.
   function light(o, n, at) {
     if (o.i >= 0 && n > o.i) o.past.push(o.i);
-    o.i = n; o.at = at; o.key = ''; o.lost = 0;
+    o.i = n; o.at = at; o.key = ''; o.lost = 0; o.moved = false; o.miss = null;
     bring(at, o.steps[n].win);
     write(o);
     requestAnimationFrame(() => { if (open === o) o.el.classList.add('is-on'); });
@@ -454,22 +484,25 @@
   const behind = (o) => Boolean(topWindow()) && o.steps.slice(o.i + 1).some((x) => !x.win && ready(x));
 
   function write(o) {
-    const st = o.steps[o.i];
+    const st = o.miss ? { title: 'One thing is missing', lines: [o.miss.textContent, '~Then press the button again.'] } : o.steps[o.i];
     const say = o.el.querySelector('.tour-say');
     const win = topWindow();
-    const more = o.steps.slice(o.i + 1).some((x) => { const at = ready(x); return at && (!win || win.contains(at)); });
+    const left = o.steps.slice(o.i + 1).filter((x) => { const at = ready(x); return at && (!win || win.contains(at)); }).length;
     const todo = st.lines.filter((l) => l[0] !== '~');
     const auto = st.press || st.gone || st.until;
+    const last = !left && !st.opens && !behind(o);
+    const dots = [...o.past.map(() => ''), 'on', ...Array(left).fill('')];
     say.innerHTML = `
       <button type="button" class="tour-x" data-t="x" aria-label="Close the guide">${licon('x', 16)}</button>
-      <div class="tour-bar" aria-hidden="true"><i style="width:${Math.round(((o.i + 1) / o.steps.length) * 100)}%"></i></div>
-      <div class="tour-words" aria-live="polite"><small>Step ${o.past.length + 1}</small><h2>${escapeHtml(st.title)}</h2>
+      <div class="tour-words" aria-live="polite"><h2>${escapeHtml(st.title)}</h2>
         ${todo.length > 1 ? `<ol>${todo.map((l) => `<li>${escapeHtml(l)}</li>`).join('')}</ol>` : todo.map((l) => `<p>${escapeHtml(l)}</p>`).join('')}
         ${st.lines.filter((l) => l[0] === '~').map((l) => `<p class="tour-note">${escapeHtml(l.slice(1))}</p>`).join('')}</div>
-      <footer><button type="button" class="link-btn" data-t="back"${o.past.length ? '' : ' disabled'}>Back</button>
-        ${auto ? '<button type="button" class="secondary-btn" data-t="next">Skip</button>' : `<button type="button" class="run-btn" data-t="next">${more || st.opens ? 'Next' : behind(o) ? 'Got it' : 'Done'}</button>`}</footer>`;
+      <footer>${o.miss ? '<span></span><button type="button" class="secondary-btn" data-t="ok">Got it</button>' : `<span class="tour-dots" aria-hidden="true">${dots.map((c) => `<i class="${c}"></i>`).join('')}</span>
+        ${o.past.length ? '<button type="button" class="link-btn" data-t="back">Back</button>' : ''}
+        ${last ? '<button type="button" class="run-btn" data-t="next">Done</button>' : auto ? '<button type="button" class="secondary-btn" data-t="next">Skip</button>' : '<button type="button" class="run-btn" data-t="next">Next</button>'}`}</footer>`;
     o.el.classList.toggle('is-press', Boolean(st.press));
-    say.querySelector('[data-t="next"]').focus({ preventScroll: true });
+    // Never takes the keys away from someone typing.
+    if (!typing(document.activeElement)) say.querySelector('footer button:last-child').focus({ preventScroll: true });
   }
 
   function show(key) {
@@ -478,58 +511,38 @@
     close();
     const el = document.createElement('div');
     el.className = 'tour';
-    el.innerHTML = `${'<div class="tour-cover"></div>'.repeat(4)}<div class="tour-hole"></div><div class="tour-say" role="dialog" aria-label="How to use ${escapeHtml(g.title)}"></div>`;
+    el.innerHTML = `<div class="tour-hole"></div><div class="tour-say" role="dialog" aria-label="How to use ${escapeHtml(g.title)}"></div>`;
     document.body.appendChild(el);
-    const o = { el, page: key, steps: g.steps, i: -1, at: null, key: '', past: [], busy: false, paused: false, hold: false, pressed: 0, looked: 0, lost: 0, off: 0, raf: 0 };
+    const o = { el, page: keyOf(), steps: g.steps, i: -1, at: null, key: '', past: [], busy: false, paused: false, hold: false, miss: null, told: null, typed: 0, moved: false, looked: 0, lost: 0, off: 0, raf: 0 };
     open = o;
     el.querySelector('.tour-say').addEventListener('click', (e) => {
       const b = e.target.closest('[data-t]');
-      if (b) { if (b.dataset.t === 'x') close(); else go(b.dataset.t === 'next' ? 1 : -1); }
+      if (b) { if (b.dataset.t === 'x') close(); else if (b.dataset.t === 'ok') filled(o); else go(b.dataset.t === 'next' ? 1 : -1); }
     });
     document.addEventListener('keydown', onKey, true);
     document.addEventListener('click', onPress, true);
     follow(o);
-    go(1).then(() => { if (!open && o.i < 0) showToast('There is nothing on this page to show yet.', 'info'); });
-  }
-
-  // The person's press opened another page: the guide for that page goes on
-  // there, once it has drawn itself.
-  async function carryOn(key) {
-    close();
-    for (let t = 0; t < 40; t += 1) {
-      await wait(200);
-      if (open || keyOf() !== key) return;
-      if (t > 2 && document.querySelector(`#view .help-q[data-help="${key}"]`) && !topWindow() && (!G[key].ready || there(G[key].ready))) { show(key); return; }
-    }
+    go(1).then(() => { if (!open && o.i < 0) showToast('There is nothing here to show yet.', 'info'); });
   }
 
   document.addEventListener('click', (e) => {
     const b = e.target.closest && e.target.closest('[data-help]');
     if (b) { e.preventDefault(); e.stopPropagation(); show(b.dataset.help); }
   });
-  window.addEventListener('hashchange', () => {
-    const o = open;
-    if (!o) return;
-    const key = keyOf();
-    const post = key === 'posts' && /[?&](open|write)=/.test(location.hash);
-    if (key === o.page && !post) return; // another chat or view on the same page
-    if (G[key] && Date.now() - o.pressed < 20000) carryOn(key); else close();
-  });
+  // Each guide is for its own page: opening another page ends it.
+  window.addEventListener('hashchange', () => { if (open && keyOf() !== open.page) close(); });
+  // Once the person scrolls by themselves, the guide leaves the page where it is.
+  ['wheel', 'touchmove'].forEach((n) => window.addEventListener(n, () => { if (open) open.moved = true; }, { passive: true }));
 
-  // Pages redraw themselves (tabs, chats), and opening a page puts a new
-  // #view in place of the old one (router in app.js). So watch what holds
-  // it, which stays, and look #view up again each time.
+  // Pages and windows redraw themselves, which takes the ? away: put it back.
   function watch() {
-    const first = document.getElementById('view');
-    if (!first) return;
     let queued = false;
-    const add = () => { queued = false; const view = document.getElementById('view'); if (view) addHelp(view); };
     new MutationObserver(() => {
       if (queued) return;
       queued = true;
-      requestAnimationFrame(add);
-    }).observe(first.parentElement, { childList: true, subtree: true });
-    add();
+      requestAnimationFrame(() => { queued = false; addHelp(); });
+    }).observe(document.body, { childList: true, subtree: true });
+    addHelp();
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', watch); else watch();
   window.HELP = { show, keys: Object.keys(G) };

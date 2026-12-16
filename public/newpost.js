@@ -236,7 +236,12 @@
         if (!b) return;
         if (b.hasAttribute('data-add-item')) { addShopItem(b); return; }
         if (b.dataset.app) toggle(st.apps, b.dataset.app);
-        else if (b.dataset.item) toggle(st.items, b.dataset.item);
+        else if (b.dataset.item) {
+          toggle(st.items, b.dataset.item);
+          // A picked item answers "Pick an item or type what it is".
+          const o = $('#np-other');
+          if (o && o.getAttribute('aria-invalid')) o.dispatchEvent(new Event('input'));
+        }
         else if (b.dataset.deal !== undefined) { st.deal = b.dataset.deal; if (st.deal === 'other') setTimeout(() => $('#np-deal-text').focus(), 0); }
         else if (b.dataset.date) st.date = b.dataset.date;
         else if (b.dataset.extra) toggle(st.extras, b.dataset.extra);

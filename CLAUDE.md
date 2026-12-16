@@ -479,13 +479,16 @@ only, the last competitor checks and trend finds. Every number in it was
 counted by the server.
 Pages carry no explanation lines: no text under a title saying what the
 page does or how it works: the small ? by each page title is the place for
-that (`public/help-guide.js`; "do it with me" since 16 Dec 2026, the owner's
-choice): the page dims, one part is lit up with short numbered steps beside it,
-and the person presses and types in the lit part themselves; the guide moves on
-when they have, follows them into the windows a button opens and on to the next
-page. Only the lit part can be used, and the guide never presses anything, so
-sending, making and spending stay the person's own click. Each step names a part
-of the page by its CSS selector, so change the step when that part changes;
+that (`public/help-guide.js`; one short guide for each place since 16 Dec
+2026, the owner's choice after finding the same steps on every page and
+getting stuck at Write my draft): the page dims a little, one part is lit up
+and a card beside it says what to do, with small dots and no step numbers.
+A page's guide covers only that page; New post, the photo and video tools and
+Make from this have their own ? in their window. Nothing is locked and the
+guide never presses anything; it moves on when the person has done the step,
+lights up a box that was left empty (`fieldError`), and says so before a press
+that makes a real post. Each step names a part of the page by its CSS
+selector, so change the step when that part changes;
 a part that is not there is left out. Errors,
 reasons a post can't go out, empty states and the AI photo check stay.
 
