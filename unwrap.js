@@ -8,7 +8,7 @@
 // stay.
 
 const MIN_WRAPPED = 45; // a hard-wrapped line is nearly full width
-const NEW_ITEM = /^\s*([-*•+]\s|\d{1,2}[.)]\s|#|>|\||```|[A-Z][\w &/()'’.-]{0,40}:(\s|$)|\[[A-Z]+[\]:])/;
+const NEW_ITEM = /^\s*([-*•+]\s|\d{1,2}[.)]\s|#|>|\||```|[A-Z][\w &/()'’.-]{0,40}:(\s|$)|\[[A-Z]+[\]:]|(?:Week|Day|Month|Slide|Step|Clip|Shot|Variation|Minggu|Hari|Langkah) \d|[A-Z][^.!?]{0,70}:\s*$)/;
 const SENTENCE_END = /([.!?:;)\]"”’]|\p{Extended_Pictographic}|️)$/u;
 
 function unwrapLines(text) {

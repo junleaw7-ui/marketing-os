@@ -3040,7 +3040,7 @@ async function renderProfile(view) {
       <div class="onboard-section onboard-review" id="pf-voice">
         <h2 id="pf-brand-title">${licon('audio-lines', 20)} How your business sounds</h2>
         ${aboutDropHtml('pf-about')}
-        <div class="brand-card" id="pf-brand-card"></div>
+        <div class="brand-card" id="pf-brand-card" tabindex="0" role="region" aria-label="Your brand profile"></div>
         <div class="onboard-actions">
           <button type="button" class="run-btn" id="pf-save" disabled>${licon('check', 16)} Save</button>
           <button type="button" class="secondary-btn" id="pf-reset" disabled>${licon('undo-2', 16)} Undo</button>

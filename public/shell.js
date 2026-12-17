@@ -325,7 +325,7 @@ function renderProfileMenu(clients) {
   const label = state.businessChosen ? clientLabel(state.activeClient) : '';
   avatar.innerHTML = label ? escapeHtml(initials(label)) : licon('circle-user-round', 20);
   avatar.classList.toggle('avatar-empty', !label);
-  btn.setAttribute('aria-label', label ? `Profile: ${label}` : 'Profile');
+  if (label) btn.removeAttribute('aria-label'); else btn.setAttribute('aria-label', 'Profile'); // else its name is the business's
   document.getElementById('profile-name').textContent = label;
   const all = [{ name: '', label: clientLabel('') }, ...clients];
   menu.innerHTML = `

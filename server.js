@@ -65,6 +65,7 @@ const RANGES = require('./ranges');
 const { createTeam, needs: teamNeeds, may: teamMay, OWNER: TEAM_OWNER, OPEN: TEAM_OPEN, ...TEAM_PAGES } = require('./team');
 const { createTeamLogin, oauthMessage } = require('./team-login');
 const { unwrapLines } = require('./unwrap');
+const { createBrandCheck } = require('./brand-check');
 const { createSheetsReader } = require('./sheets-read');
 const { createCanvaMaker } = require('./canva');
 const { buildNeeds, buildHome } = require('./needs');
@@ -1181,49 +1182,15 @@ function executorFor(connectorId) {
   return require(file);
 }
 
-// Brand check before approval (pendpost's brand_lint idea): simple,
-// predictable checks on the exact text that would go out.
+// Brand check before approval (brand-check.js), on the exact text that would
+// go out, against the brief kept with its draft.
+const CHECK = createBrandCheck({
+  library: LIBRARY,
+  brandPathOf: (b) => (b ? resolveClientContext(b) : { brandMdPath: path.join(ROOT, 'BRAND.md') }).brandMdPath,
+  competitorsOf: (b) => { try { return DASH.competitorsData(b).competitors.map((c) => c.name); } catch (err) { return []; } },
+});
 function brandCheck(action) {
-  const text = String(action.preview || '');
-  const warnings = [];
-  if (/\[(NEED|your name|name|insert|tbc|todo)[^\]]*\]/i.test(text) || /\bTODO\b/.test(text)) warnings.push('Has an unfilled placeholder such as [NEED: ...] or [your name].');
-  const claim = text.match(/\b(best|no\.?\s?1|#1|most popular|guaranteed?|cheapest|number one)\b/i);
-  if (claim) warnings.push(`Makes a claim that may be hard to prove: "${claim[0]}".`);
-  const pressure = text.match(/(limited slots|sells? out|hurry|last chance|act now|don't miss)/i);
-  if (pressure) warnings.push(`Uses pressure wording: "${pressure[0]}". Check it fits your brand.`);
-  if (/send_.*(message|template|campaign)|broadcast/i.test(action.action + ' ' + action.summary) && !/(STOP|unsubscribe|keluar|opt[- ]?out)/i.test(text)) warnings.push('No way to opt out (e.g. "Reply STOP").');
-  if (/https?:\/\//i.test(text)) warnings.push('Contains a link: open it once to check it works.');
-  // A weekday next to a date must match the calendar (e.g. "Saturday 1 Dec"
-  // when 1 Dec is a Tuesday). Uses the next time that date comes round.
-  const DAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
-  const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
-  const dayDate = /\b(mon|tue|wed|thu|fri|sat|sun)[a-z]*,?\s+(\d{1,2})(?:st|nd|rd|th)?\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b/gi;
-  for (const m of text.matchAll(dayDate)) {
-    const day = Number(m[2]);
-    const month = MONTHS.indexOf(m[3].toLowerCase());
-    const now = new Date();
-    let year = now.getFullYear();
-    if (new Date(year, month, day + 1) < now) year += 1;
-    const actual = new Date(year, month, day).getDay();
-    if (DAYS[actual] !== m[1].toLowerCase()) {
-      warnings.push(`Says "${m[0]}", but ${day} ${m[3]} ${year} is a ${['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][actual]}.`);
-    }
-  }
-  // Words the business's own BRAND.md lists to avoid (quoted terms in a
-  // section whose heading mentions avoid / no-go / never).
-  const ctx = action.business ? resolveClientContext(action.business) : { brandMdPath: path.join(ROOT, 'BRAND.md') };
-  try {
-    const brand = fs.readFileSync(ctx.brandMdPath, 'utf8');
-    const sections = brand.split(/\n(?=#{1,3} )/).filter((s) => /^#{1,3} .*(avoid|no-go|never)/i.test(s));
-    const terms = sections.flatMap((s) => [...s.matchAll(/["“]([^"”]{2,30})["”]/g)].map((m) => m[1]));
-    for (const t of terms) if (text.toLowerCase().includes(t.toLowerCase())) warnings.push(`Uses "${t}", which your brand profile says to avoid.`);
-  } catch (err) { /* no brand profile: skip */ }
-  // Prices the business library doesn't hold (only when it lists prices).
-  try {
-    const prices = LIBRARY.unknownPrices(action.business || '', text);
-    if (prices.length) warnings.push(`Price ${prices.join(', ')} is not in your business library. Check it is right.`);
-  } catch (err) { /* unknown business: skip */ }
-  return warnings;
+  return CHECK({ ...action, brief: action.brief || (readDraft(action.draft) || {}).brief || '' });
 }
 
 function actionView(a) {
@@ -2935,7 +2902,7 @@ function postView(business, t, sends, actions, items, resultsById = null) {
   const media = postMedia(t, items);
   const scheduled = t.draft && actions.find((a) => a.draft === t.draft && ['scheduled', 'done', 'published'].includes(a.status));
   const warnings = words && !pictureOnly
-    ? brandCheck({ preview: postText(words.body), business, action: '', summary: `${t.skill} ${t.platform}` })
+    ? brandCheck({ preview: postText(words.body), business, action: '', summary: `${t.skill} ${t.platform}`, brief: [words.brief, t.brief, t.topic].filter(Boolean).join('\n') })
     : [];
   if (media && !media.usable && !media.making && media.check === 'pending') warnings.push('The AI photo or video is not checked yet: compare it with your real product first.');
   const results = (resultsById || allPostResults(business, actions)).get(t.id)

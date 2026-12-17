@@ -1,10 +1,10 @@
 // Automatic checks on a draft, for evaluation (Studies A, E2, F).
 //
-// The same rules the dashboard applies before an owner approves anything:
-// brandCheck() and applyCharCounts() in server.js, LIBRARY.unknownPrices in
-// library.js. They are repeated here so a folder of outputs can be scored
-// without the server running. If server.js changes those rules, change them
-// here too.
+// The rules the dashboard applied before an owner approves anything, as they
+// were for the studies of 11 to 17 Dec 2026, with applyCharCounts() from
+// server.js and LIBRARY.unknownPrices from library.js. They are kept as they
+// were so the studies can be counted again the same way; the dashboard's own
+// check has had more rules since (brand-check.js).
 //
 // Usage:
 //   node scripts/auto-check.js <folder of .md/.txt outputs> [--business <folder>] [--skill <name>]

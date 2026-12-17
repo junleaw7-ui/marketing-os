@@ -17,7 +17,7 @@
   --canvas: #f7f5ef;
   --rail: #efebe2;
   --tomato: #ff5a36;
-  --tomato-ink: #c8381a;
+  --tomato-ink: #b03012;
   --tomato-soft: #ffe1d8;
   --blue: #3d6cf5;
   --blue-ink: #2347b8;
@@ -26,7 +26,7 @@
   --sun-soft: #fff3c4;
   --amber-ink: #8a5100;
   --mint: #d3efca;
-  --grass: #2a7e3b;
+  --grass: #22692f;
   --peach: #ffc9b8;
   --sand: #ece7dc;
   --violet: #7c5cff;
@@ -45,11 +45,11 @@
   --fill-strong: rgba(22, 21, 20, 0.12);
   --success: var(--grass);
   --warning: var(--amber-ink);
-  --danger: #ce2c31;
+  --danger: #b8242a;
   --text-primary: var(--ink);
-  --text-secondary: #6b665e;
-  --text-tertiary: #9a948a;
-  --text-on-accent: #ffffff;
+  --text-secondary: #5c574f;
+  --text-tertiary: #6b665e;
+  --text-on-accent: #161514;
   --border: #e3ddd0;
   --border-strong: var(--ink);
   --scrim: rgba(22, 21, 20, 0.32);
@@ -124,7 +124,7 @@ a:hover > .licon *, button:hover > .licon *, a:hover > [data-icon] .licon *, but
   line-height: 1;
 }
 .brand-icon.brand-ring { box-shadow: inset 0 0 0 1px var(--border); }
-.brand-text { font-family: Arial, Helvetica, sans-serif; font-weight: 800; letter-spacing: -0.02em; }
+.brand-text { color: inherit !important; font-family: Arial, Helvetica, sans-serif; font-weight: 800; letter-spacing: -0.02em; }
 
 /* ---------- Search results and icon buttons ---------- */
 
@@ -171,7 +171,7 @@ a:hover > .licon *, button:hover > .licon *, a:hover > [data-icon] .licon *, but
   height: 36px;
   border-radius: 999px;
   background: var(--tomato);
-  color: #fff;
+  color: #161514;
   border: 1.5px solid var(--ink);
   font: 700 0.82rem var(--font-display);
   letter-spacing: 0.02em;
@@ -593,7 +593,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--ink); }
 }
 .mic-btn:hover { transform: translate(-1px, -1px); }
 .mic-btn[hidden] { display: none; }
-.mic-btn.is-listening { background: var(--tomato); color: #fff; animation: mic-pulse 1.2s ease-out infinite; }
+.mic-btn.is-listening { background: var(--tomato); color: #161514; animation: mic-pulse 1.2s ease-out infinite; }
 @keyframes mic-pulse {
   0% { box-shadow: 2px 2px 0 0 var(--ink), 0 0 0 0 rgba(255, 90, 54, 0.5); }
   100% { box-shadow: 2px 2px 0 0 var(--ink), 0 0 0 12px rgba(255, 90, 54, 0); }
@@ -653,11 +653,13 @@ html.dark {
   --violet-soft: #2a2341;
   --surface: var(--paper);
   --surface-2: #24221f;
+  --hover: #2a2825;
+  --sunken: #2a2825;
   --fill: rgba(241, 237, 228, 0.07);
   --fill-strong: rgba(241, 237, 228, 0.14);
   --danger: #ff7b7f;
   --text-secondary: #aaa397;
-  --text-tertiary: #7f796f;
+  --text-tertiary: #958f84;
   --border: #36332e;
   --scrim: rgba(0, 0, 0, 0.55);
   --shadow: 0 1px 0 rgba(0, 0, 0, 0.3), 0 10px 24px -14px rgba(0, 0, 0, 0.7);
@@ -666,7 +668,7 @@ html.dark {
 }
 /* The logo's ink square would vanish on dark paper: a thin cream edge keeps it. */
 html.dark .brand-mark { border-radius: 9px; box-shadow: 0 0 0 1.5px rgba(241, 237, 228, 0.35); }
-html.dark ::selection { background: var(--tomato); color: #fff; }
+html.dark ::selection { background: var(--tomato); color: #161514; }
 
 /* The moon and sun swap with a small turn. */
 .theme-ico { display: inline-grid; place-items: center; }

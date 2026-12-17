@@ -89,7 +89,6 @@ Flags from earlier skills:
 Suggested edits:
 - "[current line]" → "[new line]" — [why]
 
-Draft-only warning present: [yes/no]
 Note: This is a review, not an approval. You make the final publish decision.
 ```
 
@@ -136,7 +135,6 @@ Suggested edits:
 - "Fresh homemade kaya toast and kopi, only RM9.90!" → "Kaya butter toast, two half-boiled eggs and kopi, RM9.90." — matches the brief exactly
 - "The best breakfast in PJ." → "Your weekday breakfast, sorted." — removes an unprovable comparison and fits the brand voice
 
-Draft-only warning present: yes
 Note: This is a review, not an approval. You make the final publish decision.
 ```
 

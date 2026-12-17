@@ -388,14 +388,14 @@ function scTrendFromReport(r) {
 function scTrendCard(t, i) {
   const v = SC.VERDICT[t.verdict] || 'maybe';
   const lead = (t.sources || []).find((x) => (SC_PREV[x.url] || {}).image);
-  return `<article class="tr-card sp-card v-${v}${lead ? ' has-pic' : ''}" data-trend="${escapeHtml(t.id)}" style="--i:${i}" tabindex="0" role="button" aria-label="${escapeHtml(t.name)}: ${escapeHtml(t.verdict)}. Open full screen.">
+  return `<article class="tr-card sp-card v-${v}${lead ? ' has-pic' : ''}" data-trend="${escapeHtml(t.id)}" style="--i:${i}">
     ${lead ? scPicHtml(lead.url, { cls: 'sc-pic tr-pic' }) : ''}
     <div class="tr-top"><span class="tr-verdict">${escapeHtml(t.verdict || 'Checked')}</span>${t.timing ? `<span class="tr-timing">${licon('clock', 12)}${escapeHtml(SC.TIMING[t.timing] || t.timing)}</span>` : ''}</div>
     <h3>${escapeHtml(t.name)}</h3>
     ${t.platforms.length || t.evidence ? `<div class="tr-plat">${t.platforms.map((p) => `<span>${p === 'Web' ? licon('globe', 12) : brandIcon(platformId(p), 16)}${escapeHtml(p)}</span>`).join('')}${t.evidence ? `<em>${escapeHtml(t.evidence)}</em>` : ''}</div>` : ''}
     ${t.what ? `<p class="tr-what">${escapeHtml(t.what)}</p>` : ''}
     <ul class="tr-fit">${SC.FIT.map(([k, label]) => { const x = t.scores[k]; return x ? `<li class="f-${SC.SCORE[x.score] || 'partly'}" title="${escapeHtml(x.why || '')}"><i></i>${label}</li>` : ''; }).join('')}</ul>
-    <footer>${t.verdict !== 'Skip' && (t.postIdea || t.how) ? `<button type="button" class="run-btn tr-make" data-stop data-tr-make>Make from this</button>` : ''}<span class="dt-icon tr-more sc-full-btn" title="Full screen" aria-hidden="true">${licon('maximize-2', 17)}</span></footer>
+    <footer>${t.verdict !== 'Skip' && (t.postIdea || t.how) ? `<button type="button" class="run-btn tr-make" data-stop data-tr-make>Make from this</button>` : ''}<button type="button" class="dt-icon tr-more sc-full-btn" title="Full screen" aria-label="${escapeHtml(t.name)}, full screen">${licon('maximize-2', 17)}</button></footer>
   </article>`;
 }
 
@@ -450,7 +450,6 @@ function scBindTrendCards(root, list) {
     const make = card.querySelector('[data-tr-make]');
     if (make) make.addEventListener('click', () => scTrendMake(byId[card.dataset.trend]));
     card.addEventListener('click', open);
-    card.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(e); } });
   });
 }
 

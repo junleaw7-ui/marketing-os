@@ -19,6 +19,7 @@ const SIZES = { computer: { width: 1280, height: 800 }, phone: { width: 390, hei
   const rows = [];
   for (const [size, viewport] of Object.entries(SIZES)) {
     const page = await browser.newPage({ viewport, isMobile: size === 'phone', hasTouch: size === 'phone' });
+    if (process.env.THEME) await page.addInitScript((t) => { try { localStorage.setItem('theme', t); } catch (e) { /* about:blank */ } }, process.env.THEME);
     let errors = [];
     page.on('pageerror', (e) => errors.push(e.message.slice(0, 160)));
     await page.goto(`${base}/#/`); await page.waitForTimeout(2000);
@@ -40,7 +41,7 @@ const SIZES = { computer: { width: 1280, height: 800 }, phone: { width: 390, hei
       const name = (r.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '') || 'home');
       await page.screenshot({ path: path.join(out, 'pages', `${size}-${name}.jpg`), type: 'jpeg', quality: 60 });
       const title = await page.evaluate(() => (document.querySelector('#view h1') || {}).innerText || '');
-      rows.push({ size, route: r, title, ms, wide: Math.max(0, wide), errors, passes: res.passes.length, violations: res.violations.map((v) => ({ id: v.id, impact: v.impact, n: v.nodes.length, help: v.help, where: v.nodes.slice(0, 4).map((x) => ({ at: x.target.join(' '), why: (x.any[0] || x.all[0] || {}).message || '' })) })) });
+      rows.push({ size, route: r, title, ms, wide: Math.max(0, wide), errors, passes: res.passes.length, violations: res.violations.map((v) => ({ id: v.id, impact: v.impact, n: v.nodes.length, help: v.help, where: v.nodes.slice(0, 40).map((x) => ({ at: x.target.join(' '), why: (x.any[0] || x.all[0] || {}).message || '' })) })) });
       console.log(`${size} ${r} "${title}" ${ms}ms wide ${Math.max(0, wide)} ${res.violations.map((v) => `${v.id}:${v.nodes.length}`).join(' ') || 'clean'}${errors.length ? ` ERR ${errors.join('|')}` : ''}`);
     }
     await page.close();

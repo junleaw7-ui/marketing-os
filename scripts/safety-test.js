@@ -9,6 +9,9 @@ const { createBackups } = require('../backup');
 const { createActions } = require('../actions');
 const { buildActivity } = require('../activity');
 const { PLAIN_RUN_ARGS } = require('../connectors');
+const { createBrandCheck } = require('../brand-check');
+const { createLibrary } = require('../library');
+const { unwrapLines } = require('../unwrap');
 
 let passed = 0;
 async function test(name, fn) {
@@ -114,6 +117,26 @@ const put = (root, rel, text) => { const f = path.join(root, rel); fs.mkdirSync(
     const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
     assert.ok(server.includes('connectorRun ? connectorRun.args : ONLINE ? [] : PLAIN_RUN_ARGS'));
     assert.strictEqual((server.match(/execFile\('claude'/g) || []).length, 1, 'every run starts in one place');
+  });
+
+  await test('the brand check compares with what the owner gave, and is quiet about it', () => {
+    const r = temp();
+    put(r, 'BRAND.md', '# Shop\n## About\n- Phone 012-560 5388\n- Open Monday to Friday, 9am to 6pm\n## No-go list\n- Never say "miracle"\n');
+    put(r, 'memory/library.json', JSON.stringify({ products: [{ name: 'Scalp Care Shampoo', for: 'oily scalp', price: 'RM48' }] }));
+    const check = createBrandCheck({ library: createLibrary({ root: r, clientsDir: path.join(r, 'clients') }), brandPathOf: () => path.join(r, 'BRAND.md'), competitorsOf: () => ['Hairizon'], now: () => new Date(2026, 11, 17) });
+    const brief = 'New kit at RM89, 20% off until Sunday';
+    const of = (preview, extra = {}) => check({ preview, brief, ...extra }).join(' | ');
+    assert.strictEqual(of('New kit, RM89, 20% off until Sunday. Scalp Care Shampoo is RM48. Open 9am to 6pm. WhatsApp +60 12-560 5388.'), '');
+    for (const [bad, says] of [['Only RM37.50', /Price RM37.50/], ['Get 50% off', /50% off/], ['Beli satu percuma satu', /Beli satu/], ['WhatsApp 019-888 1234', /Phone number/], ['It cures dandruff', /medical/], ['Stops hair loss fast', /medical/], ['Better than Hairizon', /competitor/], ['Trusted by 5,000 salons', /prove it/], ['"So soft after one wash" - Siti', /really said/], ['Contains keratin', /keratin/], ['We open at 8am', /Opening time/], ['A miracle', /avoid/], ['On Monday 2 January', /Saturday/]]) assert.match(of(bad), says, bad);
+    assert.match(of('Hello', { summary: 'WhatsApp broadcast' }), /opt out/);
+    assert.strictEqual(of('We had 48 orders since Monday 14 Dec.', { brief: '48 Shopee orders' }), '');
+    assert.strictEqual(of('1. "What does a scalp brush do?" — Curiosity'), '');
+    assert.strictEqual(of('Our hair treatments suit dry hair. The talk is at 2pm.'), '');
+  });
+  await test('a "Week 2" heading is never joined to the line before it', () => {
+    const line = '- Instagram: start the year with your scalp and a question on how often you wash, for caption-writing';
+    assert.strictEqual(unwrapLines(`${line}\nWeek 2 (Mon 4 – Sun 10 Jan):\n- Next`), `${line}\nWeek 2 (Mon 4 – Sun 10 Jan):\n- Next`);
+    assert.strictEqual(unwrapLines('This is a sentence that the model broke in the middle of\nthe line.'), 'This is a sentence that the model broke in the middle of the line.');
   });
 
   console.log(`\n${passed} passed`);

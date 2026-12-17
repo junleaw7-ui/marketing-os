@@ -24,7 +24,7 @@
   const bellHtml = (where) => `
     <div class="bell" data-bell="${where}">
       <button type="button" class="icon-btn bell-btn" aria-haspopup="dialog" aria-expanded="false" aria-label="Alerts">
-        ${licon('bell', where === 'side' ? 18 : 20)}<span class="bell-count" hidden></span>
+        ${licon('bell', where === 'side' ? 18 : 20)}<span class="bell-count" aria-hidden="true" hidden></span>
       </button>
     </div>`;
 
@@ -51,7 +51,7 @@
       }
       el.hidden = !n;
     });
-    document.querySelectorAll('.bell-btn').forEach((b) => b.setAttribute('aria-label', unread ? `Alerts, ${unread} new` : 'Alerts'));
+    document.querySelectorAll('.bell-btn').forEach((b) => b.setAttribute('aria-label', unread ? `Alerts, ${unread > 9 ? '9+' : unread} new` : 'Alerts'));
   }
 
   function itemHtml(n, i) {

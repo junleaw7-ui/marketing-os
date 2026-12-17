@@ -158,7 +158,7 @@ h1, h2, h3, h4 { font-family: var(--font-display); letter-spacing: -0.018em; }
 /* Prominent button: filled tint with a glass sheen. */
 .run-btn, .approval-actions .approve-btn, .approval-actions .confirm-btn {
   background: var(--accent-fill);
-  color: #fff;
+  color: #161514;
   font-weight: 600;
   letter-spacing: -0.01em;
   box-shadow: 0 6px 18px color-mix(in srgb, var(--accent-fill) 35%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.28);
@@ -219,8 +219,8 @@ h1, h2, h3, h4 { font-family: var(--font-display); letter-spacing: -0.018em; }
 }
 .guide-skill { background: var(--fill); color: var(--text-primary); }
 .guide-skill:hover { background: var(--accent-soft); color: var(--accent); }
-.next-chip:hover { background: var(--accent-fill); color: #fff; }
-.studio-pick input:checked + span { background: var(--accent-fill); color: #fff; }
+.next-chip:hover { background: var(--accent-fill); color: #161514; }
+.studio-pick input:checked + span { background: var(--accent-fill); color: #161514; }
 
 /* ---------- Segmented controls ---------- */
 

@@ -144,7 +144,7 @@
 .idea-kind { border: 1px solid var(--border); background: var(--surface); border-radius: 999px; padding: 6px 14px; font: inherit; font-size: var(--fs-sm); cursor: pointer; color: var(--text-secondary); transition: background 0.2s, color 0.2s, border-color 0.2s, transform 0.15s; }
 .idea-kind em { font-style: normal; font-size: var(--fs-xs); opacity: 0.75; margin-left: 4px; }
 .idea-kind:hover { transform: translateY(-1px); border-color: var(--accent); }
-.idea-kind.is-on { background: var(--accent-fill); border-color: var(--accent-fill); color: #fff; }
+.idea-kind.is-on { background: var(--accent-fill); border-color: var(--accent-fill); color: #161514; }
 .idea-ways { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0 0 10px; }
 .idea-ways-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 @media (max-width: 640px) { .idea-ways, .idea-ways-2 { grid-template-columns: 1fr; } }
@@ -153,7 +153,7 @@
 .idea-way:hover:not(:disabled) { transform: translateY(-3px); box-shadow: 0 16px 34px -18px rgba(20, 20, 30, 0.35); border-color: var(--accent); }
 .idea-way:disabled { opacity: 0.6; cursor: wait; }
 .idea-way.is-marked { border-color: color-mix(in srgb, var(--accent) 50%, var(--border)); background: color-mix(in srgb, var(--accent) 4%, var(--surface)); }
-.idea-way > em { position: absolute; top: -10px; right: 14px; padding: 2px 10px; border-radius: 999px; background: var(--accent-fill); color: #fff; font-style: normal; font-size: var(--fs-xs); font-weight: 600; }
+.idea-way > em { position: absolute; top: -10px; right: 14px; padding: 2px 10px; border-radius: 999px; background: var(--accent-fill); color: #161514; font-style: normal; font-size: var(--fs-xs); font-weight: 600; }
 .idea-way-ico { display: inline-flex; width: 40px; height: 40px; border-radius: 12px; align-items: center; justify-content: center; background: var(--surface-2); color: var(--accent); }
 .idea-way b { font-size: var(--fs-lg); }
 .idea-way small { color: var(--text-secondary); font-size: var(--fs-sm); line-height: 1.4; }
@@ -169,7 +169,7 @@
 .af-steps li span { display: inline-flex; width: 20px; height: 20px; border-radius: 50%; align-items: center; justify-content: center; background: var(--surface); font-weight: 600; }
 .af-steps li.is-done { color: var(--text-secondary); }
 .af-steps li.is-done span { background: var(--series-3); color: #fff; }
-.af-steps li.is-on { background: var(--accent-fill); color: #fff; font-weight: 600; }
+.af-steps li.is-on { background: var(--accent-fill); color: #161514; font-weight: 600; }
 .af-steps li.is-on span { background: #fff; color: var(--accent); }
 .af-top { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; font-size: var(--fs-md); }
 .af-top .link-btn { margin-left: auto; }
@@ -182,7 +182,7 @@
 .af-kinds { display: flex; gap: 8px; flex-wrap: wrap; }
 .af-kind { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--border); background: var(--surface); border-radius: 999px; padding: 6px 14px; font: inherit; font-size: var(--fs-sm); cursor: pointer; color: var(--text-secondary); transition: background 0.2s, color 0.2s, border-color 0.2s, transform 0.15s; }
 .af-kind:hover { transform: translateY(-1px); border-color: var(--accent); }
-.af-kind.is-on { background: var(--accent-fill); border-color: var(--accent-fill); color: #fff; }
+.af-kind.is-on { background: var(--accent-fill); border-color: var(--accent-fill); color: #161514; }
 .af-ways { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 @media (max-width: 768px) { .af-ways { grid-template-columns: 1fr; } }
 .af-way { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; text-align: left; padding: 14px; border-radius: 14px; border: 1px solid var(--border); background: var(--surface); font: inherit; color: inherit; cursor: pointer;
@@ -200,7 +200,7 @@
 .af-opt:hover { transform: translateY(-3px) scale(1.01); box-shadow: 0 16px 30px -16px rgba(20, 20, 30, 0.4); border-color: var(--accent); }
 .af-opt img { display: block; width: 100%; aspect-ratio: 9 / 16; object-fit: cover; }
 .af-cap { position: absolute; inset: auto 0 0 0; padding: 18px 8px 7px; font-size: var(--fs-xs); line-height: 1.3; color: #fff; background: linear-gradient(transparent, rgba(0, 0, 0, 0.72)); }
-.af-tag { position: absolute; top: 6px; left: 6px; padding: 2px 8px; border-radius: 999px; font-size: var(--fs-xs); font-weight: 600; background: var(--accent-fill); color: #fff; }
+.af-tag { position: absolute; top: 6px; left: 6px; padding: 2px 8px; border-radius: 999px; font-size: var(--fs-xs); font-weight: 600; background: var(--accent-fill); color: #161514; }
 .af-check { display: flex; gap: 6px; align-items: center; font-size: var(--fs-sm); }
 .af-own { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .af-own input { flex: 1 1 220px; }
@@ -214,7 +214,7 @@
 .af-shot.needs { border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); }
 .af-pic { position: relative; border-radius: 10px; overflow: hidden; background: var(--surface-2); aspect-ratio: 9 / 16; display: flex; align-items: center; justify-content: center; color: var(--text-tertiary); }
 .af-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.af-letter { position: absolute; top: 6px; left: 6px; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; font-size: var(--fs-xs); font-weight: 700; background: var(--accent-fill); color: #fff; }
+.af-letter { position: absolute; top: 6px; left: 6px; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; font-size: var(--fs-xs); font-weight: 700; background: var(--accent-fill); color: #161514; }
 .af-letter.n { background: rgba(0, 0, 0, 0.55); }
 figcaption .af-letter { position: static; margin-right: 4px; }
 .af-clip { position: absolute; bottom: 6px; left: 6px; display: inline-flex; gap: 4px; align-items: center; padding: 2px 8px; border-radius: 999px; font-size: var(--fs-xs); background: rgba(0, 0, 0, 0.6); color: #fff; }

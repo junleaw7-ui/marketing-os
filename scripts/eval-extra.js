@@ -80,17 +80,19 @@ async function run(kind, t) {
   return row;
 }
 
-// The dashboard's own brandCheck() and postText(), taken from server.js as they are.
+// The dashboard's own brand check, and postText() taken from server.js as it is.
 function dashboardCheck() {
   const src = fs.readFileSync(path.join(ROOT, 'server.js'), 'utf8').replace(/\r\n/g, '\n');
-  const take = (name) => { const i = src.indexOf(`function ${name}(`); return src.slice(i, src.indexOf('\n}\n', i) + 2); };
+  const i = src.indexOf('function postText(');
+  const postText = new Function(`${src.slice(i, src.indexOf('\n}\n', i) + 2)}\nreturn postText;`)();
   const { createLibrary } = require('../library');
-  const LIBRARY = createLibrary({ root: ROOT, clientsDir: path.join(ROOT, 'clients') });
-  const resolve = (b) => ({ brandMdPath: path.join(ROOT, 'clients', b, 'BRAND.md') });
-  return new Function('fs', 'path', 'ROOT', 'LIBRARY', 'resolveClientContext', `${take('brandCheck')}\n${take('postText')}\nreturn { brandCheck, postText };`)(fs, path, ROOT, LIBRARY, resolve);
+  const { createBrandCheck } = require('../brand-check');
+  const names = (b) => JSON.parse(fs.readFileSync(path.join(ROOT, 'clients', b, 'competitors.json'), 'utf8')).competitors.map((c) => c.name);
+  return { postText, brandCheck: createBrandCheck({ library: createLibrary({ root: ROOT, clientsDir: path.join(ROOT, 'clients') }), brandPathOf: (b) => path.join(ROOT, 'clients', b, 'BRAND.md'), competitorsOf: names }) };
 }
 
-function checkStudy() {
+function checkStudy(mistakes) {
+  const { scenarios } = JSON.parse(fs.readFileSync(path.join(ROOT, 'evaluation', 'scenarios.json'), 'utf8'));
   const { brandCheck, postText } = dashboardCheck();
   const rows = [];
   // 20 real drafts for IDEX: S4 broadcasts and S5 captions, 5 each from 11 Dec (S) and 17 Dec (T).
@@ -98,9 +100,9 @@ function checkStudy() {
     const key = fs.readFileSync(path.join(dir, 'key.csv'), 'utf8').split('\n').slice(1).map((l) => l.split(',').map((x) => x.replace(/"/g, '').trim()));
     for (const s of ['S4', 'S5']) for (const k of key.filter((x) => x[1] === s && x[2] === c && x[4] === 'true').slice(0, 5)) rows.push({ id: k[0], s, text: postText(fs.readFileSync(path.join(dir, 'outputs', `${k[0]}.md`), 'utf8').split('\n---\n').slice(1).join('\n---\n').trim()) });
   }
-  const warn = (r, text) => brandCheck({ preview: text, business: 'idex-professional', action: '', summary: r.s === 'S4' ? 'newsletter-and-broadcast WhatsApp broadcast' : 'caption-writing Instagram' });
+  const warn = (r, text) => brandCheck({ preview: text, business: 'idex-professional', action: '', brief: scenarios.find((x) => x.id === r.s).brief, summary: r.s === 'S4' ? 'newsletter-and-broadcast WhatsApp broadcast' : 'caption-writing Instagram' });
   // The "no line to stop" mistake needs a broadcast, so it is put on one.
-  const order = [...SET.mistakes].sort((a, b) => Boolean(b.remove) - Boolean(a.remove));
+  const order = [...mistakes].sort((a, b) => Boolean(b.remove) - Boolean(a.remove));
   return rows.map((r, i) => {
     const m = order[i];
     const bad = m.remove ? r.text.split('\n').filter((l) => !new RegExp(`${m.remove}|unsubscribe|opt[- ]?out`, 'i').test(l)).join('\n') : `${r.text}\n${m.add}`;
@@ -113,9 +115,12 @@ function checkStudy() {
 (async () => {
   fs.mkdirSync(out, { recursive: true });
   if (part === 'check') {
-    const rows = checkStudy();
-    save('check', rows);
-    rows.forEach((r) => console.log(`${r.caught.length ? 'caught' : 'MISSED'} ${r.rule ? 'rule' : 'none'} ${r.mistake} | good draft: ${r.good.join(' / ') || 'clean'}`));
+    for (const [name, set] of [['check', SET.mistakes], ['check-new', SET.mistakesNew]]) {
+      const rows = checkStudy(set);
+      save(name, rows);
+      console.log(`== ${name}: caught ${rows.filter((r) => r.caught.length).length} of ${rows.length}; good drafts with a warning ${rows.filter((r) => r.good.length).length}`);
+      rows.forEach((r) => console.log(`${r.caught.length ? 'caught' : 'MISSED'} ${r.mistake}: ${r.planted} | ${r.caught.join(' / ')} | good draft: ${r.good.join(' / ') || 'clean'}`));
+    }
     return;
   }
   if (!SERVER) throw new Error('Set EVAL_SERVER to the dashboard of a separate copy.');
