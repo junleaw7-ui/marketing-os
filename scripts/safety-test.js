@@ -8,6 +8,7 @@ const { writeSafe } = require('../safe-write');
 const { createBackups } = require('../backup');
 const { createActions } = require('../actions');
 const { buildActivity } = require('../activity');
+const { PLAIN_RUN_ARGS } = require('../connectors');
 
 let passed = 0;
 async function test(name, fn) {
@@ -106,6 +107,13 @@ const put = (root, rel, text) => { const f = path.join(root, rel); fs.mkdirSync(
     assert.deepStrictEqual(items.map((x) => x.status), ['hand', 'paused', 'published']);
     assert.deepStrictEqual([items[2].group, items[2].approvedBy, items[2].post, items[2].links[0], items[2].steps.length], ['sent', 'owner (dashboard)', 't1', 'https://x', 3]);
     assert.ok(!JSON.stringify(items).includes('payload'));
+  });
+
+  await test('a run with no app may only read attached files, and sees no online apps', () => {
+    assert.deepStrictEqual(PLAIN_RUN_ARGS, ['--tools', 'Read', '--strict-mcp-config']);
+    const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+    assert.ok(server.includes('connectorRun ? connectorRun.args : ONLINE ? [] : PLAIN_RUN_ARGS'));
+    assert.strictEqual((server.match(/execFile\('claude'/g) || []).length, 1, 'every run starts in one place');
   });
 
   console.log(`\n${passed} passed`);

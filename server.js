@@ -6,7 +6,7 @@ const { execFile } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-const { createConnectors } = require('./connectors');
+const { createConnectors, PLAIN_RUN_ARGS } = require('./connectors');
 const { createActions } = require('./actions');
 const { selectMemory, briefExcerpt } = require('./memory');
 const { createPlans, parsePlanTasks, PICTURE_SKILLS, planningWeekStart, isoDate } = require('./plans');
@@ -815,7 +815,7 @@ function runClaudePlain(prompt, timeoutMs, callback, connectorRun = null) {
     );
     return undefined;
   }
-  const args = ['-p', '--model', SETTINGS.model, ...(connectorRun ? connectorRun.args : [])];
+  const args = ['-p', '--model', SETTINGS.model, ...(connectorRun ? connectorRun.args : ONLINE ? [] : PLAIN_RUN_ARGS)];
   const options = connectorRun
     ? { cwd: ROOT, timeout: connectorRun.timeoutMs || CONNECTOR_TIMEOUT_MS, env: connectorRun.env, maxBuffer: 20 * 1024 * 1024 }
     : { cwd: ROOT, timeout: timeoutMs || TIMEOUT_MS, maxBuffer: 20 * 1024 * 1024 };
@@ -828,7 +828,7 @@ function runClaudePlain(prompt, timeoutMs, callback, connectorRun = null) {
   // sees the prompt built here and nothing from this computer's own Claude
   // set-up (personal CLAUDE.md, Claude's notes, online apps).
   if (process.env.CLEAN_RUNS === '1') {
-    args.push('--setting-sources', 'project', '--settings', '{"claudeMdExcludes":["**/.claude/CLAUDE.md"]}', ...(connectorRun ? [] : ['--strict-mcp-config']));
+    args.push('--setting-sources', 'project', '--settings', '{"claudeMdExcludes":["**/.claude/CLAUDE.md"]}');
     options.env = { ...(options.env || process.env), CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1' };
   }
   const step = RUNS.stepper();

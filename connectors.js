@@ -15,6 +15,11 @@ const path = require('path');
 const { writeSafe } = require('./safe-write');
 const { execFileSync } = require('child_process');
 
+// A run with no app gets one tool only: Read, for the photos and PDFs a person
+// attached. Everything else, and the computer owner's own online apps (which
+// could send or post), is removed before the run starts.
+const PLAIN_RUN_ARGS = ['--tools', 'Read', '--strict-mcp-config'];
+
 function createConnectors(root) {
   const catalogPath = path.join(root, 'connectors.json');
   const statePath = path.join(root, 'connectors.local.json');
@@ -320,4 +325,4 @@ function createConnectors(root) {
   return { list, setLinked, forRun, forTools, parseStream, unclassified, recordsDir };
 }
 
-module.exports = { createConnectors };
+module.exports = { createConnectors, PLAIN_RUN_ARGS };
