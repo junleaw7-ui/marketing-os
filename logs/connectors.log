@@ -90,3 +90,46 @@
 2026-12-07T15:19:34.070Z gmail-read tsh-resources-berhad seen=9 added=0
 2026-12-07T15:22:28.610Z gmail-read tsh-resources-berhad seen=9 added=0
 2026-12-07T16:02:54.067Z gmail-read tsh-resources-berhad seen=9 added=0
+2026-12-07T16:33:57.275Z gmail-read tsh-resources-berhad seen=9 added=0
+2026-12-08T06:44:45.242Z gmail-read tsh-resources-berhad seen=8 added=5
+2026-12-08T06:45:48.956Z gmail-read tsh-resources-berhad seen=8 added=0
+2026-12-08T06:47:51.474Z gmail-read tsh-resources-berhad seen=8 added=0
+2026-12-08T06:54:08.014Z gmail-read tsh-resources-berhad seen=8 added=0
+2026-12-08T11:21:26.257Z gmail-read tsh-resources-berhad seen=7 added=1
+2026-12-08T11:22:27.986Z gmail-read tsh-resources-berhad seen=7 added=0
+2026-12-08T11:26:13.202Z gmail-read tsh-resources-berhad seen=7 added=0
+2026-12-08T11:28:24.656Z gmail-read tsh-resources-berhad seen=7 added=0
+2026-12-08T11:32:20.458Z gmail-read tsh-resources-berhad seen=7 added=0
+2026-12-08T11:34:01.976Z gmail-read tsh-resources-berhad seen=7 added=0
+2026-12-08T11:35:49.981Z gmail-read tsh-resources-berhad seen=7 added=0
+2026-12-08T11:41:10.993Z gmail-read tsh-resources-berhad seen=7 added=0
+2026-12-08T11:47:20.145Z gmail-read tsh-resources-berhad seen=7 added=0
+2026-12-08T11:51:30.821Z gmail-read tsh-resources-berhad seen=7 added=0
+2026-12-08T11:53:12.493Z gmail-read tsh-resources-berhad seen=7 added=0
+2026-12-08T11:54:57.256Z gmail-read tsh-resources-berhad seen=7 added=0
+2026-12-08T11:56:18.849Z gmail-read tsh-resources-berhad seen=7 added=0
+2026-12-08T12:39:18.004Z gmail-read tsh-resources-berhad seen=7 added=0
+2026-12-08T13:07:49.620Z gmail-read tsh-resources-berhad seen=7 added=0
+2026-12-08T13:15:38.143Z gmail-read tsh-resources-berhad seen=7 added=0
+2026-12-08T13:22:44.033Z gmail-read tsh-resources-berhad seen=7 added=0
+2026-12-08T15:08:17.971Z gmail-read tsh-resources-berhad seen=9 added=2
+2026-12-08T15:26:00.906Z gmail-read tsh-resources-berhad seen=9 added=0
+2026-12-08T15:37:19.218Z gmail-read tsh-resources-berhad seen=9 added=0
+2026-12-08T15:40:04.016Z gmail-read tsh-resources-berhad seen=9 added=0
+2026-12-08T15:43:50.560Z gmail-read tsh-resources-berhad seen=9 added=0
+2026-12-09T10:12:22.785Z newsletter-and-broadcast idex-professional Business records: list_tables
+2026-12-09T10:13:24.593Z caption-writing idex-professional Business records: list_tables; Business records: read_table
+2026-12-09T14:55:13.130Z hook-writing root Meta (Facebook and Instagram): ig_media
+2026-12-09T14:56:04.319Z hook-writing root Meta (Facebook and Instagram): ig_media; Meta (Facebook and Instagram): ig_profile
+2026-12-09T14:56:54.580Z performance-mining root Meta (Facebook and Instagram): ig_profile; Meta (Facebook and Instagram): ig_media; Meta (Facebook and Instagram): page_insights
+2026-12-09T14:58:25.828Z content-strategy-and-bets root Meta (Facebook and Instagram): page_posts; Meta (Facebook and Instagram): ig_media; Meta (Facebook and Instagram): page_insights
+2026-12-09T15:53:37.897Z caption-writing idex-professional Business records: list_tables; Business records: read_table
+2026-12-09T17:00:04.507Z link meta-post tsh-resources-berhad
+2026-12-09T17:00:06.738Z unlink meta-post tsh-resources-berhad
+2026-12-10T14:52:53.838Z link canva idex-professional
+2026-12-10T14:53:22.529Z [canva] idex-professional upload OK 10290 bytes media=MAHdVoTddxI
+2026-12-10T14:53:45.289Z [canva] idex-professional post-88b8478a8a87#1796914402535 FAIL list-brand-kits,create-design Canva credit quota exceeded — the account has run out of AI design credits.
+2026-12-10T14:54:01.099Z [canva] idex-professional post-88b8478a8a87#1796914402535 recover: none found
+2026-12-10T14:55:08.290Z [canva] idex-professional post-88b8478a8a87#1796914488439 FAIL list-brand-kits,create-design Canva credit quota exceeded — the account has run out of AI design credits.
+2026-12-10T14:55:27.281Z [canva] idex-professional post-88b8478a8a87#1796914488439 recover: none found
+2026-12-10T14:56:12.765Z [canva] idex-professional ai-picture FAIL Canva's generate-image API returned a response without a jobId — the media reference MAHdVoTddxI may not be accessible from this account, or the Canva connection may need re-authorising.

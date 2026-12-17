@@ -261,3 +261,76 @@
 2026-12-07T15:16:31.747Z reply-and-route 22659ms
 2026-12-07T15:53:30.278Z library-website 120074ms
 2026-12-07T15:55:38.647Z library-website 100797ms
+2026-12-08T12:58:25.341Z about-read-setup 38454ms
+2026-12-08T13:00:29.382Z about-read-profile 39219ms
+2026-12-08T15:45:43.322Z audience-analysis 54008ms
+2026-12-08T15:46:23.219Z topic-list 12988ms
+2026-12-08T16:20:11.279Z competitor-suggest 56032ms
+2026-12-08T16:21:23.216Z content-strategy-and-bets 92879ms
+2026-12-08T16:22:26.217Z competitor-check 117006ms
+2026-12-08T16:25:39.912Z trend-find 173799ms
+2026-12-08T16:27:57.735Z competitor-check 37458ms
+2026-12-08T16:48:21.121Z reply-and-route 29699ms
+2026-12-09T02:39:09.159Z about-read-setup 20696ms
+2026-12-09T02:43:56.785Z about-read-setup 118296ms
+2026-12-09T10:09:39.162Z hook-writing 76691ms
+2026-12-09T10:10:21.879Z performance-mining 42322ms
+2026-12-09T10:11:37.735Z content-strategy-and-bets 75805ms
+2026-12-09T10:12:22.789Z newsletter-and-broadcast 45021ms
+2026-12-09T10:13:24.597Z caption-writing 61709ms
+2026-12-09T10:14:46.852Z ad-creative 82116ms
+2026-12-09T10:39:51.674Z about-read-profile 133425ms
+2026-12-09T10:50:55.791Z about-read-profile 156169ms
+2026-12-09T14:55:13.132Z hook-writing 86506ms
+2026-12-09T14:56:04.320Z hook-writing 21984ms
+2026-12-09T14:56:54.581Z performance-mining 49191ms
+2026-12-09T14:58:25.834Z content-strategy-and-bets 91224ms
+2026-12-09T15:38:57.539Z about-read-profile 240127ms
+2026-12-09T15:46:32.918Z competitor-check 35008ms
+2026-12-09T15:53:37.899Z caption-writing 70597ms
+2026-12-09T15:54:29.998Z about-read-profile 53035ms
+2026-12-09T16:41:46.863Z about-read-profile 225355ms
+2026-12-10T14:52:02.492Z media-prompt photo 37526ms
+2026-12-10T15:03:45.041Z reply-and-route 14576ms
+2026-12-10T15:19:58.534Z reply-and-route 31771ms
+2026-12-10T15:36:25.221Z reply-and-route 23091ms
+2026-12-10T16:36:05.525Z trend-find 199252ms
+2026-12-10T16:56:27.818Z competitor-check 42369ms
+2026-12-10T16:56:33.995Z competitor-check 48593ms
+2026-12-10T16:56:38.616Z competitor-suggest 61068ms
+2026-12-10T16:56:38.630Z competitor-check 53204ms
+2026-12-10T16:57:05.627Z competitor-check 79512ms
+2026-12-10T16:57:48.000Z competitor-analysis 88383ms
+2026-12-11T17:09:57.792Z media-prompt video 7457ms
+2026-12-11T17:14:06.648Z media-prompt video 6947ms
+2026-12-11T19:13:10.097Z media-prompt photo 8653ms
+2026-12-11T19:35:51.636Z media-prompt videoplan 7651ms
+2026-12-11T19:36:45.679Z media-prompt videoplan 9585ms
+2026-12-11T19:38:29.115Z media-prompt videoplan 13191ms
+2026-12-11T19:39:47.365Z media-prompt videoplan 11703ms
+2026-12-11T20:29:01.569Z video-ideas 13137ms
+2026-12-11T20:29:28.431Z video-ideas 12366ms
+2026-12-11T20:30:33.074Z video-ideas 9779ms
+2026-12-11T20:30:53.828Z script-writing 17447ms
+2026-12-13T08:42:51.097Z video-ideas 12594ms
+2026-12-13T08:43:22.531Z script-writing 9050ms
+2026-12-13T08:51:22.363Z reply-and-route 9051ms
+2026-12-13T12:28:32.718Z about-read-profile 32290ms
+2026-12-15T13:34:15.729Z caption-writing 8933ms
+2026-12-15T14:00:07.770Z trend-find 53351ms
+2026-12-15T14:47:07.614Z topic-tags 9526ms
+2026-12-15T14:47:45.011Z audience-analysis 17187ms
+2026-12-15T16:53:01.320Z ad-film-plan 17264ms
+2026-12-15T16:54:03.810Z ad-film-pick 11865ms
+2026-12-15T16:54:59.995Z ad-film-pick 13294ms
+2026-12-15T16:55:07.920Z ad-film-plan 18149ms
+2026-12-15T16:56:25.113Z ad-film-pick 37306ms
+2026-12-15T16:56:28.201Z ad-film-pick 36451ms
+2026-12-15T16:57:25.269Z ad-film-pick 13667ms
+2026-12-15T16:57:28.354Z ad-film-pick 24702ms
+2026-12-15T16:58:19.475Z ad-film-pick 21682ms
+2026-12-15T16:58:25.510Z ad-film-pick 27183ms
+2026-12-16T08:24:03.830Z caption-writing 9112ms
+2026-12-17T11:48:25.502Z ad-film-plan 8281ms
+2026-12-17T11:53:29.766Z caption-writing 30523ms
+2026-12-17T12:04:10.355Z reply-and-route 8668ms

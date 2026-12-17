@@ -286,3 +286,98 @@
 2026-12-07T16:01:21.453Z customers-import idex-professional added=4 updated=0 unchanged=0 skipped=1
 2026-12-07T16:01:25.917Z customers-vcf idex-professional list=1 size=2
 2026-12-07T16:04:49.491Z customers-import idex-professional added=4 updated=0 unchanged=0 skipped=0
+2026-12-08T10:42:07.090Z shop-sales-import idex-professional shopee added=61 repeated=0
+2026-12-08T10:42:07.114Z shop-sales-import idex-professional shopee added=0 repeated=61
+2026-12-08T12:57:34.029Z about-read setup onboarding files=1 pages=0 fields=0 facts=0 items=2 dropped=0
+2026-12-08T12:58:25.344Z about-read-setup onboarding
+2026-12-08T12:58:25.350Z about-read setup onboarding files=0 pages=5 fields=4 facts=0 items=0 dropped=15
+2026-12-08T13:00:29.383Z about-read-profile profile:tsh-resources-berhad
+2026-12-08T13:00:29.390Z about-read profile profile:tsh-resources-berhad files=0 pages=5 fields=0 facts=11 items=5 dropped=1
+2026-12-08T15:45:43.329Z audience-analysis SUCCESS
+2026-12-08T15:46:23.220Z topic-list idex-professional
+2026-12-08T16:20:11.282Z competitor-suggest idex-professional searches=4
+2026-12-08T16:21:23.224Z content-strategy-and-bets SUCCESS
+2026-12-08T16:22:26.223Z competitor-check idex-professional searches=4
+2026-12-08T16:25:39.914Z trend-find idex-professional searches=6
+2026-12-08T16:27:57.736Z competitor-check idex-professional searches=3
+2026-12-08T16:48:21.125Z reply-and-route SUCCESS
+2026-12-09T02:39:09.162Z about-read-setup onboarding
+2026-12-09T02:39:09.172Z about-read setup onboarding files=1 pages=0 fields=0 facts=0 items=0 dropped=0
+2026-12-09T02:43:56.787Z about-read-setup onboarding
+2026-12-09T02:43:56.799Z about-read setup onboarding files=0 pages=4 fields=6 facts=5 items=35 dropped=10
+2026-12-09T10:09:39.174Z hook-writing SUCCESS
+2026-12-09T10:10:21.886Z performance-mining SUCCESS
+2026-12-09T10:11:37.745Z content-strategy-and-bets SUCCESS
+2026-12-09T10:12:22.798Z newsletter-and-broadcast SUCCESS
+2026-12-09T10:13:24.608Z caption-writing SUCCESS
+2026-12-09T10:14:46.875Z ad-creative SUCCESS
+2026-12-09T10:39:51.679Z about-read-profile profile:idex-professional
+2026-12-09T10:39:51.712Z about-read profile profile:idex-professional files=0 pages=4 fields=0 facts=12 items=0 dropped=44
+2026-12-09T10:50:55.794Z about-read-profile profile:idex-professional
+2026-12-09T10:50:55.806Z about-read profile profile:idex-professional files=0 pages=4 fields=0 facts=8 items=44 dropped=0
+2026-12-09T14:55:13.146Z hook-writing SUCCESS
+2026-12-09T14:56:04.324Z hook-writing SUCCESS
+2026-12-09T14:56:54.583Z performance-mining SUCCESS
+2026-12-09T14:58:25.856Z content-strategy-and-bets SUCCESS
+2026-12-09T15:38:57.557Z about-read-profile profile:idex-professional FAIL
+2026-12-09T15:46:32.921Z competitor-check idex-professional searches=3
+2026-12-09T15:53:37.907Z caption-writing SUCCESS
+2026-12-09T15:54:30.057Z about-read-profile profile:tsh-resources-berhad
+2026-12-09T15:54:30.248Z about-read profile profile:tsh-resources-berhad files=0 pages=5 fields=0 facts=11 items=2 dropped=1
+2026-12-09T16:41:46.867Z about-read-profile profile:idex-professional
+2026-12-09T16:41:46.891Z about-read profile profile:idex-professional files=0 pages=49 fields=0 facts=8 items=44 dropped=1
+2026-12-09T16:41:59.982Z profile-save idex-professional SUCCESS
+2026-12-10T14:52:02.495Z media-prompt photo idex-professional SUCCESS
+2026-12-10T15:03:45.047Z reply-and-route SUCCESS
+2026-12-10T15:19:58.539Z reply-and-route SUCCESS
+2026-12-10T15:36:25.227Z reply-and-route SUCCESS
+2026-12-10T15:52:29.747Z customers-vcf idex-professional list=1 size=24
+2026-12-10T16:36:05.529Z trend-find idex-professional searches=6
+2026-12-10T16:56:27.821Z competitor-check idex-professional searches=3
+2026-12-10T16:56:34.013Z competitor-check idex-professional searches=4
+2026-12-10T16:56:38.617Z competitor-suggest idex-professional searches=4
+2026-12-10T16:56:38.632Z competitor-check idex-professional searches=3
+2026-12-10T16:57:05.628Z competitor-check idex-professional searches=4
+2026-12-10T16:57:48.005Z competitor-analysis SUCCESS
+2026-12-11T17:09:57.792Z media-prompt video idex-professional SUCCESS
+2026-12-11T17:14:06.648Z media-prompt video idex-professional SUCCESS
+2026-12-11T19:13:10.097Z media-prompt photo idex-professional SUCCESS
+2026-12-11T19:35:51.636Z media-prompt videoplan idex-professional FAIL
+2026-12-11T19:36:45.679Z media-prompt videoplan idex-professional SUCCESS
+2026-12-11T19:38:29.115Z media-prompt videoplan idex-professional SUCCESS
+2026-12-11T19:39:47.365Z media-prompt videoplan idex-professional SUCCESS
+2026-12-11T20:29:01.569Z video-ideas idex-professional SUCCESS
+2026-12-11T20:29:28.431Z video-ideas idex-professional SUCCESS
+2026-12-11T20:30:33.074Z video-ideas idex-professional SUCCESS
+2026-12-11T20:30:53.833Z script-writing SUCCESS
+2026-12-13T03:28:15.453Z business-goal idex-professional awareness
+2026-12-13T03:28:18.720Z business-goal idex-professional enquiries
+2026-12-13T03:28:21.518Z business-goal idex-professional awareness
+2026-12-13T08:42:51.097Z video-ideas idex-professional SUCCESS
+2026-12-13T08:43:22.538Z script-writing SUCCESS
+2026-12-13T08:51:22.368Z reply-and-route SUCCESS
+2026-12-13T11:47:56.399Z business-instagram idex-professional idex_professional
+2026-12-13T11:49:10.828Z business-instagram idex-professional idex_professional
+2026-12-13T12:02:53.495Z business-instagram idex-professional idex_professional
+2026-12-13T12:28:32.721Z about-read-profile profile:
+2026-12-13T12:28:32.744Z about-read profile profile: files=0 pages=34 fields=0 facts=11 items=27 dropped=1
+2026-12-15T05:25:33.719Z scripts-to-captions idex-professional 2
+2026-12-15T13:34:15.739Z caption-writing SUCCESS
+2026-12-15T14:00:07.774Z trend-find marketing-os searches=5
+2026-12-15T14:47:07.615Z topic-tags marketing-os
+2026-12-15T14:47:07.628Z topic-tags marketing-os tagged=25 left=0
+2026-12-15T14:47:45.018Z audience-analysis SUCCESS
+2026-12-15T16:53:01.323Z ad-film-plan marketing-os
+2026-12-15T16:54:03.810Z ad-film-pick marketing-os
+2026-12-15T16:54:59.996Z ad-film-pick marketing-os
+2026-12-15T16:55:08.293Z ad-film-plan marketing-os
+2026-12-15T16:56:25.120Z ad-film-pick marketing-os
+2026-12-15T16:56:28.203Z ad-film-pick marketing-os
+2026-12-15T16:57:25.272Z ad-film-pick marketing-os
+2026-12-15T16:57:28.356Z ad-film-pick marketing-os
+2026-12-15T16:58:19.486Z ad-film-pick marketing-os
+2026-12-15T16:58:25.513Z ad-film-pick marketing-os
+2026-12-16T08:24:03.836Z caption-writing SUCCESS
+2026-12-17T11:48:25.504Z ad-film-plan marketing-os FAIL
+2026-12-17T11:53:29.768Z caption-writing FAIL
+2026-12-17T12:04:10.360Z reply-and-route FAIL
