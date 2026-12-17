@@ -228,6 +228,7 @@ a:hover > .licon *, button:hover > .licon *, a:hover > [data-icon] .licon *, but
 .sidebar {
   position: sticky;
   top: 0;
+  z-index: 40; /* the Alerts box opens from here over the page */
   flex: 0 0 auto;
   width: var(--side-w);
   height: 100vh;
