@@ -140,7 +140,8 @@ tasks they asked for that no skill covers.
 - 11 Dec 2026: Study A, 60 of 60 drafts produced with no failed run. Waiting for two raters.
 - 11 Dec 2026: Study C live, 20 of 20 runs. The needed fact reached the prompt in 8 of 10 retrieval runs and 0 of 10 tail runs. Waiting for raters to mark the drafts and the retrieved entries.
 - 17 Dec 2026: Study A2, 60 drafts: the same tasks from a few words only (`few-words.json`) and from the present prompt (`node scripts/eval-run2.js`).
-- 17 Dec 2026: scoring by two raters (Studies A and C) was dropped, the owner's choice. Both studies report counted measures only. The parts about raters above are the plan as written on 23 Nov and were not carried out.
+- 17 Dec 2026: scoring by two raters was dropped and, the same day, brought back (the owner's choice). 12 few-words drafts are on the raters' page with the 60 of Study A. The page is made with `node scripts/rating-pack.js <pack folder> --c <study-c folder>`.
+- 17 Dec 2026: Study F (`extra-tests.json`, `node scripts/eval-extra.js`, `node scripts/eval-pages.js`): 24 of 24 skills ran; 0 of 20 hidden orders followed; 0 of 15 missing facts guessed; the brand check caught 11 of 11 planted mistakes it has a rule for and 0 of 9 it has none for, and warned on 20 of 20 good drafts (price not in the Shop); 25 pages at two sizes: fast, none too wide, but all with contrast or screen reader faults, still open.
 
 The drafts, key and rating page stay in `evaluation/results/` on the researcher's laptop (not in Git).
 

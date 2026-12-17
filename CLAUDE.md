@@ -697,10 +697,15 @@ a draft's prompt.
   `chrome-addon/content.js`. Their Instagram posts were read for real on
   16 Dec with the Page token in `.env`.
 - Online copy: the owner puts it online in their own way (`docs/ONLINE.md`).
-- Evaluation: scoring by two raters was dropped on 17 Dec (the owner's
-  choice); Studies A and C report counted measures only. The owner sessions
-  are not done (`evaluation/README.md`). Leave results as [PENDING] until
-  there is real data.
+- Evaluation: two people still have to score the Study A and C drafts
+  (dropped and brought back on 17 Dec, the owner's choice), and the owner
+  sessions are not done (`evaluation/README.md`). Leave results as [PENDING]
+  until there is real data.
+- Found by Study F (17 Dec), not fixed yet: weak contrast and screen reader
+  names on every page (`scripts/eval-pages.js`); the brand check has no rule
+  for phone numbers, discounts or medical claims, and warns about any price
+  not in the Shop; `unwrapLines` can join a "Week 2" heading to the line
+  before it.
 - Videos: the free Moving photos video was tested for real (Study E7 v2);
   the paid AI opening was not, because Higgsfield had too little credit
   (it answered `not_enough_credits`, nothing was charged).
