@@ -245,11 +245,18 @@ async function pasteInto({ sceneFile, cutoutFile, cutBox, box, outFile }) {
 // empty W x H picture: standing in the middle, its bottom at 86% of the
 // height, at most 55% as tall and 60% as wide as the picture.
 // box: [ymin, xmin, ymax, xmax] from 0 to 1000, as Gemini gives boxes.
-function placeBox({ cutBox, W, H }) {
+// look (Ad film, 17 Dec 2026): close, medium or wide, and left, middle or
+// right, so the shots of one film do not all show the product the same way.
+const LOOK_SIZE = { close: { w: 0.82, h: 0.66, bottom: 0.93 }, medium: { w: 0.6, h: 0.5, bottom: 0.87 }, wide: { w: 0.42, h: 0.34, bottom: 0.84 } };
+const LOOK_SIDE = { left: 0.33, middle: 0.5, right: 0.67 };
+function placeBox({ cutBox, W, H, look = null }) {
+  const L = (look && LOOK_SIZE[look.size]) || { w: 0.6, h: 0.55, bottom: 0.86 };
   const pw = cutBox.x1 - cutBox.x0 + 1; const ph = cutBox.y1 - cutBox.y0 + 1;
-  const scale = Math.min((0.6 * W) / pw, (0.55 * H) / ph);
+  const scale = Math.min((L.w * W) / pw, (L.h * H) / ph);
   const w = Math.max(1, Math.round(pw * scale)); const h = Math.max(1, Math.round(ph * scale));
-  const x = Math.round(W / 2 - w / 2); const y = Math.round(0.86 * H - h);
+  const mid = look && look.size !== 'close' ? LOOK_SIDE[look.side] || 0.5 : 0.5;
+  // Always at least 4% of the width away from the edge.
+  const x = Math.round(Math.min(Math.max(mid * W - w / 2, 0.04 * W), 0.96 * W - w)); const y = Math.round(L.bottom * H - h);
   const k = (v, n) => Math.round((v / n) * 1000);
   return { x, y, w, h, box: [k(y, H), k(x, W), k(y + h, H), k(x + w, W)] };
 }
@@ -257,10 +264,10 @@ function placeBox({ cutBox, W, H }) {
 // The real product alone on a plain light-grey picture, for the image model
 // to draw a scene around. Returns { box } (placeBox's).
 const GREY = 236;
-async function placeOnCanvas({ cutoutFile, cutBox, W, H, outFile }) {
+async function placeOnCanvas({ cutoutFile, cutBox, W, H, outFile, look = null }) {
   const { w: cw, h: ch } = await size(cutoutFile);
   const cut = await readRgba(cutoutFile, cw, ch);
-  const at = placeBox({ cutBox, W, H });
+  const at = placeBox({ cutBox, W, H, look });
   const pw = cutBox.x1 - cutBox.x0 + 1; const ph = cutBox.y1 - cutBox.y0 + 1;
   const planes = [0, 1, 2, 3].map((c) => {
     const p = new Uint8Array(pw * ph);

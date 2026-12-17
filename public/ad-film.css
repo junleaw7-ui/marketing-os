@@ -264,3 +264,13 @@ figcaption .af-letter { position: static; margin-right: 4px; }
 .af-kept .icon-btn { position: absolute; top: 4px; right: 4px; background: var(--surface); border-radius: 999px; opacity: 0; transition: opacity 0.2s; }
 .af-kept:hover .icon-btn, .af-kept .icon-btn:focus-visible { opacity: 1; }
 @media (hover: none) { .af-kept .icon-btn { opacity: 1; } }
+/* A shot's first and last moment side by side, and its clip playing (17 Dec 2026). */
+.af-pic.is-two { aspect-ratio: 9 / 8; display: grid; grid-template-columns: 1fr 1fr; gap: 3px; }
+.af-pic.is-two > span:not(.af-letter):not(.af-when) { display: flex; align-items: center; justify-content: center; }
+.af-pic video { width: 100%; height: 100%; object-fit: cover; display: block; background: #000; }
+.af-when { position: absolute; bottom: 6px; left: 6px; padding: 1px 8px; border-radius: 999px; font-size: var(--fs-xs); background: rgba(0, 0, 0, 0.6); color: #fff; }
+.af-when.is-end { left: calc(50% + 7px); }
+.af-again { align-self: flex-start; display: inline-flex; align-items: center; gap: 5px; text-align: left; }
+.af-kind:disabled { opacity: 0.55; cursor: default; transform: none; }
+.af-kind.is-on .af-muted { color: inherit; }
+.af-row:has(.af-shot) { grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr)); }

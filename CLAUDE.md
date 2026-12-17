@@ -306,15 +306,22 @@ asks Do it for me / Let me choose / Change the idea first and starts a video
 post. The **Ad film** (`ad-film.js`, `public/ad-film-view.js`; in a video
 post's Video step, the fourth kind beside Moving photos, AI opening and All
 AI, with one short clip as a link under them) is a 15-second film in three versions with three
-openings and the same 4-shot body: Claude plans and picks the better of two
-pictures a shot, Gemini draws each with the real product (`drawPicture` in
-`media.js`), and the one stop shows every picture's product tick, the clip
-cost and **Make first clip**; the other clips are made only after **Make the
+openings and the same 4-shot body. Something really happens in every shot (17
+Dec 2026, the owner's choice: the first film was only zooms): Claude plans one
+action a shot and how it ends (a camera move alone is refused, `onlyCamera`),
+Gemini draws all shots small on one plan sheet so the person, place and light
+match, then each shot's first and last moment at 2K with the real product
+(`drawPicture` in `media.js`), looks at the first one and draws a bad one once
+more. The one stop shows every picture's product tick, the cost, who makes the
+clips (**Kling 4.0** on Higgsfield credit or **Gemini Omni** on the Gemini key)
+and **Make first clip**; Gemini says under each clip whether it moves and the
+label stayed right, and **Make this clip again** remakes one; the other clips are made only after **Make the
 rest**. Over the per-video limit (Settings → AI videos, the owner's) only the
-owner can make clips. ffmpeg joins each version with the hook on screen for 2
-seconds, a music bed (`music.js`: simple tones made on this computer, or the
-owner's own file) and the owner's real logo (Brand profile → Logo) on the last
-2 seconds; there is no voice-over. Version A goes on the post, B and C become
+owner can make clips. ffmpeg joins each version with shorter cuts, the hook on screen for 2
+seconds, a music bed at an even level (`music.js`: simple tones made on this
+computer, or the owner's own file) and a last screen of 2 seconds with the
+owner's real logo (Brand profile → Logo) and a few words; there is no
+voice-over. Version A goes on the post, B and C become
 its test posts; **Make next episode** keeps the look and the person. A picked
 person is kept as **Your model** (front, side, back) and picked scenes as
 **Your looks**. Each version stays "needs check". A video made with AI is

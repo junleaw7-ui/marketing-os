@@ -7,12 +7,20 @@
 // - Claude plans (the angle, 3 openings with their words on screen, 4 body
 //   shots, and lines for the pictures the owner can choose from) and picks
 //   the better of two pictures for each shot (it reads both files).
-// - Gemini draws each picture with the real product in it (media.js
-//   drawPicture: the product is placed on an empty picture first, or held
-//   by a hand and put back over the drawn one).
-// - Higgsfield (Kling) moves each picture for 3 seconds, with its own sound.
-// - ffmpeg joins them: the hook on screen for 2 seconds, a music bed, and the
-//   owner's real logo file at the end (the AI never draws a logo).
+// - Gemini draws all shots small on one plan sheet, so the person, clothes,
+//   place and light match; then each shot sharp, twice: its first moment and
+//   its last one, when the action has happened (media.js drawPicture: the
+//   product is placed on an empty picture first, or held by a hand and put
+//   back over the drawn one). Gemini compares the first one with the real
+//   product, and a bad one is drawn once more.
+// - Kling (Higgsfield) or Gemini Omni moves each shot for 3 seconds from its
+//   first picture to its last, so something really happens in every shot (17
+//   Dec 2026: the owner found the earlier film was only zooms). Gemini then
+//   says whether the clip moves and the label stayed right; one clip can be
+//   made again.
+// - ffmpeg joins them: shorter cuts, the hook on screen for 2 seconds, a
+//   music bed at an even level, and a last screen with the owner's real logo
+//   file (the AI never draws a logo).
 //
 // Three ways in: Do it for me (planned and drawn up to the one stop),
 // Let me choose (pictures to pick: scene, person, mood, how the product is
@@ -45,6 +53,19 @@ const MIN_BODY = 2;
 const MAX_BODY = 5;
 const HOOK_WORDS = 8;
 const LINES_PER_OPTION = 8;
+const SIZES = ['close', 'medium', 'wide'];
+const SIZE_WORDS = { close: 'Very close', medium: 'Medium distance', wide: 'Wide view of the whole place' };
+const SIDES = ['middle', 'right', 'left'];
+// A product photo smaller than this makes a blurry label in a 1080 x 1920 film.
+const SHARP_PX = 900;
+const ASK_WORDS = 7;
+// With the last screen a clip of 3 seconds plays a little faster: an opening,
+// 4 body shots and the screen are 15 seconds together.
+const CARD_SECS = 2;
+const CARD_HOOK_SECS = 2.5;
+const CARD_BODY_SECS = [2.5, 2.5, 3, 2.5];
+// Used when a plan gives no real action.
+const DEFAULT_ACTION = 'A hand comes in, picks up the product and turns its front label to the camera.';
 const DEFAULT_LIMIT_USD = 4;
 const MAX_FILMS = 60;
 const ID_RE = /^[a-f0-9]{12}$/;
@@ -57,6 +78,11 @@ const words = (s) => clean(s, 400).split(' ').filter(Boolean).length;
 const squash = (s) => String(s || '').toLowerCase().normalize('NFKC').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 const newId = () => crypto.randomBytes(6).toString('hex');
 const shotId = () => `s${crypto.randomBytes(3).toString('hex')}`;
+const PERSON_IN = /\b(wom[ae]n|m[ae]n|girl|boy|lad(y|ies)|person|people|someone|she|he|her|his|customer|stylist|mother|father|friend)\b/i;
+// "Slow push in", "Pan": the camera moves, nothing in the picture does.
+const CAMERA = /\b(push(es)?[- ]?in|pull(s)?[- ]?(out|back)|zoom\w*|pan(s|ning)?|tilt\w*|dolly|orbit\w*|camera|static|still|stays?|slow(ly)?|smooth(ly)?|gentle|gently|soft(ly)?|light|moves?|shifts?|across|over|around|left|right|in|out|up|down|towards?|the|a|and|to|of|on|product|bottle)\b/gi;
+const onlyCamera = (line) => squash(String(line).replace(CAMERA, ' ')).split(' ').filter((w) => w.length > 2 || /[^\x00-\x7f]/.test(w)).length === 0;
+const justAfter = (action) => `The moment just after this has happened: ${action}`;
 const bad = (line) => BAD_LINE.some((re) => re.test(line));
 const names = (line, competitors) => {
   const l = ` ${squash(line)} `;
@@ -66,14 +92,14 @@ const names = (line, competitors) => {
 /* ---------------- Claude's plan ---------------- */
 
 const KIND_SHOTS = {
-  hero: 'Body shots show the product itself: close-ups of the bottle or pack, its texture, light moving across it, a hand using it. People are optional and only as hands.',
-  model: 'Body shots are a fashion-style shoot: the same person in a few poses and places with the product, like an editorial photo shoot.',
-  story: 'Body shots tell a tiny everyday story: a moment, a small problem, the product in use, a calm ending. One person, the same in every shot.',
+  hero: 'Body shots show the product being used up close, by hands only, no faces: a hand puts it down on a wet surface, presses or opens it, the texture comes out into a palm, it is spread or rubbed, it is picked up and turned to the camera.',
+  model: 'Body shots are a fashion-style shoot of one person who moves in every shot: walks in, turns so the hair swings, picks up the product, uses it, holds it up and smiles.',
+  story: 'Body shots tell a tiny everyday story through what one person does: meets a small problem, reaches for the product, uses it with their hands, and gets on with the day. The same person in every shot.',
 };
 
 function planAsk({ kind, topic = '', angle = '', script = '', brand = '', product = '', context = '', competitors = [], previous = null, looks = [] }) {
   return [
-    `You plan a ${CLIP_SECS * (1 + BODY)}-second vertical ad film (${KIND_LABEL[kind]}) for a small Malaysian business. Gemini will draw each shot as a still picture and an AI video model will move it for ${CLIP_SECS} seconds. There is no voice-over: the only words are the opening line on screen.`,
+    `You plan a ${CLIP_SECS * (1 + BODY)}-second vertical ad film (${KIND_LABEL[kind]}) for a small Malaysian business. Gemini will draw the first and the last moment of each shot, and an AI video model fills in the ${CLIP_SECS} seconds between them. There is no voice-over: the only words are the opening line on screen.`,
     '',
     `What the video is about: ${clean(topic, 300) || 'the product'}`,
     angle ? `The angle: ${clean(angle, 400)}` : '',
@@ -88,12 +114,15 @@ function planAsk({ kind, topic = '', angle = '', script = '', brand = '', produc
     '',
     'Write:',
     `1. "angle": one sentence, the one thing the film says.`,
-    `2. "hooks": ${OPENINGS} different openings. Each has "text" (the words on screen for the first 2 seconds, at most ${HOOK_WORDS} words, in the language the brand profile writes in), "shot" (what the first picture shows, one sentence), "motion" (how it moves, one short sentence) and "product" ("exact" when the product stands or lies on its own, "ai" when a hand holds or uses it, "none" when it is not in the picture). Make the ${OPENINGS} openings different kinds: a question, an everyday moment, who it is for, curious, how-to.`,
-    `3. "shots": ${BODY} body shots, the same for all three versions. Each has "words" (what the picture shows: place, subject, framing, light; one or two sentences), "motion" (camera or subject movement in ${CLIP_SECS} seconds), "product" (exact, ai or none) and "person" (true or false). ${KIND_SHOTS[kind]} At least one shot is a clear close-up of the product on its own ("exact"), best the last one.`,
-    `4. "options": lines for pictures the owner can choose from, ${LINES_PER_OPTION} of each, all different: "scene" (a place), "person" (${kind === 'hero' ? 'leave empty' : 'one adult: age, look, hair, clothes'}), "mood" (colour and light), "pose" (how the product is shown or held).`,
+    `2. "hooks": ${OPENINGS} different openings. Each has "text" (the words on screen for the first 2 seconds, at most ${HOOK_WORDS} words, in the language the brand profile writes in), "shot" (what we see at the first moment, one sentence), "action" (the one thing that happens in ${CLIP_SECS} seconds, one sentence), "end" (what we see at the last moment, after the action, one sentence), "size" (close, medium or wide), "product" ("exact" when the product stands on its own at the first moment, "ai" when a hand already holds or uses it, "none" when it is not in the shot) and "person" (true when a person is in it). Make the ${OPENINGS} openings different kinds: a question, an everyday moment, who it is for, curious, how-to.`,
+    `3. "shots": ${BODY} body shots, the same for all three versions. Each has "words" (what we see at the first moment: place, subject, light; one or two sentences), "action", "end", "size", "product" and "person", as above. ${KIND_SHOTS[kind]} Use all three sizes, never the same size twice in a row. At least one shot starts with the product on its own ("exact"), best the last one.`,
+    'Every "action" is something a person, a hand, the product, water or foam really does, big enough to notice on a phone: press, pour, open, rub, pick up, put down, turn, walk in, hair swings. One action a shot, small enough to finish in 3 seconds. Never only a camera move, a zoom, or light that changes. "shot" and "words" are before the action and "end" is after it; "end" changes only what the action changed, and it must look clearly different. When "product" is exact it already stands there at the start, so a hand reaches in and presses, turns or picks it up. The front label faces the camera whenever the product is in view, and fingers do not cover it.',
+    'All shots happen with the same person, clothes, place and light, unless the story needs one change of place.',
+    `4. "ask": the words on the last screen, at most ${ASK_WORDS} words: what to do next, the way the brand profile says customers get in touch (for example "Message us to ask").`,
+    `5. "options": lines for pictures the owner can choose from, ${LINES_PER_OPTION} of each, all different: "scene" (a place), "person" (${kind === 'hero' ? 'leave empty' : 'one adult: age, look, hair, clothes'}), "mood" (colour and light), "pose" (how the product is shown or held).`,
     '',
     'Rules: no prices, links, hashtags, discounts or results ("in 7 days", "cures", "100%", "best"); no fear or doctor claims; never name another business or brand; never say what the product does beyond what the brand profile and the topic say; describe only what can be seen. People are adults, dressed modestly for Malaysia.',
-    'Answer with only this JSON: {"angle":"…","hooks":[{"text":"…","shot":"…","motion":"…","product":"exact"}],"shots":[{"words":"…","motion":"…","product":"exact","person":false}],"options":{"scene":["…"],"person":["…"],"mood":["…"],"pose":["…"]}}',
+    'Answer with only this JSON: {"angle":"…","ask":"…","hooks":[{"text":"…","shot":"…","action":"…","end":"…","size":"medium","product":"none","person":true}],"shots":[{"words":"…","action":"…","end":"…","size":"close","product":"exact","person":false}],"options":{"scene":["…"],"person":["…"],"mood":["…"],"pose":["…"]}}',
   ].filter((l) => l !== '').join('\n');
 }
 
@@ -113,6 +142,17 @@ function readFilmPlan(text, { kind = 'hero', competitors = [] } = {}) {
   if (!j || typeof j !== 'object') return { error: 'The plan came back in a form that could not be read. Try again.' };
   const mode = (m) => (PRODUCT_MODES.includes(m) ? m : 'exact');
   const ok = (line) => line && !bad(line) && !names(line, competitors);
+  // What happens, how it ends, how close and where, for one shot.
+  const moving = (s, i) => {
+    const action = clean(s.action || s.motion, 240);
+    const end = clean(s.end, 400);
+    const real = action && !onlyCamera(action) && !names(action, competitors);
+    const motion = real ? action : mode(s.product) === 'none' ? 'The person moves naturally: turns their head and lifts a hand.' : DEFAULT_ACTION;
+    return {
+      motion, end: real && end && !names(end, competitors) ? end : justAfter(motion),
+      size: SIZES.includes(s.size) ? s.size : SIZES[i % 3], side: SIDES[i % 3],
+    };
+  };
   const seen = new Set();
   const hooks = [];
   for (const h of Array.isArray(j.hooks) ? j.hooks : []) {
@@ -120,7 +160,7 @@ function readFilmPlan(text, { kind = 'hero', competitors = [] } = {}) {
     const shot = clean(h && h.shot, 400);
     if (!ok(t) || words(t) > HOOK_WORDS || seen.has(squash(t)) || !shot || names(shot, competitors)) continue;
     seen.add(squash(t));
-    hooks.push({ key: `h${hooks.length}`, text: t, words: shot, motion: clean(h.motion, 200) || 'A slow push in.', product: mode(h.product), person: mode(h.product) === 'ai' && kind !== 'hero' });
+    hooks.push({ key: `h${hooks.length}`, text: t, words: shot, ...moving(h, hooks.length), product: mode(h.product), person: kind !== 'hero' && (typeof h.person === 'boolean' ? h.person : mode(h.product) === 'ai' || PERSON_IN.test(shot)) });
     if (hooks.length === OPENINGS) break;
   }
   if (hooks.length < OPENINGS) return { error: `The plan had fewer than ${OPENINGS} openings that can be used (each at most ${HOOK_WORDS} words, no promises, prices or other brands). Try again.` };
@@ -128,7 +168,7 @@ function readFilmPlan(text, { kind = 'hero', competitors = [] } = {}) {
   for (const s of Array.isArray(j.shots) ? j.shots : []) {
     const w = clean(s && s.words, 400);
     if (!w || names(w, competitors)) continue;
-    shots.push({ key: shotId(), words: w, motion: clean(s.motion, 200) || 'A slow push in.', product: mode(s.product), person: kind === 'hero' ? false : Boolean(s.person) });
+    shots.push({ key: shotId(), words: w, ...moving(s, shots.length + 1), product: mode(s.product), person: kind === 'hero' ? false : Boolean(s.person) });
     if (shots.length === BODY) break;
   }
   if (shots.length < MIN_BODY) return { error: 'The plan had too few shots. Try again.' };
@@ -141,7 +181,8 @@ function readFilmPlan(text, { kind = 'hero', competitors = [] } = {}) {
     const list = (j.options && Array.isArray(j.options[k]) ? j.options[k] : []).map((l) => clean(l, 200)).filter((l) => ok(l));
     options[k] = kind === 'hero' && k === 'person' ? [] : [...new Set(list)].slice(0, LINES_PER_OPTION);
   }
-  return { angle: ok(clean(j.angle, 300)) ? clean(j.angle, 300) : '', hooks, shots, lines: options };
+  const askLine = clean(j.ask, 80).replace(/^["“]|["”]$/g, '');
+  return { ask: ok(askLine) && words(askLine) <= ASK_WORDS ? askLine : '', angle: ok(clean(j.angle, 300)) ? clean(j.angle, 300) : '', hooks, shots, lines: options };
 }
 
 /* ---------------- zip (stored, no compression: the clips are mp4) ---------------- */
@@ -181,7 +222,7 @@ function zipStore(files) {
 
 function createFilms({
   media, ask, brandOf = () => '', competitorsOf = () => [], contextOf = () => '', productOf = () => null,
-  musicOf = () => '', logoOf = () => '', videoTools, log = () => {}, now = () => Date.now(), candidates = 2,
+  musicOf = () => '', logoOf = () => '', videoTools, log = () => {}, now = () => Date.now(), candidates = 2, pool = 3,
 } = {}) {
   const dir = (b) => media.dirFor(b);
   const filmsFile = (b) => path.join(dir(b), 'films.json');
@@ -214,27 +255,45 @@ function createFilms({
   }
   const ticked = (p) => p && (p.check === 'ok' || p.check === 'real');
 
+  const engineOf = (f) => f.engine || (media.filmEngine ? media.filmEngine() : 'kling');
+  function setEngine(b, id, engine) {
+    const f = raw(b, id);
+    if (!f) return { error: 'That film is gone.' };
+    if (!(media.engines ? media.engines() : []).some((e) => e.id === engine)) return { error: 'Pick who makes the clips.' };
+    f.engine = engine;
+    save(b, f);
+    return { film: view(b, f) };
+  }
+  // A shot with an action has a last picture too; films from before 17 Dec
+  // 2026 have none and stay as they are.
+  const wantsEnd = (s) => Boolean(s.end);
+  const needsDrawing = (s) => !s.clip && (!s.pick || s.stale || (wantsEnd(s) && (!s.endPick || s.endFrom !== s.pick)));
+  const drew = (b, id, n) => { const f = raw(b, id); if (f) { f.drawn = (f.drawn || 0) + n; save(b, f); } };
+
   function estimate(b, f) {
-    const rate = media.rateUsd() || 0;
+    const engines = media.engines ? media.engines() : [];
+    const engine = engineOf(f);
+    const rate = media.rateUsd(engine) || 0;
+    const pics = media.pictureUsd ? media.pictureUsd() : 0;
     const clips = f.hooks.length + f.shots.length;
     const left = allShots(f).filter((s) => !s.clip).length;
     const usd = Math.round(clips * CLIP_SECS * rate * 100) / 100;
     const leftUsd = Math.round(left * CLIP_SECS * rate * 100) / 100;
     const limitUsd = read(b).limitUsd;
-    return { clips, secs: clips * CLIP_SECS, usd, left, leftUsd, firstUsd: Math.round(CLIP_SECS * rate * 100) / 100, rateUsd: rate, limitUsd, over: usd > limitUsd };
+    return { clips, secs: clips * CLIP_SECS, usd, left, leftUsd, firstUsd: Math.round(CLIP_SECS * rate * 100) / 100, rateUsd: rate, limitUsd, over: usd > limitUsd, engine, engines, pictures: f.drawn || 0, picturesUsd: Math.round((f.drawn || 0) * pics * 100) / 100 };
   }
 
   function view(b, f) {
     if (!f) return null;
-    const shot = (s) => ({ ...s, pick: pic(b, s.pick), candidates: (s.candidates || []).map((c) => pic(b, c)).filter(Boolean), clip: Boolean(s.clip), clipUrl: s.clip ? `/films/${f.id}/clip/${s.key}` : '' });
+    const shot = (s) => ({ ...s, pick: pic(b, s.pick), endPic: s.endFrom === s.pick ? pic(b, s.endPick) : null, wantsEnd: wantsEnd(s), candidates: (s.candidates || []).map((c) => pic(b, c)).filter(Boolean), clip: Boolean(s.clip), clipUrl: s.clip ? `/films/${f.id}/clip/${s.key}` : '' });
     const hooks = f.hooks.map(shot);
     const shots = f.shots.map(shot);
-    const missing = [...hooks, ...shots].filter((s) => !s.pick).length;
-    const unchecked = [...hooks, ...shots].filter((s) => s.pick && !ticked(s.pick)).length;
+    const missing = [...hooks, ...shots].filter((s) => !s.clip && (!s.pick || (s.wantsEnd && !s.endPic))).length;
+    const unchecked = [...hooks, ...shots].filter((s) => !s.clip).flatMap((s) => [s.pick, s.endPic]).filter((p) => p && !ticked(p)).length;
     const options = {};
     for (const k of OPTION_KINDS) options[k] = (f.options[k] || []).map((o) => ({ ...o, pic: pic(b, o.mediaId) }));
     return {
-      id: f.id, postId: f.postId, ideaId: f.ideaId, kind: f.kind, kindLabel: KIND_LABEL[f.kind], way: f.way, topic: f.topic, angle: f.angle,
+      id: f.id, postId: f.postId, ideaId: f.ideaId, kind: f.kind, kindLabel: KIND_LABEL[f.kind], way: f.way, topic: f.topic, angle: f.angle, ask: f.ask || '', smallPhoto: f.smallPhoto || '',
       stage: f.stage, chooseAt: f.chooseAt, choices: f.choices, options, lines: f.lines, music: f.music, episode: f.episode || 1, parentId: f.parentId || '',
       hooks, shots, missing, unchecked, ready: missing === 0 && unchecked === 0,
       model: f.modelId ? pic(b, f.modelId) : null,
@@ -306,6 +365,7 @@ function createFilms({
     if (!product || !product.file || product.kind !== 'photo') return { error: 'That product photo is gone.' };
     if (way === 'own' && !clean(script, 2000)) return { error: 'Write what you want to see.' };
     const lk = readLooks(b);
+    const size = media.photoSize ? await media.photoSize(b, productId).catch(() => null) : null;
     step('Planning the film');
     const prompt = planAsk({
       kind, topic, angle, script, brand: brandOf(b), product: product.title || '', context: contextOf(b), competitors: competitorsOf(b), previous,
@@ -316,10 +376,11 @@ function createFilms({
     const plan = readFilmPlan(text, { kind, competitors: competitorsOf(b) });
     if (plan.error) return plan;
     const film = {
-      id: newId(), postId: clean(postId, 40), ideaId: clean(ideaId, 40), kind, way, topic: clean(topic, 300), angle: plan.angle || clean(angle, 300), script: clean(script, 2000),
+      id: newId(), postId: clean(postId, 40), ideaId: clean(ideaId, 40), kind, way, topic: clean(topic, 300), angle: plan.angle || clean(angle, 300), ask: plan.ask, script: clean(script, 2000),
       productId, hooks: plan.hooks, shots: plan.shots, lines: plan.lines, options: {}, choices: choices || {},
       modelId: modelId || (kind !== 'hero' && lk.model ? lk.model.mediaId : ''), music: 'calm', episode, parentId,
       stage: way === 'choose' ? 'choose' : way === 'own' ? 'board' : 'frames', chooseAt: way === 'choose' ? firstOption(kind, choices) : '',
+      ...(size && Math.min(size.w, size.h) < SHARP_PX ? { smallPhoto: `${size.w} × ${size.h}` } : {}),
       versions: [], createdAt: now(),
     };
     save(b, film);
@@ -412,7 +473,13 @@ function createFilms({
       if (!t) return { error: 'Say what the shot shows.' };
       if (t !== s.words) { s.words = t; s.stale = Boolean(s.pick); }
     }
-    if (motion !== undefined) s.motion = clean(motion, 200) || s.motion;
+    if (motion !== undefined) {
+      const t = clean(motion, 240);
+      if (!t) return { error: 'Say what happens in the shot.' };
+      if (onlyCamera(t)) return { error: 'Say what a person, a hand or the product does, for example "she presses the pump once". A camera move alone looks like a photo.' };
+      // The old ending no longer fits: the new action says how it ends.
+      if (t !== s.motion) { s.motion = t; s.end = justAfter(t); s.endPick = ''; }
+    }
     if (product !== undefined) {
       if (!PRODUCT_MODES.includes(product)) return { error: 'Pick how the product is in the shot.' };
       if (product !== s.product) { s.product = product; s.stale = Boolean(s.pick); }
@@ -449,7 +516,7 @@ function createFilms({
     if (f.shots.some((s) => s.clip)) return { error: 'The clips are made: the shots are set.' };
     const t = clean(w, 400);
     if (!t) return { error: 'Say what the shot shows.' };
-    f.shots.push({ key: shotId(), words: t, motion: 'A slow push in.', product: PRODUCT_MODES.includes(product) ? product : 'exact', person: f.kind !== 'hero' && Boolean(person) });
+    f.shots.push({ key: shotId(), words: t, motion: DEFAULT_ACTION, end: justAfter(DEFAULT_ACTION), size: SIZES[f.shots.length % 3], side: SIDES[f.shots.length % 3], product: PRODUCT_MODES.includes(product) ? product : 'exact', person: f.kind !== 'hero' && Boolean(person) });
     save(b, f);
     return { film: view(b, f) };
   }
@@ -459,19 +526,58 @@ function createFilms({
     const c = f.choices || {};
     return [
       `A vertical frame from a ${KIND_LABEL[f.kind].toLowerCase()} ad film, photo-real, like a still from a premium commercial.`,
+      s.size ? `${SIZE_WORDS[s.size]}.` : '',
       s.words,
+      s.end ? `This is the first moment, just before this happens: ${s.motion}` : '',
       c.scene && c.scene.text ? `Place: ${c.scene.text}.` : '',
       c.mood && c.mood.text ? `Mood and light: ${c.mood.text}.` : '',
       s.product !== 'none' && c.pose && c.pose.text && s.product === 'ai' ? `How the product is shown: ${c.pose.text}.` : '',
-      s.person ? (f.modelId ? 'The person is the one in the person picture.' : c.person && c.person.text ? `The person: ${c.person.text}.` : '') : (s.product === 'ai' ? 'Only a hand, no face.' : 'No people.'),
+      s.person ? (f.modelId ? 'The person is the one in the person picture.' : c.person && c.person.text ? `The person: ${c.person.text}.` : '') : (s.product === 'ai' || s.end ? 'Only hands if any, no face.' : 'No people.'),
       s.key.startsWith('h') ? 'Keep the top fifth of the picture calm: words go there.' : '',
     ].filter(Boolean).join(' ');
+  }
+  const sketchFile = (b, id, key) => path.join(filmDir(b, id), `sketch-${key}.jpg`);
+  // All shots small on one sheet first (3 by 3), so the person, clothes,
+  // place and light are the same in every shot. Each cell then guides its
+  // own sharp picture. Without a sheet the shots are drawn on their own.
+  async function drawSheet(b, f) {
+    const shots = allShots(f).slice(0, 9);
+    if (!videoTools.cell || shots.some((s) => s.pick)) return;
+    const c = f.choices || {};
+    const sheet = path.join(filmDir(b, f.id), 'sheet.jpg');
+    const out = await media.drawPicture(b, {
+      prompt: [
+        'A film plan sheet: one picture cut into a grid of 3 columns and 3 rows, nine equal upright panels that touch, with no gaps, borders, numbers or words.',
+        'Every panel is a photo-real still from the same ad film: exactly the same person with the same face, hair and clothes, the same product, the same light and colours.',
+        c.scene && c.scene.text ? `Place: ${c.scene.text}.` : '', c.mood && c.mood.text ? `Mood and light: ${c.mood.text}.` : '',
+        !f.modelId && c.person && c.person.text ? `The person: ${c.person.text}.` : '',
+        ...Array.from({ length: 9 }, (_, i) => (shots[i] ? `Panel ${i + 1} (${(SIZE_WORDS[shots[i].size] || 'medium').toLowerCase()}): ${clean(shots[i].words, 170)}` : `Panel ${i + 1}: the product alone.`)),
+      ].filter(Boolean).join(' '),
+      aspect: '9:16', productId: f.productId, productMode: 'ai', refs: [f.modelId, c.scene && c.scene.mediaId].filter(Boolean), title: 'Plan sheet', saveTo: sheet,
+    });
+    if (out.error) { log(`[film] plan sheet failed: ${out.error}`); return; }
+    drew(b, f.id, 1);
+    for (const [i, s] of shots.entries()) {
+      try { await videoTools.cell(sheet, sketchFile(b, f.id, s.key), i); } catch (err) { log(`[film] plan sheet cut failed: ${err.message}`); return; }
+    }
+  }
+  // The last moment of a shot, drawn from its first one.
+  async function drawEnd(b, f, s) {
+    const out = await media.drawPicture(b, {
+      prompt: `The last moment of the shot: ${s.end}`, after: `${s.motion} ${s.end}`, aspect: '9:16', base: s.pick, productId: s.product === 'none' ? '' : f.productId,
+      title: `${f.topic || 'Ad film'}: ${s.key.startsWith('h') ? `opening ${VERSIONS[Number(s.key[1])]}` : 'shot'}, last moment`.slice(0, 80),
+      meta: { film: f.id, filmShot: s.key, filmEnd: true, postId: f.postId },
+    });
+    if (out.item) drew(b, f.id, 1);
+    return out;
   }
   async function drawOne(b, f, s, n = 0) {
     const c = f.choices || {};
     return media.drawPicture(b, {
       prompt: framePrompt(f, s), aspect: '9:16',
       productId: s.product === 'none' ? '' : f.productId, productMode: s.product === 'ai' ? 'ai' : 'exact',
+      ...(s.size ? { look: { size: s.size, side: s.side || 'middle' } } : {}),
+      ...(!s.stale && fs.existsSync(sketchFile(b, f.id, s.key)) ? { sketch: sketchFile(b, f.id, s.key) } : {}),
       refs: [s.person && f.modelId ? f.modelId : '', c.scene && c.scene.mediaId ? c.scene.mediaId : ''].filter(Boolean),
       title: `${f.topic || 'Ad film'}: ${s.key.startsWith('h') ? `opening ${VERSIONS[Number(s.key[1])]}` : 'shot'}${n ? ` (${n + 1})` : ''}`.slice(0, 80),
       meta: { film: f.id, filmShot: s.key, postId: f.postId },
@@ -499,33 +605,69 @@ function createFilms({
     } catch (err) { log(`[film] pick failed: ${err.message}`); }
     return { pick: fallback, why: '' };
   }
+  // One shot: its first picture, looked at by Gemini and drawn once more when
+  // something is wrong (the better of the two is kept), then its last one.
+  // Returns why it stopped, or ''.
+  async function drawShot(b, id, key) {
+    const f = raw(b, id);
+    const s = shotOf(f, key);
+    if (!s) return '';
+    if (!s.pick || s.stale) {
+      const ids = [];
+      let why = '';
+      for (let n = 0; n < Math.max(1, candidates); n++) {
+        const out = await drawOne(b, f, s, n);
+        if (out.error) { if (!ids.length) return out.error; break; }
+        drew(b, id, 1);
+        ids.push(out.item.id);
+        const seen = media.checkFrame ? await media.checkFrame(b, { id: out.item.id, productId: s.product === 'none' ? '' : f.productId, words: s.words }) : { ok: false };
+        if (!seen || seen.ok) { why = seen ? 'Looks right next to your real product.' : ''; break; }
+        log(`[film] ${id} ${key} picture ${n + 1}: ${seen.why || 'not good enough'}`);
+      }
+      const last = ids[ids.length - 1];
+      const best = why || ids.length < 2 ? { pick: last, why } : await pickBest(b, f, s, ids);
+      const g = raw(b, id);
+      const live = shotOf(g, key);
+      if (!live) return '';
+      Object.assign(live, { candidates: [...ids, ...(live.candidates || [])].slice(0, 6), pick: best.pick, why: best.why, stale: false });
+      save(b, g);
+    }
+    return drawEndOf(b, id, key);
+  }
+  async function drawEndOf(b, id, key) {
+    const f = raw(b, id);
+    const s = shotOf(f, key);
+    if (!s || !wantsEnd(s) || (s.endPick && s.endFrom === s.pick)) return '';
+    const from = s.pick;
+    const out = await drawEnd(b, f, s);
+    if (out.error) return out.error;
+    const g = raw(b, id);
+    const live = shotOf(g, key);
+    if (live) { Object.assign(live, { endPick: out.item.id, endFrom: from }); save(b, g); }
+    return '';
+  }
   async function drawFrames(b, id, step = () => {}) {
     let f = raw(b, id);
     if (!f) return { error: 'That film is gone.' };
     if (!['board', 'frames', 'stop'].includes(f.stage)) return { error: 'Choose the pictures first.' };
     f.stage = 'frames'; f.error = '';
     save(b, f);
-    const todo = allShots(f).filter((s) => !s.pick || s.stale);
+    const todo = allShots(f).filter(needsDrawing).map((s) => s.key);
+    if (todo.length > 2) { step('Planning all the shots together on one sheet'); await drawSheet(b, f); }
     let done = 0;
-    for (const s of todo) {
-      done += 1;
-      step(`Drawing shot ${done} of ${todo.length}`);
-      const ids = [];
-      for (let n = 0; n < Math.max(1, candidates); n++) {
-        const r = await drawOne(b, f, s, n);
-        if (r.error) {
-          if (!ids.length) { f = raw(b, id); f.error = r.error; f.stage = 'stop'; save(b, f); return { error: r.error, film: view(b, f) }; }
-          break;
-        }
-        ids.push(r.item.id);
+    let error = '';
+    const queue = todo.slice();
+    const say = () => step(`Drawing the first and last moment of each shot (${done} of ${todo.length} done)`);
+    async function worker() {
+      while (queue.length && !error) {
+        const key = queue.shift();
+        const why = await drawShot(b, id, key);
+        if (why) error = error || why; else { done += 1; say(); }
       }
-      const best = await pickBest(b, f, s, ids);
-      f = raw(b, id);
-      const live = shotOf(f, s.key);
-      if (!live) continue;
-      Object.assign(live, { candidates: [...ids, ...(live.candidates || [])].slice(0, 6), pick: best.pick, why: best.why, stale: false });
-      save(b, f);
     }
+    say();
+    await Promise.all(Array.from({ length: Math.min(pool, todo.length) }, worker));
+    if (error) { f = raw(b, id); f.error = error; f.stage = 'stop'; save(b, f); return { error, film: view(b, f) }; }
     f = raw(b, id);
     f.stage = 'stop';
     save(b, f);
@@ -540,11 +682,14 @@ function createFilms({
     step('Drawing the shot again');
     const r = await drawOne(b, f, s, (s.candidates || []).length);
     if (r.error) return r;
+    drew(b, id, 1);
     const g = raw(b, id);
     const live = shotOf(g, key);
     Object.assign(live, { candidates: [r.item.id, ...(live.candidates || [])].slice(0, 6), pick: r.item.id, why: '', stale: false });
     save(b, g);
-    return { film: view(b, g) };
+    step('Drawing how it ends');
+    const why = await drawEndOf(b, id, key);
+    return why ? { error: why, film: view(b, raw(b, id)) } : { film: view(b, raw(b, id)) };
   }
   function pick(b, id, key, mediaId) {
     const f = raw(b, id);
@@ -560,34 +705,38 @@ function createFilms({
   /* ----- clips ----- */
   function readyError(b, f) {
     const v = view(b, f);
-    if (v.missing) return 'Every shot needs a picture first.';
+    if (v.missing) return 'Every shot needs its first and last picture. Draw the changed shots first.';
     if (v.unchecked) return `Tick "The product looks the same as my real one" on ${v.unchecked === 1 ? 'the last picture' : `${v.unchecked} pictures`} first.`;
     return '';
   }
-  async function makeClips(b, id, keys, step) {
+  async function makeClips(b, id, keys, step, again = false) {
     let f = raw(b, id);
     const out = filmDir(b, id);
     fs.mkdirSync(out, { recursive: true });
     let done = 0;
-    const pool = 3;
     const queue = keys.slice();
+    const wait = engineOf(f) === 'omni' ? 'a minute or two each' : 'about 4 minutes each';
     const errors = [];
     async function worker() {
       while (queue.length) {
         const key = queue.shift();
         const s = shotOf(raw(b, id), key);
-        if (!s || s.clip) continue;
+        if (!s || (s.clip && !again)) continue;
         try {
-          await media.filmClip(b, { frameId: s.pick, prompt: `${s.motion} ${s.words}`.slice(0, 400), secs: CLIP_SECS, out: path.join(out, `${key}.mp4`) });
+          const file = path.join(out, `${key}.mp4`);
+          const endId = wantsEnd(s) && s.endFrom === s.pick ? s.endPick : '';
+          // Only what happens: the first picture already shows the rest.
+          await media.filmClip(b, { frameId: s.pick, endId, prompt: wantsEnd(s) ? `${s.motion} It ends like this: ${s.end}` : `${s.motion} ${s.words}`.slice(0, 400), secs: CLIP_SECS, out: file, engine: engineOf(f) });
+          const seen = media.checkClip ? await media.checkClip(b, { file, productId: s.product === 'none' ? '' : f.productId, action: s.motion }).catch(() => null) : null;
           const g = raw(b, id);
           const live = shotOf(g, key);
-          if (live) { live.clip = `${key}.mp4`; save(b, g); }
+          if (live) { live.clip = `${key}.mp4`; live.clipCheck = seen; live.clipAt = now(); save(b, g); }
           done += 1;
-          step(`Moving the pictures (${done} of ${keys.length} clips, about 4 minutes each)`);
+          step(`Moving the pictures (${done} of ${keys.length} clips, ${wait})`);
         } catch (err) { errors.push(err.message); }
       }
     }
-    step(`Moving the pictures (0 of ${keys.length} clips, about 4 minutes each)`);
+    step(`Moving the pictures (0 of ${keys.length} clips, ${wait})`);
     await Promise.all(Array.from({ length: Math.min(pool, keys.length) }, worker));
     f = raw(b, id);
     if (errors.length) {
@@ -611,6 +760,17 @@ function createFilms({
     save(b, g);
     return { film: view(b, g) };
   }
+  // One clip made again (it costs one clip). The old one stays until the new
+  // one is there; finished versions are joined again with it.
+  async function clipAgain(b, id, key, step = () => {}) {
+    const f = raw(b, id);
+    if (!f) return { error: 'That film is gone.' };
+    const s = shotOf(f, key);
+    if (!s || !s.clip) return { error: 'This shot has no clip yet.' };
+    const out = await makeClips(b, id, [key], step, true);
+    if (out.error) return out;
+    return f.stage === 'done' ? assemble(b, id, step) : { film: view(b, raw(b, id)) };
+  }
   async function rest(b, id, step = () => {}) {
     const f = raw(b, id);
     if (!f) return { error: 'That film is gone.' };
@@ -623,6 +783,14 @@ function createFilms({
     }
     return assemble(b, id, step);
   }
+  // How long each shot stays on screen, and the last screen when there is a
+  // logo or words for it.
+  function cuts(f, card) {
+    const hook = card ? CARD_HOOK_SECS : CLIP_SECS;
+    const body = f.shots.map((s, i) => (card ? CARD_BODY_SECS[i % CARD_BODY_SECS.length] : CLIP_SECS));
+    const last = card ? CARD_SECS : 0;
+    return { hook, body, card: last, total: hook + body.reduce((t, n) => t + n, 0) + last };
+  }
   // The three versions: opening A, B or C, then the same body; each with its
   // hook on screen, the music and the logo.
   async function assemble(b, id, step = () => {}) {
@@ -632,23 +800,27 @@ function createFilms({
     const out = filmDir(b, id);
     step('Putting the three versions together');
     try {
+      const music = musicOf(b, f.music) || '';
+      const logo = logoOf(b) || '';
+      const cut = cuts(f, Boolean(logo || f.ask));
       const norm = {};
       for (const s of allShots(f)) {
         norm[s.key] = path.join(out, `${s.key}-n.mp4`);
-        await videoTools.shot(path.join(out, s.clip), norm[s.key], { secs: CLIP_SECS });
+        const secs = s.key.startsWith('h') ? cut.hook : cut.body[f.shots.indexOf(s)];
+        await videoTools.shot(path.join(out, s.clip), norm[s.key], { secs, speed: CLIP_SECS / secs });
       }
-      const music = musicOf(b, f.music) || '';
-      const logo = logoOf(b) || '';
+      const card = cut.card ? [path.join(out, 'card-n.mp4')] : [];
+      if (card.length) await videoTools.endCard(card[0], { logo, text: f.ask || '', secs: cut.card });
       const product = media.itemOf(b, f.productId) || {};
       const old = f.versions || [];
       const versions = [];
       for (let v = 0; v < f.hooks.length; v++) {
         const joined = path.join(out, `v${VERSIONS[v]}-joined.mp4`);
-        await videoTools.join([norm[f.hooks[v].key], ...f.shots.map((s) => norm[s.key])], joined);
+        await videoTools.join([norm[f.hooks[v].key], ...f.shots.map((s) => norm[s.key]), ...card], joined);
         const mid = media.newId();
         const file = `${mid}.mp4`;
-        const secs = CLIP_SECS * (1 + f.shots.length);
-        await videoTools.film(joined, path.join(dir(b), file), { hook: f.hooks[v].text, music, logo, secs });
+        const secs = cut.total;
+        await videoTools.film(joined, path.join(dir(b), file), { hook: f.hooks[v].text, music, secs });
         fs.rmSync(joined, { force: true });
         media.register(b, {
           id: mid, kind: 'video', source: 'film', file, status: 'done', aspect: '9:16', seconds: secs,
@@ -676,6 +848,16 @@ function createFilms({
     v.postId = postId;
     save(b, f);
   }
+  function setAsk(b, id, text) {
+    const f = raw(b, id);
+    if (!f) return { error: 'That film is gone.' };
+    const t = clean(text, 80);
+    if (words(t) > ASK_WORDS) return { error: `Words on the last screen: at most ${ASK_WORDS} words.` };
+    if (t && (bad(t) || names(t, competitorsOf(b)))) return { error: 'Leave out prices, links, hashtags, promises and other businesses.' };
+    f.ask = t;
+    save(b, f);
+    return { film: view(b, f) };
+  }
   function setMusic(b, id, music) {
     const f = raw(b, id);
     if (!f) return { error: 'That film is gone.' };
@@ -701,7 +883,7 @@ function createFilms({
     const words = [
       `${KIND_LABEL[f.kind]}: ${f.topic}`, f.angle ? `Angle: ${f.angle}` : '', '',
       ...f.hooks.map((h, i) => `Opening ${VERSIONS[i]} (words on screen, 0-2 s): ${h.text}\n  ${h.words}`), '',
-      ...f.shots.map((s, i) => `Shot ${i + 1}: ${s.words}`),
+      ...f.shots.map((s, i) => `Shot ${i + 1}: ${s.words}\n  ${s.motion}`),
     ].filter((l) => l !== null).join('\r\n');
     files.push({ name: 'shots.txt', buf: Buffer.from(words, 'utf8') });
     return zipStore(files);
@@ -738,8 +920,8 @@ function createFilms({
   return {
     list, get, limit, setLimit, looks, saveLook, removeLook, makeModel, start, drawOptions, choose, chooseAgain,
     editShot, moveShot, dropShot, addShot, drawFrames, redo, pick, estimate: (b, id) => (raw(b, id) ? estimate(b, raw(b, id)) : null),
-    firstClip, rest, assemble, setVersionPost, setMusic, zip, clipFile, episodeOf, remove, byPost,
+    firstClip, rest, clipAgain, setEngine, setAsk, assemble, setVersionPost, setMusic, zip, clipFile, episodeOf, remove, byPost,
   };
 }
 
-module.exports = { createFilms, planAsk, readFilmPlan, zipStore, KINDS, KIND_LABEL, WAYS, OPTION_KINDS, OPTION_LABEL, VERSIONS, CLIP_SECS, HOOK_WORDS, DEFAULT_LIMIT_USD };
+module.exports = { createFilms, planAsk, readFilmPlan, onlyCamera, zipStore, KINDS, KIND_LABEL, WAYS, OPTION_KINDS, OPTION_LABEL, VERSIONS, CLIP_SECS, HOOK_WORDS, DEFAULT_LIMIT_USD };

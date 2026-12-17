@@ -4383,8 +4383,8 @@ app.post('/ideas/:id/make', mediaRoute((b, body, req) => {
 }));
 
 /* ---------- Ad film (ad-film.js, music.js): one idea, three versions ----------
- * Claude plans and picks, Gemini draws with the real product, Kling moves
- * each picture only after the owner's click at the one stop. Over the
+ * Claude plans and picks, Gemini draws with the real product, Kling or
+ * Gemini Omni moves each shot only after the owner's click at the one stop. Over the
  * business's limit a video needs the owner. No skill or model gets any of it. */
 const MUSIC = createMusic({ root: ROOT, dirFor: (b) => MEDIA.dirFor(b) });
 const LOGO_EXT = ['png', 'jpg'];
@@ -4504,6 +4504,16 @@ app.post('/films/:id/rest', mediaRoute(async (b, body, req) => {
   await filmMusic(b, req.params.id);
   return filmOut(b, await FILMS.rest(b, req.params.id, stepper()));
 }));
+// One shot's clip made again: it costs one clip, under the same limit.
+app.post('/films/:id/clip-again', mediaRoute(async (b, body, req) => {
+  if (ONLINE) return { error: 'This needs Marketing OS installed on your own computer.' };
+  const why = overLimitWhy(b, req.params.id, req, 'rest');
+  if (why) return { error: why };
+  await filmMusic(b, req.params.id);
+  return filmOut(b, await FILMS.clipAgain(b, req.params.id, String(body.key || ''), stepper()));
+}));
+app.post('/films/:id/engine', mediaRoute((b, body, req) => FILMS.setEngine(b, req.params.id, String(body.engine || ''))));
+app.post('/films/:id/ask', mediaRoute((b, body, req) => FILMS.setAsk(b, req.params.id, body.ask)));
 // Join again (new music, a new logo): no new clips, nothing is paid.
 app.post('/films/:id/join', mediaRoute(async (b, body, req) => {
   await filmMusic(b, req.params.id);

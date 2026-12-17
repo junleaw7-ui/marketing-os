@@ -51,10 +51,11 @@
   },
   "media": {
     "imageModel": "gemini-nano-banana-3",
-    "imagePriceUsd": 0.034,
+    "imageSize": "2K",
     "videoModel": "kling-video/v4.0/image-to-video",
-    "dailyImages": 40,
-    "dailyVideos": 6,
+    "filmEngine": "kling",
+    "dailyImages": 80,
+    "dailyVideos": 24,
     "videoTimeoutMin": 30,
     "videoChoices": [
       "kling-video/v4.0/image-to-video"
@@ -63,7 +64,7 @@
     "videoLengths": [
       5
     ],
-    "note": "Photos & videos page (media.js). Gemini puts the owner's real product photo in a new scene; Higgsfield turns a photo into a video. The server calls them only on the owner's click; no skill gets these tools. Videos use Kling 4.0 (kling-video/v4.0/image-to-video: 3-30 s, 720p, US$0.1257/s, comes with sound, same shape as the photo) at 5 seconds (videoLengths), about US$0.63 a video, chosen after scripts/video-compare.js on 11 Dec 2026. Wan 3.0 Prime and Wan 3.0 (faster or cheaper, but changed the label), MiniMax H3 Highspeed (no sound) and MAGI-2 (locked by Higgsfield) are still in the code. Lengths longer than a model's maxSecs would be made in parts joined with ffmpeg. Daily limits are shared by all businesses: dailyVideos jobs and dailyVideoSeconds seconds. videoTimeoutMin is per part."
+    "note": "Photos & videos page (media.js). Gemini puts the owner's real product photo in a new scene; Higgsfield turns a photo into a video. The server calls them only on the owner's click; no skill gets these tools. Videos use Kling 4.0 (kling-video/v4.0/image-to-video: 3-30 s, 720p, US$0.1257/s, comes with sound, same shape as the photo) at 5 seconds (videoLengths), about US$0.63 a video, chosen after scripts/video-compare.js on 11 Dec 2026. Wan 3.0 Prime and Wan 3.0 (faster or cheaper, but changed the label), MiniMax H3 Highspeed (no sound) and MAGI-2 (locked by Higgsfield) are still in the code. Lengths longer than a model's maxSecs would be made in parts joined with ffmpeg. Daily limits are shared by all businesses: dailyVideos jobs and dailyVideoSeconds seconds. videoTimeoutMin is per part. imageSize is 1K, 2K or 4K (2K is about US$0.05 a picture). filmEngine is who makes an Ad film's clips when the owner picks nothing: kling (Higgsfield credit) or omni (Gemini Omni, the Gemini key). An Ad film needs 7 clips and about 15 to 22 pictures, so the daily limits hold about 3 films."
   },
   "meta": {
     "postBusiness": "",

@@ -8,7 +8,7 @@ const assert = require('assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { createFilms, readFilmPlan, zipStore } = require('../ad-film');
+const { createFilms, readFilmPlan, zipStore, onlyCamera } = require('../ad-film');
 const { sniffAudio } = require('../music');
 
 let passed = 0;
@@ -42,14 +42,16 @@ function stand() {
   fs.mkdirSync(dir, { recursive: true });
   const add = (fields) => { const it = { id: id(), ...fields }; if (it.file) fs.writeFileSync(path.join(dir, it.file), 'x'); items.set(it.id, it); return it; };
   const product = add({ kind: 'photo', source: 'upload', file: 'p.jpg', title: 'Hair oil', check: 'ok' });
-  const calls = { draw: [], clip: [], asks: [] };
+  const calls = { ends: [], shot: [], draw: [], clip: [], asks: [] };
   const media = {
     dirFor: () => dir,
     itemOf: (b, i) => items.get(i) || null,
-    rateUsd: () => 0.1257,
+    rateUsd: (e) => (e === 'omni' ? 0.07 : 0.1257), pictureUsd: () => 0.051, filmEngine: () => 'kling',
+    engines: () => [{ id: 'kling', label: 'Kling', rateUsd: 0.1257, ready: true }, { id: 'omni', label: 'Omni', rateUsd: 0.07, ready: true }],
     newId: id,
     drawPicture: async (b, o) => {
-      calls.draw.push(o);
+      if (o.saveTo) { calls.sheet = [...(calls.sheet || []), o]; fs.mkdirSync(path.dirname(o.saveTo), { recursive: true }); fs.writeFileSync(o.saveTo, 'sheet'); return { file: o.saveTo }; }
+      if (o.after) { calls.ends.push(o); } else calls.draw.push(o);
       const it = add({ kind: 'photo', source: 'gemini', file: `d${n + 1}.jpg`, check: o.productId ? 'pending' : 'ok', noProduct: !o.productId, realProduct: Boolean(o.productId), ...(o.meta || {}) });
       return { item: it };
     },
@@ -57,7 +59,9 @@ function stand() {
     register: (b, f) => add(f),
   };
   const videoTools = {
-    shot: async (i, o) => fs.writeFileSync(o, 'n'),
+    shot: async (i, o, opt) => { calls.shot.push(opt); fs.writeFileSync(o, 'n'); },
+    cell: async (i, o) => fs.writeFileSync(o, 'cell'),
+    endCard: async (o, opt) => { calls.card = opt; fs.writeFileSync(o, 'card'); },
     join: async (list, o) => fs.writeFileSync(o, list.join('|')),
     film: async (j, o, opt) => { calls.film = [...(calls.film || []), { joined: fs.readFileSync(j, 'utf8'), ...opt }]; fs.writeFileSync(o, 'film'); },
   };
@@ -121,6 +125,7 @@ test('first clip, then the rest: 3 versions share the body, each with its hook, 
   const one = await s.films.firstClip('', film.id);
   assert.strictEqual(one.film.stage, 'first');
   assert.strictEqual(s.calls.clip.length, 1);
+  assert.ok(s.calls.clip[0].endId && s.calls.clip[0].endId !== s.calls.clip[0].frameId, 'the clip goes from a first to a last picture');
   assert.strictEqual(one.film.cost.left, 6);
   const all = await s.films.rest('', film.id);
   assert.ok(!all.error, all.error);
@@ -130,7 +135,10 @@ test('first clip, then the rest: 3 versions share the body, each with its hook, 
   const bodies = s.calls.film.map((f) => f.joined.split('|').slice(1).join('|'));
   assert.ok(bodies.every((x) => x === bodies[0]), 'the same body');
   assert.deepStrictEqual(s.calls.film.map((f) => f.hook), all.film.hooks.map((h) => h.text));
-  assert.ok(s.calls.film.every((f) => f.logo === 'logo.png' && f.music === 'calm.m4a' && f.secs === 15));
+  assert.ok(s.calls.film.every((f) => !f.logo && f.music === 'calm.m4a' && f.secs === 15));
+  assert.strictEqual(s.calls.card.logo, 'logo.png', 'the logo has its own last screen');
+  assert.ok(s.calls.film.every((f) => f.joined.endsWith('card-n.mp4')));
+  assert.ok(Math.abs(s.calls.shot.slice(0, 1)[0].secs + s.calls.shot.slice(3, 7).reduce((t, x) => t + x.secs, 0) + 2 - 15) < 0.001, 'cuts and the last screen are 15 s');
   const made = all.film.versions.map((v) => s.items.get(v.mediaId));
   assert.ok(made.every((m) => m.check === 'pending' && m.aiMade && m.source === 'film'), 'each version needs its check');
 });
@@ -222,6 +230,63 @@ test('music: only MP3, M4A or WAV files are kept', () => {
   assert.strictEqual(sniffAudio(Buffer.from('ID3\u0004\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000')), 'mp3');
   assert.strictEqual(sniffAudio(Buffer.from('RIFF\u0000\u0000\u0000\u0000WAVEfmt ')), 'wav');
   assert.strictEqual(sniffAudio(Buffer.from('<html><body>hi</body>')), '');
+});
+
+test('every shot has an action: a camera move alone becomes one', () => {
+  for (const l of ['Slow push in', 'Pan', 'The camera slowly zooms in', 'Light moves across the bottle', 'Slow pull-back']) assert.ok(onlyCamera(l), l);
+  for (const l of ['She presses the pump once', 'Drops fall', 'A hand picks up the bottle', '她按一下泵头']) assert.ok(!onlyCamera(l), l);
+  const p = readFilmPlan(PLAN, { kind: 'story' });
+  assert.match(p.shots.find((s) => s.product === 'exact').motion, /hand comes in/);
+  assert.ok([...p.hooks, ...p.shots].every((s) => s.end && s.size && s.side));
+  assert.ok(p.hooks[0].person, 'a woman in an opening without the product is still drawn');
+  assert.ok(!readFilmPlan(PLAN, { kind: 'hero' }).hooks.some((x) => x.person));
+});
+
+test('a plan sheet first, then the first and last moment of each shot', async () => {
+  const s = stand();
+  const r = await s.films.start('', { postId: 'p1', kind: 'story', way: 'auto', productId: s.product.id });
+  assert.strictEqual(s.calls.sheet.length, 1);
+  assert.strictEqual(s.calls.ends.length, 7, 'one last moment a shot');
+  assert.ok(s.calls.draw.every((d) => d.sketch && d.look), 'each shot follows its own panel');
+  assert.ok(s.calls.ends.every((d) => d.base && d.after));
+  assert.strictEqual(r.film.cost.pictures, 22, '1 sheet, 14 first and 7 last pictures');
+  assert.strictEqual(r.film.missing, 0);
+});
+
+test('a new action or a new first picture needs a new last one; a bare camera move is refused', async () => {
+  const s = stand();
+  const { film } = await s.films.start('', { postId: 'p1', kind: 'hero', way: 'auto', productId: s.product.id });
+  const key = film.shots[0].key;
+  assert.match(s.films.editShot('', film.id, key, { motion: 'Slow zoom in' }).error, /does/);
+  let r = s.films.editShot('', film.id, key, { motion: 'A hand presses the pump once' });
+  assert.strictEqual(r.film.missing, 1);
+  r = await s.films.drawFrames('', film.id);
+  assert.strictEqual(r.film.missing, 0);
+  assert.strictEqual(s.calls.ends.length, 8);
+  assert.match(s.calls.ends[7].after, /presses the pump/);
+  const other = r.film.hooks[1].candidates[0].id === r.film.hooks[1].pick.id ? r.film.hooks[1].candidates[1].id : r.film.hooks[1].candidates[0].id;
+  assert.strictEqual(s.films.pick('', film.id, 'h1', other).film.missing, 1);
+});
+
+test('who makes the clips is picked on the film, and one clip can be made again', async () => {
+  const s = stand();
+  const { film } = await s.films.start('', { postId: 'p1', kind: 'story', way: 'auto', productId: s.product.id });
+  assert.ok(s.films.setEngine('', film.id, 'x').error);
+  const o = s.films.setEngine('', film.id, 'omni');
+  assert.strictEqual(o.film.cost.usd, 1.47);
+  s.tickAll();
+  await s.films.rest('', film.id);
+  assert.ok(s.calls.clip.every((c) => c.engine === 'omni'));
+  const r = await s.films.clipAgain('', film.id, 'h1');
+  assert.ok(!r.error, r.error);
+  assert.strictEqual(s.calls.clip.length, 8);
+  assert.strictEqual(r.film.stage, 'done', 'the versions are joined again');
+});
+
+test('words on the last screen: at most 7, no promises', () => {
+  const p = readFilmPlan(JSON.stringify({ ...JSON.parse(PLAN), ask: 'Message us to ask' }), { kind: 'hero' });
+  assert.strictEqual(p.ask, 'Message us to ask');
+  assert.strictEqual(readFilmPlan(JSON.stringify({ ...JSON.parse(PLAN), ask: 'The best, guaranteed' }), { kind: 'hero' }).ask, '');
 });
 
 (async () => {

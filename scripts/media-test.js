@@ -181,7 +181,7 @@ async function pollUntilDone(m, id, max = 100) {
     assert.match(text.text, /^Using the provided photo of the product/);
     assert.match(text.text, /Setting: Hari Raya open house table\./);
     assert.match(text.text, /same label, logo, brand name and printed text/);
-    assert.deepStrictEqual(body.generationConfig, { responseModalities: ['TEXT', 'IMAGE'], imageConfig: { aspectRatio: '4:5' } });
+    assert.deepStrictEqual(body.generationConfig, { responseModalities: ['TEXT', 'IMAGE'], imageConfig: { aspectRatio: '4:5', imageSize: '2K' } });
     assert.strictEqual(out.items[0].check, 'pending');
     assert.strictEqual(out.items[0].parentId, item.id);
     assert.strictEqual(m.status().used.images, 2);
@@ -267,7 +267,7 @@ async function pollUntilDone(m, id, max = 100) {
     assert.strictEqual(body.duration, 10);
     assert.strictEqual(body.resolution, '720p');
     assert.strictEqual(body.generate_audio, false);
-    assert.match(body.prompt, /arc around the product.*Scene: kopitiam table\..*stays still and unchanged/);
+    assert.match(body.prompt, /arc around the product.*Scene: kopitiam table\..*action is clear.*keeps the same shape/);
 
     assert.strictEqual((await m.pollOnce('', v.id)).status, 'queued');
     assert.strictEqual((await m.pollOnce('', v.id)).status, 'in_progress');
@@ -558,7 +558,7 @@ async function pollUntilDone(m, id, max = 100) {
     const out = await m.startVideo('', { sourceId: photo.id, motion: 'push', note: 'morning', duration: 5 });
     assert.ok(out.item, out.error);
     const sent = JSON.parse(apis.calls.find((c) => c.url.endsWith('/kling-video/v4.0/image-to-video') && !c.url.includes('/estimate/')).body).prompt;
-    assert.match(sent, /^Slow, smooth camera push-in.*leaves behind sway.*stays still and unchanged/);
+    assert.match(sent, /^Slow, smooth camera push-in.*leaves behind sway.*keeps the same shape/);
   });
 
   await test('checkPrompt: leaves out sentences that spoil a picture or clip, unless the owner asked for it', async () => {
@@ -593,11 +593,11 @@ async function pollUntilDone(m, id, max = 100) {
     assert.match(buildAsk({ kind: 'video', idea }), /describe one person fully[^]*whole face still in view/);
     assert.doesNotMatch(buildAsk({ kind: 'video', idea: 'soft light' }), /describe one person fully/);
     for (const p of [buildVideoPrompt('push', idea, true), buildWrittenVideoPrompt('push', 'She walks in.', true, idea)]) {
-      assert.doesNotMatch(p, /no people/);
-      assert.match(p, /stays still and unchanged.*never covers the label.*No talking/);
+      assert.doesNotMatch(p, /no faces/);
+      assert.match(p, /keeps the same shape.*without covering its front label.*No talking/);
     }
-    assert.match(buildVideoPrompt('push', 'soft light', true), /no people/);
-    assert.match(buildWrittenVideoPrompt('push', 'Light moves.', true), /no people/);
+    assert.match(buildVideoPrompt('push', 'soft light', true), /no faces/);
+    assert.match(buildWrittenVideoPrompt('push', 'Light moves.', true), /no faces/);
     const long = 'She walks slowly to the counter and stops there. '.repeat(30);
     const len = checkPrompt(long, 'video', idea).length;
     assert.ok(len > 450 && len <= 750, String(len));
@@ -633,7 +633,7 @@ async function pollUntilDone(m, id, max = 100) {
     assert.strictEqual(body.duration, 5);
     assert.match(body.prompt, /voice-over in clear English says exactly these words, once.*"Dry, frizzy ends after every wash\?"/);
     assert.doesNotMatch(body.prompt, /No talking/);
-    assert.match(body.prompt, /no people, no text or captions on screen/);
+    assert.match(body.prompt, /no faces \(hands only\), no text or captions on screen/);
     // Without a line, the old rule stays: background sound, no talking.
     assert.match(buildVideoPrompt('push', '', true), /No talking/);
     assert.strictEqual(checkSpeech('').line, '');
@@ -971,6 +971,55 @@ async function pollUntilDone(m, id, max = 100) {
     const px = execFileSync(ff, ['-loglevel', 'error', '-i', `${png}.jpg`, '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-']);
     assert.ok(px[0] > 250 && px[1] > 250 && px[2] > 250, 'white, not red or black');
     fs.rmSync(path.dirname(png), { recursive: true, force: true });
+  });
+
+  // An Ad film clip goes from a checked first picture to a checked last one.
+  const filmPair = (m) => {
+    const a = m.addUpload('', { name: 'a', base64: PNG.toString('base64') }).item;
+    const b = m.addUpload('', { name: 'b', base64: JPG.toString('base64') }).item;
+    return [a, b];
+  };
+  await test('Ad film clip, Kling: the last picture is sent, and the words ask for action', async () => {
+    const { m, apis, root } = setup({ media: { videoModel: 'kling-video/v4.0/image-to-video' } });
+    const [a, b] = filmPair(m);
+    apis.hfStatus = ['completed'];
+    const out = path.join(root, 'c.mp4');
+    const m2 = m;
+    await m2.filmClip('', { frameId: a.id, endId: b.id, prompt: 'She presses the pump once.', out, engine: 'kling' });
+    const sent = JSON.parse(apis.calls.find((c) => c.url.endsWith('kling-video/v4.0/image-to-video')).body);
+    assert.ok(sent.image_url && sent.end_image_url);
+    assert.match(sent.prompt, /^One continuous shot, no cuts\. She presses the pump once\..*action is clear/);
+    assert.doesNotMatch(sent.prompt, /stays still|calm motion/);
+    assert.ok(fs.readFileSync(out).length > 10);
+  });
+  await test('Ad film clip, Gemini Omni: both pictures, 9:16, 3 s, on the Gemini key; a refusal is not counted', async () => {
+    const { m, apis, root } = setup({ env: { GEMINI_API_KEY: 'g-key' } });
+    const [a, b] = filmPair(m);
+    const real = apis.fetchFn;
+    let status = 200;
+    const seen = [];
+    const { createMedia: make } = require('../media');
+    const fetchFn = async (url, o) => {
+      if (!url.endsWith('/v1beta/interactions')) return real(url, o);
+      seen.push({ url, o });
+      return status === 200 ? reply(200, { steps: [{ type: 'thought', content: [] }, { type: 'model_output', content: [{ type: 'video', data: MP4.toString('base64') }] }] }) : reply(429, { error: { message: 'out of credit' } });
+    };
+    const m2 = make({ root, clientsDir: path.join(root, 'clients'), env: { GEMINI_API_KEY: 'g-key' }, fetchFn, logFn: () => {} });
+    const out = path.join(root, 'o.mp4');
+    await m2.filmClip('', { frameId: a.id, endId: b.id, prompt: 'A hand picks it up.', out, engine: 'omni' });
+    const body = JSON.parse(seen[0].o.body);
+    assert.strictEqual(body.model, 'gemini-omni-1.2-flash');
+    assert.deepStrictEqual(body.input.map((x) => x.type), ['image', 'image', 'text']);
+    assert.deepStrictEqual(body.response_format, { type: 'video', aspect_ratio: '9:16', resolution: '720p', duration: '3s' });
+    assert.ok(!seen[0].url.includes('g-key'), 'the key is in a header, not the address');
+    const used = m2.status().used.videos;
+    status = 429;
+    await assert.rejects(m2.filmClip('', { frameId: a.id, prompt: 'x', out, engine: 'omni' }), /credit or quota/);
+    assert.strictEqual(m2.status().used.videos, used);
+    await assert.rejects(m2.filmClip('', { frameId: a.id, prompt: 'x', out, engine: 'kling' }), /Higgsfield is not set up/);
+  });
+  await test('Chinese words are cut to fit, as they have no spaces', async () => {
+    assert.deepStrictEqual(wrapSubtitle('头皮又油又痒怎么办怎么办怎么办', 20).split('\n').map((l) => l.length), [10, 5]);
   });
 
   await test('subtitles wrap at about 22 letters, at most 4 lines', async () => {

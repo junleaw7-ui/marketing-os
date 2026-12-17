@@ -109,9 +109,24 @@ const VIDEO_SOUND = 'Sound: soft, natural background sound that fits the scene (
 const KEEP_PLACED = 'The photo shows the product alone on a plain light-grey background. Keep the product exactly where it is, at the same size and angle: do not move, turn, resize or redraw it, and keep the same framing (no zooming in or out). Replace only the plain grey background with the new scene, and give the product a surface to stand on, with shadows and light that match the scene.';
 // The empty picture the product is placed on, for each size.
 const CANVAS = { '1:1': [1024, 1024], '4:5': [896, 1120], '9:16': [768, 1344], '16:9': [1344, 768] };
-const KEEP_PRODUCT_VIDEO = 'The product itself stays still and unchanged the whole time: the same shape, colours, label, logo and printed text. No new objects in front of it, no people, no text or captions on screen. Realistic, calm motion.';
+// 17 Dec 2026: a clip must show something happen. These lines used to keep
+// the product still ("calm motion"), so even a paid clip looked like a photo
+// being zoomed. Now they protect how the product looks, not where it is.
+const KEEP_PRODUCT_VIDEO = 'The action is clear and easy to see, at natural speed. The product keeps the same shape, size, colours, label, logo and printed text from the first frame to the last, also while it is moved or used, and its front label stays in view. No other products, no faces (hands only), no text or captions on screen. Photo-real, natural physics.';
 // Only when the owner's own idea asks for a person (asksForPerson).
-const KEEP_PRODUCT_VIDEO_PERSON = KEEP_PRODUCT_VIDEO.replace('no people,', 'only the one person asked for, who stays beside or behind it and never covers the label,');
+const KEEP_PRODUCT_VIDEO_PERSON = KEEP_PRODUCT_VIDEO.replace('no faces (hands only),', 'only the one person asked for, who stays the same person and may hold or use the product without covering its front label,');
+const KEEP_NO_PRODUCT_VIDEO = 'The action is clear and easy to see, at natural speed. Everyone stays the same person in the same clothes. No products, text or captions on screen. Photo-real, natural physics.';
+
+// Who can move an Ad film's pictures (17 Dec 2026). Kling goes through
+// Higgsfield's credit; Omni through the same Gemini key as the pictures
+// (ai.google.dev/gemini-api/docs/omni, read 17 Dec 2026: 3-15 s, first and
+// last frame, 9:16, US$0.07 a second at 720p). Omni has not run for real yet.
+const FILM_ENGINES = {
+  kling: { label: 'Kling 4.0', pays: 'Higgsfield credit', rateUsd: 0.1257 },
+  omni: { label: 'Gemini Omni', pays: 'your Gemini key', rateUsd: 0.07, model: 'gemini-omni-1.2-flash' },
+};
+// Gemini's price for one picture (ai.google.dev pricing, read 17 Dec 2026).
+const PICTURE_USD = { '1K': 0.034, '2K': 0.051, '4K': 0.113 };
 const keepVideo = (idea) => (asksForPerson(idea) ? KEEP_PRODUCT_VIDEO_PERSON : KEEP_PRODUCT_VIDEO);
 
 // Shot plans (12 Dec 2026): a short video is 3 shots of 5 seconds, Hook,
@@ -209,7 +224,7 @@ const VIDEO_MODELS = {
   // 720p US$0.1257/s, 1080p US$0.1879/s.
   'kling-video/v4.0/image-to-video': {
     label: 'Kling 4.0 (720p, with sound)', maxSecs: 30, resolution: '720p', rateUsd: 0.1257, sound: true, alwaysSound: true,
-    build: (o) => ({ image_url: o.imageUrl, prompt: o.prompt, duration: o.duration, resolution: '720p' }),
+    build: (o) => ({ image_url: o.imageUrl, ...(o.endUrl ? { end_image_url: o.endUrl } : {}), prompt: o.prompt, duration: o.duration, resolution: '720p' }),
   },
   'bytedance/seedance-2.5/image-to-video': { label: 'Seedance 2.5 (720p)', maxSecs: 30, resolution: '720p', rateUsd: 0.2647, build: (o) => ({ image_url: o.imageUrl, prompt: o.prompt, duration: o.duration, resolution: '720p', generate_audio: false }) },
   'bytedance/seedance-2.0/image-to-video': { label: 'Seedance 2.0 (720p)', maxSecs: 15, resolution: '720p', build: (o) => ({ image_url: o.imageUrl, prompt: o.prompt, duration: o.duration, resolution: '720p', generate_audio: false }) },
@@ -344,7 +359,12 @@ function ffmpegInfo(file) {
 // A bold font for subtitles that every computer has; without one, ffmpeg's
 // own default (fontconfig) is used.
 const SUBTITLE_FONTS = ['C:/Windows/Fonts/arialbd.ttf', 'C:/Windows/Fonts/segoeuib.ttf', '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', '/System/Library/Fonts/Supplemental/Arial Bold.ttf'];
-const subtitleFont = () => SUBTITLE_FONTS.find((f) => fs.existsSync(f)) || '';
+// Arial has no Chinese, Japanese or Korean letters: they came out as empty
+// boxes (17 Dec 2026). Words with them use a font that has them.
+const CJK_FONTS = ['C:/Windows/Fonts/msyhbd.ttc', 'C:/Windows/Fonts/msyh.ttc', 'C:/Windows/Fonts/simhei.ttf', '/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc', '/System/Library/Fonts/PingFang.ttc'];
+const CJK = /[\u3000-\u30ff\u3400-\u9fff\uac00-\ud7af\uf900-\ufaff\uff00-\uffef]/;
+const subtitleFont = (text = '') => (CJK.test(text) && CJK_FONTS.find((f) => fs.existsSync(f))) || SUBTITLE_FONTS.find((f) => fs.existsSync(f)) || '';
+const fontPath = (p) => p.replace(/\\/g, '/').replace(/:/g, '\\:').replace(/'/g, "\\'");
 
 // Breaks a subtitle into lines of about 22 letters (drawtext doesn't wrap).
 // Seconds from "ffmpeg -i" output (Duration: 00:00:04.09).
@@ -355,13 +375,25 @@ function durationOf(info) {
 
 function wrapSubtitle(text, width = 22) {
   const lines = [];
-  for (const word of cleanLine(text).split(' ').filter(Boolean)) {
+  // A Chinese letter is about as wide as two others, and Chinese has no
+  // spaces, so a long run of it is cut to fit.
+  const wide = (s) => [...s].reduce((n, c) => n + (CJK.test(c) ? 2 : 1), 0);
+  const parts = cleanLine(text).split(' ').filter(Boolean).flatMap((word) => {
+    if (!CJK.test(word) || wide(word) <= width) return [word];
+    const out = [''];
+    for (const c of word) { if (wide(out[out.length - 1] + c) > width && !/[？！，。、?!,.]/.test(c)) out.push(c); else out[out.length - 1] += c; }
+    return out;
+  });
+  for (const word of parts) {
     const last = lines[lines.length - 1];
-    if (last !== undefined && (last + ' ' + word).length <= width) lines[lines.length - 1] = `${last} ${word}`;
+    if (last !== undefined && wide(`${last} ${word}`) <= width) lines[lines.length - 1] = `${last} ${word}`;
     else lines.push(word);
   }
   return lines.slice(0, 4).join('\n');
 }
+
+// One even sound level for every film (-14 LUFS, what the apps play at).
+const LOUD = 'loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000';
 
 const ffmpegTools = {
   async lastFrame(videoFile) {
@@ -389,16 +421,18 @@ const ffmpegTools = {
   // subtitle burned in above where the apps put their buttons. Every shot
   // comes out the same, so the shots can then be joined without
   // re-encoding.
-  async shot(inFile, out, { secs = SHOT_SECS, subtitle = '', voice = '' } = {}) {
+  // speed over 1 plays a clip a little faster, so a whole action fits a
+  // shorter cut.
+  async shot(inFile, out, { secs = SHOT_SECS, subtitle = '', voice = '', speed = 1 } = {}) {
     const info = await ffmpegInfo(inFile);
     if (!/Stream #.*Video:/.test(info)) throw new Error('that file has no video in it');
     const audio = /Stream #.*Audio:/.test(info);
-    let vf = `[0:v]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,fps=30,tpad=stop_mode=clone:stop_duration=${secs},setsar=1`;
+    let vf = `[0:v]${speed !== 1 ? `setpts=PTS/${speed},` : ''}scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,fps=30,tpad=stop_mode=clone:stop_duration=${secs},setsar=1`;
     const textFile = `${out}.txt`;
     if (subtitle) {
       fs.writeFileSync(textFile, wrapSubtitle(subtitle));
-      const font = subtitleFont();
-      const esc = (p) => p.replace(/\\/g, '/').replace(/:/g, '\\:').replace(/'/g, "\\'");
+      const font = subtitleFont(subtitle);
+      const esc = fontPath;
       // Just under the top 14% that Reels covers with its own header, and
       // above the middle where the product's label sits: at 68% (first
       // try, Study E7) the box hid the product name on the AI shots.
@@ -408,7 +442,7 @@ const ffmpegTools = {
     // The clip's own sound (or silence) under the voice-over: turned down
     // to a background bed when there is a voice.
     const bedVol = voice ? 0.3 : 1;
-    let af = `;[${audio ? '0:a' : '1:a'}]aresample=48000,aformat=channel_layouts=stereo,volume=${bedVol},apad[bed]`;
+    let af = `;[${audio ? '0:a' : '1:a'}]${speed !== 1 && audio ? `atempo=${speed},` : ''}aresample=48000,aformat=channel_layouts=stereo,volume=${bedVol},apad[bed]`;
     if (voice) {
       args.push('-i', voice);
       // The voice starts a quarter second in; a long one is sped up a little
@@ -453,6 +487,30 @@ const ffmpegTools = {
     await runFfmpeg(['-i', inFile, '-vf', `crop=trunc(iw*${f(w)}/2)*2:trunc(ih*${f(h)}/2)*2:iw*${f(x)}:ih*${f(y)}`, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-pix_fmt', 'yuv420p',
       '-c:a', 'aac', '-movflags', '+faststart', out]);
   },
+  // One picture cut out of a 3 by 3 plan sheet (Ad film), a little inside
+  // its edges so no line between two pictures is left.
+  async cell(inFile, out, n) {
+    const x = n % 3; const y = Math.floor(n / 3);
+    await runFfmpeg(['-i', inFile, '-vf', `crop=iw/3*0.96:ih/3*0.96:iw/3*(${x}+0.02):ih/3*(${y}+0.02)`, '-frames:v', '1', '-q:v', '2', out]);
+  },
+  // The last screen of an Ad film: the owner's real logo and what to do
+  // next on plain white, so the logo never covers the product. Same size,
+  // speed and sound as shot(), so it joins without re-encoding.
+  async endCard(out, { logo = '', text = '', secs = 2 } = {}) {
+    const textFile = `${out}.txt`;
+    const args = ['-f', 'lavfi', '-t', String(secs), '-i', 'color=c=white:s=1080x1920:r=30', '-f', 'lavfi', '-t', String(secs), '-i', 'anullsrc=r=48000:cl=stereo'];
+    if (logo) args.push('-i', logo);
+    let vf = logo ? '[2:v]scale=700:560:force_original_aspect_ratio=decrease[lg];[0:v][lg]overlay=x=(W-w)/2:y=H*0.42-h/2' : '[0:v]null';
+    if (text) {
+      fs.writeFileSync(textFile, wrapSubtitle(text, 24));
+      const font = subtitleFont(text);
+      vf += `,drawtext=${font ? `fontfile='${fontPath(font)}':` : ''}textfile='${fontPath(textFile)}':fontsize=64:fontcolor=0x1d1d1f:text_align=C:line_spacing=14:x=(w-text_w)/2:y=h*${logo ? 0.6 : 0.46}`;
+    }
+    try {
+      await runFfmpeg([...args, '-filter_complex', `${vf},fade=t=in:st=0:d=0.2:color=white,format=yuv420p,setsar=1[v]`, '-map', '[v]', '-map', '1:a', '-t', String(secs),
+        '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-pix_fmt', 'yuv420p', '-r', '30', '-c:a', 'aac', '-ar', '48000', '-ac', '2', '-b:a', '128k', '-movflags', '+faststart', out]);
+    } finally { fs.rmSync(textFile, { force: true }); }
+  },
   // The last edit of an Ad film (ad-film.js): joined shots (each already
   // made by shot(), so 1080x1920 30 fps), the hook on screen for the first
   // 2 seconds, the owner's real logo on the last 2, and a music bed with the
@@ -468,8 +526,8 @@ const ffmpegTools = {
     let vf = '[0:v]setsar=1';
     if (hook) {
       fs.writeFileSync(textFile, wrapSubtitle(hook, 20));
-      const font = subtitleFont();
-      const esc = (p) => p.replace(/\\/g, '/').replace(/:/g, '\\:').replace(/'/g, "\\'");
+      const font = subtitleFont(hook);
+      const esc = fontPath;
       vf += `,drawtext=${font ? `fontfile='${esc(font)}':` : ''}textfile='${esc(textFile)}':fontsize=76:fontcolor=white:text_align=C:line_spacing=12:box=1:boxcolor=black@0.55:boxborderw=26:x=(w-text_w)/2:y=h*${SUBTITLE_Y}:enable='lt(t,2)'`;
     }
     vf += '[v0]';
@@ -480,8 +538,8 @@ const ffmpegTools = {
       last = '[v1]';
     }
     const af = music
-      ? `;[0:a]volume=0.35[ca];[${musicIn}:a]aresample=48000,aformat=channel_layouts=stereo,volume=0.8,afade=t=out:st=${Math.max(0, secs - 1.5)}:d=1.5[mu];[ca][mu]amix=inputs=2:duration=first:normalize=0[a]`
-      : ';[0:a]anull[a]';
+      ? `;[0:a]volume=0.35[ca];[${musicIn}:a]aresample=48000,aformat=channel_layouts=stereo,volume=0.8,afade=t=out:st=${Math.max(0, secs - 1.5)}:d=1.5[mu];[ca][mu]amix=inputs=2:duration=first:normalize=0[m];[m]${LOUD}[a]`
+      : `;[0:a]${LOUD}[a]`;
     try {
       await runFfmpeg([...args, '-filter_complex', `${vf}${af}`, '-map', last, '-map', '[a]', '-t', String(secs),
         '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-pix_fmt', 'yuv420p', '-r', '30',
@@ -499,7 +557,7 @@ const ffmpegTools = {
 function createMedia({ root, clientsDir, settings = {}, env = process.env, fetchFn = (...a) => fetch(...a), now = () => Date.now(), pollMs = 6000, logFn, videoTools = ffmpegTools, writePrompts = null, step = () => {}, cutTools = null } = {}) {
   const cfg = {
     imageModel: 'gemini-nano-banana-3',
-    imagePriceUsd: 0.034,
+    imageSize: '2K',
     videoModel: 'kling-video/v4.0/image-to-video',
     videoChoices: ['kling-video/v4.0/image-to-video'],
     videoLengths: [5],
@@ -511,8 +569,12 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
     voiceModel: 'gemini-3.8-flash-tts',
     voice: 'Kore',
     keepRealProduct: true,
+    filmEngine: 'kling',
     ...(settings.media || {}),
   };
+  if (!PICTURE_USD[cfg.imageSize]) cfg.imageSize = '2K';
+  cfg.imagePriceUsd = PICTURE_USD[cfg.imageSize];
+  const imageConfig = (aspect) => ({ aspectRatio: aspect, imageSize: cfg.imageSize });
   const videoChoices = [...new Set([cfg.videoModel, ...(cfg.videoChoices || [])])].filter((m) => VIDEO_MODELS[m]);
   const videoLengths = (cfg.videoLengths || [5]).map(Number).filter((n) => Number.isInteger(n) && n > 0);
   const geminiBase = (env.GEMINI_API_BASE || GEMINI_BASE).replace(/\/$/, '');
@@ -820,7 +882,7 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
     const prompts = Array.from({ length: n }, (_, i) => [written.length ? buildWrittenImagePrompt(preset, written[i]) : buildImagePrompt(preset, idea), placed ? KEEP_PLACED : ''].filter(Boolean).join(' '));
     const bodyFor = (prompt) => ({
       contents: [{ role: 'user', parts: [{ text: prompt }, { inlineData: { mimeType: sendMime, data: sendBuf.toString('base64') } }] }],
-      generationConfig: { responseModalities: ['TEXT', 'IMAGE'], imageConfig: { aspectRatio: aspect } },
+      generationConfig: { responseModalities: ['TEXT', 'IMAGE'], imageConfig: imageConfig(aspect) },
     });
     const url = `${geminiBase}/v1beta/models/${encodeURIComponent(cfg.imageModel)}:generateContent`;
     step('Making your photos');
@@ -889,7 +951,7 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
     idx.items = idx.items.filter((i) => i.id !== id);
     writeIndex(business, idx);
     for (const f of [item.file, item.aiFile, item.cutout]) if (f) fs.rmSync(path.join(dirFor(business), f), { force: true });
-    for (const k of Object.keys(CANVAS)) fs.rmSync(path.join(dirFor(business), `${id}-placed-${k.replace(':', 'x')}.jpg`), { force: true });
+    for (const f of fs.existsSync(dirFor(business)) ? fs.readdirSync(dirFor(business)) : []) if (f.startsWith(`${id}-placed-`)) fs.rmSync(path.join(dirFor(business), f), { force: true });
     fs.rmSync(path.join(dirFor(business), `${id}-parts`), { recursive: true, force: true });
     fs.rmSync(path.join(dirFor(business), `${id}-shots`), { recursive: true, force: true });
     log(`[delete] ${business || 'marketing-os'} ${id}`);
@@ -1536,7 +1598,7 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
   // A picture with the product starts as "needs check" and gets the real
   // product put back over the drawn one; one with no product needs no check.
   const PERSON_RULES = 'Any person is a believable adult, natural and respectful, dressed modestly for Malaysia, with a calm, natural expression; no celebrity or real person. No words, letters, logos or watermarks anywhere.';
-  async function drawPicture(business, { prompt, aspect = '9:16', productId = '', productMode = 'exact', base = '', refs = [], title = '', meta = {} } = {}) {
+  async function drawPicture(business, { prompt, aspect = '9:16', productId = '', productMode = 'exact', base = '', refs = [], title = '', meta = {}, look = null, after = '', sketch = '', saveTo = '' } = {}) {
     if (!geminiKey()) return { error: 'Gemini is not set up: add GEMINI_API_KEY to .env and restart the dashboard.' };
     if (!CANVAS[aspect]) return { error: 'Pick a size.' };
     const u = usage();
@@ -1549,7 +1611,15 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
     if (baseItem) {
       const buf = fs.readFileSync(path.join(dirFor(business), baseItem.file));
       parts.push({ inlineData: { mimeType: (sniffImage(buf) || {}).mime || 'image/jpeg', data: buf.toString('base64') } });
-      n += 1; notes.push(`Picture ${n} is the scene to change: keep its place, objects, people and framing exactly the same.`);
+      n += 1; notes.push(after
+        ? `Picture ${n} is the first moment of one film shot. Draw the last moment of the same shot, about 3 seconds later, when this has just happened: ${clean(after, 400)} Keep the same place, person, face, clothes, light, colours, camera height and lens. Only what the action changed is different, and that difference must be easy to see.`
+        : `Picture ${n} is the scene to change: keep its place, objects, people and framing exactly the same.`);
+      const real = after && baseItem.rootId ? getItem(business, baseItem.rootId) : null;
+      if (real && real.file) {
+        const rb = fs.readFileSync(path.join(dirFor(business), real.file));
+        parts.push({ inlineData: { mimeType: (sniffImage(rb) || {}).mime || 'image/jpeg', data: rb.toString('base64') } });
+        n += 1; notes.push(`Picture ${n} is the real product: wherever it ends up in the new picture, it keeps this exact shape, colours, label and printed text, with the front label in view.`);
+      }
     }
     let s = null;
     let placed = null;
@@ -1563,9 +1633,9 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
         const cut = await ensureCutout(business, real);
         if (cut) {
           const [W, H] = CANVAS[aspect];
-          const placedFile = path.join(dirFor(business), `${real.id}-placed-${aspect.replace(':', 'x')}.jpg`);
+          const placedFile = path.join(dirFor(business), `${real.id}-placed-${aspect.replace(':', 'x')}${look ? `-${look.size}-${look.side}` : ''}.jpg`);
           try {
-            const r = await cutTools.place({ cutoutFile: path.join(dirFor(business), cut.file), cutBox: cut.box, W, H, outFile: placedFile });
+            const r = await cutTools.place({ cutoutFile: path.join(dirFor(business), cut.file), cutBox: cut.box, W, H, outFile: placedFile, look });
             placed = r.box; sendBuf = fs.readFileSync(placedFile); sendMime = 'image/jpeg';
           } catch (err) { log(`[film-picture] could not place the product, the AI poses it: ${err.message}`); }
         }
@@ -1582,13 +1652,18 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
       n += 1;
       notes.push(r.role === 'model' ? `Picture ${n} is the person to show: the same face, hair and build in every picture.` : `Picture ${n} shows the place and light to match.`);
     }
-    const text = [clean(prompt, 1600), ...notes, PERSON_RULES].join(' ');
+    if (sketch && fs.existsSync(sketch)) {
+      parts.push({ inlineData: { mimeType: 'image/jpeg', data: fs.readFileSync(sketch).toString('base64') } });
+      n += 1;
+      notes.push(`Picture ${n} is a small rough sketch of this same shot. Follow its person, face, clothes, place, light and colours, and draw it new, sharp and photo-real as one full picture.${placed ? ' Where the product stands comes from the product picture, not from the sketch.' : ''}`);
+    }
+    const text = [clean(prompt, 2400), ...notes, PERSON_RULES].join(' ');
     addUsage('images', 1);
     let r;
     try {
       const res = await fetchFn(`${geminiBase}/v1beta/models/${encodeURIComponent(cfg.imageModel)}:generateContent`, {
         method: 'POST', headers: { 'x-goog-api-key': geminiKey(), 'Content-Type': 'application/json' },
-        body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text }, ...parts] }], generationConfig: { responseModalities: ['TEXT', 'IMAGE'], imageConfig: { aspectRatio: aspect } } }),
+        body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text }, ...parts] }], generationConfig: { responseModalities: ['TEXT', 'IMAGE'], imageConfig: imageConfig(aspect) } }),
       });
       const data = await res.json().catch(() => ({}));
       r = res.ok ? readGeminiImage(data) : { error: res.status === 429 ? 'Gemini is busy or the quota is used up. Wait a minute and try again.' : `Gemini said: ${(data.error && data.error.message) || `HTTP ${res.status}`}` };
@@ -1597,6 +1672,8 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
     const buf = Buffer.from(r.base64, 'base64');
     const type = sniffImage(buf);
     if (!type) { addUsage('images', -1); return { error: 'Gemini sent back a file that is not a picture.' }; }
+    // A plan sheet is only a guide: it is not one of the owner's pictures.
+    if (saveTo) { fs.mkdirSync(path.dirname(saveTo), { recursive: true }); fs.writeFileSync(saveTo, buf); return { file: saveTo }; }
     const { id, file } = saveFile(business, type.ext, buf);
     const product = Boolean(s || (baseItem && baseItem.rootId));
     const rootFrom = s ? s.src : baseItem && baseItem.rootId ? getItem(business, baseItem.rootId) : null;
@@ -1609,31 +1686,45 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
     const idx = readIndex(business);
     idx.items.push(item);
     writeIndex(business, idx);
-    log(`[film-picture] ${business || 'marketing-os'} ${id} ${product ? `product ${placed ? 'exact' : 'ai'}` : 'no product'}${base ? ` from ${base}` : ''}`);
+    log(`[film-picture] ${business || 'marketing-os'} ${id} ${product ? `product ${placed ? 'exact' : 'ai'}` : 'no product'}${base ? ` ${after ? 'end of' : 'from'} ${base}` : ''}`);
     if (!keepReal || !rootFrom) return { item: view(item) };
     const fields = await putRealBack(business, rootFrom, item, placed || (baseItem && baseItem.realProduct ? baseItem.productBox : null))
       .catch((err) => ({ realProduct: false, realNote: `Your real product could not be put in (${err.message}). This is the AI's copy of it.` }));
     return { item: view(update(business, id, fields) || item) };
   }
 
-  // One clip for an Ad film shot: a checked keyframe, made to move for
-  // `secs` seconds (Kling's own sound kept), saved as `out`. Waits for it.
-  async function filmClip(business, { frameId, prompt, secs = 3, out } = {}) {
-    if (!hfKey()) throw new Error('Higgsfield is not set up: add HF_CREDENTIALS to .env.local and restart.');
-    const f = getItem(business, frameId);
-    if (!f || !f.file) throw new Error('A picture for this shot is missing.');
-    if (f.check !== 'ok' && f.check !== 'real') throw new Error('Tick "The product looks the same as my real one" on every picture first.');
+  // One clip for an Ad film shot: from its checked first picture to its
+  // checked last one (endId), so the action really happens. Saved as `out`.
+  async function filmClip(business, { frameId, endId = '', prompt, secs = 3, out, engine = cfg.filmEngine } = {}) {
+    const omni = engine === 'omni';
+    if (omni ? !geminiKey() : !hfKey()) throw new Error(omni ? 'Gemini is not set up: add GEMINI_API_KEY to .env and restart.' : 'Higgsfield is not set up: add HF_CREDENTIALS to .env.local and restart.');
+    const pics = [frameId, endId].filter(Boolean).map((id) => {
+      const p = getItem(business, id);
+      if (!p || !p.file) throw new Error('A picture for this shot is missing.');
+      if (p.check !== 'ok' && p.check !== 'real') throw new Error('Tick "The product looks the same as my real one" on every picture first.');
+      const buf = fs.readFileSync(path.join(dirFor(business), p.file));
+      return { p, buf, mime: (sniffImage(buf) || {}).mime || 'image/jpeg' };
+    });
     const u = usage();
+    if (u.videos + 1 > cfg.dailyVideos) throw new Error(`Today's limit of ${cfg.dailyVideos} AI clips is reached. It resets tomorrow, or change media.dailyVideos in settings.json.`);
     if ((u.videoSeconds || 0) + secs > cfg.dailyVideoSeconds) throw new Error(`This would go over today's limit of ${cfg.dailyVideoSeconds} seconds of AI video. It resets tomorrow.`);
-    const m = VIDEO_MODELS[cfg.videoModel];
-    const sound = Boolean(m.alwaysSound || m.sound);
-    const buf = fs.readFileSync(path.join(dirFor(business), f.file));
-    const full = [clean(prompt, 450), f.noProduct ? 'Realistic, calm motion. No text or captions on screen.' : KEEP_PRODUCT_VIDEO_PERSON, sound ? VIDEO_SOUND : ''].filter(Boolean).join(' ');
+    const full = ['One continuous shot, no cuts.', clean(prompt, 600), pics.every((x) => x.p.noProduct) ? KEEP_NO_PRODUCT_VIDEO : KEEP_PRODUCT_VIDEO_PERSON, VIDEO_SOUND].filter(Boolean).join(' ');
     addUsage('videos', 1);
     addUsage('videoSeconds', secs);
+    if (omni) {
+      try {
+        const clip = await omniClip(pics, full, Math.max(3, secs));
+        fs.writeFileSync(out, clip);
+        log(`[film-clip] ${business || 'marketing-os'} omni ${frameId}${endId ? ` to ${endId}` : ''} ${clip.length} bytes`);
+        return { model: FILM_ENGINES.omni.model, prompt: full };
+      } catch (err) { addUsage('videos', -1); addUsage('videoSeconds', -secs); throw err; }
+    }
+    const m = VIDEO_MODELS[cfg.videoModel];
+    const sound = Boolean(m.alwaysSound || m.sound);
     let part;
     try {
-      part = await submitPart(cfg.videoModel, buf, (sniffImage(buf) || {}).mime || 'image/jpeg', full, Math.max(3, secs), { aspect: m.aspects ? '9:16' : undefined, sound });
+      const endUrl = pics[1] ? await uploadToHiggsfield(pics[1].buf, pics[1].mime) : '';
+      part = await submitPart(cfg.videoModel, pics[0].buf, pics[0].mime, full, Math.max(3, secs), { aspect: m.aspects ? '9:16' : undefined, sound, endUrl });
     } catch (err) { addUsage('videos', -1); addUsage('videoSeconds', -secs); throw err; }
     log(`[film-clip] ${business || 'marketing-os'} submitted request=${part.requestId} from ${frameId}`);
     const until = now() + cfg.videoTimeoutMin * 60000;
@@ -1659,6 +1750,88 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
     }
   }
 
+  // Gemini Omni: the pictures and the words in one request, the clip back as
+  // base64 (or as a link on Google's own host).
+  async function omniClip(pics, prompt, secs) {
+    const say = pics[1] ? 'The first picture is the first frame of the video and the second picture is its last frame.' : 'The picture is the first frame of the video.';
+    let res;
+    try {
+      res = await fetchFn(`${geminiBase}/v1beta/interactions`, {
+        method: 'POST', headers: { 'x-goog-api-key': geminiKey(), 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model: FILM_ENGINES.omni.model, store: false,
+          input: [...pics.map((x) => ({ type: 'image', data: x.buf.toString('base64'), mime_type: x.mime })), { type: 'text', text: `${say} ${prompt}` }],
+          response_format: { type: 'video', aspect_ratio: '9:16', resolution: '720p', duration: `${secs}s` },
+        }),
+      });
+    } catch (err) { throw new Error(`Gemini Omni did not answer (${err.message}). Try again.`); }
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const msg = String((data.error && data.error.message) || `HTTP ${res.status}`).slice(0, 200);
+      throw new Error(res.status === 429 || res.status === 402 ? `Gemini Omni refused: the credit or quota on your Gemini key is used up (${msg})` : `Gemini Omni said: ${msg}`);
+    }
+    const found = (data.steps || []).filter((x) => x.type === 'model_output').flatMap((x) => x.content || []).find((x) => x.type === 'video');
+    let clip = found && found.data ? Buffer.from(found.data, 'base64') : null;
+    if (!clip && found && found.uri && new URL(found.uri).origin === new URL(geminiBase).origin) {
+      const file = await fetchFn(found.uri, { headers: { 'x-goog-api-key': geminiKey() } });
+      if (file.ok) clip = Buffer.from(await file.arrayBuffer());
+    }
+    if (!clip || !isMp4(clip)) throw new Error('Gemini Omni sent no video back. Its safety filter may have stopped it: change what happens in the shot and try again.');
+    return clip;
+  }
+
+  // Gemini looks at files and answers in JSON, or null when it can't: a check
+  // never stops the work, it only adds a note for the person.
+  async function look(files, question) {
+    if (!geminiKey()) return null;
+    try {
+      const res = await fetchFn(`${geminiBase}/v1beta/models/${encodeURIComponent(cfg.visionModel)}:generateContent`, {
+        method: 'POST', headers: { 'x-goog-api-key': geminiKey(), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ contents: [{ parts: [...files.map((f) => ({ inlineData: { mimeType: f.mime, data: f.buf.toString('base64') } })), { text: question }] }], generationConfig: { responseMimeType: 'application/json' } }),
+      });
+      if (!res.ok) return null;
+      const data = await res.json();
+      const text = ((((data.candidates || [])[0] || {}).content || {}).parts || []).map((x) => x.text || '').join('');
+      const j = JSON.parse(text);
+      return Array.isArray(j) ? j[0] : j;
+    } catch (err) { return null; }
+  }
+  const picOf = (business, id) => {
+    const it = id ? getItem(business, id) : null;
+    if (!it || !it.file) return null;
+    const buf = fs.readFileSync(path.join(dirFor(business), it.file));
+    return { buf, mime: (sniffImage(buf) || {}).mime || 'image/jpeg' };
+  };
+  // Is this picture good enough for the film? { ok, why } or null.
+  async function checkFrame(business, { id, productId = '', words = '' }) {
+    const pic = picOf(business, id);
+    if (!pic) return null;
+    const real = productId ? picOf(business, productId) : null;
+    const j = await look([real, pic].filter(Boolean), [
+      real ? 'Picture 1 is a real product. Picture 2 was drawn for an ad.' : 'This picture was drawn for an ad.',
+      `It should show: ${clean(words, 400)}`,
+      real ? 'Compare the product in both: the same shape, colours, logo and the same words on the label. Small print too small to read does not count.' : '',
+      'Also look for odd hands or fingers, a twisted face, melted objects and stray words.',
+      'Answer with only this JSON: {"ok": true or false, "why": "<what is wrong, at most 12 plain words, or empty>"}',
+    ].filter(Boolean).join(' '));
+    return j && typeof j.ok === 'boolean' ? { ok: j.ok, why: clean(j.why, 140) } : null;
+  }
+  // Does the clip really move, and is the product still right? { moves,
+  // label, note } or null.
+  async function checkClip(business, { file, productId = '', action = '' }) {
+    const real = productId ? picOf(business, productId) : null;
+    const buf = fs.readFileSync(file);
+    if (buf.length > 14 * 1024 * 1024) return null;
+    const j = await look([...(real ? [real] : []), { buf, mime: 'video/mp4' }], [
+      real ? 'The picture is a real product. The video is one shot of an ad for it.' : 'The video is one shot of an ad.',
+      `This should happen in it: ${clean(action, 400)}`,
+      '"moves": does a person, hand, product or liquid really move? Only a camera zoom over a still picture is false.',
+      real ? '"label": does the product keep the same shape, colours, logo and label words through the whole clip?' : '"label": true.',
+      'Answer with only this JSON: {"moves": true or false, "label": true or false, "note": "<what is wrong, at most 14 plain words, or empty>"}',
+    ].join(' '));
+    return j && typeof j.moves === 'boolean' ? { moves: j.moves, label: j.label !== false, note: clean(j.note, 160) } : null;
+  }
+
   // A finished file made elsewhere (an Ad film version, a logo, music)
   // added to Photos & videos. fields: kind, file (already in dirFor), etc.
   function register(business, fields) {
@@ -1668,8 +1841,17 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
     writeIndex(business, idx);
     return view(item);
   }
-  const rateUsd = () => (VIDEO_MODELS[cfg.videoModel] || {}).rateUsd || null;
+  const rateUsd = (engine = '') => (FILM_ENGINES[engine] ? FILM_ENGINES[engine].rateUsd : (VIDEO_MODELS[cfg.videoModel] || {}).rateUsd || null);
+  const engines = () => Object.entries(FILM_ENGINES).map(([id, e]) => ({ id, label: e.label, pays: e.pays, rateUsd: e.rateUsd, ready: id === 'omni' ? Boolean(geminiKey()) : Boolean(hfKey()) }));
+  const pictureUsd = () => cfg.imagePriceUsd;
   const itemOf = (business, id) => getItem(business, id);
+  // How big a photo is, { w, h } or null: a small one makes a blurry label.
+  async function photoSize(business, id) {
+    const it = getItem(business, id);
+    if (!it || !it.file) return null;
+    const m = /Video:.*?\b(\d{2,5})x(\d{2,5})\b/.exec(await ffmpegInfo(path.join(dirFor(business), it.file)));
+    return m ? { w: Number(m[1]), h: Number(m[2]) } : null;
+  }
 
   // After a restart, keep checking videos that were still being made.
   function resume(businesses) {
@@ -1680,7 +1862,7 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
     }
   }
 
-  return { status, list, fileOf, addUpload, addCanva, canvaSource, setCanvaMedia, generateImages, setCheck, remove, estimateVideo, startVideo, cancelVideo, pollOnce, resume, addClip, joinShots, makeVideo, estimateMake, drawPicture, filmClip, register, rateUsd, itemOf, dirFor, newId, isId: (id) => ID_RE.test(String(id)) };
+  return { status, list, fileOf, addUpload, addCanva, canvaSource, setCanvaMedia, generateImages, setCheck, remove, estimateVideo, startVideo, cancelVideo, pollOnce, resume, addClip, joinShots, makeVideo, estimateMake, drawPicture, filmClip, checkFrame, checkClip, photoSize, engines, filmEngine: () => cfg.filmEngine, pictureUsd, register, rateUsd, itemOf, dirFor, newId, isId: (id) => ID_RE.test(String(id)) };
 }
 
-module.exports = { createMedia, ffmpegTools, toJpeg, priceFrom, planParts, LENGTHS, buildImagePrompt, buildWrittenImagePrompt, buildVideoPrompt, buildWrittenVideoPrompt, readGeminiImage, sniffImage, wrapSubtitle, checkSpeech, PRESETS, MOTIONS, VIDEO_MODELS, SHOTS, SHOT_SECS, MAX_SPOKEN_WORDS };
+module.exports = { createMedia, FILM_ENGINES, ffmpegTools, toJpeg, priceFrom, planParts, LENGTHS, buildImagePrompt, buildWrittenImagePrompt, buildVideoPrompt, buildWrittenVideoPrompt, readGeminiImage, sniffImage, wrapSubtitle, checkSpeech, PRESETS, MOTIONS, VIDEO_MODELS, SHOTS, SHOT_SECS, MAX_SPOKEN_WORDS };

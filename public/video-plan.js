@@ -14,9 +14,9 @@
 const VideoPlan = (() => {
   const ROLES = [['hook', 'Hook', '0–5 s'], ['show', 'Show', '5–10 s'], ['ask', 'Ask', '10–15 s']];
   const MODES = [
-    ['photos', 'Moving photos', 0, 'Slow zooms over your photos. Your product exactly as it is.'],
-    ['opening', 'AI opening', 1, 'The first 5 seconds move with AI; the rest are moving photos.'],
-    ['all', 'All AI', 3, 'All three shots move with AI.'],
+    ['photos', 'Moving photos', 0, 'A free draft: slow zooms on your photos. Nothing in them moves.'],
+    ['opening', 'AI opening', 1, 'Real movement in the first 5 seconds, then zooms on your photos.'],
+    ['all', 'All AI', 3, 'Real movement in all three shots.'],
   ];
   const MAX_WORDS = 11;
   const esc = (s) => escapeHtml(String(s == null ? '' : s));
@@ -68,7 +68,7 @@ const VideoPlan = (() => {
 
     // With ctx.kindsBox the four kinds of video sit above the maker, the Ad
     // film (ad-film-view.js) as the fourth: picking it hands over to ctx.onKind.
-    const FILM = ['film', 'Ad film', -1, 'Three 15-second versions with your real product, music and your logo.'];
+    const FILM = ['film', 'Ad film', -1, 'Something happens in every shot. Three versions, music and your logo.'];
     const filmOn = () => Boolean(ctx.kindsBox && ctx.kind && ctx.kind() === 'film');
     function tiersHtml() {
       const all = ctx.kindsBox && ctx.onKind ? [...MODES, FILM] : MODES;
