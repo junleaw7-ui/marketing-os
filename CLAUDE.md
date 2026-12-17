@@ -708,11 +708,10 @@ a draft's prompt.
   (dropped and brought back on 17 Dec, the owner's choice), and the owner
   sessions are not done (`evaluation/README.md`). Leave results as [PENDING]
   until there is real data.
-- Found by Study F (17 Dec), not fixed yet: weak contrast and screen reader
-  names on every page (`scripts/eval-pages.js`); the brand check has no rule
-  for phone numbers, discounts or medical claims, and warns about any price
-  not in the Shop; `unwrapLines` can join a "Week 2" heading to the line
-  before it.
+- Brand check (`brand-check.js`, fixed rules, no model): after Study F it also
+  covers phone numbers, discounts, medical claims, counts, quotes, contents and
+  opening hours. It cannot see a made-up benefit in ordinary words. After a page
+  change run `scripts/eval-pages.js` with `THEME=light` and `THEME=dark`.
 - Videos: the free Moving photos video was tested for real (Study E7 v2);
   the paid AI opening was not, because Higgsfield had too little credit
   (it answered `not_enough_credits`, nothing was charged).
