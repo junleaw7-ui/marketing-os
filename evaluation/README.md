@@ -139,8 +139,8 @@ tasks they asked for that no skill covers.
 
 - 11 Dec 2026: Study A, 60 of 60 drafts produced with no failed run. Waiting for two raters.
 - 11 Dec 2026: Study C live, 20 of 20 runs. The needed fact reached the prompt in 8 of 10 retrieval runs and 0 of 10 tail runs. Waiting for raters to mark the drafts and the retrieved entries.
-- 17 Dec 2026: Study A2, 60 drafts: the same tasks from a few words only (`few-words.json`) and from the present prompt (`node scripts/eval-run2.js`). 12 few-words drafts were added to the raters' page.
-- Raters use one offline page: `node scripts/rating-pack.js <study-a folder> --c <study-c folder>`.
+- 17 Dec 2026: Study A2, 60 drafts: the same tasks from a few words only (`few-words.json`) and from the present prompt (`node scripts/eval-run2.js`).
+- 17 Dec 2026: scoring by two raters (Studies A and C) was dropped, the owner's choice. Both studies report counted measures only. The parts about raters above are the plan as written on 23 Nov and were not carried out.
 
 The drafts, key and rating page stay in `evaluation/results/` on the researcher's laptop (not in Git).
 

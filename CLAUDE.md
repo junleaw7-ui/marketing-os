@@ -697,20 +697,20 @@ a draft's prompt.
   `chrome-addon/content.js`. Their Instagram posts were read for real on
   16 Dec with the Page token in `.env`.
 - Online copy: the owner puts it online in their own way (`docs/ONLINE.md`).
-- Evaluation: two people still have to score the Study A and C drafts, and
-  the owner sessions are not done (`evaluation/README.md`). Leave results
-  as [PENDING] until there is real data.
+- Evaluation: scoring by two raters was dropped on 17 Dec (the owner's
+  choice); Studies A and C report counted measures only. The owner sessions
+  are not done (`evaluation/README.md`). Leave results as [PENDING] until
+  there is real data.
 - Videos: the free Moving photos video was tested for real (Study E7 v2);
   the paid AI opening was not, because Higgsfield had too little credit
   (it answered `not_enough_credits`, nothing was charged).
 - Report, logbook and system are due 24 Dec 2026.
 
 **Be careful**
-- The raters score the 60 Study A drafts made on 11 Dec 2026; they are not
-  made again (owner, 12 Dec). On 13 Dec the owner lifted the freeze: the
-  drafting prompt now also reads the business's records
-  (`business-context.js`). The report must say the prompt changed after the
-  Study A drafts were made, so their scores describe the 11 Dec prompt.
+- The 60 Study A drafts were made on 11 Dec 2026 and are not made again. On
+  13 Dec the owner lifted the freeze: the drafting prompt now also reads the
+  business's records (`business-context.js`), so Study A describes the 11 Dec
+  prompt. Study A2 (17 Dec, `scripts/eval-run2.js`) covers the present one.
 - Ask the owner each time before a real post, a real message, a real ad or
   a push to GitHub.
 - No skill or model may get a tool that posts, sends or spends.
