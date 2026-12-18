@@ -15,6 +15,7 @@ const { createLibrary } = require('./library');
 const LIBIMPORT = require('./library-import');
 const SCOUT = require('./scout');
 const VIDEO_IDEAS = require('./video-ideas');
+const ASK_AI = require('./ask-ai');
 const SHOPLIB = require('./shop-catalogue');
 const BIZREAD = require('./business-read');
 const { libraryGaps } = require('./library-gaps');
@@ -4516,6 +4517,66 @@ app.post('/video-ideas', mediaRoute((b, body) => {
       logLine('timing.log', `${at} video-ideas ${Date.now() - startedAt}ms`);
       logLine('invocations.log', `${at} video-ideas ${b || 'marketing-os'} ${topics.length ? 'SUCCESS' : 'FAIL'}`);
       resolve(topics.length ? { topics: topics.map((t) => ({ ...t, hooks: t.hooks.map((h) => ({ ...h, brief: VIDEO_IDEAS.briefFor({ title: t.title, why: t.why, hook: h.line }) })) })), data: finds.data } : { error: 'No topics could be suggested this time. Try again, or type your own topic.' });
+    });
+  });
+}));
+
+/* ---------- Ask AI (ask-ai.js): a chat beside every page ----------
+ * The answer uses only numbers the server counted (askFacts) and the brand
+ * profile; a number not in them is taken out. Its buttons only open a page
+ * or start a post. No tools: nothing is posted, sent or spent from here. */
+async function askFacts(b) {
+  let posts = [];
+  let money = [];
+  let followers = null;
+  let goal = '';
+  try {
+    const n = await DASH.numbers(b, { period: 'last_90', compare: 'none' });
+    if (!n.error) {
+      posts = (n.table || []).map((p) => ({ day: p.day, platform: p.platform, kind: p.format, topic: p.topic, results: { views: p.views, likes: p.likes, comments: p.comments } }));
+      money = ((n.funnel && n.funnel.money) || []).filter((m) => typeof m.now === 'number');
+      goal = n.goal || '';
+    }
+  } catch (err) { /* no posts */ }
+  const aud = metaAudience(b);
+  const lastDay = Object.keys(aud).sort().pop();
+  if (lastDay) {
+    const r = aud[lastDay] || {};
+    const f = Object.fromEntries(['facebook', 'instagram'].filter((k) => typeof r[k] === 'number').map((k) => [k, r[k]]));
+    if (Object.keys(f).length) followers = f;
+  }
+  let topics = [];
+  let messages = {};
+  try {
+    const c = DASH.customers(b, { period: 'last_30', compare: 'none' });
+    topics = (c.byTopic || []).filter((t) => t.now > 0).map((t) => ({ name: t.name, count: t.now }));
+    messages = { total: c.kpis.messages.now, waiting: c.kpis.waiting };
+  } catch (err) { /* no messages */ }
+  let learn = [];
+  try { const l = learnView(b); learn = [...l.facts, ...l.all].map((f) => f.text); } catch (err) { /* none */ }
+  return ASK_AI.factsBlock({
+    posts, topics, messages, followers, goal, learn, days: 90,
+    sales: money.length ? money.map((m) => `${m.label} RM${Number(m.now).toLocaleString('en-MY')}`).join(', ') : null,
+    library: LIBRARY.promptBlock(b),
+  });
+}
+app.post('/ask-ai', mediaRoute(async (b, body) => {
+  const question = typeof body.question === 'string' ? body.question.trim().slice(0, 1000) : '';
+  if (!question) return { error: 'Type a question first.' };
+  const history = (Array.isArray(body.history) ? body.history : []).slice(-6)
+    .map((h) => ({ who: h && h.who === 'ai' ? 'ai' : 'owner', text: String((h && h.text) || '').slice(0, 600) }));
+  RUNS.step('Reading your numbers');
+  const facts = await askFacts(b);
+  const ask = ASK_AI.buildPrompt({ question, page: String(body.page || '').slice(0, 60), history, facts, brand: brandOf(b), business: businessLabel(b), today: todayIso() });
+  RUNS.step('Thinking');
+  const startedAt = Date.now();
+  return new Promise((resolve) => {
+    runClaude(ask, { timeoutMs: MEDIA_PROMPT_MS }, (err, stdout) => {
+      const out = err ? null : ASK_AI.parseAnswer(stdout, { facts, question });
+      const at = new Date().toISOString();
+      logLine('timing.log', `${at} ask-ai ${Date.now() - startedAt}ms`);
+      logLine('invocations.log', `${at} ask-ai ${b || 'marketing-os'} ${out ? 'SUCCESS' : 'FAIL'}`);
+      resolve(out || { error: 'No answer came back this time. Try again in a moment.' });
     });
   });
 }));
