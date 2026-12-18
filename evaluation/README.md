@@ -145,6 +145,7 @@ tasks they asked for that no skill covers.
 
 - 18 Dec 2026: both raters' sheets returned (two university students, 22; sheets in the rating pack folder). Study A (72 drafts): ICC(2,k) tone 0.92, brand rules 0.93, completeness 0.86. S and B the same on tone (median 8) and completeness; brand rules mean 7.1 (S) against 7.9 (B), because 6 structured AP Hair drafts (S3 5 of 5, S2 1 of 5) brought in the RM99 "DR Essence" offer from an earlier brief in MEMORY.md, counted as invented facts (6 against 0). No no-go breaks in S or B; Wilcoxon p ≥ 0.5 everywhere. Few-words drafts (12) lower on all three scores. Study C: 7 of 10 retrieval drafts used the fact against 0 of 10 tail (raters agreed on all 20); retrieval precision 18 and 40 of 100 older entries (kappa 0.50).
 
+- 18 Dec 2026: past-offer rule (`PAST_OFFER_RULE` in `memory.js`) checked on the saved 11 Dec S3 and S2 prompts, 5 runs each without and with the rule, from an empty folder (`evaluation/results/rule-check-2026-12-18/`): drafts stating RM99 6 of 10 without, 0 of 10 with; all 5 S3 plans with the rule still suggested a DR Essence reminder but asked for its price and end date as [NEED] (16 gaps). Counted by text search, not rated.
 The drafts, key and rating page stay in `evaluation/results/` on the researcher's laptop (not in Git).
 
 ## Pre-evaluation fix (to report)
