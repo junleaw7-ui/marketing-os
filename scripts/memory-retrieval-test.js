@@ -167,3 +167,17 @@ if (jsonAt > -1 && process.argv[jsonAt + 1]) {
   fs.writeFileSync(process.argv[jsonAt + 1], JSON.stringify(rows, null, 2));
   console.log(`\nWrote ${rows.length} rows to ${process.argv[jsonAt + 1]}`);
 }
+
+// Old offers in memory stay out of new drafts unless the brief names them
+// (Study A ratings, 18 Dec 2026).
+{
+  const assert = require('assert');
+  const path = require('path');
+  const { PAST_OFFER_RULE } = require('../memory');
+  for (const word of ['price', 'discount', 'offer', 'promo code', 'unless this brief names it', '[NEED: ...]']) {
+    assert.ok(PAST_OFFER_RULE.includes(word), `past-offer rule mentions ${word}`);
+  }
+  const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+  assert.ok(/beyond what the brief says\.`,\s*PAST_OFFER_RULE,/.test(server), 'every draft prompt carries the past-offer rule');
+  console.log('\nok   past offers in memory stay out unless the brief names them');
+}

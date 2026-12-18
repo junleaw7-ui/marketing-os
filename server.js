@@ -8,7 +8,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { createConnectors, PLAIN_RUN_ARGS } = require('./connectors');
 const { createActions } = require('./actions');
-const { selectMemory, briefExcerpt } = require('./memory');
+const { selectMemory, briefExcerpt, PAST_OFFER_RULE } = require('./memory');
 const { createPlans, parsePlanTasks, PICTURE_SKILLS, planningWeekStart, isoDate } = require('./plans');
 const { learnFacts } = require('./learn');
 const { createLibrary } = require('./library');
@@ -970,6 +970,7 @@ function runSkill({ skillName, brief, clientName, referenceFile, taskId, referen
     `brief nor BRAND.md states (e.g. "fresh", "homemade", "premium", "best"),`,
     `and never say what a product, set, or service includes (items,`,
     `ingredients, sizes, steps) beyond what the brief says.`,
+    PAST_OFFER_RULE,
     ``,
     `--- AGENT CONTEXT (CLAUDE.md) ---`,
     claudeMd,

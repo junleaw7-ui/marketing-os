@@ -124,4 +124,14 @@ function briefExcerpt(brief, max = 240) {
   return oneLine.length > max ? `${oneLine.slice(0, max - 1)}…` : oneLine;
 }
 
-module.exports = { selectMemory, briefExcerpt, tokenize, parseMemory };
+// Memory holds past briefs, and their offers can be over or not meant for
+// this draft (Study A, 18 Dec 2026: an old RM99 offer reached 6 drafts whose
+// brief never named it). Added to every draft's prompt rules in server.js.
+const PAST_OFFER_RULE = [
+  'Past briefs in SESSION MEMORY are background only: never put a price,',
+  'discount, offer, promo code, deadline or date from them into this draft',
+  'unless this brief names it. If this draft needs one the brief does not',
+  'give, write [NEED: ...] instead.',
+].join('\n');
+
+module.exports = { selectMemory, briefExcerpt, tokenize, parseMemory, PAST_OFFER_RULE };
