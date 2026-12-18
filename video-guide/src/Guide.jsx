@@ -19,7 +19,7 @@ const WX = 96, WY = 54, WW = 1728, WH = 972, PS = WW / 1440;
 const ease = Easing.bezier(0.65, 0, 0.35, 1);
 
 const timingOf = (id) => TIMING.find((t) => t.id === id);
-const lead = (s) => (s.kind === 'open' ? 0.9 : LEAD);
+const lead = (s) => (s.kind === 'open' ? 0.4 : LEAD);
 export const sceneFrames = (s) => Math.round((lead(s) + timingOf(s.id).secs + TAIL + (s.kind === 'close' ? 2.2 : 0)) * FPS);
 export const totalFrames = () => SCENES.reduce((a, s) => a + sceneFrames(s), 0) - FADE * (SCENES.length - 1);
 
@@ -237,7 +237,7 @@ function OpenScene({ s }) {
         <Pop at={0.1} t={t} style={{ display: 'flex', alignItems: 'center', gap: 34 }}>
           <Logo size={150} /><span style={{ fontSize: 140, fontWeight: 700, letterSpacing: '-0.03em' }}>Marketing OS</span>
         </Pop>
-        <Pop at={at('helper')} t={t} style={{ fontSize: 46, color: '#e8e2d9', fontWeight: 500 }}>Your marketing helper for a small shop</Pop>
+        <Pop at={0.5} t={t} style={{ fontSize: 46, color: '#e8e2d9', fontWeight: 500 }}>Your marketing helper for a small shop</Pop>
         <div style={{ display: 'flex', gap: 24, height: 96 }}>
           {pills.map(([w, label]) => (
             <Pop key={w} at={at(w)} t={t} style={{ background: 'rgba(255,255,255,0.1)', border: '2px solid rgba(255,255,255,0.18)', borderRadius: 999, padding: '20px 36px', fontSize: 40, fontWeight: 600 }}>{label}</Pop>
@@ -257,7 +257,7 @@ function OpenScene({ s }) {
 function CloseScene({ s }) {
   const t = useCurrentFrame() / FPS;
   const at = (w) => when(s, { w });
-  const steps = [['Write', 'Make', 'New post writes it'], ['check', 'Check', 'You read it and say yes'], ['post', 'Post', 'Now, or at a time']];
+  const steps = [['Make', 'Make', 'New post writes it'], ['check', 'Check', 'You say yes'], ['post', 'Post', 'Now, or at a time'], ['learn', 'Learn', 'From your results']];
   const btnAt = at('press');
   const click = (t - btnAt - 0.3) / 0.5;
   return (
@@ -266,7 +266,7 @@ function CloseScene({ s }) {
       <AbsoluteFill style={{ alignItems: 'center', justifyContent: 'center', gap: 70 }}>
         <div style={{ display: 'flex', gap: 34 }}>
           {steps.map(([w, h, sub], i) => (
-            <Pop key={w} at={at(w)} t={t} style={{ width: 440, background: '#fff', color: INK, borderRadius: 26, padding: '36px 40px', boxShadow: '0 30px 60px rgba(0,0,0,0.4)' }}>
+            <Pop key={w} at={at(w)} t={t} style={{ width: 380, background: '#fff', color: INK, borderRadius: 26, padding: '34px 36px', boxShadow: '0 30px 60px rgba(0,0,0,0.4)' }}>
               <div style={{ width: 62, height: 62, borderRadius: 99, background: '#ffe1d8', color: '#c2361a', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 34, fontWeight: 700 }}>{i + 1}</div>
               <div style={{ fontSize: 64, fontWeight: 700, marginTop: 18, letterSpacing: '-0.02em' }}>{h}</div>
               <div style={{ fontSize: 32, color: '#5f5a53', marginTop: 6 }}>{sub}</div>
@@ -290,6 +290,61 @@ function CloseScene({ s }) {
   );
 }
 
+// ---- the loop: make -> check -> post -> results -> back to make ------------
+function LoopScene({ s }) {
+  const t = useCurrentFrame() / FPS;
+  const at = (w) => when(s, { w });
+  const C = { x: 960, y: 545 }, RX = 470, RY = 290;
+  // nodes clockwise from the top
+  const nodes = [
+    { w: 'make', label: 'Make', sub: 'New post writes it', a: -90 },
+    { w: 'check', label: 'Check', sub: 'You say yes', a: 0 },
+    { w: 'post#2', label: 'Post', sub: 'Now, or at a time', a: 90 },
+    { w: 'results', label: 'Results', sub: 'Views, likes, comments', a: 180 },
+  ].map((n) => ({ ...n, at: at(n.w), x: C.x + RX * Math.cos((n.a * Math.PI) / 180), y: C.y + RY * Math.sin((n.a * Math.PI) / 180) }));
+  const backAt = at('plan');        // the arrow from Results back to Make
+  const roundAt = at('round');      // the dot runs round the loop
+  const centreAt = at('counts');
+  // each quarter arc grows once its end node is named
+  const arcTimes = [nodes[1].at, nodes[2].at, nodes[3].at, backAt];
+  const dot = t > roundAt ? ((t - roundAt) / 2.2) % 1 : -1;
+  const dotA = (-90 + dot * 360) * (Math.PI / 180);
+  return (
+    <AbsoluteFill style={{ fontFamily, color: '#fff' }}>
+      <Backdrop />
+      <Pop at={0.2} t={t} style={{ position: 'absolute', left: 0, right: 0, top: 40, textAlign: 'center', fontSize: 64, fontWeight: 700, letterSpacing: '-0.02em' }}>The loop</Pop>
+      <svg width="1920" height="1080" style={{ position: 'absolute', inset: 0 }}>
+        {arcTimes.map((ta, i) => {
+          const p = ease(Math.min(1, Math.max(0, (t - ta + 0.2) / 0.7)));
+          const a0 = -90 + i * 90, a1 = a0 + 90;
+          const r = (d) => (d * Math.PI) / 180;
+          const d = `M ${C.x + RX * Math.cos(r(a0))} ${C.y + RY * Math.sin(r(a0))} A ${RX} ${RY} 0 0 1 ${C.x + RX * Math.cos(r(a1))} ${C.y + RY * Math.sin(r(a1))}`;
+          return <path key={i} d={d} fill="none" stroke={i === 3 ? ACC : 'rgba(255,255,255,0.55)'} strokeWidth={i === 3 ? 8 : 6} strokeLinecap="round"
+            pathLength={1} strokeDasharray={1} strokeDashoffset={1 - p} />;
+        })}
+        {dot >= 0 && <circle cx={C.x + RX * Math.cos(dotA)} cy={C.y + RY * Math.sin(dotA)} r="16" fill={ACC} />}
+      </svg>
+      {nodes.map((n, i) => (
+        <Pop key={n.w} at={n.at} t={t} style={{ position: 'absolute', left: n.x - 170, top: n.y - 70, width: 340, background: '#fff', color: INK,
+          borderRadius: 24, padding: '22px 26px', boxShadow: '0 24px 50px rgba(0,0,0,0.45)', textAlign: 'center',
+          outline: t > backAt && i === 0 ? `5px solid ${ACC}` : 'none' }}>
+          <div style={{ fontSize: 46, fontWeight: 700, letterSpacing: '-0.02em' }}>{n.label}</div>
+          <div style={{ fontSize: 26, color: '#5f5a53' }}>{n.sub}</div>
+        </Pop>
+      ))}
+      <Pop at={at('Facebook')} t={t} style={{ position: 'absolute', left: 70, top: 690, width: 360, fontSize: 30, lineHeight: 1.3, color: '#e8e2d9' }}>
+        <b style={{ color: '#fff' }}>Facebook, Instagram</b><br />come in by themselves<br /><br /><b style={{ color: '#fff' }}>Other apps</b><br />you type them in
+      </Pop>
+      <Pop at={centreAt} t={t} style={{ position: 'absolute', left: C.x - 200, top: C.y - 75, width: 400, textAlign: 'center' }}>
+        <div style={{ fontSize: 40, fontWeight: 700, color: ACC }}>What worked</div>
+        <div style={{ fontSize: 28, color: '#e8e2d9' }}>counted from your own results, used by your next plan and drafts</div>
+      </Pop>
+      <Captions s={s} t={t} />
+      <Voice s={s} />
+    </AbsoluteFill>
+  );
+}
+
 // ---- the whole film ---------------------------------------------------------
 export function Guide() {
   const total = totalFrames();
@@ -299,7 +354,7 @@ export function Guide() {
     <AbsoluteFill style={{ background: '#17130f' }}>
       <TransitionSeries>
         {SCENES.flatMap((s, i) => {
-          const Comp = s.kind === 'open' ? OpenScene : s.kind === 'close' ? CloseScene : ScreenScene;
+          const Comp = s.kind === 'open' ? OpenScene : s.kind === 'close' ? CloseScene : s.kind === 'loop' ? LoopScene : ScreenScene;
           const seq = <TransitionSeries.Sequence key={s.id} durationInFrames={sceneFrames(s)}><Comp s={s} /></TransitionSeries.Sequence>;
           return i === 0 ? [seq] : [<TransitionSeries.Transition key={s.id + 't'} presentation={fade()} timing={linearTiming({ durationInFrames: FADE })} />, seq];
         })}

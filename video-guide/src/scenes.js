@@ -126,5 +126,6 @@ export const SCENES = [
     cursor: [{ t: 0, x: 900, y: 400 }, { w: 'Pick', x: 1314, y: 141, click: true }, { w: 'how', x: 1200, y: 290 }],
     notes: [{ w: 'limits', text: 'You set the limits' }, { w: 'approval', text: 'Every ad waits for your Approve' }],
   },
+  { id: 'loop', kind: 'loop' },
   { id: 's13', kind: 'close' },
 ];

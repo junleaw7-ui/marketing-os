@@ -1,6 +1,6 @@
 # Marketing OS video guide
 
-A 2 min 40 s guide for shop owners, made with Remotion: real screens of AP Hair
+A 2 min 44 s guide for shop owners, made with Remotion: real screens of AP Hair
 (from the look-only copy), a Windows voice, word-by-word captions, zoom and a
 spotlight on the part being talked about, a gliding cursor with click rings,
 and a quiet music bed made from plain tones.
@@ -18,8 +18,8 @@ The project is built outside OneDrive (node_modules is large), in
    (Playwright from gstack's node_modules; 1440x810 at 2x into `public/shots`).
    `shots.js` must keep its page order: the zoom boxes in `src/scenes.js` were
    measured on pages opened in that order.
-4. Voice: `powershell -File tools/speak.ps1 -lines src/script.json -out public/voice -voice Zira -rate 0.95`
-   (Windows OneCore voice; also writes each word's start time).
+4. Voice: `powershell -File tools/speak.ps1 -lines src/script.json -out public/voice -voice Zira -rate 1.045`
+   (Windows OneCore voice at 1.1 speed; also writes each word's start time).
 5. `node tools/timing.js` (scene lengths and caption times into `src/timing.json`).
 6. Music: `node tools/music.js` (once).
 7. `npm run render`, then raise the sound to -16 LUFS with ffmpeg loudnorm.
