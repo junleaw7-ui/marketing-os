@@ -2965,3 +2965,10 @@ html.dark .tour-say::before { background: #2a2825; }
 .pp-again { display: inline-flex; align-items: center; gap: 6px; }
 .pp-open { margin-left: auto; }
 @media (prefers-reduced-motion: reduce) { .pp-card, .pp-media { animation: none; transition: none; } .pp-card:hover { transform: none; } }
+
+/* One person on a post at a time (19 Dec 2026): who holds it, and its
+   controls resting until they close it. */
+.post-held { display: flex; gap: 8px; align-items: center; margin: 0 0 12px; padding: 8px 12px; border-radius: var(--radius, 8px); background: var(--bg-subtle, rgba(127,127,127,.08)); color: var(--text-secondary); font-size: var(--fs-sm); }
+.post-card.is-held .post-body :is(button, input, textarea, select, [contenteditable]) { pointer-events: none; opacity: .55; }
+.aa-back { margin-top: 10px; }
+.aa-back textarea, #cx-why { width: 100%; margin: 4px 0 8px; font: inherit; }

@@ -241,12 +241,13 @@
       title: 'Take this post off the schedule?',
       size: 'sm',
       html: `<p>Nothing will be posted. You can schedule it again from the post.</p>
+        ${out.madeBy && typeof isOwner === 'function' && isOwner() ? `<label class="field-label" for="cx-why">Why? ${escapeHtml(out.madeBy)} sees this and can change it and ask again.</label><textarea id="cx-why" rows="2" maxlength="300"></textarea>` : ''}
         <div class="cal-detail-actions"><button type="button" class="run-btn cal-danger" id="cx-go">Yes, cancel it</button><button type="button" class="secondary-btn" id="cx-no">Keep it</button></div>`,
     });
     m.body.querySelector('#cx-no').addEventListener('click', () => m.close());
     m.body.querySelector('#cx-go').addEventListener('click', async () => {
       try {
-        await postDashboard(`/actions/${encodeURIComponent(out.id)}/cancel`, { confirm: true });
+        await postDashboard(`/actions/${encodeURIComponent(out.id)}/cancel`, { confirm: true, reason: (m.body.querySelector('#cx-why') || {}).value || '' });
         showToast('Cancelled. Nothing will be posted.', 'success');
         m.close();
         state.history = null;
@@ -306,7 +307,7 @@
           <pre class="approval-preview">${escapeHtml(a.preview || '')}</pre>
           ${warnings.length ? '<label class="approval-ack"><input type="checkbox" id="em-ack"> I\'ve read the brand check and still want to send this.</label>' : ''}
           ${a.signOff ? `<label class="approval-ack signoff-ack"><input type="checkbox" id="em-sign"> ${escapeHtml(a.signOff)}</label>` : ''}
-          <div class="cal-detail-actions"><button type="button" class="confirm-btn" id="em-go">${licon('send', 16)} ${$('#em-when').value ? 'Schedule it' : 'Send now'}</button><button type="button" class="secondary-btn" id="em-back">Back to edit</button></div>`;
+          <div class="cal-detail-actions"><button type="button" class="confirm-btn" id="em-go">${licon('send', 16)} ${workerAsks(a) ? 'Ask the owner' : $('#em-when').value ? 'Schedule it' : 'Send now'}</button><button type="button" class="secondary-btn" id="em-back">Back to edit</button></div>`;
         $('#em-back').addEventListener('click', async () => { await discard(); box.hidden = true; $('#em-edit').hidden = false; });
         $('#em-go').addEventListener('click', async () => {
           const ack = $('#em-ack');
@@ -314,6 +315,10 @@
           if (ack && !ack.checked) { fieldError(ack, 'Tick the box to confirm you read the brand check.'); return; }
           if (sign && !sign.checked) { fieldError(sign, 'Tick the sign-off box first.'); return; }
           $('#em-go').disabled = true;
+          if (workerAsks(a)) {
+            try { await askOwnerFor(actionId); actionId = ''; m.close(); if (done) done(); } catch (err) { $('#em-go').disabled = false; showToast(err.message, 'error'); }
+            return;
+          }
           try {
             const res = await postDashboard(`/actions/${encodeURIComponent(actionId)}/decide`, { decision: 'approve', confirm: true, acknowledgeWarnings: Boolean(ack && ack.checked), signedOff: Boolean(sign && sign.checked) });
             actionId = '';

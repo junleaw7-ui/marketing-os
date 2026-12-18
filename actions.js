@@ -109,6 +109,17 @@ function createActions(root, { onLog = null } = {}) {
     if (item) log(event, item, { by: by || 'Marketing OS', result });
   }
 
+  // Facts about an action that change nothing that goes out (its payload
+  // keeps its hash): the owner was asked to approve it, or it was sent back
+  // to the person who made it, with the owner's reason.
+  function mark(id, fields) {
+    const item = read(id);
+    if (!item) return null;
+    Object.assign(item, fields);
+    write(item);
+    return item;
+  }
+
   function expireIfDue(item) {
     if (item.status === 'pending' && Date.parse(item.expiresAt) < Date.now()) {
       item.status = 'expired';
@@ -205,7 +216,7 @@ function createActions(root, { onLog = null } = {}) {
     return stuck.length;
   }
 
-  return { propose, claim, list, read, decide, linkDraft, update, note, recover };
+  return { propose, claim, list, read, decide, linkDraft, update, note, mark, recover };
 }
 
 module.exports = { createActions, EXPIRE_HOURS };

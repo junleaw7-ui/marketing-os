@@ -59,7 +59,7 @@ function collect({ messages = [], actions = [], media = [], designs = [], posts 
   }
 
   // More than two waiting for an OK: one line, so Home stays short.
-  const pending = actions.filter((a) => a.status === 'pending');
+  const pending = actions.filter((a) => a.status === 'pending' && (admin || !a.askedOwner));
   if (pending.length > 2) {
     const soonest = Math.min(...pending.map((a) => (a.expiresAt ? hoursLeft(a.expiresAt, now) : Infinity)));
     out.push({
@@ -70,6 +70,8 @@ function collect({ messages = [], actions = [], media = [], designs = [], posts 
     });
   }
   for (const a of actions) {
+    // A worker's post or ad that waits for the owner: nothing for the worker to approve.
+    if (a.status === 'pending' && !admin && a.askedOwner) continue;
     if (a.status === 'pending' && pending.length <= 2) {
       const h = a.expiresAt ? hoursLeft(a.expiresAt, now) : null;
       out.push({

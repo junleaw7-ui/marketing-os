@@ -2520,6 +2520,15 @@ function startLive() {
   });
 }
 
+// Posts and ads: only the owner approves them (19 Dec 2026). A worker's
+// Approve button reads Ask the owner and sends it to the owner's Needs you.
+const workerAsks = (a) => Boolean(a && a.ownerApproves) && typeof isOwner === 'function' && !isOwner();
+async function askOwnerFor(id) {
+  await postDashboard(`/actions/${encodeURIComponent(id)}/ask-owner`, {});
+  showToast('Sent to the owner. It waits in their Needs you; nothing goes out until they approve it.', 'success');
+  refreshMenuCounts();
+}
+
 function postDashboard(url, body) {
   return fetch(url, {
     method: 'POST',
@@ -5071,6 +5080,10 @@ function postWhenStep(t, sched) {
   if (failed && out && out.scheduledAt) {
     return postStepHtml(verb, 'now', `${failed}<button type="button" class="run-btn post-btn" data-act="out-move" data-id="${escapeHtml(out.id)}">Try again at a new time</button>`);
   }
+  // Sent back by the owner, with their reason (19 Dec 2026): change it and
+  // press Post to ask again. Waiting for the owner: said so.
+  const back = out && out.status === 'sent-back' ? `<p class="post-bad">Sent back by ${escapeHtml(String(out.by || 'the owner').replace(/\s*\([^)]*\)$/, ''))}${out.result ? `: ${escapeHtml(out.result)}` : '.'} Change it and press ${verb} to ask again.</p>` : '';
+  if (out && out.status === 'pending' && out.asked) return postStepHtml(verb, 'wait', '<p>Waiting for the owner to approve it.</p>');
   const mode = postMode(t);
   const tab = (key, label) => `<button type="button" class="po-tab${mode === key ? ' on' : ''}" data-act="mode-${key}" aria-pressed="${mode === key}">${label}</button>`;
   const controls = `
@@ -5081,7 +5094,7 @@ function postWhenStep(t, sched) {
       ${goesOut(t, sched).system ? '<p class="post-hint po-later-note">It goes out at that time only while Marketing OS is running on this computer.</p>' : ''}
     </div>`;
   const tone = ['ready', 'waiting', 'failed'].includes(stage) ? 'now' : 'wait';
-  return postStepHtml(name, tone, `${failed}${postCheckNote(t)}${send ? `<div class="au" data-channel="${/whatsapp/i.test(t.platform) ? 'whatsapp' : 'email'}"></div>` : ''}${controls}${advice}`);
+  return postStepHtml(name, tone, `${back}${failed}${postCheckNote(t)}${send ? `<div class="au" data-channel="${/whatsapp/i.test(t.platform) ? 'whatsapp' : 'email'}"></div>` : ''}${controls}${advice}`);
 }
 
 // The brand check is part of the Post step (12 Dec 2026): what it found shows
@@ -5664,6 +5677,8 @@ function wirePostCards(el, plan, client, rerender, sched = {}) {
       // A post closing above must not move the row that was clicked.
       window.scrollBy({ top: card.getBoundingClientRect().top - Math.max(top, 72), behavior: 'instant' });
     });
+    card.taskId = t.id;
+    card.taskClient = client;
     // The post is only drawn (and its words only loaded) once it is opened.
     card.fillPost = () => {
       card.querySelector('.post-body').innerHTML = postBodyHtml(t, sched);
@@ -5726,13 +5741,51 @@ function wirePostCards(el, plan, client, rerender, sched = {}) {
   });
 }
 // Opens or closes one post in place. The panel grows from its row.
+// One person on a post at a time (19 Dec 2026, work-locks.js on the
+// server): an open post is held, and kept held every 30 seconds while it
+// stays open. Someone else holding it: the card says who, and its controls
+// rest until they close it (the server refuses changes anyway).
+const POST_HOLD = { card: null, timer: 0 };
+function freePost() {
+  clearInterval(POST_HOLD.timer);
+  const card = POST_HOLD.card;
+  POST_HOLD.card = null;
+  if (!card || !card.taskId) return;
+  fetch(`/plan/tasks/${encodeURIComponent(card.taskId)}/unlock`, { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'dashboard' }, body: JSON.stringify({ clientName: card.taskClient || '' }) }).catch(() => {});
+}
+function holdPost(card) {
+  freePost();
+  if (!card.taskId) return;
+  POST_HOLD.card = card;
+  const take = async () => {
+    if (!card.isConnected || !card.classList.contains('is-open')) { if (POST_HOLD.card === card) freePost(); return; }
+    let out;
+    try { out = await postDashboard(`/plan/tasks/${encodeURIComponent(card.taskId)}/lock`, { clientName: card.taskClient || '' }); } catch (err) { return; }
+    card.classList.toggle('is-held', !out.ok);
+    let note = card.querySelector('.post-held');
+    if (out.ok) { if (note) note.remove(); return; }
+    if (!note) {
+      note = document.createElement('p');
+      note.className = 'post-held';
+      note.setAttribute('role', 'status');
+      const body = card.querySelector('.post-body');
+      body.insertBefore(note, body.firstChild);
+    }
+    note.innerHTML = `${licon('lock', 15)} <span><b data-no-i18n>${escapeHtml(out.name || 'Someone')}</b> is editing this post. You can read it, and change it once they close it.</span>`;
+  };
+  take();
+  POST_HOLD.timer = setInterval(take, 30000);
+}
+window.addEventListener('pagehide', freePost);
+
 function setPostOpen(card, open) {
   if (!card || card.classList.contains('is-open') === open) return;
   const body = card.querySelector('.post-body');
   card.classList.toggle('is-open', open);
   card.querySelector('.post-row').setAttribute('aria-expanded', String(open));
-  if (!open) { body.innerHTML = ''; return; }
+  if (!open) { body.innerHTML = ''; if (POST_HOLD.card === card) freePost(); return; }
   card.fillPost();
+  holdPost(card);
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   body.animate([{ height: '0px', opacity: 0 }, { height: `${Math.min(body.scrollHeight, 700)}px`, opacity: 1 }], { duration: 260, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
 }
@@ -6352,7 +6405,7 @@ async function openScheduleForm(draftFile, body, opts = {}) {
       ${!blockers.length && warnings.length ? "<label class=\"approval-ack\"><input type=\"checkbox\" id=\"sched-ack\"> I've read the brand check and still want to post this.</label>" : ''}
       ${!blockers.length && a.signOff ? `<label class="approval-ack signoff-ack"><input type="checkbox" id="sched-signoff"> ${escapeHtml(a.signOff)}</label>` : ''}
       <div class="approval-actions">
-        ${blockers.length ? '' : `<button type="button" class="confirm-btn" id="sched-go">${a.summary && / now$/.test(a.summary) ? 'Post now' : 'Schedule it'}</button>`}
+        ${blockers.length ? '' : `<button type="button" class="confirm-btn" id="sched-go">${workerAsks(a) ? 'Ask the owner' : a.summary && / now$/.test(a.summary) ? 'Post now' : 'Schedule it'}</button>`}
         <button type="button" class="secondary-btn" id="sched-back">Back to edit</button>
       </div>`;
     checkEl.querySelector('#sched-back').addEventListener('click', async () => {
@@ -6368,6 +6421,17 @@ async function openScheduleForm(draftFile, body, opts = {}) {
       const signOff = checkEl.querySelector('#sched-signoff');
       if (signOff && !signOff.checked) { fieldError(signOff, 'Tick the sign-off box first.'); return; }
       go.disabled = true;
+      if (workerAsks(a)) {
+        try {
+          await askOwnerFor(actionId);
+          actionId = ''; // waiting for the owner now: closing must not take it away
+          wrap.remove();
+          release();
+          state.history = null;
+          router();
+        } catch (err) { go.disabled = false; showToast(err.message, 'error'); }
+        return;
+      }
       try {
         const res = await postDashboard(`/actions/${encodeURIComponent(actionId)}/decide`, {
           decision: 'approve', confirm: true, acknowledgeWarnings: Boolean(ack && ack.checked), signedOff: Boolean(signOff && signOff.checked),

@@ -46,7 +46,14 @@ function buildNotices({ entries = [], brand = [], joining = [], me = { role: 'ad
     const at = Date.parse(e.time) || 0;
     if (e.event === 'prepared') { preparedBy.set(e.id, e.by || ''); continue; }
     if (e.event === 'asked the owner') {
-      if (owner && at >= since && !mine(e.by)) out.push({ id: `${e.id}-ask-${at}`, at: e.time, tone: 'todo', icon: 'wallet', text: `${nameOf(e.by) || 'Someone'} asks you to approve an ad over a limit: ${e.summary || 'an ad'}`, href: `#/activity?show=waiting&open=${e.id}` });
+      const ad = AD.has(e.connector);
+      const over = ad && /limit|cap|most/i.test(e.result || '');
+      if (owner && at >= since && !mine(e.by)) out.push({ id: `${e.id}-ask-${at}`, at: e.time, tone: 'todo', icon: ad ? 'wallet' : 'send', text: `${nameOf(e.by) || 'Someone'} asks you to approve ${over ? 'an ad over a limit' : ad ? 'an ad' : 'a post'}: ${e.summary || (ad ? 'an ad' : 'a post')}`, href: `#/activity?show=waiting&open=${e.id}` });
+      continue;
+    }
+    // The owner sent back what a worker made (19 Dec 2026): that worker hears why.
+    if (e.event === 'sent back') {
+      if (at >= since && !owner && mine(preparedBy.get(e.id) || '')) out.push({ id: `${e.id}-back-${at}`, at: e.time, tone: 'bad', icon: 'undo-2', text: `Sent back: ${e.summary || 'a post'}${e.result && e.result !== 'No reason given.' ? `. ${e.result}` : ''}`, href: '#/posts' });
       continue;
     }
     if (at < since || !DONE[e.event]) continue;

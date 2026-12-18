@@ -223,7 +223,7 @@
     const vid = pictureOf(t);
     let up = null;
     if (upApp && vid && vid.kind === 'video') { try { up = (await fetchJson(`/app-posts?client=${encodeURIComponent(client)}`)).apps[upApp]; } catch (err) { /* copy and open, as before */ } }
-    const upStep = up && up.ready ? `<li><b>${upApp === 'tiktok' ? 'Send the video to your TikTok inbox' : 'Upload the video to YouTube, private'}</b><small>${upApp === 'tiktok' ? 'It waits there as a draft.' : 'Nobody sees it until you make it public.'}</small><div class="bs-acts"><button type="button" class="run-btn" data-ho="up">${licon('check', 16)} Approve and send</button></div><p class="post-bad" data-ho="up-note" hidden></p></li>` : '';
+    const upStep = up && up.ready ? `<li><b>${upApp === 'tiktok' ? 'Send the video to your TikTok inbox' : 'Upload the video to YouTube, private'}</b><small>${upApp === 'tiktok' ? 'It waits there as a draft.' : 'Nobody sees it until you make it public.'}</small><div class="bs-acts"><button type="button" class="run-btn" data-ho="up">${licon('check', 16)} ${typeof isOwner === 'function' && !isOwner() ? 'Ask the owner' : 'Approve and send'}</button></div><p class="post-bad" data-ho="up-note" hidden></p></li>` : '';
     const mdl = openModal({
       title: `Post on ${name}`, size: 'md',
       html: `
@@ -263,6 +263,7 @@
         try {
           if (!action) {
             ({ action } = await postDashboard('/app-posts/prepare', { clientName: client, app: upApp, mediaId: vid.id, text, title: t.topic || '', draft: t.post.words.draft || '' }));
+            if (workerAsks(action)) { await askOwnerFor(action.id); upBtn.textContent = 'Sent to the owner'; tickStep(upBtn); return; }
             const ticks = [
               (action.warnings || []).length ? `<label class="approval-ack"><input type="checkbox" data-ho="ack"> <span>I've read the check above and still want to send it.</span></label>` : '',
               action.signOff ? `<label class="approval-ack signoff-ack"><input type="checkbox" data-ho="sign"> ${esc(action.signOff)}</label>` : '',

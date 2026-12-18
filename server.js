@@ -208,6 +208,38 @@ app.use((req, res, next) => {
   }
   next();
 });
+// One person on a post at a time (work-locks.js, 19 Dec 2026). A change to
+// a post someone else holds is refused with their name; with sign-in off
+// there is only the owner, so nothing is held.
+const { createQueue, createLocks } = require('./work-locks');
+const POST_LOCKS = createLocks();
+const lockerOf = (req) => (req && req.member && !req.member.solo ? { by: req.member.id || req.member.name, name: req.member.name } : null);
+const lockedTask = (req) => {
+  if (req.method === 'GET' || req.method === 'HEAD') return '';
+  const m = /^\/plan\/tasks\/([^/]+)(\/[^/]+)?$/.exec(req.path);
+  if (m && !/^\/(lock|unlock|again)$/.test(m[2] || '')) return decodeURIComponent(m[1]);
+  return req.body && typeof req.body.taskId === 'string' ? req.body.taskId : '';
+};
+app.use((req, res, next) => {
+  const me = lockerOf(req);
+  const id = me ? lockedTask(req) : '';
+  if (!id) return next();
+  const business = req.body && typeof req.body.clientName === 'string' ? req.body.clientName : typeof req.query.client === 'string' ? req.query.client : '';
+  const name = POST_LOCKS.holder(business, id, me.by);
+  if (name) return res.status(423).json({ error: `${name} is editing this post. You can change it once they close it.`, lockedBy: name });
+  next();
+});
+app.post('/plan/tasks/:id/lock', (req, res) => {
+  const me = lockerOf(req);
+  if (!me) return res.json({ ok: true });
+  const business = (req.body && req.body.clientName) || '';
+  res.json(POST_LOCKS.take(business, String(req.params.id), me.by, me.name));
+});
+app.post('/plan/tasks/:id/unlock', (req, res) => {
+  const me = lockerOf(req);
+  if (me) POST_LOCKS.free((req.body && req.body.clientName) || '', String(req.params.id), me.by);
+  res.json({ ok: true });
+});
 // A signed-in member's name ('' with sign-in off), kept on posts they start.
 const memberName = (req) => (req && req.member && !req.member.solo ? req.member.name : '');
 // Team changes go to the actions log (not from the look-only copy).
@@ -833,22 +865,30 @@ function runClaudePlain(prompt, timeoutMs, callback, connectorRun = null) {
     options.env = { ...(options.env || process.env), CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1' };
   }
   const step = RUNS.stepper();
-  let child;
-  try {
-    child = execFile('claude', args, options, (err, stdout, stderr) => {
-      if (!connectorRun) return callback(err, stdout, stderr, []);
-      const parsed = CONNECTORS.parseStream(stdout, connectorRun.names);
-      const runErr = err || (parsed.isError ? new Error(`Run ended with an error: ${parsed.result.slice(0, 300)}`) : null);
-      callback(runErr, parsed.result, stderr, parsed.calls, parsed.liveTools, parsed.outputs);
-    });
-  } catch (spawnErr) {
-    // A failed spawn fails this one run, never the whole server.
-    return setImmediate(() => callback(spawnErr, '', String(spawnErr.message || spawnErr), []));
-  }
-  if (connectorRun && child.stdout) watchTools(child.stdout, connectorRun.names, step);
-  child.stdin.on('error', () => {}); // the CLI exiting early must not crash the server
-  child.stdin.end(prompt);
+  // In line with every other run (work-locks.js): at most a few at once.
+  CLAUDE_LINE.run((release) => {
+    let child;
+    try {
+      child = execFile('claude', args, options, (err, stdout, stderr) => {
+        release();
+        if (!connectorRun) return callback(err, stdout, stderr, []);
+        const parsed = CONNECTORS.parseStream(stdout, connectorRun.names);
+        const runErr = err || (parsed.isError ? new Error(`Run ended with an error: ${parsed.result.slice(0, 300)}`) : null);
+        callback(runErr, parsed.result, stderr, parsed.calls, parsed.liveTools, parsed.outputs);
+      });
+    } catch (spawnErr) {
+      // A failed spawn fails this one run, never the whole server.
+      release();
+      return setImmediate(() => callback(spawnErr, '', String(spawnErr.message || spawnErr), []));
+    }
+    if (connectorRun && child.stdout) watchTools(child.stdout, connectorRun.names, step);
+    child.stdin.on('error', () => {}); // the CLI exiting early must not crash the server
+    child.stdin.end(prompt);
+    return undefined;
+  }, { onWait: (n) => step(n === 1 ? 'Waiting for one other job to finish' : `Waiting in line (${n} jobs ahead)`) });
 }
+// The waiting line for AI runs: settings.json "maxRuns" at once, else 3.
+const CLAUDE_LINE = createQueue({ max: () => SETTINGS.maxRuns || 3 });
 
 function isValidSkillName(name) {
   return typeof name === 'string' && /^[a-z0-9-]+$/.test(name) && Object.prototype.hasOwnProperty.call(SKILL_INDEX, name);
@@ -1162,6 +1202,24 @@ const APP_POSTS = createAppPosts({
 });
 // Ads over an app's cap or its most-for-one-ad: only the owner approves.
 const ownerOnlyWhy = (item) => BOOSTS.ownerNeeded(item) || APP_ADS.ownerNeeded(item);
+// Posts and ads: only the owner approves them (19 Dec 2026, the owner's
+// choice after a tester's question). A worker makes the post and asks the
+// owner; customer replies a worker may still send.
+const isPostOrAd = (item) => Boolean(item) && (item.connector === SCHEDULER.CONNECTOR || EMAIL_POSTS.isEmailPost(item) || APP_POSTS.isAppPost(item) || BOOSTS.isBoost(item) || APP_ADS.isAppAd(item));
+const OWNER_APPROVES = 'Only the owner approves posts and ads. It is sent to them and waits in their Needs you.';
+// A worker's post or ad goes to the owner: once, with who asked.
+function askOwner(item, req, why = '') {
+  if (!item.askedOwner) ACTIONS.mark(item.id, { askedOwner: { by: who(req), at: new Date().toISOString() } });
+  if (!item.askedOwner) ACTIONS.note(item.id, 'asked the owner', { by: who(req), result: why || 'A post or ad for the owner to approve.' });
+}
+// The owner says no to (or cancels) what a worker made: it goes back to them
+// with the reason, to change and ask again.
+function sendBack(item, req, reason) {
+  if (shownRole(req) !== 'admin' || !item.proposedBy || /^owner\b/i.test(item.proposedBy)) return;
+  const why = String(reason || '').replace(/\s+/g, ' ').trim().slice(0, 300);
+  ACTIONS.mark(item.id, { sentBack: { by: who(req), why, at: new Date().toISOString() } });
+  ACTIONS.note(item.id, 'sent back', { by: who(req), result: why || 'No reason given.' });
+}
 const PAUSE_FILE = path.join(ROOT, 'actions', 'PAUSED');
 const APPROVER = 'owner (dashboard)';
 
@@ -1201,6 +1259,7 @@ function actionView(a) {
     connectorName: connectorName(a.connector),
     warnings: a.status === 'pending' ? brandCheck(a) : [],
     signOff: a.status === 'pending' ? signOffText(a.business || '') : '',
+    ownerApproves: isPostOrAd(a),
   };
 }
 
@@ -1359,9 +1418,11 @@ app.post('/actions/:id/cancel', async (req, res) => {
   if (!schedulerFor(item)) return res.status(404).json({ error: 'Scheduled post not found.' });
   if (!['scheduled', 'failed'].includes(item.status)) return res.status(409).json({ error: `This post is ${item.status}; it can't be cancelled.` });
   try {
+    if (isPostOrAd(item) && shownRole(req) !== 'admin' && item.proposedBy !== who(req)) return res.status(403).json({ error: 'Only the owner or the person who made it can cancel this post.' });
     const out = await schedulerFor(item).cancel(item, who(req));
     if (out.error) return res.status(out.status || 400).json({ error: out.error });
-    res.json({ action: actionView(out.action) });
+    sendBack(item, req, req.body.reason);
+    res.json({ action: actionView(ACTIONS.read(item.id) || out.action) });
   } catch (err) { res.status(502).json({ error: err.message }); }
 });
 
@@ -1397,6 +1458,13 @@ app.post('/actions/:id/decide', async (req, res) => {
   // refuses it), the owner raises the pot first.
   const overWhy = decision === 'approve' ? ownerOnlyWhy(item) : '';
   if (overWhy && shownRole(req) !== 'admin') return res.status(403).json({ error: `${overWhy} It waits in their Needs you.` });
+  // A worker's post or ad: asked of the owner instead. Once asked, closing a
+  // window (which rejects what it prepared) must not take it away again.
+  if (decision === 'approve' && isPostOrAd(item) && shownRole(req) !== 'admin') {
+    if (item.status === 'pending') askOwner(item, req);
+    return res.status(403).json({ error: OWNER_APPROVES, asked: true });
+  }
+  if (decision === 'reject' && item.askedOwner && shownRole(req) !== 'admin') return res.status(409).json({ error: 'This waits for the owner now.' });
   // An ad in a campaign: the campaign must still be on and have its money.
   if (decision === 'approve' && (BOOSTS.isBoost(item) || APP_ADS.isAppAd(item))) {
     const camp = AD_CAMPAIGNS.list(item.business || '').find((c) => c.actions.includes(item.id));
@@ -1412,6 +1480,7 @@ app.post('/actions/:id/decide', async (req, res) => {
   if (overWhy) ACTIONS.note(item.id, 'over a limit', { by: who(req), result: overWhy });
   const out = await ACTIONS.decide(req.params.id, decision, (a) => (BOOSTS.isBoost(a) ? BOOSTS.run(a) : APP_ADS.isAppAd(a) ? APP_ADS.run(a) : APP_POSTS.isAppPost(a) ? APP_POSTS.run(a) : EMAIL_POSTS.isEmailPost(a) ? EMAIL_SCHEDULER.approved(a) : executor.run(a)), by);
   if (out.error) return res.status(out.status || 400).json({ error: out.error });
+  if (decision === 'reject') sendBack(item, req, req.body.reason);
   // A rejected post's saved photo is removed. An approved post that is due
   // now (Post now) goes out at once, so the answer says what happened.
   if (item.connector === POSTS_CONNECTOR) {
@@ -1430,8 +1499,8 @@ app.post('/actions/:id/ask-owner', (req, res) => {
   const item = ACTIONS.read(req.params.id);
   if (!item || item.status !== 'pending') return res.status(404).json({ error: 'That is no longer waiting.' });
   const why = ownerOnlyWhy(item);
-  if (!why) return res.status(400).json({ error: 'This one fits the limits: you can approve it yourself.' });
-  ACTIONS.note(item.id, 'asked the owner', { by: who(req), result: why });
+  if (!why && !(isPostOrAd(item) && shownRole(req) !== 'admin')) return res.status(400).json({ error: 'This one fits the limits: you can approve it yourself.' });
+  askOwner(item, req, why);
   res.json({ ok: true });
 });
 
@@ -2869,10 +2938,15 @@ function postTrail(t, words, media, actions, results) {
 // state, the reason it failed, and lets the owner change or cancel it).
 function lastSend(t, actions) {
   const a = t.draft && actions.find((x) => x.draft === t.draft && !['rejected', 'expired'].includes(x.status));
+  // Sent back by the owner (said no, or cancelled it): the reason shows on
+  // the post until a new send is prepared.
+  const back = t.draft && actions.find((x) => x.draft === t.draft && x.sentBack);
+  if (back && (!a || a === back || a.createdAt < back.createdAt)) return { id: back.id, connector: back.connector, status: 'sent-back', result: back.sentBack.why || '', by: back.sentBack.by, at: back.sentBack.at, scheduledAt: '', platforms: [], links: [] };
   if (!a) return null;
   const p = a.payload || {};
   const links = p.posted ? Object.values(p.posted).map((v) => v && v.url).filter(Boolean) : [];
-  return { id: a.id, connector: a.connector, status: a.status, result: a.result || '', scheduledAt: p.scheduledAt || '', platforms: p.platforms || [], links };
+  const madeBy = a.proposedBy && !/^owner\b/i.test(a.proposedBy) ? String(a.proposedBy).replace(/\s*\([^)]*\)$/, '') : '';
+  return { id: a.id, connector: a.connector, status: a.status, result: a.result || '', scheduledAt: p.scheduledAt || '', platforms: p.platforms || [], links, madeBy, asked: Boolean(a.askedOwner) };
 }
 
 // One post card: the task's stage (done when ticked, else its words draft's

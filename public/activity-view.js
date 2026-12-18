@@ -116,22 +116,43 @@
       <ul class="sched-results">${warn || '<li class="good">✓ Brand check: nothing flagged</li>'}</ul>
       ${warn ? '<label class="approval-ack"><input type="checkbox" class="aa-ack"> I\'ve read the brand check and still want this to go out.</label>' : ''}
       ${a.signOff ? `<label class="approval-ack signoff-ack"><input type="checkbox" class="aa-sign"> ${esc(a.signOff)}</label>` : ''}
-      <div class="approval-actions"><button type="button" class="confirm-btn aa-yes">Approve</button><button type="button" class="secondary-btn aa-no">Not this time</button></div>`;
+      <div class="approval-actions"><button type="button" class="confirm-btn aa-yes">${workerAsks(a) ? (a.askedOwner ? 'Waiting for the owner' : 'Ask the owner') : 'Approve'}</button>${workerAsks(a) && a.askedOwner ? '' : '<button type="button" class="secondary-btn aa-no">Not this time</button>'}</div>
+      <div class="aa-back" hidden><label class="field-label" for="aa-why-${esc(a.id)}">Why? ${esc(String(a.proposedBy || '').replace(/\s*\([^)]*\)$/, ''))} sees this and can change it and ask again.</label><textarea id="aa-why-${esc(a.id)}" class="aa-why" rows="2" maxlength="300"></textarea><div class="approval-actions"><button type="button" class="confirm-btn aa-send-back">Send back</button></div></div>`;
     const yes = box.querySelector('.aa-yes');
+    const sentBackTo = a.ownerApproves && a.proposedBy && !/^owner\b/i.test(a.proposedBy) && !workerAsks(a) ? String(a.proposedBy).replace(/\s*\([^)]*\)$/, '') : '';
+    // A worker's post or ad goes to the owner (19 Dec 2026).
+    if (workerAsks(a)) {
+      if (a.askedOwner) { yes.disabled = true; return; }
+      yes.addEventListener('click', async () => {
+        yes.disabled = true;
+        try { await askOwnerFor(a.id); done(); } catch (err) { showToast(err.message, 'error'); yes.disabled = false; }
+      });
+      const no = box.querySelector('.aa-no');
+      if (no) no.addEventListener('click', () => decide('reject'));
+    }
     const decide = async (decision) => {
       const ack = box.querySelector('.aa-ack'); const sign = box.querySelector('.aa-sign');
       if (decision === 'approve' && ack && !ack.checked) { showToast('Tick that you read the brand check.', 'error'); return; }
       if (decision === 'approve' && sign && !sign.checked) { showToast('Tick the sign-off box first.', 'error'); return; }
       yes.disabled = true;
       try {
-        const out = await postDashboard(`/actions/${encodeURIComponent(a.id)}/decide`, { decision, confirm: true, acknowledgeWarnings: Boolean(ack && ack.checked), signedOff: Boolean(sign && sign.checked) });
-        showToast(decision === 'reject' ? 'Not sent.' : (out.action.result || (out.action.status === 'scheduled' ? 'Approved. It goes out at its time.' : 'Approved.')), ['failed'].includes(out.action.status) ? 'error' : 'success');
+        const reason = (box.querySelector('.aa-why') || {}).value || '';
+        const out = await postDashboard(`/actions/${encodeURIComponent(a.id)}/decide`, { decision, confirm: true, reason, acknowledgeWarnings: Boolean(ack && ack.checked), signedOff: Boolean(sign && sign.checked) });
+        showToast(decision === 'reject' ? (sentBackTo ? `Sent back to ${sentBackTo}.` : 'Not sent.') : (out.action.result || (out.action.status === 'scheduled' ? 'Approved. It goes out at its time.' : 'Approved.')), ['failed'].includes(out.action.status) ? 'error' : 'success');
         refreshMenuCounts();
         done();
       } catch (err) { showToast(err.message, 'error'); yes.disabled = false; }
     };
+    if (workerAsks(a)) return;
     yes.addEventListener('click', () => decide('approve'));
-    box.querySelector('.aa-no').addEventListener('click', () => decide('reject'));
+    // The owner says no to a worker's post: it goes back with a reason.
+    box.querySelector('.aa-no').addEventListener('click', () => {
+      if (!sentBackTo) { decide('reject'); return; }
+      const back = box.querySelector('.aa-back');
+      back.hidden = false;
+      back.querySelector('.aa-why').focus();
+    });
+    box.querySelector('.aa-send-back').addEventListener('click', () => decide('reject'));
   }
   // The same, over the page it was opened from (Home).
   function openApproval(id, done) {

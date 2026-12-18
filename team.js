@@ -6,9 +6,10 @@
 // - Owner (admin): everything, including the money and the set-up: ad
 //   limits, Test or Real ads, ad targets, the team, connected apps, backups
 //   and the kind of business.
-// - Worker: everything else. A worker writes, makes photos and videos,
-//   answers messages and approves what goes out themselves, and can start an
-//   ad within the limits the owner set.
+// - Worker: everything else. A worker writes, makes photos and videos and
+//   answers messages (and sends the replies). Posts and ads a worker makes go
+//   to the owner to approve (19 Dec 2026, the owner's choice; isPostOrAd in
+//   server.js); a post the owner sends back comes back with the reason.
 //
 // Older team files with Manager, Writer or Viewer read as Worker.
 //
