@@ -1,6 +1,6 @@
 # Marketing OS video guide
 
-A 2 min 44 s guide for shop owners, made with Remotion: real screens of AP Hair
+A 2 min 24 s guide for shop owners, made with Remotion: real screens of AP Hair
 (from the look-only copy), a Windows voice, word-by-word captions, zoom and a
 spotlight on the part being talked about, a gliding cursor with click rings,
 and a quiet music bed made from plain tones.
