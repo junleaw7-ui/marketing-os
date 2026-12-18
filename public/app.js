@@ -462,7 +462,7 @@ function currentRoute() {
 const PAGE_NAMES = {
   '/': 'Home', '/posts': 'Posts', '/insights': 'Insights', '/profile': 'Brand profile', '/more': 'More',
   '/create': 'All tools', '/studio': 'Photos & videos', '/results': 'Ads', '/how': 'Help',
-  '/history': 'Drafts', '/past': 'Past posts', '/calendar': 'Calendar', '/ideas': 'Ideas', '/activity': 'Activity', '/settings': 'Settings', '/library': 'Brand profile', '/inbox': 'Messages', '/customers': 'Customers', '/shop': 'Shop', '/sales': 'Sales',
+  '/history': 'Drafts', '/past': 'Past posts', '/calendar': 'Calendar', '/ideas': 'Ideas', '/activity': 'Activity', '/settings': 'Settings', '/library': 'Brand profile', '/inbox': 'Messages', '/test-chat': 'Test chat', '/customers': 'Customers', '/shop': 'Shop', '/sales': 'Sales',
   '/onboard': 'Set up my business', '/welcome': 'Welcome',
 };
 function addBackButton(view, route, prev, viaNav) {
@@ -569,6 +569,8 @@ async function router() {
       await renderProfile(view);
     } else if (route === '/inbox') {
       await renderInbox(view);
+    } else if (route === '/test-chat') {
+      await renderTestChat(view);
     } else if (route === '/customers') {
       await renderCustomers(view);
     } else {
@@ -1639,6 +1641,7 @@ async function renderSettingsPage(view) {
         <h2>Reply standard</h2>
         <p>Loading…</p>
       </div>
+      <div class="settings-card" id="settings-auto"></div>
       <div class="settings-card" id="settings-sending">
         <h2>Sending and posting</h2>
         <p>Loading…</p>
@@ -1685,6 +1688,7 @@ async function renderSettingsPage(view) {
   `;
   wireLangPicker();
   renderCommandCenters(document.getElementById('settings-usage'), history, Object.fromEntries(skills.map((s) => [s.skillName, s])));
+  renderAutoReplyCard(document.getElementById('settings-auto'));
   renderSendingCard(document.getElementById('settings-sending'));
   renderAdsCard(document.getElementById('settings-ads'));
   if (typeof renderFilmLimitCard === 'function') renderFilmLimitCard(document.getElementById('settings-films'));
@@ -1737,6 +1741,35 @@ function renderSlaCard(box, sla, owner) {
       showToast('Reply standard saved.', 'success');
     } catch (err) { showToast(err.message, 'error'); }
   });
+}
+
+// AI auto-reply (19 Dec 2026, auto-reply.js): one switch per app, the
+// owner's. An app not connected yet says what to switch on first.
+async function renderAutoReplyCard(box) {
+  if (!box) return;
+  const client = state.activeClient;
+  let st;
+  try { st = await fetchJson(`/auto-reply?client=${encodeURIComponent(client || '')}`); } catch (err) { box.innerHTML = '<h2>Auto-reply</h2><p>Could not load.</p>'; return; }
+  if (!box.isConnected) return;
+  const owner = typeof isOwner !== 'function' || isOwner();
+  const APPS = [['whatsapp', 'WhatsApp', 'whatsapp', 'WhatsApp messages'], ['instagram', 'Instagram', 'instagram', 'Instagram and Messenger messages'], ['messenger', 'Messenger', 'messenger', 'Instagram and Messenger messages'], ['gmail', 'Gmail', 'gmail', 'Gmail']];
+  box.innerHTML = `
+    <h2>Auto-reply</h2>
+    <div class="app-rows">${APPS.map(([id, name, icon, needs]) => `
+      <label class="app-row${st.ready[id] ? '' : ' is-off'}">
+        ${brandIcon(icon, 28)}
+        <span class="app-row-name">${escapeHtml(name)}${st.ready[id] ? '' : `<small class="ic-note"> Switch on ${escapeHtml(needs)} in Connected apps first</small>`}</span>
+        <input type="checkbox" role="switch" data-auto="${id}" ${st.apps[id] ? 'checked' : ''}${owner ? '' : ' disabled'}>
+      </label>`).join('')}</div>
+    ${st.paused ? '<p class="ic-note">Sending is paused, so AI sends nothing now.</p>' : ''}
+    ${owner ? '' : '<p class="ic-note">Only the owner can change this.</p>'}
+    <p><a href="#/test-chat">Try it in the test chat</a></p>`;
+  box.querySelectorAll('[data-auto]').forEach((sw) => sw.addEventListener('change', async () => {
+    try {
+      await putDashboard('/business-auto-reply', { clientName: client, app: sw.dataset.auto, on: sw.checked });
+      showToast(sw.checked ? 'AI now answers customers here when every fact is in your Library or Shop.' : 'Auto-reply is off here. A person answers every message.', 'success');
+    } catch (err) { sw.checked = !sw.checked; showToast(err.message, 'error'); }
+  }));
 }
 
 // What Marketing OS can send or post for this business, and the one switch
@@ -2408,7 +2441,7 @@ function accessLabel(access) {
 const APP_BADGE = {
   'sample-data': 'records', 'google-sheets': 'sheets', meta: 'meta', canva: 'canva',
   'web-search': 'websearch', 'web-page': 'website', 'meta-post': 'facebook', gmail: 'gmail',
-  whatsapp: 'whatsapp', 'tiktok-post': 'tiktok', 'youtube-post': 'youtube',
+  whatsapp: 'whatsapp', 'tiktok-post': 'tiktok', 'youtube-post': 'youtube', 'meta-dm': 'messenger',
 };
 
 // The Connected apps menu (shell.js): one row per app, with its badge,

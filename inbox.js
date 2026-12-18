@@ -12,11 +12,27 @@ const crypto = require('crypto');
 const { stageOf, foundOf, foundFromChannel } = require('./funnel');
 
 const MAX_MESSAGES = 300;
-const SOURCES = ['paste', 'gmail', 'whatsapp'];
+// instagram, messenger: direct messages from Meta (connectors/meta-dm);
+// test: the in-app test chat; comment: a Facebook or Instagram comment on
+// one of the business's posts (comments.js).
+const SOURCES = ['paste', 'gmail', 'whatsapp', 'instagram', 'messenger', 'test', 'comment'];
+const NEEDS = ['product', 'problem', 'budget', 'question', 'when'];
 const STATUSES = ['new', 'drafted', 'waiting', 'replied', 'done'];
 const ID_RE = /^[a-f0-9]{12}$/;
 
 const clean = (v, max) => String(v == null ? '' : v).replace(/\r\n/g, '\n').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').trim().slice(0, max);
+
+const AUTO_STATES = ['sent', 'held', 'waiting', 'handoff', 'tip', 'off', 'quiet', 'none', 'failed', 'shown'];
+function cleanAuto(a, before = {}) {
+  if (!a || typeof a !== 'object') return undefined;
+  const out = { ...(before || {}) };
+  if (AUTO_STATES.includes(a.state)) out.state = a.state;
+  for (const [k, max] of [['reason', 400], ['text', 2000], ['draft', 2000], ['language', 10], ['at', 40], ['result', 300], ['verdict', 10], ['verdictBy', 120], ['actionId', 40]]) {
+    if (a[k] !== undefined) out[k] = clean(a[k], max);
+  }
+  if (Array.isArray(a.uses)) out.uses = a.uses.map((u) => clean(u, 8)).slice(0, 12);
+  return out;
+}
 
 function createInbox({ root, clientsDir }) {
   function fileFor(business) {
@@ -46,8 +62,11 @@ function createInbox({ root, clientsDir }) {
     writeSafe(file, `${JSON.stringify(list, null, 2)}\n`);
   }
 
-  function list(business) {
-    return load(business);
+  // Test chat messages (source 'test') stay out of the Inbox, Customers and
+  // Insights; { test: true } includes them (auto-reply's chat history).
+  function list(business, { test = false } = {}) {
+    const all = load(business);
+    return test ? all : all.filter((m) => m.source !== 'test');
   }
 
   function get(business, id) {
@@ -69,7 +88,7 @@ function createInbox({ root, clientsDir }) {
     const message = {
       id: crypto.randomBytes(6).toString('hex'),
       source,
-      channel: clean(input.channel, 40) || { paste: 'Pasted', gmail: 'Email', whatsapp: 'WhatsApp' }[source],
+      channel: clean(input.channel, 40) || { paste: 'Pasted', gmail: 'Email', whatsapp: 'WhatsApp', instagram: 'Instagram', messenger: 'Messenger', test: 'Test chat', comment: 'Comment' }[source],
       from: clean(input.from, 200),
       replyTo: clean(input.replyTo, 200),
       subject: clean(input.subject, 300),
@@ -77,6 +96,8 @@ function createInbox({ root, clientsDir }) {
       receivedAt: input.receivedAt && !Number.isNaN(Date.parse(input.receivedAt)) ? new Date(input.receivedAt).toISOString() : new Date().toISOString(),
       externalId,
       references: clean(input.references, 2000),
+      // A comment: the post it is on, and its link.
+      ...(input.post ? { post: { id: clean(input.post.id, 80), link: clean(input.post.link, 300), app: clean(input.post.app, 20) } } : {}),
       // Where they found the business: the app the message came on.
       found: foundOf(input.found) || foundFromChannel(source, input.channel),
       status: 'new',
@@ -106,6 +127,16 @@ function createInbox({ root, clientsDir }) {
     // The Gmail icons (15 Dec 2026): what was done in Gmail, shown here too.
     for (const key of ['starred', 'read', 'archived']) {
       if (changes[key] !== undefined) m[key] = Boolean(changes[key]);
+    }
+    // What AI read in it (auto-reply.js), and what happened: sent by AI,
+    // waiting for a person, handed over, the language tip.
+    if (changes.auto !== undefined) m.auto = cleanAuto(changes.auto, m.auto);
+    if (changes.needs !== undefined) {
+      const n = changes.needs && typeof changes.needs === 'object' ? changes.needs : {};
+      m.needs = Object.fromEntries(NEEDS.map((k) => [k, clean(n[k], 200)]).filter(([, v]) => v));
+    }
+    for (const key of ['language', 'understood', 'fit', 'fitWhy', 'useful', 'kind']) {
+      if (changes[key] !== undefined) m[key] = clean(changes[key], key === 'understood' ? 300 : 160);
     }
     if (Array.isArray(changes.labels)) m.labels = [...new Set(changes.labels.map((l) => clean(l, 60)).filter(Boolean))].slice(0, 20);
     // How far this customer got (funnel.js), and where they found the business.

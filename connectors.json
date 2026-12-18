@@ -427,5 +427,29 @@
     ],
     "credit": "WhatsApp Cloud API (Meta). Webhook signatures checked with the app secret (X-Hub-Signature-256).",
     "serverOnly": "No skill gets WhatsApp. Meta calls /webhooks/whatsapp (connectors/whatsapp/webhook.js: verify token, signed bodies only) and messages go into the Inbox; the server sends one reply (connectors/whatsapp/execute.js) only after the owner approves it in the Outbox."
+  },
+  "meta-dm": {
+    "name": "Instagram and Messenger messages",
+    "summary": "Brings Instagram and Messenger direct messages, and comments on your Facebook and Instagram posts, into the Inbox. Replies go out from your Page after a person approves them, or by themselves when Auto-reply is switched on and the reply passes its checks (within 24 hours of their last message, as Meta requires).",
+    "status": "available",
+    "requiredEnv": [
+      "META_PAGE_ID",
+      "META_PAGE_ACCESS_TOKEN",
+      "META_APP_SECRET",
+      "META_VERIFY_TOKEN"
+    ],
+    "executor": "connectors/meta-dm/execute.js",
+    "readTools": [],
+    "draftTools": [],
+    "blockedTools": [],
+    "skills": {},
+    "setup": [
+      "In your Meta app, add Messenger and Instagram (Instagram API with Facebook Login). The Page token needs pages_messaging, pages_read_engagement and instagram_manage_messages; for comments also pages_manage_engagement and instagram_manage_comments.",
+      "Add META_APP_SECRET (App settings → Basic) and META_VERIFY_TOKEN (any phrase you make up) to .env, next to the Page ID and Page token you already use for posting, and restart the dashboard.",
+      "Meta must reach this computer: run a secure tunnel (cloudflared tunnel --url http://localhost:3000) and set the callback URL to the tunnel address + /webhooks/meta with your verify phrase. Subscribe the Page to messages and feed, and Instagram to messages and comments.",
+      "Until Meta reviews the app, only people with a role on the app (you and your testers) can message it. Switch Instagram and Messenger messages on for the business that owns the Page."
+    ],
+    "credit": "Messenger Platform and Instagram Messaging (Meta). Webhook signatures checked with the app secret (X-Hub-Signature-256).",
+    "serverOnly": "No skill gets Instagram or Messenger. Meta calls /webhooks/meta (connectors/meta-dm/webhook.js: verify token, signed bodies only); the server sends one reply (connectors/meta-dm/execute.js) after a person approves it, or when the auto-reply rules let an AI reply go out."
   }
 }

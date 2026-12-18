@@ -54,9 +54,37 @@
     if (/linkedin/.test(ch)) return 'linkedin';
     return 'other';
   }
-  const canSend = (m) => ['gmail', 'whatsapp'].includes(m.source) && Boolean(m.replyTo);
-  // WhatsApp takes a reply from here only within 24 hours of their message.
-  const sendsHere = (m) => canSend(m) && (m.source !== 'whatsapp' || Date.now() - Date.parse(m.receivedAt) < DAY_MS);
+  const canSend = (m) => ['gmail', 'whatsapp', 'instagram', 'messenger'].includes(m.source) && Boolean(m.replyTo);
+  // WhatsApp, Instagram and Messenger take a reply from here only within 24
+  // hours of their message.
+  const sendsHere = (m) => canSend(m) && (m.source === 'gmail' || Date.now() - Date.parse(m.receivedAt) < DAY_MS);
+
+  /* ---- What AI read, and what it did (auto-reply.js, 19 Dec 2026) ---- */
+  const LANG_NAME = { en: 'English', ms: 'Bahasa Malaysia', zh: 'Chinese' };
+  const NEED_LABEL = { product: 'Wants', problem: 'Problem', budget: 'Budget', question: 'Still asking', when: 'When' };
+  function aiHtml(m) {
+    const a = m.auto || {};
+    const lang = m.language ? (LANG_NAME[m.language] || m.language) : '';
+    const needs = Object.entries(m.needs || {}).filter(([, v]) => v).map(([k, v]) => `<span class="ai-need"><small>${esc(NEED_LABEL[k] || k)}</small> <span data-no-i18n>${esc(v)}</span></span>`).join('');
+    const read = m.understood || needs ? `<div class="ai-read">${licon('sparkles', 14)}<div>${m.understood ? `<p><b>They asked:</b> <span data-no-i18n>${esc(m.understood)}</span>${lang ? ` <span class="ai-lang">${esc(lang)}</span>` : ''}</p>` : ''}${needs ? `<p class="ai-needs">${needs}</p>` : ''}</div></div>` : '';
+    const reason = a.reason ? `<small class="ai-why">${esc(a.reason)}</small>` : '';
+    let state = '';
+    if (a.state === 'sent') {
+      state = `<div class="ai-state is-sent"><p>${licon('bot', 15)} <b>Sent by AI</b> ${a.at ? `<span class="ai-at">${esc(shortWhen(a.at))}</span>` : ''}</p><pre class="ai-text" data-no-i18n>${esc(a.text || '')}</pre>${reason}
+        ${a.verdict ? `<p class="ai-verdict">${a.verdict === 'right' ? 'Marked right' : 'Marked wrong: the right answer is saved for next time'}${a.verdictBy ? ` by ${esc(String(a.verdictBy).replace(/\s*\([^)]*\)$/, ''))}` : ''}.</p>` : `<div class="ai-check"><span>Was this right?</span><button type="button" class="chip-btn ai-right">${licon('check', 14)} Right</button><button type="button" class="chip-btn ai-wrong">${licon('x', 14)} Wrong</button></div>
+        <div class="ai-fix" hidden><label class="field-label">The right answer (saved to your Library for next time)</label><textarea class="ai-fix-text" rows="2" maxlength="600"></textarea><button type="button" class="secondary-btn ai-fix-save">Save</button></div>`}</div>`;
+    } else if (a.state === 'held' || a.state === 'waiting') {
+      state = `<div class="ai-state is-held"><p>${licon('user-round', 15)} <b>Waiting for a person.</b> ${a.state === 'held' && a.text ? 'AI sent a holding note.' : ''}</p>${reason}</div>`;
+    } else if (a.state === 'handoff' || a.state === 'quiet') {
+      state = `<div class="ai-state is-person"><p>${licon('user-round', 15)} <b>A person handles this chat.</b> AI stays quiet here.</p><button type="button" class="chip-btn ai-giveback">${licon('bot', 14)} Give back to AI</button></div>`;
+    } else if (a.state === 'tip') {
+      state = `<div class="ai-state"><p>${licon('languages', 15)} <b>Written in ${esc(lang || 'another language')}.</b> AI sent the tip that you reply in English, BM or Chinese.</p></div>`;
+    } else if (a.state === 'failed') {
+      state = `<div class="ai-state is-held"><p>${licon('circle-alert', 15)} <b>AI could not send it.</b> ${esc(a.result || '')}</p></div>`;
+    }
+    const take = a.state && !['handoff', 'quiet'].includes(a.state) && m.source !== 'comment' ? `<button type="button" class="chip-btn ai-take">${licon('user-round', 14)} I'll answer this chat</button>` : '';
+    return read || state || take ? `<div class="ai-box">${read}${state}${take ? `<div class="ai-take-row">${take}</div>` : ''}</div>` : '';
+  }
   // Draft · Waiting · Sent, in the words owners use.
   function statusOf(m) {
     if (m.status === 'replied' || (m.status === 'done' && m.draft)) return { key: 'sent', label: 'Sent' };
@@ -92,7 +120,8 @@
     const unread = st.key === 'new';
     // How far the customer got (lead-view.js), once it is past New.
     const lead = m.stage && m.stage !== 'new' ? `<span class="lead-chip tp-${esc(m.stage)}">${esc(LEAD_STAGES[m.stage] || '')}</span>` : '';
-    const chip = `${lead}<span class="ib-st ib-st-${st.key}">${esc(st.label)}</span>`;
+    const ai = m.auto && m.auto.state === 'sent' ? `<span class="ib-st ib-st-ai">${licon('bot', 12)} AI</span>` : m.auto && ['held', 'waiting', 'handoff'].includes(m.auto.state) ? '<span class="ib-st ib-st-person">Needs a person</span>' : '';
+    const chip = `${lead}${ai}<span class="ib-st ib-st-${st.key}">${esc(st.label)}</span>`;
     const av = `<span class="ib-av" style="--h:${hue(m.from)}">${esc(ini(m.from || '?'))}</span>`;
     if (app === 'gmail') {
       return `<span class="gm-star">${licon('star', 16)}</span>
@@ -154,7 +183,7 @@
           <h3 class="gm-h">${esc(m.subject || '(no subject)')} <span class="gm-label">Inbox</span></h3>
           <div class="gm-who"><span class="ib-av" style="--h:${hue(m.from)}">${esc(ini(m.from || '?'))}</span><div><b>${esc(m.from || 'Someone')}</b><small>to me · ${esc(formatTimestamp(Date.parse(m.receivedAt)))}</small></div></div>
           <div class="gm-text">${bodyHtml(m.text)}</div>
-          ${ask}
+          ${ask}${aiHtml(m)}
           <div class="gm-reply"><div class="gm-reply-to">${licon('reply', 16)} ${esc(m.replyTo || m.from || '')}</div>${composer}</div>
           ${confirm}${tools}
         </div>`;
@@ -164,9 +193,10 @@
         <div class="ib-chat-head"><span class="ib-av" style="--h:${hue(m.from)}">${esc(ini(m.from || '?'))}</span><div><b>${esc(m.from || 'Someone')}</b><small>${esc(m.channel || APPS[app].name)}</small></div></div>
         <div class="ib-chat-body">
           <div class="ib-bubble ib-in">${bodyHtml(m.text)}<span class="ib-btime">${esc(shortWhen(m.receivedAt))}</span></div>
+          ${m.auto && m.auto.text ? `<div class="ib-bubble ib-out ib-ai"><span data-no-i18n>${bodyHtml(m.auto.text)}</span><span class="ib-btime">${licon('bot', 12)} AI ${esc(shortWhen(m.auto.at))}</span></div>` : ''}
           <div class="ib-bubble ib-out" hidden><span class="ib-out-text"></span><span class="ib-btime">${st.key === 'sent' ? `sent ${licon('check-check', 13)}` : 'draft'}</span></div>
         </div>
-        ${ask}
+        ${ask}${aiHtml(m)}
         ${composer}
         ${confirm}${tools}
       </div>`;
@@ -463,6 +493,29 @@
       out.hidden = !v;
       out.querySelector('.ib-out-text').innerHTML = escapeHtml(v).replace(/\n/g, '<br>');
     };
+    // Right / Wrong on an AI reply, and taking a chat from AI or giving it back.
+    const wireAi = (el, m) => {
+      if (!m) return;
+      const q = (sel) => el.querySelector(sel);
+      const verdict = async (right, answer = '') => {
+        try {
+          const out = await postDashboard(`/inbox/${encodeURIComponent(m.id)}/auto-verdict`, { clientName: client, right, answer });
+          showToast(right ? 'Thanks. Marked right.' : 'Saved to your Library. The same question gets this answer next time.', 'success');
+          if (out) rerender({ skipGmail: true, open: m.id });
+        } catch (err) { showToast(err.message, 'error'); }
+      };
+      if (q('.ai-right')) q('.ai-right').addEventListener('click', () => verdict(true));
+      if (q('.ai-wrong')) q('.ai-wrong').addEventListener('click', () => { q('.ai-fix').hidden = false; q('.ai-fix-text').focus(); });
+      if (q('.ai-fix-save')) q('.ai-fix-save').addEventListener('click', () => verdict(false, q('.ai-fix-text').value));
+      const hand = async (person) => {
+        try {
+          await postDashboard(`/inbox/${encodeURIComponent(m.id)}/handoff`, { clientName: client, person });
+          showToast(person ? 'This chat is yours. AI stays quiet in it.' : 'AI answers this chat again.', 'success');
+        } catch (err) { showToast(err.message, 'error'); }
+      };
+      if (q('.ai-take')) q('.ai-take').addEventListener('click', () => hand(true));
+      if (q('.ai-giveback')) q('.ai-giveback').addEventListener('click', () => hand(false));
+    };
     const loaded = new Set();
     const loadDraft = async (row) => {
       const m = messages.find((x) => x.id === row.dataset.id);
@@ -477,6 +530,9 @@
       const m = messages.find((x) => x.id === id);
       if (row.tagName === 'DETAILS') row.addEventListener('toggle', () => { if (row.open) loadDraft(row); });
       else loadDraft(row);
+      // AI's own draft (auto-reply) when it did not send: ready for a person.
+      if (m && !m.draft && m.auto && m.auto.draft && !['sent', 'tip'].includes(m.auto.state)) show(el, '', m.auto.draft);
+      wireAi(el, m);
       el.querySelector('.ib-reply').addEventListener('input', () => { paintOut(el); paintTags(el); });
       el.querySelector('.ib-tags').addEventListener('click', (e) => tagClick(el, e));
 

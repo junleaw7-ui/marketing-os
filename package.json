@@ -60,7 +60,8 @@
     "test:link-preview": "node scripts/link-preview-test.js",
     "test:competitor-posts": "node scripts/competitor-posts-test.js",
     "test:chrome-link": "node scripts/chrome-link-test.js",
-    "test:work-locks": "node scripts/work-locks-test.js"
+    "test:work-locks": "node scripts/work-locks-test.js",
+    "test:auto-reply": "node scripts/auto-reply-test.js"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",

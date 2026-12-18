@@ -37,6 +37,7 @@ const MENU = [
       { href: '#/inbox?app=facebook', label: 'Messenger', count: 'facebook', on: (r, p) => r === '/inbox' && p.get('app') === 'facebook' },
       { href: '#/inbox?app=gmail', label: 'Gmail', count: 'gmail', on: (r, p) => r === '/inbox' && p.get('app') === 'gmail' },
       { href: '#/inbox?app=linkedin', label: 'LinkedIn', count: 'linkedin', on: (r, p) => r === '/inbox' && p.get('app') === 'linkedin' },
+      { href: '#/test-chat', label: 'Test chat', on: (r) => r === '/test-chat' },
     ],
   },
   {

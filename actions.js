@@ -55,7 +55,8 @@ function createActions(root, { onLog = null } = {}) {
     const item = {
       id: crypto.randomBytes(8).toString('hex'),
       status: 'pending',
-      source: source === 'owner' ? 'owner' : 'skill',
+      // auto: an AI customer reply the server's fixed rules let go out (auto-reply.js).
+      source: source === 'owner' ? 'owner' : source === 'auto' ? 'auto' : 'skill',
       business: business || '',
       skill: skill || '',
       connector,

@@ -39,7 +39,7 @@ const OWNER = Object.freeze({ id: 'owner', name: 'owner (dashboard)', email: '',
 const ADMIN = [
   /^\/boosts\/limits$/, /^\/ad-budget$/, /^\/ads\/targets$/,
   /^\/connectors\//, /^\/clients$/, /^\/backups\//, /^\/business-type$/, /^\/business-goal$/, /^\/business-sla$/, /^\/business-instagram$/, /^\/team\/members/, /^\/ad-campaigns\/[^/]+\/add-money$/,
-  /^\/films\/limit$/, /^\/chrome-link\//,
+  /^\/films\/limit$/, /^\/chrome-link\//, /^\/business-auto-reply$/,
 ];
 // Open without signing in: the sign-in itself (password, Google,
 // GitHub), webhooks (signed by Meta) and the Chrome add-on, which brings its
