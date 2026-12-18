@@ -54,7 +54,8 @@ function createAutoReplier({ root, clientsDir, inbox, library, brandOf, topicsOf
       const d = AUTO.decide({ ai, message: m.text, facts, warnings, chat: state, on, paused: !test && paused(), now: now() });
 
       const read = ai ? { language: ai.language === 'other' ? (ai.languageName || 'other') : ai.language, understood: ai.understood, needs: ai.needs, fit: ai.fit, fitWhy: ai.fitWhy, useful: ai.sort, kind: ai.kind } : {};
-      if (ai && ai.topic && topics.includes(ai.topic)) { try { setTopic(business, m.id, ai.topic); } catch (err) { /* the owner's own pick wins */ } }
+      const noise = m.source === 'comment' && ai && !AUTO.isUseful(ai.sort);
+      if (ai && ai.topic && topics.includes(ai.topic) && !noise) { try { setTopic(business, m.id, ai.topic); } catch (err) { /* the owner's own pick wins */ } }
 
       let text = d.text || '';
       if (d.action === 'hold') text = AUTO.holdingNote(d.language || 'en', slaOf(business));
@@ -75,7 +76,8 @@ function createAutoReplier({ root, clientsDir, inbox, library, brandOf, topicsOf
         }
       }
       // A person still answers anything AI did not: its draft waits for them.
-      const status = ['sent', 'tip'].includes(auto.state) ? 'replied' : auto.draft ? 'drafted' : m.status;
+      // A comment that is only praise or noise needs no answer: Done.
+      const status = ['sent', 'tip'].includes(auto.state) ? 'replied' : noise ? 'done' : auto.draft ? 'drafted' : m.status;
       const updated = inbox.update(business, m.id, { ...read, auto, status });
       onRead(business, updated);
       return updated;

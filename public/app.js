@@ -2623,7 +2623,7 @@ async function renderCustomers(view) {
       <div class="dt-chips" id="cu-chips"></div>
       <div class="dt-scroll">
         <table class="dt-table cu-list">
-          <thead><tr><th scope="col">Customer</th><th scope="col">Apps</th><th scope="col">Status</th><th scope="col">Groups</th><th scope="col">Last message</th><th scope="col">Updates</th></tr></thead>
+          <thead><tr><th scope="col">Customer</th><th scope="col">Apps</th><th scope="col">Status</th><th scope="col">What they want</th><th scope="col">Groups</th><th scope="col">Last message</th><th scope="col">Updates</th></tr></thead>
           <tbody id="cu-body"></tbody>
         </table>
       </div>
@@ -2640,6 +2640,14 @@ async function renderCustomers(view) {
   const appIcons = (c, size = 22) => c.apps.map((a) => brandIcon(a === 'email' ? 'gmail' : a, size, { label: LEAD_FOUND[a] || a })).join('');
   const who = (c) => c.name || (c.phone ? `+${c.phone}` : c.email) || 'Customer';
   const contactLine = (c) => [c.phone ? `+${c.phone}` : '', c.email].filter(Boolean).join(' · ');
+  // What they want, read by AI from their messages (19 Dec 2026): the
+  // product and their problem in the table, everything in the side sheet.
+  const NEED_NAME = { product: 'Wants', problem: 'Problem', budget: 'Budget', question: 'Still asking', when: 'When' };
+  const wantHtml = (c) => {
+    const n = c.needs || {};
+    const bits = [n.product && n.product.text, n.problem && n.problem.text].filter(Boolean);
+    return bits.length ? `<span data-no-i18n>${escapeHtml(bits.join(' · '))}</span>${n.question ? `<small class="cu-open">${licon('circle-help', 11)} ${escapeHtml(n.question.text)}</small>` : ''}` : '<small class="cu-none">–</small>';
+  };
   const updatesKey = (c) => (c.stopped ? 'stop' : c.agreed);
   const updatesText = (c) => UPDATES[updatesKey(c)] || '';
   const allApps = [...new Set(data.contacts.flatMap((c) => c.apps))];
@@ -2652,7 +2660,7 @@ async function renderCustomers(view) {
       && (!ui.apps.length || c.apps.some((a) => ui.apps.includes(a)))
       && (!ui.updates.length || ui.updates.includes(updatesKey(c)))
       && (!ui.hint || (ui.hint === 'quiet' ? c.lostHint : c.mergeWith))
-      && (!f || [c.name, c.phone, c.email, c.tags.join(' '), c.topics.join(' ')].join(' ').toLowerCase().includes(f)));
+      && (!f || [c.name, c.phone, c.email, c.tags.join(' '), c.topics.join(' '), ...Object.values(c.needs || {}).map((n) => n.text)].join(' ').toLowerCase().includes(f)));
   };
   const sorted = (rows) => {
     const by = {
@@ -2700,10 +2708,11 @@ async function renderCustomers(view) {
           ${c.boughtHint ? `<span class="cu-hint">${escapeHtml(c.boughtHint)} <button type="button" class="link-btn cu-bought">Mark Bought</button></span>` : ''}</td>
         <td><span class="cu-apps">${appIcons(c)}</span></td>
         <td>${leadPickHtml('stage', c.stage || '', c.name)}${c.stageBy && c.stageBy !== 'person' ? `<small class="cu-auto" title="${escapeHtml(c.stageWhy || '')}">${licon('sparkle', 11)} by itself</small>` : ''}</td>
+        <td class="cu-want">${wantHtml(c)}</td>
         <td>${c.tags.length ? c.tags.map((t) => `<span class="dt-tag">${escapeHtml(t)}</span>`).join('') : '<small class="cu-none">–</small>'}</td>
         <td class="cu-last">${c.lastAt ? `<small>${escapeHtml(day(c.lastAt))}</small><span>${escapeHtml(c.lastText)}</span>` : '<small>No messages yet</small>'}</td>
         <td><span class="cu-upd is-${c.stopped ? 'stop' : c.agreed}">${escapeHtml(updatesText(c))}</span></td>
-      </tr>`).join('') || `<tr><td colspan="6" class="dt-empty">${data.contacts.length ? 'Nobody matches.' : 'No customers yet. They appear here when someone messages you in the Inbox, or import your list.'}</td></tr>`;
+      </tr>`).join('') || `<tr><td colspan="7" class="dt-empty">${data.contacts.length ? 'Nobody matches.' : 'No customers yet. They appear here when someone messages you in the Inbox, or import your list.'}</td></tr>`;
     document.getElementById('cu-pager').innerHTML = rows.length > PAGE ? `
       <span>${ui.page * PAGE + 1}–${Math.min(rows.length, ui.page * PAGE + PAGE)} of ${rows.length}</span>
       <button type="button" class="dt-icon" data-page="-1" aria-label="Previous page"${ui.page ? '' : ' disabled'}>${licon('chevron-left', 16)}</button>
@@ -2752,6 +2761,9 @@ async function renderCustomers(view) {
         <label class="brief-label">Groups<input type="text" class="brief-input cu-tags" value="${escapeHtml(c.tags.join(', '))}" placeholder="e.g. salon, ipoh"></label>
       </div>
       ${c.topics.length ? `<div class="cu-topics">${c.topics.map((t) => `<span class="chip-btn is-static">${escapeHtml(t)}</span>`).join('')}</div>` : ''}
+      ${Object.keys(c.needs || {}).length ? `<h3 class="cu-sheet-sub">What they want</h3><dl class="cu-needs">${Object.entries(c.needs).map(([k, v]) => `<dt>${escapeHtml(NEED_NAME[k] || k)}</dt><dd data-no-i18n>${escapeHtml(v.text)} <small>${escapeHtml(day(v.at))}</small></dd>`).join('')}</dl><p class="ic-note">Read by AI from their messages.</p>` : ''}
+      ${(c.purchases || []).length ? `<h3 class="cu-sheet-sub">Bought <b>${c.purchases.length}</b></h3><ul class="cu-buys">${c.purchases.map((p) => `<li>${escapeHtml(p.day)} <small>${escapeHtml(p.sheet)}</small></li>`).join('')}</ul>` : ''}
+      ${(c.comments || []).length ? `<h3 class="cu-sheet-sub">Comments <b>${c.comments.length}</b></h3><ul class="cu-msgs">${c.comments.map((m) => `<li><small>${escapeHtml(day(m.at))}${m.useful ? ` · ${escapeHtml({ question: 'Question', buying: 'Wants to buy', complaint: 'Complaint' }[m.useful] || '')}` : ''}${m.link ? ` · <a href="${escapeHtml(m.link)}" target="_blank" rel="noopener">the post</a>` : ''}</small><p data-no-i18n>${escapeHtml(m.text)}</p></li>`).join('')}</ul>` : ''}
       <label class="brief-label">Note<textarea class="brief-input cu-note" rows="2" maxlength="500" placeholder="e.g. prefers the 400 ml bottle">${escapeHtml(c.note || '')}</textarea></label>
       <h3 class="cu-sheet-sub">Messages <b>${c.count}</b></h3>
       ${c.messages.length ? `<ol class="cu-msgs">${c.messages.map((m) => `<li><small>${escapeHtml(day(m.at))} · ${escapeHtml(m.channel || '')}${m.topic ? ` · ${escapeHtml(m.topic)}` : ''}${m.status === 'replied' ? ' · Replied' : ''}</small><p>${escapeHtml(m.text)}</p></li>`).join('')}</ol>
@@ -5183,8 +5195,11 @@ function postResultsStep(t) {
       <div class="studio-row">${postBtn('results-save', 'Save', true)}${r && r.source === 'owner' ? '<button type="button" class="link-btn" data-act="results-clear">Take the numbers off</button>' : ''}</div>
     </div>`;
   const when = r && r.at ? new Date(r.at).toLocaleDateString('en-MY', { day: 'numeric', month: 'short' }) : '';
+  // Comments sorted by AI (19 Dec 2026): the useful ones wait in Messages.
+  const c = t.comments;
+  const talk = c ? `<p class="post-comments">${licon('message-circle', 15)} <span><b>${c.useful} useful comment${c.useful === 1 ? '' : 's'}</b>${[c.questions && `${c.questions} question${c.questions === 1 ? '' : 's'}`, c.buying && `${c.buying} want${c.buying === 1 ? 's' : ''} to buy`, c.complaints && `${c.complaints} complaint${c.complaints === 1 ? '' : 's'}`].filter(Boolean).length ? ` (${[c.questions && `${c.questions} question${c.questions === 1 ? '' : 's'}`, c.buying && `${c.buying} want${c.buying === 1 ? 's' : ''} to buy`, c.complaints && `${c.complaints} complaint${c.complaints === 1 ? '' : 's'}`].filter(Boolean).join(', ')})` : ''}, ${c.notUseful} not useful${c.unsorted ? `, ${c.unsorted} still being read` : ''}.</span>${c.useful ? ` <a class="post-link" href="#/inbox?app=${/insta/i.test(t.platform || '') ? 'instagram' : 'facebook'}">Answer them</a>` : ''}</p>` : '';
   if (r && r.source === 'meta') {
-    return postStepHtml('Results', 'done', `<p><b>${escapeHtml(resultsLine(r))}</b></p><p class="post-hint">From ${/youtube|tiktok/i.test(t.platform || '') ? escapeHtml(/youtube/i.test(t.platform) ? 'YouTube' : 'TikTok') : 'your Page'}${when ? `, read ${escapeHtml(when)}` : ''}. Read again every hour.${r.link ? ` <a href="${escapeHtml(r.link)}" target="_blank" rel="noopener">Open the post</a>` : ''}</p>`);
+    return postStepHtml('Results', 'done', `<p><b>${escapeHtml(resultsLine(r))}</b></p>${talk}<p class="post-hint">From ${/youtube|tiktok/i.test(t.platform || '') ? escapeHtml(/youtube/i.test(t.platform) ? 'YouTube' : 'TikTok') : 'your Page'}${when ? `, read ${escapeHtml(when)}` : ''}. Read again every hour.${r.link ? ` <a href="${escapeHtml(r.link)}" target="_blank" rel="noopener">Open the post</a>` : ''}</p>`);
   }
   if (r) {
     return postStepHtml('Results', 'done', `<p><b>${escapeHtml(resultsLine(r))}</b></p><p class="post-hint">You typed these${when ? ` on ${escapeHtml(when)}` : ''}.${own.link ? ` <a href="${escapeHtml(own.link)}" target="_blank" rel="noopener">Open the post</a>` : ''}</p><button type="button" class="link-btn" data-act="results">Change the numbers</button>${form}`);

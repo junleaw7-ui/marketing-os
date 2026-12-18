@@ -259,6 +259,9 @@ function createCustomers({ root, clientsDir }) {
     let changed = 0;
     const msgs = [...messages].sort((a, b) => String(a.receivedAt).localeCompare(String(b.receivedAt)));
     for (const m of msgs) {
+      // A comment's writer joins only when they asked, want to buy or
+      // complained (19 Dec 2026); praise and noise do not.
+      if (m.source === 'comment' && !['question', 'buying', 'complaint'].includes(m.useful)) continue;
       const p = personOf(m);
       if (!p) continue;
       let c = all.find((x) => sameContact(x, p));
@@ -344,7 +347,12 @@ function createCustomers({ root, clientsDir }) {
   // The list as the Customers page shows it: each customer with their
   // messages, when they last wrote, their message topics (topicOf: message
   // id -> topic), a Lost hint and a Merge? hint.
-  function detailed(business, messages = [], { topicOf = () => '', now = Date.now() } = {}) {
+  // Linked records (19 Dec 2026, a tester's "database" point): each customer
+  // with their messages, what they want (needs, read by AI from their
+  // messages, newest first per field, each linked to its message), their
+  // comments and their purchases from the owner's sales sheets.
+  const NEED_KEYS = ['product', 'problem', 'budget', 'question', 'when'];
+  function detailed(business, messages = [], { topicOf = () => '', sales = [], now = Date.now() } = {}) {
     const all = list(business);
     const firstByName = {};
     return all.map((c) => {
@@ -362,16 +370,27 @@ function createCustomers({ root, clientsDir }) {
         if (other && !clash) mergeWith = keyOf(other);
         else if (!other) firstByName[nameKey] = c;
       }
+      const needs = {};
+      for (const m of mine) for (const k of NEED_KEYS) if (!needs[k] && m.needs && m.needs[k]) needs[k] = { text: clean(m.needs[k], 200), from: m.id, at: m.receivedAt };
+      const purchases = sales.filter((r) => {
+        const raw = String(r.who || '').trim();
+        const email = normaliseEmail(raw);
+        const phone = email ? '' : normalisePhone(raw);
+        return (phone && c.phone === phone) || (email && c.email === email);
+      }).map((r) => ({ day: r.day, sheet: clean(r.sheet || '', 60) })).sort((a, b) => String(b.day).localeCompare(String(a.day))).slice(0, 20);
       return {
         ...c,
         key: keyOf(c),
+        needs,
+        purchases,
+        comments: mine.filter((m) => m.source === 'comment').slice(0, 10).map((m) => ({ id: m.id, at: m.receivedAt, text: clean(m.text, 200), useful: m.useful || '', link: (m.post && m.post.link) || '' })),
         lastAt: last ? last.receivedAt : '',
         lastText: last ? clean(last.text, 140) : '',
         count: mine.length,
         topics,
         lostHint: c.stage === 'talking' && quiet > 0 && now - quiet >= LOST_DAYS * DAY,
         mergeWith,
-        messages: mine.slice(0, 20).map((m) => ({ id: m.id, at: m.receivedAt, channel: m.channel, text: clean(m.text, 400), status: m.status, topic: topicOf(m.id) })),
+        messages: mine.slice(0, 20).map((m) => ({ id: m.id, at: m.receivedAt, channel: m.channel, text: clean(m.text, 400), status: m.status, topic: topicOf(m.id), understood: m.understood || '', ai: (m.auto && m.auto.state) || '' })),
       };
     });
   }

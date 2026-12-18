@@ -3017,3 +3017,14 @@ html.dark .tc-in { background: #005c4b; color: #e9edef; }
 .tc-form { display: grid; grid-template-columns: 160px 1fr auto; gap: 8px; align-items: end; }
 .tc-foot { display: flex; gap: 16px; align-items: center; color: var(--text-secondary); font-size: var(--fs-sm); margin: 0; }
 @media (max-width: 640px) { .tc-form { grid-template-columns: 1fr; } }
+.ib-st-useful { background: #e8f0fe; color: #0b57d0; }
+.ib-st-noise { background: var(--bg-subtle, rgba(127,127,127,.1)); color: var(--text-secondary); }
+.post-comments { display: flex; gap: 6px; align-items: flex-start; font-size: var(--fs-sm); }
+.post-comments .licon { flex: none; margin-top: 2px; }
+.cu-want { max-width: 240px; font-size: var(--fs-sm); }
+.cu-want .cu-open { display: flex; gap: 3px; align-items: center; color: var(--text-secondary); margin-top: 2px; }
+.cu-needs { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 0 0 4px; font-size: var(--fs-sm); }
+.cu-needs dt { color: var(--text-secondary); }
+.cu-needs dd { margin: 0; }
+.cu-needs small, .cu-buys small { color: var(--text-secondary); }
+.cu-buys { margin: 0 0 8px; padding-left: 18px; font-size: var(--fs-sm); }

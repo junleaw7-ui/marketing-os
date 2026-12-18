@@ -190,7 +190,18 @@ function createGraph({ token, fetchImpl = globalThis.fetch, wait = (ms) => new P
     return {};
   }
 
-  return { read, permissions, facebookPhoto, facebookVideo, instagram, facebookNumbers, instagramNumbers, pagePosts, igMedia, views };
+  // The comments on one post (19 Dec 2026, comments.js in the server): who
+  // wrote what and when. Read only; replies are written by a person.
+  async function comments(id, app) {
+    const fields = app === 'instagram' ? 'id,text,username,timestamp,from' : 'id,message,from,created_time';
+    const d = await call('GET', `${id}/comments`, { query: { limit: '50', fields } });
+    return (d.data || []).map((c) => ({
+      id: c.id, text: c.text || c.message || '', at: c.timestamp || c.created_time || '',
+      fromId: (c.from && c.from.id) || '', from: c.username || (c.from && (c.from.username || c.from.name)) || '',
+    })).filter((c) => c.text);
+  }
+
+  return { read, permissions, facebookPhoto, facebookVideo, instagram, facebookNumbers, instagramNumbers, pagePosts, igMedia, views, comments };
 }
 
 // Instagram's media_type -> 'video' or 'photo' (Insights' kind of post).

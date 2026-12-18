@@ -308,7 +308,38 @@ function createPublisher({ root, actions, settings, labelFor, paused = () => fal
     return out.facebook === null && out.instagram === null ? null : out;
   }
 
-  return { status, prepare, discard, cancel, reschedule, publish, tick, readNumbers, readAudience, permsFor, credsFor, CONNECTOR, sync: async () => {}, setPaused: async () => {} };
+  // Comments on the Page's and Instagram's posts of the last 14 days, as
+  // Inbox messages (source 'comment'); the business's own replies are left out.
+  async function readComments(business, { days = 14 } = {}) {
+    const creds = credsFor(business);
+    if (!creds) return [];
+    const g = graphFor(creds);
+    const since = now() - days * 864e5;
+    const out = [];
+    for (const [app, owner, list] of [['facebook', creds.pageId, g.pagePosts], ['instagram', creds.igUserId, g.igMedia]]) {
+      if (!owner) continue;
+      let posts = [];
+      // eslint-disable-next-line no-await-in-loop
+      try { posts = await list(owner, 15); } catch (err) { continue; }
+      for (const p of posts.filter((x) => !x.at || Date.parse(x.at) >= since)) {
+        let got = [];
+        // eslint-disable-next-line no-await-in-loop
+        try { got = await g.comments(p.id, app); } catch (err) { continue; } // no permission: the rest still come
+        for (const c of got) {
+          if (c.fromId && (c.fromId === creds.pageId || c.fromId === creds.igUserId)) continue;
+          out.push({
+            source: 'comment', channel: app === 'instagram' ? 'Instagram comment' : 'Facebook comment',
+            from: c.from || 'Someone', replyTo: c.id, text: c.text,
+            externalId: `${app === 'instagram' ? 'igc' : 'fbc'}-${c.id}`, receivedAt: c.at || new Date(now()).toISOString(),
+            post: { id: p.id, link: p.link, app },
+          });
+        }
+      }
+    }
+    return out;
+  }
+
+  return { status, prepare, discard, cancel, reschedule, publish, tick, readNumbers, readAudience, readComments, permsFor, credsFor, CONNECTOR, sync: async () => {}, setPaused: async () => {} };
 }
 
 module.exports = { createPublisher, CONNECTOR };

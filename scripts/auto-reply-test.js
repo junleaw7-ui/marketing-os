@@ -264,6 +264,52 @@ test('server: the model gets no send tool; the server sends with the app\'s exec
   assert.doesNotMatch(runSrc, /--allowedTools|mcp__/);
 });
 
+test('comments: read from Meta for each post; praise and noise are Done and never join Customers', async () => {
+  const { createGraph } = require('../connectors/meta-post/graph');
+  const seen = [];
+  const g = createGraph({ token: 'T', wait: async () => {}, fetchImpl: async (url) => { seen.push(url); return { ok: true, status: 200, json: async () => ({ data: url.includes('IGM1') ? [{ id: 'c1', text: 'brp harga?', username: 'mei', timestamp: '2026-12-19T01:00:00Z', from: { id: '9' } }] : [{ id: 'f1', message: 'nice', from: { id: '8', name: 'Ali' }, created_time: '2026-12-19T01:00:00Z' }, { id: 'f2', message: '' }] }) }; } });
+  const ig = await g.comments('IGM1', 'instagram');
+  assert.deepStrictEqual(ig, [{ id: 'c1', text: 'brp harga?', at: '2026-12-19T01:00:00Z', fromId: '9', from: 'mei' }]);
+  assert.match(seen[0], /IGM1\/comments\?.*fields=id%2Ctext%2Cusername%2Ctimestamp%2Cfrom/);
+  const fb = await g.comments('P_1', 'facebook');
+  assert.deepStrictEqual(fb.map((c) => [c.from, c.text]), [['Ali', 'nice']]); // an empty one is dropped
+
+  const t = runner({ answer: (p) => (p.includes('nice post') ? answer({ sort: 'praise', reply: 'Thank you!', uses: [] }) : answer({ sort: 'buying', reply: 'Scalp Tonic 100ml is RM59.', uses: ['P1'], topic: 'Price' })) });
+  const praise = await t.run.handle('', t.inbox.add('', { source: 'comment', channel: 'Facebook comment', from: 'Ali', replyTo: 'f1', text: 'nice post', post: { id: 'P_1', link: 'https://fb.com/p/1', app: 'facebook' } }).message.id);
+  const buy = await t.run.handle('', t.inbox.add('', { source: 'comment', channel: 'Instagram comment', from: 'mei', replyTo: 'c1', text: 'brp harga?', post: { id: 'IGM1', link: 'https://instagram.com/p/x', app: 'instagram' } }).message.id);
+  assert.strictEqual(praise.status, 'done');
+  assert.strictEqual(praise.useful, 'praise');
+  assert.strictEqual(buy.status, 'drafted'); // a person answers it under the post
+  assert.strictEqual(buy.auto.state, 'off');
+  assert.deepStrictEqual(buy.post, { id: 'IGM1', link: 'https://instagram.com/p/x', app: 'instagram' });
+  assert.ok(!(praise.id in t.tags) && t.tags[buy.id] === 'Price'); // only useful comments feed topics
+  assert.strictEqual(t.sent.length, 0); // AI never answers in public
+
+  const { createCustomers } = require('../customers');
+  const cust = createCustomers({ root: t.dir, clientsDir: path.join(t.dir, 'clients') });
+  cust.syncFromInbox('', t.inbox.list(''));
+  assert.deepStrictEqual(cust.list('').map((c) => c.name), ['mei']);
+});
+
+test('customers as linked records: needs from their messages (newest wins, linked to the message), comments and purchases', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cust-links-'));
+  fs.mkdirSync(path.join(dir, 'memory'));
+  const inbox = createInbox({ root: dir, clientsDir: path.join(dir, 'clients') });
+  const { createCustomers } = require('../customers');
+  const cust = createCustomers({ root: dir, clientsDir: path.join(dir, 'clients') });
+  const a = inbox.add('', { source: 'whatsapp', from: 'Mei', replyTo: '60123456789', text: 'dry hair, under RM60?', receivedAt: '2026-12-10T01:00:00Z' }).message;
+  inbox.update('', a.id, { needs: { problem: 'dry hair', budget: 'under RM60' } });
+  const b = inbox.add('', { source: 'whatsapp', from: 'Mei', replyTo: '60123456789', text: 'ok the frizz kit, before CNY', receivedAt: '2026-12-12T01:00:00Z' }).message;
+  inbox.update('', b.id, { needs: { product: 'Frizz-care Kit', when: 'before CNY', problem: 'frizzy hair' } });
+  cust.syncFromInbox('', inbox.list(''));
+  const [c] = cust.detailed('', inbox.list(''), { sales: [{ who: '012-345 6789', day: '2026-12-14', sheet: 'Shopee orders' }, { who: '019-000 0000', day: '2026-12-14', sheet: 'Shopee orders' }] });
+  assert.deepStrictEqual(Object.fromEntries(Object.entries(c.needs).map(([k, v]) => [k, v.text])), { product: 'Frizz-care Kit', problem: 'frizzy hair', when: 'before CNY', budget: 'under RM60' });
+  assert.strictEqual(c.needs.budget.from, a.id);
+  assert.strictEqual(c.needs.product.from, b.id);
+  assert.deepStrictEqual(c.purchases, [{ day: '2026-12-14', sheet: 'Shopee orders' }]);
+  assert.deepStrictEqual(c.comments, []);
+});
+
 (async () => {
   for (const [name, fn] of queue) {
     try { await fn(); passed += 1; console.log(`ok   ${name}`); } catch (err) { console.log(`FAIL ${name}\n${err.stack}`); process.exitCode = 1; }

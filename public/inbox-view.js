@@ -39,6 +39,8 @@
       const su = m.subject ? (/^re:/i.test(m.subject) ? m.subject : `Re: ${m.subject}`) : '';
       return `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(m.replyTo || '')}&su=${encodeURIComponent(su)}&body=${encodeURIComponent(text)}`;
     }
+    // A comment is answered under the post itself.
+    if (m.source === 'comment' && m.post && m.post.link) return m.post.link;
     if (/shopee/i.test(m.channel || '')) return 'https://seller.shopee.com.my/';
     if (/lazada/i.test(m.channel || '')) return 'https://sellercenter.lazada.com.my/';
     if (/tiktok/i.test(m.channel || '')) return 'https://www.tiktok.com/messages';
@@ -120,7 +122,8 @@
     const unread = st.key === 'new';
     // How far the customer got (lead-view.js), once it is past New.
     const lead = m.stage && m.stage !== 'new' ? `<span class="lead-chip tp-${esc(m.stage)}">${esc(LEAD_STAGES[m.stage] || '')}</span>` : '';
-    const ai = m.auto && m.auto.state === 'sent' ? `<span class="ib-st ib-st-ai">${licon('bot', 12)} AI</span>` : m.auto && ['held', 'waiting', 'handoff'].includes(m.auto.state) ? '<span class="ib-st ib-st-person">Needs a person</span>' : '';
+    const sortTag = m.source === 'comment' && m.useful ? `<span class="ib-st ${['question', 'buying', 'complaint'].includes(m.useful) ? 'ib-st-useful' : 'ib-st-noise'}">${esc({ question: 'Question', buying: 'Wants to buy', complaint: 'Complaint', praise: 'Praise', noise: 'Not useful' }[m.useful] || '')}</span>` : '';
+    const ai = sortTag + (m.auto && m.auto.state === 'sent' ? `<span class="ib-st ib-st-ai">${licon('bot', 12)} AI</span>` : m.auto && ['held', 'waiting', 'handoff'].includes(m.auto.state) ? '<span class="ib-st ib-st-person">Needs a person</span>' : '');
     const chip = `${lead}${ai}<span class="ib-st ib-st-${st.key}">${esc(st.label)}</span>`;
     const av = `<span class="ib-av" style="--h:${hue(m.from)}">${esc(ini(m.from || '?'))}</span>`;
     if (app === 'gmail') {

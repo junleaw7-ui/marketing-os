@@ -2298,9 +2298,11 @@ async function syncCustomerSales(business) {
 }
 app.get('/customers', mediaRoute(async (business) => {
   syncCustomers(business);
-  await syncCustomerSales(business);
+  let sales = [];
+  try { sales = await DASH.customerSales(business); } catch (err) { sales = []; }
+  if (!PREVIEW) { try { CUSTOMERS.syncFromSales(business, sales); } catch (err) { logLine('errors.log', `[${new Date().toISOString()}] [customers from sales] ${err.message}`); } }
   const tags = DASH.topicsOf(business).tags;
-  const contacts = CUSTOMERS.detailed(business, INBOX.list(business), { topicOf: (id) => tags[`m:${id}`] || '' });
+  const contacts = CUSTOMERS.detailed(business, INBOX.list(business), { topicOf: (id) => tags[`m:${id}`] || '', sales });
   return { summary: { ...CUSTOMERS.summary(business), lost: contacts.filter((c) => c.lostHint).length }, contacts };
 }, { write: false }));
 app.post('/customers/merge', mediaRoute((business, body) => CUSTOMERS.merge(business, String(body.keep || ''), String(body.other || ''))));
@@ -3160,7 +3162,7 @@ function autoResults(business, platform) {
 // All posts' results at once (a Page post goes to one post only), for the
 // callers that show many posts.
 const allPostResults = (business, actions) => new Map(RESULTS.postResults({ tasks: PLANS.allTasks(business), actions, insights: metaInsightsCached(business), textOf: postWords }).map((r) => [r.id, r]));
-function postView(business, t, sends, actions, items, resultsById = null) {
+function postView(business, t, sends, actions, items, resultsById = null, commentsCache = null) {
   const pictureOnly = PICTURE_SKILLS.has(t.skill);
   const words = readDraft(t.draft);
   let stage = 'todo';
@@ -3173,9 +3175,27 @@ function postView(business, t, sends, actions, items, resultsById = null) {
   if (media && !media.usable && !media.making && media.check === 'pending') warnings.push('The AI photo or video is not checked yet: compare it with your real product first.');
   const results = (resultsById || allPostResults(business, actions)).get(t.id)
     || RESULTS.postResults({ tasks: [t], actions, insights: metaInsightsCached(business), textOf: postWords })[0];
+  // Comments on this post (comments read from Meta, sorted by AI): useful
+  // ones (questions, buying, complaints) and the rest.
+  const ids = new Set();
+  for (const a of actions.filter((x) => x.draft && x.draft === t.draft && x.payload && x.payload.posted)) {
+    for (const v of Object.values(a.payload.posted)) if (v) [v.id, v.postId, v.url].filter(Boolean).forEach((x) => ids.add(String(x)));
+  }
+  if (t.link) ids.add(String(t.link));
+  if (results && results.results && results.results.link) ids.add(String(results.results.link));
+  const said = ids.size ? (commentsCache || INBOX.list(business)).filter((m) => m.source === 'comment' && m.post && (ids.has(m.post.id) || ids.has(m.post.link))) : [];
+  const comments = said.length ? {
+    useful: said.filter((m) => AUTO.isUseful(m.useful)).length,
+    notUseful: said.filter((m) => m.useful && !AUTO.isUseful(m.useful)).length,
+    unsorted: said.filter((m) => !m.useful).length,
+    questions: said.filter((m) => m.useful === 'question').length,
+    buying: said.filter((m) => m.useful === 'buying').length,
+    complaints: said.filter((m) => m.useful === 'complaint').length,
+  } : null;
   return {
     ...t,
     stage: t.done ? 'done' : stage,
+    comments,
     post: {
       words: { needed: !pictureOnly, draft: pictureOnly ? '' : t.draft, stage },
       picture: { needed: needsPicture(t) || Boolean(media) || Boolean(t.pictureDraft), draft: pictureOnly ? t.draft : t.pictureDraft, media, poster: CANVA.jobsFor(business, posterDraft(t.id))[0] || null },
@@ -3275,6 +3295,15 @@ function saveAudience(business, got) {
 // and followers. Read-only; the team sees them without clicking. Not run by
 // the online copy, which has no Meta keys.
 let collecting = false;
+async function collectComments(business) {
+  const got = await SCHEDULER.readComments(business);
+  let added = 0;
+  for (const c of got) {
+    const r = INBOX.add(business, c);
+    if (r.added) { added += 1; autoReplySoon(business, r.message); }
+  }
+  if (added) logLine('connectors.log', `${new Date().toISOString()} comments ${business || 'root'} seen=${got.length} added=${added}`);
+}
 async function collectNumbers() {
   // The online copy reads them only for a signed-in team (its own Meta keys).
   if (collecting || (ONLINE && !TEAM.on())) return;
@@ -3304,6 +3333,14 @@ async function collectNumbers() {
         await collectAudience(b);
       } catch (err) {
         logLine('errors.log', `[${new Date().toISOString()}] [numbers] ${b || 'root'}: ${err.message}`);
+      }
+      // The comments on its posts (19 Dec 2026): read, sorted by AI as
+      // useful or not, useful ones wait in Messages like any message.
+      try {
+        // eslint-disable-next-line no-await-in-loop
+        await collectComments(b);
+      } catch (err) {
+        logLine('errors.log', `[${new Date().toISOString()}] [comments] ${b || 'root'}: ${err.message}`);
       }
     }
   } finally { collecting = false; }
@@ -3359,7 +3396,8 @@ function planView(business) {
   let items = [];
   try { items = MEDIA.list(business); } catch (err) { /* no media yet */ }
   const byId = allPostResults(business, actions);
-  const tasks = plan.tasks.map((t) => postView(business, t, sends, actions, items, byId));
+  const inboxNow = INBOX.list(business);
+  const tasks = plan.tasks.map((t) => postView(business, t, sends, actions, items, byId, inboxNow));
   const campaigns = [...new Set(tasks.map((t) => t.campaign).filter(Boolean))];
   // The day each campaign is for: the owner's own date, else the day of its
   // last planned or scheduled post.
