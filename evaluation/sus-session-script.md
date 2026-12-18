@@ -10,12 +10,20 @@ work.
 
 ## Before the session (researcher)
 
-- [ ] Dashboard running; `npm run validate` passes; no connected apps linked to any business
+- [ ] Dashboard started clean, so Study B's two drafts are fair (PowerShell:
+      `$env:CLEAN_RUNS='1'; npm start`); `npm run validate` passes; no
+      connected apps switched on for any business
+- [ ] `node scripts/eval-sessions.js --new P1` (next free code): blank sheets
+      in `evaluation/results/sessions/P1/` to fill in during or right after
+      the session (about, survey, SUS, tasks, drafts, open answers)
+- [ ] Signed in as the owner before the participant sits down; they use
+      this account and do not sign up. Then open the browser console (F12)
+      and run `localStorage.removeItem('businessChosen')` and reload, so the
+      Welcome screen shows for Task 1
 - [ ] Screen and audio recording only if the participant agrees; otherwise notes only
-- [ ] Blank copies: information sheet, consent form, task survey, SUS form, observation sheet
+- [ ] Printed: information sheet, consent form, task survey, SUS form, observation sheet
 - [ ] Stopwatch ready
-- [ ] Participant code assigned (P1–P5); note owner or staff, and team size
-- [ ] Team sign-in left off (one person uses it, as in the six tasks)
+- [ ] Note owner or worker, and how many people share the marketing work
 
 ## 1. Welcome and consent (5 min)
 
@@ -44,8 +52,10 @@ yes / assisted / no, time, hesitations, errors, and quotes.
 1. **Set up your business.** "Add your own business to the tool. When it
    shows you the brand profile it wrote, change anything that doesn't
    sound like you, then approve it."
-   - Start from a fresh browser so they see the Welcome screen. Note
-     whether they find Change the wording when something is wrong.
+   - They start on the Welcome screen (see Before the session). Note
+     whether they find Change the wording when something is wrong. Write
+     the new business's folder name (`clients/<name>/`) in about.csv: Study
+     B needs it.
 2. **Plan your week.** "You want to put out 3 posts next week. Get the
    tool to plan them."
    - Note whether they find Plan my week without help (Home when nothing
@@ -67,8 +77,9 @@ yes / assisted / no, time, hesitations, errors, and quotes.
 6. **Adjust your voice.** "You feel the tool sounds a bit too formal for
    you. Change that for future drafts."
 
-Optional, not scored, for owners with workers: turn team sign-in on, sign
-them in as a Worker and ask them to post a ready post. Note whether they
+Optional, not scored, for owners with workers: let them sign up on a second
+browser, let them in from Settings → Team as a Worker, and ask them to post a
+ready post. Note whether they
 understand that only the owner changes the ad limits. Keep it out of the
 six-task count and SUS.
 
@@ -109,12 +120,18 @@ limitation, as no validated BM version is used.
 
 ## 6. Draft comparison, Study B (10 min)
 
-Before the session, take one real brief from the participant: a post
-they need soon, with its real details (price, date, call to action).
-Generate one draft with the dashboard (structured) and one with the
-baseline prompt, via `node scripts/eval-run.js --owner`. Print them as
-"Draft 1" and "Draft 2" in the order the script gives (randomised, with
-the order written to the results folder).
+Before the session, ask the participant for one real brief: a post they
+need soon, with its real details (price, date, call to action). Their
+business only exists after Task 1, so make the two drafts while they fill
+in the SUS form (about 30 seconds):
+
+`node scripts/eval-run.js --owner --participant P1 --business <folder> --skill caption-writing --brief "..."`
+
+It makes one draft with the dashboard (structured) and one with the
+baseline prompt. Print or open them as "Draft 1" and "Draft 2" in the order
+the script gives (randomised; the order is in `order.csv`, kept out of
+sight). Have them edit in a plain text editor, so the final text can be
+saved as `draft-1-final.md` and `draft-2-final.md` in the same folder.
 
 Say:
 
@@ -125,14 +142,24 @@ Say:
 Record for each draft:
 - editing time
 - whether they would post it (yes / after edits / no)
-- the final edited text, typed into the results file afterwards, for edit distance
+- the final edited text, saved as `draft-N-final.md`, for edit distance
 
-Then ask: "Which did you prefer, and why?"
+Then ask: "Which did you prefer, and why?" Write the times, would post,
+preferred draft (1 or 2) and reason in that folder's `session.csv`.
 
 ## 7. Close
 
 Thank them. Remind them their business folder will be deleted after the
 project is marked. Note the delete date in the results folder.
+
+## After the sessions
+
+`node scripts/eval-sessions.js` scores every session and writes
+`evaluation/results/sessions/summary.md`: SUS per person and the mean
+against 68, the six tasks (alone, assisted, not done), Study B (edit time
+and characters changed for S and B, would post, preferred) and the RQ2
+ranking (suitability and acceptance per task, with each skill's tier). An
+empty cell stays empty; nothing is filled in by guess.
 
 ## Observation sheet columns
 
