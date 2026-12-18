@@ -705,9 +705,10 @@ a draft's prompt.
   16 Dec with the Page token in `.env`.
 - Online copy: the owner puts it online in their own way (`docs/ONLINE.md`).
 - Evaluation: the two raters' scores for Study A and C came back on 18 Dec
-  and are in the report; the owner sessions are not done
-  (`evaluation/README.md`). Leave results as [PENDING]
-  until there is real data.
+  and are in the report. The owner sessions (Studies B and D, SUS) were
+  dropped on 18 Dec, the owner's choice: RO4 and RQ2 rest on the users'
+  comments (`evaluation/README.md`). Only the ethics reference number is
+  still [PENDING]; leave it until the owner gives it.
 - Brand check (`brand-check.js`, fixed rules, no model): after Study F it also
   covers phone numbers, discounts, medical claims, counts, quotes, contents and
   opening hours. It cannot see a made-up benefit in ordinary words. After a page

@@ -9,7 +9,7 @@ Replaces CP1 proposal Sections 3.4.3 and 3.7 where they differ.
 |---|---|
 | Simulated case study, no real SMEs | 3–5 real Malaysian SME owners set up their own business in the system and use it (Studies B, D). AP Hair and IDEX Professional carry the repeatable Study A runs, Pixel & Co. the Study C memory logs |
 | Baselines stacked: no-BRAND.md Claude wins by construction; agent-vs-manual timing is a foregone conclusion (n=1, by the researcher) | Baseline is now one competent prompt containing the same BRAND.md and brief, same model ([baseline-prompt.md](baseline-prompt.md)). Agent-vs-manual timing is dropped. Time is measured as the owner's editing time until a draft is usable, for both conditions |
-| RQ2 never answered: 23 skills fixed a priori | RQ2 reworded and answered with data from owners: a task survey before the session plus which drafts they would actually use ([task-survey.md](task-survey.md)) |
+| RQ2 never answered: 23 skills fixed a priori | RQ2 reworded and answered from the tasks owners asked the system to take over, compared with the skill tiers (the planned task survey was dropped on 18 Dec 2026) |
 | Scope risk | Feature freeze moved from 27 Nov to 4 Dec, to finish Phase 2 (approved sending through connected apps). Connectors that the owner has not set up by then stay as documented future work. Multi-client is kept because self-serve owners each are a business; it is now evaluated through the owner sessions |
 | Memory metric self-fulfilling (tail-15 always recalls those 15) | Memory now retrieves recent + relevant older entries. Study C measures recall as the log grows (15/50/150 entries), tail vs retrieval. The "two-week gap" is dropped: injection is deterministic, so elapsed time changes nothing |
 
@@ -58,15 +58,14 @@ Replaces CP1 proposal Sections 3.4.3 and 3.7 where they differ.
   - rater agreement with ICC(2,k) (CP1 proposed Cohen's kappa, which suits categories, not 0–10 scores)
   - invented facts compared as counts
 
-### Study B — Owner editing effort (RQ3) — Week 11, inside the owner sessions
+### Studies B and D — dropped on 18 Dec 2026
 
-- Each owner gives one real brief for their own business (e.g. a promo
-  caption). Researcher generates one S draft and one B draft, shown as
-  "Draft 1 / Draft 2" in random order.
-- Owner edits each until they would post it. Record: editing time
-  (stopwatch), characters changed (edit distance, computed after), which
-  draft they prefer and why, and whether they would post either at all.
-- n = 3–5, so reported per owner, not as a significance test.
+Owner sessions (editing time for an S and a B draft, six think-aloud tasks,
+SUS and the RQ2 task survey) were planned but not run: the owner and staff who
+would have taken part (IDEX owner and worker, 8 Dec; TSH staff, 14 Dec) had
+already used the system and given their comments, the owner's choice. The
+report answers RO4 and RQ2 from those comments and the owners' list of needs;
+no usability score was measured.
 
 ### Study C — Memory retrieval as the log grows (RQ1) — Week 10
 
@@ -84,19 +83,9 @@ Replaces CP1 proposal Sections 3.4.3 and 3.7 where they differ.
    each of the "[older, relevant]" entries as relevant or not. Report the
    share judged relevant. This answers "retrieval relevance", not only recall.
 
-### Study D — Usability with real owners (RQ1, RQ2) — Week 11
-
-- 5 participants, at least 3 of them real Malaysian SME owners (retail,
-  F&B, education, wellness); the rest non-technical adults who run a
-  business's social media.
-- Session script, tasks, SUS and questions: [sus-session-script.md](sus-session-script.md).
-  About 60 minutes; includes the RQ2 survey and Study B.
-- SUS scored the standard way (0–100), with think-aloud notes, and
-  hesitations and errors per task.
-
 ### Supporting — Errors and failures
 
-From `logs/invocations.log` and `logs/errors.log` for every run in A–D.
+From `logs/invocations.log` and `logs/errors.log` for every run in A and C.
 Three outcomes are reported separately: failure (error or timeout), asked
 for missing inputs (correct behaviour, not a failure), and success. Run
 time comes from `logs/timing.log` and is checked against the 120 s limit
@@ -104,14 +93,9 @@ time comes from `logs/timing.log` and is checked against the 120 s limit
 
 ## RQ2 analysis
 
-For each task in the survey:
-
-- **suitability** = how often owners do it × how willing they are to let AI draft it (1–5)
-- **acceptance** = share of that skill's drafts in the sessions the owner would use with light edits
-
-Compare the ranking with each skill's tier (Human-led, Human-assisted,
-Fully autonomous). Report which skills owners never needed, and which
-tasks they asked for that no skill covers.
+The tasks owners asked the system to take over (the owner's written list of
+28 Nov and the later change notes) are set beside the tier of the skill that
+does each one (report Table 4.6).
 
 ## Ethics and data handling
 
@@ -146,6 +130,7 @@ tasks they asked for that no skill covers.
 - 18 Dec 2026: both raters' sheets returned (two university students, 22; sheets in the rating pack folder). Study A (72 drafts): ICC(2,k) tone 0.92, brand rules 0.93, completeness 0.86. S and B the same on tone (median 8) and completeness; brand rules mean 7.1 (S) against 7.9 (B), because 6 structured AP Hair drafts (S3 5 of 5, S2 1 of 5) brought in the RM99 "DR Essence" offer from an earlier brief in MEMORY.md, counted as invented facts (6 against 0). No no-go breaks in S or B; Wilcoxon p ≥ 0.5 everywhere. Few-words drafts (12) lower on all three scores. Study C: 7 of 10 retrieval drafts used the fact against 0 of 10 tail (raters agreed on all 20); retrieval precision 18 and 40 of 100 older entries (kappa 0.50).
 
 - 18 Dec 2026: past-offer rule (`PAST_OFFER_RULE` in `memory.js`) checked on the saved 11 Dec S3 and S2 prompts, 5 runs each without and with the rule, from an empty folder (`evaluation/results/rule-check-2026-12-18/`): drafts stating RM99 6 of 10 without, 0 of 10 with; all 5 S3 plans with the rule still suggested a DR Essence reminder but asked for its price and end date as [NEED] (16 gaps). Counted by text search, not rated.
+- 18 Dec 2026: owner sessions (Studies B and D, SUS, task survey) dropped, the owner's choice: the users had already given their comments. RO4 and RQ2 are answered from those comments in the report.
 The drafts, key and rating page stay in `evaluation/results/` on the researcher's laptop (not in Git).
 
 ## Pre-evaluation fix (to report)

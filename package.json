@@ -11,7 +11,6 @@
     "test:safety": "node scripts/safety-test.js",
     "validate": "node scripts/validate-connectors.js",
     "test:memory": "node scripts/memory-retrieval-test.js",
-    "test:sessions": "node scripts/eval-sessions-test.js",
     "test:ads": "node scripts/ads-test.js",
     "test:tokens": "node scripts/token-expiry-test.js",
     "test:media": "node scripts/media-test.js",
