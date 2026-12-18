@@ -704,9 +704,9 @@ a draft's prompt.
   `chrome-addon/content.js`. Their Instagram posts were read for real on
   16 Dec with the Page token in `.env`.
 - Online copy: the owner puts it online in their own way (`docs/ONLINE.md`).
-- Evaluation: two people still have to score the Study A and C drafts
-  (dropped and brought back on 17 Dec, the owner's choice), and the owner
-  sessions are not done (`evaluation/README.md`). Leave results as [PENDING]
+- Evaluation: the two raters' scores for Study A and C came back on 18 Dec
+  and are in the report; the owner sessions are not done
+  (`evaluation/README.md`). Leave results as [PENDING]
   until there is real data.
 - Brand check (`brand-check.js`, fixed rules, no model): after Study F it also
   covers phone numbers, discounts, medical claims, counts, quotes, contents and
