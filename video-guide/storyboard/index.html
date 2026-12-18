@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Marketing OS video guide storyboard</title>
+<meta name="claude:search" content="A storyboard for a 2 to 3 minute guide video of a small-business marketing dashboard, to approve before the video is rendered. It shows the voice-over script, the screen and zoom target of each scene, a timeline, the editing style and a comparison of how open-source projects present demo videos. It looks like a film storyboard sheet with screenshots and marked zoom boxes.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f6f3ee,#151311);--card:light-dark(#fff,#1f1c19);--ink:light-dark(#141414,#f3efe9);--mut:light-dark(#5f5a53,#b3aca2);--line:light-dark(#e4ded5,#36312b);--acc:#ff5a36;--dark:light-dark(#141414,#000)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Instrument Sans",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(32px,4.6vw,50px);line-height:1.05;margin:0 0 12px;letter-spacing:-.02em}
+h2{font-size:clamp(24px,2.6vw,32px);line-height:1.1;margin:0 0 16px;letter-spacing:-.01em}
+h3{font-size:18px;margin:0 0 6px}
+p{margin:0 0 12px;max-width:68ch}
+.mut{color:var(--mut)}
+.scroll{overflow-x:auto}
+/* hero */
+.hero{background:var(--dark);color:#f6f3ee}
+.hero .mut{color:#bdb6ab}
+.hgrid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(20px,3vw,44px);align-items:center}
+@media(max-width:860px){.hgrid{grid-template-columns:minmax(0,1fr)}}
+.facts{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0 6px}
+.facts span{border:1px solid #3a352f;border-radius:999px;padding:6px 14px;font-size:14px}
+.facts b{color:var(--acc)}
+/* mock video frame */
+.frame{position:relative;aspect-ratio:16/9;border-radius:14px;overflow:hidden;background:#000;box-shadow:0 30px 60px -20px #000}
+.frame img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform-origin:56% 32%;animation:zoom 9s ease-in-out infinite}
+@keyframes zoom{0%,8%{transform:scale(1)}22%,70%{transform:scale(1.55)}84%,100%{transform:scale(1)}}
+.chip{position:absolute;top:4%;left:3%;background:#141414e6;color:#fff;font-size:clamp(10px,1.3vw,14px);font-weight:600;padding:.4em .9em;border-radius:999px}
+.chip i{font-style:normal;color:var(--acc)}
+.cursor{position:absolute;width:3.2%;aspect-ratio:1;left:85%;top:34%;animation:glide 9s ease-in-out infinite}
+.cursor svg{width:100%;height:100%;filter:drop-shadow(0 2px 3px #0008)}
+@keyframes glide{0%,10%{left:70%;top:75%}26%,70%{left:84%;top:33%}86%,100%{left:70%;top:75%}}
+.ripple{position:absolute;left:84.5%;top:34%;width:6%;aspect-ratio:1;border:3px solid var(--acc);border-radius:50%;transform:translate(-50%,-50%) scale(0);opacity:0;animation:rip 9s ease-out infinite}
+@keyframes rip{0%,30%{transform:translate(-50%,-50%) scale(0);opacity:0}31%{opacity:1}38%{transform:translate(-50%,-50%) scale(1.4);opacity:0}100%{opacity:0}}
+.cap{position:absolute;left:50%;bottom:6%;transform:translateX(-50%);background:#141414e8;color:#fff;font-weight:700;font-size:clamp(12px,2.1vw,24px);padding:.35em .8em;border-radius:10px;white-space:nowrap}
+.cap .on{color:var(--acc)}
+@media(prefers-reduced-motion:reduce){.frame img,.cursor,.ripple{animation:none}}
+/* sections */
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}
+@media(max-width:760px){.two{grid-template-columns:minmax(0,1fr)}}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--mut)}
+.yes{color:#1d7a3e;font-weight:600}.no{color:var(--mut)}
+.tech{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px}
+.tech div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.tech b{display:block;margin-bottom:4px}
+.tech small{color:var(--mut);font-size:14px}
+/* timeline */
+.tl{display:flex;height:54px;border-radius:10px;overflow:hidden;border:1px solid var(--line)}
+.tl a{display:flex;align-items:center;justify-content:center;color:var(--ink);text-decoration:none;font-size:13px;font-weight:600;border-right:1px solid var(--bg);background:var(--card)}
+.tl a:nth-child(odd){background:light-dark(#ece6dc,#2a2622)}
+.tl a.s{background:var(--acc);color:#fff}
+.tl a:focus-visible{outline:3px solid var(--acc);outline-offset:-3px}
+.ticks{display:flex;justify-content:space-between;font-size:13px;color:var(--mut);margin-top:6px}
+/* scenes */
+.scene{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,5fr);gap:24px;padding:26px 0;border-top:1px solid var(--line)}
+@media(max-width:760px){.scene{grid-template-columns:minmax(0,1fr)}}
+.shot{position:relative;border-radius:10px;overflow:hidden;border:1px solid var(--line);aspect-ratio:16/9;background:#000}
+.shot img{width:100%;height:100%;object-fit:cover;display:block}
+.shot .box{position:absolute;border:3px solid var(--acc);border-radius:8px;box-shadow:0 0 0 9999px #0000004d}
+.shot .lab{position:absolute;background:var(--acc);color:#fff;font-size:12px;font-weight:700;padding:2px 8px;border-radius:6px;transform:translateY(-110%)}
+.title-card{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:#f6f3ee;background:#141414;padding:6%}
+.title-card b{font-size:clamp(18px,3vw,34px);line-height:1.1}
+.title-card span{color:#bdb6ab;font-size:clamp(12px,1.4vw,16px);margin-top:8px}
+.meta{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;font-size:14px}
+.meta span{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:3px 11px}
+.meta .t{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.vo{font-size:17px;border-left:3px solid var(--acc);padding-left:14px;margin:8px 0 12px}
+.fx{font-size:15px;color:var(--mut);margin:0;padding-left:18px}
+.ask{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px}
+.ask ol{margin:0;padding-left:20px}
+.ask li{margin-bottom:10px}
+.nav{display:flex;gap:18px;flex-wrap:nowrap;font-size:15px;padding-block:12px;border-bottom:1px solid var(--line)}
+.nav a{color:var(--ink);flex:none}
+</style>
+</head>
+<body>
+<section class="band hero">
+ <div class="wrap hgrid">
+  <div>
+   <h1>Marketing OS video guide, before it is made</h1>
+   <p class="mut">A walk of under three minutes through the system for shop owners: real screens from AP Hair, a voice reading every line, captions that light up word by word, and a slow zoom to the part being talked about. Nothing is rendered until you say go.</p>
+   <div class="facts"><span><b id="tot">2:30</b> long</span><span><b>13</b> scenes</span><span><b>1920×1080</b>, 30 fps</span><span>Built with <b>Remotion</b></span></div>
+  </div>
+  <div class="frame" aria-label="Moving mock of one video frame: zoom into the Do this first card, the cursor glides to Open the post and clicks, the caption lights up word by word">
+   <img src="shots/home.jpg" alt="">
+   <div class="chip">Home <i>·</i> Start here</div>
+   <div class="ripple"></div>
+   <div class="cursor"><svg viewBox="0 0 24 24"><path d="M4 2l16 10-7 1.6L9.5 21z" fill="#fff" stroke="#141414" stroke-width="1.6" stroke-linejoin="round"/></svg></div>
+   <div class="cap" id="cap"></div>
+  </div>
+ </div>
+</section>
+
+<div class="band" style="padding-block:0"><div class="wrap nav scroll"><a href="#learned">What I learned</a><a href="#style">Editing style</a><a href="#timeline">Timeline</a><a href="#scenes">Scene by scene</a><a href="#decide">Decide before I build</a></div></div>
+
+<section class="band" id="learned">
+ <div class="wrap">
+  <h2>Most projects show screenshots; the good videos zoom, glide and caption</h2>
+  <div class="two">
+   <div>
+    <p>I read the READMEs of seven open-source products and the pages of two video tools. Only Documenso had a video, and it was a setup tutorial for developers. The others show a banner, a GIF or still screenshots. The polished product videos people share are made in the Screen Studio style: the camera follows the click, the cursor glides, and a small ripple marks each press.</p>
+    <p>For shop owners a still README picture is not enough. They need to see where to press, so this video borrows Screen Studio's camera and adds the two things owners need: one task per chapter, and spoken words that are also on screen for anyone watching on a phone with the sound off.</p>
+   </div>
+   <div class="scroll">
+    <table class="stack">
+     <thead><tr><th>Project</th><th>What it shows</th><th>Video</th></tr></thead>
+     <tbody id="cmp"></tbody>
+    </table>
+   </div>
+  </div>
+ </div>
+</section>
+
+<section class="band" id="style" style="background:var(--card)">
+ <div class="wrap">
+  <h2>Editing style: one thing at a time, never a jump cut</h2>
+  <div class="tech" id="tech"></div>
+ </div>
+</section>
+
+<section class="band" id="timeline">
+ <div class="wrap">
+  <h2>Timeline</h2>
+  <div class="scroll"><div style="min-width:640px"><div class="tl" id="tl"></div><div class="ticks" id="ticks"></div></div></div>
+  <p class="mut" style="margin-top:12px">Lengths are worked out from the words at about 145 words a minute plus a short breath after each scene. The real length follows the recorded voice and may move by a few seconds.</p>
+ </div>
+</section>
+
+<section class="band" id="scenes" style="padding-top:0">
+ <div class="wrap">
+  <h2>Scene by scene</h2>
+  <p class="mut">The orange box is where the camera zooms to. The dimmed part stays on screen, a little darker, so the eye goes to the box.</p>
+  <div id="list"></div>
+ </div>
+</section>
+
+<section class="band" id="decide">
+ <div class="wrap two">
+  <div>
+   <h2>Decide before I build</h2>
+   <p>Your answers change what I make. Reply in the chat; anything you leave out, I'll do as marked "my pick".</p>
+  </div>
+  <div class="ask">
+   <ol>
+    <li><b>Voice.</b> Gemini's voice (the same one the system's short videos use, a few sen on your Gemini key; my pick), or the free Windows voice, which sounds more robotic.</li>
+    <li><b>Music.</b> A quiet music bed under the voice (made on this computer by the system's own music maker; my pick), or voice only.</li>
+    <li><b>Language.</b> English voice and captions (my pick). Bahasa or Chinese captions can be added later as a second render.</li>
+    <li><b>Script.</b> Change any line above; the scenes follow the words.</li>
+    <li><b>Where it goes.</b> One MP4 file in the Marketing OS folder, and the Remotion project kept beside it so the video can be made again after a screen changes.</li>
+   </ol>
+  </div>
+ </div>
+</section>
+
+<script>
+{
+const cmp=[
+ ['n8n','Banner and one screenshot','no'],['Twenty','Feature screenshots, link to a user guide','no'],['AFFiNE','"Getting started" GIF','no'],
+ ['Plane','Screenshots','no'],['Dub','Banner image','no'],['Formbricks','One preview image','no'],['Excalidraw','Banner and feature list','no'],
+ ['Documenso','Link to a local setup walkthrough','yes'],['Screen Studio','Auto-zoom on clicks, smooth cursor, click ripple, captions','yes'],['Remotion','Programmable transitions, captions, showcase of launch videos','yes']];
+document.getElementById('cmp').innerHTML=cmp.map(([a,b,c])=>`<tr><td><b>${a}</b></td><td>${b}</td><td class="${c}">${c==='yes'?'Yes':'No'}</td></tr>`).join('');
+
+const tech=[
+ ['Camera follows the press','Zoom to about 1.5× over 0.6 s with a soft ease, hold while the voice talks about it, ease back out.'],
+ ['Gliding cursor','The pointer slides to the next button in 0.4 s instead of jumping, like a person moving the mouse.'],
+ ['Click ripple','An orange ring grows and fades in 0.4 s where the press happens.'],
+ ['Spotlight','Everything outside the part being talked about dims by about 30%.'],
+ ['Word-by-word captions','3 to 6 words a line at the bottom; the word being spoken turns orange.'],
+ ['Chapter chip','Top-left: where you are ("Posts · Step 2 of 4") so an owner can jump back to a part.'],
+ ['Soft cuts','Scenes cross-fade in 0.5 s; a new menu group slides in from the side.'],
+ ['Breathing room','Half a second of quiet after each action before the next line starts.'],
+ ['Opens on the result','The first 8 seconds show the finished Home page and the promise, not a logo.'],
+ ['Ends with one next step','A 3-step recap card, then "Press New post to start".'],
+];
+document.getElementById('tech').innerHTML=tech.map(([a,b])=>`<div><b>${a}</b><small>${b}</small></div>`).join('');
+
+const S=[
+ {n:'Opening',img:'home.jpg',box:[0,0,100,100],title:true,vo:'This is Marketing OS, your marketing helper for a small shop. It writes your posts, answers customers, and shows what is working. And nothing goes out until you say yes.',fx:['Title card over the blurred Home page, then the blur clears','Logo and "Marketing OS" fade in, then slide away']},
+ {n:'Home',chip:'Home',img:'home.jpg',box:[20.7,25.3,76.4,13.1],vo:'Start each day on Home. The black card shows the one thing to do first. Under it is everything else that needs you: posts, AI work to check, and customers waiting.',fx:['Zoom into "Do this first"','Pan down to "Also needs you", the three boxes light up one by one']},
+ {n:'New post',chip:'Step 1 of 4 · Make',img:'newpost.jpg',box:[14,44,72,20],vo:'To make something new, press New post. Pick what you want: promote an offer, share some news, make a short video, or answer a customer. Type a few words, and press Write my draft.',fx:['Cursor glides to New post, ripple, the window opens','Each of the four cards lifts as it is named']},
+ {n:'Words',chip:'Step 2 of 4 · Check',img:'post-open.jpg',box:[51.2,62.5,43,22],vo:'Your post opens as one card with four steps: words, picture, post, and results. Read the words. Change anything you like, then press Use this.',fx:['Zoom on the four step dots first, then on the Words box','Preview on the left stays visible']},
+ {n:'Picture',chip:'Step 2 of 4 · Check',img:'post-open.jpg',box:[23.5,59.7,26,40],vo:'Add a photo of your real product. The AI can put it in a new scene, but the product stays your own, and you check every AI picture before it can go out.',fx:['Zoom on the Instagram preview photo','A small "needs check" tag pops in beside it']},
+ {n:'Post',chip:'Step 3 of 4 · Post',img:'post-open2.jpg',box:[51.2,24.4,43,15.7],vo:'When it looks right, choose Now or At a time, and press Post. A brand check runs first. Facebook, Instagram and email go out by themselves. For WhatsApp, it guides you step by step.',fx:['Cursor to Now, then At a time, then ripple on Post','Line on screen: "You approve. Then it goes out."']},
+ {n:'Calendar',chip:'Plan',img:'calendar.jpg',box:[20.7,26,72,5.5],vo:'The Calendar shows every post on its day, coloured by where it is. Festive dates like Christmas are marked for you.',fx:['Zoom on the colour chips, then slide to the Christmas day']},
+ {n:'Messages',chip:'Messages',img:'inbox-app-whatsapp.jpg',box:[44.4,71.6,52.6,22.2],vo:'Messages from WhatsApp, Instagram, Messenger and Gmail come into one Inbox. Press Draft a reply, read it, and send.',fx:['Slide in from the menu','Zoom on the reply box and Draft a reply']},
+ {n:'Customers',chip:'Customers',img:'customers.jpg',box:[20.7,68.5,76.4,31.5],vo:'Everyone who writes in joins your Customers list. Their status moves by itself, from new to talking to bought. Anyone who says stop is never sent updates again.',fx:['Zoom on the Status column; "by itself" tag pulses']},
+ {n:'Insights',chip:'Results',img:'insights-tab-numbers.jpg',box:[20.7,29.4,76.4,31],vo:'Insights counts your own numbers: views, messages and sales, all from your own records. Again, the top card tells you what to do next.',fx:['Zoom on Do this first, then the four numbers count up']},
+ {n:'Competitors',chip:'Ideas',img:'insights-tab-competitors.jpg',box:[40,36,57,54],vo:'Under Competitors, see what similar shops are posting, and turn a good idea into a post of your own.',fx:['Slow pan across the wall of posts']},
+ {n:'Ads',chip:'Grow',img:'results.jpg',box:[72.2,21.6,24.8,33.7],vo:'Ready to advertise? Pick a post that is already out, and set how much and for how many days. You set the limits, and every ad waits for your approval.',fx:['Zoom on one campaign card: spent, reached, messages']},
+ {n:'Close',img:'home.jpg',box:[0,0,100,100],title:true,end:true,vo:'That is it. Write, check, post. Open Marketing OS, and press New post to start.',fx:['Three-step recap: Make → Check → Post','Ends on the New post button with a ripple']},
+];
+let t=0;
+S.forEach(s=>{const w=s.vo.split(/\s+/).length;s.d=Math.round(w/145*60+1.6+(s.title?2:0));s.at=t;t+=s.d;});
+const fmt=x=>`${Math.floor(x/60)}:${String(Math.round(x%60)).padStart(2,'0')}`;
+document.getElementById('tot').textContent=fmt(t);
+document.getElementById('tl').innerHTML=S.map((s,i)=>`<a href="#sc${i}" class="${s.title?'s':''}" style="width:${s.d/t*100}%" title="${s.n} · ${s.d} s">${s.d>=9?s.n:''}</a>`).join('');
+document.getElementById('ticks').innerHTML=[0,30,60,90,120,t].map(x=>`<span>${fmt(x)}</span>`).join('');
+document.getElementById('list').innerHTML=S.map((s,i)=>{
+ const [x,y,w,h]=s.box;
+ const pic=s.title?`<div class="shot title-card" style="position:relative"><b>${s.end?'Make → Check → Post':'Marketing OS'}</b><span>${s.end?'Press New post to start':'Your marketing helper. You say yes to everything that goes out.'}</span></div>`
+  :`<div class="shot"><img src="shots/${s.img}" alt="${s.n} screen" loading="lazy"><div class="box" style="left:${x}%;top:${y}%;width:${w}%;height:${h}%"></div><div class="lab" style="left:${x}%;top:${y}%">zoom</div></div>`;
+ return `<article class="scene" id="sc${i}">${pic}<div><div class="meta"><span class="t">${i+1}. ${s.n}</span><span>${fmt(s.at)} – ${fmt(s.at+s.d)}</span><span>${s.d} s</span>${s.chip?`<span>Chip: ${s.chip}</span>`:''}</div><p class="vo">“${s.vo}”</p><ul class="fx">${s.fx.map(f=>`<li>${f}</li>`).join('')}</ul></div></article>`;
+}).join('');
+
+const words='Start each day on Home. The black card shows the one thing to do first.'.split(' ');
+const lines=[words.slice(0,5),words.slice(5,10),words.slice(10)];
+const cap=document.getElementById('cap');let k=0;
+const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function tick(){let n=k,li=0;while(li<lines.length&&n>=lines[li].length){n-=lines[li].length;li++;}if(li>=lines.length){k=0;li=0;n=0;}
+ cap.innerHTML=lines[li].map((w,j)=>`<span class="${j===n?'on':''}">${w}</span>`).join(' ');k++;}
+tick();if(!still)setInterval(tick,420);
+}
+</script>
+</body>
+</html>
