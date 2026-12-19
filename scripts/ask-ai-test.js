@@ -80,7 +80,8 @@ test('bad or empty answers are refused', () => {
 
 test('server: the route runs Claude with no tools and goes through the same line', () => {
   const server = require('./server-source').serverSource();
-  const route = server.slice(server.indexOf("app.post('/ask-ai'"), server.indexOf('/* ---------- Competitor ad library'));
+  const start = server.indexOf("app.post('/ask-ai'");
+  const route = server.slice(start, server.indexOf('\napp.', start + 1));
   assert.match(route, /runClaude\(ask, \{ timeoutMs: MEDIA_PROMPT_MS \}/);
   assert.doesNotMatch(route, /connectorRun|propose|ACTIONS\.|SCHEDULER\.|send/i);
   assert.match(route, /ASK_AI\.parseAnswer\(stdout, \{ facts, question \}\)/);
