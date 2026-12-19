@@ -36,6 +36,10 @@ memory/weekly-plans.json
 memory/campaign-dates.json
 clients/*/weekly-plans.json
 
+# Each business's SQLite index (local-index.js): made from its files, rebuilt if deleted
+index.db
+index.db-journal
+
 # Half-written or cut-off files (safe-write.js)
 *.tmp
 *.damaged-*

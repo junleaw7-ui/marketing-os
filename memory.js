@@ -37,6 +37,29 @@ function entryBody(entry) {
   return entry.replace(/^## .*\n?/, '');
 }
 
+// The text meaning search reads (memory.mode "hybrid"): the entry body
+// without the lines every entry shares ("Run via dashboard. Status: ...",
+// the output file and the apps used), which would make all notes look alike.
+function meaningText(entry) {
+  return entryBody(entry)
+    .split('\n')
+    .filter((l) => !/^(Run via dashboard\.|Output: |Apps used: )/.test(l.trim()))
+    .join(' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+// Reciprocal Rank Fusion: each list gives an entry 1 / (RRF_K + its place).
+// Word scores and meaning scores sit on different scales, so places are
+// merged, not scores (Supabase and Neon hybrid search guides; 60 is the
+// usual constant).
+const RRF_K = 60;
+function fuse(lists) {
+  const total = new Map();
+  for (const list of lists) list.forEach((r, k) => total.set(r.i, (total.get(r.i) || 0) + 1 / (RRF_K + k + 1)));
+  return [...total].map(([i, score]) => ({ i, score })).sort((a, b) => b.score - a.score || b.i - a.i);
+}
+
 // Splits MEMORY.md into its header and its "## " entries (kept verbatim).
 function parseMemory(fullMemory) {
   const blocks = fullMemory.split(/(?=^## )/m);
@@ -72,6 +95,11 @@ function bm25Scores(entries, queryTokens, k1 = 1.2, b = 0.75) {
 
 // Returns { text, label, selected } where selected lists the chosen entry
 // indexes (oldest first) and why each was chosen, for logs and tests.
+// options.mode: "tail" (last entries only, the CP1 design), "retrieval"
+// (recent + word matching) or "hybrid" (recent + words and meaning merged).
+// options.meaning: for "hybrid", one meaning score per entry (meaning.js,
+// same order as parseMemory's entries); without it "hybrid" works as
+// "retrieval".
 function selectMemory(fullMemory, { skillName = '', brief = '' } = {}, options = {}) {
   const mode = options.mode || 'retrieval';
   const budget = options.budget || 15;
@@ -80,6 +108,7 @@ function selectMemory(fullMemory, { skillName = '', brief = '' } = {}, options =
   const total = entries.length;
 
   const chosen = new Map(); // index -> reason
+  let usedMeaning = false;
   if (mode === 'tail' || total <= budget) {
     for (let i = Math.max(0, total - budget); i < total; i++) chosen.set(i, 'recent');
   } else {
@@ -88,10 +117,21 @@ function selectMemory(fullMemory, { skillName = '', brief = '' } = {}, options =
     const scores = bm25Scores(older.map(entryBody), tokenize(brief));
     // A small bonus for earlier runs of the same skill, only when the text
     // also matches, so a skill name alone never outranks a real match.
-    const ranked = older
+    const byWords = older
       .map((entry, i) => ({ i, score: scores[i] > 0 && entrySkill(entry) === skillName ? scores[i] * 1.25 : scores[i] }))
       .filter((r) => r.score > 0)
       .sort((a, b) => b.score - a.score || b.i - a.i);
+    // Hybrid: the closest older entries in meaning, as many as there are
+    // places left, merged with the word list by their places in each.
+    const meaning = mode === 'hybrid' && Array.isArray(options.meaning) && options.meaning.length === total ? options.meaning : null;
+    const byMeaning = meaning
+      ? older.map((entry, i) => ({ i, score: meaning[i] }))
+        .filter((r) => Number.isFinite(r.score))
+        .sort((a, b) => b.score - a.score || b.i - a.i)
+        .slice(0, budget - recentCount)
+      : [];
+    const ranked = meaning ? fuse([byWords, byMeaning]) : byWords;
+    usedMeaning = Boolean(meaning);
     // Skip entries whose text repeats one already chosen (the same brief run
     // twice adds nothing), so repeats don't crowd out other matches.
     const seen = new Set([...chosen.keys()].map((i) => entryBody(entries[i]).trim()));
@@ -111,11 +151,11 @@ function selectMemory(fullMemory, { skillName = '', brief = '' } = {}, options =
   const relevantCount = selected.filter((s) => s.reason === 'relevant').length;
   const label = mode === 'tail' || relevantCount === 0
     ? `MEMORY.md, last ${selected.length} of ${total} entries`
-    : `MEMORY.md, ${selected.length - relevantCount} most recent plus ${relevantCount} older entries relevant to this brief, of ${total} entries; oldest first`;
+    : `MEMORY.md, ${selected.length - relevantCount} most recent plus ${relevantCount} older entries relevant to this brief${usedMeaning ? ' (by words and meaning)' : ''}, of ${total} entries; oldest first`;
   const body = selected.map((s) => (s.reason === 'relevant'
     ? entries[s.index].replace(/^(## .*)$/m, '$1 [older, relevant]')
     : entries[s.index]));
-  return { text: [header, ...body].join('\n').trimEnd(), label, selected, total };
+  return { text: [header, ...body].join('\n').trimEnd(), label, selected, total, usedMeaning };
 }
 
 // One line from the brief, for the memory entry, so later runs can find it.
@@ -134,4 +174,4 @@ const PAST_OFFER_RULE = [
   'give, write [NEED: ...] instead.',
 ].join('\n');
 
-module.exports = { selectMemory, briefExcerpt, tokenize, parseMemory, PAST_OFFER_RULE };
+module.exports = { selectMemory, briefExcerpt, tokenize, parseMemory, meaningText, fuse, RRF_K, PAST_OFFER_RULE };

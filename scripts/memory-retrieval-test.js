@@ -7,10 +7,18 @@
 //
 // All entries here are synthetic test fixtures, not real business history.
 //
-// Usage: node scripts/memory-retrieval-test.js [--json out.json]
+// Usage: node scripts/memory-retrieval-test.js [--json out.json] [--hybrid]
+//
+// --hybrid adds "hybrid" (words and meaning, memory.mode since 20 Dec 2026)
+// with the real local meaning model (meaning.js). It downloads the model once
+// (about 120 MB), so it is not part of npm test, which stays offline.
 
 const fs = require('fs');
-const { selectMemory } = require('../memory');
+const os = require('os');
+const path = require('path');
+const { selectMemory, parseMemory, meaningText } = require('../memory');
+const HYBRID = process.argv.includes('--hybrid');
+const MODES = HYBRID ? ['tail', 'retrieval', 'hybrid'] : ['tail', 'retrieval'];
 
 const SIZES = [15, 50, 150];
 const DEPTHS = [3, 10, 20, 40, 80, 140];
@@ -120,14 +128,27 @@ function buildLog(size, fact, depth) {
   return { text: `# Test — Memory Log\n\n${entries.join('\n')}`, factIndex };
 }
 
+(async () => {
+let meaningOf = async () => null;
+let tmp = '';
+if (HYBRID) {
+  const { createMeaning } = require('../meaning');
+  const LOCAL_INDEX = require('../local-index');
+  tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mos-studyc-'));
+  const db = LOCAL_INDEX.openIndex(tmp);
+  const m = createMeaning();
+  meaningOf = (text, brief) => m.scores({ db, texts: parseMemory(text).entries.map(meaningText), query: brief, waitMs: 600000 });
+}
 const rows = [];
 for (const size of SIZES) {
   for (const depth of DEPTHS.filter((d) => d <= size)) {
     for (const fact of FACTS) {
       const { text, factIndex } = buildLog(size, fact, depth);
       const query = { skillName: fact.probe[0], brief: fact.probe[1] };
-      for (const mode of ['tail', 'retrieval']) {
-        const result = selectMemory(text, query, { ...OPTIONS, mode });
+      for (const mode of MODES) {
+        const meaning = mode === 'hybrid' ? await meaningOf(text, query.brief) : undefined;
+        if (mode === 'hybrid' && !meaning) throw new Error('The meaning model did not load: hybrid can\'t be measured.');
+        const result = selectMemory(text, query, { ...OPTIONS, mode, meaning });
         const hit = result.selected.some((s) => s.index === factIndex);
         rows.push({ size, depth, fact: fact.id, difficulty: fact.difficulty, mode, hit });
       }
@@ -144,21 +165,22 @@ function rate(filter) {
 console.log('Recall: share of probes where the planted fact reached the prompt (budget 15 entries)\n');
 console.log('Log size  Mode        All            Easy           Medium         Hard');
 for (const size of SIZES) {
-  for (const mode of ['tail', 'retrieval']) {
+  for (const mode of MODES) {
     const base = (x) => x.size === size && x.mode === mode;
     console.log(`${String(size).padEnd(9)} ${mode.padEnd(11)} ${rate(base).padEnd(14)} ${rate((x) => base(x) && x.difficulty === 'easy').padEnd(14)} ${rate((x) => base(x) && x.difficulty === 'medium').padEnd(14)} ${rate((x) => base(x) && x.difficulty === 'hard')}`);
   }
 }
 
 console.log('\nBy depth (entries from the end), all log sizes');
-console.log('Depth  tail           retrieval');
+console.log(`Depth  ${MODES.map((m) => m.padEnd(15)).join('')}`);
 for (const depth of DEPTHS) {
-  console.log(`${String(depth).padEnd(6)} ${rate((x) => x.depth === depth && x.mode === 'tail').padEnd(14)} ${rate((x) => x.depth === depth && x.mode === 'retrieval')}`);
+  console.log(`${String(depth).padEnd(6)} ${MODES.map((mode) => rate((x) => x.depth === depth && x.mode === mode).padEnd(15)).join('')}`);
 }
 
-const misses = rows.filter((x) => x.mode === 'retrieval' && !x.hit);
-if (misses.length) {
-  console.log('\nRetrieval misses:');
+for (const mode of MODES.filter((m) => m !== 'tail')) {
+  const misses = rows.filter((x) => x.mode === mode && !x.hit);
+  if (!misses.length) continue;
+  console.log(`\n${mode} misses:`);
   for (const m of misses) console.log(`  ${m.fact} (${m.difficulty}) size ${m.size} depth ${m.depth}`);
 }
 
@@ -167,6 +189,8 @@ if (jsonAt > -1 && process.argv[jsonAt + 1]) {
   fs.writeFileSync(process.argv[jsonAt + 1], JSON.stringify(rows, null, 2));
   console.log(`\nWrote ${rows.length} rows to ${process.argv[jsonAt + 1]}`);
 }
+if (tmp) { require('../local-index').closeAll(); fs.rmSync(tmp, { recursive: true, force: true }); }
+})().catch((err) => { console.error(err.message || err); process.exitCode = 1; });
 
 // Old offers in memory stay out of new drafts unless the brief names them
 // (Study A ratings, 18 Dec 2026).

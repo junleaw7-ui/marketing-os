@@ -8,7 +8,9 @@ const path = require('path');
 const crypto = require('crypto');
 const { createConnectors, PLAIN_RUN_ARGS } = require('./connectors');
 const { createActions } = require('./actions');
-const { selectMemory, briefExcerpt, PAST_OFFER_RULE } = require('./memory');
+const { selectMemory, briefExcerpt, PAST_OFFER_RULE, parseMemory, meaningText } = require('./memory');
+const { createMeaning } = require('./meaning');
+const LOCAL_INDEX = require('./local-index');
 const { createPlans, parsePlanTasks, PICTURE_SKILLS, planningWeekStart, isoDate } = require('./plans');
 const { learnFacts } = require('./learn');
 const { createLibrary } = require('./library');
@@ -104,6 +106,10 @@ const PORT = Number(process.env.PORT) || 3000;
 // "retrieval" (recent + relevant older entries) or "tail" (last N, the CP1
 // design); switchable so the evaluation can compare the two.
 const MEMORY_SETTINGS = { mode: 'retrieval', budget: 15, recent: 5, ...(SETTINGS.memory || {}) };
+// memory.mode "hybrid" (20 Dec 2026, the owner's choice): word matching plus
+// meaning search (meaning.js), merged in memory.js. The model runs on this
+// computer; if it can't load, drafts use word matching alone.
+const MEANING = createMeaning({ log: (line) => logLine('memory.log', `${new Date().toISOString()} ${line}`) });
 
 // PREVIEW=1: a look-only copy beside the real one (screenshots, checks):
 // no clocks, nothing posted or sent, no cut-off sends recovered, and every
@@ -928,7 +934,24 @@ app.post('/run-skill', async (req, res) => {
 // memory, and links the draft to any Outbox actions the run prepared and to
 // the weekly-plan task it was started from. done(err, { output, appCalls,
 // filename }); err is { status, error }.
-function runSkill({ skillName, brief, clientName, referenceFile, taskId, referenceNote, adsBlock, files, doing }, done) {
+// A draft run. In memory.mode "hybrid" the meaning of the brief and of the
+// past notes is worked out first (meaning.js), then the run goes on; if
+// meaning is not ready in time, the run uses word matching alone.
+function runSkill(args, done) {
+  if (MEMORY_SETTINGS.mode !== 'hybrid' || !args || typeof args.brief !== 'string' || !args.brief.trim()) return runSkillNow(args, done, null);
+  const client = typeof args.clientName === 'string' && args.clientName.trim() ? args.clientName : '';
+  const ctx = client ? resolveClientContext(client) : { memoryPath: path.join(ROOT, 'MEMORY.md') };
+  if (!ctx) return runSkillNow(args, done, null);
+  let entries = [];
+  try { entries = parseMemory(fs.readFileSync(ctx.memoryPath, 'utf8')).entries; } catch (err) { entries = []; }
+  if (entries.length <= (MEMORY_SETTINGS.budget || 15)) return runSkillNow(args, done, null);
+  let db = null;
+  try { db = LOCAL_INDEX.openIndex(client ? path.dirname(ctx.memoryPath) : path.join(ROOT, 'memory')); } catch (err) { db = null; }
+  MEANING.scores({ db, texts: entries.map(meaningText), query: args.brief })
+    .then((meaning) => runSkillNow(args, done, meaning), () => runSkillNow(args, done, null));
+}
+
+function runSkillNow({ skillName, brief, clientName, referenceFile, taskId, referenceNote, adsBlock, files, doing }, done, meaning) {
   const startedAt = Date.now();
 
   if (!isValidSkillName(skillName)) {
@@ -984,8 +1007,8 @@ function runSkill({ skillName, brief, clientName, referenceFile, taskId, referen
   const claudeMd = fs.readFileSync(claudeMdPath, 'utf8')
     .split('## Git workflow')[0].trimEnd();
   const brandMd = fs.readFileSync(brandMdPath, 'utf8');
-  const memory = selectMemory(fs.readFileSync(memoryPath, 'utf8'), { skillName, brief }, MEMORY_SETTINGS);
-  logLine('memory.log', `${new Date().toISOString()} ${skillName} ${clientName || 'root'} mode=${MEMORY_SETTINGS.mode} total=${memory.total} chosen=${memory.selected.map((s) => `${s.index}${s.reason === 'relevant' ? '*' : ''}`).join(',')}`);
+  const memory = selectMemory(fs.readFileSync(memoryPath, 'utf8'), { skillName, brief }, { ...MEMORY_SETTINGS, meaning });
+  logLine('memory.log', `${new Date().toISOString()} ${skillName} ${clientName || 'root'} mode=${MEMORY_SETTINGS.mode}${MEMORY_SETTINGS.mode === 'hybrid' ? (memory.usedMeaning ? '+meaning' : ' words-only') : ''} total=${memory.total} chosen=${memory.selected.map((s) => `${s.index}${s.reason === 'relevant' ? '*' : ''}`).join(',')}`);
   // active-todos.md is the root profile's (AP Hair's) own list — never inject it into another
   // business's prompt.
   const isClientRun = typeof clientName === 'string' && clientName.trim().length > 0;
@@ -5181,6 +5204,8 @@ fs.mkdirSync(OUTPUT_DIR, { recursive: true });
 app.listen(PORT, HOST, () => {
   console.log(`Marketing OS dashboard server running at http://${HOST}:${PORT}`);
   if (PREVIEW) return;
+  // Meaning search: load the local model now, so the first draft is quick.
+  if (MEMORY_SETTINGS.mode === 'hybrid') MEANING.warm();
   TOKEN_EXPIRY.refresh().catch(() => {}); // token end dates for the Apps page
   // Sends cut off when Marketing OS last stopped: never tried again by
   // themselves, the owner is asked to look (Needs you).
