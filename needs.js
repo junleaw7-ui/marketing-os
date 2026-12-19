@@ -13,9 +13,11 @@ const time = (v) => (typeof v === 'number' ? v : Date.parse(v) || 0);
 // role: who is looking (team.js). The owner and workers all approve; the
 // backup and the Meta token are the owner's.
 // followUps: people left at Talking for 3 days or more (funnel.js).
+// dueAgain: customers due to buy again (customers.js dueAgain), most
+// overdue first: [{ key, name, usual, sinceLast }].
 // library: { items, checkedAt } for the 90-day price and facts reminder.
 const CHECK_DAYS = 90;
-function collect({ messages = [], actions = [], media = [], designs = [], posts = [], unfinished = null, tokens = [], metaLinked = false, paused = false, postOf = () => '', backup = null, role = 'admin', joining = 0, followUps = 0, library = null, now = Date.now() } = {}) {
+function collect({ messages = [], actions = [], media = [], designs = [], posts = [], unfinished = null, tokens = [], metaLinked = false, paused = false, postOf = () => '', backup = null, role = 'admin', joining = 0, followUps = 0, dueAgain = [], library = null, now = Date.now() } = {}) {
   const out = [];
   const admin = role === 'admin';
   // Where a send or post is looked at: its post (this week's), the message
@@ -124,6 +126,20 @@ function collect({ messages = [], actions = [], media = [], designs = [], posts 
     });
   }
 
+  // Customers who usually buy every so often and are well past it (19 Dec
+  // 2026): bought 2 or more times and 1.5 times their usual gap has passed.
+  if (dueAgain.length) {
+    const d = dueAgain[0];
+    const line = `${d.name} usually buys every ${d.usual} days; last bought ${d.sinceLast} days ago.`;
+    out.push({
+      kind: 'rebuy', urgent: false, at: now - 3.5,
+      n: dueAgain.length,
+      title: dueAgain.length === 1 ? `${d.name} may be ready to buy again` : `${dueAgain.length} customers may be ready to buy again`,
+      detail: `${line} Send them a message?`,
+      go: { type: 'link', href: '#/customers?due=1', label: 'Open Customers' },
+    });
+  }
+
   // Prices and facts not looked at for 90 days: drafts use them as typed.
   if (library && library.items > 0 && now - time(library.checkedAt) >= CHECK_DAYS * DAY) {
     const when = library.checkedAt ? new Date(library.checkedAt).toLocaleDateString('en-MY', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
@@ -210,7 +226,7 @@ function collect({ messages = [], actions = [], media = [], designs = [], posts 
     }
   }
 
-  const ORDER = { failed: 0, paused: 1, backup: 1, token: 2, outbox: 3, post: 4, week: 5, idle: 5, team: 6, inbox: 6, followup: 6.5, check: 7, library: 8, canva: 8 };
+  const ORDER = { failed: 0, paused: 1, backup: 1, token: 2, outbox: 3, post: 4, week: 5, idle: 5, team: 6, inbox: 6, followup: 6.5, rebuy: 6.6, check: 7, library: 8, canva: 8 };
   out.sort((a, b) => (b.urgent - a.urgent) || (ORDER[a.kind] - ORDER[b.kind]) || (b.at - a.at));
   return out;
 }
@@ -227,7 +243,7 @@ function buildNeeds(input) {
 const GROUPS = [
   ['posts', 'Posts', ['failed', 'paused', 'outbox', 'post', 'idle']],
   ['checks', 'Check AI work', ['check', 'canva']],
-  ['customers', 'Customers', ['inbox', 'followup']],
+  ['customers', 'Customers', ['inbox', 'followup', 'rebuy']],
   ['setup', 'Set-up', ['token', 'backup', 'team', 'library']],
 ];
 const groupOf = (kind) => (GROUPS.find(([, , kinds]) => kinds.includes(kind)) || [''])[0];

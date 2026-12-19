@@ -314,7 +314,8 @@ test('customers as linked records: needs from their messages (newest wins, linke
   assert.deepStrictEqual(Object.fromEntries(Object.entries(c.needs).map(([k, v]) => [k, v.text])), { product: 'Frizz-care Kit', problem: 'frizzy hair', when: 'before CNY', budget: 'under RM60' });
   assert.strictEqual(c.needs.budget.from, a.id);
   assert.strictEqual(c.needs.product.from, b.id);
-  assert.deepStrictEqual(c.purchases, [{ day: '2026-12-14', sheet: 'Shopee orders' }]);
+  assert.deepStrictEqual(c.purchases.map((p) => [p.day, p.from, p.sheet]), [['2026-12-14', 'sheet', 'Shopee orders']]);
+  assert.strictEqual(c.bought.count, 1);
   assert.deepStrictEqual(c.comments, []);
 });
 

@@ -64,6 +64,20 @@ function parseAgreed(raw) {
   if (/^(n|no|tidak|false|0|不)$/.test(v)) return 'no';
   return 'unknown';
 }
+// A purchase typed in by a person (cash, walk-in, a sale on no sheet).
+const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+function normaliseBuy(b) {
+  if (!b || typeof b !== 'object' || !DAY_RE.test(String(b.day || ''))) return null;
+  const amount = b.amount === null || b.amount === undefined || b.amount === '' ? null : Number(b.amount);
+  return {
+    id: /^[a-z0-9]{6,16}$/.test(String(b.id || '')) ? b.id : Math.random().toString(36).slice(2, 10),
+    day: b.day,
+    amount: Number.isFinite(amount) && amount >= 0 ? Math.round(amount * 100) / 100 : null,
+    note: clean(b.note, 120),
+    by: clean(b.by, 60),
+    at: clean(b.at, 30),
+  };
+}
 const tagsOf = (raw) => [...new Set(String(raw || '').split(/[,;/|]/).map((t) => clean(t, 40).toLowerCase()).filter(Boolean))].slice(0, 10);
 
 function normaliseContact(c) {
@@ -93,6 +107,8 @@ function normaliseContact(c) {
     // A sales-sheet row with only their name: suggested, never set.
     boughtHint: clean(c.boughtHint, 160),
     found: foundOf(c.found),
+    // Purchases added by hand on the customer's panel (19 Dec 2026).
+    buys: Array.isArray(c.buys) ? c.buys.map(normaliseBuy).filter(Boolean).slice(-200) : [],
   };
 }
 const sameContact = (a, b) => (a.phone && a.phone === b.phone) || (a.email && a.email === b.email) || (a.handle && a.handle === b.handle);
@@ -116,6 +132,75 @@ function personOf(m) {
   return { name, phone, email, handle, app };
 }
 const sentBy = (c) => (m) => { const p = personOf(m); return Boolean(p) && sameContact(c, p); };
+
+// A sales-sheet row's buyer: a phone, an email, or (on a sheet marked as
+// from Shopee, Lazada or another app, which hide phone numbers) that app's
+// buyer name, matched like a pasted message's handle (app:name).
+function rowBuyer(r) {
+  const raw = String((r && r.who) || '').trim();
+  const email = normaliseEmail(raw);
+  const phone = email ? '' : normalisePhone(raw);
+  const app = foundOf(r && r.app);
+  const handle = !phone && !email && app && raw.length >= 2 ? `${app}:${clean(raw, 100).toLowerCase()}` : '';
+  return { raw, email, phone, handle };
+}
+const rowMatches = (c, r) => {
+  const b = rowBuyer(r);
+  return Boolean((b.phone && c.phone === b.phone) || (b.email && c.email === b.email) || (b.handle && c.handle === b.handle));
+};
+
+// One customer's purchases, counted by fixed rules (19 Dec 2026, the owner's
+// choice): one order is one purchase, so the lines of one order number on a
+// sheet count once (amounts added up); a sheet with no order number counts
+// one purchase a day. Purchases added by hand count as they are. A message
+// saying they paid or ordered counts too, marked "from chat", unless a sheet
+// or hand-added purchase is within 2 days of it. The usual gap is the middle
+// one between buying days (2 purchases or more); they are due to buy again
+// once 1.5 times that has passed (gaps under 7 days and purchases over a
+// year old are left out).
+const LIST = 20;
+function purchasesOf(c, { sales = [], messages = [], now = Date.now() } = {}) {
+  const groups = new Map();
+  for (const r of sales) {
+    if (!r || !DAY_RE.test(String(r.day || '')) || !rowMatches(c, r)) continue;
+    const sheet = clean(r.sheet || 'your sales sheet', 60);
+    const order = clean(r.order, 60);
+    const k = order ? `o:${sheet}:${order.toLowerCase()}` : `d:${r.day}`;
+    let g = groups.get(k);
+    if (!g) { g = { day: r.day, from: 'sheet', sheet, order, amount: null }; groups.set(k, g); }
+    else {
+      if (r.day < g.day) g.day = r.day;
+      if (!g.sheet.split(' · ').includes(sheet)) g.sheet = `${g.sheet} · ${sheet}`.slice(0, 120);
+    }
+    const amt = typeof r.amount === 'number' && Number.isFinite(r.amount) ? r.amount : null;
+    if (amt !== null) g.amount = Math.round(((g.amount || 0) + amt) * 100) / 100;
+  }
+  const list = [...groups.values()];
+  for (const b of c.buys || []) list.push({ id: b.id, day: b.day, from: 'person', amount: b.amount, note: b.note, by: b.by });
+  const near = (day) => list.some((p) => Math.abs(Date.parse(p.day) - Date.parse(day)) <= 2 * DAY_MS);
+  const paid = messages.filter((m) => m && m.source !== 'comment' && PAID_RE.test(String(m.text || '')) && sentBy(c)(m))
+    .map((m) => ({ day: String(m.receivedAt || '').slice(0, 10), text: clean(m.text, 80), id: m.id }))
+    .filter((m) => DAY_RE.test(m.day)).sort((a, b) => a.day.localeCompare(b.day));
+  for (const m of paid) if (!near(m.day)) list.push({ day: m.day, from: 'chat', amount: null, text: m.text, message: m.id });
+  list.sort((a, b) => b.day.localeCompare(a.day));
+  const priced = list.filter((p) => p.amount !== null);
+  const days = [...new Set(list.map((p) => p.day))].sort();
+  const gaps = days.slice(1).map((d, i) => Math.round((Date.parse(d) - Date.parse(days[i])) / DAY_MS)).sort((a, b) => a - b);
+  const usual = gaps.length ? gaps[Math.floor((gaps.length - 1) / 2)] : null;
+  const last = list.length ? list[0].day : '';
+  const sinceLast = last ? Math.floor((now - Date.parse(`${last}T00:00:00Z`)) / DAY_MS) : null;
+  return {
+    count: list.length,
+    total: priced.length ? Math.round(priced.reduce((s, p) => s + p.amount, 0) * 100) / 100 : null,
+    priced: priced.length,
+    last,
+    usual: usual && usual >= 7 ? usual : null,
+    sinceLast,
+    due: Boolean(usual && usual >= 7 && sinceLast !== null && sinceLast >= Math.ceil(usual * 1.5) && sinceLast <= 365),
+    list: list.slice(0, LIST),
+    more: Math.max(0, list.length - LIST),
+  };
+}
 
 // Whether a broadcast may go to this contact: agreed, not stopped, and has
 // a number (WhatsApp) or email.
@@ -319,12 +404,10 @@ function createCustomers({ root, clientsDir }) {
     let changed = 0;
     const sorted = [...rows].filter((r) => r && r.who && r.day).sort((a, b) => String(a.day).localeCompare(String(b.day)));
     for (const r of sorted) {
-      const raw = String(r.who).trim();
-      const email = normaliseEmail(raw);
-      const phone = email ? '' : normalisePhone(raw);
+      const { raw, email, phone, handle } = rowBuyer(r);
       const at = `${r.day}T12:00:00.000Z`;
       const sheet = clean(r.sheet || 'your sales sheet', 60);
-      const hit = (phone || email) ? all.find((c) => (phone && c.phone === phone) || (email && c.email === email)) : null;
+      const hit = (phone || email || handle) ? all.find((c) => rowMatches(c, r)) : null;
       if (hit) {
         if ((Date.parse(at) || 0) <= (Date.parse(hit.stageAt) || 0)) continue;
         const again = ['bought', 'repeat'].includes(hit.stage);
@@ -332,7 +415,7 @@ function createCustomers({ root, clientsDir }) {
         changed += 1;
         continue;
       }
-      if (phone || email || raw.length < 3) continue;
+      if (phone || email || handle || raw.length < 3) continue;
       const named = all.filter((c) => c.name && c.name.trim().toLowerCase() === raw.toLowerCase());
       if (named.length !== 1) continue;
       const c = named[0];
@@ -372,17 +455,13 @@ function createCustomers({ root, clientsDir }) {
       }
       const needs = {};
       for (const m of mine) for (const k of NEED_KEYS) if (!needs[k] && m.needs && m.needs[k]) needs[k] = { text: clean(m.needs[k], 200), from: m.id, at: m.receivedAt };
-      const purchases = sales.filter((r) => {
-        const raw = String(r.who || '').trim();
-        const email = normaliseEmail(raw);
-        const phone = email ? '' : normalisePhone(raw);
-        return (phone && c.phone === phone) || (email && c.email === email);
-      }).map((r) => ({ day: r.day, sheet: clean(r.sheet || '', 60) })).sort((a, b) => String(b.day).localeCompare(String(a.day))).slice(0, 20);
+      const { list: purchases, ...bought } = purchasesOf(c, { sales, messages: mine, now });
       return {
         ...c,
         key: keyOf(c),
         needs,
         purchases,
+        bought,
         comments: mine.filter((m) => m.source === 'comment').slice(0, 10).map((m) => ({ id: m.id, at: m.receivedAt, text: clean(m.text, 200), useful: m.useful || '', link: (m.post && m.post.link) || '' })),
         lastAt: last ? last.receivedAt : '',
         lastText: last ? clean(last.text, 140) : '',
@@ -393,6 +472,67 @@ function createCustomers({ root, clientsDir }) {
         messages: mine.slice(0, 20).map((m) => ({ id: m.id, at: m.receivedAt, channel: m.channel, text: clean(m.text, 400), status: m.status, topic: topicOf(m.id), understood: m.understood || '', ai: (m.auto && m.auto.state) || '' })),
       };
     });
+  }
+
+  // Two or more purchases counted (sheets, chat, by hand) and still at
+  // Bought: Bought again. Never over a status a person picked.
+  function syncCounts(business, { sales = [], messages = [], now = Date.now() } = {}) {
+    const all = list(business);
+    let changed = 0;
+    for (const c of all) {
+      if (c.stage !== 'bought' || c.stageBy === 'person') continue;
+      const b = purchasesOf(c, { sales, messages, now });
+      if (b.count < 2) continue;
+      setStage(c, 'repeat', new Date(now).toISOString(), c.stageBy || 'sales', `${b.count} purchases counted, last on ${b.last}`);
+      changed += 1;
+    }
+    if (changed) write(business, all);
+    return { changed };
+  }
+
+  // A purchase added by hand (cash, walk-in, a sale on no sheet): it counts
+  // like a sheet's, and sets Bought (Bought again if they had bought).
+  function addPurchase(business, key, { day, amount, note, by } = {}, { now = Date.now() } = {}) {
+    const all = list(business);
+    const c = all.find((x) => hasKey(x, key));
+    if (!c) return { error: 'No such customer.' };
+    const d = String(day || '').slice(0, 10);
+    if (!DAY_RE.test(d) || Number.isNaN(Date.parse(d))) return { error: 'Pick the day they bought.' };
+    if (Date.parse(d) > now + DAY_MS) return { error: 'That day has not come yet.' };
+    if (d < '2000-01-01') return { error: 'Pick the day they bought.' };
+    const raw = amount === undefined || amount === null ? '' : String(amount).replace(/^\s*rm\s*/i, '').replace(/,/g, '').trim();
+    const amt = raw === '' ? null : Number(raw);
+    if (amt !== null && (!Number.isFinite(amt) || amt < 0 || amt > 10000000)) return { error: 'Type the amount as a number, e.g. 45.90, or leave it empty.' };
+    if (c.buys.length >= 200) return { error: 'This customer has 200 purchases added by hand already.' };
+    const b = normaliseBuy({ day: d, amount: amt, note, by, at: new Date(now).toISOString() });
+    c.buys.push(b);
+    const again = ['bought', 'repeat'].includes(c.stage);
+    c.stage = again ? 'repeat' : 'bought';
+    c.stageAt = new Date(now).toISOString();
+    c.stageBy = 'person';
+    c.stageWhy = `Bought on ${d}, added by hand`;
+    c.boughtHint = '';
+    write(business, all);
+    return { contact: c, purchase: b };
+  }
+  function removePurchase(business, key, id) {
+    const all = list(business);
+    const c = all.find((x) => hasKey(x, key));
+    if (!c) return { error: 'No such customer.' };
+    const left = c.buys.filter((b) => b.id !== id);
+    if (left.length === c.buys.length) return { error: 'That purchase is not here.' };
+    c.buys = left;
+    write(business, all);
+    return { contact: c };
+  }
+
+  // Customers due to buy again (Needs you): bought 2 or more times, and 1.5
+  // times their usual gap has passed. Not those on the do-not-send list.
+  function dueAgain(business, { sales = [], messages = [], now = Date.now() } = {}) {
+    return list(business).filter((c) => !c.stopped).map((c) => {
+      const b = purchasesOf(c, { sales, messages, now });
+      return b.due ? { key: keyOf(c), name: c.name || (c.phone ? `+${c.phone}` : c.email) || c.handle.split(':').slice(1).join(':'), usual: b.usual, sinceLast: b.sinceLast, last: b.last } : null;
+    }).filter(Boolean).sort((a, b) => (b.sinceLast / b.usual) - (a.sinceLast / a.usual));
   }
 
   // Two lines that are the same person: one line keeps both numbers,
@@ -416,12 +556,13 @@ function createCustomers({ root, clientsDir }) {
     a.found = a.found || b.found;
     a.note = [a.note, b.note].filter(Boolean).join(' · ').slice(0, 500);
     a.addedAt = [a.addedAt, b.addedAt].sort()[0];
+    a.buys = [...a.buys, ...b.buys].slice(-200);
     // A known person's handle stays, so their pasted messages still match.
     write(business, all.filter((c) => c !== b));
     return { contact: a };
   }
 
-  return { list, importMany, update, remove, stopFrom, summary, broadcastLists, fileFor, keyFor, syncFromInbox, syncFromSales, detailed, merge };
+  return { list, importMany, update, remove, stopFrom, summary, broadcastLists, fileFor, keyFor, syncFromInbox, syncFromSales, detailed, merge, addPurchase, removePurchase, dueAgain, syncCounts };
 }
 
 // One list as a contacts file (vCard 3.0) the owner imports on their
@@ -438,4 +579,4 @@ function toVcf(contacts, label = '') {
   ].filter(Boolean).join('\r\n')).join('\r\n') + '\r\n';
 }
 
-module.exports = { createCustomers, personOf, LOST_DAYS, PAID_RE, normalisePhone, normaliseEmail, parseAgreed, isStop, canGet, toVcf, LIST_SIZE };
+module.exports = { createCustomers, personOf, purchasesOf, rowBuyer, LOST_DAYS, PAID_RE, normalisePhone, normaliseEmail, parseAgreed, isStop, canGet, toVcf, LIST_SIZE };

@@ -140,6 +140,22 @@ test('numbers: posts by Post on date, "no numbers" stays null, sheets summed by 
   assert.strictEqual(none.sheets[0].now, null); // no rows: not 0
 });
 
+test('who bought: order number, amount (or the money column) and the shop app go with each row; changed later', async () => {
+  const sheetRows = [['Date', 'Order', 'Amount', 'Buyer'], ['2026-12-01', 'S1', '48', 'mei_hair'], ['2026-12-01', 'S1', 'RM90', 'mei_hair'], ['2026-12-02', '', '', '012-345 6789'], ['2026-12-03', 'S2', '20', '']];
+  const { dash } = setup({ sheetRows });
+  const add = await dash.addSource('shop', { app: 'file', table: 'sales.xlsx', label: 'Shopee', dateCol: 'Date', valueCol: 'Amount', how: 'sum', money: true, customerCol: 'Buyer', orderCol: 'Order', shopApp: 'shopee' });
+  assert.ok(!add.error, add.error);
+  assert.deepStrictEqual(await dash.customerSales('shop'), [
+    { who: 'mei_hair', day: '2026-12-01', sheet: 'Shopee', order: 'S1', amount: 48, app: 'shopee' },
+    { who: 'mei_hair', day: '2026-12-01', sheet: 'Shopee', order: 'S1', amount: 90, app: 'shopee' },
+    { who: '012-345 6789', day: '2026-12-02', sheet: 'Shopee', app: 'shopee' },
+  ]);
+  assert.match((await dash.updateBuyers('shop', add.source.id, { customerCol: 'Buyer', orderCol: 'Nope' })).error, /not in that sheet/);
+  const up = await dash.updateBuyers('shop', add.source.id, { customerCol: 'Buyer', shopApp: 'ebay' });
+  assert.deepStrictEqual([up.source.orderCol, up.source.shopApp], ['', ''], 'no order column, and an app not on the list is left out');
+  assert.deepStrictEqual((await dash.customerSales('shop'))[0], { who: 'mei_hair', day: '2026-12-01', sheet: 'Shopee', amount: 48 });
+});
+
 test('numbers: by platform, day-by-day spark (gaps stay null), platform filter, posts out for Competitors', async () => {
   const post = (id, day, platform, views) => ({ id, posted: true, postAt: `${day}T02:00:00Z`, week: '2026-11-30', topic: `T${id}`, platform, results: views === null ? null : { views, likes: 1, comments: 0, source: 'owner' } });
   const posts = [post('1', '2026-12-01', 'Instagram', 300), post('2', '2026-12-02', 'Instagram', 100), post('3', '2026-12-02', 'Facebook', 50), post('4', '2026-12-04', 'Facebook', null)];

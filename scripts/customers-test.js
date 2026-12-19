@@ -187,6 +187,113 @@ test('status by itself: Bought from a sales sheet by phone or email; a name alon
   assert.strictEqual(by('Kak Ros').boughtHint, '');
 });
 
+// Purchases (19 Dec 2026): one order is one purchase, the real total, chat
+// purchases, purchases added by hand, money, due to buy again, shop names.
+const NOW = Date.parse('2026-12-19T04:00:00Z');
+test('purchases: lines of one order count once (amounts added up); no order number = one a day', () => {
+  const c = { phone: '60123456789', email: '', handle: '', buys: [] };
+  const b = C.purchasesOf(c, { now: NOW, sales: [
+    { who: '0123456789', day: '2026-12-01', sheet: 'Website', order: 'AP1', amount: 48 },
+    { who: '0123456789', day: '2026-12-01', sheet: 'Website', order: 'AP1', amount: 90 },
+    { who: '0123456789', day: '2026-12-01', sheet: 'Website', order: 'AP2', amount: 10 },
+    { who: '0123456789', day: '2026-12-05', sheet: 'Cash book' },
+    { who: '0123456789', day: '2026-12-05', sheet: 'Cash book' },
+    { who: '0199999999', day: '2026-12-05', sheet: 'Cash book', amount: 999 },
+  ] });
+  assert.strictEqual(b.count, 3, 'AP1 + AP2 + one for 5 Dec');
+  assert.strictEqual(b.total, 148);
+  assert.strictEqual(b.priced, 2);
+  assert.strictEqual(b.last, '2026-12-05');
+  assert.strictEqual(b.list.find((p) => p.order === 'AP1').amount, 138);
+});
+
+test('purchases: the real total, the list keeps the newest 20 and says how many more', () => {
+  const c = { phone: '60123456789', email: '', handle: '', buys: [] };
+  const sales = Array.from({ length: 26 }, (_, i) => ({ who: '0123456789', day: `2026-11-${String(i + 1).padStart(2, '0')}`, sheet: 'Shop' }));
+  const b = C.purchasesOf(c, { sales, now: NOW });
+  assert.strictEqual(b.count, 26);
+  assert.strictEqual(b.list.length, 20);
+  assert.strictEqual(b.more, 6);
+  assert.strictEqual(b.list[0].day, '2026-11-26');
+  assert.strictEqual(b.total, null, 'no amount anywhere: no money shown, never 0');
+});
+
+test('purchases: a "paid" message counts from chat, unless a sheet order is within 2 days', () => {
+  const c = { phone: '60123456789', email: '', handle: '', buys: [] };
+  const msg = (text, at) => ({ id: at, source: 'whatsapp', from: 'Ayu', replyTo: '60123456789', text, receivedAt: at });
+  const b = C.purchasesOf(c, { now: NOW,
+    sales: [{ who: '0123456789', day: '2026-12-10', sheet: 'Shop' }],
+    messages: [msg('dah bayar ya', '2026-12-09T03:00:00Z'), msg('paid already, thanks', '2026-11-20T03:00:00Z'), msg('I have paid', '2026-11-21T03:00:00Z'), msg('how much?', '2026-11-01T03:00:00Z'), { ...msg('paid already', '2026-11-25T03:00:00Z'), source: 'comment' }],
+  });
+  assert.deepStrictEqual(b.list.map((p) => [p.day, p.from]), [['2026-12-10', 'sheet'], ['2026-11-20', 'chat']], 'the 9 Dec chat is the sheet order; 20 and 21 Nov are one; a comment does not count');
+});
+
+test('purchases added by hand: count, money, stage, taken away again', () => {
+  const cu = fresh();
+  cu.importMany('', [{ name: 'Salon Ayu', phone: '0123456789' }]);
+  assert.match(cu.addPurchase('', '60123456789', { day: 'soon' }, { now: NOW }).error, /day/);
+  assert.match(cu.addPurchase('', '60123456789', { day: '2026-12-25' }, { now: NOW }).error, /not come/);
+  assert.match(cu.addPurchase('', '60123456789', { day: '2026-12-01', amount: 'lots' }, { now: NOW }).error, /number/);
+  const one = cu.addPurchase('', '60123456789', { day: '2026-12-01', amount: 'RM 1,045.50', note: 'paid cash', by: 'Jun' }, { now: NOW });
+  assert.deepStrictEqual([one.contact.stage, one.contact.stageBy, one.purchase.amount], ['bought', 'person', 1045.5]);
+  assert.strictEqual(cu.addPurchase('', '60123456789', { day: '2026-12-10' }, { now: NOW }).contact.stage, 'repeat');
+  const [c] = cu.detailed('', [], { now: NOW });
+  assert.deepStrictEqual([c.bought.count, c.bought.total, c.bought.priced], [2, 1045.5, 1]);
+  assert.strictEqual(c.purchases[1].from, 'person');
+  assert.ok(cu.removePurchase('', '60123456789', one.purchase.id).contact);
+  assert.strictEqual(cu.list('')[0].buys.length, 1);
+  assert.match(cu.removePurchase('', '60123456789', 'nothing1').error, /not here/);
+});
+
+test('due to buy again: usual gap from 2+ purchases, due at 1.5 times it; not stopped, not short gaps', () => {
+  const cu = fresh();
+  cu.importMany('', [{ name: 'Ali', phone: '0111111111' }, { name: 'Mei', phone: '0122222222' }, { name: 'Ros', phone: '0133333333' }, { name: 'Tan', phone: '0144444444' }]);
+  const sales = [
+    // Ali: every 30 days, last 45 days ago -> due.
+    { who: '0111111111', day: '2026-09-05' }, { who: '0111111111', day: '2026-10-05' }, { who: '0111111111', day: '2026-11-04' },
+    // Mei: every 30 days, last 20 days ago -> not yet.
+    { who: '0122222222', day: '2026-10-30' }, { who: '0122222222', day: '2026-11-29' },
+    // Ros: once only -> no usual gap.
+    { who: '0133333333', day: '2026-06-01' },
+    // Tan: two days apart -> gap under 7 days, never due.
+    { who: '0144444444', day: '2026-09-01' }, { who: '0144444444', day: '2026-09-03' },
+  ].map((r) => ({ ...r, sheet: 'Shop' }));
+  const due = cu.dueAgain('', { sales, now: NOW });
+  assert.deepStrictEqual(due.map((d) => [d.name, d.usual, d.sinceLast]), [['Ali', 30, 45]]);
+  cu.update('', '60111111111', { stopped: true });
+  assert.strictEqual(cu.dueAgain('', { sales, now: NOW }).length, 0, 'not to someone who said STOP');
+});
+
+test('two purchases counted moves Bought to Bought again; a person\'s pick stays', () => {
+  const cu = fresh();
+  cu.importMany('', [{ name: 'Ahmad', phone: '0139982034' }, { name: 'Priya', phone: '0128401176' }]);
+  const sales = [{ who: '0139982034', day: '2026-11-20', sheet: 'Shop' }, { who: '0128401176', day: '2026-11-20', sheet: 'Shop' }];
+  const msg = (to, at) => ({ id: to + at, source: 'whatsapp', from: '', replyTo: to, text: 'already transferred', receivedAt: at });
+  const messages = [msg('60139982034', '2026-12-14T02:00:00Z'), msg('60128401176', '2026-12-05T02:00:00Z')];
+  cu.syncFromInbox('', messages, { now: NOW });
+  cu.update('', '60128401176', { stage: 'bought' });
+  assert.strictEqual(cu.syncCounts('', { sales, messages, now: NOW }).changed, 1);
+  const by = (n) => cu.list('').find((c) => c.name === n);
+  assert.deepStrictEqual([by('Ahmad').stage, by('Ahmad').stageWhy], ['repeat', '2 purchases counted, last on 2026-12-14']);
+  assert.strictEqual(by('Priya').stage, 'bought', 'picked by a person');
+  assert.strictEqual(cu.syncCounts('', { sales, messages, now: NOW }).changed, 0);
+});
+
+test('Shopee and Lazada sheets: a buyer name matches that app\'s customer, never another app\'s', () => {
+  const cu = fresh();
+  cu.importMany('', [{ name: 'mei_hair', handle: 'shopee:mei_hair' }, { name: 'mei_hair', handle: 'instagram:mei_hair' }]);
+  cu.syncFromSales('', [{ who: 'Mei_Hair', day: '2026-12-01', sheet: 'Shopee orders', app: 'shopee', order: '2412A', amount: 59 }]);
+  const shop = cu.list('').find((c) => c.handle === 'shopee:mei_hair');
+  const ig = cu.list('').find((c) => c.handle === 'instagram:mei_hair');
+  assert.deepStrictEqual([shop.stage, shop.stageBy], ['bought', 'sales']);
+  assert.strictEqual(ig.stage, '');
+  const rows = [{ who: 'Mei_Hair', day: '2026-12-01', sheet: 'Shopee orders', app: 'shopee', order: '2412A', amount: 59 }];
+  const shown = cu.detailed('', [], { sales: rows, now: NOW });
+  assert.deepStrictEqual(shown.map((c) => c.bought.count), [1, 0]);
+  // A sheet not marked as from an app: a name is still only a suggestion.
+  assert.strictEqual(C.rowBuyer({ who: 'Mei_Hair' }).handle, '');
+});
+
 (async () => {
   let failed = 0;
   for (const [name, fn] of tests) {

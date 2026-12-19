@@ -2298,11 +2298,27 @@ async function syncCustomerSales(business) {
   if (PREVIEW) return;
   try { CUSTOMERS.syncFromSales(business, await DASH.customerSales(business)); } catch (err) { logLine('errors.log', `[${new Date().toISOString()}] [customers from sales] ${err.message}`); }
 }
+// The sales rows that name a customer, kept 10 minutes per business so
+// Needs you does not read every sheet each time it opens. The Customers
+// page always reads them again.
+const SALES_ROWS = new Map();
+async function salesRows(business, { fresh = false } = {}) {
+  const hit = SALES_ROWS.get(business);
+  if (!fresh && hit && Date.now() - hit.at < 10 * 60000) return hit.rows;
+  let rows = [];
+  try { rows = await DASH.customerSales(business); } catch (err) { rows = []; }
+  SALES_ROWS.set(business, { at: Date.now(), rows });
+  return rows;
+}
 app.get('/customers', mediaRoute(async (business) => {
   syncCustomers(business);
-  let sales = [];
-  try { sales = await DASH.customerSales(business); } catch (err) { sales = []; }
-  if (!PREVIEW) { try { CUSTOMERS.syncFromSales(business, sales); } catch (err) { logLine('errors.log', `[${new Date().toISOString()}] [customers from sales] ${err.message}`); } }
+  const sales = await salesRows(business, { fresh: true });
+  if (!PREVIEW) {
+    try {
+      CUSTOMERS.syncFromSales(business, sales);
+      CUSTOMERS.syncCounts(business, { sales, messages: INBOX.list(business) });
+    } catch (err) { logLine('errors.log', `[${new Date().toISOString()}] [customers from sales] ${err.message}`); }
+  }
   const tags = DASH.topicsOf(business).tags;
   const contacts = CUSTOMERS.detailed(business, INBOX.list(business), { topicOf: (id) => tags[`m:${id}`] || '', sales });
   return { summary: { ...CUSTOMERS.summary(business), lost: contacts.filter((c) => c.lostHint).length }, contacts };
@@ -2394,6 +2410,10 @@ app.post('/customers/add', mediaRoute((business, body) => {
 }));
 app.post('/customers/update', mediaRoute((business, body) => CUSTOMERS.update(business, String(body.key || ''), body.changes || {})));
 app.post('/customers/delete', mediaRoute((business, body) => CUSTOMERS.remove(business, String(body.key || ''))));
+// A purchase added by hand (cash, walk-in, a sale on no sheet), and taking
+// one away. The count, money and usual gap are worked out again on the page.
+app.post('/customers/purchase', mediaRoute((business, body, req) => CUSTOMERS.addPurchase(business, String(body.key || ''), { day: body.day, amount: body.amount, note: body.note, by: memberName(req) })));
+app.post('/customers/purchase/delete', mediaRoute((business, body) => CUSTOMERS.removePurchase(business, String(body.key || ''), String(body.id || ''))));
 
 // Broadcast lists: who may get it, in lists of 256 for the WhatsApp
 // Business app. Names and counts only; the numbers go out only as a
@@ -4245,6 +4265,7 @@ app.post('/dash/tag', mediaRoute((b, body) => DASH.setTag(b, body.key, body.topi
 app.get('/dash/numbers/choices', mediaRoute((b) => DASH.sheetChoices(b, FILES), { write: false }));
 app.get('/dash/numbers/columns', mediaRoute((b, body, req) => DASH.sourceColumns(b, { app: req.query.app, table: req.query.table }), { write: false }));
 app.post('/dash/numbers/sources', mediaRoute((b, body) => DASH.addSource(b, body)));
+app.post('/dash/numbers/sources/:id/buyers', mediaRoute((b, body, req) => DASH.updateBuyers(b, req.params.id, body)));
 app.post('/dash/numbers/sources/:id/delete', mediaRoute((b, body, req) => DASH.removeSource(b, req.params.id)));
 
 app.post('/dash/competitors', mediaRoute((b, body) => {
@@ -5080,7 +5101,7 @@ app.get('/counts', mediaRoute((b, body, req) => {
   return { messages, posts, waiting, notices: noticesFor(b, req).unread };
 }, { write: false }));
 
-app.get('/needs', mediaRoute((b, body, req) => {
+app.get('/needs', mediaRoute(async (b, body, req) => {
   const meta = CONNECTORS.list(b).find((a) => a.id === 'meta');
   const week = (planView(b).plan || {}).tasks || [];
   const input = {
@@ -5104,6 +5125,7 @@ app.get('/needs', mediaRoute((b, body, req) => {
     role: shownRole(req),
     joining: TEAM.list().filter((m) => m.waiting).length,
     followUps: FUNNEL.followUps({ messages: INBOX.list(b), contacts: CUSTOMERS.list(b) }),
+    dueAgain: CUSTOMERS.dueAgain(b, { sales: await salesRows(b), messages: INBOX.list(b) }),
     library: (() => { const lib = LIBRARY.get(b); return { items: lib.products.length + lib.facts.length, checkedAt: lib.updatedAt }; })(),
   };
   // A post whose words are ready and whose AI picture waits for its check

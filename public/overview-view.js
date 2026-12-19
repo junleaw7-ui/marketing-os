@@ -119,7 +119,7 @@
   }
   function sheetsWindow(v, again) {
     const m = openModal({ title: 'Your sheets', size: 'lg', html: insSheetsHtml(v.sources) });
-    bindInsSheets(m.body, () => { m.close(); again(); });
+    bindInsSheets(m.body, () => { m.close(); again(); }, v.sources);
   }
   function topicsWindow(v, again, show) {
     if (!v.topics.length) { show('topics'); return; }

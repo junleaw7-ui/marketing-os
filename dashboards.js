@@ -32,6 +32,9 @@ const MAX_COMPETITORS = 12;
 const MAX_NOTES = 500;
 const ID_RE = /^[a-f0-9]{8,16}$/;
 const APPS = { file: 'Attached file', 'sample-data': 'Business records', 'google-sheets': 'Google Sheets' };
+// Shop apps a sales sheet can come from: their buyer names match the
+// customer's name on that app (customers.js rowBuyer).
+const SHOP_APPS = ['shopee', 'lazada', 'tiktok', 'xiaohongshu', 'website', 'instagram', 'facebook', 'whatsapp'];
 
 const clean = (v, max) => String(v == null ? '' : v).replace(/[\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
 const newId = () => crypto.randomBytes(6).toString('hex');
@@ -384,6 +387,13 @@ function createDashboards({ root, clientsDir, inbox, plans, postResults, insight
     // Optional: the column naming who bought (phone, email or name), so a
     // customer's status can move to Bought by itself (customers.js).
     const customerCol = clean(body.customerCol, 80);
+    // Also optional (19 Dec 2026): the order number, so the lines of one
+    // order count as one purchase; the amount of each line, for money per
+    // customer; and the shop app the sheet came from (Shopee, Lazada...),
+    // whose buyer names are matched like that app's message names.
+    const orderCol = customerCol ? clean(body.orderCol, 80) : '';
+    const amountCol = customerCol ? clean(body.amountCol, 80) : '';
+    const shopApp = customerCol && SHOP_APPS.includes(body.shopApp) ? body.shopApp : '';
     const how = body.how === 'count' ? 'count' : 'sum';
     const label = clean(body.label, 40);
     if (!APPS[app] || !table) return { error: 'Pick the sheet first.' };
@@ -393,10 +403,29 @@ function createDashboards({ root, clientsDir, inbox, plans, postResults, insight
     const cols = await sourceColumns(business, { app, table });
     if (cols.error) return cols;
     const has = (c) => cols.columns.some((x) => x.toLowerCase() === c.toLowerCase());
-    if (!has(dateCol) || (how === 'sum' && !has(valueCol)) || (customerCol && !has(customerCol))) return { error: 'Those columns are not in that sheet any more.' };
-    const entry = { id: newId(), label, app, table, dateCol, valueCol: how === 'sum' ? valueCol : '', customerCol, how, money: Boolean(body.money), at: now().toISOString() };
+    if (!has(dateCol) || (how === 'sum' && !has(valueCol)) || (customerCol && !has(customerCol)) || (orderCol && !has(orderCol)) || (amountCol && !has(amountCol))) return { error: 'Those columns are not in that sheet any more.' };
+    const entry = { id: newId(), label, app, table, dateCol, valueCol: how === 'sum' ? valueCol : '', customerCol, orderCol, amountCol, shopApp, how, money: Boolean(body.money), at: now().toISOString() };
     save(business, 'numbers-sources.json', [...list, entry]);
     return { source: entry };
+  }
+
+  // Who bought, on a sheet already added: the customer, order number and
+  // amount columns and the shop app, changed without adding it again.
+  async function updateBuyers(business, id, body = {}) {
+    const list = sourcesOf(business);
+    const s = ID_RE.test(String(id)) ? list.find((x) => x.id === id) : null;
+    if (!s) return { error: 'That sheet is not here.' };
+    const customerCol = clean(body.customerCol, 80);
+    const orderCol = customerCol ? clean(body.orderCol, 80) : '';
+    const amountCol = customerCol ? clean(body.amountCol, 80) : '';
+    const shopApp = customerCol && SHOP_APPS.includes(body.shopApp) ? body.shopApp : '';
+    const cols = await sourceColumns(business, { app: s.app, table: s.table });
+    if (cols.error) return cols;
+    const has = (c) => cols.columns.some((x) => x.toLowerCase() === c.toLowerCase());
+    if ([customerCol, orderCol, amountCol].some((c) => c && !has(c))) return { error: 'Those columns are not in that sheet any more.' };
+    Object.assign(s, { customerCol, orderCol, amountCol, shopApp });
+    save(business, 'numbers-sources.json', list);
+    return { source: s };
   }
 
   function removeSource(business, id) {
@@ -429,7 +458,9 @@ function createDashboards({ root, clientsDir, inbox, plans, postResults, insight
   }
 
   // Who bought on which day, from every sheet with a customer column:
-  // [{ who, day, sheet }]. Sheets that cannot be read are left out.
+  // [{ who, day, sheet, order, amount, app }]. The amount is the amount
+  // column, else the number column of a money sheet that adds up. Sheets
+  // that cannot be read are left out.
   async function customerSales(business) {
     const out = [];
     for (const s of sourcesOf(business).filter((x) => x.customerCol)) {
@@ -442,10 +473,18 @@ function createDashboards({ root, clientsDir, inbox, plans, postResults, insight
       const di = head.indexOf(s.dateCol.toLowerCase());
       const ci = head.indexOf(s.customerCol.toLowerCase());
       if (di < 0 || ci < 0) continue;
+      const oi = s.orderCol ? head.indexOf(s.orderCol.toLowerCase()) : -1;
+      const amountCol = s.amountCol || (s.money && s.how === 'sum' ? s.valueCol : '');
+      const ai = amountCol ? head.indexOf(amountCol.toLowerCase()) : -1;
       for (const r of rows.slice(1)) {
         const day = R.dayOf(r[di]);
         const who = String(r[ci] ?? '').trim();
-        if (day && who) out.push({ who: who.slice(0, 120), day, sheet: s.label });
+        if (!day || !who) continue;
+        const row = { who: who.slice(0, 120), day, sheet: s.label };
+        if (oi >= 0) { const o = String(r[oi] ?? '').trim(); if (o) row.order = o.slice(0, 60); }
+        if (ai >= 0) { const v = cellNumber(r[ai]); if (v !== null) row.amount = v; }
+        if (s.shopApp) row.app = s.shopApp;
+        out.push(row);
       }
     }
     return out;
@@ -576,7 +615,7 @@ function createDashboards({ root, clientsDir, inbox, plans, postResults, insight
       hasEnquiries: items.some((i) => i.source === 'records'),
       perDay: sideBySide(range, compare, items),
       sheets,
-      sources: sourcesOf(business).map((s) => ({ id: s.id, label: s.label, app: APPS[s.app], table: s.table, dateCol: s.dateCol, valueCol: s.valueCol, customerCol: s.customerCol || "", how: s.how })),
+      sources: sourcesOf(business).map((s) => ({ id: s.id, label: s.label, app: APPS[s.app], appId: s.app, table: s.table, dateCol: s.dateCol, valueCol: s.valueCol, customerCol: s.customerCol || "", orderCol: s.orderCol || "", amountCol: s.amountCol || "", shopApp: s.shopApp || "", how: s.how })),
     };
   }
 
@@ -745,7 +784,7 @@ function createDashboards({ root, clientsDir, inbox, plans, postResults, insight
 
   return {
     ranges, topicsOf, saveTopics, setTag, draftTopics, tagMessages, untagged, customerItems,
-    customers, numbers, postsOut, sourcesOf, sourceColumns, sheetChoices, addSource, removeSource, customerSales,
+    customers, numbers, postsOut, sourcesOf, sourceColumns, sheetChoices, addSource, updateBuyers, removeSource, customerSales,
     competitorsData, addCompetitor, editCompetitor, competitor, removeCompetitor, addNote, removeNote, competitors, noteBrief,
   };
 }

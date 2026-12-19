@@ -2594,10 +2594,13 @@ async function renderCustomers(view) {
   // stays on top inside the table's own scroll box, above every cell.
   const ui = state.cuTable = state.cuTable && state.cuTable.client === client ? state.cuTable
     : { client, q: '', status: [], apps: [], updates: [], hint: '', sort: 'last', dir: -1, page: 0 };
+  // Needs you's "may be ready to buy again" opens the list on them.
+  if (new URLSearchParams(location.hash.split('?')[1] || '').get('due')) { ui.hint = 'due'; ui.page = 0; }
   const PAGE = 25;
   const UPDATES = { yes: 'Agreed', unknown: 'Not asked yet', no: 'Said no', stop: 'Do not send' };
-  const HINTS = { quiet: 'No reply for 30 days', twins: 'Same person?' };
-  const SORTS = { last: 'Last message', name: 'Name', status: 'Status', added: 'Date added' };
+  const HINTS = { quiet: 'No reply for 30 days', twins: 'Same person?', due: 'Due to buy again' };
+  const hintOf = (c, k) => (k === 'quiet' ? c.lostHint : k === 'due' ? c.bought && c.bought.due : c.mergeWith);
+  const SORTS = { last: 'Last message', top: 'Top customers', name: 'Name', status: 'Status', added: 'Date added' };
   view.innerHTML = `
     <div class="hero hero-wide hero-actions">
       <h1>Customers</h1>
@@ -2623,7 +2626,7 @@ async function renderCustomers(view) {
       <div class="dt-chips" id="cu-chips"></div>
       <div class="dt-scroll">
         <table class="dt-table cu-list">
-          <thead><tr><th scope="col">Customer</th><th scope="col">Apps</th><th scope="col">Status</th><th scope="col">What they want</th><th scope="col">Groups</th><th scope="col">Last message</th><th scope="col">Updates</th></tr></thead>
+          <thead><tr><th scope="col">Customer</th><th scope="col">Apps</th><th scope="col">Status</th><th scope="col">Bought</th><th scope="col">What they want</th><th scope="col">Groups</th><th scope="col">Last message</th><th scope="col">Updates</th></tr></thead>
           <tbody id="cu-body"></tbody>
         </table>
       </div>
@@ -2648,6 +2651,15 @@ async function renderCustomers(view) {
     const bits = [n.product && n.product.text, n.problem && n.problem.text].filter(Boolean);
     return bits.length ? `<span data-no-i18n>${escapeHtml(bits.join(' · '))}</span>${n.question ? `<small class="cu-open">${licon('circle-help', 11)} ${escapeHtml(n.question.text)}</small>` : ''}` : '<small class="cu-none">–</small>';
   };
+  // Bought (19 Dec 2026): purchases counted by the server, one per order,
+  // money only from an amount on the sheet or typed in, never guessed.
+  const rm = (n) => `RM${Number(n).toLocaleString('en-MY', { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 })}`;
+  const boughtHtml = (c) => {
+    const b = c.bought || {};
+    if (!b.count) return '<small class="cu-none">–</small>';
+    return `<b>${b.count}×</b>${b.total !== null && b.total !== undefined ? ` <span>${escapeHtml(rm(b.total))}</span>` : ''}${b.due ? `<small class="cu-due">${licon('clock', 11)} Due again</small>` : ''}`;
+  };
+  const FROM = { chat: 'from chat', person: 'added by hand' };
   const updatesKey = (c) => (c.stopped ? 'stop' : c.agreed);
   const updatesText = (c) => UPDATES[updatesKey(c)] || '';
   const allApps = [...new Set(data.contacts.flatMap((c) => c.apps))];
@@ -2659,13 +2671,15 @@ async function renderCustomers(view) {
     return data.contacts.filter((c) => (!ui.status.length || ui.status.includes(c.stage || ''))
       && (!ui.apps.length || c.apps.some((a) => ui.apps.includes(a)))
       && (!ui.updates.length || ui.updates.includes(updatesKey(c)))
-      && (!ui.hint || (ui.hint === 'quiet' ? c.lostHint : c.mergeWith))
+      && (!ui.hint || hintOf(c, ui.hint))
       && (!f || [c.name, c.phone, c.email, c.tags.join(' '), c.topics.join(' '), ...Object.values(c.needs || {}).map((n) => n.text)].join(' ').toLowerCase().includes(f)));
   };
   const sorted = (rows) => {
     const by = {
       last: (a, b) => String(a.lastAt || a.addedAt).localeCompare(String(b.lastAt || b.addedAt)),
       added: (a, b) => String(a.addedAt || '').localeCompare(String(b.addedAt || '')),
+      // Top customers: money spent, then how many purchases, then the latest.
+      top: (a, b) => ((a.bought || {}).total || 0) - ((b.bought || {}).total || 0) || ((a.bought || {}).count || 0) - ((b.bought || {}).count || 0) || String((a.bought || {}).last || '').localeCompare(String((b.bought || {}).last || '')),
       name: (a, b) => collator.compare(who(a), who(b)),
       status: (a, b) => STAGE_ORDER.indexOf(a.stage) - STAGE_ORDER.indexOf(b.stage),
     }[ui.sort];
@@ -2679,7 +2693,7 @@ async function renderCustomers(view) {
     <div class="dt-pop-sec"><h4>Status</h4>${checks('status', Object.entries(LEAD_STAGES).map(([k, l]) => [k, l, count((c) => c.stage === k)]))}</div>
     ${allApps.length ? `<div class="dt-pop-sec"><h4>App</h4>${checks('apps', allApps.map((a) => [a, LEAD_FOUND[a] || a, count((c) => c.apps.includes(a))]))}</div>` : ''}
     <div class="dt-pop-sec"><h4>Updates</h4>${checks('updates', Object.entries(UPDATES).map(([k, l]) => [k, l, count((c) => updatesKey(c) === k)]))}</div>
-    <div class="dt-pop-sec"><h4>Needs a look</h4>${Object.entries(HINTS).map(([k, l]) => `<label class="dt-opt"><input type="radio" name="cu-hint" data-f="hint" value="${k}"${ui.hint === k ? ' checked' : ''}><span>${escapeHtml(l)}</span><b>${count((c) => (k === 'quiet' ? c.lostHint : c.mergeWith))}</b></label>`).join('')}</div>
+    <div class="dt-pop-sec"><h4>Needs a look</h4>${Object.entries(HINTS).map(([k, l]) => `<label class="dt-opt"><input type="radio" name="cu-hint" data-f="hint" value="${k}"${ui.hint === k ? ' checked' : ''}><span>${escapeHtml(l)}</span><b>${count((c) => hintOf(c, k))}</b></label>`).join('')}</div>
     <button type="button" class="link-btn dt-clear" data-clear>Clear all</button>`;
   const sortHtml = () => `${Object.entries(SORTS).map(([k, l]) => `<button type="button" class="dt-opt dt-sort${ui.sort === k ? ' on' : ''}" data-sort="${k}">${escapeHtml(l)}${ui.sort === k ? licon(ui.dir < 0 ? 'arrow-down' : 'arrow-up', 15) : ''}</button>`).join('')}`;
 
@@ -2708,11 +2722,12 @@ async function renderCustomers(view) {
           ${c.boughtHint ? `<span class="cu-hint">${escapeHtml(c.boughtHint)} <button type="button" class="link-btn cu-bought">Mark Bought</button></span>` : ''}</td>
         <td><span class="cu-apps">${appIcons(c)}</span></td>
         <td>${leadPickHtml('stage', c.stage || '', c.name)}${c.stageBy && c.stageBy !== 'person' ? `<small class="cu-auto" title="${escapeHtml(c.stageWhy || '')}">${licon('sparkle', 11)} by itself</small>` : ''}</td>
+        <td class="cu-bought-cell">${boughtHtml(c)}</td>
         <td class="cu-want">${wantHtml(c)}</td>
         <td>${c.tags.length ? c.tags.map((t) => `<span class="dt-tag">${escapeHtml(t)}</span>`).join('') : '<small class="cu-none">–</small>'}</td>
         <td class="cu-last">${c.lastAt ? `<small>${escapeHtml(day(c.lastAt))}</small><span>${escapeHtml(c.lastText)}</span>` : '<small>No messages yet</small>'}</td>
         <td><span class="cu-upd is-${c.stopped ? 'stop' : c.agreed}">${escapeHtml(updatesText(c))}</span></td>
-      </tr>`).join('') || `<tr><td colspan="7" class="dt-empty">${data.contacts.length ? 'Nobody matches.' : 'No customers yet. They appear here when someone messages you in the Inbox, or import your list.'}</td></tr>`;
+      </tr>`).join('') || `<tr><td colspan="8" class="dt-empty">${data.contacts.length ? 'Nobody matches.' : 'No customers yet. They appear here when someone messages you in the Inbox, or import your list.'}</td></tr>`;
     document.getElementById('cu-pager').innerHTML = rows.length > PAGE ? `
       <span>${ui.page * PAGE + 1}–${Math.min(rows.length, ui.page * PAGE + PAGE)} of ${rows.length}</span>
       <button type="button" class="dt-icon" data-page="-1" aria-label="Previous page"${ui.page ? '' : ' disabled'}>${licon('chevron-left', 16)}</button>
@@ -2742,6 +2757,31 @@ async function renderCustomers(view) {
     if (lastFocus) lastFocus.focus();
   };
   const onKey = (e) => { if (e.key === 'Escape') closeSheet(); };
+  // Bought in the side sheet: the count, money, usual gap, each purchase
+  // with where it came from, and Add a purchase (a date, an optional amount).
+  const buysHtml = (c) => {
+    const b = c.bought || {};
+    const list = c.purchases || [];
+    const facts = [
+      b.total !== null && b.total !== undefined ? `${rm(b.total)} spent${b.priced < b.count ? ` (${b.priced} of ${b.count} with an amount)` : ''}` : '',
+      b.last ? `last ${day(`${b.last}T00:00:00Z`)}` : '',
+      b.usual ? `usually every ${b.usual} days` : '',
+    ].filter(Boolean);
+    return `<h3 class="cu-sheet-sub">Bought <b>${b.count || 0}</b></h3>
+      ${facts.length ? `<p class="cu-buy-facts">${escapeHtml(facts.join(' · '))}${b.due ? ` <span class="cu-due">${licon('clock', 11)} Due to buy again</span>` : ''}</p>` : ''}
+      ${list.length ? `<ul class="cu-buys">${list.map((p) => `<li><span>${escapeHtml(day(`${p.day}T00:00:00Z`))}${p.amount !== null && p.amount !== undefined ? ` · ${escapeHtml(rm(p.amount))}` : ''}</span>
+        <small>${escapeHtml([p.from === 'sheet' ? p.sheet : FROM[p.from], p.order ? `order ${p.order}` : '', p.note || '', p.from === 'chat' && p.text ? `"${p.text}"` : ''].filter(Boolean).join(' · '))}</small>
+        ${p.from === 'person' ? `<button type="button" class="link-btn cu-buy-del" data-buy="${escapeHtml(p.id)}" aria-label="Take this purchase away">${licon('x', 13)}</button>` : ''}</li>`).join('')}</ul>` : ''}
+      ${b.more ? `<p class="ic-note">and ${b.more} more before these</p>` : ''}
+      <details class="cu-buy-add"><summary>${licon('plus', 14)} Add a purchase</summary>
+        <div class="cu-buy-form">
+          <label class="brief-label">Day<input type="date" class="brief-input cu-buy-day" value="${new Date().toISOString().slice(0, 10)}" max="${new Date().toISOString().slice(0, 10)}"></label>
+          <label class="brief-label">Amount (RM, optional)<input type="text" inputmode="decimal" class="brief-input cu-buy-amt" placeholder="e.g. 45.90"></label>
+          <label class="brief-label">What (optional)<input type="text" class="brief-input cu-buy-note" maxlength="120" placeholder="e.g. 2 shampoos, paid cash"></label>
+          <button type="button" class="secondary-btn cu-buy-save">Add</button>
+        </div>
+      </details>`;
+  };
   const openSheet = (key) => {
     const c = byKey(key);
     if (!c) return;
@@ -2762,7 +2802,7 @@ async function renderCustomers(view) {
       </div>
       ${c.topics.length ? `<div class="cu-topics">${c.topics.map((t) => `<span class="chip-btn is-static">${escapeHtml(t)}</span>`).join('')}</div>` : ''}
       ${Object.keys(c.needs || {}).length ? `<h3 class="cu-sheet-sub">What they want</h3><dl class="cu-needs">${Object.entries(c.needs).map(([k, v]) => `<dt>${escapeHtml(NEED_NAME[k] || k)}</dt><dd data-no-i18n>${escapeHtml(v.text)} <small>${escapeHtml(day(v.at))}</small></dd>`).join('')}</dl><p class="ic-note">Read by AI from their messages.</p>` : ''}
-      ${(c.purchases || []).length ? `<h3 class="cu-sheet-sub">Bought <b>${c.purchases.length}</b></h3><ul class="cu-buys">${c.purchases.map((p) => `<li>${escapeHtml(p.day)} <small>${escapeHtml(p.sheet)}</small></li>`).join('')}</ul>` : ''}
+      ${buysHtml(c)}
       ${(c.comments || []).length ? `<h3 class="cu-sheet-sub">Comments <b>${c.comments.length}</b></h3><ul class="cu-msgs">${c.comments.map((m) => `<li><small>${escapeHtml(day(m.at))}${m.useful ? ` · ${escapeHtml({ question: 'Question', buying: 'Wants to buy', complaint: 'Complaint' }[m.useful] || '')}` : ''}${m.link ? ` · <a href="${escapeHtml(m.link)}" target="_blank" rel="noopener">the post</a>` : ''}</small><p data-no-i18n>${escapeHtml(m.text)}</p></li>`).join('')}</ul>` : ''}
       <label class="brief-label">Note<textarea class="brief-input cu-note" rows="2" maxlength="500" placeholder="e.g. prefers the 400 ml bottle">${escapeHtml(c.note || '')}</textarea></label>
       <h3 class="cu-sheet-sub">Messages <b>${c.count}</b></h3>
@@ -2788,6 +2828,22 @@ async function renderCustomers(view) {
   });
   panel.addEventListener('click', async (e) => {
     const key = panel.dataset.key;
+    if (e.target.closest('.cu-buy-save')) {
+      const v = (sel) => panel.querySelector(sel).value.trim();
+      try {
+        await postDashboard('/customers/purchase', { clientName: client, key, day: v('.cu-buy-day'), amount: v('.cu-buy-amt'), note: v('.cu-buy-note') });
+        showToast('Purchase added.', 'success');
+        closeSheet();
+        reload();
+      } catch (err) { showToast(err.message, 'error'); }
+      return;
+    }
+    const del = e.target.closest('.cu-buy-del');
+    if (del) {
+      if (!(await confirmDelete({ title: 'Take this purchase away?', confirmLabel: 'Delete' }))) return;
+      try { await postDashboard('/customers/purchase/delete', { clientName: client, key, id: del.dataset.buy }); showToast('Taken away.', 'success'); closeSheet(); reload(); } catch (err) { showToast(err.message, 'error'); }
+      return;
+    }
     if (e.target.closest('.cu-stop')) { if (await save(key, { stopped: true }, 'On the do-not-send list.')) { closeSheet(); reload(); } }
     else if (e.target.closest('.cu-unstop')) { if (await save(key, { stopped: false, agreed: 'yes' }, 'They get updates again.')) { closeSheet(); reload(); } }
     else if (e.target.closest('.cu-del')) {
@@ -2867,8 +2923,8 @@ async function renderCustomers(view) {
   // starts like a formula is quoted so a spreadsheet does not run it.
   document.getElementById('cu-csv').addEventListener('click', () => {
     const cell = (v) => { let s = String(v == null ? '' : v); if (/^[=+\-@]/.test(s)) s = `'${s}`; return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
-    const rows = sorted(kept()).map((c) => [c.name, c.phone ? `+${c.phone}` : '', c.email, c.apps.map((a) => LEAD_FOUND[a] || a).join(' '), LEAD_STAGES[c.stage] || '', c.tags.join(', '), c.lastAt ? c.lastAt.slice(0, 10) : '', updatesText(c)]);
-    const csv = [['Name', 'Phone', 'Email', 'Apps', 'Status', 'Groups', 'Last message', 'Updates'], ...rows].map((r) => r.map(cell).join(',')).join('\r\n');
+    const rows = sorted(kept()).map((c) => [c.name, c.phone ? `+${c.phone}` : '', c.email, c.apps.map((a) => LEAD_FOUND[a] || a).join(' '), LEAD_STAGES[c.stage] || '', (c.bought || {}).count || 0, (c.bought || {}).total ?? '', (c.bought || {}).last || '', c.tags.join(', '), c.lastAt ? c.lastAt.slice(0, 10) : '', updatesText(c)]);
+    const csv = [['Name', 'Phone', 'Email', 'Apps', 'Status', 'Purchases', 'Spent (RM)', 'Last bought', 'Groups', 'Last message', 'Updates'], ...rows].map((r) => r.map(cell).join(',')).join('\r\n');
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([`﻿${csv}`], { type: 'text/csv' }));
     a.download = `customers-${new Date().toISOString().slice(0, 10)}.csv`;
@@ -4437,14 +4493,43 @@ function bindAppChart(el, byPlatform, posts) {
   }));
 }
 
+// Who bought, on a sales sheet (19 Dec 2026): the customer column, then the
+// order number (lines of one order count once), the amount of each line and
+// the shop app the sheet came from (Shopee and Lazada hide phone numbers, so
+// their buyer names are matched to that app's customers).
+const SRC_SHOP_APPS = ['shopee', 'lazada', 'tiktok', 'xiaohongshu', 'website', 'instagram', 'facebook', 'whatsapp'];
+function srcBuyersHtml(columns, s = {}) {
+  const opt = (pick, none) => `<option value="">${none}</option>${columns.map((n) => `<option${pick(n) ? ' selected' : ''}>${escapeHtml(n)}</option>`).join('')}`;
+  const has = s.customerCol !== undefined;
+  const is = (v) => (n) => n.toLowerCase() === String(v || '').toLowerCase();
+  return `
+    <label>Who bought (optional)<select class="src-cust">${opt(has ? is(s.customerCol) : (n) => /phone|mobile|email|e-mail|customer|buyer|pelanggan|telefon|username|电话|客户|买家/i.test(n), 'No customer column')}</select></label>
+    <label class="src-buy-more">Order number<select class="src-order">${opt(has ? is(s.orderCol) : (n) => /^(order|invoice|receipt)\b|order\s*(no|id|number|#)|no\.?\s*pesanan|订单/i.test(n), 'None: one purchase a day')}</select></label>
+    <label class="src-buy-more">Amount (RM)<select class="src-amount">${opt(has ? is(s.amountCol) : () => false, 'The number column, if it is money')}</select></label>
+    <label class="src-buy-more">From which app<select class="src-shop"><option value="">Phone or email on the sheet</option>${SRC_SHOP_APPS.map((a) => `<option value="${a}"${s.shopApp === a ? ' selected' : ''}>${escapeHtml(LEAD_FOUND[a] || a)} (buyer names)</option>`).join('')}</select></label>`;
+}
+function srcBuyersBind(box) {
+  const cust = box.querySelector('.src-cust');
+  const sync = () => box.querySelectorAll('.src-buy-more').forEach((l) => { l.hidden = !cust.value; });
+  cust.addEventListener('change', sync);
+  sync();
+}
+const srcBuyersValue = (box) => ({
+  customerCol: box.querySelector('.src-cust').value,
+  orderCol: box.querySelector('.src-order').value,
+  amountCol: box.querySelector('.src-amount').value,
+  shopApp: box.querySelector('.src-shop').value,
+});
+
 // The owner's own sheets: picked once (which column is the date, which is
 // the number), then read every time the page opens.
 function insSheetsHtml(sources) {
   return `
     <div class="ins-sheets">
       ${sources.length ? `<ul class="ins-source-list">${sources.map((s) => `
-        <li><span><b>${escapeHtml(s.label)}</b> <span class="ins-report-meta">${escapeHtml(s.app)} › ${escapeHtml(s.table)} · date: ${escapeHtml(s.dateCol)} · ${s.how === 'sum' ? `adds up: ${escapeHtml(s.valueCol)}` : 'counts the rows'}</span></span>
-        <button type="button" class="link-btn" data-src-del="${escapeHtml(s.id)}">Remove</button></li>`).join('')}</ul>` : '<p class="ins-report-meta">Add a sheet once: pick it, then say which column has the date and which has the number. It is read again each time you open Insights.</p>'}
+        <li><span><b>${escapeHtml(s.label)}</b> <span class="ins-report-meta">${escapeHtml(s.app)} › ${escapeHtml(s.table)} · date: ${escapeHtml(s.dateCol)} · ${s.how === 'sum' ? `adds up: ${escapeHtml(s.valueCol)}` : 'counts the rows'}${s.customerCol ? ` · who bought: ${escapeHtml(s.customerCol)}${s.orderCol ? `, order: ${escapeHtml(s.orderCol)}` : ''}${s.shopApp ? ` (${escapeHtml(LEAD_FOUND[s.shopApp] || s.shopApp)})` : ''}` : ''}</span></span>
+        <span><button type="button" class="link-btn" data-src-buyers="${escapeHtml(s.id)}">Who bought</button> <button type="button" class="link-btn" data-src-del="${escapeHtml(s.id)}">Remove</button></span>
+        <div class="ins-form-row src-buyers-edit" data-src-edit="${escapeHtml(s.id)}" hidden></div></li>`).join('')}</ul>` : '<p class="ins-report-meta">Add a sheet once: pick it, then say which column has the date and which has the number. It is read again each time you open Insights.</p>'}
       <div class="ins-src-form">
         <div class="ins-form-row">
           <label>Where is it?<select class="src-app"><option value="">Pick…</option></select></label>
@@ -4456,9 +4541,26 @@ function insSheetsHtml(sources) {
     </div>`;
 }
 
-function bindInsSheets(el, reload) {
+function bindInsSheets(el, reload, sources = []) {
   const box = el.querySelector('.ins-sheets');
   if (!box) return;
+  box._sources = sources;
+  // Change who bought on a sheet already added.
+  box.querySelectorAll('[data-src-buyers]').forEach((b) => b.addEventListener('click', async () => {
+    const id = b.dataset.srcBuyers;
+    const edit = box.querySelector(`[data-src-edit="${CSS.escape(id)}"]`);
+    if (!edit.hidden) { edit.hidden = true; return; }
+    const s = (box._sources || []).find((x) => x.id === id) || {};
+    edit.hidden = false;
+    edit.innerHTML = '<p class="ic-note">Reading the sheet…</p>';
+    let c;
+    try { c = await getDash(`/dash/numbers/columns?${mediaQ()}&app=${encodeURIComponent(s.appId || '')}&table=${encodeURIComponent(s.table || '')}`); } catch (err) { edit.innerHTML = `<p class="ic-error">${escapeHtml(err.message)}</p>`; return; }
+    edit.innerHTML = `${srcBuyersHtml(c.columns, { customerCol: s.customerCol || '', orderCol: s.orderCol || '', amountCol: s.amountCol || '', shopApp: s.shopApp || '' })}<button type="button" class="run-btn src-buyers-save">Save</button>`;
+    srcBuyersBind(edit);
+    edit.querySelector('.src-buyers-save').addEventListener('click', async () => {
+      try { await postDashboard(`/dash/numbers/sources/${encodeURIComponent(id)}/buyers`, { clientName: state.activeClient, ...srcBuyersValue(edit) }); showToast('Saved.', 'success'); reload(); } catch (err) { showToast(err.message, 'error'); }
+    });
+  }));
   box.querySelectorAll('[data-src-del]').forEach((b) => b.addEventListener('click', async () => {
     try { await postDashboard(`/dash/numbers/sources/${encodeURIComponent(b.dataset.srcDel)}/delete`, { clientName: state.activeClient }); showToast('Removed.', 'success'); reload(); } catch (err) { showToast(err.message, 'error'); }
   }));
@@ -4501,17 +4603,18 @@ function bindInsSheets(el, reload) {
         <label>Date column<select class="src-date">${opt(guessDate)}</select></label>
         <label>What to count<select class="src-how"><option value="sum">Add up a number column</option><option value="count">Count the rows (one row = one order)</option></select></label>
         <label class="src-val-wrap">Number column<select class="src-val">${opt((n) => !guessDate(n) && /sales|rm|amount|total|revenue|orders|qty|jualan/i.test(n))}</select></label>
-        <label>Who bought (optional)<select class="src-cust"><option value="">No customer column</option>${opt((n) => /phone|mobile|email|e-mail|customer|buyer|pelanggan|telefon|电话|客户/i.test(n))}</select></label>
+        ${srcBuyersHtml(c.columns)}
         <label class="ins-check"><input type="checkbox" class="src-money"> It's money (RM)</label>
       </div>
       <button type="button" class="run-btn src-save">Add this sheet</button>`;
+    srcBuyersBind(cols);
     const how = cols.querySelector('.src-how');
     how.addEventListener('change', () => { cols.querySelector('.src-val-wrap').hidden = how.value === 'count'; });
     cols.querySelector('.src-save').addEventListener('click', async () => {
       try {
         await postDashboard('/dash/numbers/sources', {
           clientName: state.activeClient, app, table, label: cols.querySelector('.src-label').value.trim(),
-          dateCol: cols.querySelector('.src-date').value, valueCol: cols.querySelector('.src-val').value, customerCol: cols.querySelector('.src-cust').value, how: how.value, money: cols.querySelector('.src-money').checked,
+          dateCol: cols.querySelector('.src-date').value, valueCol: cols.querySelector('.src-val').value, ...srcBuyersValue(cols), how: how.value, money: cols.querySelector('.src-money').checked,
         });
         showToast('Added.', 'success');
         reload();

@@ -176,6 +176,15 @@ test('Home: one thing first, the rest in boxes, and the counts add up', () => {
   assert.deepStrictEqual(h.groups[1].items.map((i) => i.kind), ['inbox', 'followup']); // messages before follow-ups
 });
 
+test('due to buy again: one line naming the most overdue, in the Customers box', () => {
+  const one = buildNeeds({ now, dueAgain: [{ key: '601', name: 'Ali', usual: 30, sinceLast: 45 }] }).items;
+  assert.deepStrictEqual([one[0].kind, one[0].title], ['rebuy', 'Ali may be ready to buy again']);
+  assert.match(one[0].detail, /usually buys every 30 days; last bought 45 days ago/);
+  assert.strictEqual(one[0].go.href, '#/customers?due=1');
+  const two = buildHome({ now, dueAgain: [{ name: 'Ali', usual: 30, sinceLast: 45 }, { name: 'Mei', usual: 14, sinceLast: 21 }], role: 'worker' });
+  assert.strictEqual(two.first.title, '2 customers may be ready to buy again');
+});
+
 test('Home: nothing to do has no first thing and no boxes', () => {
   assert.deepStrictEqual(buildHome({ now }), { total: 0, waiting: 0, first: null, groups: [] });
   // Posts still being made have their own rows, so they are not counted here.
