@@ -117,6 +117,27 @@ const MEANING = createMeaning({ log: (line) => logLine('memory.log', `${new Date
 const PREVIEW = process.env.PREVIEW === '1';
 
 const app = express();
+// What the route files in routes/ use from here. Each is read when a request
+// arrives (a getter), so it does not matter where in this file it is made.
+const DEPS = {
+  get ACTIONS() { return ACTIONS; },
+  get ADS() { return ADS; },
+  get AD_BUDGET() { return AD_BUDGET; },
+  get AD_CAMPAIGNS() { return AD_CAMPAIGNS; },
+  get APP_ADS() { return APP_ADS; },
+  get BOOSTS() { return BOOSTS; },
+  get FX() { return FX; },
+  get ONLINE() { return ONLINE; },
+  get PREVIEW() { return PREVIEW; },
+  get actionView() { return actionView; },
+  get actionsPaused() { return actionsPaused; },
+  get allAds() { return allAds; },
+  get isKnownBusiness() { return isKnownBusiness; },
+  get logLine() { return logLine; },
+  get mediaRoute() { return mediaRoute; },
+  get memberName() { return memberName; },
+  get who() { return who; },
+};
 const CHROME_LINK = createChromeLink({ file: path.join(ROOT, 'actions', 'chrome-link.json') });
 if (PREVIEW) {
   // Sign-in can be tried here: the copy keeps its own team in a temporary
@@ -3838,77 +3859,6 @@ app.delete('/plan/tasks/:id', (req, res) => {
   res.json(planView(business));
 });
 
-/* ---------- Ad results (Results page) ---------- */
-// Read only and advice only: nothing here can change an ad or a budget.
-
-function adsBusiness(value) {
-  const business = typeof value === 'string' ? value : '';
-  return isKnownBusiness(business) ? business : null;
-}
-
-app.get('/ads/results', async (req, res) => {
-  const business = adsBusiness(req.query.client);
-  if (business === null) return res.status(400).json({ error: 'Unknown business.' });
-  try {
-    const str = (v) => (typeof v === 'string' ? v : '');
-    const out = await ADS.results(business, {
-      period: str(req.query.period), since: str(req.query.since), until: str(req.query.until),
-      compare: str(req.query.compare), cSince: str(req.query.cSince), cUntil: str(req.query.cUntil),
-    });
-    if (out.error) return res.status(400).json(out);
-    res.json(out);
-  } catch (err) {
-    logLine('errors.log', `[${new Date().toISOString()}] [ads results] ${err.message}`);
-    res.status(502).json({ error: err.message });
-  }
-});
-
-app.get('/ads/suggest', async (req, res) => {
-  const business = adsBusiness(req.query.client);
-  if (business === null) return res.status(400).json({ error: 'Unknown business.' });
-  try {
-    const out = await ADS.suggest(business, String(req.query.goal || ''), req.query.wanted);
-    if (out.error) return res.status(400).json(out);
-    res.json(out);
-  } catch (err) { res.status(502).json({ error: err.message }); }
-});
-
-app.put('/ads/targets', (req, res) => {
-  const { clientName, monthlyBudget, roas, costPer } = req.body || {};
-  const business = adsBusiness(clientName);
-  if (business === null) return res.status(400).json({ error: 'Unknown business.' });
-  res.json({ settings: ADS.saveTargets(business, { monthlyBudget, roas, costPer }) });
-});
-
-app.post('/ads/sales', (req, res) => {
-  const { clientName, week, amount, channel, note } = req.body || {};
-  const business = adsBusiness(clientName);
-  if (business === null) return res.status(400).json({ error: 'Unknown business.' });
-  const out = ADS.addSale(business, { week, amount, channel, note });
-  if (out.error) return res.status(400).json(out);
-  res.json(out);
-});
-
-// Approve copying a working campaign: saved as a note only. The owner makes
-// the copy with Duplicate in Ads Manager; the server never writes to Meta.
-app.post('/ads/approve', (req, res) => {
-  const { clientName, campaignId, name } = req.body || {};
-  const business = adsBusiness(clientName);
-  if (business === null) return res.status(400).json({ error: 'Unknown business.' });
-  const out = ADS.approveCampaign(business, { campaignId, name });
-  if (out.error) return res.status(400).json(out);
-  logLine('connectors.log', `[${new Date().toISOString()}] [ads approve] ${business || 'marketing-os'} approved copying campaign ${campaignId} (owner duplicates it in Ads Manager)`);
-  res.json(out);
-});
-
-app.delete('/ads/sales/:id', (req, res) => {
-  const business = adsBusiness(req.query.client);
-  if (business === null) return res.status(400).json({ error: 'Unknown business.' });
-  const out = ADS.removeSale(business, String(req.params.id || ''));
-  if (out.error) return res.status(404).json(out);
-  res.json(out);
-});
-
 /* ---------- Photos & videos (Gemini images, Higgsfield video) ---------- */
 // The server calls Gemini and Higgsfield only when the owner clicks on the
 // dashboard; no skill or model has these tools. Results are drafts kept in
@@ -3990,81 +3940,11 @@ function mediaRoute(handler, { write = true } = {}) {
   };
 }
 
-/* ---------- Advertise: a published post shown to more people (owner only, no model) ---------- */
-app.get('/boosts', mediaRoute(async (b) => { await BOOSTS.sync(); return { status: BOOSTS.status(b), ads: BOOSTS.list(b) }; }, { write: false }));
-app.get('/boosts/posts', mediaRoute((b) => BOOSTS.posts(b), { write: false }));
-// The Check step: saves a waiting action. Nothing is made at Meta yet.
-app.post('/boosts/prepare', mediaRoute((b, body, req) => inCampaign(b, body, req, () => BOOSTS.prepare(b, body))));
-app.put('/boosts/limits', mediaRoute((b, body) => BOOSTS.saveLimits(b, body)));
-
-/* ---------- One pot for every app's ads (owner sets, no model) ---------- */
-// GET: the pot, each app's cap, most for one ad, Test or Real and what is
-// left. A missing dollar rate is read now (TikTok's minimum needs it).
-app.get('/ad-budget', mediaRoute(async (b) => {
-  if (!FX.usdToMyr() && !PREVIEW && !ONLINE) await FX.refresh().catch(() => {});
-  return { budget: AD_BUDGET.status(b), paused: actionsPaused(), guided: APP_ADS.GUIDED };
-}, { write: false }));
-app.put('/ad-budget', mediaRoute((b, body) => AD_BUDGET.save(b, body)));
-
-/* ---------- TikTok, YouTube and guided ads (after a person's Approve) ---------- */
-app.get('/app-ads', mediaRoute(async (b) => { await APP_ADS.sync(); return { ads: APP_ADS.list(b) }; }, { write: false }));
-app.post('/app-ads/prepare', mediaRoute(async (b, body, req) => {
-  if (body.app === 'tiktok' && !FX.usdToMyr()) await FX.refresh().catch(() => {});
-  return inCampaign(b, body, req, () => APP_ADS.prepare(b, body));
-}));
-
 /* ---------- Ad campaigns (ad-campaigns.js) ---------- */
 // Every app's ads, in one shape, for adding up per campaign.
 const allAds = (b) => [...BOOSTS.list(b).map((a) => ({ ...a, app: 'meta' })), ...APP_ADS.list(b)];
-// An ad goes in a campaign: the one picked (body.campaign) or a new one
-// (body.newCampaign), with room for its money. The campaign is made only when
-// the ad's check went through.
-async function inCampaign(b, body, req, prepare) {
-  const fresh = body.newCampaign && typeof body.newCampaign === 'object' ? body.newCampaign : null;
-  const totalSen = Math.round((Number(String(body.total || '').replace(/[^\d.]/g, '')) || 0) * 100);
-  let made = null;
-  if (fresh) {
-    if (Math.round((Number(String(fresh.total || '').replace(/[^\d.]/g, '')) || 0) * 100) < totalSen) return { error: 'The campaign\'s money must cover this ad at least.' };
-    const c = AD_CAMPAIGNS.create(b, fresh, memberName(req));
-    if (c.error) return c;
-    made = c.campaign;
-  }
-  const id = made ? made.id : String(body.campaign || '');
-  const why = AD_CAMPAIGNS.room(b, id, totalSen, allAds(b), ACTIONS.list(b));
-  if (why) { if (made) AD_CAMPAIGNS.remove(b, made.id); return { error: why }; }
-  const out = await prepare();
-  if (out.error) { if (made) AD_CAMPAIGNS.remove(b, made.id); return out; }
-  AD_CAMPAIGNS.attach(b, id, out.action.id);
-  return { ...out, campaign: id, action: actionView(ACTIONS.claim(out.action.id, who(req)) || out.action) };
-}
-app.get('/ad-campaigns', mediaRoute(async (b) => {
-  await Promise.all([BOOSTS.sync().catch(() => {}), APP_ADS.sync().catch(() => {})]);
-  return { campaigns: AD_CAMPAIGNS.summarize(b, allAds(b), ACTIONS.list(b)), goals: AD_CAMPAIGNS.GOALS };
-}, { write: false }));
-app.post('/ad-campaigns/:id/add-money', mediaRoute((b, body, req) => {
-  const out = AD_CAMPAIGNS.addMoney(b, req.params.id, body.amount);
-  if (!out.error) logLine('actions.log', JSON.stringify({ time: new Date().toISOString(), event: `added money to ad campaign ${out.campaign.name}`, business: b || 'root', by: who(req), summary: `+RM ${body.amount}` }));
-  return out.error ? out : { ok: true };
-}));
-// Stop: every ad in it that Marketing OS runs is stopped; guided ones are
-// stopped by the person in the app (the answer says which).
-app.post('/ad-campaigns/:id/stop', mediaRoute(async (b, body, req) => {
-  const c = AD_CAMPAIGNS.find(b, req.params.id);
-  if (!c) return { error: 'That campaign is not here.' };
-  const ads = allAds(b).filter((a) => c.actions.includes(a.action));
-  const left = [];
-  for (const a of ads) {
-    if (!a.canStop) { if (a.way === 'guided' && ['opened', 'running'].includes(a.state)) left.push(a.app); continue; }
-    // eslint-disable-next-line no-await-in-loop
-    const r = a.app === 'meta' ? await BOOSTS.stop(b, a.id, who(req)) : await APP_ADS.stop(b, a.id, who(req));
-    if (r && r.error) left.push(a.app);
-  }
-  AD_CAMPAIGNS.markStopped(b, c.id);
-  return { ok: true, left: [...new Set(left)] };
-}));
-app.post('/app-ads/:id/put-in', mediaRoute((b, body, req) => APP_ADS.putIn(b, req.params.id, body.amount, who(req))));
-app.post('/app-ads/:id/ended', mediaRoute((b, body, req) => APP_ADS.ended(b, req.params.id, body.spent, who(req))));
-app.post('/app-ads/:id/stop', mediaRoute((b, body, req) => APP_ADS.stop(b, req.params.id, who(req))));
+// Ads: routes/ads.js.
+app.use(require('./routes/ads')(DEPS));
 
 /* ---------- TikTok inbox and YouTube private uploads ---------- */
 app.get('/app-posts', mediaRoute((b) => ({ apps: APP_POSTS.status(b) }), { write: false }));
