@@ -13,7 +13,7 @@ erDiagram
   MESSAGE  }o--o| POST : "a comment is on"
   MESSAGE  }o--o| TOPIC : "sorted into"
   MESSAGE  ||--o| ACTION : "answered by (a reply that went out)"
-  CUSTOMER ||--o{ PURCHASE : "bought (sales sheet row, same phone or email)"
+  CUSTOMER ||--o{ PURCHASE : "bought (sheet order, a paid message, or added by hand)"
   CUSTOMER }o--o{ GROUP : "is in"
   POST     ||--o{ ACTION : "went out through"
   LIBRARY_LINE ||--o{ ACTION : "facts an AI reply used"
@@ -47,8 +47,11 @@ erDiagram
     string when
   }
   PURCHASE {
-    string who FK "phone or email from the sheet's customer column"
+    string who FK "phone, email, or a Shopee/Lazada buyer name"
     date day
+    string from "sheet, chat or person"
+    string order "the sheet's order number, if picked"
+    number amount "RM, from the sheet or typed in; else none"
     string sheet
   }
   POST {
@@ -77,10 +80,10 @@ erDiagram
 
 | Record | File | Key | Links |
 |---|---|---|---|
-| Customer | `customers.json` | phone, email, or `app:name` | messages by the same key; purchases by phone or email |
+| Customer | `customers.json` | phone, email, or `app:name` | messages by the same key; purchases by phone, email or (on a sheet marked as from a shop app) `app:buyer name`; purchases added by hand are kept on the customer (`buys`) |
 | Message | `inbox.json` | `id` | its customer (`replyTo`, `from`); its topic (`m:<id>` in `topics.json`); its reply (`actionId`, `auto.actionId`); a comment's post (`post.id`, `post.link`) |
 | What they want | on each message (`needs`) | the message | the customer shows the newest value of each field, with the message it came from |
-| Purchase | the owner's sales sheets | sheet row | the customer whose phone or email is in the picked customer column |
+| Purchase | the owner's sales sheets, the customer's `buys`, and Inbox messages saying they paid | order number, else customer and day | the customer whose phone, email or buyer name is in the picked customer column |
 | Action (a send) | `actions/<id>.json`, `logs/actions.log` | `id` | the post's draft, the message it answers, who prepared and approved it |
 | Library line | `library.json` | F1, P1, C1, A1 (numbered when asked) | the facts an AI reply cites in `auto.uses` |
 
@@ -89,6 +92,19 @@ list, the Inbox and the sales rows. It matches each message and sale to its
 customer by key, and keeps the newest need of each kind. Nothing is copied
 between files, so changing a message's topic or a customer's stage shows
 everywhere at once.
+
+How purchases are counted (19 Dec 2026, `purchasesOf` in `customers.js`, fixed
+rules, no model). One order is one purchase: the lines of one order number on
+a sheet count once and their amounts add up; a sheet with no order number
+counts one purchase a customer a day. Purchases added by hand count as typed.
+A message saying they paid or ordered counts as one "from chat", unless a sheet
+or hand-added purchase is within 2 days of it. Money is only what a sheet's
+amount column (or a money sheet's number column) or a person gave; a purchase
+without one has no amount, never 0. The usual gap is the middle gap between
+buying days; once 1.5 times it has passed (gaps of 7 days or more, last
+purchase within a year) the customer is due to buy again, which Needs you
+shows. Two purchases or more moves Bought to Bought again, never over a status
+a person picked.
 
 Why not a database server: Marketing OS runs on the owner's own computer, and
 `backup.js` copies the folder every day. Plain files that save safely
