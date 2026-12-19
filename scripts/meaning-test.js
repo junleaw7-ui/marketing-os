@@ -107,7 +107,7 @@ function log(entries) {
     });
 
     await ok('runSkill works out meaning first only in hybrid mode and passes it to the memory choice', () => {
-      const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+      const server = require('./server-source').serverSource();
       assert.ok(/function runSkill\(args, done\) \{\n  if \(MEMORY_SETTINGS\.mode !== 'hybrid'/.test(server));
       assert.ok(/selectMemory\(fs\.readFileSync\(memoryPath, 'utf8'\), \{ skillName, brief \}, \{ \.\.\.MEMORY_SETTINGS, meaning \}\)/.test(server));
       assert.ok(/index\.db/.test(fs.readFileSync(path.join(__dirname, '..', '.gitignore'), 'utf8')), 'index.db stays out of Git');

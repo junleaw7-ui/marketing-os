@@ -263,7 +263,7 @@ test('Meta replies: sent through the Page within 24 hours; refused after, with g
 });
 
 test('server: the model gets no send tool; the server sends with the app\'s executor, logged as the fixed rules', () => {
-  const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+  const server = require('./server-source').serverSource();
   assert.match(server, /ACTIONS\.decide\(action\.id, 'approve', \(a\) => executor\.run\(a, creds \? \{ creds \} : undefined\), 'AI auto-reply \(fixed rules\)'\)/);
   const { needs } = require('../team');
   assert.strictEqual(needs('PUT', '/business-auto-reply'), 'admin'); // the switches are the owner's

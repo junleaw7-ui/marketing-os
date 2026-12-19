@@ -79,7 +79,7 @@ test('bad or empty answers are refused', () => {
 });
 
 test('server: the route runs Claude with no tools and goes through the same line', () => {
-  const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+  const server = require('./server-source').serverSource();
   const route = server.slice(server.indexOf("app.post('/ask-ai'"), server.indexOf('/* ---------- Competitor ad library'));
   assert.match(route, /runClaude\(ask, \{ timeoutMs: MEDIA_PROMPT_MS \}/);
   assert.doesNotMatch(route, /connectorRun|propose|ACTIONS\.|SCHEDULER\.|send/i);

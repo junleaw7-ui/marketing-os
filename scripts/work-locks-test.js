@@ -85,7 +85,7 @@ test('Needs you: a post waiting for the owner is not on a worker\'s list, but is
 });
 
 test('server: posts and ads need the owner; replies do not; changes to a held post are refused; runs wait in line', () => {
-  const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+  const server = require('./server-source').serverSource();
   assert.match(server, /const isPostOrAd = \(item\) => .*SCHEDULER\.CONNECTOR.*EMAIL_POSTS\.isEmailPost.*APP_POSTS\.isAppPost.*BOOSTS\.isBoost.*APP_ADS\.isAppAd/);
   assert.match(server, /decision === 'approve' && isPostOrAd\(item\) && shownRole\(req\) !== 'admin'/);
   assert.doesNotMatch(server, /isPostOrAd = [^\n]*send_reply/);

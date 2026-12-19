@@ -201,7 +201,7 @@ if (tmp) { require('../local-index').closeAll(); fs.rmSync(tmp, { recursive: tru
   for (const word of ['price', 'discount', 'offer', 'promo code', 'unless this brief names it', '[NEED: ...]']) {
     assert.ok(PAST_OFFER_RULE.includes(word), `past-offer rule mentions ${word}`);
   }
-  const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+  const server = require('./server-source').serverSource();
   assert.ok(/beyond what the brief says\.`,\s*PAST_OFFER_RULE,/.test(server), 'every draft prompt carries the past-offer rule');
   console.log('\nok   past offers in memory stay out unless the brief names them');
 }

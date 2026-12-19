@@ -64,7 +64,7 @@ test('verdicts are kept per business', () => {
 });
 
 test('server: the route has no tools, and pages show the check', () => {
-  const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+  const server = require('./server-source').serverSource();
   const route = server.slice(server.indexOf("app.post('/fit-check'"), server.indexOf('// Make from this: a new video post'));
   assert.match(route, /runClaude\(ask, \{ timeoutMs: MEDIA_PROMPT_MS \}/);
   assert.doesNotMatch(route, /connectorRun|propose|ACTIONS\.|SCHEDULER\./);

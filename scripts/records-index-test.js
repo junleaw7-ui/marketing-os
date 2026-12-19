@@ -97,7 +97,7 @@ ok('without node:sqlite the search reads the files instead', () => {
 });
 
 ok('the server serves the search read-only, and index.db stays out of git', () => {
-  const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+  const server = require('./server-source').serverSource();
   assert.match(server, /app\.get\('\/customers\/search', mediaRoute\([^\n]*RECORDS\.search[^\n]*\{ write: false \}\)\)/);
   assert.match(fs.readFileSync(path.join(__dirname, '..', '.gitignore'), 'utf8'), /^index\.db$/m);
 });

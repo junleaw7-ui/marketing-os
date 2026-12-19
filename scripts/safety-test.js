@@ -114,7 +114,7 @@ const put = (root, rel, text) => { const f = path.join(root, rel); fs.mkdirSync(
 
   await test('a run with no app may only read attached files, and sees no online apps', () => {
     assert.deepStrictEqual(PLAIN_RUN_ARGS, ['--tools', 'Read', '--strict-mcp-config']);
-    const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+    const server = require('./server-source').serverSource();
     assert.ok(server.includes('connectorRun ? connectorRun.args : ONLINE ? [] : PLAIN_RUN_ARGS'));
     assert.strictEqual((server.match(/execFile\('claude'/g) || []).length, 1, 'every run starts in one place');
   });
