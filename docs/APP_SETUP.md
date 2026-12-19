@@ -1,7 +1,14 @@
 # Setting up connected apps
 
 For whoever looks after the computer Marketing OS runs on. The **Connected apps** list
-in the menu only switches apps on or off; an app has to be set up here once before its switch stays on.
+is in Settings → Apps and team. An app has to be set up once before its switch stays on.
+
+Since 19 Dec 2026 the keys need no editing of `.env` by hand: the owner presses
+**Connect** on the app's row, pastes each key named below and presses **Save and
+check**. Marketing OS writes them into `.env` (keeping everything else in it) and
+uses them at once. Gemini's key is under **AI keys** on the same tab. The steps
+below say where each key comes from; anything that is not a key (a webhook, an
+app review, a file such as the Google key file) is still done by hand.
 
 To check an app after setting it up, restart Marketing OS and run this in a
 terminal, with the app id shown under each heading (it only reads):

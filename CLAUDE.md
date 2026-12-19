@@ -145,6 +145,9 @@ row says only **Due to buy again**, the table sorts by **Top customers**
 (Recent is the default sort) and filters **Due to buy again**: 2+ purchases and 1.5 times
 their usual gap passed, which Needs you also shows ("Ali usually buys every
 30 days; last bought 45 days ago"). Two purchases move Bought to Bought again.
+Insights' From seen to sold counts Bought as the customers with a purchase in
+the days picked (`allPurchases`, 19 Dec 2026), and the Inbox tags a message
+that says they paid (**Says they paid**, with Add the amount).
 A sheet marked as from Shopee, Lazada or another app (Your sheets → **Who
 bought**, with the order number and amount columns) matches its buyer names
 to that app's customers (`app:name`); not yet tried with a real Shopee or
@@ -176,7 +179,14 @@ accounting, HR, or operations tasks, for AP Hair or any other business.
 Skills can use connected apps through MCP (`connectors.json`,
 `connectors.js`). An app is switched on per business with **Connected apps** in
 Settings (15 Dec 2026; a small list: icon, name, on/off switch; there is no apps
-page, and set-up steps are in `docs/APP_SETUP.md`), and only then feeds that business's runs. Connected apps may
+page, and set-up steps are in `docs/APP_SETUP.md`), and only then feeds that business's runs.
+Since 19 Dec 2026 an app that takes keys has **Connect** (or Change keys) on its
+row, the owner's: paste each key, Save and check (`env-keys.js`,
+`GET`/`POST /connectors/:id/keys`). Only the names the app lists in
+`connectors.json` (plus its optional ones) are written to `.env`, the rest of
+the file is kept, values never come back to the page, and Facebook keys of a
+business other than `meta.postBusiness` get its own `_<BUSINESS>` names. Gemini's
+key is under **AI keys** beside it. Refused in the look-only and online copies. Connected apps may
 only read data and save drafts inside the app (e.g. a calendar row marked
 for owner review). Publish, send, share, overwrite, and spend tools are
 removed with `--disallowedTools`, and only listed read and draft tools
@@ -230,7 +240,8 @@ when; every brand profile save is a version that goes live at once
 fix** (`import-issues.js`); Activity has a period, CSV and **Print report**;
 Insights tables download as CSV; open pages
 refresh their counts by themselves (`live.js`, off in the online copy); phones
-get a tab bar along the bottom and an app manifest; **Save for later** on New
+get a tab bar along the bottom (Home, Posts, New post, Messages, Menu since 19
+Dec 2026) and an app manifest; **Save for later** on New
 post, with a Needs you reminder after two days; and a post's Results
 step reads its numbers from one typed line by fixed rules (`public/quick-results.js`), shown
 back before Save. The Skill map and Pipeline chart pages were removed, and
@@ -358,7 +369,9 @@ marked as synthetic on YouTube, and the Post step reminds the person to switch
 on the other apps' AI label. Only tried with stand-ins for Claude, Gemini and
 Higgsfield; no Ad film has been made for real.
 Canva is retired (11 Dec 2026, `status: "retired"` in `connectors.json`): it is
-not listed, can't be switched on and no run or button uses it.
+not listed, can't be switched on and no run or button uses it. Its code
+(`canva.js`, the Make in Canva routes and buttons) was taken out on 19 Dec 2026;
+old Canva pictures still show and still need their check.
 
 Each post has one button, **Post** (**Send** on WhatsApp and email), with
 **Now** or **At a time** (`public/post-send.js`). Facebook, Instagram and
@@ -541,10 +554,21 @@ its next step in words, then **How did it do?** for posts whose numbers a person
 types; New post is the only black button; an AI check that is a post's next step
 shows on that post only) · New post · **Business** (Posts, Calendar, Ideas, Past
 posts, Brand profile, Shop, Activity) ·
-**Messages** (Inbox overview, WhatsApp, Instagram, Messenger, Gmail, LinkedIn) ·
+**Messages** (one row since 19 Dec 2026: Overview, each app's chat and Test chat
+are buttons along the top of Messages, `chatAppsBar` in `shell.js`, with counts;
+Search finds each chat) ·
 **Insights** (Overview, Competitors, Trends, Sales, Ads) · **Customers**. Help,
 How it works and All tools were removed; Search finds any tool. Settings is
-a gear at the bottom of the menu, beside the business name. **Past posts**
+a gear at the bottom of the menu, beside the business name. It has four tabs
+(19 Dec 2026, `public/settings-view.js`, `#/settings?tab=`): **Business** (this
+business, main goal, language, daily backup), **Messages** (reply standard,
+auto-reply, whose Switch it on turns an app's messages on right there),
+**Ads and videos** and **Apps and team** (connected apps, AI keys, sending and
+posting, team, Save from Chrome, About this system). A switch or a pick saves
+at once; a card with typed boxes has one **Save changes** that wakes up only
+once something changed. Check AI work on Home counts only AI pictures and
+videos that are on a post not yet done. Customers' code is in
+`public/customers-view.js`. **Past posts**
 (`public/past-posts.js`, `GET /past-posts`; it replaced All drafts on 15
 Dec 2026) shows only posts that went out, newest first, with picture, app,
 day, words and numbers, filters for app and time, a best-results sort and
@@ -730,6 +754,10 @@ Data files are saved with `writeSafe` (`safe-write.js`), never a plain
 `writeFileSync`. `backup.js` copies everything but `.env` once a day to a
 folder outside OneDrive and keeps 14 days (Settings → Daily backup; `npm run
 restore-backup`). `npm test` runs every test; GitHub runs it on each push.
+`npm run check:flow` (needs Playwright, `PLAYWRIGHT=<folder>`) clicks through
+New post, Posts, a post's steps, Settings and Messages on the look-only copy
+and fails on any script error. `scripts/i18n-test.js` fails when a menu label
+or a listed new screen word has no Malay or Chinese.
 `PREVIEW=1 PORT=3100 node server.js` starts a look-only copy beside the
 real one (screenshots, checks): no clocks, nothing posted, sent or run by
 the assistant, and every request that would change something refused.
@@ -757,7 +785,7 @@ a draft's prompt.
 **Start it**
 1. Follow "Local setup" in `README.md`. Claude Code must be installed and
    signed in, because drafts run through its `claude` command.
-2. Run `npm test`. All 54 suites should pass.
+2. Run `npm test`. All 55 suites should pass.
 3. Run `npm start` and open http://127.0.0.1:3000. Restart after changing
    `server.js` or `.env`.
 4. Read `docs/OWNER_WALKTHROUGH.md` to learn the screens, and
