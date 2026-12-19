@@ -1,0 +1,5 @@
+# Never sent to ChatGPT by the chatgpt skill (regex per line)
+^logs/
+^memory/
+^evaluation/results/
+^connectors/sample-data/
