@@ -138,9 +138,11 @@ Purchases are counted by fixed rules (19 Dec 2026, the owner's choice;
 `docs/DATA_MODEL.md`): one order is one purchase (a sheet's order number
 column, else one a customer a day), a "paid" message counts "from chat" unless
 a sheet purchase is within 2 days, and **Add a purchase** on the side sheet
-takes a day and an optional amount (cash, walk-in). The table shows the real
-count and RM spent (only amounts a sheet or a person gave), sorts by **Top
-customers**, and filters **Due to buy again**: 2+ purchases and 1.5 times
+takes a day and an optional amount (cash, walk-in). The table does not show
+the count or a Last message column (19 Dec 2026, the owner's choice): the side
+sheet shows the count and RM spent (only amounts a sheet or a person gave), a
+row says only **Due to buy again**, the table sorts by **Top customers**
+(Recent is the default sort) and filters **Due to buy again**: 2+ purchases and 1.5 times
 their usual gap passed, which Needs you also shows ("Ali usually buys every
 30 days; last bought 45 days ago"). Two purchases move Bought to Bought again.
 A sheet marked as from Shopee, Lazada or another app (Your sheets → **Who

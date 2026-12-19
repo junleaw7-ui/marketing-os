@@ -2606,7 +2606,7 @@ async function renderCustomers(view) {
   const UPDATES = { yes: 'Agreed', unknown: 'Not asked yet', no: 'Said no', stop: 'Do not send' };
   const HINTS = { quiet: 'No reply for 30 days', twins: 'Same person?', due: 'Due to buy again' };
   const hintOf = (c, k) => (k === 'quiet' ? c.lostHint : k === 'due' ? c.bought && c.bought.due : c.mergeWith);
-  const SORTS = { last: 'Last message', top: 'Top customers', name: 'Name', status: 'Status', added: 'Date added' };
+  const SORTS = { last: 'Recent', top: 'Top customers', name: 'Name', status: 'Status', added: 'Date added' };
   view.innerHTML = `
     <div class="hero hero-wide hero-actions">
       <h1>Customers</h1>
@@ -2632,7 +2632,7 @@ async function renderCustomers(view) {
       <div class="dt-chips" id="cu-chips"></div>
       <div class="dt-scroll">
         <table class="dt-table cu-list">
-          <thead><tr><th scope="col">Customer</th><th scope="col">Apps</th><th scope="col">Status</th><th scope="col">Bought</th><th scope="col">What they want</th><th scope="col">Groups</th><th scope="col">Last message</th><th scope="col">Updates</th></tr></thead>
+          <thead><tr><th scope="col">Customer</th><th scope="col">Apps</th><th scope="col">Status</th><th scope="col">What they want</th><th scope="col">Groups</th><th scope="col">Updates</th></tr></thead>
           <tbody id="cu-body"></tbody>
         </table>
       </div>
@@ -2657,14 +2657,11 @@ async function renderCustomers(view) {
     const bits = [n.product && n.product.text, n.problem && n.problem.text].filter(Boolean);
     return bits.length ? `<span data-no-i18n>${escapeHtml(bits.join(' · '))}</span>${n.question ? `<small class="cu-open">${licon('circle-help', 11)} ${escapeHtml(n.question.text)}</small>` : ''}` : '<small class="cu-none">–</small>';
   };
-  // Bought (19 Dec 2026): purchases counted by the server, one per order,
-  // money only from an amount on the sheet or typed in, never guessed.
+  // Purchases are counted by the server (one per order, money only from an
+  // amount on a sheet or typed in). The table does not show the count (19 Dec
+  // 2026, the owner's choice): it is used by Top customers, Due to buy again
+  // and Needs you, and shown in the side sheet. A row only says Due to buy again.
   const rm = (n) => `RM${Number(n).toLocaleString('en-MY', { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 })}`;
-  const boughtHtml = (c) => {
-    const b = c.bought || {};
-    if (!b.count) return '<small class="cu-none">–</small>';
-    return `<b>${b.count}×</b>${b.total !== null && b.total !== undefined ? ` <span>${escapeHtml(rm(b.total))}</span>` : ''}${b.due ? `<small class="cu-due">${licon('clock', 11)} Due again</small>` : ''}`;
-  };
   const FROM = { chat: 'from chat', person: 'added by hand' };
   const updatesKey = (c) => (c.stopped ? 'stop' : c.agreed);
   const updatesText = (c) => UPDATES[updatesKey(c)] || '';
@@ -2725,15 +2722,14 @@ async function renderCustomers(view) {
         <td><b class="cu-who">${escapeHtml(who(c))}</b>${contactLine(c) && c.name ? `<small class="cu-sub">${escapeHtml(contactLine(c))}</small>` : ''}
           ${c.lostHint ? '<span class="cu-hint">No reply for 30 days <button type="button" class="link-btn cu-lost">Mark Lost</button></span>' : ''}
           ${c.mergeWith ? `<span class="cu-hint">Same as ${escapeHtml(who(byKey(c.mergeWith) || {}))}? <button type="button" class="link-btn cu-merge">Merge</button></span>` : ''}
-          ${c.boughtHint ? `<span class="cu-hint">${escapeHtml(c.boughtHint)} <button type="button" class="link-btn cu-bought">Mark Bought</button></span>` : ''}</td>
+          ${c.boughtHint ? `<span class="cu-hint">${escapeHtml(c.boughtHint)} <button type="button" class="link-btn cu-bought">Mark Bought</button></span>` : ''}
+          ${c.bought && c.bought.due ? `<small class="cu-due">${licon('clock', 11)} Due to buy again</small>` : ''}</td>
         <td><span class="cu-apps">${appIcons(c)}</span></td>
         <td>${leadPickHtml('stage', c.stage || '', c.name)}${c.stageBy && c.stageBy !== 'person' ? `<small class="cu-auto" title="${escapeHtml(c.stageWhy || '')}">${licon('sparkle', 11)} by itself</small>` : ''}</td>
-        <td class="cu-bought-cell">${boughtHtml(c)}</td>
         <td class="cu-want">${wantHtml(c)}</td>
         <td>${c.tags.length ? c.tags.map((t) => `<span class="dt-tag">${escapeHtml(t)}</span>`).join('') : '<small class="cu-none">–</small>'}</td>
-        <td class="cu-last">${c.lastAt ? `<small>${escapeHtml(day(c.lastAt))}</small><span>${escapeHtml(c.lastText)}</span>` : '<small>No messages yet</small>'}</td>
         <td><span class="cu-upd is-${c.stopped ? 'stop' : c.agreed}">${escapeHtml(updatesText(c))}</span></td>
-      </tr>`).join('') || `<tr><td colspan="8" class="dt-empty">${data.contacts.length ? 'Nobody matches.' : 'No customers yet. They appear here when someone messages you in the Inbox, or import your list.'}</td></tr>`;
+      </tr>`).join('') || `<tr><td colspan="6" class="dt-empty">${data.contacts.length ? 'Nobody matches.' : 'No customers yet. They appear here when someone messages you in the Inbox, or import your list.'}</td></tr>`;
     document.getElementById('cu-pager').innerHTML = rows.length > PAGE ? `
       <span>${ui.page * PAGE + 1}–${Math.min(rows.length, ui.page * PAGE + PAGE)} of ${rows.length}</span>
       <button type="button" class="dt-icon" data-page="-1" aria-label="Previous page"${ui.page ? '' : ' disabled'}>${licon('chevron-left', 16)}</button>

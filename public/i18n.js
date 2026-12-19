@@ -17,6 +17,8 @@
     ['Customer', 'Pelanggan', '客户'],
     ['Apps', 'Aplikasi', '应用'],
     ['Last message', 'Mesej terakhir', '最后消息'],
+    ['Recent', 'Terkini', '最近'],
+    ['Due to buy again', 'Patut beli semula', '该再买了'],
     ['Updates', 'Berita terkini', '更新'],
     ['Note', 'Nota', '备注'],
     ['Merge', 'Gabung', '合并'],
