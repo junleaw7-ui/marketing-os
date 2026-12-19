@@ -164,6 +164,26 @@ test('an old video post: its script leaves Words for the video, unless it went o
   assert.strictEqual(slotFor({ skill: 'caption-writing', draft: 'x.md' }, 'script-writing'), 'scriptDraft');
 });
 
+test('a post of an earlier week can still be changed, tested and removed (Posts and the Calendar list every week)', () => {
+  const { plans, root } = setup();
+  const file = path.join(root, 'clients', 'sunrise-cafe', 'weekly-plans.json');
+  const all = JSON.parse(fs.readFileSync(file, 'utf8'));
+  all['2026-11-02'] = { week: '2026-11-02', tasks: [{ id: 'aaaa1111bbbb', platform: 'Instagram Reels', topic: 'Kaya toast', skill: 'caption-writing', video: true }] };
+  fs.writeFileSync(file, JSON.stringify(all));
+  const thisWeek = plans.current('sunrise-cafe').week;
+  const weekOf = (id) => plans.allTasks('sunrise-cafe').find((t) => t.id === id).week;
+  assert.ok(!plans.updateTask('sunrise-cafe', 'aaaa1111bbbb', { postAt: '2026-12-20T01:00:00.000Z' }).error);
+  assert.strictEqual(plans.allTasks('sunrise-cafe').find((t) => t.id === 'aaaa1111bbbb').postAt, '2026-12-20T01:00:00.000Z');
+  assert.strictEqual(weekOf('aaaa1111bbbb'), '2026-11-02', 'it stays in its own week');
+  const test = plans.addTestTask('sunrise-cafe', 'aaaa1111bbbb', { media: 'abcdef123456', changed: 'hook' });
+  assert.ok(!test.error, test.error);
+  assert.strictEqual(weekOf(test.testId), '2026-11-02', 'a test post sits beside the post it tests');
+  assert.ok(!plans.removeTask('sunrise-cafe', 'aaaa1111bbbb').error);
+  assert.ok(!plans.allTasks('sunrise-cafe').some((t) => t.id === 'aaaa1111bbbb'));
+  assert.match(plans.updateTask('sunrise-cafe', 'ffff0000ffff', { postAt: '' }).error, /Unknown task/);
+  assert.ok(!(JSON.parse(fs.readFileSync(file, 'utf8'))[thisWeek] || { tasks: [] }).tasks.some((t) => t.id === 'ffff0000ffff'));
+});
+
 test('Use again: a new post with the same app, a copy of the words and the same picture', () => {
   const { plans } = setup();
   const src = plans.allTasks('sunrise-cafe')[0];

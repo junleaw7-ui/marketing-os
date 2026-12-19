@@ -9,8 +9,10 @@
  * on date. Colour says where it is (planned, ready, waiting for your OK,
  * scheduled, posted, did not go out). Dragging a post that is not scheduled
  * yet moves its Post on date; a scheduled post moves with Change the time,
- * which keeps the owner's confirm. Also here: Send… for email posts, and
- * Change the time / Cancel for scheduled posts (used by post cards too).
+ * which keeps the owner's confirm. Clicking a post opens its whole card over
+ * the Calendar (openPostOver in app.js, 19 Dec 2026). Also here: Send… for
+ * email posts, and Change the time / Cancel for scheduled posts (used by
+ * post cards too).
  */
 (function () {
   const STATUS = {
@@ -70,6 +72,8 @@
     if (days < 35) days = 35;
     const data = await fetchJson(`/calendar?client=${encodeURIComponent(client)}&from=${iso(first)}&days=${days}`);
     if (state.activeClient !== client) return;
+    // A post being removed (its Undo still showing) stays off the Calendar.
+    if (state.removingPosts) data.posts = data.posts.filter((p) => !state.removingPosts.has(`${client}:${p.id}`));
     const posts = data.posts.filter((p) => !hidden.has(statusOf(p)));
     const byDay = {};
     for (const p of posts) if (p.at) (byDay[dayOf(p.at)] = byDay[dayOf(p.at)] || []).push(p);
@@ -137,10 +141,10 @@
     view.querySelectorAll('[data-more]').forEach((b) => b.addEventListener('click', () => {
       const key = b.dataset.more;
       const m = openModal({ title: new Date(`${key}T00:00`).toLocaleDateString('en-MY', { weekday: 'long', day: 'numeric', month: 'long' }), size: 'sm', html: `<div class="cal-evs cal-day-list">${(byDay[key] || []).map((p) => badgeHtml(p)).join('')}</div>` });
-      m.body.querySelectorAll('[data-post]').forEach((el) => el.addEventListener('click', () => { m.close(); openPostDetails(byId(el.dataset.post), client, rerender); }));
+      m.body.querySelectorAll('[data-post]').forEach((el) => el.addEventListener('click', () => { m.close(); openPostOver(el.dataset.post, client, rerender); }));
     }));
     view.querySelectorAll('.cal-card [data-post], .cal-noday [data-post]').forEach((el) => {
-      el.addEventListener('click', () => openPostDetails(byId(el.dataset.post), client, rerender));
+      el.addEventListener('click', () => openPostOver(el.dataset.post, client, rerender));
       el.addEventListener('dragstart', (e) => { e.dataTransfer.setData('text/plain', el.dataset.post); el.classList.add('is-drag'); });
       el.addEventListener('dragend', () => el.classList.remove('is-drag'));
     });
@@ -163,50 +167,6 @@
         } catch (err) { showToast(err.message, 'error'); }
       });
     });
-  }
-
-  function openPostDetails(p, client, done) {
-    if (!p) return;
-    const s = statusOf(p);
-    const out = p.out;
-    const when = p.at ? new Date(p.at).toLocaleString('en-MY', { weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' }) : 'No day yet';
-    const canMove = out && (out.connector === 'meta-post' || out.scheduledAt) && ['scheduled', 'failed'].includes(out.status);
-    const m = openModal({
-      eyebrow: STATUS[s].label,
-      title: p.topic,
-      size: 'sm',
-      html: `
-        <div class="cal-detail">
-          ${p.picture ? `<img class="cal-detail-pic" src="${escapeHtml(p.picture)}" alt="">` : ''}
-          <p class="cal-detail-row">${appsOf(p.platform).map((a) => brandIcon(a, 20)).join('')} <span>${escapeHtml(p.platform || 'No app picked')}</span></p>
-          <p class="cal-detail-row">${licon('clock', 16)} <span>${escapeHtml(when)}</span></p>
-          ${out && out.result && ['failed', 'published', 'done'].includes(out.status) ? `<p class="post-hint">${escapeHtml(out.result)}</p>` : ''}
-          ${out && out.links && out.links.length ? `<p>${out.links.map((u) => `<a class="chip-btn" href="${escapeHtml(u)}" target="_blank" rel="noopener">${licon('external-link', 14)} ${/instagram/.test(u) ? 'Instagram' : 'Facebook'}</a>`).join(' ')}</p>` : ''}
-          ${!['scheduled', 'posted'].includes(s) ? `<label class="cal-detail-when">Post on<input type="datetime-local" id="cal-when" value="${p.at ? escapeHtml(toLocalInput(Date.parse(p.at))) : ''}"></label>` : ''}
-          <div class="cal-detail-actions">
-            <button type="button" class="run-btn" id="cal-open">${licon('pencil', 16)} Open the post</button>
-            ${canMove ? `<button type="button" class="secondary-btn" id="cal-move">${licon('calendar-clock', 16)} ${out.status === 'failed' ? 'Try again at a new time' : 'Change the time'}</button>` : ''}
-            ${out && out.status === 'scheduled' ? `<button type="button" class="secondary-btn cal-danger" id="cal-cancel">${licon('x', 16)} Cancel it</button>` : ''}
-          </div>
-        </div>`,
-    });
-    const $ = (sel) => m.body.querySelector(sel);
-    $('#cal-open').addEventListener('click', () => {
-      m.close();
-      state.focusPostId = p.id;
-      location.hash = '#/posts';
-    });
-    if ($('#cal-when')) {
-      $('#cal-when').addEventListener('change', async (e) => {
-        try {
-          await planFetch(`/plan/tasks/${encodeURIComponent(p.id)}`, 'PATCH', { clientName: client, postAt: e.target.value ? new Date(e.target.value).toISOString() : '' });
-          showToast(e.target.value ? 'Date saved.' : 'Date taken off.', 'success');
-          done();
-        } catch (err) { showToast(err.message, 'error'); }
-      });
-    }
-    if ($('#cal-move')) $('#cal-move').addEventListener('click', () => { m.close(); openMoveScheduled(out, done); });
-    if ($('#cal-cancel')) $('#cal-cancel').addEventListener('click', () => { m.close(); cancelScheduled(out, done); });
   }
 
   // A scheduled post's new time; for a failed post, trying again.
@@ -338,7 +298,7 @@
     if (auto && $('#em-subject').value.trim() && cleanText) $('#em-check').click();
   }
 
-  window.CALENDAR = { STATUS, statusOf, appsOf, badgeHtml, openPostDetails }; // Home's week
+  window.CALENDAR = { STATUS, statusOf, appsOf, badgeHtml }; // Home's week
   window.renderCalendar = renderCalendar;
   window.openMoveScheduled = openMoveScheduled;
   window.cancelScheduled = cancelScheduled;

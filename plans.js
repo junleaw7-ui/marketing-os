@@ -181,6 +181,19 @@ function createPlans({ root, clientsDir }) {
     return { plan: all[week] };
   }
 
+  // The week that holds post `id`, whichever week it is (19 Dec 2026: the
+  // Posts page and the Calendar show posts of every week, so a change must
+  // find a post wherever it was planned).
+  function withTask(business, id, fn) {
+    const all = readAll(business);
+    const week = Object.keys(all).find((w) => ((all[w] && all[w].tasks) || []).some((t) => t.id === id));
+    if (!week) return { error: 'Unknown task.' };
+    const result = fn(all[week]);
+    if (result && result.error) return result;
+    writeAll(business, all);
+    return { plan: all[week] };
+  }
+
   function addTask(business, task) {
     return withPlan(business, (plan) => {
       if (plan.tasks.length >= MAX_TASKS) return { error: `A week holds at most ${MAX_TASKS} tasks.` };
@@ -199,7 +212,8 @@ function createPlans({ root, clientsDir }) {
     if (!TASK_ID_RE.test(id || '')) return { error: 'Unknown task.' };
     if (!MEDIA_ID_RE.test(String(media || ''))) return { error: 'Unknown photo or video.' };
     let made = null;
-    const out = withPlan(business, (plan) => {
+    // The test post goes in the same week as the post it tests.
+    const out = withTask(business, id, (plan) => {
       const a = plan.tasks.find((t) => t.id === id);
       if (!a) return { error: 'Unknown task.' };
       if (a.testOf) return { error: 'This post is already a test. Start the test from the first post.' };
@@ -246,7 +260,7 @@ function createPlans({ root, clientsDir }) {
     if (link !== undefined && link !== '' && !/^https:\/\/[^\s]{4,300}$/i.test(String(link))) return { error: 'The link must start with https://' };
     if (media !== undefined && media !== '' && !MEDIA_ID_RE.test(String(media))) return { error: 'Unknown photo or video.' };
     if (postAt !== undefined && postAt !== '' && Number.isNaN(Date.parse(postAt))) return { error: 'Pick a date and time.' };
-    return withPlan(business, (plan) => {
+    return withTask(business, id, (plan) => {
       const task = plan.tasks.find((t) => t.id === id);
       if (!task) return { error: 'Unknown task.' };
       if (done !== undefined) {
@@ -264,7 +278,7 @@ function createPlans({ root, clientsDir }) {
 
   function removeTask(business, id) {
     if (!TASK_ID_RE.test(id || '')) return { error: 'Unknown task.' };
-    return withPlan(business, (plan) => {
+    return withTask(business, id, (plan) => {
       const before = plan.tasks.length;
       plan.tasks = plan.tasks.filter((t) => t.id !== id);
       return plan.tasks.length === before ? { error: 'Unknown task.' } : null;

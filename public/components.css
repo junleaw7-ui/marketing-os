@@ -438,7 +438,7 @@ body.modal-open { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) { .np-tile { animation: none; } }
 
 /* ---------- Post card: preview left, steps right ---------- */
-#view .post-card { background: var(--paper); border: 1.5px solid var(--ink); border-radius: 16px; }
+:is(#view, .post-over) .post-card { background: var(--paper); border: 1.5px solid var(--ink); border-radius: 16px; }
 .post-split { display: grid; grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); gap: 20px; padding: 14px 16px 16px; align-items: start; }
 .post-left { position: sticky; top: calc(var(--topbar-h) + 12px); display: flex; flex-direction: column; gap: 10px; }
 .post-right { min-width: 0; display: flex; flex-direction: column; gap: 10px; }
@@ -540,17 +540,17 @@ body.modal-open { overflow: hidden; }
   .post-split { grid-template-columns: 1fr; }
   .post-left { position: static; max-width: 420px; }
 }
-#view .post-right .post-steps { display: flex; flex-direction: column; border-top: 0; counter-reset: pstep; }
-#view .post-right .post-step, #view .post-right .post-step-wide {
+:is(#view, .post-over) .post-right .post-steps { display: flex; flex-direction: column; border-top: 0; counter-reset: pstep; }
+:is(#view, .post-over) .post-right .post-step, :is(#view, .post-over) .post-right .post-step-wide {
   counter-increment: pstep; border: 1.5px solid var(--border) !important; border-radius: 14px; padding: 12px 14px 14px; background: var(--paper);
 }
-#view .post-right .post-step-now { border-color: var(--ink) !important; box-shadow: 3px 3px 0 0 var(--ink); }
-#view .post-right .post-step-head b::before {
+:is(#view, .post-over) .post-right .post-step-now { border-color: var(--ink) !important; box-shadow: 3px 3px 0 0 var(--ink); }
+:is(#view, .post-over) .post-right .post-step-head b::before {
   content: counter(pstep); display: inline-grid; place-items: center; width: 22px; height: 22px; margin-right: 8px; border-radius: 50%;
   background: var(--ink); color: var(--on-ink); font: 700 var(--fs-xs) var(--mono); vertical-align: 1px;
 }
-#view .post-right .post-step-done .post-step-head b::before { content: "✓"; background: var(--grass); }
-#view .post-right .post-step p { font-size: var(--fs-md); }
+:is(#view, .post-over) .post-right .post-step-done .post-step-head b::before { content: "✓"; background: var(--grass); }
+:is(#view, .post-over) .post-right .post-step p { font-size: var(--fs-md); }
 
 /* ---------- Inbox: each app in its own look (inbox-view.js) ---------- */
 .ib-head-tools { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
@@ -834,10 +834,6 @@ html.dark .cal-fest { color: #ffb7a3; background: #45221a; }
 .cal-noday-list .cal-ev { width: auto; max-width: 320px; }
 
 /* Details and small dialogs */
-.cal-detail { display: flex; flex-direction: column; gap: 10px; }
-.cal-detail-pic { width: 100%; max-height: 220px; object-fit: cover; border-radius: 12px; border: 1px solid var(--border); }
-.cal-detail-row { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--text-primary); }
-.cal-detail-row .brand-icon { border-radius: 6px; }
 .cal-detail-when { display: flex; flex-direction: column; gap: 4px; font-weight: 600; font-size: var(--fs-sm); }
 .cal-detail-when input { font: inherit; font-weight: 400; padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--paper); color: var(--text-primary); }
 .cal-detail-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
@@ -1434,7 +1430,7 @@ a.sc-chip:hover { color: var(--text-primary); }
 .post-check p { margin: 0 0 6px; font-size: var(--fs-sm); }
 .post-check .post-warnings { margin: 0 0 6px; }
 .post-check-ok { margin: 0 0 10px; }
-#view .po .po-go { width: auto; min-width: 116px; margin-left: auto; justify-content: center; display: inline-flex; align-items: center; gap: 8px; }
+:is(#view, .post-over) .po .po-go { width: auto; min-width: 116px; margin-left: auto; justify-content: center; display: inline-flex; align-items: center; gap: 8px; }
 .po-go .licon { transition: transform 240ms var(--ease-spring); }
 .po-go:hover .licon { transform: translate(2px, -2px); }
 .sched-modal.is-now .dtp, .sched-modal.is-now #sched-when { display: none; }
@@ -1460,7 +1456,7 @@ a.sc-chip:hover { color: var(--text-primary); }
 .au-tick { display: inline-flex; width: 0; overflow: hidden; transition: width 220ms var(--ease-out), margin 220ms var(--ease-out); }
 .au-chip.on { background: var(--ink); border-color: var(--ink); color: var(--on-ink); }
 .au-chip.on .au-tick { width: 13px; margin-right: 6px; }
-#view .post-right .post-step .au-left { margin: 0; font-size: var(--fs-sm); color: var(--text-secondary); }
+:is(#view, .post-over) .post-right .post-step .au-left { margin: 0; font-size: var(--fs-sm); color: var(--text-secondary); }
 .au-left:empty { display: none; }
 .au-empty { font-weight: 600; }
 
@@ -1482,7 +1478,7 @@ a.sc-chip:hover { color: var(--text-primary); }
 @media (max-width: 767px) {
   .bs { grid-template-columns: 1fr; }
   .bs-chat { max-height: 220px; }
-  #view .po .po-go { width: 100%; margin-left: 0; }
+  :is(#view, .post-over) .po .po-go { width: 100%; margin-left: 0; }
   .po-mode { width: 100%; }
   .po .post-when, .po .post-when .dtp { width: 100%; max-width: none; }
 }
@@ -1636,10 +1632,16 @@ html.dark .ib-copy.is-copied { color: #3ddc97; }
 .posts-acts .secondary-btn { width: auto; }
 .mos-modal .week-form { margin-top: 0; }
 .week-tasks { gap: 0; overflow-anchor: none; }
-#view .post-card { border: 0; border-top: 1px solid var(--border); border-radius: 0; background: none; box-shadow: none; overflow: visible; scroll-margin-top: 72px; }
-#view .post-card:last-child:not(.is-open) { border-bottom: 1px solid var(--border); }
-#view .post-card.is-open { margin: 10px 0 14px; border: 1.5px solid var(--ink); border-radius: 16px; background: var(--paper); }
-#view .post-card.is-open + .post-card { border-top: 0; }
+:is(#view, .post-over) .post-card { border: 0; border-top: 1px solid var(--border); border-radius: 0; background: none; box-shadow: none; overflow: visible; scroll-margin-top: 72px; }
+:is(#view, .post-over) .post-card:last-child:not(.is-open) { border-bottom: 1px solid var(--border); }
+:is(#view, .post-over) .post-card.is-open { margin: 10px 0 14px; border: 1.5px solid var(--ink); border-radius: 16px; background: var(--paper); }
+:is(#view, .post-over) .post-card.is-open + .post-card { border-top: 0; }
+/* One post's card in a window over another page (the Calendar): the window
+   is its frame, and its title names the post, so the row is not shown. */
+.post-over { list-style: none; margin: 0; padding: 0; }
+.post-over:not(#view) .post-card.is-open { margin: 0; border: 0; border-radius: 0; background: none; }
+.post-over .post-row { display: none; }
+.post-over .post-inner { border-top: 0; }
 .post-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto minmax(150px, auto) 18px; align-items: center; gap: 16px; width: 100%; min-height: 60px; padding: 9px 12px; border: 0; border-radius: 12px; background: none; color: var(--ink); font: 400 var(--fs-md) var(--font); text-align: left; cursor: pointer; transition: background 140ms ease; }
 .post-row:hover { background: var(--fill); }
 .post-card.is-open .post-row:hover { background: none; }
@@ -1679,8 +1681,8 @@ html.dark .ib-copy.is-copied { color: #3ddc97; }
 .post-inner { border-top: 1px solid var(--border); }
 .post-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; padding-top: 4px; }
 .post-foot .week-check { flex-direction: row; gap: 8px; min-height: 36px; font-size: var(--fs-sm); font-weight: 600; }
-#view .post-foot .week-remove { margin-left: auto; padding: 0; color: var(--text-secondary); font-size: var(--fs-sm); }
-#view .post-foot .week-remove:hover { color: var(--danger); }
+:is(#view, .post-over) .post-foot .week-remove { margin-left: auto; padding: 0; color: var(--text-secondary); font-size: var(--fs-sm); }
+:is(#view, .post-over) .post-foot .week-remove:hover { color: var(--danger); }
 .post-campaign-edit[hidden] { display: none; }
 .learn-h { margin: 10px 0 0; color: var(--text-secondary); font: 600 var(--fs-xs) var(--font); }
 

@@ -390,7 +390,10 @@ WhatsApp and email posts ask **Who gets it**: everyone who agreed, or one group.
 (`calendar.js`, `GET /calendar`) shows every post on its day (scheduled
 time, else Post on date), coloured by where it is, with Month / Week /
 Agenda views, festive dates, Add on a day, dragging an unscheduled post to
-another day, and Change the time / Cancel for scheduled ones. The
+another day, and Change the time / Cancel for scheduled ones. Clicking a
+post there (or on Home's week) opens its whole card over the page
+(`openPostOver` in `public/app.js`, `GET /plan/tasks/:id`; 19 Dec 2026, the
+owner's choice), from any week. The
 `publishing` skill is found through Search for advice but is not on the post.
 
 Posts have no campaign (13 Dec 2026). A **campaign** is a group of ads on
@@ -584,7 +587,12 @@ four steps: Words, Picture (Video on a video post), Post, Results; the brand
 check is inside Post (above the button, run again before anything goes out),
 and At a time says it goes out only while Marketing OS is running.
 They are one list, the soonest post day first and passed ones last, with
-no headings. **Plan my week** sits beside **New
+no headings. Posts lists every post of any week that has not gone out yet,
+the week being planned and posts out in the last 7 days (`onPostsPage` in
+`server.js`; 19 Dec 2026, the owner's choice, so a weekend's posts stay once
+Monday's week is planned and every Open link finds its post); older posts
+that went out are in Past posts. A post is changed in whichever week holds
+it (`withTask` in `plans.js`). **Plan my week** sits beside **New
 post** and opens over a blurred page.  Owners see two words for yes: **Use this** for a
 step, **Approve** for anything that goes out. Tool names are not shown on
 posts. Each page has one title, named as in the menu, with no line under it and no

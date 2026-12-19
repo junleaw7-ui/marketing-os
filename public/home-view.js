@@ -164,7 +164,7 @@
       const st = C.STATUS[C.statusOf(p)];
       const inner = `<span class="cal-ev-dot"></span><span class="cal-ev-apps">${C.appsOf(p.platform).slice(0, 1).map((a) => brandIcon(a, 14)).join('')}</span><span class="cal-ev-t">${esc(p.topic)}</span>`;
       const at = `class="cal-ev ${st.cls}" title="${esc(`${p.topic} · ${st.label}`)}" aria-label="${esc(`${p.topic}, ${st.label}`)}"`;
-      // A post of another week's plan is not on the Posts page: its details open here.
+      // A post not on the Posts page (out more than 7 days ago) opens its card over Home.
       return mine.has(p.id) ? `<a ${at} href="#/posts?open=${encodeURIComponent(p.id)}">${inner}</a>` : `<button type="button" ${at} data-day-post="${esc(p.id)}">${inner}</button>`;
     };
     const dayHtml = (d) => {
@@ -221,7 +221,8 @@
     const again = () => paintHome(el);
     const C = window.CALENDAR;
     const posts = (cal && cal.posts) || [];
-    const details = (id) => C.openPostDetails(posts.find((p) => p.id === id), state.activeClient, again);
+    // A post on the week opens its whole card over Home (openPostOver in app.js).
+    const details = (id) => openPostOver(id, state.activeClient, again);
     const on = (sel, fn) => el.querySelectorAll(sel).forEach((b) => b.addEventListener('click', () => fn(b.dataset)));
     on('[data-check]', (d) => checkAll(d.check.split(','), again));
     on('[data-approve]', (d) => openApproval(d.approve, again));

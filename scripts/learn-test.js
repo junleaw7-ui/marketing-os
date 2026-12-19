@@ -111,7 +111,7 @@ test('plan items keep a Why with no digits, and drop one with digits', () => {
 
 test('Needs you: one line for this week\'s unfinished posts, by what they need', () => {
   const out = buildNeeds({ unfinished: { total: 3, words: 1, picture: 2, when: 0 } });
-  assert.strictEqual(out.items[0].title, '3 posts this week to finish');
+  assert.strictEqual(out.items[0].title, '3 posts to finish');
   assert.strictEqual(out.items[0].detail, '1 needs words, 2 need a picture.');
   assert.strictEqual(buildNeeds({ unfinished: { total: 0 } }).total, 0);
 });
