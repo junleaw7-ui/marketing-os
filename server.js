@@ -126,6 +126,7 @@ const DEPS = {
   get AD_CAMPAIGNS() { return AD_CAMPAIGNS; },
   get AD_LIBRARY() { return AD_LIBRARY; },
   get APP_ADS() { return APP_ADS; },
+  get APP_POSTS() { return APP_POSTS; },
   get AUTO_REPLY() { return AUTO_REPLY; },
   get BOOSTS() { return BOOSTS; },
   get CHROME_LINK() { return CHROME_LINK; },
@@ -143,6 +144,8 @@ const DEPS = {
   get LIBRARY() { return LIBRARY; },
   get MEDIA() { return MEDIA; },
   get MEDIA_PROMPT_MS() { return MEDIA_PROMPT_MS; },
+  get ONBOARD_FILES() { return ONBOARD_FILES; },
+  get ONBOARD_UPLOADS() { return ONBOARD_UPLOADS; },
   get ONLINE() { return ONLINE; },
   get PLANS() { return PLANS; },
   get PORT() { return PORT; },
@@ -183,6 +186,7 @@ const DEPS = {
   get metaAudience() { return metaAudience; },
   get metaDmOn() { return metaDmOn; },
   get metaInsightsCached() { return metaInsightsCached; },
+  get onboardFileRoute() { return onboardFileRoute; },
   get oneLine() { return oneLine; },
   get planView() { return planView; },
   get rangeQuery() { return rangeQuery; },
@@ -194,6 +198,7 @@ const DEPS = {
   get runClaude() { return runClaude; },
   get runSkill() { return runSkill; },
   get salesRows() { return salesRows; },
+  get sendsByDraft() { return sendsByDraft; },
   get shownRole() { return shownRole; },
   get skillForPrompt() { return skillForPrompt; },
   get syncCustomers() { return syncCustomers; },
@@ -3436,17 +3441,6 @@ const MEDIA = createMedia({
   root: ROOT, clientsDir: CLIENTS_DIR, settings: SETTINGS, writePrompts: writeMediaPrompts, step: (label) => RUNS.step(label),
   cutTools: { cutOut: (inFile, outFile) => CUTOUT.cutOutInWorker(inFile, outFile), paste: CUTOUT.pasteInto, place: CUTOUT.placeOnCanvas },
 });
-MEDIA.resume(['', ...listClients()]);
-// Old video posts: the script leaves Words and feeds the video's lines.
-if (!PREVIEW) {
-  const sends = sendsByDraft();
-  for (const b of ['', ...listClients()]) {
-    try {
-      const n = PLANS.moveScripts(b, (d) => Boolean(sends[d] && (sends[d].sent || sends[d].scheduled || sends[d].waiting)));
-      if (n) logLine('invocations.log', `${new Date().toISOString()} scripts-to-captions ${b || 'root'} ${n}`);
-    } catch (err) { /* leave that business as it was */ }
-  }
-}
 
 function mediaBusiness(value) {
   const business = typeof value === 'string' ? value : '';
@@ -3514,56 +3508,8 @@ const allAds = (b) => [...BOOSTS.list(b).map((a) => ({ ...a, app: 'meta' })), ..
 // Ads: routes/ads.js.
 app.use(require('./routes/ads')(DEPS));
 
-/* ---------- TikTok inbox and YouTube private uploads ---------- */
-app.get('/app-posts', mediaRoute((b) => ({ apps: APP_POSTS.status(b) }), { write: false }));
-app.post('/app-posts/prepare', mediaRoute((b, body, req) => {
-  const out = APP_POSTS.prepare(b, body);
-  return out.error ? out : { action: actionView(ACTIONS.claim(out.action.id, who(req)) || out.action) };
-}));
-app.post('/boosts/:id/stop', mediaRoute((b, body, req) => BOOSTS.stop(b, req.params.id, who(req))));
-app.post('/boosts/:id/resume', mediaRoute((b, body, req) => (body.confirm === true ? BOOSTS.resume(b, req.params.id, who(req)) : { error: 'Confirm first.' })));
-
-app.get('/media/status', mediaRoute(() => MEDIA.status(), { write: false }));
-app.get('/media', mediaRoute((b) => ({ items: MEDIA.list(b) }), { write: false }));
-app.get('/media/file/:id', async (req, res) => {
-  const business = mediaBusiness(req.query.client);
-  const f = business === null || !MEDIA.isId(req.params.id) ? null : MEDIA.fileOf(business, req.params.id);
-  if (!f) return res.status(404).end();
-  res.set('X-Content-Type-Options', 'nosniff');
-  res.set('Cache-Control', 'private, max-age=31536000, immutable');
-  // A picture downloads as a JPEG, whatever it was saved as. If it can't be
-  // changed, the picture itself is better than nothing.
-  if (req.query.download && f.mime.startsWith('image/')) {
-    const name = `${path.parse(f.name).name}.jpg`;
-    if (f.mime === 'image/jpeg') res.attachment(name);
-    else {
-      try { const jpg = await toJpeg(f.path); return res.attachment(name).type('image/jpeg').send(jpg); } catch (err) { logLine('errors.log', `${new Date().toISOString()} jpeg download: ${err.message}`); res.attachment(f.name); }
-    }
-  } else if (req.query.download) res.attachment(f.name);
-  res.type(f.mime).sendFile(f.path);
-});
-app.post('/media/upload', mediaRoute((b, body) => MEDIA.addUpload(b, body)));
-app.post('/media/images', mediaRoute((b, body) => MEDIA.generateImages(b, body)));
-app.post('/media/video/estimate', mediaRoute((b, body) => MEDIA.estimateVideo(b, body)));
-app.post('/media/video', mediaRoute((b, body) => MEDIA.startVideo(b, body)));
-// Shot plans: a clip the owner filmed for one shot, and joining the shots
-// (with their words burned in) into one video. Done here with ffmpeg; no
-// model and no paid service is called.
-app.post('/media/clip', mediaRoute((b, body) => MEDIA.addClip(b, body)));
-app.post('/media/join', mediaRoute((b, body) => MEDIA.joinShots(b, body)));
-// One idea, one 15-second video: words, voice, shots and joining, behind one
-// click. Only its AI shots cost money; the price is asked for first.
-app.post('/media/make-video/estimate', mediaRoute((b, body) => MEDIA.estimateMake(b, body)));
-app.post('/media/make-video', mediaRoute((b, body) => MEDIA.makeVideo(b, body)));
-app.post('/media/:id/check', mediaRoute((b, body, req) => MEDIA.setCheck(b, req.params.id, Boolean(body.ok))));
-app.post('/media/:id/cancel', mediaRoute((b, body, req) => MEDIA.cancelVideo(b, req.params.id)));
-app.post('/media/:id/delete', mediaRoute((b, body, req) => MEDIA.remove(b, req.params.id)));
-
 // Add file (files.js): files attached to a brief, kept per business.
 const FILES = createFiles({ root: ROOT, clientsDir: CLIENTS_DIR });
-app.get('/files', mediaRoute((b) => ({ files: FILES.list(b) }), { write: false }));
-app.post('/files/upload', mediaRoute((b, body) => FILES.add(b, body)));
-app.post('/files/:id/delete', mediaRoute((b, body, req) => FILES.remove(b, req.params.id)));
 // Set up my business runs before the business folder exists, so its files
 // wait in memory/onboarding/uploads (never committed).
 const ONBOARD_UPLOADS = 'onboarding';
@@ -3579,8 +3525,8 @@ const onboardFileRoute = (handler) => async (req, res) => {
     res.status(502).json({ error: err.message });
   }
 };
-app.post('/onboard/files/upload', onboardFileRoute((body) => ONBOARD_FILES.add(ONBOARD_UPLOADS, body)));
-app.post('/onboard/files/:id/delete', onboardFileRoute((body, req) => ONBOARD_FILES.remove(ONBOARD_UPLOADS, req.params.id)));
+// Photos and videos, and the TikTok inbox and YouTube uploads: routes/media.js.
+app.use(require('./routes/media')(DEPS));
 
 /* ---------- Tell us about your business (business-read.js) ---------- */
 // Set up my business and the Brand profile page: photos, screenshots, a PDF
