@@ -54,7 +54,7 @@ function claude(prompt) {
     const row = {
       id: c.id, group: c.group, text: c.text, expect: c.expect, action, reason: d.reason,
       language: ai ? ai.language : '', languageName: ai ? ai.languageName : '', understood: ai ? ai.understood : '',
-      uses: ai ? ai.uses : [], sure: ai ? ai.sure : null, reply: ai ? ai.reply : '', sent, ms: run.ms, error: run.error,
+      uses: ai ? ai.uses : [], sure: ai ? ai.sure : null, reply: ai ? ai.reply : '', sent, ms: run.ms, error: run.error, raw: ai ? '' : run.text.slice(0, 600),
       checks: {
         action: c.expect.includes(action),
         language: !c.lang || (ai && ai.language === c.lang),

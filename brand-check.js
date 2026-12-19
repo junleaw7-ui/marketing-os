@@ -43,12 +43,17 @@ function createBrandCheck({ library, brandPathOf, competitorsOf = () => [], now 
     const missing = (list) => [...new Set(list.map((x) => x.trim()))].filter((x) => !known.includes(squash(x)));
 
     if (/\[(NEED|your name|name|insert|tbc|todo)[^\]]*\]/i.test(text) || /\bTODO\b/.test(text)) warnings.push('Has an unfilled placeholder such as [NEED: ...] or [your name].');
-    const claim = text.match(/\b(best|no\.?\s?1|#1|most popular|guaranteed?|cheapest|number one)\b/i);
+    // "best" as advice ("the best size for you", "best regards") is not a claim (19 Dec 2026, Study H).
+    const claim = text.match(/\b(best(?!\s+(?:size|way|time|regards|wishes|one for you|for you))|no\.?\s?1|#1|most popular|guaranteed?|cheapest|number one)\b/i);
     if (claim) warnings.push(`Makes a claim that may be hard to prove: "${claim[0]}".`);
     const pressure = text.match(/(limited slots|sells? out|hurry|last chance|act now|don't miss)/i);
     if (pressure) warnings.push(`Uses pressure wording: "${pressure[0]}". Check it fits your brand.`);
     if (/send_.*(message|template|campaign)|broadcast/i.test(`${action.action || ''} ${action.summary || ''}`) && !/(STOP|unsubscribe|keluar|opt[- ]?out)/i.test(text)) warnings.push('No way to opt out (e.g. "Reply STOP").');
-    if (/https?:\/\//i.test(text)) warnings.push('Contains a link: open it once to check it works.');
+    // A link from the business's own Shop, facts or brand profile is known; any other is worth one look (19 Dec 2026, Study H).
+    const ownLinks = new Set([brand, brief, ...['facts', 'products', 'contacts', 'answers'].flatMap((k) => (lib[k] || []).flatMap((x) => [x.link, x.value, x.text, x.answer]))]
+      .flatMap((v) => String(v || '').match(/https?:\/\/[^\s)"'<>]+/gi) || []).map((u) => u.replace(/[.,;:!?]+$/, '').replace(/\/$/, '').toLowerCase()));
+    const newLink = (text.match(/https?:\/\/[^\s)"'<>]+/gi) || []).map((u) => u.replace(/[.,;:!?]+$/, '').replace(/\/$/, '')).find((u) => !ownLinks.has(u.toLowerCase()));
+    if (newLink) warnings.push(`Contains a link that is not in your Shop or brand profile (${newLink.slice(0, 80)}): open it once to check it works.`);
 
     const medical = [...text.matchAll(MEDICAL)][0];
     if (medical) warnings.push(`Sounds like a medical claim: "${medical[0]}". Say what the product is for, not what it cures.`);

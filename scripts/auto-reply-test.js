@@ -44,6 +44,14 @@ test('sends only when sure, citing real facts, with every number backed; ends wi
   assert.match(zh.text, /请回复「真人」。$/);
 });
 
+test('Study H fixes: emoji only is nothing to answer; the AI\'s hand-off guess counts only in a language it answers', () => {
+  assert.strictEqual(AUTO.decide({ ai: ai({ language: 'other', languageName: 'emoji' }), message: '👍', facts: FACTS, on: true }).action, 'none');
+  assert.strictEqual(AUTO.decide({ ai: ai({ language: 'other', languageName: 'Thai', wantsPerson: true }), message: 'แชมพูนี้ราคาเท่าไหร่ครับ', facts: FACTS, on: true }).action, 'tip');
+  assert.strictEqual(AUTO.decide({ ai: ai({ wantsPerson: true }), message: 'the bot no help, someone call me', facts: FACTS, on: true }).action, 'handoff');
+  assert.strictEqual(AUTO.decide({ ai: ai({ language: 'other' }), message: 'PERSON', facts: FACTS, on: true }).action, 'handoff');
+  assert.match(AUTO.buildPrompt({ message: 'x', facts: FACTS }), /Answer only what they asked/);
+});
+
 test('holds for a person: not sure, no facts used, a made-up fact id, a gap, or a number not in the facts', () => {
   const cases = [
     [ai({ reply: 'Yes we have stock.', uses: ['P1'], sure: false, missing: 'stock level' }), /Not in your facts: stock level/],
