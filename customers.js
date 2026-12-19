@@ -592,4 +592,4 @@ function toVcf(contacts, label = '') {
   ].filter(Boolean).join('\r\n')).join('\r\n') + '\r\n';
 }
 
-module.exports = { createCustomers, personOf, purchasesOf, rowBuyer, LOST_DAYS, PAID_RE, normalisePhone, normaliseEmail, parseAgreed, isStop, canGet, toVcf, LIST_SIZE };
+module.exports = { createCustomers, personOf, sameContact, keyOf, purchasesOf, rowBuyer, LOST_DAYS, PAID_RE, normalisePhone, normaliseEmail, parseAgreed, isStop, canGet, toVcf, LIST_SIZE };

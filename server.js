@@ -414,6 +414,8 @@ const SHOP = SHOPLIB.createShop({ root: ROOT, clientsDir: CLIENTS_DIR, library: 
 const CUSTOMERS = CUST.createCustomers({ root: ROOT, clientsDir: CLIENTS_DIR });
 const ISSUES = createImportIssues({ root: ROOT, clientsDir: CLIENTS_DIR });
 const INBOX = createInbox({ root: ROOT, clientsDir: CLIENTS_DIR });
+// customers and messages in index.db, for the Customers word search (records-index.js).
+const RECORDS = require('./records-index').createRecordsIndex({ root: ROOT, clientsDir: CLIENTS_DIR, customers: CUSTOMERS, inbox: INBOX });
 
 function resolveClientContext(clientName) {
   if (!CLIENT_NAME_RE.test(clientName)) return null;
@@ -2403,6 +2405,9 @@ app.get('/customers', mediaRoute(async (business) => {
   const contacts = CUSTOMERS.detailed(business, INBOX.list(business), { topicOf: (id) => tags[`m:${id}`] || '', sales });
   return { summary: { ...CUSTOMERS.summary(business), lost: contacts.filter((c) => c.lostHint).length }, contacts };
 }, { write: false }));
+// Customers who wrote these words in a message (the Customers search adds
+// them to the people matched by name, number or group). Read-only.
+app.get('/customers/search', mediaRoute((business, body, req) => RECORDS.search(business, String(req.query.q || '')), { write: false }));
 app.post('/customers/merge', mediaRoute((business, body) => CUSTOMERS.merge(business, String(body.keep || ''), String(body.other || ''))));
 
 const CUSTOMER_HINTS = {

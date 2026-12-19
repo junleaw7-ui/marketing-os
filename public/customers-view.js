@@ -34,7 +34,7 @@ async function renderCustomers(view) {
       <div class="dt-bar">
         <div class="dt-search${ui.q ? ' is-open' : ''}">
           <button type="button" class="dt-icon" id="cu-q-btn" aria-label="Search">${licon('search', 17)}</button>
-          <input type="search" id="cu-search" placeholder="Name, number, email or group" value="${escapeHtml(ui.q)}" aria-label="Search customers">
+          <input type="search" id="cu-search" placeholder="Name, number, group or words they wrote" value="${escapeHtml(ui.q)}" aria-label="Search customers">
         </div>
         <span class="dt-count" id="cu-count"></span>
         <div class="dt-tools">
@@ -89,7 +89,8 @@ async function renderCustomers(view) {
       && (!ui.apps.length || c.apps.some((a) => ui.apps.includes(a)))
       && (!ui.updates.length || ui.updates.includes(updatesKey(c)))
       && (!ui.hint || hintOf(c, ui.hint))
-      && (!f || [c.name, c.phone, c.email, c.tags.join(' '), c.topics.join(' '), ...Object.values(c.needs || {}).map((n) => n.text)].join(' ').toLowerCase().includes(f)));
+      && (!f || (ui.saidKeys && ui.saidQ === ui.q && ui.saidKeys.has(c.key))
+        || [c.name, c.phone, c.email, c.tags.join(' '), c.topics.join(' '), ...Object.values(c.needs || {}).map((n) => n.text)].join(' ').toLowerCase().includes(f)));
   };
   const sorted = (rows) => {
     const by = {
@@ -277,7 +278,23 @@ async function renderCustomers(view) {
   const searchBox = view.querySelector('.dt-search');
   const searchIn = document.getElementById('cu-search');
   document.getElementById('cu-q-btn').addEventListener('click', () => { searchBox.classList.add('is-open'); searchIn.focus(); });
-  searchIn.addEventListener('input', () => { ui.q = searchIn.value; ui.page = 0; draw(); });
+  // The server also finds who wrote these words in a message (records-index.js);
+  // those people join the list once its answer is back for the same words.
+  let saidTimer = null;
+  const askSaid = () => {
+    const q = ui.q.trim();
+    if (!q) { ui.saidKeys = null; ui.saidQ = ''; return; }
+    clearTimeout(saidTimer);
+    saidTimer = setTimeout(async () => {
+      try {
+        const out = await fetchJson(`/customers/search?client=${encodeURIComponent(client)}&q=${encodeURIComponent(q)}`);
+        if (ui.q.trim() !== q || !view.isConnected) return;
+        ui.saidKeys = new Set(out.keys || []); ui.saidQ = ui.q; draw();
+      } catch (err) { /* the name, number and group search still works */ }
+    }, 250);
+  };
+  searchIn.addEventListener('input', () => { ui.q = searchIn.value; ui.page = 0; draw(); askSaid(); });
+  if (ui.q.trim()) askSaid();
   searchIn.addEventListener('blur', () => { if (!searchIn.value) searchBox.classList.remove('is-open'); });
   const pops = [...view.querySelectorAll('[data-pop]')];
   const closePops = (except) => pops.forEach((b) => {
