@@ -50,7 +50,9 @@ alternative instead of complying silently.
 - Never publish, send an email, or post to social media directly —
   output is always a draft. Sending or publishing happens only when the
   owner approves a prepared action on the dashboard (on the post or the
-  message itself)
+  message itself). The one exception is AI auto-reply on customer
+  messages, which the server (never the model) sends by fixed rules, only
+  on apps the owner switched it on for
 - Never fabricate client results, testimonials, or statistics
 - Never promise pricing, packages, or availability not stated in the brief
 - Never imply an established track record, prior demand, or "usual"
@@ -176,12 +178,23 @@ the owner lets them in from Settings → **Team** (also in Needs you and the
 bell), picking Owner or Worker, or says no. The online copy has no
 sign-in. Each person has one of two roles: **Owner** (everything, including the money and the
 set-up: ad limits, Test or Real ads, ad targets, the team, connected apps,
-backups, the kind of business) and **Worker** (everything else: writing,
-photos and videos, messages, approving and sending what goes out, and
-starting an ad within the owner's limits). The server checks every change
-against the role before any route runs (`needs()` in `team.js`). Every send
-still waits for a person's **Approve**, and the activity log names who
-prepared and who approved.
+backups, the kind of business, AI auto-reply) and **Worker** (everything
+else: writing, photos and videos, and answering customer messages). Since 19
+Dec 2026 (a tester's point, the owner's choice) only the Owner approves a post
+or an ad: a worker prepares it and presses **Ask the owner** (Needs you and
+the bell); the owner approves, or says **Not this time** / cancels with a
+reason, which goes back to the worker ("Sent back"), who can change it and
+ask again. A worker may cancel only their own post. The server checks every
+change against the role before any route runs (`needs()` in `team.js`), and
+again at approve (`isPostOrAd`, `askOwner`, `sendBack` in `server.js`).
+Every post still waits for a person's **Approve**, and the activity log
+names who prepared and who approved.
+Many people at once (19 Dec 2026, `work-locks.js`): the first person to open
+a post's card holds it for 2 minutes while they work (renewed while open);
+anyone else sees "X is editing this post" and cannot change it until it is
+closed. Every Claude run goes through one waiting line (`CLAUDE_LINE`, at most
+`settings.json` `maxRuns`, 3 by default), and the page shows "Waiting in line"
+instead of the computer slowing down or crashing.
 The sign-in page (13 Dec 2026, `team-pages.js`, `public/signin.js`,
 `public/signin.css`) is one centred card after the DLMI sign-in: one form for
 everyone (the account decides the role, and the dashboard says "Signed in as
@@ -218,7 +231,7 @@ Actions expire after 72 hours, the pause switch in Settings stops all
 sending and posting at once, and every proposal, decision and result is
 written to `logs/actions.log`, which Business → **Activity** (`activity.js`)
 reads back: what went out, when, who approved it. There is no auto-approve
-and no Outbox page. Anything cut off half-way by a stop is marked failed on
+for posts or ads and no Outbox page. Anything cut off half-way by a stop is marked failed on
 the next start, never sent again by itself. The design follows pendpost (github.com/pendpost/pendpost, MIT),
 except that approving is never a tool the model can call.
 
@@ -566,6 +579,61 @@ values; reduced motion stops all of it). `layout.css` holds the page
 widths, breakpoints (640/768/1024/1280) and the menu, which slides over the
 page below 1024 px.
 
+**AI auto-reply** (19 Dec 2026, a tester's point, the owner's choice after the
+Shopee and Lazada chat helpers; `auto-reply.js`, `auto-reply-run.js`). Off until
+the owner switches it on per app (Settings → AI auto-reply: WhatsApp,
+Instagram, Messenger, Gmail). Each new message is read once by Claude, which
+returns JSON only (language, what they asked, what they want, a reply from the
+numbered Library and Shop facts, which facts it used, sure or not); it never
+gets a send tool. The server then decides by fixed rules (`decide`): it sends
+only when every fact used exists, every number in the reply is in those facts
+or the message, nothing is left as [NEED: ...] and the brand check passes,
+ending with "Want to talk to our team instead? Reply PERSON." (BM and Chinese
+too). Otherwise it waits for a person and sends a holding note (once in 12
+hours, with the reply standard's hours). A customer who types PERSON, ORANG or
+真人, or asks for a human, gets "a person will reply" and the AI stays quiet in
+that chat until someone presses **Give back to AI**. A message in another
+language gets one tip a day to write in English, BM or Chinese. Short forms,
+Cantonese and Manglish are read. Each sent reply shows **Sent by AI** and
+**Was this right?**; Wrong saves the right answer to the Library. The pause
+switch stops it, and only messages from the last 24 hours are answered.
+Instagram and Messenger direct messages and Page comments come in through
+Meta's webhook (`connectors/meta-dm`, `GET/POST /webhooks/meta`, signed with
+META_APP_SECRET) and are answered through the Page (`meta-dm` executor, 24-hour
+window). Messages → **Test chat** (`public/test-chat-view.js`) types as a
+customer and shows what would be answered and why; nothing is sent and test
+messages stay out of the Inbox, Customers and Insights. Study H
+(`scripts/eval-auto-reply.js`, `evaluation/auto-reply-languages.json`) runs the
+same steps on 29 messages in every language with real Claude.
+**Comments** on the business's own Facebook and Instagram posts are read with
+the hourly numbers (`readComments` in `connectors/meta-post/publisher.js`) and
+sorted by the same AI read into question, buying, complaint, praise or noise:
+useful ones (question, buying, complaint) go to the Inbox and Customers and
+feed customer topics; the post's Results step counts them with **Answer
+them**. Comments are never answered by AI.
+**Customers are linked records** (`docs/DATA_MODEL.md`, an ER diagram): each
+customer links to their messages, comments, what they want (product, problem,
+budget or price worry, open question and when, newest first, each with the
+message it came from) and purchases matched from the sales sheets by phone or
+email. The data stays in JSON files.
+**Ask AI** (`ask-ai.js`, `public/ask-ai-view.js`) is a button at the bottom
+right of every page that opens a chat: the owner asks what to do or why (e.g.
+"why does Instagram get more views than Facebook?"). The server gives Claude
+only the numbers it counted (posts by app over 90 days, each post, messages,
+topics, sales, followers, what past posts showed) and the brand profile; a
+number in the answer that is not in them becomes "–". Each answer says whether
+it fits the business and offers at most two buttons, only to open a listed
+page or start a post. Nothing posts, sends or spends from it. Rules guard, AI
+suggests: Overview's **Do this first** stays a fixed-rule card, with **Ask AI
+what else** beside it.
+**Fits your business?** (`fit-check.js`, `public/fit-check-view.js`) is a
+button on each Idea, each competitor point in What's new and each saved
+competitor ad: Claude says yes, partly or no and which Shop product it is
+about; fixed rules drop a product not in the Shop, turn yes into partly when
+none is named, take out numbers not in the item, and mark anything that
+promises a result or a cure **Careful**. Trend finds already carry their own
+fit lines, and each customer message carries one from the auto-reply read.
+
 Posting to Facebook and Instagram is done by Marketing OS itself
 (`connectors/meta-post`), for the owner, never by skills: Post on a
 post lets the owner pick the exact text, photo and time (or Now), the Check step asks Meta what the Page token may do, and one confirm
@@ -601,10 +669,11 @@ answers on the multi-app ads design): Settings → Ads holds the month's
 money, and for each app a cap and a most-for-one-ad (an app with no cap is
 off; caps may add up past the pot, none above it; TikTok's most-for-one-ad
 starts at its smallest ad for 3 days, from today's USD rate, `fx-rate.js`).
-Within the limits anyone approves and the owner hears in the bell; over a
-cap or the most-for-one-ad only the owner approves (`ownerOnlyWhy` in
-`server.js`, logged "over a limit"; a worker presses **Ask the owner**, it
-waits in Needs you); over the pot nobody does until the owner raises it.
+Only the owner approves an ad (19 Dec 2026; before, workers could within
+the limits): a worker presses **Ask the owner** and it waits in Needs you;
+over a cap or the most-for-one-ad the approval is logged "over a limit"
+(`ownerOnlyWhy` in `server.js`); over the pot nobody approves until the
+owner raises it.
 Each ad holds its whole budget from Approve until its real spend is final.
 TikTok (Spark Ads, `connectors/tiktok-ads`) and YouTube (Google Ads Demand
 Gen, `connectors/google-ads`) are run by the server like Meta (`app-ads.js`),
@@ -672,7 +741,7 @@ a draft's prompt.
 **Start it**
 1. Follow "Local setup" in `README.md`. Claude Code must be installed and
    signed in, because drafts run through its `claude` command.
-2. Run `npm test`. All 50 suites should pass.
+2. Run `npm test`. All 54 suites should pass.
 3. Run `npm start` and open http://127.0.0.1:3000. Restart after changing
    `server.js` or `.env`.
 4. Read `docs/OWNER_WALKTHROUGH.md` to learn the screens, and
@@ -686,6 +755,10 @@ a draft's prompt.
   page) and `logbook/`.
 
 **Still to do**
+- AI auto-reply (19 Dec 2026): tried only with stand-ins for WhatsApp, Gmail
+  and Meta, plus Study H with real Claude (nothing sent). Before switching it
+  on for a real app, set up Meta's webhook (`docs/APP_SETUP.md`, Instagram and
+  Messenger messages) and send one message from a phone with the owner there.
 - AP Hair's own Page: `.env` on the owner's computer still holds a test
   Page. Put in AP Hair's Page ID, Page token and Instagram ID, then make
   one real post with the owner there. No post has gone out for real yet.

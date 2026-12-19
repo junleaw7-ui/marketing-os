@@ -154,6 +154,29 @@ You need a phone number that is **not** used in the WhatsApp or WhatsApp Busines
 
 WhatsApp's own rules: a reply from here works within 24 hours of the customer's last message. After that Send opens WhatsApp with the reply ready instead. Sending to a broadcast list needs message templates that Meta approves and a fee for each message, so broadcasts stay a guided send (Posts → Who gets it).
 
+## Instagram and Messenger messages
+
+App id: `meta-dm`
+
+With this on, Instagram and Messenger direct messages, and comments on the Page's and Instagram's posts, arrive in Messages. **Send** replies to a direct message through the Page, and AI auto-reply can answer them when the owner switches it on. Comments are only read and sorted: a person answers them on the post.
+
+It uses the same Page and token as **Facebook and Instagram posting** (`META_PAGE_ID`, `META_PAGE_ACCESS_TOKEN`, `META_IG_USER_ID`; set that up first).
+
+1. In your Meta app add the **Messenger** and **Instagram** products (developers.facebook.com → your app → **Add product**).
+2. Give the Page token these permissions as well: `pages_messaging`, `pages_read_engagement`, `pages_manage_metadata`, `instagram_basic`, `instagram_manage_messages`, `instagram_manage_comments`. Make the token again in Graph API Explorer or under System users with them ticked, and put it in `.env`.
+3. Copy the **App secret** from **App settings → Basic**.
+4. Add two lines to .env, then restart Marketing OS:
+   - `META_APP_SECRET=` the secret from step 3
+   - `META_VERIFY_TOKEN=` any phrase you make up
+5. Let Meta reach this computer: run `cloudflared tunnel --url http://localhost:3000` and keep it open. In the app's **Webhooks** settings, for **Page** set the callback URL to the printed address plus `/webhooks/meta`, with your phrase from step 4, and subscribe to **messages** and **feed**. For **Instagram** use the same address and subscribe to **messages** and **comments**. Then subscribe the Page to the app (Messenger → Settings → **Add or remove Pages**).
+6. In **Connected apps**, switch **Instagram and Messenger messages** on for the business that owns the Page.
+7. Test: from another account, send the Page a message and comment on a post. Both show in Messages; the comment is sorted (question, buying, complaint, praise or noise).
+8. AI auto-reply: Settings → **AI auto-reply** (owner only). Try Messages → **Test chat** first, then switch on one app at a time.
+
+Meta's own rules: a reply through the Page works within 24 hours of the customer's last message, and is at most 1,000 characters. The free tunnel address changes each time it restarts, so set it again in Webhooks then.
+
+Not yet run with a real Page: only with stand-in messages.
+
 ## Save from Chrome (competitors' ads)
 
 Puts a **Save to Marketing OS** button on each ad in Facebook Ad Library. It
