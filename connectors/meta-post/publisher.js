@@ -91,7 +91,7 @@ function createPublisher({ root, actions, settings, labelFor, paused = () => fal
       return { enabled: false, linked: false, allowed: false, mode: 'live', envName: name, reason: `${labelFor(business)}'s Facebook Page is not connected yet. The steps are in docs/APP_SETUP.md, under Facebook and Instagram posting.` };
     }
     if (!isLinked(business)) {
-      return { enabled: true, linked: false, allowed: false, mode: 'live', reason: `Facebook and Instagram posting is switched off for ${labelFor(business)}. Switch it on in Connected apps in the menu to post from here.` };
+      return { enabled: true, linked: false, allowed: false, mode: 'live', reason: `Facebook and Instagram posting is switched off for ${labelFor(business)}. Switch it on in Settings → Connected apps to post from here.` };
     }
     const hit = PERMS.get(business || '');
     if (!hit) permsFor(business).catch(() => {});

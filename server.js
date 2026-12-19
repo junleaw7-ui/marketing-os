@@ -396,6 +396,7 @@ function buildSkillIndex() {
 
 const SKILL_INDEX = buildSkillIndex();
 const CONNECTORS = createConnectors(ROOT);
+const ENV_KEYS = require('./env-keys').createEnvKeys({ root: ROOT, catalog: () => CONNECTORS.catalog(), settings: SETTINGS, writeSafe });
 const OUTPUT_DIR = path.join(ROOT, 'memory', 'obsidian-vault', 'output');
 const CLIENTS_DIR = path.join(ROOT, 'clients');
 // The business the root CLAUDE.md/BRAND.md/MEMORY.md belong to ('' in the API).
@@ -1365,7 +1366,7 @@ function emailPostStatus(business) {
   return {
     ready, from: ready ? process.env.GMAIL_USER : '', count: sum.email,
     tags: sum.tags.map((t) => ({ tag: t.tag, count: CUSTOMERS.broadcastLists(business, { tag: t.tag, channel: 'email' }).count })).filter((t) => t.count),
-    reason: ready ? '' : 'Switch Gmail on for this business with Connected apps in the menu to send email posts from here.',
+    reason: ready ? '' : 'Switch Gmail on for this business in Settings → Connected apps to send email posts from here.',
   };
 }
 
@@ -1532,6 +1533,38 @@ app.put('/connectors/:id', (req, res) => {
   res.json(result);
 });
 
+// Settings → Connected apps → Connect (env-keys.js): which keys an app needs
+// and whether each is set. Values never come back to the page.
+app.get('/connectors/:id/keys', (req, res) => {
+  const clientName = typeof req.query.client === 'string' ? req.query.client : '';
+  if (!isKnownBusiness(clientName)) return res.status(400).json({ error: 'Unknown business.' });
+  const fields = ENV_KEYS.fields(req.params.id, clientName);
+  if (!fields) return res.status(404).json({ error: 'This app has no keys to add here.' });
+  res.set('Cache-Control', 'no-store').json({ fields });
+});
+
+// The owner's (team.js: /connectors/ is set-up): save the keys pasted in,
+// keep the rest of .env, then say whether the app is ready.
+app.post('/connectors/:id/keys', (req, res) => {
+  if (PREVIEW || ONLINE) return res.status(403).json({ error: 'This needs Marketing OS installed on your own computer.' });
+  const { clientName = '', values = {} } = req.body || {};
+  if (!isKnownBusiness(clientName)) return res.status(400).json({ error: 'Unknown business.' });
+  if (!values || typeof values !== 'object' || Array.isArray(values)) return res.status(400).json({ error: 'Paste at least one key first.' });
+  let out;
+  try { out = ENV_KEYS.save(req.params.id, clientName, values); } catch (err) { return res.status(500).json({ error: `Could not save the keys: ${err.message}` }); }
+  if (out.error) return res.status(400).json(out);
+  logLine('connectors.log', `${new Date().toISOString()} keys ${req.params.id} ${clientName || 'root'} ${out.saved} saved by ${memberName(req) || 'owner'}`);
+  const app = CONNECTORS.list(clientName).find((a) => a.id === req.params.id) || ENV_KEYS.extra(clientName).find((a) => a.id === req.params.id);
+  res.json({ ok: true, fields: out.fields, status: app ? app.status : 'needs-setup' });
+});
+
+// Settings → AI keys: keys that are not a connected app (Gemini).
+app.get('/ai-keys', (req, res) => {
+  const clientName = typeof req.query.client === 'string' ? req.query.client : '';
+  if (!isKnownBusiness(clientName)) return res.status(400).json({ error: 'Unknown business.' });
+  res.set('Cache-Control', 'no-store').json(ENV_KEYS.extra(clientName));
+});
+
 // A quick, read-only check that an app's server starts and answers.
 app.post('/connectors/:id/test', async (req, res) => {
   const startedAt = Date.now();
@@ -1541,7 +1574,7 @@ app.post('/connectors/:id/test', async (req, res) => {
       const mails = await readGmail({ user: process.env.GMAIL_USER, pass: process.env.GMAIL_APP_PASSWORD });
       return res.json({ ok: true, summary: `Signed in to Gmail. ${mails.length} email${mails.length === 1 ? '' : 's'} from people in the last 7 days; nothing was marked read.`, appCalls: [], ms: Date.now() - startedAt, unclassified: [] });
     } catch (err) {
-      return res.status(502).json({ error: /auth|credentials|login/i.test(err.message || '') ? 'Gmail refused the sign-in. Check GMAIL_USER and the App Password in .env.' : `Could not reach Gmail: ${err.message}` });
+      return res.status(502).json({ error: /auth|credentials|login/i.test(err.message || '') ? 'Gmail refused the sign-in. Check the Gmail address and App password in Settings → Connected apps.' : `Could not reach Gmail: ${err.message}` });
     }
   }
   const connectorRun = CONNECTORS.forRun(null, null, { onlyId: req.params.id, readOnly: true });
@@ -1881,7 +1914,7 @@ app.post('/inbox/:id/gmail', async (req, res) => {
     res.json({ message });
   } catch (err) {
     logLine('errors.log', `[${new Date().toISOString()}] [gmail ${action}] ${err.message}`);
-    const msg = /auth|credentials|login/i.test(err.message || '') ? 'Gmail refused the sign-in. Check GMAIL_USER and the App Password in .env.' : err.message;
+    const msg = /auth|credentials|login/i.test(err.message || '') ? 'Gmail refused the sign-in. Check the Gmail address and App password in Settings → Connected apps.' : err.message;
     res.status(/cannot be found|Unknown|Type a label/.test(err.message) ? 400 : 502).json({ error: msg });
   }
 });
@@ -1904,7 +1937,7 @@ const gmailChecked = {};
 app.post('/inbox/check-gmail', async (req, res) => {
   const business = inboxBusiness(req, res);
   if (business === null) return;
-  if (!gmailOn(business)) return res.status(400).json({ error: 'Switch Gmail on for this business first, with Connected apps in the menu.' });
+  if (!gmailOn(business)) return res.status(400).json({ error: 'Switch Gmail on for this business first, in Settings → Connected apps.' });
   // At most once a minute per business: Gmail limits how often it can be asked.
   if (Date.now() - (gmailChecked[business] || 0) < 60 * 1000) return res.json({ added: 0, skipped: true });
   gmailChecked[business] = Date.now();
@@ -1913,7 +1946,7 @@ app.post('/inbox/check-gmail', async (req, res) => {
   } catch (err) {
     gmailChecked[business] = 0;
     logLine('errors.log', `[${new Date().toISOString()}] [gmail read] ${err.message}`);
-    const msg = /auth|credentials|login/i.test(err.message || '') ? 'Gmail refused the sign-in. Check GMAIL_USER and the App Password in .env.' : `Could not read Gmail: ${err.message}`;
+    const msg = /auth|credentials|login/i.test(err.message || '') ? 'Gmail refused the sign-in. Check the Gmail address and App password in Settings → Connected apps.' : `Could not read Gmail: ${err.message}`;
     res.status(502).json({ error: msg });
   }
 });
@@ -3425,18 +3458,37 @@ function learnView(business) {
 }
 
 // The plan, with each task as a post card.
+// Which posts the Posts page lists (19 Dec 2026, the owner's choice): every
+// post of the week being planned, every post of any week that has not gone
+// out yet (so a weekend's posts stay on it once Monday's week is planned, and
+// the Calendar, Search and Needs you always find the post they open), and
+// posts that went out in the last 7 days, whose numbers are still to add.
+// Older posts that went out are in Past posts.
+const POSTS_RECENT_MS = 7 * 24 * 3600 * 1000;
+function onPostsPage(view, week, result, now = Date.now()) {
+  if (view.week === week) return true;
+  const out = view.stage === 'sent' || view.stage === 'done' || Boolean(result && result.posted);
+  if (!out) return true;
+  const at = Date.parse((result && result.postedAt) || view.doneAt || view.postAt || '');
+  return Number.isFinite(at) && now - at <= POSTS_RECENT_MS;
+}
+
 function planView(business) {
-  const { week, label, upcoming, plan } = PLANS.current(business);
+  const { week, label, upcoming, plan: current } = PLANS.current(business);
   let learn = null;
   try { learn = learnView(business); } catch (err) { /* facts are optional */ }
-  if (!plan) return { week, label, upcoming, plan: null, learn };
+  const every = PLANS.allTasks(business);
+  if (!every.length) return { week, label, upcoming, plan: null, learn };
   const sends = sendsByDraft();
   const actions = ACTIONS.list(business);
   let items = [];
   try { items = MEDIA.list(business); } catch (err) { /* no media yet */ }
   const byId = allPostResults(business, actions);
   const inboxNow = INBOX.list(business);
-  const tasks = plan.tasks.map((t) => postView(business, t, sends, actions, items, byId, inboxNow));
+  const tasks = every.map((t) => postView(business, t, sends, actions, items, byId, inboxNow))
+    .filter((v) => onPostsPage(v, week, byId.get(v.id)));
+  if (!current && !tasks.length) return { week, label, upcoming, plan: null, learn };
+  const plan = current || { week, createdAt: '', posts: null, notes: '', planDraft: '', review: '', tasks: [] };
   const campaigns = [...new Set(tasks.map((t) => t.campaign).filter(Boolean))];
   // The day each campaign is for: the owner's own date, else the day of its
   // last planned or scheduled post.
@@ -3513,6 +3565,19 @@ app.get('/plan', async (req, res) => {
   res.json(planView(business));
 });
 
+// One post as its card, from any week: the Calendar opens it over itself.
+app.get('/plan/tasks/:id', async (req, res) => {
+  await syncScheduled();
+  const business = planBusiness(req.query.client);
+  if (business === null) return res.status(400).json({ error: 'Unknown business.' });
+  const t = PLANS.allTasks(business).find((x) => x.id === req.params.id);
+  if (!t) return res.status(404).json({ error: 'That post is not there any more.' });
+  const actions = ACTIONS.list(business);
+  let items = [];
+  try { items = MEDIA.list(business); } catch (err) { /* no media yet */ }
+  res.json({ task: postView(business, t, sendsByDraft(), actions, items, allPostResults(business, actions)) });
+});
+
 // Plan this week: one Content Strategy & Bets run for this week only. Its
 // draft is saved like any other; the planned items become tasks.
 app.post('/plan', async (req, res) => {
@@ -3576,7 +3641,7 @@ app.patch('/plan/tasks/:id', (req, res) => {
   const { done, media, campaign, postAt, link } = req.body;
   // A photo or video added to a post must be one of this business's own.
   if (media && !MEDIA.list(business).some((i) => i.id === media && i.file)) return res.status(400).json({ error: 'That photo or video is not in this business\'s Photos & videos.' });
-  const before = ((PLANS.current(business).plan || {}).tasks || []).find((t) => t.id === req.params.id);
+  const before = PLANS.allTasks(business).find((t) => t.id === req.params.id);
   const out = PLANS.updateTask(business, req.params.id, {
     done: done === undefined ? undefined : Boolean(done),
     media: media === undefined ? undefined : String(media || ''),
@@ -3748,8 +3813,8 @@ app.post('/media/canva', mediaRoute((b, body) => {
   const line = oneLine(body.line, 300);
   const prompt = oneLine(body.prompt, 600);
   const aspect = typeof body.aspect === 'string' ? body.aspect : '1:1';
-  const task = body.postId ? ((PLANS.current(b).plan || {}).tasks || []).find((t) => t.id === body.postId) : null;
-  if (body.postId && !task) return { error: 'That post is not in this week\'s plan.' };
+  const task = body.postId ? PLANS.allTasks(b).find((t) => t.id === body.postId) : null;
+  if (body.postId && !task) return { error: 'That post is no longer on Posts.' };
   if (mode === 'words-design' && !headline) return { error: 'Write the headline first (Write the prompt can fill it in).' };
   if (mode.startsWith('ai') && !prompt) return { error: 'Write the prompt first.' };
   const needsPhoto = mode === 'photo-design' || mode === 'ai-product';
@@ -4357,7 +4422,7 @@ function igReader(business) {
 }
 async function readInstagram(business, username) {
   const creds = igReader(business);
-  if (!creds || !creds.igUserId) return { error: 'Instagram numbers need a connected Facebook Page with an Instagram account (switch on Facebook and Instagram posting with Connected apps in the menu).' };
+  if (!creds || !creds.igUserId) return { error: 'Instagram numbers need a connected Facebook Page with an Instagram account (switch on Facebook and Instagram posting in Settings → Connected apps).' };
   const fields = `business_discovery.username(${username}){username,name,biography,followers_count,media_count,profile_picture_url,media.limit(20){caption,like_count,comments_count,timestamp,permalink,media_type,media_url,thumbnail_url}}`;
   const url = `https://graph.facebook.com/${process.env.META_GRAPH_VERSION || 'v23.0'}/${creds.igUserId}?fields=${encodeURIComponent(fields)}&access_token=${encodeURIComponent(creds.token)}`;
   let data;
@@ -4871,8 +4936,8 @@ app.post('/films/start', mediaRoute(async (b, body) => {
 // Plan my week: an Ad film for each video post of the week that has none,
 // planned and drawn up to the one stop (no clip is made here).
 app.post('/films/week', mediaRoute(async (b, body) => {
-  const cur = PLANS.current(b);
-  const tasks = ((cur.plan && cur.plan.tasks) || []).filter((t) => VIDEO_TASK(t) && !t.testOf && !t.done && !t.media && !FILMS.byPost(b, t.id));
+  // The video posts on Posts (planView), the same ones its "Make the videos for me" counts.
+  const tasks = ((planView(b).plan || {}).tasks || []).filter((t) => VIDEO_TASK(t) && !t.testOf && !t.done && !t.media && !FILMS.byPost(b, t.id));
   if (!tasks.length) return { error: 'This week has no video posts waiting for a video.' };
   const productId = filmProduct(b, String(body.productId || ''));
   if (!productId) return { error: 'Add a photo of your product first (Photos & videos → Your product).' };
@@ -5037,10 +5102,10 @@ app.post('/canva/make', mediaRoute(async (b, body) => {
 app.get('/canva/designs', mediaRoute((b, body, req) => ({ items: CANVA.list(b, req.query.draft), jobs: CANVA.jobsFor(b, req.query.draft) }), { write: false }));
 app.post('/canva/:id/refresh', mediaRoute((b, body, req) => CANVA.refresh(b, req.params.id)));
 
-// The post of this week a draft belongs to ('' for older ones, which the
-// Posts page does not show).
-function thisWeekPost(business) {
-  const ids = new Set(((PLANS.current(business).plan || {}).tasks || []).map((t) => t.id));
+// The post on the Posts page a draft belongs to ('' for older posts that
+// went out, which only Past posts shows).
+function thisWeekPost(business, tasks = (planView(business).plan || {}).tasks || []) {
+  const ids = new Set(tasks.map((t) => t.id));
   const map = PLANS.postsByDraft(business);
   return (draft) => (map[draft] && ids.has(map[draft].id) ? map[draft].id : '');
 }
@@ -5135,7 +5200,7 @@ app.get('/needs', mediaRoute(async (b, body, req) => {
     designs: CONNECTORS.list(b).some((x) => x.id === 'canva') ? CANVA.list(b) : [],
     posts: (() => {
       const actions = ACTIONS.list(b);
-      return ((PLANS.current(b).plan || {}).tasks || []).filter((t) => t.postAt).map((t) => ({
+      return week.filter((t) => t.postAt).map((t) => ({
         id: t.id, topic: t.topic, platform: t.platform, postAt: t.postAt, done: t.done,
         scheduled: Boolean(t.draft) && actions.some((a) => a.draft === t.draft && ['pending', 'scheduled', 'done', 'published', 'sent'].includes(a.status)),
       }));
@@ -5145,7 +5210,7 @@ app.get('/needs', mediaRoute(async (b, body, req) => {
     metaLinked: Boolean(meta && meta.linked),
     paused: actionsPaused(),
     backup: BACKUPS ? BACKUPS.status() : null,
-    postOf: thisWeekPost(b),
+    postOf: thisWeekPost(b, week),
     role: shownRole(req),
     joining: TEAM.list().filter((m) => m.waiting).length,
     followUps: FUNNEL.followUps({ messages: INBOX.list(b), contacts: CUSTOMERS.list(b) }),

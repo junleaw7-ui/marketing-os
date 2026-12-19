@@ -264,7 +264,7 @@
       view.innerHTML = `${controls()}
         <div class="empty-state">
           <p><b>No ad account connected for ${esc(clientLabel(client))}.</b></p>
-          <p>AP Hair: add <code>META_AD_ACCOUNT_ID</code> and <code>META_ADS_ACCESS_TOKEN</code> (with <code>ads_read</code> only) to .env, and switch Meta on in <button type="button" class="link-btn" data-open-apps>Connected apps</button>. Or switch on <b>Business records</b> there to use the ad results kept on this computer.</p>
+          <p>Add your ad account ID and an ads read key under <b>Meta</b> in <button type="button" class="link-btn" data-open-apps>Connected apps</button> (Connect), and switch Meta on. Or switch on <b>Business records</b> there to use the ad results kept on this computer.</p>
         </div>`;
       bindControls();
       return;

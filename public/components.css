@@ -3130,3 +3130,29 @@ html.dark .tc-in { background: #005c4b; color: #e9edef; }
 .ib-app-n { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--tomato); color: #161514; font: 700 var(--fs-xs)/18px var(--font); text-align: center; }
 .ib-app-n[hidden] { display: none; }
 @media (max-width: 767px) { .ib-apps { margin-right: -16px; padding-right: 16px; } }
+
+/* ---------- Settings: four tabs, Connect an app (settings-view.js) ---------- */
+.settings-pane[hidden] { display: none; }
+.settings-wide { grid-column: 1 / -1; margin-top: 8px; }
+.app-item + .app-item { border-top: 1px solid var(--border); }
+.app-row.is-off .app-row-name { color: var(--text-secondary); }
+.app-row-name small { display: block; font-weight: 400; }
+.app-connect { flex: none; font-size: var(--fs-sm); }
+.app-keys { display: grid; gap: 10px; margin: 2px 8px 12px 48px; padding: 14px; border: 1px solid var(--border); border-radius: 10px; background: var(--canvas); }
+.app-keys .brief-label { margin: 0; }
+.app-keys input { width: 100%; }
+.app-key-set { color: var(--grass); font-weight: 600; display: inline-flex; align-items: center; gap: 3px; }
+.app-keys-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.auto-link { flex: none; min-height: 34px; padding: 0 12px; font-size: var(--fs-sm); }
+@media (max-width: 640px) {
+  .set-tabs { flex: 1; overflow-x: auto; }
+  .set-tabs button { white-space: nowrap; }
+  .app-keys { margin-left: 0; }
+}
+.settings-pane button[data-save-style]:disabled { opacity: 0.45; box-shadow: none; transform: none; cursor: default; }
+.settings-pane { align-items: start; }
+@media (min-width: 1100px) { #set-p-apps #settings-apps { grid-column: span 2; grid-row: span 3; } }
+.app-keys .brief-label > span { display: block; margin-bottom: 4px; font-size: var(--fs-sm); font-weight: 600; color: var(--ink); }
+.app-keys input { box-sizing: border-box; min-height: 40px; padding: 0 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--ink); font: var(--fs-md) var(--font); }
+.app-keys input:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+.app-keys-foot .run-btn { width: auto; }

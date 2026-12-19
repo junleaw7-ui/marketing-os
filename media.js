@@ -842,7 +842,7 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
   }
 
   async function generateImages(business, { sourceId, preset, scene, aspect, count, draft, postId, pose } = {}) {
-    if (!geminiKey()) return { error: 'Gemini is not set up: add GEMINI_API_KEY to .env and restart the dashboard.' };
+    if (!geminiKey()) return { error: 'Gemini is not set up: add its key in Settings → Apps and team → AI keys.' };
     if (!PRESETS[preset]) return { error: 'Pick a kind of photo.' };
     if (!ASPECTS[aspect]) return { error: 'Pick a size.' };
     const n = Math.min(4, Math.max(1, Number(count) || 1));
@@ -1487,7 +1487,7 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
     const p = makePlan(business, body);
     if (p.error) return p;
     const { base, mode, change, fresh, ai } = p;
-    if (!geminiKey()) return { error: 'Gemini is not set up (it records the voice): add GEMINI_API_KEY to .env and restart the dashboard.' };
+    if (!geminiKey()) return { error: 'Gemini is not set up (it records the voice): add its key in Settings → Apps and team → AI keys.' };
     if (ai.length && !hfKey()) return { error: 'Higgsfield is not set up for AI shots: add HF_CREDENTIALS to .env.local and restart, or choose Moving photos.' };
     const s = usableSource(business, base ? base.parentId : body.sourceId);
     if (s.error) return s;
@@ -1599,7 +1599,7 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
   // product put back over the drawn one; one with no product needs no check.
   const PERSON_RULES = 'Any person is a believable adult, natural and respectful, dressed modestly for Malaysia, with a calm, natural expression; no celebrity or real person. No words, letters, logos or watermarks anywhere.';
   async function drawPicture(business, { prompt, aspect = '9:16', productId = '', productMode = 'exact', base = '', refs = [], title = '', meta = {}, look = null, after = '', sketch = '', saveTo = '' } = {}) {
-    if (!geminiKey()) return { error: 'Gemini is not set up: add GEMINI_API_KEY to .env and restart the dashboard.' };
+    if (!geminiKey()) return { error: 'Gemini is not set up: add its key in Settings → Apps and team → AI keys.' };
     if (!CANVAS[aspect]) return { error: 'Pick a size.' };
     const u = usage();
     if (u.images + 1 > cfg.dailyImages) return { error: `Today's limit of ${cfg.dailyImages} AI photos is reached (${u.images} made). It resets tomorrow, or change media.dailyImages in settings.json.` };
@@ -1697,7 +1697,7 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
   // checked last one (endId), so the action really happens. Saved as `out`.
   async function filmClip(business, { frameId, endId = '', prompt, secs = 3, out, engine = cfg.filmEngine } = {}) {
     const omni = engine === 'omni';
-    if (omni ? !geminiKey() : !hfKey()) throw new Error(omni ? 'Gemini is not set up: add GEMINI_API_KEY to .env and restart.' : 'Higgsfield is not set up: add HF_CREDENTIALS to .env.local and restart.');
+    if (omni ? !geminiKey() : !hfKey()) throw new Error(omni ? 'Gemini is not set up: add its key in Settings → Apps and team → AI keys.' : 'Higgsfield is not set up: add HF_CREDENTIALS to .env.local and restart.');
     const pics = [frameId, endId].filter(Boolean).map((id) => {
       const p = getItem(business, id);
       if (!p || !p.file) throw new Error('A picture for this shot is missing.');

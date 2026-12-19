@@ -63,7 +63,8 @@
     "test:work-locks": "node scripts/work-locks-test.js",
     "test:ask-ai": "node scripts/ask-ai-test.js",
     "test:fit-check": "node scripts/fit-check-test.js",
-    "test:auto-reply": "node scripts/auto-reply-test.js"
+    "test:auto-reply": "node scripts/auto-reply-test.js",
+    "test:env-keys": "node scripts/env-keys-test.js"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",

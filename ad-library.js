@@ -339,7 +339,7 @@ function createAdLibrary({ root, clientsDir, env = process.env, fetchFn = (...a)
   async function watch(business, id, step = () => {}) {
     const a = get(business, id);
     if (!a) return { error: 'That ad is not in the library.' };
-    if (!geminiKey()) return { error: 'Gemini is not set up: add GEMINI_API_KEY to .env and restart the dashboard.' };
+    if (!geminiKey()) return { error: 'Gemini is not set up: add its key in Settings → Apps and team → AI keys.' };
     const l = readLink(a.link);
     if (!a.file && !a.images.length && !l.watchable) return { error: `${a.where} links can't be opened by Gemini. Drop a screen recording or screenshots of the ad.` };
     const dir = dirFor(business);

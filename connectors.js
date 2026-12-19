@@ -108,6 +108,7 @@ function createConnectors(root) {
         linked: appState === 'ready' && isLinked(state, id, clientName),
         skills: entry.skills || {},
         setup: entry.setup || [],
+        keys: Array.isArray(entry.requiredEnv) && entry.requiredEnv.length > 0,
         credit: entry.credit || '',
         readTools: entry.readTools || [],
         draftTools: entry.draftTools || [],
@@ -122,7 +123,10 @@ function createConnectors(root) {
     const { state: appState } = status(entry);
     if (appState === 'retired') return { error: `${entry.name} is no longer used.` };
     if (appState === 'coming-next') return { error: `${entry.name} is not available yet.` };
-    if (appState !== 'ready') return { error: `${entry.name} is not set up on this computer yet. The steps are in docs/APP_SETUP.md.` };
+    if (appState !== 'ready') {
+      const keys = (entry.requiredEnv || []).some((n) => !process.env[n]);
+      return { error: keys ? `${entry.name} is not connected yet: press Connect beside it and paste its keys.` : `${entry.name} is not set up on this computer yet. The steps are in docs/APP_SETUP.md.` };
+    }
     const state = readState();
     const current = new Set((state[id] && state[id].linked) || []);
     if (linked) current.add(clientName || ''); else current.delete(clientName || '');
@@ -322,7 +326,7 @@ function createConnectors(root) {
     return liveTools.filter((t) => prefix.test(t)).map((t) => t.replace(prefix, '')).filter((t) => !known.has(t));
   }
 
-  return { list, setLinked, forRun, forTools, parseStream, unclassified, recordsDir };
+  return { list, setLinked, forRun, forTools, parseStream, unclassified, recordsDir, catalog };
 }
 
 module.exports = { createConnectors, PLAIN_RUN_ARGS };

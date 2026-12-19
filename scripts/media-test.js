@@ -162,7 +162,7 @@ async function pollUntilDone(m, id, max = 100) {
   await test('no Gemini key: clear set-up message, no call', async () => {
     const { m, apis } = setup({ env: {} });
     const { item } = m.addUpload('', { base64: PNG.toString('base64') });
-    assert.match((await m.generateImages('', { sourceId: item.id, preset: 'clean', aspect: '1:1' })).error, /GEMINI_API_KEY/);
+    assert.match((await m.generateImages('', { sourceId: item.id, preset: 'clean', aspect: '1:1' })).error, /AI keys/);
     assert.strictEqual(apis.calls.length, 0);
   });
 

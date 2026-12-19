@@ -37,6 +37,7 @@
     meta: { bg: '#0866FF', fg: '#fff', lucide: 'chart-column' },
     records: { bg: '#161514', fg: '#fff', lucide: 'folder-open' },
     websearch: { bg: '#161514', fg: '#fff', lucide: 'search' },
+    gemini: { bg: '#1f6feb', fg: '#fff', lucide: 'sparkles' },
     pasted: { bg: '#6b665e', fg: '#fff', lucide: 'clipboard' },
   };
 

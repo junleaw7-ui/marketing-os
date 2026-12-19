@@ -381,6 +381,8 @@ function closeProfileMenu() {
  * A link anywhere that says Connected apps opens Settings at that card. */
 function openAppsMenu() {
   if (currentRoute() === '/settings') {
+    const view = document.getElementById('view');
+    if (view && view.settingsShow) view.settingsShow('apps');
     const card = document.getElementById('settings-apps');
     if (card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
     return;
