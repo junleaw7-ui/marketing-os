@@ -157,7 +157,7 @@
       s('#settings-team', 'Let a person in', ['Ask them to sign up on the sign-in page.', 'Their name shows here. Pick Owner or Worker.']),
       s('#settings-sending', 'Know how to stop', 'This switch pauses all sending and posting at once.'),
     ] },
-    inbox: { title: 'Inbox overview', steps: [
+    inbox: { title: 'Messages', steps: [
       s('.ms-kpis', 'See how fast you reply', 'Look at who is waiting now and what is late.'),
       s('.ms-apps', 'Compare the apps', 'Press an app to open its chats.'),
       s('#ib-add-btn', 'Add a message by hand', 'For an app that is not connected. Press this, paste the message, and it drafts a reply.'),

@@ -224,6 +224,12 @@ function hideSearchResults() {
 // Pages an owner may search for by name.
 const SEARCH_PAGES = [
   ['#/inbox', 'Messages', 'WhatsApp, Gmail, Instagram and Facebook messages, with drafted replies'],
+  ['#/inbox?app=whatsapp', 'WhatsApp chats', 'Messages from WhatsApp'],
+  ['#/inbox?app=instagram', 'Instagram messages', 'Direct messages and comments from Instagram'],
+  ['#/inbox?app=facebook', 'Messenger', 'Facebook Messenger messages'],
+  ['#/inbox?app=gmail', 'Gmail', 'Emails from customers'],
+  ['#/inbox?app=linkedin', 'LinkedIn messages', 'LinkedIn messages pasted in'],
+  ['#/test-chat', 'Test chat', 'Type as a customer and see what AI auto-reply would answer'],
   ['#/posts', 'Plan this week', 'Plan the posts for the week'],
   ['#/calendar', 'Calendar', 'Every post on its day: planned, scheduled and posted'],
   ['#/results', 'Ads', 'Facebook and Instagram ads'],

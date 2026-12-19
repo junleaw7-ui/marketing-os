@@ -28,18 +28,9 @@ const MENU = [
       { href: '#/activity', label: 'Activity', count: 'waiting', on: (r) => r === '/activity' },
     ],
   },
-  {
-    id: 'messages', icon: 'message-circle', label: 'Messages', open: true, count: 'all',
-    items: [
-      { href: '#/inbox', label: 'Inbox overview', count: 'all', on: (r, p) => r === '/inbox' && !p.get('app') },
-      { href: '#/inbox?app=whatsapp', label: 'WhatsApp', count: 'whatsapp', on: (r, p) => r === '/inbox' && p.get('app') === 'whatsapp' },
-      { href: '#/inbox?app=instagram', label: 'Instagram', count: 'instagram', on: (r, p) => r === '/inbox' && p.get('app') === 'instagram' },
-      { href: '#/inbox?app=facebook', label: 'Messenger', count: 'facebook', on: (r, p) => r === '/inbox' && p.get('app') === 'facebook' },
-      { href: '#/inbox?app=gmail', label: 'Gmail', count: 'gmail', on: (r, p) => r === '/inbox' && p.get('app') === 'gmail' },
-      { href: '#/inbox?app=linkedin', label: 'LinkedIn', count: 'linkedin', on: (r, p) => r === '/inbox' && p.get('app') === 'linkedin' },
-      { href: '#/test-chat', label: 'Test chat', on: (r) => r === '/test-chat' },
-    ],
-  },
+  // Messages is one row (19 Dec 2026, a shorter menu): each app's chat and
+  // the test chat are buttons along the top of the Inbox (inbox-view.js).
+  { id: 'messages', icon: 'message-circle', label: 'Messages', href: '#/inbox', count: 'all', on: (r) => r === '/inbox' || r === '/test-chat' },
   {
     id: 'insights', icon: 'chart-column', label: 'Insights',
     items: [
@@ -121,10 +112,17 @@ function menuIsOn(it, route) {
  * Home › the menu group › the page, read from the menu above so both always
  * say the same. The crumbs stagger in, each separator sliding in with its
  * crumb, and only when the trail changes. The last one is the page itself. */
-const GROUP_PAGE = { messages: '#/inbox', insights: '#/insights?tab=numbers', business: '#/posts' };
+const GROUP_PAGE = { insights: '#/insights?tab=numbers', business: '#/posts' };
+const CHAT_NAME = { whatsapp: 'WhatsApp', instagram: 'Instagram', facebook: 'Messenger', gmail: 'Gmail', linkedin: 'LinkedIn', other: 'Other messages' };
 function crumbsOf(route) {
   if (!state.businessChosen || route === '/' || route === '/welcome') return [];
   const list = [{ label: 'Home', href: '#/' }];
+  // Messages: Home › Messages, or Home › Messages › the app's chat.
+  if (route === '/inbox' || route === '/test-chat') {
+    const app = new URLSearchParams(location.hash.split('?')[1] || '').get('app');
+    const sub = route === '/test-chat' ? 'Test chat' : CHAT_NAME[app] || '';
+    return sub ? [...list, { label: 'Messages', href: '#/inbox' }, { label: sub }] : [...list, { label: 'Messages' }];
+  }
   const group = route === '/onboard' ? MENU.find((g) => g.id === 'business') : MENU.find((g) => g.items && g.items.some((it) => menuIsOn(it, route)));
   if (!group) return [...list, { label: PAGE_NAMES[route] || '' }];
   const item = group.items.find((it) => menuIsOn(it, route));
@@ -229,10 +227,24 @@ function wireSideGlide(nav) {
   list.addEventListener('pointerleave', () => { shown = false; glide.style.opacity = '0'; });
 }
 
+// Messages' own row of buttons (19 Dec 2026): Overview, each app's chat and
+// the test chat, with how many wait in each. current: '' (overview), an app
+// or 'test'. It replaced seven rows in the menu.
+function chatAppsBar(current = '') {
+  const c = window.lastMenuCounts || {};
+  const btn = (key, href, label, icon, count) => `<a href="${href}" class="ib-app${current === key ? ' on' : ''}"${current === key ? ' aria-current="page"' : ''}>${icon}<span>${label}</span>${count ? `<span class="ib-app-n" data-count="${count}"${c[count] ? '' : ' hidden'}>${c[count] || ''}</span>` : ''}</a>`;
+  return `<nav class="ib-apps" aria-label="Messages">
+    ${btn('', '#/inbox', 'Overview', licon('layout-grid', 16), 'all')}
+    ${[['whatsapp', 'whatsapp'], ['instagram', 'instagram'], ['facebook', 'messenger'], ['gmail', 'gmail'], ['linkedin', 'linkedin']].map(([k, brand]) => btn(k, `#/inbox?app=${k}`, CHAT_NAME[k], brandIcon(brand, 16), k)).join('')}
+    ${btn('test', '#/test-chat', 'Test chat', licon('bot', 16), '')}
+  </nav>`;
+}
+
 // counts: { all, whatsapp, gmail, instagram, facebook }. A badge pops when
 // its number changes.
 function paintMenuCounts(counts) {
-  document.querySelectorAll('#side-nav [data-count], #tabbar [data-count]').forEach((el) => {
+  window.lastMenuCounts = counts;
+  document.querySelectorAll('#side-nav [data-count], #tabbar [data-count], .ib-apps [data-count]').forEach((el) => {
     const n = counts[el.dataset.count] || 0;
     if (el.textContent !== String(n)) {
       el.textContent = n;

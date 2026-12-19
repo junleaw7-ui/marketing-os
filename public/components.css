@@ -3124,3 +3124,14 @@ html.dark .tc-in { background: #005c4b; color: #e9edef; }
 .ov-first-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .hm-first .ov-ask { color: inherit; opacity: 0.85; display: inline-flex; align-items: center; gap: 6px; }
 .hm-first .ov-ask:hover { opacity: 1; }
+
+/* Messages' row of apps (19 Dec 2026): Overview, each app's chat and the test
+ * chat, in place of seven menu rows. Scrolls sideways on a phone. */
+.ib-apps { display: flex; gap: 6px; margin: 0 0 14px; overflow-x: auto; scrollbar-width: none; padding: 2px 2px 4px; }
+.ib-apps::-webkit-scrollbar { display: none; }
+.ib-app { position: relative; flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; border: 1.5px solid var(--border); background: var(--paper); color: var(--text-secondary); font: 600 var(--fs-sm) var(--font); text-decoration: none; transition: border-color 0.15s, color 0.15s, box-shadow 0.15s; }
+.ib-app:hover { border-color: var(--ink); color: var(--ink); }
+.ib-app.on { color: var(--ink); border-color: var(--ink); box-shadow: 2px 2px 0 0 var(--ink); }
+.ib-app-n { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--tomato); color: #161514; font: 700 var(--fs-xs)/18px var(--font); text-align: center; }
+.ib-app-n[hidden] { display: none; }
+@media (max-width: 767px) { .ib-apps { margin-right: -16px; padding-right: 16px; } }

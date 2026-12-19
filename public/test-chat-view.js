@@ -52,6 +52,7 @@
     const client = state.activeClient;
     view.innerHTML = `
       <div class="hero hero-wide"><h1>Test chat</h1></div>
+      ${chatAppsBar('test')}
       <div class="tc">
         <div class="tc-log" aria-live="polite"><p class="tc-empty">Loading…</p></div>
         <div class="tc-try">${TRY.map((t) => `<button type="button" class="chip-btn" data-try="${esc(t)}" data-no-i18n>${esc(t)}</button>`).join('')}</div>

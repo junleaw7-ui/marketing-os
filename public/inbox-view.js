@@ -285,11 +285,12 @@
       : `<div class="ms-clear">${licon('circle-check', 22)}<b>Nothing waiting for a reply.</b></div>`;
     view.innerHTML = `
       <div class="page-head">
-        <div><h1 class="page-title">Inbox overview</h1></div>
+        <div><h1 class="page-title">Messages</h1></div>
         <div class="ib-head-tools">
           <button type="button" class="run-btn" id="ib-add-btn">${licon('plus', 16)} Add a message</button>
         </div>
       </div>
+      ${chatAppsBar('')}
       <p class="ms-standard">${licon('clock', 15)} ${esc(slaLine(s.sla))}${owner ? ' · <a href="#/settings" data-sla-edit>Change</a>' : ''}</p>
       ${DATE_RANGE.html(q, { periods: ['last_7', 'last_30', 'last_90', 'this_month', 'last_month'] })}
       <div class="kpi-row ms-kpis">
@@ -369,6 +370,7 @@
           <button type="button" class="run-btn" id="ib-add-btn">${licon('plus', 16)} ${only === 'linkedin' ? 'Paste a LinkedIn message' : 'Add a message'}</button>
         </div>
       </div>
+      ${chatAppsBar(only)}
       ${mail && !gmail ? `<p class="ib-hint">${licon('info', 14)} ${gmailReady ? 'Switch Gmail on in <button type="button" class="link-btn" data-open-apps>Connected apps</button> to see emails here.' : 'Connect Gmail in <button type="button" class="link-btn" data-open-apps>Connected apps</button> to see emails here.'}</p>` : ''}
       <div class="ibx ibx-${only}${cur ? ' has-open' : ''}">
         <aside class="ibx-list" aria-label="${esc(name)} chats">
