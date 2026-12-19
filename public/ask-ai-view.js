@@ -110,7 +110,7 @@
     root = document.createElement('div');
     root.className = 'ask-ai';
     root.innerHTML = `
-      <button type="button" class="ask-launch" aria-expanded="false" aria-controls="ask-sheet">${licon('sparkles', 18)}<span>Ask AI</span></button>
+      <button type="button" class="ask-launch" aria-expanded="false" aria-controls="ask-sheet" aria-label="Ask AI">${licon('sparkles', 18)}<span>Ask AI</span></button>
       <section class="ask-sheet" id="ask-sheet" role="dialog" aria-label="Ask AI">
         <header class="ask-head">
           <strong>${licon('sparkles', 16)} Ask AI</strong>
@@ -127,6 +127,17 @@
       </section>`;
     document.body.appendChild(root);
     root.querySelector('.ask-launch').addEventListener('click', () => toggle());
+    // Phones (19 Dec 2026): the button is a small round icon that slides
+    // away while the page scrolls down and comes back on the way up or at
+    // the end, so it never sits on top of what is being read.
+    let lastY = window.scrollY;
+    window.addEventListener('scroll', () => {
+      const y = window.scrollY;
+      const atEnd = window.innerHeight + y >= document.documentElement.scrollHeight - 40;
+      if (Math.abs(y - lastY) < 8 && !atEnd) return;
+      root.classList.toggle('is-tucked', y > lastY && y > 80 && !atEnd);
+      lastY = y;
+    }, { passive: true });
     root.querySelector('.ask-close').addEventListener('click', () => toggle(false));
     root.querySelector('.ask-new').addEventListener('click', () => { keep(client(), []); paint(); });
     const form = root.querySelector('.ask-form');

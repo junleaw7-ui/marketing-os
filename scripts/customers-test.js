@@ -279,6 +279,15 @@ test('two purchases counted moves Bought to Bought again; a person\'s pick stays
   assert.strictEqual(cu.syncCounts('', { sales, messages, now: NOW }).changed, 0);
 });
 
+test('every purchase as one list for Insights, past the 20 shown', () => {
+  const cu = fresh();
+  cu.importMany('', [{ name: 'Ayu', phone: '0123456789' }, { name: 'Ros', phone: '0133333333' }]);
+  const sales = Array.from({ length: 25 }, (_, i) => ({ who: '0123456789', day: `2026-11-${String(i + 1).padStart(2, '0')}`, sheet: 'Shop' }));
+  const all = cu.allPurchases('', { sales, now: NOW });
+  assert.strictEqual(all.length, 25);
+  assert.deepStrictEqual([...new Set(all.map((p) => p.key))], ['60123456789']);
+});
+
 test('Shopee and Lazada sheets: a buyer name matches that app\'s customer, never another app\'s', () => {
   const cu = fresh();
   cu.importMany('', [{ name: 'mei_hair', handle: 'shopee:mei_hair' }, { name: 'mei_hair', handle: 'instagram:mei_hair' }]);

@@ -1170,7 +1170,17 @@ const ADS = createAds({
 // One monthly pot for every app's ads (ad-budget.js, 13 Dec 2026): Meta
 // here, TikTok and YouTube run by the server (app-ads.js, Test until the
 // owner switches each to Real), Shopee, Lazada and Xiaohongshu guided.
-const adLog = (m) => logLine('errors.log', `[${new Date().toISOString()}] [advertise] ${m}`);
+// The same message is written once a day at most (19 Dec 2026): "no ad
+// account connected yet" came every 10 minutes and buried real errors.
+const AD_LOGGED = new Map();
+const adLog = (m) => {
+  const key = String(m).replace(/\b[a-f0-9]{8,}\b/g, '#');
+  const last = AD_LOGGED.get(key) || 0;
+  if (Date.now() - last < 24 * 3600000) return;
+  AD_LOGGED.set(key, Date.now());
+  if (AD_LOGGED.size > 500) AD_LOGGED.delete(AD_LOGGED.keys().next().value);
+  logLine('errors.log', `[${new Date().toISOString()}] [advertise] ${m}`);
+};
 const FX = createFxRate({ root: ROOT, log: adLog });
 const APP_TOKENS = createAppTokens({ root: ROOT });
 const AD_APPS = {
@@ -1820,7 +1830,11 @@ app.get('/inbox', (req, res) => {
   if (business === null) return;
   syncInboxReplies(business);
   syncCustomers(business);
-  res.json({ messages: INBOX.list(business), gmail: gmailOn(business), gmailReady: CONNECTORS.list(business).some((a) => a.id === 'gmail' && a.status === 'ready') });
+  // A message saying they paid or ordered is marked, with its customer, so
+  // the Inbox can show "Says they paid" and take the amount (19 Dec 2026).
+  const messages = INBOX.list(business).map((m) => (m.source !== 'comment' && CUST.PAID_RE.test(String(m.text || ''))
+    ? { ...m, paid: true, customerKey: CUSTOMERS.keyFor(business, m) } : m));
+  res.json({ messages, gmail: gmailOn(business), gmailReady: CONNECTORS.list(business).some((a) => a.id === 'gmail' && a.status === 'ready') });
 });
 
 // Inbox overview: waiting, late, on time and the typical reply against the
@@ -1834,7 +1848,10 @@ app.get('/inbox/sla', (req, res) => {
   const from = RANGES.parseDate(range.since).getTime();
   const to = RANGES.addDays(RANGES.parseDate(range.until), 1).getTime();
   const sla = readBusinessType(business).sla;
-  res.json({ range, ...SLA.summary(INBOX.list(business), sla, { now: Date.now(), from, to }) });
+  const sum = SLA.summary(INBOX.list(business), sla, { now: Date.now(), from, to });
+  // "Says they paid" on a waiting message (19 Dec 2026).
+  sum.queue = sum.queue.map((r) => (CUST.PAID_RE.test(r.text) ? { ...r, paid: true } : r));
+  res.json({ range, ...sum });
 });
 
 // The Gmail icons on an email: star, read or unread, archive, back to the
@@ -4183,6 +4200,7 @@ const DASH = createDashboards({
   audience: (b) => metaAudience(b),
   lastRead: (b) => numbersLastRead(b),
   contacts: (b) => CUSTOMERS.list(b),
+  purchases: async (b) => CUSTOMERS.allPurchases(b, { sales: await salesRows(b), messages: INBOX.list(b) }),
   goalOf: (b) => readBusinessType(b).goal,
 });
 const RANGE_KEYS = ['period', 'since', 'until', 'compare', 'cSince', 'cUntil'];
@@ -5107,7 +5125,13 @@ app.get('/needs', mediaRoute(async (b, body, req) => {
   const input = {
     messages: INBOX.list(b),
     actions: ACTIONS.list(b),
-    media: MEDIA.list(b),
+    // Only AI photos and videos that are on a post still to go out wait for
+    // a check here (19 Dec 2026): the other versions a Make gave stay in the
+    // photo tools, checked when one is picked for a post.
+    media: (() => {
+      const used = new Set(PLANS.allTasks(b).filter((t) => !t.done && t.media).map((t) => String(t.media)));
+      return MEDIA.list(b).filter((m) => used.has(m.id));
+    })(),
     designs: CONNECTORS.list(b).some((x) => x.id === 'canva') ? CANVA.list(b) : [],
     posts: (() => {
       const actions = ACTIONS.list(b);
@@ -5208,7 +5232,7 @@ app.listen(PORT, HOST, () => {
   // themselves, the owner is asked to look (Needs you).
   const stuck = ACTIONS.recover();
   if (stuck) logLine('errors.log', `[${new Date().toISOString()}] [recover] ${stuck} send(s) were cut off by a stop`);
-  BOOSTS.recover().catch((err) => logLine('errors.log', `[${new Date().toISOString()}] [advertise] ${err.message}`));
+  BOOSTS.recover().catch((err) => adLog(err.message));
   APP_ADS.recover().catch((err) => adLog(err.message));
   if (!ONLINE) FX.refresh().catch(() => {});
   backUp();
@@ -5240,7 +5264,7 @@ if (!PREVIEW) setInterval(() => { collectNumbers(); }, 60 * 60 * 1000).unref();
 // Competitors' new Instagram posts: each is read once a day.
 if (!PREVIEW) setTimeout(() => { competitorPostsDaily(); }, 3 * 60 * 1000).unref();
 if (!PREVIEW) setInterval(() => { competitorPostsDaily(); }, 60 * 60 * 1000).unref();
-if (!PREVIEW) setInterval(() => { BOOSTS.sync().catch((err) => logLine('errors.log', `[${new Date().toISOString()}] [advertise] ${err.message}`)); }, 10 * 60 * 1000).unref();
+if (!PREVIEW) setInterval(() => { BOOSTS.sync().catch((err) => adLog(err.message)); }, 10 * 60 * 1000).unref();
 if (!PREVIEW) setInterval(() => { APP_ADS.sync().catch((err) => adLog(err.message)); }, 10 * 60 * 1000).unref();
 if (!PREVIEW && !ONLINE) setInterval(() => { FX.refresh().catch(() => {}); }, 6 * 3600 * 1000).unref();
 

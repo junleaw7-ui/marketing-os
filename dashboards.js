@@ -163,7 +163,7 @@ function followersIn(readings, range) {
   };
 }
 
-function createDashboards({ root, clientsDir, inbox, plans, postResults, insights, connectors, audience = () => ({}), lastRead = () => '', contacts = () => [], goalOf = () => '', now = () => new Date() }) {
+function createDashboards({ root, clientsDir, inbox, plans, postResults, insights, connectors, audience = () => ({}), lastRead = () => '', contacts = () => [], purchases = async () => null, goalOf = () => '', now = () => new Date() }) {
   function fileFor(business, name) {
     if (!business) return path.join(root, 'memory', name);
     if (!/^[a-z0-9-]+$/.test(business)) throw new Error('Unknown business.');
@@ -570,6 +570,11 @@ function createDashboards({ root, clientsDir, inbox, plans, postResults, insight
       enquiries: items.some((i) => i.source === 'records') ? enquiriesNow : null,
       marked: messagesAll.some((m) => m.stage),
       money: sheets.filter((s) => s.money && !s.error).map((s) => ({ label: s.label, now: s.now })),
+      buyers: await (async () => {
+        const list = await purchases(business).catch(() => null);
+        if (!Array.isArray(list) || !list.length) return null;
+        return new Set(list.filter((p) => R.inRange(p.day, range)).map((p) => p.key)).size;
+      })(),
     });
     funnel.customers = FUNNEL.stageCounts(contacts(business));
     return {

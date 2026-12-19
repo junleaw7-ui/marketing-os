@@ -64,6 +64,14 @@
   /* ---- What AI read, and what it did (auto-reply.js, 19 Dec 2026) ---- */
   const LANG_NAME = { en: 'English', ms: 'Bahasa Malaysia', zh: 'Chinese' };
   const NEED_LABEL = { product: 'Wants', problem: 'Problem', budget: 'Budget', question: 'Still asking', when: 'When' };
+  // "Says they paid" (19 Dec 2026): the message already counts as one
+  // purchase from chat on their customer line; the amount can be added here.
+  function paidHtml(m) {
+    if (!m.paid) return '';
+    return `<div class="paid-line">${licon('wallet', 15)}<span><b>Says they paid</b>${m.customerKey ? ' · counted as a purchase' : ''}</span>
+      ${m.customerKey ? `<button type="button" class="link-btn paid-add">Add the amount</button>
+      <span class="paid-form" hidden><input type="text" inputmode="decimal" class="brief-input paid-amt" placeholder="RM, e.g. 96" aria-label="Amount in RM"><button type="button" class="secondary-btn paid-save">Save</button></span>` : ''}</div>`;
+  }
   function aiHtml(m) {
     const a = m.auto || {};
     const lang = m.language ? (LANG_NAME[m.language] || m.language) : '';
@@ -188,7 +196,7 @@
           <h3 class="gm-h">${esc(m.subject || '(no subject)')} <span class="gm-label">Inbox</span></h3>
           <div class="gm-who"><span class="ib-av" style="--h:${hue(m.from)}">${esc(ini(m.from || '?'))}</span><div><b>${esc(m.from || 'Someone')}</b><small>to me · ${esc(formatTimestamp(Date.parse(m.receivedAt)))}</small></div></div>
           <div class="gm-text">${bodyHtml(m.text)}</div>
-          ${ask}${aiHtml(m)}
+          ${ask}${paidHtml(m)}${aiHtml(m)}
           <div class="gm-reply"><div class="gm-reply-to">${licon('reply', 16)} ${esc(m.replyTo || m.from || '')}</div>${composer}</div>
           ${confirm}${tools}
         </div>`;
@@ -201,7 +209,7 @@
           ${m.auto && m.auto.text ? `<div class="ib-bubble ib-out ib-ai"><span data-no-i18n>${bodyHtml(m.auto.text)}</span><span class="ib-btime">${licon('bot', 12)} AI ${esc(shortWhen(m.auto.at))}</span></div>` : ''}
           <div class="ib-bubble ib-out" hidden><span class="ib-out-text"></span><span class="ib-btime">${st.key === 'sent' ? `sent ${licon('check-check', 13)}` : 'draft'}</span></div>
         </div>
-        ${ask}${aiHtml(m)}
+        ${ask}${paidHtml(m)}${aiHtml(m)}
         ${composer}
         ${confirm}${tools}
       </div>`;
@@ -269,7 +277,7 @@
         <tbody>${s.queue.map((r) => `<tr class="${r.late ? 'is-late' : ''}">
           <td><b>${esc(oneLine(r.from || 'Someone', 40))}</b></td>
           <td>${brandIcon(APPS[r.app].brand, 18, { label: APPS[r.app].name })}</td>
-          <td class="ms-q-text">${esc(oneLine(r.text, 90))}</td>
+          <td class="ms-q-text">${r.paid ? `<span class="paid-tag">${licon('wallet', 12)} Says they paid</span> ` : ''}${esc(oneLine(r.text, 90))}</td>
           <td>${fmtMins(r.mins)}</td>
           <td>${lateBadge(r)}</td>
           <td><a class="secondary-btn ms-open" href="#/inbox?app=${r.app}&open=${encodeURIComponent(r.id)}">Reply</a></td>
@@ -518,6 +526,14 @@
           showToast(person ? 'This chat is yours. AI stays quiet in it.' : 'AI answers this chat again.', 'success');
         } catch (err) { showToast(err.message, 'error'); }
       };
+      if (q('.paid-add')) q('.paid-add').addEventListener('click', () => { q('.paid-form').hidden = false; q('.paid-add').hidden = true; q('.paid-amt').focus(); });
+      if (q('.paid-save')) q('.paid-save').addEventListener('click', async () => {
+        try {
+          await postDashboard('/customers/purchase', { clientName: client, key: m.customerKey, day: String(m.receivedAt || '').slice(0, 10), amount: q('.paid-amt').value.trim(), note: 'From their message' });
+          showToast('Added to their purchases.', 'success');
+          q('.paid-form').hidden = true;
+        } catch (err) { showToast(err.message, 'error'); }
+      });
       if (q('.ai-take')) q('.ai-take').addEventListener('click', () => hand(true));
       if (q('.ai-giveback')) q('.ai-giveback').addEventListener('click', () => hand(false));
     };

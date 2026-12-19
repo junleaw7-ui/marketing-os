@@ -193,9 +193,11 @@ function renderSidebar(route) {
   paintTabbar(route);
 }
 
-// Phones: a bar of the four most used pages along the bottom, and Menu for
-// the rest. Posts covers every post page; Messages the Inbox and Customers.
-const TAB_OF = { '/': 'home', '/posts': 'posts', '/history': 'posts', '/past': 'posts', '/calendar': 'posts', '/inbox': 'inbox', '/customers': 'inbox', '/activity': 'activity' };
+// Phones: Home, Posts, New post, Messages along the bottom, and Menu for
+// the rest (19 Dec 2026: New post took Activity's place, as making a post is
+// the daily job). Posts covers every post page; Messages the Inbox. Customers
+// is its own menu item, so no tab is lit there.
+const TAB_OF = { '/': 'home', '/posts': 'posts', '/history': 'posts', '/past': 'posts', '/calendar': 'posts', '/inbox': 'inbox' };
 function paintTabbar(route) {
   const tab = TAB_OF[route] || '';
   document.querySelectorAll('#tabbar [data-tab]').forEach((a) => {

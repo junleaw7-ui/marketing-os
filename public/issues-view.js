@@ -11,13 +11,24 @@
     products: [['name', 'Product name', 'text'], ['price', 'Price', 'text'], ['for', 'What it is for', 'text']],
     sales: [['item', 'Item', 'text'], ['date', 'Date', 'date'], ['qty', 'Quantity', 'number']],
   };
-  const SEEN = { customers: ['name', 'phone', 'email', 'tags', 'agreed'], products: ['price', 'for', 'category', 'link'], sales: ['date', 'item', 'variant', 'qty', 'amount', 'order'] };
+  // A row keeps its cells under the file's own headings ("Name", "No. HP"),
+  // or under our field names: find a field either way (19 Dec 2026: the
+  // boxes stayed empty when the heading was "Name" and not "name").
+  const LOOSE = {
+    name: /^(name|nama|customer|product|item|姓名|名字|客户|产品)/i, phone: /phone|mobile|whatsapp|tel|hp|电话|手机/i, email: /e-?mail|emel|邮箱/i,
+    price: /^(price|harga|rm\b|价格)/i, for: /^(for|untuk|what it is for|用途)\b/i, item: /item|product|produk|产品/i, date: /date|tarikh|日期/i, qty: /qty|quantity|kuantiti|数量/i,
+  };
+  const valueOf = (values, k) => {
+    if (values[k] !== undefined && values[k] !== '') return values[k];
+    const hit = Object.keys(values).find((h) => h.toLowerCase() === k || (LOOSE[k] && LOOSE[k].test(h)));
+    return hit ? values[hit] : '';
+  };
 
   // How a fixed row goes in: the same route as adding one by hand.
   async function addFixed(client, i, v) {
     if (i.source === 'customers') {
       if (!v.phone && !v.email) throw new Error('Type a phone number or an email.');
-      return postDashboard('/customers/add', { clientName: client, contact: { name: v.name, phone: v.phone, email: v.email, tags: i.values.tags || '', agreed: i.values.agreed || '' } });
+      return postDashboard('/customers/add', { clientName: client, contact: { name: v.name, phone: v.phone, email: v.email, tags: valueOf(i.values, 'tags'), agreed: valueOf(i.values, 'agreed') } });
     }
     if (i.source === 'products') {
       if (!v.name) throw new Error('Type the product name.');
@@ -28,8 +39,11 @@
   }
 
   function rowHtml(i, n) {
-    const seen = SEEN[i.source].filter((k) => i.values[k]).map((k) => `<span><em>${esc(k)}</em> ${esc(i.values[k])}</span>`).join('') || '<span>The row was empty where it mattered.</span>';
-    const value = (k) => (i.source === 'sales' && k === 'date' && !/^\d{4}-\d{2}-\d{2}$/.test(i.values.date || '') ? '' : i.values[k] || '');
+    // Every cell the row had, as it was in the file, so the owner knows who
+    // or what it was.
+    const cells = Object.entries(i.values || {}).filter(([, v]) => String(v || '').trim());
+    const seen = cells.map(([k, v]) => `<span><em>${esc(k)}</em> ${esc(v)}</span>`).join('') || '<span>This row had nothing in it.</span>';
+    const value = (k) => { const v = valueOf(i.values || {}, k); return i.source === 'sales' && k === 'date' && !/^\d{4}-\d{2}-\d{2}$/.test(v) ? '' : v; };
     return `<li class="fix-row" data-id="${esc(i.id)}" style="--i:${Math.min(n, 8)}">
       <div class="fix-head"><b>${esc(i.problem)}</b><small>${i.row ? `Row ${i.row}` : ''}${i.file ? ` · ${esc(i.file)}` : ''}</small></div>
       <div class="fix-seen">${seen}</div>
@@ -50,7 +64,7 @@
     if (!list.length) { el.innerHTML = ''; el.hidden = true; return; }
     el.hidden = false;
     el.innerHTML = `
-      <details class="fix-box"${list.length <= 3 ? ' open' : ''}>
+      <details class="fix-box">
         <summary>${licon('circle-alert', 18)}<b>${list.length} row${list.length === 1 ? '' : 's'} to fix</b><span>from imports, kept so nothing is lost</span>${licon('chevron-down', 16, 'fix-chev')}</summary>
         <ol class="fix-list">${list.slice(0, 50).map(rowHtml).join('')}</ol>
         ${list.length > 50 ? `<p class="ins-report-meta">Showing 50 of ${list.length}.</p>` : ''}

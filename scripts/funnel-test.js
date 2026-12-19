@@ -154,4 +154,12 @@ test('Needs you: follow-ups and a 90-day price check', () => {
   assert.ok(!buildNeeds({ now, library: { items: 0, checkedAt: null } }).items.some((i) => i.kind === 'library'));
 });
 
+test('bought counts customers with a purchase in the range when purchases are recorded (19 Dec 2026)', () => {
+  const f = F.buildFunnel({ asked: [{ stage: '' }], marked: false, buyers: 3 });
+  assert.strictEqual(step(f, 'bought').value, 3);
+  assert.match(step(f, 'bought').from, /customers with a purchase/);
+  assert.strictEqual(step(F.buildFunnel({ asked: [{ stage: 'bought' }], marked: true, buyers: 0 }), 'bought').value, 0, 'none bought in these days is a real 0');
+  assert.strictEqual(step(F.buildFunnel({ asked: [{ stage: 'bought' }], marked: true, buyers: null }), 'bought').value, 1, 'no purchases recorded: messages marked Bought, as before');
+});
+
 console.log(`\n${passed} passed`);

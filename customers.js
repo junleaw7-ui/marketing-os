@@ -159,7 +159,7 @@ const rowMatches = (c, r) => {
 // once 1.5 times that has passed (gaps under 7 days and purchases over a
 // year old are left out).
 const LIST = 20;
-function purchasesOf(c, { sales = [], messages = [], now = Date.now() } = {}) {
+function purchasesOf(c, { sales = [], messages = [], now = Date.now(), all = false } = {}) {
   const groups = new Map();
   for (const r of sales) {
     if (!r || !DAY_RE.test(String(r.day || '')) || !rowMatches(c, r)) continue;
@@ -197,7 +197,7 @@ function purchasesOf(c, { sales = [], messages = [], now = Date.now() } = {}) {
     usual: usual && usual >= 7 ? usual : null,
     sinceLast,
     due: Boolean(usual && usual >= 7 && sinceLast !== null && sinceLast >= Math.ceil(usual * 1.5) && sinceLast <= 365),
-    list: list.slice(0, LIST),
+    list: all ? list : list.slice(0, LIST),
     more: Math.max(0, list.length - LIST),
   };
 }
@@ -474,6 +474,19 @@ function createCustomers({ root, clientsDir }) {
     });
   }
 
+  // Every customer's purchases as one flat list (Insights' From seen to
+  // sold counts the customers who bought in a range): [{ key, day, from }].
+  function allPurchases(business, { sales = [], messages = [], now = Date.now() } = {}) {
+    const out = [];
+    for (const c of list(business)) {
+      const mine = messages.filter(sentBy(c));
+      const b = purchasesOf(c, { sales, messages: mine, now });
+      const full = b.more ? purchasesOf(c, { sales, messages: mine, now, all: true }).list : b.list;
+      for (const p of full) out.push({ key: keyOf(c), day: p.day, from: p.from });
+    }
+    return out;
+  }
+
   // Two or more purchases counted (sheets, chat, by hand) and still at
   // Bought: Bought again. Never over a status a person picked.
   function syncCounts(business, { sales = [], messages = [], now = Date.now() } = {}) {
@@ -562,7 +575,7 @@ function createCustomers({ root, clientsDir }) {
     return { contact: a };
   }
 
-  return { list, importMany, update, remove, stopFrom, summary, broadcastLists, fileFor, keyFor, syncFromInbox, syncFromSales, detailed, merge, addPurchase, removePurchase, dueAgain, syncCounts };
+  return { list, importMany, update, remove, stopFrom, summary, broadcastLists, fileFor, keyFor, syncFromInbox, syncFromSales, detailed, merge, addPurchase, removePurchase, dueAgain, syncCounts, allPurchases };
 }
 
 // One list as a contacts file (vCard 3.0) the owner imports on their

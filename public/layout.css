@@ -97,7 +97,7 @@ body.no-sidebar .pagebar { display: flex; }
 }
 
 /* ---------- 6. Phones: a tab bar along the bottom ---------- */
-/* Home, Posts, Messages and Activity in reach of a thumb; Menu opens the rest. */
+/* Home, Posts, New post and Messages in reach of a thumb; Menu opens the rest. */
 .tabbar { display: none; }
 @media (max-width: 767px) {
   .tabbar {
@@ -118,6 +118,8 @@ body.no-sidebar .pagebar { display: flex; }
   .tab .licon { transition: transform 220ms var(--ease-out); }
   .tab:active .licon { transform: scale(0.88); }
   .tab.is-on { color: var(--ink); font-weight: 700; }
+  .tab-new { color: var(--tomato-ink, var(--ink)); font-weight: 700; }
+  .tab-new .licon { background: var(--ink); color: var(--surface); border-radius: 50%; padding: 3px; box-sizing: content-box; }
   .tab.is-on::before { content: ''; position: absolute; top: -4px; left: 30%; right: 30%; height: 3px; border-radius: 0 0 3px 3px; background: var(--tomato); }
   .tab:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
   .tab-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }

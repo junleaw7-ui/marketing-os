@@ -75,20 +75,25 @@ const sumOrNull = (list) => { const l = list.filter(has); return l.length ? l.re
 //   enquiries: recorded enquiries in the range (a count), or null if there is no table
 //   marked:   true if any Inbox message was ever given a stage (so 0 bought is real)
 //   money:    the owner's money sheets ({ label, now }) for the range
-function buildFunnel({ posts = [], asked = [], enquiries = null, marked = false, money = [] }) {
+//   buyers:   customers with a purchase in the range (customers.js: sales
+//             sheets, "paid" messages, added by hand), or null when the
+//             business has no purchase recorded at all (19 Dec 2026)
+function buildFunnel({ posts = [], asked = [], enquiries = null, marked = false, money = [], buyers = null }) {
   const views = sumOrNull(posts.map((p) => (p.results ? p.results.views : null)));
   const reacted = sumOrNull(posts.map((p) => (p.results && (has(p.results.likes) || has(p.results.comments)) ? (p.results.likes || 0) + (p.results.comments || 0) : null)));
   const askedCount = asked.length + (enquiries || 0);
   const boughtMsgs = asked.filter((m) => BOUGHT.includes(m.stage)).length;
   const orders = sumOrNull(posts.map((p) => (p.results ? p.results.orders : null)));
-  const bought = marked || has(orders) ? boughtMsgs + (orders || 0) : null;
+  // Customers who bought, when purchases are recorded; else messages marked
+  // Bought and orders typed on posts, as before.
+  const bought = has(buyers) ? buyers : marked || has(orders) ? boughtMsgs + (orders || 0) : null;
   const sheets = money.filter((s) => has(s.now));
   const rm = sheets.length ? sheets.reduce((a, s) => a + s.now, 0) : null;
   const steps = [
     { key: 'seen', label: 'Saw a post', value: views, from: views === null ? '' : 'views of posts' },
     { key: 'reacted', label: 'Liked or commented', value: reacted, from: reacted === null ? '' : 'likes and comments' },
     { key: 'asked', label: 'Asked you', value: askedCount, from: [asked.length ? 'messages' : '', enquiries ? 'recorded enquiries' : ''].filter(Boolean).join(' and ') },
-    { key: 'bought', label: 'Bought', value: bought, from: bought === null ? '' : [marked ? 'messages marked Bought' : '', has(orders) ? 'orders typed on posts' : ''].filter(Boolean).join(' and ') },
+    { key: 'bought', label: 'Bought', value: bought, from: bought === null ? '' : has(buyers) ? 'customers with a purchase in these days' : [marked ? 'messages marked Bought' : '', has(orders) ? 'orders typed on posts' : ''].filter(Boolean).join(' and ') },
     { key: 'rm', label: 'Sales (RM)', value: rm, money: true, from: sheets.map((s) => s.label).join(', ') },
   ];
   // Only one step-to-step share is about the same people: messages that
