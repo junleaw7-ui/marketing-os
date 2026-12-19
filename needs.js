@@ -10,8 +10,9 @@ const RECENT = 14 * DAY;
 const hoursLeft = (iso, now) => Math.max(0, Math.round((Date.parse(iso) - now) / 3600000));
 const time = (v) => (typeof v === 'number' ? v : Date.parse(v) || 0);
 
-// role: who is looking (team.js). The owner and workers all approve; the
-// backup and the Meta token are the owner's.
+// role: who is looking (team.js). Only the owner approves a post or an ad
+// (a worker's Approve asks the owner, isPostOrAd in server.js); workers
+// approve replies to customers. The backup and the Meta token are the owner's.
 // followUps: people left at Talking for 3 days or more (funnel.js).
 // dueAgain: customers due to buy again (customers.js dueAgain), most
 // overdue first: [{ key, name, usual, sinceLast }].

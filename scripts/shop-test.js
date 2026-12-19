@@ -36,6 +36,10 @@ eq('iso date', SHOP.dayOf('2026-12-03 14:22'), '2026-12-03');
 eq('dmy date', SHOP.dayOf('03/12/2026'), '2026-12-03');
 eq('word date', SHOP.dayOf('3 Dec 2026'), '2026-12-03');
 eq('excel serial', SHOP.dayOf('46359'), '2026-12-03');
+eq('no 31 Feb', SHOP.dayOf('2026-02-31'), '');
+eq('no 31 Apr', SHOP.dayOf('31/04/2026'), '');
+eq('leap day', SHOP.dayOf('29/02/2028'), '2028-02-29');
+eq('no 29 Feb in 2027', SHOP.dayOf('2027-02-29'), '');
 eq('money', SHOP.money('RM 1,234.50'), 1234.5);
 
 // 4. Lines: cancelled and unreadable rows are not counted.

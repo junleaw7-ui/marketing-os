@@ -760,6 +760,10 @@ PDFs sent along, only the API's web search for competitor and trend finds).
 Posting, sending, connected apps, ads, videos and the cut-out say "This
 needs Marketing OS installed on your own computer". It starts without the
 owner's customers, posts or photos. The owner's computer is not affected.
+Sign-up is off there (`signupOff` in `server.js`), but if a team file is
+brought onto an online copy, its sign-in replaces the access code and
+posting and sending work again, each still approved (`online.js`); so never
+upload `actions/team.json` to it.
 Not yet run on a real host. The Railway set-up (`Dockerfile`) still works;
 `npm run try` (`scripts/try-online.js`) is a short try on the owner's
 computer, through a cloudflared link.

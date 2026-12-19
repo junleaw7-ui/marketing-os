@@ -114,7 +114,8 @@ function dayOf(v) {
   const s = String(v == null ? '' : v).trim();
   if (!s) return '';
   const pad = (n) => String(n).padStart(2, '0');
-  const ok = (y, m, d) => (y > 2000 && y < 2100 && m >= 1 && m <= 12 && d >= 1 && d <= 31 ? `${y}-${pad(m)}-${pad(d)}` : '');
+  // A real day only: 31 Feb or 31 Apr is refused, not counted.
+  const ok = (y, m, d) => (y > 2000 && y < 2100 && m >= 1 && m <= 12 && d >= 1 && d <= new Date(Date.UTC(y, m, 0)).getUTCDate() ? `${y}-${pad(m)}-${pad(d)}` : '');
   let m = s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/);
   if (m) return ok(+m[1], +m[2], +m[3]);
   m = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})/);
