@@ -69,7 +69,6 @@ const { createTeamLogin, oauthMessage } = require('./team-login');
 const { unwrapLines } = require('./unwrap');
 const { createBrandCheck } = require('./brand-check');
 const { createSheetsReader } = require('./sheets-read');
-const { createCanvaMaker } = require('./canva');
 const { buildNeeds, buildHome } = require('./needs');
 const { buildNotices, createNoticeReads } = require('./notices');
 const { createLive } = require('./live');
@@ -3270,7 +3269,7 @@ function postView(business, t, sends, actions, items, resultsById = null, commen
     comments,
     post: {
       words: { needed: !pictureOnly, draft: pictureOnly ? '' : t.draft, stage },
-      picture: { needed: needsPicture(t) || Boolean(media) || Boolean(t.pictureDraft), draft: pictureOnly ? t.draft : t.pictureDraft, media, poster: CANVA.jobsFor(business, posterDraft(t.id))[0] || null },
+      picture: { needed: needsPicture(t) || Boolean(media) || Boolean(t.pictureDraft), draft: pictureOnly ? t.draft : t.pictureDraft, media, poster: null },
       when: { draft: t.whenDraft || '', postAt: t.postAt || '', link: t.link || '', scheduledAt: scheduled && scheduled.payload ? scheduled.payload.scheduledAt || '' : '', out: lastSend(t, actions) },
       check: { ran: Boolean(words) && !pictureOnly, warnings, deeper: t.checkDraft && readDraft(t.checkDraft) ? t.checkDraft : '' },
       // auto: a Facebook or Instagram post with the Page connected: its
@@ -3794,86 +3793,6 @@ app.post('/results/refresh', mediaRoute(async (b, body) => {
   return { ...v, ...(v.error ? {} : nextSteps('campaigns', v)), note: meta.note };
 }));
 
-// Make in Canva (Photos & videos, step 2), on the owner's click. Four kinds:
-// - photo-design: the owner's real photo (own, or a checked AI photo) sent
-//   to their Canva and placed as it is, with the words they approved;
-// - words-design: a design with only those words;
-// - ai: a Canva AI picture with no product in it;
-// - ai-product: a Canva AI picture redrawn from the real photo (like Gemini).
-// Designs come back as a PNG of page 1. Everything is "needs check" and can
-// be edited in Canva. Runs in the background; the page (and the post it is
-// for) asks again until the job is gone or failed.
-const CANVA_MODES = ['photo-design', 'words-design', 'ai', 'ai-product'];
-const CANVA_FORMATS_BY_ASPECT = { '1:1': 'instagram_post', '4:5': 'instagram_portrait', '9:16': 'story', '16:9': 'facebook_post', '3:4': 'instagram_portrait', '4:3': 'facebook_post' };
-const posterDraft = (taskId) => `post-${taskId}`;
-app.post('/media/canva', mediaRoute((b, body) => {
-  const mode = String(body.mode || '');
-  if (!CANVA_MODES.includes(mode)) return { error: 'Pick what Canva should make.' };
-  const headline = oneLine(body.headline, 120);
-  const line = oneLine(body.line, 300);
-  const prompt = oneLine(body.prompt, 600);
-  const aspect = typeof body.aspect === 'string' ? body.aspect : '1:1';
-  const task = body.postId ? PLANS.allTasks(b).find((t) => t.id === body.postId) : null;
-  if (body.postId && !task) return { error: 'That post is no longer on Posts.' };
-  if (mode === 'words-design' && !headline) return { error: 'Write the headline first (Write the prompt can fill it in).' };
-  if (mode.startsWith('ai') && !prompt) return { error: 'Write the prompt first.' };
-  const needsPhoto = mode === 'photo-design' || mode === 'ai-product';
-  if (needsPhoto) {
-    const s = MEDIA.canvaSource(b, body.sourceId);
-    if (s.error) return s;
-  }
-  const draftKey = task ? posterDraft(task.id) : 'studio';
-  CANVA.clearFailed(b, draftKey);
-  return CANVA.startTask(b, draftKey, async () => {
-    let mediaId = '';
-    if (needsPhoto) {
-      const s = MEDIA.canvaSource(b, body.sourceId);
-      if (s.error) return s;
-      mediaId = s.canvaMediaId;
-      if (!mediaId) {
-        const up = await CANVA.uploadPhoto(b, s.buf);
-        if (up.error) return up;
-        mediaId = up.mediaId;
-        MEDIA.setCanvaMedia(b, s.src.id, mediaId);
-      }
-    }
-    const common = { postId: task ? task.id : '', draft: oneLine(body.draft, 120) };
-    let added;
-    if (mode.endsWith('design')) {
-      const card = {
-        title: oneLine(headline || (task ? task.topic : '') || 'Canva design', 80),
-        format: CANVA_FORMATS_BY_ASPECT[aspect] || 'instagram_post',
-        pages: [{ heading: headline, text: line }],
-        mediaId, style: prompt, brandKit: true,
-      };
-      const made = await CANVA.make(b, { card, draft: draftKey, index: Date.now() });
-      if (made.error) return made;
-      const ex = await CANVA.exportPng(b, made.item.id);
-      if (ex.error) return { error: `The design is in your Canva but could not be brought back here: ${ex.error}` };
-      added = MEDIA.addCanva(b, { ...common, buf: ex.buf, title: card.title, canvaId: made.item.id, editUrl: made.item.editUrl, canvaKind: 'design' });
-    } else {
-      const pic = await CANVA.aiPicture(b, { prompt, aspect, mediaId });
-      if (pic.error) return pic;
-      added = MEDIA.addCanva(b, { ...common, buf: pic.buf, title: `Canva AI: ${prompt.slice(0, 60)}`, editUrl: pic.openUrl, canvaKind: mode, rootId: mode === 'ai-product' ? body.sourceId : '' });
-    }
-    if (added.error) return added;
-    if (task) PLANS.updateTask(b, task.id, { media: added.item.id });
-    return null;
-  });
-}));
-app.get('/media/canva/jobs', mediaRoute((b, body, req) => ({ jobs: CANVA.jobsFor(b, req.query.post ? posterDraft(String(req.query.post)) : 'studio') }), { write: false }));
-// After the owner changed the poster in Canva: export it again as a new
-// picture (needs a check again) and put it on the same post.
-app.post('/media/:id/canva-refresh', mediaRoute(async (b, body, req) => {
-  const item = MEDIA.list(b).find((i) => i.id === req.params.id);
-  if (!item || item.source !== 'canva' || !item.canvaId) return { error: 'That is not a Canva poster.' };
-  const ex = await CANVA.exportPng(b, item.canvaId);
-  if (ex.error) return ex;
-  const added = MEDIA.addCanva(b, { buf: ex.buf, title: item.title, canvaId: item.canvaId, editUrl: item.editUrl, postId: item.postId });
-  if (added.error) return added;
-  if (item.postId) PLANS.updateTask(b, item.postId, { media: added.item.id });
-  return added;
-}));
 
 app.delete('/plan/tasks/:id', (req, res) => {
   const business = planBusiness(req.query.client);
@@ -4120,11 +4039,7 @@ app.post('/app-posts/prepare', mediaRoute((b, body, req) => {
 app.post('/boosts/:id/stop', mediaRoute((b, body, req) => BOOSTS.stop(b, req.params.id, who(req))));
 app.post('/boosts/:id/resume', mediaRoute((b, body, req) => (body.confirm === true ? BOOSTS.resume(b, req.params.id, who(req)) : { error: 'Confirm first.' })));
 
-// Canva: ready (set up and switched on for this business) for Make in Canva.
-app.get('/media/status', mediaRoute((b) => {
-  const canva = CONNECTORS.list(b).find((x) => x.id === 'canva');
-  return { ...MEDIA.status(), canva: { offered: Boolean(canva), ready: Boolean(canva && canva.linked), setUp: Boolean(canva && canva.status === 'ready') } };
-}, { write: false }));
+app.get('/media/status', mediaRoute(() => MEDIA.status(), { write: false }));
 app.get('/media', mediaRoute((b) => ({ items: MEDIA.list(b) }), { write: false }));
 app.get('/media/file/:id', async (req, res) => {
   const business = mediaBusiness(req.query.client);
@@ -5075,32 +4990,6 @@ app.post('/dash/note', mediaRoute(async (b, body) => {
   });
 }));
 
-// Make in Canva (canva.js): one new design per click, in the owner's Canva,
-// through a run that may use only create-design, its job status and read-design.
-const CANVA = createCanvaMaker({
-  root: ROOT, clientsDir: CLIENTS_DIR, connectors: CONNECTORS, runClaude,
-  logFn: (line) => logLine('connectors.log', `${new Date().toISOString()} ${line}`),
-});
-function canvaCard(business, draft, index) {
-  const m = String(draft || '').match(HISTORY_FILENAME_RE);
-  if (!m || (m[1] || '') !== business) return { error: 'That draft is not here.' };
-  const file = draftPath(draft);
-  if (!file || !fs.existsSync(file)) return { error: 'That draft is not here.' };
-  const parsed = parseOutputFile(fs.readFileSync(file, 'utf8'));
-  const card = MAKECARDS.decodeCards(parsed.make, parsed.skill || m[2])[Number(index)];
-  if (!card || card.type !== 'canva_design') return { error: 'That draft has no Canva design to make.' };
-  return { card };
-}
-// Starts the design in the background; the page asks /canva/designs until
-// the job is done (it then appears in items) or failed (with the reason).
-app.post('/canva/make', mediaRoute(async (b, body) => {
-  const c = canvaCard(b, body.draft, body.i);
-  if (c.error) return c;
-  CANVA.clearFailed(b, body.draft);
-  return CANVA.start(b, { card: c.card, draft: body.draft, index: Number(body.i) });
-}));
-app.get('/canva/designs', mediaRoute((b, body, req) => ({ items: CANVA.list(b, req.query.draft), jobs: CANVA.jobsFor(b, req.query.draft) }), { write: false }));
-app.post('/canva/:id/refresh', mediaRoute((b, body, req) => CANVA.refresh(b, req.params.id)));
 
 // The post on the Posts page a draft belongs to ('' for older posts that
 // went out, which only Past posts shows).
@@ -5197,7 +5086,6 @@ app.get('/needs', mediaRoute(async (b, body, req) => {
       const used = new Set(PLANS.allTasks(b).filter((t) => !t.done && t.media).map((t) => String(t.media)));
       return MEDIA.list(b).filter((m) => used.has(m.id));
     })(),
-    designs: CONNECTORS.list(b).some((x) => x.id === 'canva') ? CANVA.list(b) : [],
     posts: (() => {
       const actions = ACTIONS.list(b);
       return week.filter((t) => t.postAt).map((t) => ({
@@ -5223,13 +5111,6 @@ app.get('/needs', mediaRoute(async (b, body, req) => {
     .map((t) => t.post.picture.media.id);
   return { ...buildNeeds(input), home: buildHome(input, { onPosts }) };
 }, { write: false }));
-app.get('/canva/thumb/:id', (req, res) => {
-  const business = mediaBusiness(req.query.client);
-  const file = business === null ? null : CANVA.thumbOf(business, req.params.id);
-  if (!file) return res.status(404).end();
-  res.set('X-Content-Type-Options', 'nosniff');
-  res.sendFile(file);
-});
 
 app.get('/settings', (req, res) => {
   // The business picked in the menu: its own name, voice and memory. To-dos

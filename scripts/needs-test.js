@@ -73,14 +73,9 @@ test('AI photos and finished videos needing a check; not uploads, not videos sti
   assert.strictEqual(r.items[1].thumb, '');
 });
 
-test('Canva designs without a preview, from the last 14 days', () => {
-  const r = buildNeeds({ now, designs: [
-    { title: 'Boost checks', thumb: '', editUrl: 'https://www.canva.com/design/X/edit', createdAt: now - 3600000 },
-    { title: 'Has preview', thumb: '/canva/thumb/x', createdAt: now },
-    { title: 'Old', thumb: '', createdAt: now - 20 * 24 * 3600000 },
-  ] });
-  assert.strictEqual(r.total, 1);
-  assert.strictEqual(r.items[0].go.url, 'https://www.canva.com/design/X/edit');
+test('Canva is retired: an old Canva design list is ignored', () => {
+  const r = buildNeeds({ now, designs: [{ title: 'Boost checks', thumb: '', editUrl: 'https://www.canva.com/design/X/edit', createdAt: now - 3600000 }] });
+  assert.strictEqual(r.total, 0);
 });
 
 test('Meta tokens only for a business with Meta switched on', () => {

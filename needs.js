@@ -1,6 +1,6 @@
 // Needs you: the things only the owner can do, gathered for Home.
 // Built from what the other modules already know (Outbox actions, Photos &
-// videos, Canva designs, Meta token checks); nothing new is stored here.
+// videos, Meta token checks); nothing new is stored here.
 // Most urgent first; at most MAX items, with the total count.
 
 const MAX = 8;
@@ -17,10 +17,10 @@ const time = (v) => (typeof v === 'number' ? v : Date.parse(v) || 0);
 // overdue first: [{ key, name, usual, sinceLast }].
 // library: { items, checkedAt } for the 90-day price and facts reminder.
 const CHECK_DAYS = 90;
-function collect({ messages = [], actions = [], media = [], designs = [], posts = [], unfinished = null, tokens = [], metaLinked = false, paused = false, postOf = () => '', backup = null, role = 'admin', joining = 0, followUps = 0, dueAgain = [], library = null, now = Date.now() } = {}) {
+function collect({ messages = [], actions = [], media = [], posts = [], unfinished = null, tokens = [], metaLinked = false, paused = false, postOf = () => '', backup = null, role = 'admin', joining = 0, followUps = 0, dueAgain = [], library = null, now = Date.now() } = {}) {
   const out = [];
   const admin = role === 'admin';
-  // Where a send or post is looked at: its post (this week's), the message
+  // Where a send or post is looked at: its post (on Posts), the message
   // it answers, else its line on the Activity page.
   const placeOf = (a) => {
     // Waiting for an OK: the Activity page has its check and Approve.
@@ -31,7 +31,7 @@ function collect({ messages = [], actions = [], media = [], designs = [], posts 
     return { type: 'link', href: `#/activity?open=${a.id}`, label: 'See it' };
   };
 
-  // This week's posts still being made: one line, by what each one needs
+  // Posts still being made (any week's, as on Posts): one line, by what each one needs
   // next (replaces the separate counters that used to sit on Home).
   if (unfinished && unfinished.total) {
     const parts = [
@@ -42,7 +42,7 @@ function collect({ messages = [], actions = [], media = [], designs = [], posts 
     const n = unfinished.total;
     out.push({
       kind: 'week', urgent: false, at: now - 1,
-      title: `${n} post${n === 1 ? '' : 's'} this week to finish`,
+      title: `${n} post${n === 1 ? '' : 's'} to finish`,
       detail: parts.length ? `${parts.join(', ')}.` : 'Open Posts to carry on.',
       go: { type: 'link', href: '#/posts', label: 'Open Posts' },
     });
@@ -184,16 +184,6 @@ function collect({ messages = [], actions = [], media = [], designs = [], posts 
     }
   }
 
-  for (const d of designs) {
-    if (!d.thumb && now - time(d.createdAt) < RECENT) {
-      out.push({
-        kind: 'canva', urgent: false, at: time(d.createdAt),
-        title: `Finish in Canva: ${d.title}`,
-        detail: 'Add your photos and check the look, then download or share it from Canva.',
-        go: { type: 'open', url: d.editUrl, label: 'Open in Canva' },
-      });
-    }
-  }
 
   // Posts planned for today (or missed in the last 3 days) that are not
   // scheduled or ticked as posted: a reminder to post them.
@@ -226,7 +216,7 @@ function collect({ messages = [], actions = [], media = [], designs = [], posts 
     }
   }
 
-  const ORDER = { failed: 0, paused: 1, backup: 1, token: 2, outbox: 3, post: 4, week: 5, idle: 5, team: 6, inbox: 6, followup: 6.5, rebuy: 6.6, check: 7, library: 8, canva: 8 };
+  const ORDER = { failed: 0, paused: 1, backup: 1, token: 2, outbox: 3, post: 4, week: 5, idle: 5, team: 6, inbox: 6, followup: 6.5, rebuy: 6.6, check: 7, library: 8 };
   out.sort((a, b) => (b.urgent - a.urgent) || (ORDER[a.kind] - ORDER[b.kind]) || (b.at - a.at));
   return out;
 }
@@ -242,7 +232,7 @@ function buildNeeds(input) {
 // asked twice. Set-up (keys, backup, team, prices) is the owner's only.
 const GROUPS = [
   ['posts', 'Posts', ['failed', 'paused', 'outbox', 'post', 'idle']],
-  ['checks', 'Check AI work', ['check', 'canva']],
+  ['checks', 'Check AI work', ['check']],
   ['customers', 'Customers', ['inbox', 'followup', 'rebuy']],
   ['setup', 'Set-up', ['token', 'backup', 'team', 'library']],
 ];

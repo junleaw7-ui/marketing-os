@@ -102,7 +102,9 @@ async function renderSettingsPage(view) {
     view.querySelectorAll('.settings-pane').forEach((p) => { p.hidden = p.id !== `set-p-${next}`; });
     window.history.replaceState(null, '', `#/settings?tab=${next}`);
     place();
-    if (focusTab) tabs.find((t) => t.dataset.tab === next).focus();
+    const on = tabs.find((t) => t.dataset.tab === next);
+    if (on.parentElement.scrollWidth > on.parentElement.clientWidth) on.parentElement.scrollTo({ left: Math.max(0, on.offsetLeft - 24) });
+    if (focusTab) on.focus();
   };
   tabs.forEach((t, i) => {
     t.addEventListener('click', () => show(t.dataset.tab));

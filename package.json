@@ -32,7 +32,6 @@
     "test:insights": "node scripts/insights-test.js",
     "test:dashboards": "node scripts/dashboards-test.js",
     "test:nextsteps": "node scripts/nextsteps-test.js",
-    "test:canva": "node scripts/canva-test.js",
     "test:needs": "node scripts/needs-test.js",
     "test:results": "node scripts/results-test.js",
     "test:library": "node scripts/library-test.js",
@@ -65,7 +64,8 @@
     "test:fit-check": "node scripts/fit-check-test.js",
     "test:auto-reply": "node scripts/auto-reply-test.js",
     "test:env-keys": "node scripts/env-keys-test.js",
-    "test:i18n": "node scripts/i18n-test.js"
+    "test:i18n": "node scripts/i18n-test.js",
+    "check:flow": "node scripts/flow-check.js"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",
