@@ -4,7 +4,7 @@
 const express = require('express');
 const ASK_AI = require('../ask-ai');
 const FIT = require('../fit-check');
-const { IDEAS_KINDS } = require('../ideas');
+const { KINDS: IDEAS_KINDS } = require('../ideas');
 const LIBIMPORT = require('../library-import');
 const SCOUT = require('../scout');
 const VIDEO_IDEAS = require('../video-ideas');
@@ -13,7 +13,7 @@ const fs = require('fs');
 const { nextSteps } = require('../nextsteps');
 const { overviewSteps } = require('../nextsteps');
 const path = require('path');
-const { readAdLink } = require('../ad-library');
+const { readLink: readAdLink } = require('../ad-library');
 
 module.exports = function insightsRoutes(d) {
   const router = express.Router();

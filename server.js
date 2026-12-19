@@ -138,6 +138,7 @@ const DEPS = {
   get FILES() { return FILES; },
   get FILM_ASK_MS() { return FILM_ASK_MS; },
   get FX() { return FX; },
+  get HISTORY_FILENAME_RE() { return HISTORY_FILENAME_RE; },
   get IDEAS() { return IDEAS; },
   get INBOX() { return INBOX; },
   get ISSUES() { return ISSUES; },
@@ -163,14 +164,21 @@ const DEPS = {
   get actionView() { return actionView; },
   get actionsPaused() { return actionsPaused; },
   get allAds() { return allAds; },
+  get allPostResults() { return allPostResults; },
   get askClaude() { return askClaude; },
   get autoReplyConf() { return autoReplyConf; },
   get autoReplySoon() { return autoReplySoon; },
   get brandOf() { return brandOf; },
+  get briefsFromMemory() { return briefsFromMemory; },
+  get buildOutputFrontmatter() { return buildOutputFrontmatter; },
   get businessContextFor() { return businessContextFor; },
   get businessLabel() { return businessLabel; },
   get businessTypePath() { return businessTypePath; },
   get campaignsView() { return campaignsView; },
+  get draftPath() { return draftPath; },
+  get draftStage() { return draftStage; },
+  get draftTitle() { return draftTitle; },
+  get fetchMetaInsights() { return fetchMetaInsights; },
   get fromDashboard() { return fromDashboard; },
   get gmailChecked() { return gmailChecked; },
   get gmailOn() { return gmailOn; },
@@ -178,6 +186,7 @@ const DEPS = {
   get igReader() { return igReader; },
   get isHidden() { return isHidden; },
   get isKnownBusiness() { return isKnownBusiness; },
+  get isValidSkillName() { return isValidSkillName; },
   get learnView() { return learnView; },
   get listClients() { return listClients; },
   get liveTell() { return liveTell; },
@@ -190,22 +199,34 @@ const DEPS = {
   get metaInsightsCached() { return metaInsightsCached; },
   get onboardFileRoute() { return onboardFileRoute; },
   get oneLine() { return oneLine; },
+  get parseOutputFile() { return parseOutputFile; },
+  get parseSkillMd() { return parseSkillMd; },
+  get planBusiness() { return planBusiness; },
   get planView() { return planView; },
+  get postMedia() { return postMedia; },
+  get postText() { return postText; },
+  get postView() { return postView; },
   get rangeQuery() { return rangeQuery; },
   get readBusinessFile() { return readBusinessFile; },
   get readBusinessType() { return readBusinessType; },
+  get readDraft() { return readDraft; },
   get readGmailInto() { return readGmailInto; },
   get readInstagram() { return readInstagram; },
+  get resolveClientContext() { return resolveClientContext; },
   get resolveProfilePaths() { return resolveProfilePaths; },
   get runClaude() { return runClaude; },
   get runSkill() { return runSkill; },
   get salesRows() { return salesRows; },
   get sendsByDraft() { return sendsByDraft; },
   get shopItemsWithPhotos() { return shopItemsWithPhotos; },
+  get shownBody() { return shownBody; },
   get shownRole() { return shownRole; },
   get skillForPrompt() { return skillForPrompt; },
   get syncCustomers() { return syncCustomers; },
+  get syncScheduled() { return syncScheduled; },
   get teamLog() { return teamLog; },
+  get unwrapFence() { return unwrapFence; },
+  get updateDraftFile() { return updateDraftFile; },
   get whatsappOn() { return whatsappOn; },
   get who() { return who; },
 };
@@ -2236,15 +2257,6 @@ app.post('/clients', async (req, res) => {
   res.json({ clientName });
 });
 
-app.get('/skills', (req, res) => {
-  const skills = Object.entries(SKILL_INDEX).map(([skillName, { path: skillPath, domain }]) => {
-    const content = fs.readFileSync(skillPath, 'utf8');
-    const { description, summary, example, whenToUse, tier, buildsOn, replaces, ladder } = parseSkillMd(content);
-    return { skillName, domain, stage: domain, description, summary, example, whenToUse, tier, buildsOn, replaces, ladder, makes: MAKECARDS.typesFor(skillName) };
-  });
-  res.json(skills);
-});
-
 // Outbox actions per draft: { waiting, scheduled, sent, failed, other }.
 // "sent" counts a message sent (done) or a post published; an approved
 // post is only "scheduled" until it has gone out.
@@ -2272,234 +2284,6 @@ function draftStage(status, sends) {
   if (sends && sends.failed) return 'failed';
   return status === 'ready' ? 'ready' : 'draft';
 }
-
-app.get('/history', async (req, res) => {
-  await syncScheduled();
-  let files;
-  try {
-    files = fs.readdirSync(OUTPUT_DIR);
-  } catch (err) {
-    return res.json([]);
-  }
-  const memoryBriefs = briefsFromMemory();
-  const sends = sendsByDraft();
-  // Which post (weekly-plan task) each draft belongs to, per business.
-  const postMaps = {};
-  const postOf = (client, filename) => {
-    const key = client || '';
-    if (!(key in postMaps)) postMaps[key] = isKnownBusiness(key) ? PLANS.postsByDraft(key) : {};
-    return postMaps[key][filename] || null;
-  };
-
-  const entries = files
-    .map((filename) => {
-      const match = filename.match(HISTORY_FILENAME_RE);
-      if (!match) return null;
-      const [, filenameClient, filenameSkill, filenameTimestamp] = match;
-      let content = '';
-      try {
-        content = fs.readFileSync(path.join(OUTPUT_DIR, filename), 'utf8');
-      } catch (err) {
-        return null;
-      }
-      const parsed = parseOutputFile(content);
-      return {
-        filename,
-        skillName: parsed.skill || filenameSkill,
-        client: parsed.hasFrontmatter ? parsed.client : (filenameClient || null),
-        status: parsed.status,
-        stage: draftStage(parsed.status, sends[filename]),
-        readyAt: parsed.readyAt,
-        editShare: parsed.readyAt && parsed.draftWords ? editShare(parsed.editWords, parsed.draftWords) : null,
-        rewrites: parsed.rewrites,
-        sends: sends[filename] || null,
-        timestamp: parsed.timestamp || Number(filenameTimestamp),
-        // Enough to fill two lines of a wide card; code fences dropped.
-        preview: shownBody(parsed.body).replace(/```[a-z]*/gi, '').slice(0, 400).trim(),
-        title: draftTitle(parsed.body, parsed.brief || memoryBriefs[filename]),
-        brief: parsed.brief || memoryBriefs[filename] || '',
-        starred: Boolean(parsed.starred),
-        post: postOf(parsed.hasFrontmatter ? parsed.client : (filenameClient || null), filename),
-      };
-    })
-    .filter(Boolean)
-    .sort((a, b) => b.timestamp - a.timestamp);
-
-  res.json(entries);
-});
-
-// Star (favourite) a draft so it's pinned to the top of History and the
-// reference picker. Stored in the draft's own frontmatter, so it stays with
-// that business.
-app.post('/history/:filename/star', (req, res) => {
-  const { filename } = req.params;
-  const starred = Boolean(req.body && req.body.starred);
-  if (!draftPath(filename)) return res.status(400).json({ error: 'Invalid filename.' });
-  if (!fs.existsSync(draftPath(filename))) return res.status(404).json({ error: 'Output file not found.' });
-  updateDraftFile(filename, { starred: starred ? 'true' : null });
-  res.json({ ok: true, starred });
-});
-
-// Move a draft back to "draft" (e.g. marked ready by mistake). Mark ready
-// goes through /finalize, so any edits are learned.
-app.post('/history/:filename/status', (req, res) => {
-  const { filename } = req.params;
-  const status = req.body && req.body.status;
-  if (!draftPath(filename)) return res.status(400).json({ error: 'Invalid filename.' });
-  if (status !== 'draft') return res.status(400).json({ error: 'Use Mark ready to mark a draft ready.' });
-  if (!fs.existsSync(draftPath(filename))) return res.status(404).json({ error: 'Output file not found.' });
-  updateDraftFile(filename, { status: 'draft', readyAt: null });
-  res.json({ ok: true, status });
-});
-
-app.get('/history/:filename', (req, res) => {
-  const { filename } = req.params;
-  if (!HISTORY_FILENAME_RE.test(filename)) {
-    return res.status(400).json({ error: 'Invalid filename.' });
-  }
-
-  const resolvedPath = path.join(OUTPUT_DIR, filename);
-  if (path.dirname(resolvedPath) !== OUTPUT_DIR) {
-    return res.status(400).json({ error: 'Invalid filename.' });
-  }
-
-  try {
-    const content = fs.readFileSync(resolvedPath, 'utf8');
-    const parsed = parseOutputFile(content);
-    const skill = parsed.skill || (filename.match(HISTORY_FILENAME_RE) || [])[2];
-    res.json({ content: unwrapFence(shownBody(parsed.body)), brief: parsed.brief || "", status: parsed.status, skill: parsed.skill, client: parsed.client, apps: parsed.apps, files: parsed.files, make: MAKECARDS.decodeCards(parsed.make, skill) });
-  } catch (err) {
-    res.status(404).json({ error: 'Output file not found.' });
-  }
-});
-
-app.post('/history/:filename/revise', (req, res) => {
-  const { filename } = req.params;
-  const { notes, currentText } = req.body || {};
-
-  if (!HISTORY_FILENAME_RE.test(filename)) {
-    return res.status(400).json({ error: 'Invalid filename.' });
-  }
-  if (typeof notes !== 'string' || notes.trim().length === 0) {
-    return res.status(400).json({ error: 'Describe what you want changed first.' });
-  }
-
-  const resolvedPath = path.join(OUTPUT_DIR, filename);
-  if (path.dirname(resolvedPath) !== OUTPUT_DIR) {
-    return res.status(400).json({ error: 'Invalid filename.' });
-  }
-
-  let originalBody;
-  try {
-    originalBody = parseOutputFile(fs.readFileSync(resolvedPath, 'utf8')).body;
-  } catch (err) {
-    return res.status(404).json({ error: 'Output file not found.' });
-  }
-  // From the skill panel the owner may already have edited the text or asked
-  // for one round of changes: revise what they see now, not the first draft.
-  if (typeof currentText === 'string' && currentText.trim() && currentText.length <= 40000) {
-    originalBody = currentText;
-  }
-
-  const prompt = [
-    `You previously drafted the following marketing output:`,
-    ``,
-    `--- ORIGINAL DRAFT ---`,
-    originalBody.trim(),
-    `--- END ORIGINAL DRAFT ---`,
-    ``,
-    `The founder wants these changes made to it:`,
-    notes.trim(),
-    ``,
-    `Rewrite the draft with these changes applied. Keep the same overall`,
-    `format and platform/structure as the original unless the requested`,
-    `changes say otherwise. Do not invent statistics, results, prices, or`,
-    `testimonials that were not in the original draft or in the founder's`,
-    `instructions above. Output ONLY the revised draft text — no preamble,`,
-    `no commentary, no explanation of what changed.`,
-  ].join('\n');
-
-  runClaude(prompt, (err, stdout, stderr) => {
-    if (err) {
-      logLine('errors.log', `[${new Date().toISOString()}] [revise:${filename}] ${stderr || err.message}`);
-      return res.status(500).json({ error: 'Could not generate a revision. Please try again.' });
-    }
-    // Counted for the edits-per-draft measure: how many times the owner
-    // asked for changes before the draft was ready.
-    try {
-      const before = parseOutputFile(fs.readFileSync(draftPath(filename), 'utf8'));
-      updateDraftFile(filename, { rewrites: (before.rewrites || 0) + 1 });
-    } catch (e) { /* the count is optional */ }
-    res.json({ revised: stdout });
-  });
-});
-
-app.post('/history/:filename/finalize', (req, res) => {
-  // Mark ready: the draft's status becomes "ready". If the owner changed the
-  // text (by hand or by asking for changes), the final text replaces the
-  // draft and the original plus the final go into MEMORY.md as a correction,
-  // so future drafts apply the same preference. Unchanged drafts write no
-  // memory entry.
-  const { filename } = req.params;
-  const { notes } = req.body || {};
-  let { finalText } = req.body || {};
-
-  if (!HISTORY_FILENAME_RE.test(filename)) {
-    return res.status(400).json({ error: 'Invalid filename.' });
-  }
-  if (finalText !== undefined && (typeof finalText !== 'string' || finalText.trim().length === 0)) {
-    return res.status(400).json({ error: 'The final version is empty.' });
-  }
-  if (typeof finalText === 'string' && finalText.length > 40000) {
-    return res.status(400).json({ error: 'The final version is too long.' });
-  }
-
-  const resolvedPath = path.join(OUTPUT_DIR, filename);
-  if (path.dirname(resolvedPath) !== OUTPUT_DIR) {
-    return res.status(400).json({ error: 'Invalid filename.' });
-  }
-
-  let originalContent;
-  let parsedDraft;
-  try {
-    parsedDraft = parseOutputFile(fs.readFileSync(resolvedPath, 'utf8'));
-    originalContent = parsedDraft.body;
-  } catch (err) {
-    return res.status(404).json({ error: 'Output file not found.' });
-  }
-
-  const match = filename.match(HISTORY_FILENAME_RE);
-  const client = match[1];
-  const skillName = match[2];
-  const timestamp = new Date().toISOString().slice(0, 16).replace('T', ' ');
-
-  let memoryPath = path.join(ROOT, 'MEMORY.md');
-  if (client) {
-    const clientContext = resolveClientContext(client);
-    if (clientContext) memoryPath = clientContext.memoryPath;
-  }
-
-  const notesBlock = typeof notes === 'string' && notes.trim()
-    ? `\nFounder asked for:\n${notes.trim()}\n`
-    : '';
-
-  // A browser text box turns \r\n into \n; that alone is not an edit.
-  const same = (a, b) => a.replace(/\r\n/g, '\n').trim() === b.replace(/\r\n/g, '\n').trim();
-  const changed = typeof finalText === 'string' && !same(finalText, originalContent);
-  if (changed) {
-    fs.appendFileSync(
-      memoryPath,
-      `\n## ${timestamp} — ${skillName} (correction)\nOriginal draft (${filename}):\n${originalContent.trim()}\n${notesBlock}\nFounder's final version:\n${finalText.trim()}\n`
-    );
-  }
-  // Edits per draft: words the owner changed before it was ready, added up
-  // over every save, against the length of the first draft.
-  const draftWords = parsedDraft.draftWords || countWords(originalContent).length;
-  const editWords = (parsedDraft.editWords || 0) + (changed ? wordEdits(originalContent, finalText) : 0);
-  updateDraftFile(filename, { status: 'ready', readyAt: Date.now(), readyBy: oneLine(memberName(req), 60) || null, draftWords, editWords }, changed ? `${finalText.trim()}\n` : undefined);
-
-  res.json({ ok: true, status: 'ready', learned: changed });
-});
 
 /* ---------- This week's plan (Home) ---------- */
 
@@ -2708,9 +2492,6 @@ async function collectVideoNumbers(business) {
   fs.mkdirSync(path.dirname(APP_NUMBERS_FILE), { recursive: true });
   writeSafe(APP_NUMBERS_FILE, JSON.stringify(Object.fromEntries(APP_NUMBERS), null, 2));
 }
-async function readMetaInsights(business) {
-  return { items: metaInsightsCached(business), note: '' };
-}
 async function fetchMetaInsights(business) {
   const items = await SCHEDULER.readNumbers(business);
   META_INSIGHTS.set(business || '', { at: Date.now(), items, lastFetch: new Date().toISOString() });
@@ -2798,32 +2579,6 @@ async function collectNumbers() {
 }
 const numbersLastRead = (business) => { const hit = META_INSIGHTS.get(business || ''); return (hit && hit.lastFetch) || ''; };
 
-// What happened to last week's posts, for the next plan: which went out
-// (ticked as posted, or sent) and which didn't. '' when there was no plan.
-function lastWeekLine(business) {
-  const last = PLANS.previous(business);
-  if (!last) return '';
-  const sends = sendsByDraft();
-  const posted = [];
-  const notPosted = [];
-  for (const t of last.plan.tasks) {
-    const words = readDraft(t.draft);
-    const stage = t.done ? 'done' : (words ? draftStage(words.status, sends[t.draft]) : 'todo');
-    (['done', 'sent'].includes(stage) ? posted : notPosted).push(`${t.platform ? `${t.platform}: ` : ''}${t.topic}`);
-  }
-  return oneLine(`Last week (${last.label}), posted: ${posted.join('; ') || 'nothing'}. Planned but not posted: ${notPosted.join('; ') || 'none'}.`, 700);
-}
-
-// A short MEMORY.md line when the owner ticks a post as posted, so later
-// drafts know what has already gone out.
-function rememberPosted(business, task) {
-  const ctx = business ? resolveClientContext(business) : null;
-  const memoryPath = ctx ? ctx.memoryPath : path.join(ROOT, 'MEMORY.md');
-  const timestamp = new Date().toISOString().slice(0, 16).replace('T', ' ');
-  const where = task.platform ? ` on ${oneLine(task.platform, 60)}` : '';
-  fs.appendFileSync(memoryPath, `\n## ${timestamp} — post (posted)\nOwner ticked as posted${where}: ${oneLine(task.topic, 200)}.\n${task.draft ? `Output: memory/obsidian-vault/output/${task.draft}\n` : ''}`);
-}
-
 // What past posts tell the next plan (learn.js): counted from this
 // business's posts, their results and its customers' messages. Shown on the
 // Posts page and given to Plan my week as facts to use as given.
@@ -2892,243 +2647,6 @@ function planBusiness(value) {
   return isKnownBusiness(business) ? business : null;
 }
 
-// The business's latest Performance Mining draft from the last 35 days, so
-// the plan builds on real results when there are some.
-function latestPerformanceDraft(business) {
-  const prefix = business ? `${business}__performance-mining-` : 'performance-mining-';
-  const cutoff = Date.now() - 35 * 24 * 3600 * 1000;
-  let best = null;
-  for (const f of fs.readdirSync(OUTPUT_DIR)) {
-    const m = f.match(HISTORY_FILENAME_RE);
-    if (!m || !f.startsWith(prefix) || (m[1] || '') !== (business || '')) continue;
-    const ts = Number(m[3]);
-    if (ts >= cutoff && (!best || ts > best.ts)) best = { f, ts };
-  }
-  return best ? best.f : '';
-}
-
-// Calendar (Posts → Calendar): every post with its day (the time it is
-// scheduled for, else its Post on date) and where it is, plus the
-// Malaysian festive and sales dates in view. Counted from the plans and
-// the approved posts on this computer; nothing is estimated.
-app.get('/calendar', async (req, res) => {
-  await syncScheduled();
-  const business = planBusiness(req.query.client);
-  if (business === null) return res.status(400).json({ error: 'Unknown business.' });
-  const from = /^\d{4}-\d{2}-\d{2}$/.test(String(req.query.from || '')) ? new Date(`${req.query.from}T00:00:00`) : new Date();
-  const days = Math.min(Math.max(Number(req.query.days) || 42, 1), 120);
-  const sends = sendsByDraft();
-  const actions = ACTIONS.list(business);
-  let items = [];
-  try { items = MEDIA.list(business); } catch (err) { /* no media yet */ }
-  const byId = allPostResults(business, actions);
-  const posts = PLANS.allTasks(business).map((t) => {
-    const v = postView(business, t, sends, actions, items, byId);
-    const out = v.post.when.out;
-    const at = (out && out.scheduledAt && ['scheduled', 'published', 'failed', 'pending', 'running'].includes(out.status) ? out.scheduledAt : '') || t.postAt || '';
-    return {
-      id: t.id, topic: t.topic, platform: t.platform || '', campaign: t.campaign || '', week: t.week, at,
-      stage: v.stage, done: Boolean(t.done), out: out ? { id: out.id, status: out.status, connector: out.connector, result: out.result, links: out.links, scheduledAt: out.scheduledAt } : null,
-      picture: v.post.picture.media ? v.post.picture.media.url : '',
-    };
-  });
-  let festive = [];
-  try { festive = festiveUpcoming(from, days); } catch (err) { /* no dates */ }
-  res.json({ posts, festive, posting: SCHEDULER.status(business) });
-});
-
-app.get('/plan', async (req, res) => {
-  await syncScheduled();
-  const business = planBusiness(req.query.client);
-  if (business === null) return res.status(400).json({ error: 'Unknown business.' });
-  res.json(planView(business));
-});
-
-// One post as its card, from any week: the Calendar opens it over itself.
-app.get('/plan/tasks/:id', async (req, res) => {
-  await syncScheduled();
-  const business = planBusiness(req.query.client);
-  if (business === null) return res.status(400).json({ error: 'Unknown business.' });
-  const t = PLANS.allTasks(business).find((x) => x.id === req.params.id);
-  if (!t) return res.status(404).json({ error: 'That post is not there any more.' });
-  const actions = ACTIONS.list(business);
-  let items = [];
-  try { items = MEDIA.list(business); } catch (err) { /* no media yet */ }
-  res.json({ task: postView(business, t, sendsByDraft(), actions, items, allPostResults(business, actions)) });
-});
-
-// Plan this week: one Content Strategy & Bets run for this week only. Its
-// draft is saved like any other; the planned items become tasks.
-app.post('/plan', async (req, res) => {
-  const { clientName, notes } = req.body || {};
-  const business = planBusiness(clientName);
-  if (business === null) return res.status(400).json({ error: 'Unknown business.' });
-  const posts = Number(req.body && req.body.posts);
-  if (!Number.isInteger(posts) || posts < 1 || posts > 14) return res.status(400).json({ error: 'Say how many posts you want this week (1 to 14).' });
-  const note = typeof notes === 'string' ? oneLine(notes, 500) : '';
-  const { label, upcoming } = PLANS.current(business);
-  const which = upcoming ? 'next week' : 'this week';
-  const performance = latestPerformanceDraft(business);
-  let learn = null;
-  try { learn = learnView(business); RUNS.step('Counted how your past posts did'); } catch (err) { /* plan without facts */ }
-  RUNS.step('Checked the dates ahead');
-  const brief = [
-    `Plan ${which} only: ${label}.`,
-    `Posts ${which}: exactly ${posts} post${posts === 1 ? '' : 's'}, so plan exactly ${posts} item${posts === 1 ? '' : 's'}.`,
-    `Give a single week ("Week 1 (${label})") in the week-by-week plan.`,
-    note ? `Happening ${which}: ${note}` : '',
-    lastWeekLine(business),
-    festiveLine(new Date()),
-    IDEAS.forPlan(business, ideasCtx(business)),
-    performance ? 'My latest Performance Mining draft is attached: build on what it found.' : '',
-  ].filter(Boolean).join(' ') + (learn && learn.block ? `
-
-${learn.block}` : '');
-  runSkill({
-    skillName: 'content-strategy-and-bets',
-    doing: 'Planning your posts',
-    brief,
-    clientName: business,
-    referenceFile: performance,
-    referenceNote: performance ? 'attached automatically: the latest Performance Mining draft for this business' : undefined,
-    adsBlock: await ADS.promptBlock(business),
-  }, (err, result) => {
-    if (err) return res.status(err.status || 500).json({ error: err.error });
-    const { tasks, review } = parsePlanTasks(result.output, isValidSkillName);
-    if (tasks.length) PLANS.savePlan(business, { tasks: tasks.map((t) => ({ ...t, by: memberName(req) })), review, planDraft: result.filename, posts, notes: note });
-    res.json({ ...planView(business), found: tasks.length, output: result.output, filename: result.filename, usedPerformance: performance || null });
-  });
-});
-
-// Festive and sales days of the next 8 weeks, for the New post date chips.
-app.get('/festive', (req, res) => res.json({ dates: festiveUpcoming(new Date(), 56) }));
-
-app.post('/plan/tasks', (req, res) => {
-  const { clientName, skill, topic, platform, campaign, brief, video } = req.body || {};
-  const business = planBusiness(clientName);
-  if (business === null) return res.status(400).json({ error: 'Unknown business.' });
-  if (!isValidSkillName(skill)) return res.status(400).json({ error: 'Pick a skill for this task.' });
-  if (typeof topic !== 'string' || !topic.trim()) return res.status(400).json({ error: 'Say what the task is about.' });
-  const out = PLANS.addTask(business, { by: memberName(req), skill, video: video === true, topic: oneLine(topic, 200), platform: oneLine(platform, 60), campaign: oneLine(campaign, 60), brief: typeof brief === 'string' ? brief.slice(0, 1500) : '' });
-  if (out.error) return res.status(400).json(out);
-  res.json(planView(business));
-});
-
-app.patch('/plan/tasks/:id', (req, res) => {
-  const business = planBusiness(req.body && req.body.clientName);
-  if (business === null) return res.status(400).json({ error: 'Unknown business.' });
-  const { done, media, campaign, postAt, link } = req.body;
-  // A photo or video added to a post must be one of this business's own.
-  if (media && !MEDIA.list(business).some((i) => i.id === media && i.file)) return res.status(400).json({ error: 'That photo or video is not in this business\'s Photos & videos.' });
-  const before = PLANS.allTasks(business).find((t) => t.id === req.params.id);
-  const out = PLANS.updateTask(business, req.params.id, {
-    done: done === undefined ? undefined : Boolean(done),
-    media: media === undefined ? undefined : String(media || ''),
-    campaign: typeof campaign === 'string' ? oneLine(campaign, 60) : undefined,
-    postAt: typeof postAt === 'string' ? postAt : undefined,
-    link: typeof link === 'string' ? link.trim() : undefined,
-  });
-  if (out.error) return res.status(400).json(out);
-  // Ticked as posted just now (not already ticked): note it in memory.
-  if (done === true && before && !before.done) {
-    try { rememberPosted(business, before); } catch (err) { /* memory note is optional */ }
-  }
-  res.json(planView(business));
-});
-
-// A test post: a copy of this post with one thing changed (a video whose
-// hook is different), so the two can be compared on Insights.
-app.post('/plan/tasks/:id/test', (req, res) => {
-  if (!fromDashboard(req)) return res.status(403).json({ error: 'Only the dashboard can do this.' });
-  const business = planBusiness(req.body && req.body.clientName);
-  if (business === null) return res.status(400).json({ error: 'Unknown business.' });
-  const { media, changed } = req.body;
-  if (!['hook', 'hook-c', 'show', 'ask'].includes(changed)) return res.status(400).json({ error: 'Say what the test changes.' });
-  const item = MEDIA.list(business).find((i) => i.id === media && i.file);
-  if (!item) return res.status(400).json({ error: 'That photo or video is not in this business\'s Photos & videos.' });
-  if (item.check !== 'ok' && item.check !== 'real') return res.status(400).json({ error: 'Check that video first: tick "The product looks the same as my real one".' });
-  const out = PLANS.addTestTask(business, req.params.id, { media, changed });
-  if (out.error) return res.status(400).json(out);
-  res.json({ ...planView(business), testId: out.testId });
-});
-
-// Past posts (15 Dec 2026, the owner's choice; it replaced All drafts): only
-// posts that went out, newest first, each with its picture, app, day, words
-// and numbers. Numbers come from Meta or what a person typed; none is made up.
-app.get('/past-posts', async (req, res) => {
-  await syncScheduled();
-  const business = planBusiness(req.query.client);
-  if (business === null) return res.status(400).json({ error: 'Unknown business.' });
-  const sends = sendsByDraft();
-  const actions = ACTIONS.list(business);
-  let items = [];
-  try { items = MEDIA.list(business); } catch (err) { /* no media yet */ }
-  const byId = allPostResults(business, actions);
-  const posts = PLANS.allTasks(business).map((t) => {
-    const v = postView(business, t, sends, actions, items, byId);
-    const r = byId.get(t.id) || {};
-    if (!(r.posted || v.stage === 'sent' || v.stage === 'done')) return null;
-    const words = v.post.words.draft ? readDraft(v.post.words.draft) : null;
-    const media = v.post.picture.media;
-    const out = v.post.when.out;
-    return {
-      id: t.id, topic: t.topic, platform: t.platform || '', campaign: t.campaign || '', video: Boolean(t.video),
-      at: r.postedAt || t.doneAt || (out && out.scheduledAt) || t.postAt || '',
-      words: words ? postText(words.body).replace(/^\s*(Platform|Language)\s*:.*$/gim, '').trim().slice(0, 2000) : '',
-      picture: media ? { id: media.id, url: media.url, kind: media.kind } : null,
-      link: (r.results && r.results.link) || t.link || (out && out.links && out.links[0]) || '',
-      results: r.results || null, here: Boolean(r.postedHere),
-    };
-  }).filter(Boolean).sort((a, b) => String(b.at).localeCompare(String(a.at)));
-  res.json({ posts });
-});
-
-// Use again: a new post with a copy of a past post's words (waiting at Words
-// for Use this) and the same photo or video.
-app.post('/plan/tasks/:id/again', (req, res) => {
-  if (!fromDashboard(req)) return res.status(403).json({ error: 'Only the dashboard can do this.' });
-  const business = planBusiness(req.body && req.body.clientName);
-  if (business === null) return res.status(400).json({ error: 'Unknown business.' });
-  const src = PLANS.allTasks(business).find((t) => t.id === req.params.id);
-  if (!src) return res.status(404).json({ error: 'That post is not there any more.' });
-  let items = [];
-  try { items = MEDIA.list(business); } catch (err) { /* no media yet */ }
-  const media = postMedia(src, items);
-  const words = src.draft ? readDraft(src.draft) : null;
-  let draft = '';
-  if (words) {
-    const ts = Date.now();
-    const skill = words.skill || src.skill;
-    draft = `${business ? `${business}__` : ''}${skill}-${ts}.md`;
-    if (!draftPath(draft)) return res.status(400).json({ error: 'That post\'s words could not be copied.' });
-    writeSafe(draftPath(draft), buildOutputFrontmatter({ status: 'draft', skill, client: business || null, timestamp: ts, brief: oneLine(`Used again from the post "${src.topic}"`, 300) }) + words.body);
-  }
-  const out = PLANS.addCopyTask(business, src, { draft, media: media && media.usable ? media.id : '', by: memberName(req) });
-  if (out.error) return res.status(400).json(out);
-  res.json({ ...planView(business), newId: out.newId });
-});
-
-// The day a campaign is for ('' goes back to its last post's day).
-app.post('/plan/campaign-date', (req, res) => {
-  if (!fromDashboard(req)) return res.status(403).json({ error: 'Only the dashboard can do this.' });
-  const { clientName, campaign, date } = req.body || {};
-  const business = planBusiness(clientName);
-  if (business === null) return res.status(400).json({ error: 'Unknown business.' });
-  const out = PLANS.setCampaignDate(business, oneLine(campaign, 60), typeof date === 'string' ? date : '');
-  if (out.error) return res.status(400).json(out);
-  res.json(planView(business));
-});
-
-// Results the owner typed for a post they posted themselves, or null to clear.
-app.post('/plan/tasks/:id/results', (req, res) => {
-  if (!fromDashboard(req)) return res.status(403).json({ error: 'Only the dashboard can do this.' });
-  const business = planBusiness(req.body && req.body.clientName);
-  if (business === null) return res.status(400).json({ error: 'Unknown business.' });
-  const out = PLANS.setResults(business, req.params.id, req.body.results || null, memberName(req));
-  if (out.error) return res.status(400).json(out);
-  res.json(planView(business));
-});
-
 // Post campaigns (Insights page): views, likes and comments per campaign,
 // from Meta (posts Marketing OS published) or typed by the owner.
 // With a date range (Insights tabs), only posts whose Post on date (or
@@ -3149,38 +2667,8 @@ function campaignsView(b, q, items, live) {
   const hit = META_INSIGHTS.get(b || '');
   return { ...out, range, meta: { live, lastFetch: (hit && hit.lastFetch) || '' } };
 }
-
-app.get('/results/campaigns', mediaRoute(async (b, body, req) => {
-  const meta = await readMetaInsights(b);
-  const st = SCHEDULER.status(b);
-  const v = campaignsView(b, req.query, meta.items, Boolean(st.enabled && st.allowed));
-  return { ...v, ...(v.error ? {} : nextSteps('campaigns', v)), note: meta.note };
-}, { write: false }));
-
-// "Get the latest numbers from Meta": reads them (read-only, on the
-// owner's click), then shows the new totals.
-app.post('/results/refresh', mediaRoute(async (b, body) => {
-  const st = SCHEDULER.status(b);
-  if (!st.enabled) return { error: 'Numbers from Meta need this business\'s Facebook Page connected. You can still type the numbers on each post.' };
-  let meta;
-  try {
-    meta = await fetchMetaInsights(b);
-  } catch (err) {
-    logLine('errors.log', `[${new Date().toISOString()}] [results refresh] ${err.message}`);
-    return { error: 'Meta did not give the numbers just now. Try again later.' };
-  }
-  const v = campaignsView(b, body, meta.items, true);
-  return { ...v, ...(v.error ? {} : nextSteps('campaigns', v)), note: meta.note };
-}));
-
-
-app.delete('/plan/tasks/:id', (req, res) => {
-  const business = planBusiness(req.query.client);
-  if (business === null) return res.status(400).json({ error: 'Unknown business.' });
-  const out = PLANS.removeTask(business, req.params.id);
-  if (out.error) return res.status(400).json(out);
-  res.json(planView(business));
-});
+// Posts: the week plan, post cards, calendar, past posts and drafts: routes/posts.js.
+app.use(require('./routes/posts')(DEPS));
 
 /* ---------- Photos & videos (Gemini images, Higgsfield video) ---------- */
 // The server calls Gemini and Higgsfield only when the owner clicks on the

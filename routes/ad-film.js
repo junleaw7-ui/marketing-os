@@ -2,7 +2,7 @@
 // area (an express.Router mounted where they were, so their order is the same).
 // Shared state comes in `d`, read when a request arrives.
 const express = require('express');
-const { IDEAS_SUGGEST } = require('../ideas');
+const { suggestKind: IDEAS_SUGGEST } = require('../ideas');
 const { createFilms } = require('../ad-film');
 const { createMusic } = require('../music');
 const { ffmpegTools } = require('../media');
