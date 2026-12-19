@@ -125,26 +125,43 @@ const DEPS = {
   get AD_BUDGET() { return AD_BUDGET; },
   get AD_CAMPAIGNS() { return AD_CAMPAIGNS; },
   get APP_ADS() { return APP_ADS; },
+  get AUTO_REPLY() { return AUTO_REPLY; },
   get BOOSTS() { return BOOSTS; },
+  get CONNECTORS() { return CONNECTORS; },
   get CUSTOMERS() { return CUSTOMERS; },
   get DASH() { return DASH; },
   get FX() { return FX; },
   get INBOX() { return INBOX; },
   get ISSUES() { return ISSUES; },
+  get LIBRARY() { return LIBRARY; },
   get ONLINE() { return ONLINE; },
   get PREVIEW() { return PREVIEW; },
   get RECORDS() { return RECORDS; },
+  get SCHEDULER() { return SCHEDULER; },
   get actionView() { return actionView; },
   get actionsPaused() { return actionsPaused; },
   get allAds() { return allAds; },
+  get autoReplyConf() { return autoReplyConf; },
+  get autoReplySoon() { return autoReplySoon; },
+  get businessTypePath() { return businessTypePath; },
+  get fromDashboard() { return fromDashboard; },
+  get gmailChecked() { return gmailChecked; },
+  get gmailOn() { return gmailOn; },
   get isKnownBusiness() { return isKnownBusiness; },
+  get listClients() { return listClients; },
   get logLine() { return logLine; },
   get mediaBusiness() { return mediaBusiness; },
   get mediaRoute() { return mediaRoute; },
   get memberName() { return memberName; },
+  get metaDmOn() { return metaDmOn; },
+  get readBusinessFile() { return readBusinessFile; },
+  get readBusinessType() { return readBusinessType; },
+  get readGmailInto() { return readGmailInto; },
   get resolveProfilePaths() { return resolveProfilePaths; },
+  get runSkill() { return runSkill; },
   get salesRows() { return salesRows; },
   get syncCustomers() { return syncCustomers; },
+  get whatsappOn() { return whatsappOn; },
   get who() { return who; },
 };
 const CHROME_LINK = createChromeLink({ file: path.join(ROOT, 'actions', 'chrome-link.json') });
@@ -1861,125 +1878,8 @@ app.get('/profile/versions', (req, res) => {
   res.json({ versions: BRAND_VERSIONS.list(business) });
 });
 
-/* ---------- Inbox ---------- */
-// Messages people sent the business (inbox.js), each with a reply drafted by
-// reply-and-route. Replies go out only through the Outbox.
-function inboxBusiness(req, res) {
-  const raw = req.method === 'GET' ? req.query.client : (req.body || {}).clientName;
-  const business = typeof raw === 'string' ? raw : '';
-  if (!isKnownBusiness(business)) { res.status(400).json({ error: 'Unknown business.' }); return null; }
-  return business;
-}
-
-// A reply waiting in the Outbox moves the message on once it is decided.
-function syncInboxReplies(business) {
-  for (const m of INBOX.list(business)) {
-    if (m.status !== 'waiting' || !m.actionId) continue;
-    const a = ACTIONS.read(m.actionId);
-    if (!a) continue;
-    if (a.status === 'done') INBOX.update(business, m.id, { status: 'replied' });
-    else if (['rejected', 'expired', 'failed'].includes(a.status)) INBOX.update(business, m.id, { status: 'drafted' });
-  }
-}
-
 const gmailOn = (business) => CONNECTORS.list(business).some((a) => a.id === 'gmail' && a.linked);
 const whatsappOn = (business) => CONNECTORS.list(business).some((a) => a.id === 'whatsapp' && a.linked);
-
-// WhatsApp Cloud API webhook (connectors/whatsapp/webhook.js). Meta calls it
-// through the owner's tunnel. Only signed bodies are read; messages go into
-// the Inbox of each business WhatsApp messages is switched on for.
-app.get('/webhooks/whatsapp', (req, res) => {
-  const challenge = WHATSAPP_HOOK.verify(req.query, process.env.WHATSAPP_VERIFY_TOKEN);
-  if (challenge === null) return res.sendStatus(403);
-  res.type('text/plain').send(challenge);
-});
-
-app.post('/webhooks/whatsapp', (req, res) => {
-  if (!WHATSAPP_HOOK.checkSignature(req.body, req.get('x-hub-signature-256'), process.env.WHATSAPP_APP_SECRET)) {
-    logLine('connectors.log', `${new Date().toISOString()} whatsapp-webhook refused (bad or missing signature)`);
-    return res.sendStatus(401);
-  }
-  let body;
-  try { body = JSON.parse(req.body.toString('utf8')); } catch (err) { return res.sendStatus(400); }
-  // Meta expects a quick 200; the work below is small and synchronous.
-  res.sendStatus(200);
-  const ownNumber = process.env.WHATSAPP_PHONE_NUMBER_ID || '';
-  const messages = WHATSAPP_HOOK.parse(body).filter((m) => !ownNumber || m.phoneNumberId === ownNumber);
-  if (!messages.length) return;
-  const businesses = [''].concat(listClients()).filter((b) => whatsappOn(b));
-  for (const b of businesses) {
-    let added = 0;
-    for (const m of messages) {
-      const got = INBOX.add(b, { source: 'whatsapp', channel: 'WhatsApp', ...m });
-      if (got.added) { added += 1; autoReplySoon(b, got.message); }
-      // "STOP": on this business's do-not-send list.
-      if (CUST.isStop(m.text) && CUSTOMERS.stopFrom(b, { phone: m.replyTo })) logLine('connectors.log', `${new Date().toISOString()} customer-stop ${b || 'root'} whatsapp`);
-    }
-    if (added) syncCustomers(b);
-    logLine('connectors.log', `${new Date().toISOString()} whatsapp-webhook ${b || 'root'} received=${messages.length} added=${added}`);
-  }
-});
-
-app.get('/inbox', (req, res) => {
-  const business = inboxBusiness(req, res);
-  if (business === null) return;
-  syncInboxReplies(business);
-  syncCustomers(business);
-  // A message saying they paid or ordered is marked, with its customer, so
-  // the Inbox can show "Says they paid" and take the amount (19 Dec 2026).
-  const messages = INBOX.list(business).map((m) => (m.source !== 'comment' && CUST.PAID_RE.test(String(m.text || ''))
-    ? { ...m, paid: true, customerKey: CUSTOMERS.keyFor(business, m) } : m));
-  res.json({ messages, gmail: gmailOn(business), gmailReady: CONNECTORS.list(business).some((a) => a.id === 'gmail' && a.status === 'ready') });
-});
-
-// Inbox overview: waiting, late, on time and the typical reply against the
-// owner's standard, for the dates picked (sla.js; dates as in ranges.js).
-app.get('/inbox/sla', (req, res) => {
-  const business = inboxBusiness(req, res);
-  if (business === null) return;
-  const { period = 'last_7', since, until } = req.query;
-  const range = RANGES.resolveRange({ period, since, until }, new Date(), { periods: RANGES.DASHBOARD_PERIODS });
-  if (range.error) return res.status(400).json({ error: range.error });
-  const from = RANGES.parseDate(range.since).getTime();
-  const to = RANGES.addDays(RANGES.parseDate(range.until), 1).getTime();
-  const sla = readBusinessType(business).sla;
-  const sum = SLA.summary(INBOX.list(business), sla, { now: Date.now(), from, to });
-  // "Says they paid" on a waiting message (19 Dec 2026).
-  sum.queue = sum.queue.map((r) => (CUST.PAID_RE.test(r.text) ? { ...r, paid: true } : r));
-  res.json({ range, ...sum });
-});
-
-// The Gmail icons on an email: star, read or unread, archive, back to the
-// inbox, add or take off a label, in the real Gmail. Run by the server on a
-// person's click only, logged with who did it; never by a skill or model.
-// Delete stays inside Marketing OS.
-app.post('/inbox/:id/gmail', async (req, res) => {
-  if (!fromDashboard(req)) return res.status(403).json({ error: 'Only the dashboard can do this.' });
-  const business = inboxBusiness(req, res);
-  if (business === null) return;
-  if (PREVIEW) return res.status(403).json({ error: 'This is a look-only copy.' });
-  if (!gmailOn(business)) return res.status(400).json({ error: 'Switch Gmail on for this business first, in Settings → Connected apps.' });
-  const m = INBOX.get(business, String(req.params.id));
-  if (!m || m.source !== 'gmail') return res.status(400).json({ error: 'That is not an email from Gmail.' });
-  const { action, label } = req.body || {};
-  try {
-    const out = await gmailAct({ user: process.env.GMAIL_USER, pass: process.env.GMAIL_APP_PASSWORD, messageId: m.externalId, action, label });
-    const labels = Array.isArray(m.labels) ? m.labels : [];
-    const change = {
-      star: { starred: true }, unstar: { starred: false }, read: { read: true }, unread: { read: false },
-      archive: { archived: true }, inbox: { archived: false },
-      label: { labels: [...labels, out.label] }, unlabel: { labels: labels.filter((l) => l !== out.label) },
-    }[action];
-    const message = INBOX.update(business, m.id, change);
-    const named = out.label ? ` "${out.label}"` : '';
-    logLine('connectors.log', `${new Date().toISOString()} gmail-${action} ${business || 'root'} ${m.id}${named} by ${who(req)}`);
-    res.json({ message });
-  } catch (err) {
-    logLine('errors.log', `[${new Date().toISOString()}] [gmail ${action}] ${err.message}`);
-    const msg = /auth|credentials|login/i.test(err.message || '') ? 'Gmail refused the sign-in. Check the Gmail address and App password in Settings → Connected apps.' : err.message;
-    res.status(/cannot be found|Unknown|Type a label/.test(err.message) ? 400 : 502).json({ error: msg });
-  }
-});
 
 // Reads the last 7 days of Gmail (read-only) into this business's Inbox;
 // new ones go to auto-reply (which answers only when switched on).
@@ -1996,149 +1896,6 @@ async function readGmailInto(business) {
   return { added, seen: mails.length };
 }
 const gmailChecked = {};
-app.post('/inbox/check-gmail', async (req, res) => {
-  const business = inboxBusiness(req, res);
-  if (business === null) return;
-  if (!gmailOn(business)) return res.status(400).json({ error: 'Switch Gmail on for this business first, in Settings → Connected apps.' });
-  // At most once a minute per business: Gmail limits how often it can be asked.
-  if (Date.now() - (gmailChecked[business] || 0) < 60 * 1000) return res.json({ added: 0, skipped: true });
-  gmailChecked[business] = Date.now();
-  try {
-    res.json(await readGmailInto(business));
-  } catch (err) {
-    gmailChecked[business] = 0;
-    logLine('errors.log', `[${new Date().toISOString()}] [gmail read] ${err.message}`);
-    const msg = /auth|credentials|login/i.test(err.message || '') ? 'Gmail refused the sign-in. Check the Gmail address and App password in Settings → Connected apps.' : `Could not read Gmail: ${err.message}`;
-    res.status(502).json({ error: msg });
-  }
-});
-
-// Prepares the email reply as an Outbox item. It goes out only when the
-// owner approves it there; the model never sends.
-app.post('/inbox/:id/send', (req, res) => {
-  if (!fromDashboard(req)) return res.status(403).json({ error: 'Only the dashboard can prepare a reply.' });
-  const business = inboxBusiness(req, res);
-  if (business === null) return;
-  const m = INBOX.get(business, req.params.id);
-  if (!m) return res.status(404).json({ error: 'Message not found.' });
-  if (!['gmail', 'whatsapp', 'instagram', 'messenger'].includes(m.source) || !m.replyTo) return res.status(400).json({ error: 'Only messages read from Gmail, WhatsApp, Instagram or Messenger can be answered from here. Copy the reply instead.' });
-  const appOn = m.source === 'gmail' ? gmailOn(business) : m.source === 'whatsapp' ? whatsappOn(business) : metaDmOn(business);
-  if (!appOn) return res.status(400).json({ error: `Switch ${m.source === 'gmail' ? 'Gmail' : m.source === 'whatsapp' ? 'WhatsApp messages' : 'Instagram and Messenger messages'} on for this business first.` });
-  const text = typeof req.body.text === 'string' ? req.body.text.trim() : '';
-  if (!text) return res.status(400).json({ error: 'The reply is empty.' });
-  if (text.length > (m.source === 'whatsapp' ? 4096 : 8000)) return res.status(400).json({ error: 'The reply is too long.' });
-  if (/\[NEED:/i.test(text)) return res.status(400).json({ error: 'Fill in every [NEED: ...] gap first.' });
-  if (m.source === 'instagram' || m.source === 'messenger') {
-    const appName = m.source === 'instagram' ? 'Instagram' : 'Messenger';
-    if (Date.now() - Date.parse(m.receivedAt) > 24 * 3600 * 1000) return res.status(400).json({ error: `More than 24 hours since their message: ${appName} only allows a reply in the app itself now.` });
-    if (text.length > 1000) return res.status(400).json({ error: `${appName} takes at most 1,000 characters.` });
-    const action = ACTIONS.propose({
-      business, skill: 'reply-and-route', connector: 'meta-dm', action: 'send_reply',
-      summary: `${appName} reply to ${m.from}`.slice(0, 200), preview: `To: ${m.from} on ${appName}\n\n${text}`,
-      payload: { to: m.replyTo, text, receivedAt: m.receivedAt, app: m.source }, source: 'owner', draft: m.draft || '',
-    });
-    INBOX.update(business, m.id, { status: 'waiting', actionId: action.id });
-    return res.json({ action: actionView(ACTIONS.claim(action.id, who(req)) || action) });
-  }
-  if (m.source === 'whatsapp') {
-    if (Date.now() - Date.parse(m.receivedAt) > 24 * 3600 * 1000) return res.status(400).json({ error: 'More than 24 hours since their message: WhatsApp only allows a reply from WhatsApp itself now.' });
-    const action = ACTIONS.propose({
-      business,
-      skill: 'reply-and-route',
-      connector: 'whatsapp',
-      action: 'send_reply',
-      summary: `WhatsApp reply to ${m.from}`.slice(0, 200),
-      preview: `To: ${m.from}\n\n${text}`,
-      payload: { to: m.replyTo, text, receivedAt: m.receivedAt },
-      source: 'owner',
-      draft: m.draft || '',
-    });
-    INBOX.update(business, m.id, { status: 'waiting', actionId: action.id });
-    return res.json({ action: actionView(ACTIONS.claim(action.id, who(req)) || action) });
-  }
-  const action = ACTIONS.propose({
-    business,
-    skill: 'reply-and-route',
-    connector: 'gmail',
-    action: 'send_reply',
-    summary: `Email reply to ${m.replyTo}${m.subject ? `: ${m.subject}` : ''}`.slice(0, 200),
-    preview: `To: ${m.replyTo}\nSubject: ${m.subject ? (/^re:/i.test(m.subject) ? m.subject : `Re: ${m.subject}`) : 'Re: your message'}\n\n${text}`,
-    payload: { to: m.replyTo, subject: m.subject, text, inReplyTo: m.externalId, references: m.references || m.externalId },
-    source: 'owner',
-    draft: m.draft || '',
-  });
-  INBOX.update(business, m.id, { status: 'waiting', actionId: action.id });
-  res.json({ action: actionView(ACTIONS.claim(action.id, who(req)) || action) });
-});
-
-// The owner pastes a message they got anywhere (a DM, a call, a form).
-app.post('/inbox', (req, res) => {
-  const business = inboxBusiness(req, res);
-  if (business === null) return;
-  const { from, channel, subject, text } = req.body || {};
-  try {
-    const { message } = INBOX.add(business, { source: 'paste', from, channel, subject, text });
-    syncCustomers(business);
-    res.json({ message });
-  } catch (err) { res.status(400).json({ error: err.message }); }
-});
-
-app.post('/inbox/:id/reply', (req, res) => {
-  const business = inboxBusiness(req, res);
-  if (business === null) return;
-  const message = INBOX.get(business, req.params.id);
-  if (!message) return res.status(404).json({ error: 'Message not found.' });
-  const topics = DASH.topicsOf(business);
-  runSkill({ skillName: 'reply-and-route', brief: replyBrief(message, topics.topics), clientName: business }, (err, result) => {
-    if (err) return res.status(err.status || 500).json({ error: err.error });
-    const parsed = parseReply(result.output);
-    // The same run picks the message's topic for Insights → Customers; a
-    // topic the owner already set is kept.
-    if (parsed.topic && topics.topics.length && !topics.tags[`m:${message.id}`]) DASH.setTag(business, `m:${message.id}`, parsed.topic);
-    const updated = INBOX.update(business, message.id, {
-      status: 'drafted', draft: result.filename || '', type: parsed.type, urgency: parsed.urgency, handler: parsed.handler,
-    });
-    res.json({ message: updated, output: result.output, reply: parsed.reply, filename: result.filename });
-  });
-});
-
-app.post('/inbox/:id/status', (req, res) => {
-  const business = inboxBusiness(req, res);
-  if (business === null) return;
-  try {
-    const message = INBOX.update(business, req.params.id, { status: (req.body || {}).status });
-    syncCustomers(business);
-    res.json({ message });
-  } catch (err) { res.status(400).json({ error: err.message }); }
-});
-
-// How far the customer got and where they found the business (funnel.js).
-// The same goes on their line in Customers when the message is from someone
-// on the list (same email or number).
-app.post('/inbox/:id/lead', (req, res) => {
-  const business = inboxBusiness(req, res);
-  if (business === null) return;
-  const body = req.body || {};
-  const changes = {};
-  if (typeof body.stage === 'string') changes.stage = body.stage;
-  if (typeof body.found === 'string') changes.found = body.found;
-  if (!Object.keys(changes).length) return res.status(400).json({ error: 'Nothing to change.' });
-  try {
-    const message = INBOX.update(business, req.params.id, changes);
-    const key = CUSTOMERS.keyFor(business, message);
-    if (key) CUSTOMERS.update(business, key, changes);
-    res.json({ message, customer: key || '' });
-  } catch (err) { res.status(400).json({ error: err.message }); }
-});
-
-app.post('/inbox/:id/delete', (req, res) => {
-  const business = inboxBusiness(req, res);
-  if (business === null) return;
-  try {
-    INBOX.remove(business, req.params.id);
-    res.json({ ok: true });
-  } catch (err) { res.status(404).json({ error: err.message }); }
-});
 
 /* ---------- AI auto-reply (auto-reply.js, 19 Dec 2026) ---------- */
 // The owner's choice after a tester asked for it: AI answers customers by
@@ -2205,112 +1962,8 @@ function autoReplySoon(business, m) {
     if (u && u.auto) logLine('connectors.log', `${new Date().toISOString()} auto-reply ${business || 'root'} ${m.source} ${u.auto.state}`);
   }).catch((err) => logLine('errors.log', `[${new Date().toISOString()}] [auto-reply] ${err.message}`));
 }
-
-app.get('/auto-reply', (req, res) => {
-  const business = inboxBusiness(req, res);
-  if (business === null) return;
-  res.json({ apps: autoReplyConf(business), ready: { gmail: gmailOn(business), whatsapp: whatsappOn(business), instagram: metaDmOn(business), messenger: metaDmOn(business) }, paused: actionsPaused() });
-});
-// Owner only (team.js): one switch per app.
-app.put('/business-auto-reply', (req, res) => {
-  const { clientName, app: which, on } = req.body || {};
-  const business = typeof clientName === 'string' ? clientName : '';
-  if (!isKnownBusiness(business)) return res.status(400).json({ error: 'Unknown business.' });
-  if (!AUTO.APPS.includes(which)) return res.status(400).json({ error: 'Unknown app.' });
-  if (PREVIEW) return res.status(403).json({ error: 'This is a look-only copy.' });
-  const value = { ...readBusinessFile(business), autoReply: { ...autoReplyConf(business), [which]: on === true } };
-  if (!value.type) value.type = 'shop';
-  writeSafe(businessTypePath(business), `${JSON.stringify(value, null, 2)}\n`);
-  logLine('actions.log', JSON.stringify({ time: new Date().toISOString(), event: `auto-reply ${on === true ? 'on' : 'off'}`, business: business || 'marketing-os', summary: `Auto-reply on ${which} switched ${on === true ? 'on' : 'off'}`, by: who(req) }));
-  res.json({ apps: autoReplyConf(business) });
-});
-
-// Was the AI's reply right? Wrong: the right answer is saved to the Library
-// as a standard answer, so the same question gets it next time.
-app.post('/inbox/:id/auto-verdict', (req, res) => {
-  const business = inboxBusiness(req, res);
-  if (business === null) return;
-  const m = INBOX.get(business, String(req.params.id));
-  if (!m || !m.auto || !m.auto.text) return res.status(404).json({ error: 'No AI reply on this message.' });
-  const { right, answer } = req.body || {};
-  const text = String(answer || '').trim();
-  if (right !== true && !text) return res.status(400).json({ error: 'Type the right answer, so it is saved for next time.' });
-  try {
-    if (right !== true) LIBRARY.add(business, 'answers', { question: (m.understood || m.text).slice(0, 200), answer: text });
-    const message = INBOX.update(business, m.id, { auto: { verdict: right === true ? 'right' : 'wrong', verdictBy: who(req) } });
-    logLine('actions.log', JSON.stringify({ time: new Date().toISOString(), event: `ai reply ${right === true ? 'right' : 'wrong'}`, business: business || 'marketing-os', summary: `AI reply to ${m.from || 'a customer'}`, by: who(req) }));
-    res.json({ message, saved: right !== true });
-  } catch (err) { res.status(400).json({ error: err.message }); }
-});
-
-// A person takes the chat from AI (AI stays quiet), or gives it back.
-app.post('/inbox/:id/handoff', (req, res) => {
-  const business = inboxBusiness(req, res);
-  if (business === null) return;
-  const m = INBOX.get(business, String(req.params.id));
-  if (!m) return res.status(404).json({ error: 'Message not found.' });
-  res.json({ chat: AUTO_REPLY.setHandoff(business, m, (req.body || {}).person === true) });
-});
-
-// The test chat: type as a customer and see what AI would answer, in any
-// language. Nothing leaves this computer; it always answers (no switch).
-app.get('/test-chat', (req, res) => {
-  const business = inboxBusiness(req, res);
-  if (business === null) return;
-  res.json({ messages: INBOX.list(business, { test: true }).filter((m) => m.source === 'test').reverse() });
-});
-app.post('/test-chat', async (req, res) => {
-  const business = inboxBusiness(req, res);
-  if (business === null) return;
-  const { text, from } = req.body || {};
-  const name = String(from || 'Test customer').trim().slice(0, 40) || 'Test customer';
-  if (!String(text || '').trim()) return res.status(400).json({ error: 'Type a message first.' });
-  try {
-    const { message } = INBOX.add(business, { source: 'test', channel: 'Test chat', from: name, replyTo: `test-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`, text });
-    const done = await AUTO_REPLY.handle(business, message.id, { test: true });
-    res.json({ message: done });
-  } catch (err) { res.status(400).json({ error: err.message }); }
-});
-app.post('/test-chat/clear', (req, res) => {
-  const business = inboxBusiness(req, res);
-  if (business === null) return;
-  for (const m of INBOX.list(business, { test: true }).filter((x) => x.source === 'test')) INBOX.remove(business, m.id);
-  AUTO_REPLY.clearTests(business);
-  res.json({ ok: true });
-});
-
-// Instagram and Messenger messages, and comments on the Page's and
-// Instagram's posts (connectors/meta-dm/webhook.js): signed bodies only.
-const META_HOOK = require('./connectors/meta-dm/webhook');
-app.get('/webhooks/meta', (req, res) => {
-  const challenge = META_HOOK.verify(req.query, process.env.META_VERIFY_TOKEN);
-  if (challenge === null) return res.sendStatus(403);
-  res.type('text/plain').send(challenge);
-});
-app.post('/webhooks/meta', (req, res) => {
-  if (!META_HOOK.checkSignature(req.body, req.get('x-hub-signature-256'), process.env.META_APP_SECRET)) {
-    logLine('connectors.log', `${new Date().toISOString()} meta-webhook refused (bad or missing signature)`);
-    return res.sendStatus(401);
-  }
-  let body;
-  try { body = JSON.parse(req.body.toString('utf8')); } catch (err) { return res.sendStatus(400); }
-  res.sendStatus(200);
-  const items = META_HOOK.parse(body);
-  if (!items.length) return;
-  // Each message goes to the business whose Page or Instagram account got it.
-  for (const b of [''].concat(listClients()).filter((x) => metaDmOn(x))) {
-    const creds = SCHEDULER.credsFor(b);
-    if (!creds) continue;
-    let added = 0;
-    for (const it of items.filter((x) => x.accountId === creds.pageId || x.accountId === creds.igUserId)) {
-      const { accountId, ...m } = it;
-      const got = INBOX.add(b, m);
-      if (got.added) { added += 1; autoReplySoon(b, got.message); }
-    }
-    if (added) syncCustomers(b);
-    logLine('connectors.log', `${new Date().toISOString()} meta-webhook ${b || 'root'} received=${items.length} added=${added}`);
-  }
-});
+// Messages: Inbox, AI auto-reply, test chat and the message webhooks: routes/messages.js.
+app.use(require('./routes/messages')(DEPS));
 
 app.get('/business-type', (req, res) => {
   const business = typeof req.query.client === 'string' ? req.query.client : '';
