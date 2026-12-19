@@ -128,8 +128,10 @@ const DEPS = {
   get APP_ADS() { return APP_ADS; },
   get APP_POSTS() { return APP_POSTS; },
   get AUTO_REPLY() { return AUTO_REPLY; },
+  get BACKUPS() { return BACKUPS; },
   get BOOSTS() { return BOOSTS; },
   get BRAND_VERSIONS() { return BRAND_VERSIONS; },
+  get BUSINESS_TYPES() { return BUSINESS_TYPES; },
   get CHROME_LINK() { return CHROME_LINK; },
   get CLIENTS_DIR() { return CLIENTS_DIR; },
   get CLIENT_NAME_RE() { return CLIENT_NAME_RE; },
@@ -137,6 +139,7 @@ const DEPS = {
   get CONNECTORS() { return CONNECTORS; },
   get CUSTOMERS() { return CUSTOMERS; },
   get DASH() { return DASH; },
+  get ENV_KEYS() { return ENV_KEYS; },
   get FILES() { return FILES; },
   get FILM_ASK_MS() { return FILM_ASK_MS; },
   get FX() { return FX; },
@@ -163,6 +166,7 @@ const DEPS = {
   get SETTINGS() { return SETTINGS; },
   get SHOP() { return SHOP; },
   get SKILL_INDEX() { return SKILL_INDEX; },
+  get TOKEN_EXPIRY() { return TOKEN_EXPIRY; },
   get actionView() { return actionView; },
   get actionsPaused() { return actionsPaused; },
   get allAds() { return allAds; },
@@ -177,15 +181,20 @@ const DEPS = {
   get businessLabel() { return businessLabel; },
   get businessTypePath() { return businessTypePath; },
   get campaignsView() { return campaignsView; },
+  get collectPublicInstagram() { return collectPublicInstagram; },
+  get describeAppCalls() { return describeAppCalls; },
   get draftPath() { return draftPath; },
   get draftStage() { return draftStage; },
   get draftTitle() { return draftTitle; },
+  get extractSection() { return extractSection; },
   get fetchMetaInsights() { return fetchMetaInsights; },
   get fromDashboard() { return fromDashboard; },
+  get getMemoryTail() { return getMemoryTail; },
   get gmailChecked() { return gmailChecked; },
   get gmailOn() { return gmailOn; },
   get ideasCtx() { return ideasCtx; },
   get igReader() { return igReader; },
+  get instagramName() { return instagramName; },
   get isHidden() { return isHidden; },
   get isKnownBusiness() { return isKnownBusiness; },
   get isValidSkillName() { return isValidSkillName; },
@@ -231,6 +240,7 @@ const DEPS = {
   get updateDraftFile() { return updateDraftFile; },
   get whatsappOn() { return whatsappOn; },
   get who() { return who; },
+  get writeBusinessGoal() { return writeBusinessGoal; },
   get writeBusinessType() { return writeBusinessType; },
 };
 const CHROME_LINK = createChromeLink({ file: path.join(ROOT, 'actions', 'chrome-link.json') });
@@ -1666,92 +1676,6 @@ app.post('/actions/:id/ask-owner', (req, res) => {
   res.json({ ok: true });
 });
 
-app.get('/connectors', (req, res) => {
-  const clientName = typeof req.query.client === 'string' ? req.query.client : '';
-  if (!isKnownBusiness(clientName)) return res.status(400).json({ error: 'Unknown business.' });
-  res.json(CONNECTORS.list(clientName).map((a) => ({ ...a, tokens: a.status === 'ready' ? TOKEN_EXPIRY.forApp(a.id) : [] })));
-});
-
-app.put('/connectors/:id', (req, res) => {
-  const { clientName = '', linked } = req.body || {};
-  if (!isKnownBusiness(clientName)) return res.status(400).json({ error: 'Unknown business.' });
-  const result = CONNECTORS.setLinked(req.params.id, clientName, Boolean(linked));
-  if (result.error) return res.status(400).json(result);
-  logLine('connectors.log', `${new Date().toISOString()} ${linked ? 'link' : 'unlink'} ${req.params.id} ${clientName || 'root'}`);
-  res.json(result);
-});
-
-// Settings → Connected apps → Connect (env-keys.js): which keys an app needs
-// and whether each is set. Values never come back to the page.
-app.get('/connectors/:id/keys', (req, res) => {
-  const clientName = typeof req.query.client === 'string' ? req.query.client : '';
-  if (!isKnownBusiness(clientName)) return res.status(400).json({ error: 'Unknown business.' });
-  const fields = ENV_KEYS.fields(req.params.id, clientName);
-  if (!fields) return res.status(404).json({ error: 'This app has no keys to add here.' });
-  res.set('Cache-Control', 'no-store').json({ fields });
-});
-
-// The owner's (team.js: /connectors/ is set-up): save the keys pasted in,
-// keep the rest of .env, then say whether the app is ready.
-app.post('/connectors/:id/keys', (req, res) => {
-  if (PREVIEW || ONLINE) return res.status(403).json({ error: 'This needs Marketing OS installed on your own computer.' });
-  const { clientName = '', values = {} } = req.body || {};
-  if (!isKnownBusiness(clientName)) return res.status(400).json({ error: 'Unknown business.' });
-  if (!values || typeof values !== 'object' || Array.isArray(values)) return res.status(400).json({ error: 'Paste at least one key first.' });
-  let out;
-  try { out = ENV_KEYS.save(req.params.id, clientName, values); } catch (err) { return res.status(500).json({ error: `Could not save the keys: ${err.message}` }); }
-  if (out.error) return res.status(400).json(out);
-  logLine('connectors.log', `${new Date().toISOString()} keys ${req.params.id} ${clientName || 'root'} ${out.saved} saved by ${memberName(req) || 'owner'}`);
-  const app = CONNECTORS.list(clientName).find((a) => a.id === req.params.id) || ENV_KEYS.extra(clientName).find((a) => a.id === req.params.id);
-  res.json({ ok: true, fields: out.fields, status: app ? app.status : 'needs-setup' });
-});
-
-// Settings → AI keys: keys that are not a connected app (Gemini).
-app.get('/ai-keys', (req, res) => {
-  const clientName = typeof req.query.client === 'string' ? req.query.client : '';
-  if (!isKnownBusiness(clientName)) return res.status(400).json({ error: 'Unknown business.' });
-  res.set('Cache-Control', 'no-store').json(ENV_KEYS.extra(clientName));
-});
-
-// A quick, read-only check that an app's server starts and answers.
-app.post('/connectors/:id/test', async (req, res) => {
-  const startedAt = Date.now();
-  // Gmail has no AI app server: sign in and count recent emails, read-only.
-  if (req.params.id === 'gmail') {
-    try {
-      const mails = await readGmail({ user: process.env.GMAIL_USER, pass: process.env.GMAIL_APP_PASSWORD });
-      return res.json({ ok: true, summary: `Signed in to Gmail. ${mails.length} email${mails.length === 1 ? '' : 's'} from people in the last 7 days; nothing was marked read.`, appCalls: [], ms: Date.now() - startedAt, unclassified: [] });
-    } catch (err) {
-      return res.status(502).json({ error: /auth|credentials|login/i.test(err.message || '') ? 'Gmail refused the sign-in. Check the Gmail address and App password in Settings → Connected apps.' : `Could not reach Gmail: ${err.message}` });
-    }
-  }
-  const connectorRun = CONNECTORS.forRun(null, null, { onlyId: req.params.id, readOnly: true });
-  if (!connectorRun) return res.status(400).json({ error: 'This app is not set up yet.' });
-  const prompt = [
-    `Connection check. Call one read tool that lists what data is available`,
-    `(for example a list of tables, sheets, or pages). Do not call any other`,
-    `tool. Reply in one short sentence saying what you can see, or what went`,
-    `wrong.`,
-    ``,
-    connectorRun.promptBlock,
-  ].join('\n');
-  runClaude(prompt, connectorRun, (err, stdout, stderr, appCalls, liveTools) => {
-    const ms = Date.now() - startedAt;
-    const appsUsed = describeAppCalls(appCalls);
-    const unknown = CONNECTORS.unclassified(req.params.id, liveTools || []);
-    logLine('connectors.log', `${new Date().toISOString()} test ${req.params.id} ${err ? 'FAIL' : 'OK'} ${ms}ms ${appsUsed}${unknown.length ? ` UNCLASSIFIED ${unknown.join(',')}` : ''}`);
-    if (err) {
-      logLine('errors.log', `[${new Date().toISOString()}] [connector-test:${req.params.id}] ${err.message}\nstderr: ${stderr}`);
-      return res.status(500).json({ error: 'The connection check failed. See logs/errors.log for details.' });
-    }
-    const ok = appCalls.some((c) => c.ok);
-    const note = unknown.length
-      ? ` The app now offers ${unknown.length} tool(s) this system hasn't classified (${unknown.join(', ')}). They can't run until they are added to connectors.json as read, draft, or blocked.`
-      : '';
-    res.json({ ok, summary: stdout.trim() + note, appCalls, ms, unclassified: unknown });
-  });
-});
-
 /* ---------- Edit my profile ---------- */
 
 // '' is the root profile (AP Hair); anything else must be an existing
@@ -1855,65 +1779,6 @@ function autoReplySoon(business, m) {
 }
 // Messages: Inbox, AI auto-reply, test chat and the message webhooks: routes/messages.js.
 app.use(require('./routes/messages')(DEPS));
-
-app.get('/business-type', (req, res) => {
-  const business = typeof req.query.client === 'string' ? req.query.client : '';
-  if (!isKnownBusiness(business)) return res.status(400).json({ error: 'Unknown business.' });
-  res.json(readBusinessType(business));
-});
-
-// The business's own Instagram name (Settings, the owner's); '' clears it.
-app.put('/business-instagram', (req, res) => {
-  const { clientName, instagram } = req.body || {};
-  const business = typeof clientName === 'string' ? clientName : '';
-  if (!isKnownBusiness(business)) return res.status(400).json({ error: 'Unknown business.' });
-  const name = instagramName(instagram);
-  if (String(instagram || '').trim() && !name) return res.status(400).json({ error: 'That is not an Instagram name. Type it like idex_professional.' });
-  if (PREVIEW) return res.status(403).json({ error: 'This is a look-only copy.' });
-  const value = { ...readBusinessFile(business), instagram: name };
-  if (!value.type) value.type = 'shop';
-  writeSafe(businessTypePath(business), `${JSON.stringify(value, null, 2)}\n`);
-  logLine('invocations.log', `${new Date().toISOString()} business-instagram ${business || 'root'} ${name || '(none)'}`);
-  res.json(readBusinessType(business));
-  if (name) collectPublicInstagram(business).catch((err) => logLine('errors.log', `[${new Date().toISOString()}] [public instagram] ${business || 'root'}: ${err.message}`));
-});
-
-// The messages service standard (Settings, the owner's): reply within a
-// time, counted in the opening hours set here (sla.js).
-app.put('/business-sla', (req, res) => {
-  const { clientName, sla } = req.body || {};
-  const business = typeof clientName === 'string' ? clientName : '';
-  if (!isKnownBusiness(business)) return res.status(400).json({ error: 'Unknown business.' });
-  if (!sla || typeof sla !== 'object') return res.status(400).json({ error: 'Set how fast to reply.' });
-  if (PREVIEW) return res.status(403).json({ error: 'This is a look-only copy.' });
-  const value = { ...readBusinessFile(business), sla: SLA.slaOf(sla) };
-  if (!value.type) value.type = 'shop';
-  writeSafe(businessTypePath(business), `${JSON.stringify(value, null, 2)}\n`);
-  logLine('invocations.log', `${new Date().toISOString()} business-sla ${business || 'root'} ${value.sla.minutes}min by ${who(req)}`);
-  res.json(readBusinessType(business));
-});
-
-// The main goal (Settings, the owner's): awareness, enquiries, sales or repeat.
-app.put('/business-goal', (req, res) => {
-  const { clientName, goal } = req.body || {};
-  const business = typeof clientName === 'string' ? clientName : '';
-  if (!isKnownBusiness(business)) return res.status(400).json({ error: 'Unknown business.' });
-  if (!FUNNEL.goalOf(goal)) return res.status(400).json({ error: 'Pick a goal.' });
-  if (PREVIEW) return res.status(403).json({ error: 'This is a look-only copy.' });
-  const saved = writeBusinessGoal(business, goal);
-  logLine('invocations.log', `${new Date().toISOString()} business-goal ${business || 'root'} ${saved.goal}`);
-  res.json(saved);
-});
-
-app.put('/business-type', (req, res) => {
-  const { clientName, type, listed } = req.body || {};
-  const business = typeof clientName === 'string' ? clientName : '';
-  if (!isKnownBusiness(business)) return res.status(400).json({ error: 'Unknown business.' });
-  if (!BUSINESS_TYPES.includes(type)) return res.status(400).json({ error: 'Pick shop or company.' });
-  const saved = writeBusinessType(business, { type, listed });
-  logLine('invocations.log', `${new Date().toISOString()} business-type ${business || 'root'} ${saved.type}${saved.listed ? ' listed' : ''}`);
-  res.json(saved);
-});
 
 /* ---------- Customers (customers.js): who may get a broadcast ---------- */
 // Customers are made from the Inbox each time the list is opened (and when
@@ -2693,14 +2558,6 @@ app.get('/activity', async (req, res) => {
   });
 });
 
-// The daily backup (backup.js): when the last one was made, and one now.
-app.get('/backups', (req, res) => res.json(BACKUPS ? BACKUPS.status() : { off: true }));
-app.post('/backups/run', async (req, res) => {
-  if (!fromDashboard(req)) return res.status(403).json({ error: 'Only the dashboard can do this.' });
-  if (!BACKUPS) return res.status(400).json({ error: 'The online copy is not backed up here.' });
-  try { await BACKUPS.run(); res.json(BACKUPS.status()); } catch (err) { res.status(500).json({ error: `The backup did not work: ${err.message}` }); }
-});
-
 // Needs you (needs.js): what only the owner can do, gathered for Home.
 // What each of this week's posts needs next, from the post cards.
 function unfinishedPosts(b, tasks = (planView(b).plan || {}).tasks || []) {
@@ -2786,61 +2643,8 @@ app.get('/needs', mediaRoute(async (b, body, req) => {
     .map((t) => t.post.picture.media.id);
   return { ...buildNeeds(input), home: buildHome(input, { onPosts }) };
 }, { write: false }));
-
-app.get('/settings', (req, res) => {
-  // The business picked in the menu: its own name, voice and memory. To-dos
-  // exist only for the root profile (memory/active-todos.md).
-  const client = typeof req.query.client === 'string' ? req.query.client : '';
-  const paths = resolveProfilePaths(client);
-  if (!paths) return res.status(400).json({ error: 'Unknown business.' });
-  const brandMd = fs.readFileSync(paths.brandMdPath, 'utf8');
-  const todosPath = path.join(ROOT, 'memory', 'active-todos.md');
-  const activeTodosRaw = !client && fs.existsSync(todosPath) ? fs.readFileSync(todosPath, 'utf8') : '';
-
-  const businessName = paths.label || 'Not available';
-
-  const voiceSection = extractSection(brandMd, 'Voice');
-  const brandVoiceSummary = voiceSection || 'Not available';
-
-  const memoryTail = getMemoryTail(paths.memoryPath, 5);
-  const memoryBlocks = memoryTail.split(/(?=^## )/m).slice(1);
-  const recentMemory = memoryBlocks.map((block) => block.trim().replace(/\n/g, ' ')).filter(Boolean);
-
-  const activeTodos = [];
-  for (const rawLine of activeTodosRaw.split('\n')) {
-    const line = rawLine.trim();
-    if (!line) continue;
-    if (line.startsWith('-')) {
-      activeTodos.push(line.replace(/^-\s*/, ''));
-    } else if (activeTodos.length > 0 && !line.startsWith('#')) {
-      activeTodos[activeTodos.length - 1] += ' ' + line;
-    }
-  }
-
-  const domainCount = new Set(Object.values(SKILL_INDEX).map((s) => s.domain)).size;
-
-  let lastInvocation = null;
-  try {
-    const invocations = fs.readFileSync(path.join(ROOT, 'logs', 'invocations.log'), 'utf8').trim().split('\n');
-    const lastLine = invocations[invocations.length - 1];
-    if (lastLine) {
-      const isoMatch = lastLine.match(/^(\S+)/);
-      if (isoMatch) lastInvocation = isoMatch[1];
-    }
-  } catch (err) {
-    lastInvocation = null;
-  }
-
-  res.json({
-    businessName,
-    brandVoiceSummary,
-    recentMemory,
-    activeTodos,
-    skillCount: Object.keys(SKILL_INDEX).length,
-    domainCount,
-    lastInvocation,
-  });
-});
+// Settings: connected apps and their keys, the business's settings, backups and the Settings page: routes/settings.js.
+app.use(require('./routes/settings')(DEPS));
 
 fs.mkdirSync(path.join(ROOT, 'logs'), { recursive: true });
 fs.mkdirSync(OUTPUT_DIR, { recursive: true });
