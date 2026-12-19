@@ -72,7 +72,7 @@ This agent handles AP Hair's own marketing by default (see
 `skills/` for the full list — 24 skills across 4 pipeline stages:
 Foundation, Capture, Generate, Orchestrate), using the root-level
 `BRAND.md`/`MEMORY.md` in this repository. AP Hair's drafts get its own short
-marketing context, `memory/agent-context.md` (20 Dec 2026, the owner's choice
+marketing context, `agent-context.md` (20 Dec 2026, the owner's choice;
 after Study I, `scripts/eval-parts.js`), not this file: this file is for
 whoever builds the system. Every Claude run is told to load no CLAUDE.md and
 no Claude notes by itself (`ISOLATED_RUN_ARGS` in `server.js`); the server

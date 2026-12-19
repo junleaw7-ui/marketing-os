@@ -232,7 +232,7 @@ function report() {
 // it, from the project folder.
 //   old  the captured prompt with the CLI's own loading as it was: the whole
 //        developer CLAUDE.md, the computer's personal one and Claude's notes
-//   new  AP Hair's agent context from memory/agent-context.md, and the CLI
+//   new  AP Hair's agent context from agent-context.md, and the CLI
 //        told to load no CLAUDE.md and no notes (server.js ISOLATED_RUN_ARGS)
 const LIVE = path.join(OUT, 'live');
 function newPrompt(s) {
@@ -240,7 +240,7 @@ function newPrompt(s) {
   if (s.business) return full;
   const a = full.indexOf('--- AGENT CONTEXT (CLAUDE.md) ---');
   const b = full.indexOf('--- BRAND GUIDE (BRAND.md) ---');
-  const ctx = fs.readFileSync(path.join(ROOT, 'memory', 'agent-context.md'), 'utf8').split('## Git workflow')[0].trimEnd();
+  const ctx = fs.readFileSync(path.join(ROOT, 'agent-context.md'), 'utf8').split('## Git workflow')[0].trimEnd();
   return `${full.slice(0, a)}--- AGENT CONTEXT (CLAUDE.md) ---\n${ctx}\n${full.slice(b)}`;
 }
 function runFromProject(prompt, isolated) {

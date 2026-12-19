@@ -941,7 +941,7 @@ function runSkill({ skillName, brief, clientName, referenceFile, taskId, referen
   // AP Hair (the root profile) has its own short marketing context. The root
   // CLAUDE.md is the developers' file: two thirds of every AP Hair prompt and
   // no help to the drafts (Study I, 19 Dec 2026). It stays the fallback.
-  const rootContext = path.join(ROOT, 'memory', 'agent-context.md');
+  const rootContext = path.join(ROOT, 'agent-context.md');
   let claudeMdPath = fs.existsSync(rootContext) ? rootContext : path.join(ROOT, 'CLAUDE.md');
   let brandMdPath = path.join(ROOT, 'BRAND.md');
   let memoryPath = path.join(ROOT, 'MEMORY.md');
