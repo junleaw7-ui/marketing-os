@@ -16,6 +16,7 @@ const LIBIMPORT = require('./library-import');
 const SCOUT = require('./scout');
 const VIDEO_IDEAS = require('./video-ideas');
 const ASK_AI = require('./ask-ai');
+const FIT = require('./fit-check');
 const SHOPLIB = require('./shop-catalogue');
 const BIZREAD = require('./business-read');
 const { libraryGaps } = require('./library-gaps');
@@ -4688,6 +4689,46 @@ function ideasCtx(b) {
 app.get('/ideas', mediaRoute((b) => ({ ideas: IDEAS.list(b, ideasCtx(b)) }), { write: false }));
 app.post('/ideas', mediaRoute((b, body) => IDEAS.add(b, body)));
 app.post('/ideas/:id/status', mediaRoute((b, body, req) => IDEAS.setStatus(b, String(req.params.id), String(body.status || ''), ideasCtx(b))));
+/* ---------- "Fits your business?" (fit-check.js) ----------
+ * On the owner's click: an idea, a competitor point, a trend or a saved
+ * competitor ad judged against the brand and the Shop. The model suggests;
+ * fixed rules in fit-check.js keep the verdict honest. */
+const FITS = FIT.createFits({ root: ROOT, clientsDir: CLIENTS_DIR });
+function fitText(b, kind, id, body) {
+  if (kind === 'idea') {
+    const i = IDEAS.get(b, id, ideasCtx(b));
+    return i ? [i.title, i.angle, `(from: ${i.fromLabel || i.from})`].filter(Boolean).join('. ') : '';
+  }
+  if (kind === 'ad') {
+    const a = AD_LIBRARY.list(b).find((x) => x.id === id);
+    if (!a) return '';
+    const k = a.breakdown || {};
+    return [k.hook && `Hook: ${k.hook}`, k.opening && `Opening: ${k.opening}`, ...(Array.isArray(k.structure) ? k.structure.map((x) => x && x.what) : []), k.ourVersion && `Our version: ${k.ourVersion}`, !k.hook && a.words]
+      .filter(Boolean).join('\n');
+  }
+  return oneLine(body.text, 600);
+}
+app.get('/fits', mediaRoute((b) => ({ fits: FITS.all(b) }), { write: false }));
+app.post('/fit-check', mediaRoute((b, body) => {
+  const kind = FIT.KINDS[body.kind] ? body.kind : '';
+  const id = oneLine(body.id, 200);
+  if (!kind || !id) return { error: 'Say what to check.' };
+  const text = fitText(b, kind, id, body);
+  if (!text) return { error: kind === 'ad' ? 'This ad has not been read yet. Wait for its breakdown first.' : 'There is nothing to check.' };
+  const products = (LIBRARY.get(b).products || []).map((p) => ({ name: p.name, for: p.for }));
+  let goal = '';
+  try { goal = readBusinessFile(b).goal || ''; } catch (err) { /* none */ }
+  RUNS.step('Checking it against your brand and Shop');
+  const ask = FIT.buildFitAsk({ kind, text, brand: brandOf(b), products, business: businessLabel(b), goal });
+  return new Promise((resolve) => {
+    runClaude(ask, { timeoutMs: MEDIA_PROMPT_MS }, (err, stdout) => {
+      const fit = err ? null : FIT.readFit(stdout, { text, products });
+      logLine('invocations.log', `${new Date().toISOString()} fit-check ${b || 'marketing-os'} ${fit ? 'SUCCESS' : 'FAIL'}`);
+      resolve(fit ? { key: FITS.keyOf(kind, id), fit: FITS.save(b, kind, id, fit) } : { error: 'No answer came back this time. Try again in a moment.' });
+    });
+  });
+}));
+
 // Make from this: a new video post for the idea, then the page opens its
 // Ad film (or, for a post, New post). The idea is marked used.
 app.post('/ideas/:id/make', mediaRoute((b, body, req) => {

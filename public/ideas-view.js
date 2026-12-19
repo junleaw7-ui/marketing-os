@@ -85,6 +85,7 @@ function ideaCardHtml(i, n) {
     <h3>${escapeHtml(i.title)}</h3>
     ${i.angle ? `<p>${escapeHtml(i.angle)}</p>` : ''}
     ${i.link ? `<a class="sc-src" href="${escapeHtml(i.link)}" target="_blank" rel="noopener noreferrer">${licon('external-link', 12)} Where it was seen</a>` : ''}
+    ${used ? '' : FIT_CHECK.html('idea', i.id)}
     <footer>
       ${used ? `<span class="idea-used">${licon('check', 14)} Made into a post</span>${i.postId ? '<a class="link-btn" href="#/posts">Open Posts</a>' : ''}`
     : `<button type="button" class="run-btn" data-make>Make from this</button>${i.status === 'notnow' ? '<button type="button" class="link-btn" data-back>Bring back</button>' : '<button type="button" class="link-btn" data-notnow>Not now</button>'}`}
@@ -94,7 +95,7 @@ function ideaCardHtml(i, n) {
 
 async function renderIdeas(view) {
   view.innerHTML = '<div class="empty-state">Loading...</div>';
-  const d = await getDash(`/ideas?${mediaQ()}`);
+  const [d] = await Promise.all([getDash(`/ideas?${mediaQ()}`), FIT_CHECK.load()]);
   const ideas = d.ideas;
   const groups = [['', 'All'], ['trend', 'Trends'], ['competitor', 'Competitors'], ['ad', 'Competitor ads'], ['customers', 'Customers']].filter(([k]) => !k || ideas.some((i) => i.from === k));
   if (!groups.some(([k]) => k === IDEA.filter)) IDEA.filter = '';
@@ -109,6 +110,7 @@ async function renderIdeas(view) {
         <div class="sc-form-foot"><a class="secondary-btn" href="#/insights?tab=trends">Find trends</a><a class="secondary-btn" href="#/insights?tab=competitors">Check competitors</a></div></div>`}`;
   const byId = Object.fromEntries(ideas.map((i) => [i.id, i]));
   const reload = () => renderIdeas(view);
+  FIT_CHECK.wire(view);
   view.querySelectorAll('.idea-card').forEach((card) => {
     const i = byId[card.dataset.idea];
     const on = (sel, fn) => { const b = card.querySelector(sel); if (b) b.addEventListener('click', fn); };

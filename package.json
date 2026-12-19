@@ -62,6 +62,7 @@
     "test:chrome-link": "node scripts/chrome-link-test.js",
     "test:work-locks": "node scripts/work-locks-test.js",
     "test:ask-ai": "node scripts/ask-ai-test.js",
+    "test:fit-check": "node scripts/fit-check-test.js",
     "test:auto-reply": "node scripts/auto-reply-test.js"
   },
   "dependencies": {

@@ -3085,3 +3085,17 @@ html.dark .tc-in { background: #005c4b; color: #e9edef; }
 }
 @media (prefers-reduced-motion: reduce) { .ask-launch, .ask-sheet, .ask-msg, .ask-dots i, .ask-chip { transition: none; animation: none; } }
 @media print { .ask-ai { display: none; } }
+
+/* "Fits your business?" (public/fit-check-view.js) */
+.fit-ask { display: inline-flex; align-items: center; gap: 4px; font-size: var(--fs-sm); }
+.fit-line { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px; margin: 6px 0 0; font-size: var(--fs-sm); color: var(--text-secondary); animation: ask-in 220ms var(--ease-out, ease); }
+.fit-line > span { flex: 1; min-width: 0; }
+.fit-line b { color: var(--ink); font-weight: 600; }
+.fit-line.is-yes .licon { color: #2f8a4c; }
+.fit-line.is-partly .licon, .fit-line.is-no .licon { color: var(--tomato); }
+.fit-prod { color: var(--text-secondary); }
+.fit-careful { flex-basis: 100%; color: var(--tomato-ink, var(--tomato)); }
+.hm-first > div.ov-first-acts { flex: 0 1 auto; }
+.ov-first-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.hm-first .ov-ask { color: inherit; opacity: 0.85; display: inline-flex; align-items: center; gap: 6px; }
+.hm-first .ov-ask:hover { opacity: 1; }

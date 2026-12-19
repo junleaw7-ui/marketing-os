@@ -161,11 +161,13 @@
     if (!c) return '';
     return `<section class="hm-first" aria-labelledby="ov-first-t">
       <div><small>Do this first</small><h2 id="ov-first-t">${esc(c.title)}</h2><p>${esc(c.why)}</p></div>
-      ${control(c.action, 'hm-first-go')}
+      <div class="ov-first-acts">${control(c.action, 'hm-first-go')}<button type="button" class="link-btn ov-ask" data-ask="${esc(c.title)}">${licon('sparkles', 14)} Ask AI what else</button></div>
     </section>`;
   }
   const stepRow = (x) => `<li><div><b>${esc(x.title)}</b><small>${esc(x.why)}</small></div>${control(x.action, 'secondary-btn')}</li>`;
   function bindControls(el, ctx) {
+    // Rules pick the cards; the AI only suggests on top, from the same counted numbers.
+    el.querySelectorAll('[data-ask]').forEach((b) => b.addEventListener('click', () => window.ASK_AI && ASK_AI.ask(`The rules say to do this first: "${b.dataset.ask}". Looking at my numbers, is that right, and what else would you do this week?`)));
     el.querySelectorAll('a[href^="#/insights?tab="]').forEach((a) => a.addEventListener('click', (e) => {
       const view = VIEW_OF[new URLSearchParams(a.getAttribute('href').split('?')[1]).get('tab')];
       if (view) { e.preventDefault(); ctx.show(view); }

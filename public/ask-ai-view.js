@@ -137,6 +137,6 @@
     window.addEventListener('hashchange', () => { if (open) paint(); });
   }
 
-  window.ASK_AI = { mount, toggle, refresh: () => { if (open) { bindRun(); paint(); } } };
+  window.ASK_AI = { mount, toggle, ask: (q) => { mount(); if (!open) toggle(true); ask(q); }, refresh: () => { if (open) { bindRun(); paint(); } } };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount); else mount();
 })();

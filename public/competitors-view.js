@@ -27,7 +27,7 @@
       return { v, s, ads: lib.ads, hooks: lib.hooks, ig, list: v.competitors };
     };
     let d;
-    try { [d] = await Promise.all([load(), scLoadPreviews()]); } catch (err) { body.innerHTML = `<div class="empty-state">${esc(err.message)}</div>`; return; }
+    try { [d] = await Promise.all([load(), scLoadPreviews(), FIT_CHECK.load()]); } catch (err) { body.innerHTML = `<div class="empty-state">${esc(err.message)}</div>`; return; }
     if (client !== state.activeClient || !body.isConnected) return;
     const alive = () => client === state.activeClient && body.isConnected;
     if (state.cpClient !== client) { state.cpClient = client; state.cpWho = ''; state.cpView = 'ads'; }
@@ -120,13 +120,16 @@
         ${rows.length ? `<ul class="cp-news">${rows.map((x, i) => `<li>
           <i style="--c:${color(x.c.id)}" aria-hidden="true">${esc(initials(x.c.name))}</i>
           <div><p>${esc(x.text)}${x.isNew ? ' <span class="sc-new">New</span>' : ''}</p>
-            <small>${esc(adlName(x.c))} · <a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${esc(x.where)} ${licon('external-link', 11)}</a>${x.date ? ` · ${esc(shortX(x.date))}` : ''}</small></div>
+            <small>${esc(adlName(x.c))} · <a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${esc(x.where)} ${licon('external-link', 11)}</a>${x.date ? ` · ${esc(shortX(x.date))}` : ''}</small>
+            ${FIT_CHECK.html('point', `${x.c.id}:${x.text.slice(0, 120)}`)}</div>
           <button type="button" class="link-btn" data-make="${i}">Make a post from this</button></li>`).join('')}</ul>`
     : `<div class="sc-empty"><h3>${d.list.length ? 'Nothing found yet' : 'No competitors yet'}</h3>${d.list.length ? '' : '<button type="button" class="run-btn" data-cp-follow>Add a competitor</button>'}</div>`}`;
       const check = pane.querySelector('[data-cp-check]');
       if (check) check.addEventListener('click', () => { check.disabled = true; checkAll(list); });
       const follow = pane.querySelector('[data-cp-follow]');
       if (follow) follow.addEventListener('click', addCompetitor);
+      // A point is judged on its own words, with the competitor's name taken out.
+      FIT_CHECK.wire(pane, { text: (kind, id) => { const x = rows.find((r) => `${r.c.id}:${r.text.slice(0, 120)}` === id); return x ? x.text.split(x.c.name).join('a competitor').split(adlName(x.c)).join('a competitor') : ''; } });
       pane.querySelectorAll('[data-make]').forEach((b) => b.addEventListener('click', () => {
         const x = rows[Number(b.dataset.make)];
         adlMakePost({ from: 'competitor', ref: `${x.c.id}:${x.text.slice(0, 60)}`, title: x.text.split(x.c.name).join('a competitor').split(adlName(x.c)).join('a competitor'), angle: 'Seen at a competitor. Make it our own, never with their name.', link: x.url });

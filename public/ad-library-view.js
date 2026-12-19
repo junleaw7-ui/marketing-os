@@ -271,7 +271,7 @@ function adlDetail(card, ad, { reload, attach }) {
     : b ? `
         ${b.hook ? `<p class="adl-hook">“${escapeHtml(b.hook)}”</p>` : ''}
         ${sec('How it opens', b.opening)}${sec('When the product comes in', b.productMoment)}
-        ${b.ourVersion ? `<section class="adl-ours"><h4>Our own version</h4><p>${escapeHtml(b.ourVersion)}</p><button type="button" class="run-btn" data-ours>Make our version</button></section>` : ''}`
+        ${b.ourVersion ? `<section class="adl-ours"><h4>Our own version</h4><p>${escapeHtml(b.ourVersion)}</p>${FIT_CHECK.html('ad', a.id)}<button type="button" class="run-btn" data-ours>Make our version</button></section>` : ''}`
       : a.state === 'needs-file' ? '<p>Only a link was saved.</p>'
         : `${a.watchError ? `<p class="sc-err">${escapeHtml(a.watchError)}</p>` : '<p>Not read yet.</p>'}<button type="button" class="secondary-btn" data-again>${a.watchError ? 'Try again' : 'Read it'}</button>`}
       <fieldset class="adl-verdicts"><legend>Your verdict</legend>${ADL.VERDICTS.map(([v, l]) => `<button type="button" class="adl-vbtn v-${v}${a.verdict === v ? ' is-on' : ''}" aria-pressed="${a.verdict === v}" data-verdict="${v}">${l}</button>`).join('')}</fieldset>
@@ -283,6 +283,7 @@ function adlDetail(card, ad, { reload, attach }) {
       <div class="adl-end">${a.link ? `<a class="link-btn" href="${escapeHtml(a.link)}" target="_blank" rel="noopener noreferrer">${licon('external-link', 14)} Where it was seen</a>` : ''}<button type="button" class="link-btn" data-del>${licon('trash-2', 14)} Delete</button></div>`;
     const on = (sel, fn) => { const x = info.querySelector(sel); if (x) x.addEventListener('click', fn); };
     on('[data-ours]', () => { m.close(); adlOurs(a); });
+    FIT_CHECK.wire(info);
     on('[data-again]', async () => { try { await post('watch'); a = { ...a, working: true, watchError: '' }; draw(); reload(); } catch (err) { showToast(err.message, 'error'); } });
     on('[data-del]', async () => {
       if (!await confirmDelete({ title: 'Delete this saved ad?' })) return;

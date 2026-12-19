@@ -108,3 +108,9 @@ memory/records/
 
 # Competitors: their Instagram posts (read once a day), per machine
 memory/competitor-posts.json
+
+# Auto-reply chat state (who has a chat, notes sent): personal data, per machine
+memory/auto-chats.json
+
+# "Fits your business?" verdicts, per machine
+memory/fits.json

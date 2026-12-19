@@ -68,7 +68,9 @@
     const a = m.auto || {};
     const lang = m.language ? (LANG_NAME[m.language] || m.language) : '';
     const needs = Object.entries(m.needs || {}).filter(([, v]) => v).map(([k, v]) => `<span class="ai-need"><small>${esc(NEED_LABEL[k] || k)}</small> <span data-no-i18n>${esc(v)}</span></span>`).join('');
-    const read = m.understood || needs ? `<div class="ai-read">${licon('sparkles', 14)}<div>${m.understood ? `<p><b>They asked:</b> <span data-no-i18n>${esc(m.understood)}</span>${lang ? ` <span class="ai-lang">${esc(lang)}</span>` : ''}</p>` : ''}${needs ? `<p class="ai-needs">${needs}</p>` : ''}</div></div>` : '';
+    const FIT_WORD = { yes: 'Fits what you sell', partly: 'Partly fits what you sell', no: 'Not something you sell' };
+    const fit = FIT_WORD[m.fit] ? `<p class="fit-line is-${esc(m.fit)}">${licon(m.fit === 'yes' ? 'circle-check' : 'circle-alert', 13)}<span><b>${FIT_WORD[m.fit]}</b>${m.fitWhy ? `: <span data-no-i18n>${esc(m.fitWhy)}</span>` : ''}</span></p>` : '';
+    const read = m.understood || needs ? `<div class="ai-read">${licon('sparkles', 14)}<div>${m.understood ? `<p><b>They asked:</b> <span data-no-i18n>${esc(m.understood)}</span>${lang ? ` <span class="ai-lang">${esc(lang)}</span>` : ''}</p>` : ''}${needs ? `<p class="ai-needs">${needs}</p>` : ''}${fit}</div></div>` : '';
     const reason = a.reason ? `<small class="ai-why">${esc(a.reason)}</small>` : '';
     let state = '';
     if (a.state === 'sent') {
