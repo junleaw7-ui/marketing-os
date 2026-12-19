@@ -18,7 +18,8 @@
 //   node scripts/eval-run.js --owner --participant P1 --business <folder> --skill caption-writing --brief "..."
 //
 // Neither condition may see this computer's own Claude set-up (personal rules,
-// notes, online apps), so start the dashboard with CLEAN_RUNS=1. App links must
+// notes, online apps), so start the dashboard with CLEAN_RUNS=1 (since 20 Dec
+// 2026 every run is kept apart this way, and no CLAUDE.md is loaded). App links must
 // be off for the businesses used. Running it from a separate copy of the
 // project (EVAL_SERVER) keeps the owner's data untouched.
 //

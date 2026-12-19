@@ -228,8 +228,85 @@ function report() {
   console.log(lines.join('\n'));
 }
 
+// --live (20 Dec 2026): the change made after Study I, as the dashboard runs
+// it, from the project folder.
+//   old  the captured prompt with the CLI's own loading as it was: the whole
+//        developer CLAUDE.md, the computer's personal one and Claude's notes
+//   new  AP Hair's agent context from memory/agent-context.md, and the CLI
+//        told to load no CLAUDE.md and no notes (server.js ISOLATED_RUN_ARGS)
+const LIVE = path.join(OUT, 'live');
+function newPrompt(s) {
+  const full = fs.readFileSync(path.join(PROMPTS, `${s.id}.txt`), 'utf8');
+  if (s.business) return full;
+  const a = full.indexOf('--- AGENT CONTEXT (CLAUDE.md) ---');
+  const b = full.indexOf('--- BRAND GUIDE (BRAND.md) ---');
+  const ctx = fs.readFileSync(path.join(ROOT, 'memory', 'agent-context.md'), 'utf8').split('## Git workflow')[0].trimEnd();
+  return `${full.slice(0, a)}--- AGENT CONTEXT (CLAUDE.md) ---\n${ctx}\n${full.slice(b)}`;
+}
+function runFromProject(prompt, isolated) {
+  const args = ['-p', '--model', MODEL, '--output-format', 'json', ...PLAIN_RUN_ARGS, ...(isolated ? ['--setting-sources', 'project', '--settings', JSON.stringify({ claudeMdExcludes: ['**/CLAUDE.md'] })] : [])];
+  const env = isolated ? { ...process.env, CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1' } : process.env;
+  const started = Date.now();
+  return new Promise((resolve) => {
+    const child = execFile('claude', args, { cwd: ROOT, env, timeout: TIMEOUT_MS, maxBuffer: 20 * 1024 * 1024 }, (err, stdout, stderr) => {
+      let j = null;
+      try { j = JSON.parse(stdout); } catch { j = null; }
+      if (!j) return resolve({ ok: false, wallMs: Date.now() - started, error: String((err && err.message) || stderr || 'no JSON').slice(0, 300) });
+      resolve({ ok: !err && !j.is_error, wallMs: Date.now() - started, costUsd: j.total_cost_usd, usage: j.usage || {}, text: j.result || '', error: j.is_error ? String(j.result).slice(0, 300) : '' });
+    });
+    child.stdin.on('error', () => {});
+    child.stdin.end(prompt);
+  });
+}
+async function live() {
+  const runs = Number(arg('runs') || 3);
+  const parallel = Number(arg('parallel') || 3);
+  fs.mkdirSync(LIVE, { recursive: true });
+  const jobs = [];
+  for (const s of scenarios()) for (const c of ['old', 'new']) for (let r = 1; r <= runs; r++) {
+    const file = path.join(LIVE, `${s.id}__${c}__r${r}.json`);
+    if (!fs.existsSync(file)) jobs.push({ s, c, r, file, prompt: c === 'old' ? fs.readFileSync(path.join(PROMPTS, `${s.id}.txt`), 'utf8') : newPrompt(s) });
+  }
+  for (let k = jobs.length - 1; k > 0; k--) { const j = Math.floor(Math.random() * (k + 1)); [jobs[k], jobs[j]] = [jobs[j], jobs[k]]; }
+  console.log(`${jobs.length} runs to do, ${parallel} at a time`);
+  let next = 0;
+  let done = 0;
+  const worker = async () => {
+    while (next < jobs.length) {
+      const job = jobs[next++];
+      const res = await runFromProject(job.prompt, job.c === 'new');
+      if (res.ok) fs.writeFileSync(job.file, JSON.stringify({ scenario: job.s.id, condition: job.c, run: job.r, promptChars: job.prompt.length, ...res }, null, 2));
+      done += 1;
+      console.log(`[${done}/${jobs.length}] ${job.s.id} ${job.c} r${job.r} ${res.ok ? `ok ${Math.round(res.wallMs / 1000)}s` : `FAILED ${res.error}`}`);
+    }
+  };
+  await Promise.all(Array.from({ length: parallel }, worker));
+}
+function liveReport() {
+  const sc = scenarios();
+  const fulls = Object.fromEntries(sc.map((s) => [s.id, fs.readFileSync(path.join(PROMPTS, `${s.id}.txt`), 'utf8')]));
+  const rows = fs.readdirSync(LIVE).filter((n) => n.endsWith('.json')).map((f) => {
+    const j = JSON.parse(fs.readFileSync(path.join(LIVE, f), 'utf8'));
+    const s = sc.find((x) => x.id === j.scenario);
+    const a = check(j.text, { business: s.business, skill: s.skill, brief: s.brief });
+    const u = j.usage || {};
+    return { ...j, ap: !s.business, words: a.words, issues: a.issues, needs: a.needs, newNumbers: newNumbers(j.text, fulls[s.id]).length, pastOffer: /RM\s?99\b|DR Essence/i.test(j.text) ? 1 : 0, otherBusiness: s.business && /AP Hair/i.test(j.text) ? 1 : 0, inTok: (u.input_tokens || 0) + (u.cache_read_input_tokens || 0) + (u.cache_creation_input_tokens || 0) };
+  });
+  const lines = ['# Study I, live check: the dashboard run before and after the change', '', '| Business | Run | Drafts | Prompt characters | Input tokens | US$ per draft | Seconds | Words | Rule flags | [NEED] | Numbers not in prompt | Old RM99 offer | "AP Hair" in an IDEX draft |', '|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|'];
+  for (const [label, ap] of [['AP Hair', true], ['IDEX', false]]) for (const c of ['old', 'new']) {
+    const r = rows.filter((x) => x.ap === ap && x.condition === c);
+    if (!r.length) continue;
+    const m = (k) => mean(r.map((x) => x[k]));
+    lines.push(`| ${label} | ${c} | ${r.length} | ${Math.round(m('promptChars'))} | ${Math.round(m('inTok'))} | ${m('costUsd').toFixed(3)} | ${f1(m('wallMs') / 1000)} | ${Math.round(m('words'))} | ${f1(m('issues'))} | ${f1(m('needs'))} | ${f1(m('newNumbers'))} | ${r.filter((x) => x.pastOffer).length} of ${r.length} | ${r.filter((x) => x.otherBusiness).length} of ${r.length} |`);
+  }
+  fs.writeFileSync(path.join(LIVE, 'summary.md'), lines.join('\n') + '\n');
+  console.log(lines.join('\n'));
+}
+
 (async () => {
-  if (flag('capture')) await capture();
+  if (flag('live')) await live();
+  else if (flag('live-report')) liveReport();
+  else if (flag('capture')) await capture();
   else if (flag('run')) await run();
   else if (flag('report')) report();
   else console.log('Usage: node scripts/eval-parts.js --capture | --run [--runs 3] [--parallel 3] | --report');

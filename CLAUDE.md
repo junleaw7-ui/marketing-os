@@ -71,7 +71,13 @@ alternative instead of complying silently.
 This agent handles AP Hair's own marketing by default (see
 `skills/` for the full list — 24 skills across 4 pipeline stages:
 Foundation, Capture, Generate, Orchestrate), using the root-level
-`CLAUDE.md`/`BRAND.md`/`MEMORY.md` in this repository. Each skill also
+`BRAND.md`/`MEMORY.md` in this repository. AP Hair's drafts get its own short
+marketing context, `memory/agent-context.md` (20 Dec 2026, the owner's choice
+after Study I, `scripts/eval-parts.js`), not this file: this file is for
+whoever builds the system. Every Claude run is told to load no CLAUDE.md and
+no Claude notes by itself (`ISOLATED_RUN_ARGS` in `server.js`); the server
+puts the business's own context in the prompt. Before that, every draft of
+every business also got this whole file. Each skill also
 carries a maturity tier — Human-led, Human-assisted, or Fully
 autonomous — describing how much of the work the AI does versus a
 person, not how much review it gets: every output is always a draft

@@ -837,6 +837,10 @@ const { createApiRunner } = require('./claude-api-run');
 const API_RUNNER = VIA_API ? createApiRunner({ root: ROOT }) : null;
 const { OFF_MESSAGE } = require('./online');
 
+// No CLAUDE.md anywhere is loaded by the CLI itself: the server puts the
+// business's own context into the prompt.
+const ISOLATED_RUN_ARGS = ['--settings', JSON.stringify({ claudeMdExcludes: ['**/CLAUDE.md'] })];
+
 function runClaudePlain(prompt, timeoutMs, callback, connectorRun = null) {
   if (VIA_API) {
     // Only a web search may be given here; connected apps need the program.
@@ -860,13 +864,13 @@ function runClaudePlain(prompt, timeoutMs, callback, connectorRun = null) {
     args.push(...ONLINE.baseArgs, ...(connectorRun ? [] : ONLINE.runArgs));
     options.env = ONLINE.childEnv();
   }
-  // CLEAN_RUNS=1 (evaluation only, scripts/eval-run.js uses the same): the run
-  // sees the prompt built here and nothing from this computer's own Claude
-  // set-up (personal CLAUDE.md, Claude's notes, online apps).
-  if (process.env.CLEAN_RUNS === '1') {
-    args.push('--setting-sources', 'project', '--settings', '{"claudeMdExcludes":["**/.claude/CLAUDE.md"]}');
-    options.env = { ...(options.env || process.env), CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1' };
-  }
+  // Every run sees only the prompt built here: no CLAUDE.md the CLI would load
+  // by itself (the developers' project file, the computer's personal one),
+  // no Claude notes and no online apps. Until 20 Dec 2026 this was only for
+  // evaluations (CLEAN_RUNS=1), so every draft, for every business, also got
+  // the whole developer CLAUDE.md, which begins "AP Hair — Marketing Agent".
+  args.push(...(ONLINE ? [] : ['--setting-sources', 'project']), ...ISOLATED_RUN_ARGS);
+  options.env = { ...(options.env || process.env), CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1' };
   const step = RUNS.stepper();
   // In line with every other run (work-locks.js): at most a few at once.
   CLAUDE_LINE.run((release) => {
@@ -934,7 +938,11 @@ function runSkill({ skillName, brief, clientName, referenceFile, taskId, referen
     return done({ status: 400, error: 'Brief is required.' });
   }
 
-  let claudeMdPath = path.join(ROOT, 'CLAUDE.md');
+  // AP Hair (the root profile) has its own short marketing context. The root
+  // CLAUDE.md is the developers' file: two thirds of every AP Hair prompt and
+  // no help to the drafts (Study I, 19 Dec 2026). It stays the fallback.
+  const rootContext = path.join(ROOT, 'memory', 'agent-context.md');
+  let claudeMdPath = fs.existsSync(rootContext) ? rootContext : path.join(ROOT, 'CLAUDE.md');
   let brandMdPath = path.join(ROOT, 'BRAND.md');
   let memoryPath = path.join(ROOT, 'MEMORY.md');
 
