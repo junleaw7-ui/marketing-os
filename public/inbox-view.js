@@ -291,7 +291,7 @@
         </div>
       </div>
       ${chatAppsBar('')}
-      <p class="ms-standard">${licon('clock', 15)} ${esc(slaLine(s.sla))}${owner ? ' · <a href="#/settings" data-sla-edit>Change</a>' : ''}</p>
+      <p class="ms-standard">${licon('clock', 15)} ${esc(slaLine(s.sla))}</p>
       ${DATE_RANGE.html(q, { periods: ['last_7', 'last_30', 'last_90', 'this_month', 'last_month'] })}
       <div class="kpi-row ms-kpis">
         <div class="kpi${s.lateWaiting ? ' is-bad' : ''}"><div class="l">Waiting now</div><div class="n">${s.waiting}</div><div class="t">${s.lateWaiting ? `${s.lateWaiting} past the standard` : 'None past the standard'}</div></div>
@@ -319,8 +319,6 @@
         ${queue}
       </section>`;
     DATE_RANGE.bind(view, q, () => renderDashboard(view));
-    const edit = view.querySelector('[data-sla-edit]');
-    if (edit) edit.addEventListener('click', () => { state.settingsFocus = 'settings-sla'; });
     document.getElementById('ib-add-btn').addEventListener('click', () => openAddMessage(view, client, () => renderDashboard(view)));
     void inbox;
   }

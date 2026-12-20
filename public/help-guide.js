@@ -143,8 +143,6 @@
     ] },
     settings: { title: 'Settings', steps: [
       s('.set-tabs', 'Pick what to change', ['Business, Messages, Ads and videos, or Apps and team.', '~This guide shows the parts on the tab you are on.']),
-      s('#settings-goal', 'Pick your main goal', ['Press what your posts should bring.', '~The advice on Overview follows it.']),
-      s('#settings-sla', 'Set how fast you reply', ['Pick the time to reply within.', 'Set the days and hours you are open.']),
       s('#settings-auto', 'Let AI answer', ['Press Switch it on for an app, then its switch.', '~AI only answers when every fact is in your Library or Shop.']),
       s('#settings-apps', 'Connect your apps', ['Find the app. Press Connect and paste its keys.', 'Press its switch to turn it on for this business.']),
       s('#settings-ads', 'Set your ad money', ['Type the most you spend in a month.', 'Type the most for each app and for one ad.', 'Stay on Test until you are ready. Test spends nothing.']),

@@ -75,7 +75,7 @@ async function step(name, fn) {
     await page.waitForSelector('.set-tabs [role="tab"]');
     const tabs = await page.locator('.set-tabs [role="tab"]').allInnerTexts();
     assert.deepStrictEqual(tabs.map((t) => t.trim()), ['Business', 'Messages', 'Ads and videos', 'Apps and team']);
-    for (const [tab, card] of [['messages', '#settings-sla'], ['ads', '#settings-ads'], ['apps', '#settings-apps'], ['business', '#settings-goal']]) {
+    for (const [tab, card] of [['messages', '#settings-auto'], ['ads', '#settings-ads'], ['apps', '#settings-apps'], ['business', '#settings-backup']]) {
       await page.locator(`.set-tabs [data-tab="${tab}"]`).click();
       await page.locator(card).waitFor({ state: 'visible' });
     }

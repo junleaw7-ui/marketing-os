@@ -1,8 +1,12 @@
 /* ---------- Settings (moved out of app.js on 19 Dec 2026) ----------
  * Four tabs instead of one long page: Business, Messages, Ads and videos,
  * Apps and team. The tab is in the address (#/settings?tab=messages), and a
- * link that opens one card (state.settingsFocus, e.g. Change on Messages'
- * reply standard) opens the tab it is on.
+ * link that opens one card (state.settingsFocus) opens the tab it is on.
+ *
+ * Main goal and Reply standard were taken out of Settings on 21 Dec 2026
+ * (the owner's choice): the goal is still asked once at set up, and the
+ * reply standard keeps the one already saved (1 hour, Mon to Sat, 9 to 6 if
+ * none).
  *
  * Built after the Component Library: the tabs are its Tabs with a sliding
  * pill (the same switch as Insights → Overview, .ov-seg), and saving follows
@@ -12,8 +16,8 @@
  */
 const SETTINGS_TABS = [['business', 'Business'], ['messages', 'Messages'], ['ads', 'Ads and videos'], ['apps', 'Apps and team']];
 const SETTINGS_TAB_OF = {
-  'settings-goal': 'business', 'settings-instagram': 'business', 'settings-backup': 'business',
-  'settings-sla': 'messages', 'settings-auto': 'messages',
+  'settings-instagram': 'business', 'settings-backup': 'business',
+  'settings-auto': 'messages',
   'settings-ads': 'ads', 'settings-films': 'ads',
   'settings-sending': 'apps', 'settings-apps': 'apps', 'settings-ai': 'apps', 'settings-chrome': 'apps', 'settings-team': 'apps',
 };
@@ -45,14 +49,12 @@ async function renderSettingsPage(view) {
         <p><a href="#/profile">Change how it sounds in Brand profile</a></p>
         <div id="settings-instagram"></div>
       </div>
-      <div class="settings-card" id="settings-goal"><h2>Main goal</h2><p>Loading…</p></div>
       <div class="settings-card">
         <h2>Language</h2>
         ${langPickerHtml()}
       </div>
       <div class="settings-card" id="settings-backup"><h2>Daily backup</h2><p>Loading…</p></div>`)}
     ${pane('messages', `
-      <div class="settings-card" id="settings-sla"><h2>Reply standard</h2><p>Loading…</p></div>
       <div class="settings-card" id="settings-auto"></div>`)}
     ${pane('ads', `
       <div class="settings-card" id="settings-ads"><h2>Ads</h2><p>Loading…</p></div>
@@ -138,12 +140,6 @@ async function renderSettingsPage(view) {
     if (card) requestAnimationFrame(() => card.scrollIntoView({ behavior: 'smooth', block: 'start' }));
   }
   loadBusinessType().then((t) => {
-    const box = document.getElementById('settings-goal');
-    if (!box) return;
-    box.innerHTML = goalSettingsHtml(t.goal || '', typeof isOwner !== 'function' || isOwner());
-    bindGoalSettings(box, state.activeClient);
-    const slaBox = document.getElementById('settings-sla');
-    if (slaBox) renderSlaCard(slaBox, t.sla, typeof isOwner !== 'function' || isOwner());
     const ig = document.getElementById('settings-instagram');
     if (ig) { ig.innerHTML = instagramSettingsHtml(t.instagram || '', typeof isOwner !== 'function' || isOwner()); bindInstagramSettings(ig, state.activeClient); }
   });
@@ -182,36 +178,6 @@ function settingsSaveStyle(root) {
   tidy();
   const watch = new MutationObserver(() => { if (!document.body.contains(root)) watch.disconnect(); else tidy(); });
   watch.observe(root, { childList: true, subtree: true });
-}
-
-// The service standard Inbox overview is counted against (sla.js): one
-// "reply within" time, counted only in opening hours. The owner's to change.
-function renderSlaCard(box, sla, owner) {
-  const s = sla || { minutes: 60, days: [1, 2, 3, 4, 5, 6], start: '09:00', end: '18:00' };
-  const MINS = [[15, '15 minutes'], [30, '30 minutes'], [60, '1 hour'], [120, '2 hours'], [240, '4 hours'], [480, '8 hours'], [1440, '1 day']];
-  if (!MINS.some(([m]) => m === s.minutes)) MINS.push([s.minutes, `${s.minutes} minutes`]);
-  const DAYS = [[1, 'Mon'], [2, 'Tue'], [3, 'Wed'], [4, 'Thu'], [5, 'Fri'], [6, 'Sat'], [0, 'Sun']];
-  const dis = owner ? '' : ' disabled';
-  box.innerHTML = `
-    <h2>Reply standard</h2>
-    <form class="sla-form">
-      <label class="brief-label"><span>Reply within</span><select name="minutes"${dis}>${MINS.map(([m, l]) => `<option value="${m}"${m === s.minutes ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
-      <fieldset class="sla-days"><legend>Open on</legend>${DAYS.map(([d, l]) => `<label><input type="checkbox" name="day" value="${d}"${s.days.includes(d) ? ' checked' : ''}${dis}> ${l}</label>`).join('')}</fieldset>
-      <div class="sla-hours"><label class="brief-label"><span>From</span><input type="time" name="start" value="${escapeHtml(s.start)}"${dis}></label><label class="brief-label"><span>To</span><input type="time" name="end" value="${escapeHtml(s.end)}"${dis}></label></div>
-      ${owner ? '<button type="submit" class="secondary-btn">Save</button>' : '<p class="ic-note">Only the owner can change this.</p>'}
-    </form>`;
-  if (!owner) return;
-  box.querySelector('form').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const f = e.currentTarget;
-    const days = [...f.querySelectorAll('[name=day]:checked')].map((x) => Number(x.value));
-    if (!days.length) { showToast('Pick at least one day.', 'error'); return; }
-    if (f.start.value >= f.end.value) { showToast('The closing time must be after the opening time.', 'error'); return; }
-    try {
-      await putDashboard('/business-sla', { clientName: state.activeClient, sla: { minutes: Number(f.minutes.value), days, start: f.start.value, end: f.end.value } });
-      showToast('Reply standard saved.', 'success');
-    } catch (err) { showToast(err.message, 'error'); }
-  });
 }
 
 // AI auto-reply (19 Dec 2026, auto-reply.js): one switch per app, the

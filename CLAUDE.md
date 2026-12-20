@@ -561,7 +561,8 @@ topics, given as facts to use as given. Each planned post carries a
 **Why** in plain words, kept with the plan and not shown on the post; a Why
 with a number in it is dropped.
 The business's **Main goal** (13 Dec 2026, `funnel.js`, `business.json`
-`goal`; Settings, the owner's, and an optional question at set up) is
+`goal`; an optional question at set up; taken out of Settings on 21 Dec 2026,
+the owner's choice) is
 awareness, enquiries, sales or repeat customers. What to do next judges
 the Overview by it: with enquiries or sales, views alone are never called a
 success; the goal's own card always keeps a place, and every card has What
@@ -615,8 +616,7 @@ Search finds each chat) ·
 How it works and All tools were removed; Search finds any tool. Settings is
 a gear at the bottom of the menu, beside the business name. It has four tabs
 (19 Dec 2026, `public/settings-view.js`, `#/settings?tab=`): **Business** (this
-business, main goal, language, daily backup), **Messages** (reply standard,
-auto-reply, whose Switch it on turns an app's messages on right there),
+business, language, daily backup), **Messages** (auto-reply, whose Switch it on turns an app's messages on right there),
 **Ads and videos** and **Apps and team** (connected apps, AI keys, sending and
 posting, team, Save from Chrome, About this system). A switch or a pick saves
 at once; a card with typed boxes has one **Save changes** that wakes up only
@@ -659,8 +659,8 @@ the linked WhatsApp number (after the check and "Yes, send now"); for other
 messages it copies the reply, opens that app and marks it sent, with an undo.
 Copy is only an icon in the box. **Inbox overview** (first called All
 messages; renamed 15 Dec 2026, as Insights has an Overview) is a dashboard against the
-owner's reply standard (15 Dec 2026, `sla.js`, Settings → **Reply standard**,
-the owner's: one "reply within" time, counted only in opening hours, Malaysian
+owner's reply standard (15 Dec 2026, `sla.js`; its Settings card was taken out
+on 21 Dec 2026, the owner's choice, so the saved one or the default stays: one "reply within" time, counted only in opening hours, Malaysian
 time): waiting, replied on time, typical reply and late, by app, and Needs a
 reply with the most overdue first. Its dates, like those of Insights and Ads, are
 one control (`public/date-range.js`): quick choices, and the real dates beside them
