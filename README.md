@@ -128,13 +128,26 @@ Taking over the project: read "Next person: start here" at the end of
 - Persistent memory (`MEMORY.md` + an Obsidian vault) so context carries
   across sessions. Each run's entry records a line from its brief. A run's
   prompt gets 15 entries: the 5 most recent plus the older entries most
-  relevant to its brief (keyword scoring in `memory.js`), so an old
-  correction or offer detail is still found once the log grows. Set
-  `memory.mode` to `"tail"` in `settings.json` to use the last 15 entries
-  only (the original design). `npm run test:memory` compares the two on
-  synthetic logs of 15, 50, and 150 entries; it calls no model. Keyword
-  matching misses facts that a brief only paraphrases (e.g. "masterclass"
-  for "workshop")
+  relevant to its brief, found by its words (BM25 in `memory.js`) and by
+  meaning (`meaning.js`: a small multilingual model that runs on this
+  computer, downloaded once to `~/.marketing-os/models`), the two rankings
+  merged by Reciprocal Rank Fusion. So an old correction or offer detail is
+  still found once the log grows, even when the brief says it in other
+  words ("masterclass" for "workshop"). `memory.mode` in `settings.json`:
+  `"hybrid"` (default), `"retrieval"` (words only) or `"tail"` (the last 15
+  only, the original design). `npm run test:memory` compares them on
+  synthetic logs of 15, 50, and 150 entries without a model;
+  `node scripts/memory-retrieval-test.js --hybrid` adds the real model
+- A rebuildable index per business (`index.db`, SQLite built into Node;
+  `local-index.js`, `records-index.js`): the meaning numbers of memory
+  entries and the customers and their messages, so the Customers search also
+  finds people by words they wrote. The JSON files stay the record; delete
+  `index.db` and it is made again
+- One table for the steps of anything that goes out (`action-steps.js`):
+  9 steps and the 15 moves allowed between them; any other move is refused
+- The server's routes are in `routes/`, one file per area (an Express router
+  each, mounted by `server.js`, which keeps start-up, middleware and the
+  shared helpers)
 - A dashboard built around one post at a time, so a non-technical owner
   never touches a terminal. Nav: one menu on the left (Home · Posts · Messages ·
   Insights · Business) that hides with a button and slides over the page on

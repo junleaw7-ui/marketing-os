@@ -75,6 +75,11 @@ no usability score was measured.
    - tail recall falls from 100% to 50% to 33%
    - retrieval recall goes 100% / 88% / 83%
    - retrieval misses only briefs that paraphrase the fact
+   - words and meaning (`memory.mode` "hybrid", 20 Dec 2026, run with
+     `node scripts/memory-retrieval-test.js --hybrid` and the real model):
+     100% / 94% / 92%, hard facts 100% / 75% / 67% (words only: 50% / 33%).
+     Not blind: the model was picked on a check close to the hard facts.
+     The live check and precision below used words only ("retrieval").
 2. **Live check**: a 150-entry Pixel & Co. log with 10 planted facts (5 easy,
    5 paraphrased). Run 10 briefs that need them, once with `memory.mode`
    "tail" and once "retrieval" (20 runs). Rater marks whether each draft
