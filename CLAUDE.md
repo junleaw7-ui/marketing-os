@@ -390,7 +390,10 @@ words, Change until the shots are drawn), "3 of 4" beside each question and the
 price on each Draw button; the stop's **Check them one by one** opens every
 unchecked picture in the compare window in turn (20 Dec 2026). On 20 Dec two
 films for AP Hair were planned and drawn for real (Claude and Gemini, about
-US$2.50); no clip has been made yet (Higgsfield not used).
+US$3); the second (Let me choose, natural product) became the first real Ad
+film: 7 Kling 4.0 clips on Higgsfield (about US$2.64) joined into versions A, B
+and C, 15 s at 1080x1920 with music and the logo screen; the same woman and
+bathroom hold across shots.
 Canva is retired (11 Dec 2026, `status: "retired"` in `connectors.json`): it is
 not listed, can't be switched on and no run or button uses it. Its code
 (`canva.js`, the Make in Canva routes and buttons) was taken out on 19 Dec 2026;
@@ -876,9 +879,9 @@ a draft's prompt.
   covers phone numbers, discounts, medical claims, counts, quotes, contents and
   opening hours. It cannot see a made-up benefit in ordinary words. After a page
   change run `scripts/eval-pages.js` with `THEME=light` and `THEME=dark`.
-- Videos: the free Moving photos video was tested for real;
-  the paid AI opening was not, because Higgsfield had too little credit
-  (it answered `not_enough_credits`, nothing was charged).
+- Videos: the free Moving photos video was tested for real, and on 20 Dec
+  one Ad film was made for real with Kling 4.0 (7 clips). The AI opening and
+  All AI kinds of the short video have still not been run for real.
 
 **Be careful**
 - Ask the owner each time before a real post, a real message, a real ad or
