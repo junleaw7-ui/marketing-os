@@ -1169,6 +1169,16 @@
     ['Row', 'Baris', '行'],
     ['This row had nothing in it.', 'Baris ini kosong.', '这一行是空的。'],
     ['Ideas', 'Idea', '点子'],
+    ['Pick the place', 'Pilih tempat', '选择场景'],
+    ['Pick the person', 'Pilih orang', '选择人物'],
+    ['Pick the mood and light', 'Pilih suasana dan cahaya', '选择氛围和光线'],
+    ['Pick how your product is shown', 'Pilih cara produk anda ditunjukkan', '选择产品的展示方式'],
+    ['Let the AI pick', 'Biar AI pilih', '让 AI 选择'],
+    ['Pick now', 'Pilih sekarang', '现在选择'],
+    ['The AI picks', 'AI yang pilih', '由 AI 选择'],
+    ['Check it now', 'Semak sekarang', '现在检查'],
+    ['Use my words', 'Guna kata-kata saya', '用我的话'],
+    ['Your picture', 'Gambar anda', '你的图片'],
   ];
 
   const DICT = { ms: {}, zh: {} };

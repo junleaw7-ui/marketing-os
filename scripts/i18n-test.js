@@ -28,6 +28,7 @@ const MUST = [
   'Purchases', 'Who bought', 'Order number', 'Says they paid · counted as a purchase', 'Add the amount', 'Sent by AI', 'Was this right?',
   'Give back to AI', 'Ask the owner', 'Not this time', 'Sent back', 'Ask AI', 'Ask AI what else', 'Fits your business?', 'Careful',
   'Rows to fix', 'This row had nothing in it.', 'Needs a reply', 'Typical reply', 'Replied on time',
+  'Pick the place', 'Pick the person', 'Pick the mood and light', 'Pick how your product is shown', 'Let the AI pick', 'Check it now',
 ];
 
 test('every phrase has English, Malay and Chinese', () => {

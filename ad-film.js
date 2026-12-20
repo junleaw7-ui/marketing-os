@@ -294,7 +294,7 @@ function createFilms({
     const usd = Math.round(clips * CLIP_SECS * rate * 100) / 100;
     const leftUsd = Math.round(left * CLIP_SECS * rate * 100) / 100;
     const limitUsd = read(b).limitUsd;
-    return { clips, secs: clips * CLIP_SECS, usd, left, leftUsd, firstUsd: Math.round(CLIP_SECS * rate * 100) / 100, rateUsd: rate, limitUsd, over: usd > limitUsd, engine, engines, pictures: f.drawn || 0, picturesUsd: Math.round((f.drawn || 0) * pics * 100) / 100 };
+    return { clips, secs: clips * CLIP_SECS, usd, left, leftUsd, firstUsd: Math.round(CLIP_SECS * rate * 100) / 100, rateUsd: rate, limitUsd, over: usd > limitUsd, engine, engines, pictures: f.drawn || 0, picturesUsd: Math.round((f.drawn || 0) * pics * 100) / 100, pictureUsd: pics };
   }
 
   function view(b, f) {

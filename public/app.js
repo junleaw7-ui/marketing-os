@@ -6577,7 +6577,7 @@ async function renderStudio(view, opts = {}) {
       if (film || typeof AdFilm === 'undefined') return;
       film = AdFilm.mount(filmBox, {
         client, postId: (hand && hand.taskId) || '', hand: hand && hand.adFilm, items: () => items, photo: pick, reload,
-        compare: (item) => openMediaCompare(item, items, reload), runFor,
+        compare: (item, queue) => openMediaCompare(item, items, queue ? queue.next : reload, queue || null), runFor,
         canMake: () => st.gemini.ready, aiReady: () => st.higgsfield.ready && !videoLimit(),
       });
     };
@@ -6593,6 +6593,7 @@ async function renderStudio(view, opts = {}) {
       if (plan) plan.paintKinds();
       const split = filmBox.closest('.studio-split');
       if (split) split.classList.toggle('af-wide', m === 'film');
+      view.classList.toggle('af-on', m === 'film');
       if (m === 'film') mountFilm();
     };
     const start = hand && hand.adFilm ? 'film' : hand && hand.videoPlan ? 'plan' : hand && hand.motion ? 'one' : 'plan';

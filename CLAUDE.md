@@ -378,8 +378,12 @@ its test posts; **Make next episode** keeps the look and the person. A picked
 person is kept as **Your model** (front, side, back) and picked scenes as
 **Your looks**. Each version stays "needs check". A video made with AI is
 marked as synthetic on YouTube, and the Post step reminds the person to switch
-on the other apps' AI label. Only tried with stand-ins for Claude, Gemini and
-Higgsfield; no Ad film has been made for real.
+on the other apps' AI label. Let me choose shows the picks in a row (picture,
+words, Change until the shots are drawn), "3 of 4" beside each question and the
+price on each Draw button; the stop's **Check them one by one** opens every
+unchecked picture in the compare window in turn (20 Dec 2026). On 20 Dec two
+films for AP Hair were planned and drawn for real (Claude and Gemini, about
+US$2.50); no clip has been made yet (Higgsfield not used).
 Canva is retired (11 Dec 2026, `status: "retired"` in `connectors.json`): it is
 not listed, can't be switched on and no run or button uses it. Its code
 (`canva.js`, the Make in Canva routes and buttons) was taken out on 19 Dec 2026;
