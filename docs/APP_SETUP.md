@@ -159,7 +159,7 @@ You need a phone number that is **not** used in the WhatsApp or WhatsApp Busines
 7. In **Connected apps**, switch **WhatsApp messages** on for the one business that owns the number.
 8. Test: message the number from your phone. It shows in the Inbox. Write a reply, press **Send**, then **Yes, send now**.
 
-WhatsApp's own rules: a reply from here works within 24 hours of the customer's last message. After that Send opens WhatsApp with the reply ready instead. Sending to a broadcast list needs message templates that Meta approves and a fee for each message, so broadcasts stay a guided send (Posts → Who gets it).
+WhatsApp's own rules: a reply from here works within 24 hours of the customer's last message. After that Send opens WhatsApp with the reply ready instead. Sending to a broadcast list needs message templates that Meta approves and a fee for each message, so broadcasts stay a guided send (Posts → Who will receive it).
 
 ## Instagram and Messenger messages
 

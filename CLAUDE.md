@@ -415,7 +415,7 @@ Hook, Show and Ask lines live only in its Video step (`video: true` on the
 task). An older video post whose Words held a script (not yet out) becomes a
 caption post on start (`moveScripts` in `plans.js`): the script is kept as
 `scriptDraft` and the Video step takes its three lines from it.
-WhatsApp and email posts ask **Who gets it**: everyone who agreed, or one group. Posts → **Calendar**
+WhatsApp and email posts ask **Who will receive it**: everyone who agreed, or one group. Posts → **Calendar**
 (`calendar.js`, `GET /calendar`) shows every post on its day (scheduled
 time, else Post on date), coloured by where it is, with Month / Week /
 Agenda views, festive dates, Add on a day, dragging an unscheduled post to

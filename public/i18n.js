@@ -416,7 +416,7 @@
     ['Now', 'Sekarang', '现在'],
     ['Post', 'Siar', '发布'],
     ['Send', 'Hantar', '发送'],
-    ['Who gets it', 'Siapa yang dapat', '发给谁'],
+    ['Who will receive it', 'Siapa yang akan terima', '谁会收到'],
     ['Everyone', 'Semua orang', '所有人'],
     ['people', 'orang', '人'],
     ['person', 'orang', '人'],

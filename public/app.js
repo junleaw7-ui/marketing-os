@@ -4356,7 +4356,7 @@ function planFetch(url, method, body) {
 /* ---------- Post cards (Home) ---------- */
 // Each planned task is one post with four steps: Words (the skill drafts
 // it), Picture (added in the preview, made in Photos & videos), Post (or
-// Who gets it: now or at a time) and Check (the brand check, plus an
+// Who will receive it: now or at a time) and Check (the brand check, plus an
 // optional deeper check by Final Publish Approval). Nothing here sends or
 // makes anything by itself: every button opens a skill, a page or a form.
 
@@ -4458,7 +4458,7 @@ function postWhenStep(t, sched) {
   // (Shopee, Lazada, Xiaohongshu, where the money is put in by hand).
   const boost = !send && /facebook|instagram|tiktok|youtube|shopee|lazada|xiaohongshu|rednote|小红书/i.test(t.platform || '') ? `<button type="button" class="secondary-btn post-btn bo-open" data-act="advertise">${licon('megaphone', 15)} <span>Advertise</span></button>` : '';
   const typed = t.post.when.link ? `<p><a class="post-link" href="${escapeHtml(t.post.when.link)}" target="_blank" rel="noopener">Open the post</a></p>` : '';
-  const name = send ? 'Who gets it' : 'Post';
+  const name = send ? 'Who will receive it' : 'Post';
   if (t.done) return postStepHtml(verb, 'done', `<p>${send ? 'Sent.' : 'Posted.'}</p>${links}${typed}${boost}`);
   if (stage === 'sent') return postStepHtml(verb, 'done', `<p>${out && out.connector === 'gmail' ? escapeHtml(out.result || 'Sent.') : 'Posted.'}</p>${links}${boost}`);
   if (stage === 'scheduled') {

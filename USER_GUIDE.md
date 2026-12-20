@@ -119,7 +119,7 @@ bottom.
    WhatsApp broadcast or email counts **Sent to**, replies and orders. A
    post with no numbers shows "no numbers yet".
 
-**WhatsApp broadcast**: on a WhatsApp post, pick **Who gets it** (everyone
+**WhatsApp broadcast**: on a WhatsApp post, pick **Who will receive it** (everyone
 who agreed, or one group), click **Send** and follow the three steps: save
 the contacts on your phone, send the words to a new broadcast list in the
 WhatsApp Business app, then say it is sent.

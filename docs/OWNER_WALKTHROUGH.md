@@ -229,7 +229,7 @@ What happens next depends on where it goes:
   time** and **Cancel it** are on the post and the calendar.
 - **Email**, with Gmail on: the same check, to the group you picked. It goes
   out from your Gmail, one email each.
-- **WhatsApp broadcast**: see **Who gets it** below.
+- **WhatsApp broadcast**: see **Who will receive it** below.
 - **LinkedIn, TikTok and the rest**: press the button to copy the words and
   open the app, post it there, then click **Yes, it is posted**. At a time
   puts it on the calendar and **Needs you** reminds you.
@@ -368,7 +368,7 @@ check says so.
 
 1. **New post** → **Share some news** or **Promote an offer**, pick **WhatsApp**,
    then **Write my draft**.
-2. On the open post, under **Who gets it**, pick **Everyone** or a group.
+2. On the open post, under **Who will receive it**, pick **Everyone** or a group.
    Only people who agreed to updates are counted.
 3. Press **Send** and follow the three steps: save that group's contacts on
    your phone, **Copy and open WhatsApp** and send it to a new broadcast in
@@ -390,7 +390,7 @@ check says so.
    no**, or click **Do not send**. **How far** and **Found us on** work as
    in the Inbox; the chips above the list (**Bought**, **Bought again**...)
    show only those people.
-5. On a WhatsApp post, open **Who gets it**, pick **Send to** (everyone who
+5. On a WhatsApp post, open **Who will receive it**, pick **Send to** (everyone who
    agreed, or one group), and click **Download as phone contacts** for each
    list of up to 256 people. On your phone, open the file to save the
    contacts, then in WhatsApp Business tap ⋮ → **New broadcast** and pick
