@@ -235,14 +235,23 @@ const AdFilm = (() => {
     }
     function boardHtml(f) {
       const picks = f.way === 'choose' && ['board', 'frames'].includes(f.stage) ? picksHtml(f) : '';
-      const drawing = f.stage === 'board' || f.hooks.concat(f.shots).some((s) => !s.clip && (!s.pick || s.stale || (s.wantsEnd && !s.endPic)));
-      return `${picks}
+      const todo = f.hooks.concat(f.shots).filter((s) => !s.clip && (!s.pick || s.stale || (s.wantsEnd && !s.endPic)));
+      const drawing = f.stage === 'board' || todo.length;
+      // Pictures the button will draw (a first and a last moment a shot), with their price.
+      const n = todo.reduce((k, s) => k + 1 + (s.wantsEnd ? 1 : 0), 0);
+      const price = n && f.cost && f.cost.pictureUsd ? ` (about ${usd(n * f.cost.pictureUsd)})` : '';
+      // How the product is drawn: Natural (the AI draws it in the scene's
+      // light) or Exact label (the real photo pasted in). 20 Dec 2026.
+      const looks = [['natural', 'Natural', 'drawn in the scene\'s light'], ['exact', 'Exact label', 'your photo pasted in']];
+      const lookHtml = ['board', 'stop'].includes(f.stage) && !f.hooks.concat(f.shots).some((s) => s.clip) ? `<div class="af-label">Your product</div>
+        <div class="af-kinds af-look" role="radiogroup" aria-label="Your product">${looks.map(([v, l, d]) => `<button type="button" role="radio" aria-checked="${f.productLook === v}" class="af-kind${f.productLook === v ? ' is-on' : ''}" data-look="${v}"><span>${esc(l)} <small class="af-muted">${esc(d)}</small></span></button>`).join('')}</div>` : '';
+      return `${picks}${lookHtml}
         ${f.angle ? `<p class="af-angle">${licon('target', 14)} ${esc(f.angle)}</p>` : ''}
         <div class="af-lane"><h4>Openings <span class="af-muted">one for each version</span></h4><div class="af-row">${f.hooks.map((s, i) => shotHtml(f, s, i, 'open')).join('')}</div></div>
         <div class="af-lane"><h4>Body <span class="af-muted">the same in all three</span></h4><div class="af-row">${f.shots.map((s, i) => shotHtml(f, s, i, 'body')).join('')}
           ${['board', 'stop'].includes(f.stage) && f.shots.length < 5 && !f.shots.some((s) => s.clip) ? `<div class="af-add"><textarea id="af-add" rows="3" placeholder="Add a shot: what we see"></textarea><button type="button" class="secondary-btn" data-act="add">${licon('plus', 14)} Add</button></div>` : ''}
         </div></div>
-        ${drawing && ['board', 'stop'].includes(f.stage) ? `<div class="studio-make-row"><button type="button" class="run-btn" data-act="frames">${licon('image', 15)} ${f.stage === 'board' ? 'Draw the pictures' : 'Draw the changed shots'}</button></div>` : ''}`;
+        ${drawing && ['board', 'stop'].includes(f.stage) ? `<div class="studio-make-row"><button type="button" class="run-btn" data-act="frames">${licon('image', 15)} ${f.stage === 'board' ? 'Draw the pictures' : 'Draw the changed shots'}${price}</button></div>` : ''}`;
     }
     // Pictures still to check, in film order (openings, then the body; start before end).
     function uncheckedIds(f) {
@@ -360,6 +369,7 @@ const AdFilm = (() => {
       if (t.dataset.pick && key) { call(fu('pick'), { key, mediaId: t.dataset.pick }); return; }
       if (t.hasAttribute('data-redo') && key) { run('Drawing the shot again', fu('redo'), { key }); return; }
       if (t.hasAttribute('data-clip-again')) { run('Making the clip again', fu('clip-again'), { key: t.dataset.clipAgain || key }); return; }
+      if (t.dataset.look) { if (t.dataset.look !== f.productLook) call(fu('product-look'), { look: t.dataset.look }); return; }
       if (t.dataset.again) { call(fu('again'), { what: t.dataset.again }); return; }
       if (t.dataset.engine) { call(fu('engine'), { engine: t.dataset.engine }); return; }
       if (t.dataset.move && key) { call(fu('move'), { key, dir: t.dataset.move }); return; }

@@ -142,6 +142,7 @@ module.exports = function adFilmRoutes(d) {
     await filmMusic(b, req.params.id);
     return filmOut(b, await FILMS.clipAgain(b, req.params.id, String(body.key || ''), stepper()));
   }));
+  router.post('/films/:id/product-look', d.mediaRoute((b, body, req) => FILMS.setProductLook(b, req.params.id, String(body.look || ''))));
   router.post('/films/:id/engine', d.mediaRoute((b, body, req) => FILMS.setEngine(b, req.params.id, String(body.engine || ''))));
   router.post('/films/:id/ask', d.mediaRoute((b, body, req) => FILMS.setAsk(b, req.params.id, body.ask)));
   // Join again (new music, a new logo): no new clips, nothing is paid.

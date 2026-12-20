@@ -269,6 +269,23 @@ function createFilms({
   }
   const ticked = (p) => p && (p.check === 'ok' || p.check === 'real');
 
+  // How the product is drawn (20 Dec 2026, the owner's choice after the first
+  // paid test, where the pasted bottle looked stuck on): Natural, the default,
+  // lets the AI draw it in the scene's light from the real photo; Exact label
+  // pastes the real cut-out over it.
+  // A film drawn before this switch (no productLook) has its product pasted.
+  const natural = (f) => (f.productLook ? f.productLook === 'natural' : !allShots(f).some((s) => s.pick));
+  function setProductLook(b, id, look) {
+    const f = raw(b, id);
+    if (!f) return { error: 'That film is gone.' };
+    if (!['natural', 'exact'].includes(look)) return { error: 'Pick how your product is drawn.' };
+    if ((natural(f) ? 'natural' : 'exact') !== look) {
+      f.productLook = look;
+      for (const s of allShots(f)) if (!s.clip && s.product !== 'none' && s.pick) s.stale = true;
+    }
+    save(b, f);
+    return { film: view(b, f) };
+  }
   const engineOf = (f) => f.engine || (media.filmEngine ? media.filmEngine() : 'kling');
   function setEngine(b, id, engine) {
     const f = raw(b, id);
@@ -311,7 +328,7 @@ function createFilms({
     for (const k of OPTION_KINDS) options[k] = (f.options[k] || []).map((o) => ({ ...o, pic: pic(b, o.mediaId) }));
     return {
       id: f.id, postId: f.postId, ideaId: f.ideaId, productId: f.productId, kind: f.kind, kindLabel: KIND_LABEL[f.kind], way: f.way, topic: f.topic, angle: f.angle, ask: f.ask || '', smallPhoto: f.smallPhoto || '',
-      stage: f.stage, chooseAt: f.chooseAt, choices: f.choices, options, lines: f.lines, music: f.music, episode: f.episode || 1, parentId: f.parentId || '',
+      productLook: natural(f) ? 'natural' : 'exact', stage: f.stage, chooseAt: f.chooseAt, choices: f.choices, options, lines: f.lines, music: f.music, episode: f.episode || 1, parentId: f.parentId || '',
       hooks, shots, missing, unchecked, ready: missing === 0 && unchecked === 0,
       model: f.modelId ? pic(b, f.modelId) : null,
       versions: (f.versions || []).map((v) => ({ ...v, video: media.itemOf(b, v.mediaId) ? { id: v.mediaId, url: `/media/file/${v.mediaId}`, check: media.itemOf(b, v.mediaId).check } : null })),
@@ -394,7 +411,7 @@ function createFilms({
     if (plan.error) return plan;
     const film = {
       id: newId(), postId: clean(postId, 40), ideaId: clean(ideaId, 40), kind, way, topic: clean(topic, 300), angle: plan.angle || clean(angle, 300), ask: plan.ask, script: clean(script, 2000),
-      productId, hooks: plan.hooks, shots: plan.shots, lines: plan.lines, options: {}, choices: choices || {},
+      productId, productLook: 'natural', hooks: plan.hooks, shots: plan.shots, lines: plan.lines, options: {}, choices: choices || {},
       modelId: modelId || (kind !== 'hero' && lk.model ? lk.model.mediaId : ''), music: 'calm', episode, parentId,
       stage: way === 'choose' ? 'choose' : way === 'own' ? 'board' : 'frames', chooseAt: way === 'choose' ? firstOption(kind, choices) : '',
       ...(size && Math.min(size.w, size.h) < SHARP_PX ? { smallPhoto: `${size.w} × ${size.h}` } : {}),
@@ -443,7 +460,7 @@ function createFilms({
     // that person, so the owner sees the film's own face (20 Dec 2026).
     const refs = [f.modelId, f.choices.scene && f.choices.scene.mediaId].filter(Boolean);
     return {
-      ...base, productId: f.productId, productMode: /hand|hold|apply|use|pour|spray|comb|brush/i.test(line) ? 'ai' : 'exact', refs,
+      ...base, productId: f.productId, productMode: natural(f) || /hand|hold|apply|use|pour|spray|comb|brush/i.test(line) ? 'ai' : 'exact', pasteBack: !natural(f), refs,
       prompt: `How the product is shown: ${line}. ${scene ? `Place: ${scene}.` : 'Plain soft background.'}${f.modelId ? ' If a person or a hand is in it, it is the person in the person picture, with the same face, hair and clothes.' : ''} Photo-real, premium ad look.`,
     };
   }
@@ -590,7 +607,7 @@ function createFilms({
   // The last moment of a shot, drawn from its first one.
   async function drawEnd(b, f, s) {
     const out = await media.drawPicture(b, {
-      prompt: `The last moment of the shot: ${s.end}`, after: `${s.motion} ${s.end}`, aspect: '9:16', base: s.pick, productId: s.product === 'none' ? '' : f.productId,
+      prompt: `The last moment of the shot: ${s.end}`, after: `${s.motion} ${s.end}`, aspect: '9:16', base: s.pick, productId: s.product === 'none' ? '' : f.productId, pasteBack: !natural(f),
       title: `${f.topic || 'Ad film'}: ${s.key.startsWith('h') ? `opening ${VERSIONS[Number(s.key[1])]}` : 'shot'}, last moment`.slice(0, 80),
       meta: { film: f.id, filmShot: s.key, filmEnd: true, postId: f.postId },
     });
@@ -601,7 +618,7 @@ function createFilms({
     const c = f.choices || {};
     return media.drawPicture(b, {
       prompt: framePrompt(f, s), aspect: '9:16',
-      productId: s.product === 'none' ? '' : f.productId, productMode: s.product === 'ai' ? 'ai' : 'exact',
+      productId: s.product === 'none' ? '' : f.productId, productMode: s.product === 'ai' || natural(f) ? 'ai' : 'exact', pasteBack: !natural(f),
       ...(s.size ? { look: { size: s.size, side: s.side || 'middle' } } : {}),
       ...(!s.stale && fs.existsSync(sketchFile(b, f.id, s.key)) ? { sketch: sketchFile(b, f.id, s.key) } : {}),
       refs: [s.person && f.modelId ? f.modelId : '', c.scene && c.scene.mediaId ? c.scene.mediaId : ''].filter(Boolean),
@@ -948,7 +965,7 @@ function createFilms({
   return {
     list, get, limit, setLimit, looks, saveLook, removeLook, makeModel, start, drawOptions, choose, chooseAgain,
     editShot, moveShot, dropShot, addShot, drawFrames, redo, pick, estimate: (b, id) => (raw(b, id) ? estimate(b, raw(b, id)) : null),
-    firstClip, rest, clipAgain, setEngine, setAsk, assemble, setVersionPost, setMusic, zip, clipFile, episodeOf, remove, byPost,
+    firstClip, rest, clipAgain, setEngine, setProductLook, setAsk, assemble, setVersionPost, setMusic, zip, clipFile, episodeOf, remove, byPost,
   };
 }
 

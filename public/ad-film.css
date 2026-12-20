@@ -303,3 +303,4 @@ figcaption .af-letter { position: static; margin-right: 4px; }
 .studio-split.af-wide .studio-side { display: none; }
 .af-on #st-photo-card { display: none; }
 @media (prefers-reduced-motion: reduce) { .af-picks li, .af-pick-tick, .af-blank span { animation: none; transition: none; } }
+.af-look { margin-bottom: 6px; }

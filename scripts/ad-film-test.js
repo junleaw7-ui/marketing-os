@@ -314,6 +314,23 @@ test('Let me choose: the plan leaves the person\'s looks out, the picked photo w
   assert.match(frame.prompt, /the person picture wins/);
 });
 
+test('product look: Natural lets the AI draw the product with nothing pasted; Exact label pastes it', async () => {
+  const s = stand();
+  const { film } = await s.films.start('', { postId: 'p1', kind: 'story', way: 'auto', productId: s.product.id });
+  assert.strictEqual(film.productLook, 'natural', 'Natural is the default');
+  const shots = s.calls.draw.filter((d) => d.meta && d.meta.filmShot && d.productId);
+  assert.ok(shots.length && shots.every((d) => d.productMode === 'ai' && d.pasteBack === false), 'natural: drawn by the AI, not pasted');
+  assert.ok(s.calls.ends.filter((d) => d.productId).every((d) => d.pasteBack === false));
+  assert.ok(s.films.setProductLook('', film.id, 'odd').error);
+  const r = s.films.setProductLook('', film.id, 'exact');
+  assert.strictEqual(r.film.productLook, 'exact');
+  assert.ok([...r.film.hooks, ...r.film.shots].filter((x) => x.product !== 'none' && x.pick).every((x) => x.stale), 'product shots wait to be drawn again');
+  const before = s.calls.draw.length;
+  await s.films.drawFrames('', film.id);
+  const again = s.calls.draw.slice(before).filter((d) => d.productId);
+  assert.ok(again.length && again.every((d) => d.pasteBack === true), 'exact label: pasted back');
+});
+
 test('notes: cut at a sentence, never mid-word; no "looks right" without the product', async () => {
   const s = stand();
   const { film } = await s.films.start('', { postId: 'p1', kind: 'story', way: 'auto', productId: s.product.id });

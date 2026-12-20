@@ -381,7 +381,12 @@ marked as synthetic on YouTube, and the Post step reminds the person to switch
 on the other apps' AI label. Let me choose shows the picks in a row (picture,
 words, Change until the shots are drawn), "3 of 4" beside each question and the
 price on each Draw button; the stop's **Check them one by one** opens every
-unchecked picture in the compare window in turn (20 Dec 2026). On 20 Dec two
+unchecked picture in the compare window in turn (20 Dec 2026). An Ad film's product
+is **Natural** by default (20 Dec 2026, the owner's choice after the pasted
+bottle looked stuck on): Gemini draws it from the real photo in the scene's
+light and nothing is pasted over it, so its check says to compare the label
+closely; **Exact label** (the switch on the storyboard) pastes the real cut-out
+as before. Changing it marks the product shots to draw again. On 20 Dec two
 films for AP Hair were planned and drawn for real (Claude and Gemini, about
 US$2.50); no clip has been made yet (Higgsfield not used).
 Canva is retired (11 Dec 2026, `status: "retired"` in `connectors.json`): it is

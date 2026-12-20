@@ -1567,7 +1567,8 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
   // A picture with the product starts as "needs check" and gets the real
   // product put back over the drawn one; one with no product needs no check.
   const PERSON_RULES = 'Any person is a believable adult, natural and respectful, dressed modestly for Malaysia, with a calm, natural expression; no celebrity or real person. No words, letters, logos or watermarks anywhere.';
-  async function drawPicture(business, { prompt, aspect = '9:16', productId = '', productMode = 'exact', base = '', refs = [], title = '', meta = {}, look = null, after = '', sketch = '', saveTo = '' } = {}) {
+  const NATURAL_NOTE = 'The AI drew your product here, so it sits in the light of the scene. Compare the label and the small print closely.';
+  async function drawPicture(business, { prompt, aspect = '9:16', productId = '', productMode = 'exact', base = '', refs = [], title = '', meta = {}, look = null, after = '', sketch = '', saveTo = '', pasteBack = true } = {}) {
     if (!geminiKey()) return { error: 'Gemini is not set up: add its key in Settings → Apps and team → AI keys.' };
     if (!CANVAS[aspect]) return { error: 'Pick a size.' };
     const u = usage();
@@ -1657,6 +1658,10 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
     writeIndex(business, idx);
     log(`[film-picture] ${business || 'marketing-os'} ${id} ${product ? `product ${placed ? 'exact' : 'ai'}` : 'no product'}${base ? ` ${after ? 'end of' : 'from'} ${base}` : ''}`);
     if (!keepReal || !rootFrom) return { item: view(item) };
+    // Natural (Ad film, 20 Dec 2026, the owner's choice): the AI draws the
+    // product itself, in the scene's own light, from the real photo; nothing
+    // is pasted over it, so the label must be checked closely.
+    if (!pasteBack) return { item: view(update(business, id, { realProduct: false, realNote: NATURAL_NOTE }) || item) };
     const fields = await putRealBack(business, rootFrom, item, placed || (baseItem && baseItem.realProduct ? baseItem.productBox : null))
       .catch((err) => ({ realProduct: false, realNote: `Your real product could not be put in (${err.message}). This is the AI's copy of it.` }));
     return { item: view(update(business, id, fields) || item) };

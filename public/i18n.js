@@ -1179,6 +1179,8 @@
     ['Check it now', 'Semak sekarang', '现在检查'],
     ['Use my words', 'Guna kata-kata saya', '用我的话'],
     ['Your picture', 'Gambar anda', '你的图片'],
+    ['Natural', 'Semula jadi', '自然'],
+    ['Exact label', 'Label tepat', '标签准确'],
   ];
 
   const DICT = { ms: {}, zh: {} };
