@@ -146,6 +146,7 @@ const DEPS = {
   get HISTORY_FILENAME_RE() { return HISTORY_FILENAME_RE; },
   get IDEAS() { return IDEAS; },
   get INBOX() { return INBOX; },
+  get INSIGHTS() { return INSIGHTS; },
   get ISSUES() { return ISSUES; },
   get LIBRARY() { return LIBRARY; },
   get MEDIA() { return MEDIA; },
@@ -166,7 +167,9 @@ const DEPS = {
   get SETTINGS() { return SETTINGS; },
   get SHOP() { return SHOP; },
   get SKILL_INDEX() { return SKILL_INDEX; },
+  get TEAM() { return TEAM; },
   get TOKEN_EXPIRY() { return TOKEN_EXPIRY; },
+  get actionLog() { return actionLog; },
   get actionView() { return actionView; },
   get actionsPaused() { return actionsPaused; },
   get allAds() { return allAds; },
@@ -236,6 +239,8 @@ const DEPS = {
   get syncCustomers() { return syncCustomers; },
   get syncScheduled() { return syncScheduled; },
   get teamLog() { return teamLog; },
+  get thisWeekPost() { return thisWeekPost; },
+  get unfinishedPosts() { return unfinishedPosts; },
   get unwrapFence() { return unwrapFence; },
   get updateDraftFile() { return updateDraftFile; },
   get whatsappOn() { return whatsappOn; },
@@ -2358,8 +2363,6 @@ const INSIGHTS = createInsights({
   root: ROOT, outputDir: OUTPUT_DIR, filenameRe: HISTORY_FILENAME_RE, parseOutputFile,
   decodeCards: MAKECARDS.decodeCards, files: FILES, connectors: CONNECTORS, sheets: createSheetsReader(),
 });
-app.get('/insights', mediaRoute((b) => ({ reports: INSIGHTS.list(b), skills: INSIGHTS.INSIGHT_SKILLS }), { write: false }));
-app.get('/insights/card', mediaRoute((b, body, req) => INSIGHTS.cardData(b, req.query.file, req.query.i), { write: false }));
 
 /* ---------- Insights dashboards (dashboards.js) ---------- */
 // Numbers, Customers and Competitors over any date range, compared with
@@ -2509,26 +2512,8 @@ function ideasCtx(b) {
 app.use(require('./routes/insights')(DEPS));
 // Ad film: films, their music and the logo on the last screen: routes/ad-film.js.
 app.use(require('./routes/ad-film')(DEPS));
-
-// Write the note: the tab's skill explains the numbers on screen (only
-// those). Saved like any draft, so it also shows under Past reports.
-app.post('/dash/note', mediaRoute(async (b, body) => {
-  const skillName = NOTE_SKILLS[body.tab];
-  if (!skillName) return { error: 'Unknown tab.' };
-  const q = rangeQuery(body);
-  const v = body.tab === 'numbers' ? await DASH.numbers(b, q) : body.tab === 'customers' ? DASH.customers(b, q) : DASH.competitors(b, q);
-  if (v.error) return v;
-  const empty = body.tab === 'numbers' ? !v.posts.out.now && !v.messages.now && !v.enquiries.now && !v.sheets.some((s) => s.now)
-    : body.tab === 'customers' ? !v.kpis.messages.now : !v.timeline.length;
-  if (empty) return { error: 'There is nothing in this range to explain yet.' };
-  const brief = `${DASH.noteBrief(body.tab, v)}`;
-  return new Promise((resolve) => {
-    runSkill({ skillName, brief, clientName: b }, (err, result) => {
-      if (err) return resolve({ error: err.error });
-      resolve({ output: result.output, filename: result.filename, skill: skillName, range: v.range.label });
-    });
-  });
-}));
+// Past reports and Write a note (Insights): routes/reports.js.
+app.use(require('./routes/reports')(DEPS));
 
 
 // The post on the Posts page a draft belongs to ('' for older posts that
@@ -2538,25 +2523,6 @@ function thisWeekPost(business, tasks = (planView(business).plan || {}).tasks ||
   const map = PLANS.postsByDraft(business);
   return (draft) => (map[draft] && ids.has(map[draft].id) ? map[draft].id : '');
 }
-
-// Activity (activity.js): what went out, when, and who approved it.
-app.get('/activity', async (req, res) => {
-  await syncScheduled();
-  const b = planBusiness(req.query.client);
-  if (b === null) return res.status(400).json({ error: 'Unknown business.' });
-  const actions = ACTIONS.list(b);
-  const sentHere = new Set(actions.filter((a) => a.action === 'send_reply').map((a) => a.id));
-  // A post that went out from Marketing OS is shown once, with its approval,
-  // not again as posted by hand.
-  const outHere = new Set(actions.filter((a) => a.draft && ['published', 'done'].includes(a.status) && a.action !== 'boost_post').map((a) => a.draft));
-  res.json({
-    items: buildActivity({
-      entries: actionLog(b), actions, postOf: thisWeekPost(b),
-      replies: INBOX.list(b).filter((m) => m.repliedAt && !sentHere.has(m.actionId)).map((m) => ({ id: m.id, from: m.from, channel: m.channel, at: m.repliedAt })),
-      posts: PLANS.allTasks(b).filter((t) => t.done && t.doneAt && !(t.draft && outHere.has(t.draft))).map((t) => ({ id: t.id, topic: t.topic, platform: t.platform, at: t.doneAt })),
-    }),
-  });
-});
 
 // Needs you (needs.js): what only the owner can do, gathered for Home.
 // What each of this week's posts needs next, from the post cards.
@@ -2570,79 +2536,8 @@ function unfinishedPosts(b, tasks = (planView(b).plan || {}).tasks || []) {
   const idle = open.filter((t) => t.post.words.needed && t.stage === 'todo' && t.addedAt && Date.now() - Date.parse(t.addedAt) > 2 * 24 * 3600 * 1000).length;
   return { total: open.length, words, picture, when: open.length - words - picture, idle };
 }
-
-/* ---------- The bell and the menu counts (notices.js) ---------- */
-const NOTICE_READS = createNoticeReads(PREVIEW ? path.join(require('os').tmpdir(), `marketing-os-preview-notices-${process.pid}.json`) : path.join(ROOT, 'actions', 'notices-read.json'));
-const noticeMe = (req) => {
-  const m = (req && req.member) || TEAM_OWNER;
-  return { id: m.id || 'owner', name: m.solo ? '' : m.name, role: shownRole(req), solo: Boolean(m.solo) };
-};
-function noticesFor(b, req) {
-  const me = noticeMe(req);
-  return buildNotices({ entries: actionLog(b), brand: BRAND_VERSIONS.list(b), joining: TEAM.list().filter((m) => m.waiting), me, readAt: NOTICE_READS.get(me.id) });
-}
-app.get('/notices', mediaRoute((b, body, req) => noticesFor(b, req), { write: false }));
-// Opening the bell marks what is in it as read (any role may).
-app.post('/notices/read', (req, res) => {
-  if (!fromDashboard(req)) return res.status(403).json({ error: 'Only the dashboard can do this.' });
-  if (PREVIEW) return res.json({ ok: true });
-  res.json({ ok: true, at: NOTICE_READS.mark(noticeMe(req).id) });
-});
-// One call for every count on the menu, like DLMI's shell: open messages,
-// this week's posts that need a step, sends waiting for an OK and unread alerts.
-app.get('/counts', mediaRoute((b, body, req) => {
-  // The same sorting as inboxAppId in public/shell.js.
-  const inboxApp = (m) => {
-    const ch = String(m.channel || m.source || '').toLowerCase();
-    return /whatsapp/.test(ch) ? 'whatsapp' : /gmail|email/.test(ch) ? 'gmail' : /insta/.test(ch) ? 'instagram' : /facebook|messenger/.test(ch) ? 'facebook' : /linkedin/.test(ch) ? 'linkedin' : 'pasted';
-  };
-  const open = INBOX.list(b).filter((m) => m.status === 'new' || m.status === 'drafted');
-  const messages = { all: open.length };
-  open.forEach((m) => { const id = inboxApp(m); messages[id] = (messages[id] || 0) + 1; });
-  let posts = 0;
-  try { posts = unfinishedPosts(b).total; } catch (err) { posts = 0; }
-  const waiting = ACTIONS.list(b).filter((a) => a.status === 'pending').length;
-  return { messages, posts, waiting, notices: noticesFor(b, req).unread };
-}, { write: false }));
-
-app.get('/needs', mediaRoute(async (b, body, req) => {
-  const meta = CONNECTORS.list(b).find((a) => a.id === 'meta');
-  const week = (planView(b).plan || {}).tasks || [];
-  const input = {
-    messages: INBOX.list(b),
-    actions: ACTIONS.list(b),
-    // Only AI photos and videos that are on a post still to go out wait for
-    // a check here (19 Dec 2026): the other versions a Make gave stay in the
-    // photo tools, checked when one is picked for a post.
-    media: (() => {
-      const used = new Set(PLANS.allTasks(b).filter((t) => !t.done && t.media).map((t) => String(t.media)));
-      return MEDIA.list(b).filter((m) => used.has(m.id));
-    })(),
-    posts: (() => {
-      const actions = ACTIONS.list(b);
-      return week.filter((t) => t.postAt).map((t) => ({
-        id: t.id, topic: t.topic, platform: t.platform, postAt: t.postAt, done: t.done,
-        scheduled: Boolean(t.draft) && actions.some((a) => a.draft === t.draft && ['pending', 'scheduled', 'done', 'published', 'sent'].includes(a.status)),
-      }));
-    })(),
-    unfinished: unfinishedPosts(b, week),
-    tokens: TOKEN_EXPIRY.forApp('meta') || [],
-    metaLinked: Boolean(meta && meta.linked),
-    paused: actionsPaused(),
-    backup: BACKUPS ? BACKUPS.status() : null,
-    postOf: thisWeekPost(b, week),
-    role: shownRole(req),
-    joining: TEAM.list().filter((m) => m.waiting).length,
-    followUps: FUNNEL.followUps({ messages: INBOX.list(b), contacts: CUSTOMERS.list(b) }),
-    dueAgain: CUSTOMERS.dueAgain(b, { sales: await salesRows(b), messages: INBOX.list(b) }),
-    library: (() => { const lib = LIBRARY.get(b); return { items: lib.products.length + lib.facts.length, checkedAt: lib.updatedAt }; })(),
-  };
-  // A post whose words are ready and whose AI picture waits for its check
-  // asks for that check on its own row.
-  const onPosts = week.filter((t) => !t.done && ['ready'].includes(t.stage) && t.post.picture.media && t.post.picture.media.check === 'pending' && !t.post.picture.media.making)
-    .map((t) => t.post.picture.media.id);
-  return { ...buildNeeds(input), home: buildHome(input, { onPosts }) };
-}, { write: false }));
+// Home and the bell: Activity, notices, menu counts and Needs you: routes/notices.js.
+app.use(require('./routes/notices')(DEPS));
 // Settings: connected apps and their keys, the business's settings, backups and the Settings page: routes/settings.js.
 app.use(require('./routes/settings')(DEPS));
 
