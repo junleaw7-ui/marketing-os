@@ -41,3 +41,8 @@ Brief: An Instagram and Facebook post promoting: Testing.
 ## 2026-12-17 12:04 — reply-and-route
 Run via dashboard. Status: failed.
 Brief: Reply to this message and say who should handle it. Came in through: Instagram DM, from ivy.beautyjournal. Topic list (pick exactly one for the Topic line): Dry or frizzy hair, Oily scalp and dandruff, Hair fall and thinning, Colour care, …
+
+## 2026-12-18 17:18 — reply-and-route
+Run via dashboard. Status: success.
+Brief: Reply to this message and say who should handle it. Came in through: Instagram DM, from ivy.beautyjournal. Topic list (pick exactly one for the Topic line): Dry or frizzy hair, Oily scalp and dandruff, Hair fall and thinning, Colour care, …
+Output: memory/obsidian-vault/output/reply-and-route-1797614286608.md
