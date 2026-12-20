@@ -95,55 +95,68 @@ test('plan: a plan with no product close-up gets one on its last shot', () => {
   assert.strictEqual(p.shots[p.shots.length - 1].product, 'exact');
 });
 
-test('Do it for me: planned and drawn to the stop, two pictures a shot, Claude picks', async () => {
+test('Do it for me: sketches, the first opening taken, drawn to the stop, two pictures a shot, Claude picks', async () => {
   const s = stand();
   const r = await s.films.start('', { postId: 'p1', kind: 'story', way: 'auto', productId: s.product.id, topic: 'Morning frizz' });
   assert.ok(!r.error, r.error);
   assert.strictEqual(r.film.stage, 'stop');
-  assert.strictEqual(s.calls.draw.length, 14, '7 shots x 2 pictures');
-  assert.ok(r.film.hooks.every((h) => h.pick && h.candidates.length === 2));
+  assert.strictEqual(r.film.opening, 'h0', 'the AI takes the first opening');
+  assert.deepStrictEqual(r.film.hooks.map((h) => h.inUse), [true, false, false]);
+  assert.ok(r.film.hooks.every((h) => h.sketch), 'every opening has its sketch');
+  assert.strictEqual(s.calls.draw.length, 10, '1 opening + 4 shots, 2 pictures each');
+  assert.ok(r.film.hooks[0].pick && r.film.hooks[0].candidates.length === 2);
+  assert.ok(!r.film.hooks[1].pick, 'an opening not picked is not drawn');
   assert.strictEqual(r.film.hooks[0].pick.id, r.film.hooks[0].candidates[1].id, 'Claude picked picture 2');
-  assert.ok(s.calls.draw.filter((d) => d.productId).every((d) => ['exact', 'ai'].includes(d.productMode)));
   assert.ok(s.calls.draw.some((d) => !d.productId), 'a shot without the product has none');
-  assert.strictEqual(r.film.cost.clips, 7);
-  assert.strictEqual(r.film.cost.usd, Math.round(7 * 3 * 0.1257 * 100) / 100);
+  assert.strictEqual(r.film.cost.clips, 5);
+  assert.strictEqual(r.film.cost.usd, Math.round(5 * 3 * 0.1257 * 100) / 100);
   assert.strictEqual(s.calls.clip.length, 0, 'no clip before a click');
 });
 
-test('the stop: no clip until every product picture is ticked', async () => {
+test('the stop: no product check is needed before the first clip; clips are made by Higgsfield', async () => {
   const s = stand();
   const { film } = await s.films.start('', { postId: 'p1', kind: 'hero', way: 'auto', productId: s.product.id });
   const r = await s.films.firstClip('', film.id);
-  assert.match(r.error, /Tick/);
-  assert.strictEqual(s.calls.clip.length, 0);
+  assert.ok(!r.error, r.error);
+  assert.strictEqual(s.calls.clip.length, 1);
+  assert.strictEqual(s.calls.clip[0].engine, 'kling');
 });
 
-test('first clip, then the rest: 3 versions share the body, each with its hook, music and logo', async () => {
+test('first clip, then the rest: one film with its hook, music and logo', async () => {
   const s = stand();
   const { film } = await s.films.start('', { postId: 'p1', kind: 'story', way: 'auto', productId: s.product.id });
-  s.tickAll();
   const one = await s.films.firstClip('', film.id);
   assert.strictEqual(one.film.stage, 'first');
   assert.strictEqual(s.calls.clip.length, 1);
   assert.ok(s.calls.clip[0].endId && s.calls.clip[0].endId !== s.calls.clip[0].frameId, 'the clip goes from a first to a last picture');
-  assert.strictEqual(one.film.cost.left, 6);
+  assert.strictEqual(one.film.cost.left, 4);
   const all = await s.films.rest('', film.id);
   assert.ok(!all.error, all.error);
-  assert.strictEqual(s.calls.clip.length, 7, 'the first clip is not made again');
+  assert.strictEqual(s.calls.clip.length, 5, 'the first clip is not made again');
   assert.strictEqual(all.film.stage, 'done');
-  assert.deepStrictEqual(all.film.versions.map((v) => v.label), ['A', 'B', 'C']);
-  const bodies = s.calls.film.map((f) => f.joined.split('|').slice(1).join('|'));
-  assert.ok(bodies.every((x) => x === bodies[0]), 'the same body');
-  assert.deepStrictEqual(s.calls.film.map((f) => f.hook), all.film.hooks.map((h) => h.text));
+  assert.deepStrictEqual(all.film.versions.map((v) => v.label), ['A']);
+  assert.strictEqual(s.calls.film[0].hook, all.film.hooks[0].text);
   assert.ok(s.calls.film.every((f) => !f.logo && f.music === 'calm.m4a' && f.secs === 15));
   assert.strictEqual(s.calls.card.logo, 'logo.png', 'the logo has its own last screen');
-  assert.ok(s.calls.film.every((f) => f.joined.endsWith('card-n.mp4')));
-  assert.ok(Math.abs(s.calls.shot.slice(0, 1)[0].secs + s.calls.shot.slice(3, 7).reduce((t, x) => t + x.secs, 0) + 2 - 15) < 0.001, 'cuts and the last screen are 15 s');
-  const made = all.film.versions.map((v) => s.items.get(v.mediaId));
-  assert.ok(made.every((m) => m.check === 'pending' && m.aiMade && m.source === 'film'), 'each version needs its check');
+  assert.ok(s.calls.film[0].joined.endsWith('card-n.mp4'));
+  assert.ok(Math.abs(s.calls.shot.reduce((t, x) => t + x.secs, 0) + 2 - 15) < 0.001, 'cuts and the last screen are 15 s');
+  const made = s.items.get(all.film.versions[0].mediaId);
+  assert.ok(made.check === 'ok' && made.aiMade && made.source === 'film', 'no check is needed');
 });
 
-test('Let me choose: 4 pictures at a time, a pick is kept as a look, then the storyboard', async () => {
+test('Try another opening: the next one is drawn, moved and joined as version B', async () => {
+  const s = stand();
+  const { film } = await s.films.start('', { postId: 'p1', kind: 'story', way: 'auto', productId: s.product.id });
+  await s.films.rest('', film.id);
+  const r = await s.films.anotherOpening('', film.id, { note: 'she smiles at the camera' });
+  assert.ok(!r.error, r.error);
+  assert.deepStrictEqual(r.film.versions.map((v) => v.label), ['A', 'B']);
+  assert.strictEqual(r.film.versions[1].hook, r.film.hooks[1].text);
+  assert.strictEqual(s.calls.clip.length, 6, 'one more clip');
+  assert.ok(s.calls.draw.some((d) => /she smiles at the camera/.test(d.prompt)), 'the change is in the drawing');
+});
+
+test('Let me choose: 4 pictures at a time, a pick is kept as a look, then the openings', async () => {
   const s = stand();
   const { film } = await s.films.start('', { postId: 'p1', kind: 'story', way: 'choose', productId: s.product.id });
   assert.strictEqual(film.stage, 'choose');
@@ -159,21 +172,61 @@ test('Let me choose: 4 pictures at a time, a pick is kept as a look, then the st
   r = s.films.choose('', film.id, { what: 'person', text: 'A woman in her 30s with a bob' });
   r = s.films.choose('', film.id, { what: 'mood', skip: true });
   r = s.films.choose('', film.id, { what: 'pose', text: 'Held in one hand' });
-  assert.strictEqual(r.film.stage, 'board');
-  const drawn = await s.films.drawFrames('', film.id);
+  assert.strictEqual(r.film.stage, 'opening');
+  r = await s.films.sketchOpenings('', film.id);
+  assert.strictEqual(r.film.stage, 'opening', 'the person picks');
+  assert.ok(r.film.hooks.every((h) => h.sketch));
+  const drawn = await s.films.pickOpening('', film.id, 'h2');
+  assert.strictEqual(drawn.film.opening, 'h2');
+  assert.ok(drawn.film.hooks[2].pick && !drawn.film.hooks[0].pick);
   const frame = s.calls.draw[s.calls.draw.length - 1];
   assert.ok(frame.refs.includes(pickScene.mediaId), 'the chosen scene is shown to Gemini');
   assert.strictEqual(drawn.film.stage, 'stop');
 });
 
+test('openings: a sketch drawn again with the change and the added picture; three others', async () => {
+  const s = stand();
+  const { film } = await s.films.start('', { postId: 'p1', kind: 'story', way: 'own', productId: s.product.id, script: 'Rain, then her hair, then the bottle' });
+  assert.strictEqual(film.stage, 'opening');
+  const ref = s.items.get(s.product.id);
+  assert.ok(s.films.changeSketch('', film.id, 'h1', {}).then, 'a promise');
+  assert.match((await s.films.changeSketch('', film.id, 'h1', {})).error, /Say what should change/);
+  const before = (s.calls.sheet || []).length;
+  const r = await s.films.changeSketch('', film.id, 'h1', { note: 'she is older, in a kitchen', refId: ref.id });
+  assert.ok(!r.error, r.error);
+  const sk = s.calls.sheet[before];
+  assert.match(sk.prompt, /she is older, in a kitchen/);
+  assert.ok(sk.refs.includes(ref.id));
+  const o = await s.films.otherOpenings('', film.id);
+  assert.ok(!o.error, o.error);
+  assert.strictEqual(o.film.stage, 'opening');
+  assert.ok(s.calls.sheet.length >= before + 2, 'the sheet is drawn again');
+});
+
+test('storyboard: change one shot or all of them with words', async () => {
+  const s = stand();
+  const { film } = await s.films.start('', { postId: 'p1', kind: 'story', way: 'auto', productId: s.product.id });
+  const key = film.shots[1].key;
+  assert.match((await s.films.changeShots('', film.id, { key })).error, /Say what should change/);
+  const before = s.calls.draw.length;
+  let r = await s.films.changeShots('', film.id, { key, note: 'warmer light' });
+  assert.ok(!r.error, r.error);
+  const again = s.calls.draw.slice(before);
+  assert.ok(again.length >= 1 && again.every((d) => /warmer light/.test(d.prompt) && d.meta.filmShot === key), 'only that shot');
+  const b2 = s.calls.draw.length;
+  r = await s.films.changeShots('', film.id, { note: 'a blue shirt' });
+  assert.ok(s.calls.draw.length - b2 >= 5, 'every shot in use');
+});
+
 test('storyboard: hook words checked, shots move and drop, never below 2', async () => {
   const s = stand();
   const { film } = await s.films.start('', { postId: 'p1', kind: 'story', way: 'own', productId: s.product.id, script: 'Rain, then her hair, then the bottle' });
-  assert.strictEqual(film.stage, 'board');
+  assert.strictEqual(film.stage, 'opening');
   assert.match(s.films.editShot('', film.id, 'h0', { text: 'Better than HairCo for sure' }).error, /other business/);
+  await s.films.pickOpening('', film.id, 'h0');
   assert.match(s.films.editShot('', film.id, 'h0', { text: 'one two three four five six seven eight nine' }).error, /words/);
   assert.ok(!s.films.editShot('', film.id, 'h0', { text: 'Rainy morning hair?' }).error);
-  const keys = film.shots.map((x) => x.key);
+  const keys = s.films.get('', film.id).shots.map((x) => x.key);
   const moved = s.films.moveShot('', film.id, keys[1], 'up');
   assert.strictEqual(moved.film.shots[0].key, keys[1]);
   s.films.dropShot('', film.id, keys[0]);
@@ -185,10 +238,12 @@ test('storyboard: hook words checked, shots move and drop, never below 2', async
 test('redo and pick stay within the shot\'s own pictures', async () => {
   const s = stand();
   const { film } = await s.films.start('', { postId: 'p1', kind: 'hero', way: 'auto', productId: s.product.id });
-  const r = await s.films.redo('', film.id, 'h1');
-  assert.strictEqual(r.film.hooks[1].candidates.length, 3);
-  assert.strictEqual(r.film.hooks[1].pick.id, r.film.hooks[1].candidates[0].id);
-  assert.match(s.films.pick('', film.id, 'h1', film.hooks[0].pick.id).error, /this shot/);
+  const key = film.shots[0].key;
+  const r = await s.films.redo('', film.id, key);
+  const sh = r.film.shots[0];
+  assert.strictEqual(sh.candidates.length, 3);
+  assert.strictEqual(sh.pick.id, sh.candidates[0].id);
+  assert.match(s.films.pick('', film.id, key, film.hooks[0].pick.id).error, /this shot/);
 });
 
 test('limit and Your model: kept per business, used in the next film', async () => {
@@ -196,21 +251,23 @@ test('limit and Your model: kept per business, used in the next film', async () 
   assert.match(s.films.setLimit('', 0).error, /limit/);
   assert.strictEqual(s.films.setLimit('', 2).limitUsd, 2);
   const { film } = await s.films.start('', { postId: 'p1', kind: 'model', way: 'auto', productId: s.product.id });
-  assert.ok(film.cost.over, 'US$2.64 is over US$2');
+  assert.ok(!film.cost.over, 'US$1.89 is under US$2');
+  assert.strictEqual(s.films.setLimit('', 1).limitUsd, 1);
+  assert.ok(s.films.get('', film.id).cost.over, 'US$1.89 is over US$1');
   const m = await s.films.makeModel('', { desc: 'A man in his 20s, short hair' });
   assert.ok(m.model && m.model.mediaId);
   const second = await s.films.start('', { postId: 'p2', kind: 'model', way: 'auto', productId: s.product.id });
   assert.strictEqual(second.film.model.id, m.model.mediaId);
-  const withPerson = s.calls.draw.slice(-14).filter((d) => /person picture/.test(d.prompt));
+  const withPerson = s.calls.draw.slice(-10).filter((d) => /person picture/.test(d.prompt));
   assert.ok(withPerson.length && withPerson.every((d) => d.refs.includes(m.model.mediaId)));
 });
 
-test('next episode keeps the look and the opening that did best', async () => {
+test('next episode keeps the look and the opening in use', async () => {
   const s = stand();
   const { film } = await s.films.start('', { postId: 'p1', kind: 'story', way: 'auto', productId: s.product.id });
-  const ep = s.films.episodeOf('', film.id, 'C');
+  const ep = s.films.episodeOf('', film.id, 'A');
   assert.strictEqual(ep.episode, 2);
-  assert.strictEqual(ep.previous.hook, film.hooks[2].text);
+  assert.strictEqual(ep.previous.hook, film.hooks[0].text);
   assert.strictEqual(ep.parentId, film.id);
 });
 
@@ -220,10 +277,9 @@ test('zip: a readable stored zip of the clips and the words', async () => {
   assert.strictEqual(z.readUInt32LE(14), 0x3610a686, 'crc32 of "hello"');
   const s = stand();
   const { film } = await s.films.start('', { postId: 'p1', kind: 'hero', way: 'auto', productId: s.product.id });
-  s.tickAll();
   await s.films.rest('', film.id);
   const buf = s.films.zip('', film.id);
-  assert.ok(buf.includes(Buffer.from('shots.txt')) && buf.includes(Buffer.from('version-C.mp4')) && buf.includes(Buffer.from('clips/01-opening-A.mp4')));
+  assert.ok(buf.includes(Buffer.from('shots.txt')) && buf.includes(Buffer.from('version-A.mp4')) && buf.includes(Buffer.from('clips/01-opening-A.mp4')));
 });
 
 test('music: only MP3, M4A or WAV files are kept', () => {
@@ -245,11 +301,11 @@ test('every shot has an action: a camera move alone becomes one', () => {
 test('a plan sheet first, then the first and last moment of each shot', async () => {
   const s = stand();
   const r = await s.films.start('', { postId: 'p1', kind: 'story', way: 'auto', productId: s.product.id });
-  assert.strictEqual(s.calls.sheet.length, 1);
-  assert.strictEqual(s.calls.ends.length, 7, 'one last moment a shot');
+  assert.strictEqual(s.calls.sheet.length, 1, 'one sheet, also the opening sketches');
+  assert.strictEqual(s.calls.ends.length, 5, 'one last moment a shot');
   assert.ok(s.calls.draw.every((d) => d.sketch && d.look), 'each shot follows its own panel');
   assert.ok(s.calls.ends.every((d) => d.base && d.after));
-  assert.strictEqual(r.film.cost.pictures, 22, '1 sheet, 14 first and 7 last pictures');
+  assert.strictEqual(r.film.cost.pictures, 16, '1 sheet, 10 first and 5 last pictures');
   assert.strictEqual(r.film.missing, 0);
 });
 
@@ -262,25 +318,23 @@ test('a new action or a new first picture needs a new last one; a bare camera mo
   assert.strictEqual(r.film.missing, 1);
   r = await s.films.drawFrames('', film.id);
   assert.strictEqual(r.film.missing, 0);
-  assert.strictEqual(s.calls.ends.length, 8);
-  assert.match(s.calls.ends[7].after, /presses the pump/);
-  const other = r.film.hooks[1].candidates[0].id === r.film.hooks[1].pick.id ? r.film.hooks[1].candidates[1].id : r.film.hooks[1].candidates[0].id;
-  assert.strictEqual(s.films.pick('', film.id, 'h1', other).film.missing, 1);
+  assert.strictEqual(s.calls.ends.length, 6);
+  assert.match(s.calls.ends[5].after, /presses the pump/);
+  const h = r.film.hooks[0];
+  const other = h.candidates[0].id === h.pick.id ? h.candidates[1].id : h.candidates[0].id;
+  assert.strictEqual(s.films.pick('', film.id, 'h0', other).film.missing, 1);
 });
 
-test('who makes the clips is picked on the film, and one clip can be made again', async () => {
+test('one clip can be made again with the change asked, and the film is joined again', async () => {
   const s = stand();
   const { film } = await s.films.start('', { postId: 'p1', kind: 'story', way: 'auto', productId: s.product.id });
-  assert.ok(s.films.setEngine('', film.id, 'x').error);
-  const o = s.films.setEngine('', film.id, 'omni');
-  assert.strictEqual(o.film.cost.usd, 1.47);
-  s.tickAll();
   await s.films.rest('', film.id);
-  assert.ok(s.calls.clip.every((c) => c.engine === 'omni'));
-  const r = await s.films.clipAgain('', film.id, 'h1');
+  assert.ok(s.calls.clip.every((c) => c.engine === 'kling'));
+  const r = await s.films.clipAgain('', film.id, 'h0', undefined, { note: 'move slower' });
   assert.ok(!r.error, r.error);
-  assert.strictEqual(s.calls.clip.length, 8);
-  assert.strictEqual(r.film.stage, 'done', 'the versions are joined again');
+  assert.strictEqual(s.calls.clip.length, 6);
+  assert.match(s.calls.clip[5].prompt, /move slower/);
+  assert.strictEqual(r.film.stage, 'done', 'the film is joined again');
 });
 
 test('words on the last screen: at most 7, no promises', () => {
@@ -309,7 +363,8 @@ test('Let me choose: the plan leaves the person\'s looks out, the picked photo w
   const options = Object.values(r.film.options).reduce((n, o) => n + o.length, 0);
   assert.ok(options >= 4 && r.film.cost.pictures === options, 'every picture to choose from is in the cost box');
   s.films.choose('', film.id, { what: 'pose', mediaId: r.film.options.pose[0].mediaId });
-  await s.films.drawFrames('', film.id);
+  await s.films.sketchOpenings('', film.id);
+  await s.films.pickOpening('', film.id, 'h0');
   const frame = s.calls.draw.filter((d) => d.meta && d.meta.filmShot).find((d) => /person picture/.test(d.prompt));
   assert.match(frame.prompt, /the person picture wins/);
   assert.ok(s.calls.ends.length && s.calls.ends.every((d) => d.refs.includes(m.model.mediaId)), 'the last moment is given Your model too');

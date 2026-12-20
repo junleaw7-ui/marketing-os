@@ -182,7 +182,7 @@ async function pollUntilDone(m, id, max = 100) {
     assert.match(text.text, /Setting: Hari Raya open house table\./);
     assert.match(text.text, /same label, logo, brand name and printed text/);
     assert.deepStrictEqual(body.generationConfig, { responseModalities: ['TEXT', 'IMAGE'], imageConfig: { aspectRatio: '4:5', imageSize: '2K' } });
-    assert.strictEqual(out.items[0].check, 'pending');
+    assert.strictEqual(out.items[0].check, 'ok');
     assert.strictEqual(out.items[0].parentId, item.id);
     assert.strictEqual(m.status().used.images, 2);
   });
@@ -217,13 +217,13 @@ async function pollUntilDone(m, id, max = 100) {
     assert.match((await m.generateImages('', { sourceId: item.id, preset: 'clean', aspect: '1:1' })).errors[0], /Gemini said: API key not valid/);
   });
 
-  await test('an AI photo must be checked before it can be the start of another photo or video', async () => {
+  // No product check since 21 Dec 2026 (the owner's choice): an AI photo can
+  // be used at once.
+  await test('an AI photo can be the start of another photo at once (no check)', async () => {
     const { m } = setup();
     const { item } = m.addUpload('', { base64: PNG.toString('base64') });
     const ai = (await m.generateImages('', { sourceId: item.id, preset: 'clean', aspect: '1:1' })).items[0];
-    assert.match((await m.generateImages('', { sourceId: ai.id, preset: 'clean', aspect: '1:1' })).error, /Check that AI photo first/);
-    assert.match((await m.startVideo('', { sourceId: ai.id, motion: 'push', duration: 5 })).error, /Check that AI photo first/);
-    assert.strictEqual(m.setCheck('', ai.id, true).item.check, 'ok');
+    assert.strictEqual(ai.check, 'ok');
     assert.strictEqual((await m.generateImages('', { sourceId: ai.id, preset: 'banner', aspect: '16:9' })).items[0].rootId, item.id);
     assert.match(m.setCheck('', item.id, true).error, /need no check/);
   });
@@ -276,7 +276,7 @@ async function pollUntilDone(m, id, max = 100) {
     assert.strictEqual(done.status, 'done');
     assert.ok(fs.readFileSync(path.join(root, 'memory', 'media', `${v.id}.mp4`)).equals(apis.partVideo("1")));
     assert.ok(apis.calls.some((c) => c.method === 'DELETE' && c.url === `${HF}/requests/req-1`));
-    assert.strictEqual(m.list('').find((i) => i.id === v.id).check, 'pending');
+    assert.strictEqual(m.list('').find((i) => i.id === v.id).check, 'ok');
     assert.strictEqual(m.fileOf('', v.id).mime, 'video/mp4');
   });
 
@@ -663,7 +663,7 @@ async function pollUntilDone(m, id, max = 100) {
     assert.match((await m.addClip('', { name: 'bad', base64: MP4.toString('base64') })).error, /could not be read \(no video stream\)/);
   });
 
-  await test('join: AI shots must be checked; shots get their words burned in and are joined; result needs a check', async () => {
+  await test('join: shots get their words burned in and are joined', async () => {
     const { m, apis, tools, root } = setup({ media: KLING_ONLY });
     const photo = m.addUpload('', { name: 'shampoo', base64: PNG.toString('base64') }).item;
     const hook = await aiShot(m, apis, photo.id, 'hook', 'Dry ends after every wash?');
@@ -674,9 +674,6 @@ async function pollUntilDone(m, id, max = 100) {
       { mediaId: show.id, subtitle: 'Two pumps, wet hair', shot: 'show' },
       { mediaId: ask.id, subtitle: 'WhatsApp us to order', shot: 'ask' },
     ];
-    assert.match((await m.joinShots('', { shots })).error, /Shot 1: check that AI clip first/);
-    m.setCheck('', hook.id, true);
-    m.setCheck('', ask.id, true);
     assert.match((await m.joinShots('', { shots: shots.slice(0, 1) })).error, /2 to 4 shots/);
     assert.match((await m.joinShots('', { shots: [shots[0], { mediaId: photo.id }] })).error, /Shot 2: pick a clip/);
     tools.shots.length = 0;
@@ -686,7 +683,7 @@ async function pollUntilDone(m, id, max = 100) {
     assert.strictEqual(v.source, 'joined');
     assert.strictEqual(v.seconds, 15);
     assert.strictEqual(v.aspect, '9:16');
-    assert.strictEqual(v.check, 'pending');
+    assert.strictEqual(v.check, 'ok');
     assert.strictEqual(v.rootId, photo.id, 'compared with the real photo');
     assert.deepStrictEqual(tools.shots.map((s) => s.subtitle), ['Dry ends after every wash?', 'Two pumps, wet hair', 'WhatsApp us to order']);
     assert.deepStrictEqual(tools.joins[tools.joins.length - 1], ['shot1.mp4', 'shot2.mp4', 'shot3.mp4']);
@@ -732,7 +729,7 @@ async function pollUntilDone(m, id, max = 100) {
       assert.strictEqual(it.realProduct, true);
       assert.strictEqual(it.file, `${it.id}-real.jpg`);
       assert.ok(it.aiFile && fs.existsSync(path.join(root, 'memory', 'media', it.aiFile)), 'the AI picture is kept too');
-      assert.strictEqual(it.check, 'pending', 'still checked by the owner');
+      assert.strictEqual(it.check, 'ok', 'no product check');
     }
     assert.deepStrictEqual(cut.cuts, [up.file], `one cut-out for the photo, started at upload: ${JSON.stringify(cut.cuts)} ${up.file}`);
     assert.deepStrictEqual(cut.pastes[0].box, [142, 386, 800, 569]);
@@ -755,7 +752,7 @@ async function pollUntilDone(m, id, max = 100) {
     const it = r.items[0];
     assert.strictEqual(it.realProduct, false);
     assert.match(it.realNote, /The AI drew your product/);
-    assert.strictEqual(it.check, 'pending');
+    assert.strictEqual(it.check, 'ok');
     assert.deepStrictEqual([cut.cuts.length, cut.pastes.length], [0, 0], 'no cut-out, no paste');
     assert.strictEqual(m.status().exact, false, 'no Keep it exact choice');
     const d = await m.drawPicture('', { prompt: 'A bathroom shelf', productId: up.id, productMode: 'exact' });
@@ -861,7 +858,7 @@ async function pollUntilDone(m, id, max = 100) {
     assert.strictEqual(r.item.source, 'made');
     assert.strictEqual(r.item.seconds, 15);
     assert.deepStrictEqual(r.item.lines, { hook: PLAN.hook, show: PLAN.show, ask: PLAN.ask });
-    assert.strictEqual(r.item.check, 'pending');
+    assert.strictEqual(r.item.check, 'ok');
     assert.deepStrictEqual(r.item.voice.map((v) => v.ok), [true, true, true]);
     assert.strictEqual(asks[0].kind, 'videoplan');
     assert.strictEqual(asks[0].idea, 'oily scalp after work');

@@ -37,33 +37,23 @@
     w(':is(.np-sec:has(#np-deals), .np-sec:has(#np-dates), .np-sec:has(#np-extra))', 'Leave the rest if you like', 'From here down is up to you. Only what you pick goes in the post.'),
     w('#np-go', 'Ready to write it?', ['Press Write my draft, and your post opens.', '~This makes a real post. Only looking? Close this window instead.'], { press: true, gone: '.np-form' }),
   ];
-  // The photo and video tools over a post: to check what is already on the
-  // post, or to make something new.
+  // The photo and video tools over a post. There is no product check
+  // (21 Dec 2026): the person looks at what was made.
   const toolsTitle = () => (document.querySelector('#studio-sheet h1') || {}).textContent || '';
-  const checking = () => Boolean(document.querySelector(`${OPEN}.post-pic-step [data-act="studio"]`));
-  const making = () => !checking();
-  const videoTools = () => making() && /^Video/.test(toolsTitle());
-  const photoTools = () => making() && /^Picture/.test(toolsTitle());
-  const COMPARE = [
-    ['#studio-sheet .run-btn[data-m-check]', 'Compare it', 'Press Compare and check. It shows beside your real photo.', { press: true, until: '#media-modal .sched-box', opens: true }],
-    ['#media-modal .sched-box', 'Is the product the same?', ['Look at the label, the shape and the colour.', 'Tick the box only if they match your real product.', 'Then press the main button.']],
-  ];
+  const videoTools = () => /^Video/.test(toolsTitle());
+  const photoTools = () => /^Picture/.test(toolsTitle());
 
   // The photo and video tools, over a post.
   const PHOTOS = [
-    w(...COMPARE[0].slice(0, 3), { ...COMPARE[0][3], when: checking }),
-    w(...COMPARE[1]),
-    w('#studio-sheet .studio-source', 'Pick your product photo', ['Press the name to see your photos, or upload a new one.', 'Happy with it as it is? Press Add to this post.', 'Want a new scene or a video from it? Press Next.'], { when: making }),
-    w('#studio-sheet #st-vkinds', 'Pick the kind of video', 'Moving photos is free. The kinds with AI clips show their price first.', { when: videoTools }),
-    w('#studio-sheet #st-vplan', 'Make the video', ['Type your idea in a few words.', 'Check the three lines.', 'Press the make button.'], { when: videoTools }),
+    w('#studio-sheet .studio-source', 'Pick your product photo', ['Press the name to see your photos, or upload a new one.', 'Happy with it as it is? Press Add to this post.', 'Want a new scene or a video from it? Press Next.']),
+    w('#studio-sheet .af-ways', 'How to make your film', ['Do it for me: the AI picks, you see the pictures and the price.', 'Let me choose: pick the place and the person from pictures.'], { when: videoTools }),
     w('#studio-sheet .af-picks', 'Pick what you want to see', ['Press Draw for pictures to pick from. The price is on the button.', 'Press the one you like.', '~Changed your mind? Press Change on a pick.'], { when: videoTools }),
-    w('#studio-sheet [data-act="check-all"]', 'Check the pictures', ['Press this. Each picture shows beside your real product.', 'Tick only if the product looks the same.'], { press: true, until: '#media-modal .sched-box', opens: true, when: videoTools }),
-    w(...COMPARE[1]),
+    w('#studio-sheet .afo-grid', 'Pick the opening', ['Press the sketch you like.', 'Want it different? Press Change this and write what to change.', 'Then press Use this opening.'], { when: videoTools }),
+    w('#studio-sheet .af-tiles', 'Look at the storyboard', ['Watch each picture: the opening, the shots and the end.', 'Press Change this shot and write what to change, or add a screenshot with +.'], { when: videoTools }),
+    w('#studio-sheet .af-bar', 'Make the first clip', ['The price of the clips is here.', 'Press Make first clip. Only the first one is made.'], { when: videoTools }),
     w('#studio-sheet [for="st-scene"]', 'Say your idea', 'A few words are enough, like "on a bathroom shelf". Or leave it empty.', { when: photoTools }),
     w('#studio-sheet #st-make', 'Make the photo', ['Press this when you are ready.', '~It takes up to a minute.'], { press: true, when: photoTools }),
-    w('#studio-sheet #st-show-photo', 'Look at it closely', ['~Your photos show here.', 'Compare the label and the shape with your real product.', 'Press Next if you like one.'], { when: photoTools }),
-    w(...COMPARE[0].slice(0, 3), { ...COMPARE[0][3], when: photoTools }),
-    w(...COMPARE[1]),
+    w('#studio-sheet #st-show-photo', 'Look at it closely', ['~Your photos show here.', 'Look at the label and the shape against your real product.', 'Press Next if you like one.'], { when: photoTools }),
     w('#studio-sheet .studio-sheet-close', 'Go back to the post', 'Press the cross. What you made is kept.', { press: true, gone: '#studio-sheet' }),
   ];
 
@@ -92,8 +82,7 @@
       s(`${OPEN}.post-step:has(.pw-editor)`, 'Read the words', ['Read them once.', 'Click in the box to change anything.', 'Fill in every [NEED: …] with the real detail.', 'Want it different? Press Ask for changes and say how, like "shorter".']),
       s(`${OPEN}[data-act="use-words"]`, 'Happy with the words?', 'Press this to keep them for the post.', { press: true, gone: `${OPEN}[data-act="use-words"]`, opens: true }),
       s(`${OPEN}.pv-nopic`, 'Add the picture', ['Press here to open the photo and video tools.', OWN], { press: true, until: '#studio-sheet .studio-source', opens: true }),
-      s(`${OPEN}.post-pic-step [data-act="studio"]`, 'Check the AI picture', ['Press Compare and check.', '~It can go out only after you say the product looks right.'], { press: true, until: '#studio-sheet .studio-source', opens: true }),
-      s(`${OPEN}.post-step-now .au`, 'Pick who gets it', 'Everyone who agreed to updates, or one group.', { when: `${OPEN}.au-groups` }),
+      s(`${OPEN}.post-step-now .au`, 'Pick who will receive it', 'Everyone who agreed to updates, or one group.', { when: `${OPEN}.au-groups` }),
       s(`${OPEN}.post-step-now .post-check`, 'Look at these first', ['Read each line.', 'If it is right, change the words or the picture.']),
       s(`${OPEN}.post-step-now .po`, 'Pick when', ['Press Now, or At a time.', 'For At a time, set the day and the time.']),
       s(`${OPEN}.post-step-now .po-go`, 'Get it ready to go out', ['Press this button.', '~You see it once more first. Nothing goes out yet.'], { press: true, until: '.sched-modal .sched-box, .mos-modal .bs-steps', opens: true }),

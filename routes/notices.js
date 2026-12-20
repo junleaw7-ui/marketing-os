@@ -99,11 +99,7 @@ module.exports = function noticesRoutes(d) {
       dueAgain: d.CUSTOMERS.dueAgain(b, { sales: await d.salesRows(b), messages: d.INBOX.list(b) }),
       library: (() => { const lib = d.LIBRARY.get(b); return { items: lib.products.length + lib.facts.length, checkedAt: lib.updatedAt }; })(),
     };
-    // A post whose words are ready and whose AI picture waits for its check
-    // asks for that check on its own row.
-    const onPosts = week.filter((t) => !t.done && ['ready'].includes(t.stage) && t.post.picture.media && t.post.picture.media.check === 'pending' && !t.post.picture.media.making)
-      .map((t) => t.post.picture.media.id);
-    return { ...buildNeeds(input), home: buildHome(input, { onPosts }) };
+    return { ...buildNeeds(input), home: buildHome(input) };
   }, { write: false }));
 
   return router;

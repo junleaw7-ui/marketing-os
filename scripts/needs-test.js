@@ -59,18 +59,13 @@ test('a backup that stopped working for 2 days is urgent; a recent one is not', 
   assert.deepStrictEqual(kinds({ error: '', last: null }), []);
 });
 
-test('AI photos and finished videos needing a check; not uploads, not videos still making', () => {
+// No product check since 21 Dec 2026 (the owner's choice).
+test('AI photos and videos ask for nothing', () => {
   const r = buildNeeds({ now, media: [
-    { id: 'a', kind: 'photo', source: 'gemini', check: 'pending', file: 'a.png', url: '/media/file/a', title: 'Window table', createdAt: now },
-    { id: 'b', kind: 'photo', source: 'upload', check: 'real', file: 'b.png' },
-    { id: 'c', kind: 'video', source: 'higgsfield', check: 'pending', status: 'in_progress', title: 'zoom' },
+    { id: 'a', kind: 'photo', source: 'gemini', check: 'pending', file: 'a.png', title: 'Window table', createdAt: now },
     { id: 'd', kind: 'video', source: 'higgsfield', check: 'pending', status: 'done', file: 'd.mp4', title: 'orbit' },
-    { id: 'e', kind: 'photo', source: 'gemini', check: 'ok', file: 'e.png' },
   ] });
-  assert.deepStrictEqual(r.items.map((i) => i.go.id), ['a', 'd']);
-  assert.strictEqual(r.items[0].go.type, 'check');
-  assert.strictEqual(r.items[0].thumb, '/media/file/a');
-  assert.strictEqual(r.items[1].thumb, '');
+  assert.strictEqual(r.total, 0);
 });
 
 test('Canva is retired: an old Canva design list is ignored', () => {
@@ -92,8 +87,7 @@ test('paused sending shows only when posts are scheduled', () => {
 });
 
 test(`capped at ${MAX}, with the full count`, () => {
-  const media = Array.from({ length: 12 }, (_, i) => ({ id: `m${i}`, kind: 'photo', source: 'gemini', check: 'pending', file: 'x.png', createdAt: now - i }));
-  const r = buildNeeds({ now, media, actions: [{ status: 'failed', summary: 'f', createdAt: iso(-1) }] });
+  const r = buildNeeds({ now, actions: [...Array.from({ length: 12 }, (_, i) => ({ id: `f${i}`, status: 'failed', summary: 'f', createdAt: iso(-1) })), { status: 'failed', summary: 'f', createdAt: iso(-1) }] });
   assert.strictEqual(r.total, 13);
   assert.strictEqual(r.items.length, MAX);
   assert.strictEqual(r.items[0].kind, 'failed');
@@ -126,12 +120,6 @@ test('a post planned for today reminds the owner, unless scheduled or done', () 
   assert.strictEqual(r.items[0].go.href, '#/posts');
 });
 
-test('a Canva poster asks for a words check, not a product compare', () => {
-  const r = buildNeeds({ now, media: [{ id: 'p1', kind: 'photo', source: 'canva', check: 'pending', file: 'p.png', title: 'Poster: closed 25 Dec', createdAt: now }] });
-  assert.match(r.items[0].title, /Canva picture/);
-  assert.match(r.items[0].detail, /word, price/);
-});
-
 test('a worker approves too: a waiting send asks them for their OK', () => {
   const actions = [{ id: 'a1', status: 'pending', summary: 'Facebook post', createdAt: iso(-1), expiresAt: iso(5), proposedBy: 'Aina (Worker)' }];
   const w = buildNeeds({ now, actions, role: 'worker' }).items[0];
@@ -156,19 +144,16 @@ test('posts saved for later with no words come back after two days', () => {
 });
 
 test('Home: one thing first, the rest in boxes, and the counts add up', () => {
-  const media = (id, kind) => ({ id, kind, source: 'gemini', check: 'pending', status: 'done', file: 'x', createdAt: now });
   const h = buildHome({ now,
     actions: [{ id: 'p1', status: 'pending', summary: 'Instagram post', createdAt: iso(-1), expiresAt: iso(5) }],
     messages: [{ status: 'new', receivedAt: iso(-2) }, { status: 'new', receivedAt: iso(-1) }],
     followUps: 3, joining: 1,
-    media: [media('a', 'photo'), media('b', 'video'), media('c', 'video')],
   });
   assert.strictEqual(h.first.go.approve, 'p1');
-  assert.deepStrictEqual(h.groups.map((g) => [g.id, g.count]), [['checks', 3], ['customers', 5], ['setup', 1]]);
-  assert.strictEqual(h.total, 1 + 3 + 5 + 1);
+  assert.deepStrictEqual(h.groups.map((g) => [g.id, g.count]), [['customers', 5], ['setup', 1]]);
+  assert.strictEqual(h.total, 1 + 5 + 1);
   assert.strictEqual(h.waiting, 2);
-  assert.deepStrictEqual(h.groups[0].items.map((i) => i.media).sort(), ['photo', 'video', 'video']);
-  assert.deepStrictEqual(h.groups[1].items.map((i) => i.kind), ['inbox', 'followup']); // messages before follow-ups
+  assert.deepStrictEqual(h.groups[0].items.map((i) => i.kind), ['inbox', 'followup']); // messages before follow-ups
 });
 
 test('due to buy again: one line naming the most overdue, in the Customers box', () => {
@@ -187,16 +172,9 @@ test('Home: nothing to do has no first thing and no boxes', () => {
 });
 
 test('Home: more than the cap is still counted in full', () => {
-  const media = Array.from({ length: 12 }, (_, i) => ({ id: `m${i}`, kind: 'photo', source: 'gemini', check: 'pending', file: 'x.png', createdAt: now - i }));
-  const h = buildHome({ now, media });
+  const h = buildHome({ now, actions: Array.from({ length: 12 }, (_, i) => ({ id: `f${i}`, status: 'failed', summary: 'f', createdAt: iso(-1) })) });
   assert.strictEqual(h.total, 12);
   assert.strictEqual(h.groups[0].items.length, 11); // the first one is the top card
-});
-
-test('Home: a check that is a post\'s next step is asked on the post only', () => {
-  const media = [{ id: 'a', kind: 'photo', source: 'gemini', check: 'pending', file: 'x.png', createdAt: now }];
-  assert.strictEqual(buildHome({ now, media }).total, 1);
-  assert.strictEqual(buildHome({ now, media }, { onPosts: ['a'] }).total, 0);
 });
 
 test('Home: a post that failed days ago does not stay first', () => {

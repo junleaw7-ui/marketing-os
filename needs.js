@@ -171,19 +171,6 @@ function collect({ messages = [], actions = [], media = [], posts = [], unfinish
     });
   }
 
-  for (const m of media) {
-    const ready = m.file && (m.kind !== 'video' || m.status === 'done');
-    if (m.source !== 'upload' && m.check === 'pending' && ready) {
-      out.push({
-        kind: 'check', urgent: false, at: time(m.createdAt),
-        title: m.source === 'canva' ? `Check this Canva picture: ${m.title || 'untitled'}` : `Check this AI ${m.kind === 'video' ? 'video' : 'photo'}: ${m.title || 'untitled'}`,
-        detail: m.source === 'canva' && m.canvaKind !== 'ai-product' ? 'Check every word, price and picture on it before it can be posted.' : 'Compare it with your real product before it can be posted.',
-        media: m.kind === 'video' ? 'video' : 'photo',
-        go: { type: 'check', id: m.id, label: m.source === 'canva' && m.canvaKind !== 'ai-product' ? 'Check it' : 'Compare and check' },
-        thumb: m.kind === 'photo' ? m.url : '',
-      });
-    }
-  }
 
 
   // Posts planned for today (or missed in the last 3 days) that are not
@@ -233,7 +220,6 @@ function buildNeeds(input) {
 // asked twice. Set-up (keys, backup, team, prices) is the owner's only.
 const GROUPS = [
   ['posts', 'Posts', ['failed', 'paused', 'outbox', 'post', 'idle']],
-  ['checks', 'Check AI work', ['check']],
   ['customers', 'Customers', ['inbox', 'followup', 'rebuy']],
   ['setup', 'Set-up', ['token', 'backup', 'team', 'library']],
 ];

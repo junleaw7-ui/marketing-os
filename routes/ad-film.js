@@ -47,8 +47,8 @@ module.exports = function adFilmRoutes(d) {
     const usd = which === 'first' ? c.firstUsd : c.usd;
     return c.usd > c.limitUsd ? `This film's clips cost about US$${c.usd.toFixed(2)}, over the limit of US$${c.limitUsd.toFixed(2)} a video. Only the owner can make ${usd === c.firstUsd ? 'its clips' : 'them'}.` : '';
   }
-  // After the versions are made: version A goes on the film's post, B and C
-  // become its test posts (compared on Insights after the same days).
+  // After the film is made: version A goes on the film's post; a second
+  // opening (Try another opening) becomes its test post.
   function filmPosts(b, film) {
     if (!film || !film.versions || !film.postId || !taskOf(b, film.postId)) return film;
     const [a, bb, c] = film.versions;
@@ -113,6 +113,18 @@ module.exports = function adFilmRoutes(d) {
   router.post('/films/:id/drop', d.mediaRoute((b, body, req) => FILMS.dropShot(b, req.params.id, String(body.key || ''))));
   router.post('/films/:id/add', d.mediaRoute((b, body, req) => FILMS.addShot(b, req.params.id, body)));
   router.post('/films/:id/frames', d.mediaRoute((b, body, req) => FILMS.drawFrames(b, req.params.id, stepper())));
+  // The opening (21 Dec 2026): three sketches on one picture, one picked.
+  router.post('/films/:id/sketches', d.mediaRoute((b, body, req) => FILMS.sketchOpenings(b, req.params.id, stepper())));
+  router.post('/films/:id/openings-again', d.mediaRoute((b, body, req) => FILMS.otherOpenings(b, req.params.id, stepper())));
+  router.post('/films/:id/sketch-change', d.mediaRoute((b, body, req) => FILMS.changeSketch(b, req.params.id, String(body.key || ''), { note: body.note, refId: String(body.refId || '') }, stepper())));
+  router.post('/films/:id/opening', d.mediaRoute((b, body, req) => FILMS.pickOpening(b, req.params.id, String(body.key || ''), stepper())));
+  router.post('/films/:id/change', d.mediaRoute((b, body, req) => FILMS.changeShots(b, req.params.id, { key: String(body.key || ''), note: body.note, refId: String(body.refId || '') }, stepper())));
+  router.get('/films/:id/sketch/:key', (req, res) => {
+    const b = d.mediaBusiness(req.query.client);
+    const f = b === null ? null : FILMS.sketchPath(b, req.params.id, req.params.key);
+    if (!f) return res.status(404).end();
+    res.type('image/jpeg').sendFile(f);
+  });
   router.post('/films/:id/redo', d.mediaRoute((b, body, req) => FILMS.redo(b, req.params.id, String(body.key || ''), stepper())));
   router.post('/films/:id/pick', d.mediaRoute((b, body, req) => FILMS.pick(b, req.params.id, String(body.key || ''), String(body.mediaId || ''))));
   router.post('/films/:id/music', d.mediaRoute((b, body, req) => FILMS.setMusic(b, req.params.id, String(body.music || ''))));
@@ -140,11 +152,19 @@ module.exports = function adFilmRoutes(d) {
     const why = overLimitWhy(b, req.params.id, req, 'rest');
     if (why) return { error: why };
     await filmMusic(b, req.params.id);
-    return filmOut(b, await FILMS.clipAgain(b, req.params.id, String(body.key || ''), stepper()));
+    return filmOut(b, await FILMS.clipAgain(b, req.params.id, String(body.key || ''), stepper(), { note: body.note }));
   }));
   router.post('/films/:id/product-look', d.mediaRoute((b, body, req) => FILMS.setProductLook(b, req.params.id, String(body.look || ''))));
   router.post('/films/:id/engine', d.mediaRoute((b, body, req) => FILMS.setEngine(b, req.params.id, String(body.engine || ''))));
   router.post('/films/:id/ask', d.mediaRoute((b, body, req) => FILMS.setAsk(b, req.params.id, body.ask)));
+  // Try another opening: one more picture and clip, joined as a test post.
+  router.post('/films/:id/another', d.mediaRoute(async (b, body, req) => {
+    if (d.ONLINE) return { error: 'This needs Marketing OS installed on your own computer.' };
+    const why = overLimitWhy(b, req.params.id, req, 'first');
+    if (why) return { error: why };
+    await filmMusic(b, req.params.id);
+    return filmOut(b, await FILMS.anotherOpening(b, req.params.id, { note: body.note, refId: String(body.refId || '') }, stepper()));
+  }));
   // Join again (new music, a new logo): no new clips, nothing is paid.
   router.post('/films/:id/join', d.mediaRoute(async (b, body, req) => {
     await filmMusic(b, req.params.id);

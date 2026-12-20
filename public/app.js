@@ -4190,9 +4190,8 @@ async function openMakePhoto(card, filename, { onlyIfMade = false } = {}) {
           ${made.map((i, n) => `
             <li class="mp-item">
               <img src="${escapeHtml(mediaSrc(i))}" alt="Photo ${n + 1}: ${escapeHtml(i.title)}">
-              <div class="mp-item-head"><b>Photo ${n + 1}</b><span class="mp-chip ${i.check === 'ok' ? 'ok' : 'todo'}">${i.check === 'ok' ? 'Checked ✓' : 'Needs your check'}</span></div>
+              <div class="mp-item-head"><b>Photo ${n + 1}</b></div>
               <div class="mp-actions">
-                <button type="button" class="${i.check === 'ok' ? 'secondary-btn' : 'run-btn'}" data-check="${escapeHtml(i.id)}">${i.check === 'ok' ? 'Compare' : 'Compare and check'}</button>
                 ${panelTaskId() ? `<button type="button" class="secondary-btn" data-post="${escapeHtml(i.id)}">Add to this post</button>` : ''}
                 <button type="button" class="link-btn" data-del="${escapeHtml(i.id)}">Delete</button>
               </div>
@@ -4243,15 +4242,10 @@ async function openMakePhoto(card, filename, { onlyIfMade = false } = {}) {
         },
       });
     });
-    box.querySelectorAll('[data-check]').forEach((b) => b.addEventListener('click', () => {
-      const item = items.find((i) => i.id === b.dataset.check);
-      if (item) openMediaCompare(item, items, reload);
-    }));
     box.querySelectorAll('[data-post]').forEach((b) => b.addEventListener('click', async () => {
-      const item = items.find((i) => i.id === b.dataset.post);
       try {
         await planFetch(`/plan/tasks/${encodeURIComponent(panelTaskId())}`, 'PATCH', { clientName: state.activeClient, media: b.dataset.post });
-        showToast(item && item.check !== 'ok' ? 'Added to the post. Compare and check it before it can be posted.' : 'Added to the post.', 'success');
+        showToast('Added to the post.', 'success');
       } catch (err) { showToast(err.message, 'error'); }
     }));
     box.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', async () => {
@@ -4267,7 +4261,7 @@ async function openMakePhoto(card, filename, { onlyIfMade = false } = {}) {
   RUNS.bind(photoKey, () => panelIsOpen() && panelDraft.filename === filename, {
     busy: () => { busy = true; render(); },
     done: async (out) => {
-      if (out.items.length) showToast(`${out.items.length} new photo${out.items.length === 1 ? '' : 's'} below. Compare and check before using.`, 'success');
+      if (out.items.length) showToast(`${out.items.length} new photo${out.items.length === 1 ? '' : 's'} below.`, 'success');
       if (out.errors && out.errors.length) showToast(out.errors.join(' '), 'error');
       busy = false;
       st = await fetchJson(`/media/status?${mediaQ()}`).catch(() => st);
@@ -4416,8 +4410,7 @@ function postPictureStep(t) {
   const canvaLinks = m.source === 'canva'
     ? `${m.editUrl ? `<a class="post-link" href="${escapeHtml(m.editUrl)}" target="_blank" rel="noopener">Open in Canva</a>` : ''}`
     : '';
-  const main = m.usable ? postBtn('make-picture', 'Change')
-    : m.source === 'canva' ? postBtn('check-media', 'Check it', true) : postBtn('studio', 'Compare and check', true);
+  const main = postBtn('make-picture', 'Change');
   return `<div class="post-pic-step">${main}${canvaLinks}</div>`;
 }
 
@@ -4995,11 +4988,6 @@ function wirePostCards(el, plan, client, rerender, sched = {}) {
       },
       rewrite: () => revisePostWords(card, client),
       'use-words': () => usePostWords(card, t, rerender),
-      'check-media': async () => {
-        const { items } = await fetchJson(`/media?${mediaQ()}`);
-        const item = items.find((i) => i.id === t.post.picture.media.id);
-        if (item) openMediaCompare(item, items, rerender);
-      },
       deeper: () => openSkillPanel('final-publish-approval', { brief: `Give this post a last check before it goes out: ${brief}`, reference: wordsDraft, ...fromPost }),
       studio: () => {
         state.studioHandoff = { client, taskId: t.id, postTopic: t.topic, skillName: '', draft: '', video: isVideoTask(t) };
@@ -5984,8 +5972,8 @@ function campaignsCsv(r) {
 /* ---------- Photos & videos (Gemini photos, Higgsfield videos) ---------- */
 // The owner uploads a real product photo; the server asks Gemini for new
 // scenes around that product and Higgsfield for short clips (media.js).
-// Every AI result starts as "needs check": only after the owner ticks that
-// the product looks the same can it be used in a post or a video.
+// There is no product check (21 Dec 2026, the owner's choice): the owner
+// looks at each picture and video and deletes or remakes what is wrong.
 
 const mediaQ = () => `client=${encodeURIComponent(state.activeClient)}`;
 const mediaSrc = (item, download) => `${item.url}?${mediaQ()}${download ? '&download=1' : ''}`;
@@ -6002,14 +5990,13 @@ function mediaBadge(i) {
   }
   if (i.status === 'failed' || i.status === 'canceled') return `<span class="media-badge failed">${i.status === 'canceled' ? 'Canceled' : 'Not made'}</span>`;
   const what = i.source === 'canva' ? (i.canvaKind && i.canvaKind.startsWith('ai') ? 'Canva AI picture' : 'Canva design') : i.kind === 'video' ? 'AI video' : 'AI photo';
-  return i.check === 'ok' ? `<span class="media-badge ok">${what} · checked</span>` : `<span class="media-badge pending">${what} · needs your check</span>`;
+  return `<span class="media-badge ok">${what}</span>`;
 }
 
 // What the owner can do with one AI photo or video, under its preview.
 function mediaActionsHtml(i, forPost) {
   const btns = [];
   const canva = i.source === 'canva';
-  if (i.source !== 'upload' && i.file) btns.push(`<button type="button" class="${i.check === 'ok' ? 'secondary-btn' : 'run-btn'}" data-m-check="${i.id}">${canva && i.canvaKind !== 'ai-product' ? (i.check === 'ok' ? 'Look again' : 'Check it') : (i.check === 'ok' ? 'Compare' : 'Compare and check')}</button>`);
   // Canva: change it in Canva, then bring the new version back here.
   if (canva && i.editUrl) btns.push(`<a class="secondary-btn" href="${escapeHtml(i.editUrl)}" target="_blank" rel="noopener">Edit in Canva</a>`);
   if (forPost && i.file) btns.push(`<button type="button" class="secondary-btn" data-m-post="${i.id}">Add to this post</button>`);
@@ -6307,10 +6294,8 @@ async function renderStudio(view, opts = {}) {
         <div class="studio-split">
         <div class="studio-show" id="st-show-video"></div>
         <div class="studio-form">
-        ${st.shots ? `<div id="st-vkinds"></div>
-        <button type="button" class="link-btn st-oneclip" id="st-oneclip">Or make one short clip</button>
-        <div id="st-vplan"></div><div id="st-vfilm" hidden></div>` : ''}
-        <div id="st-vone">
+        ${st.shots ? '<div id="st-vplan" hidden></div><div id="st-vfilm"></div>' : ''}
+        <div id="st-vone"${st.shots ? ' hidden' : ''}>
         <div class="studio-chips" role="radiogroup" aria-label="Camera movement">${radio('st-motion', Object.entries(st.motions))}</div>
         <div class="studio-row">
           <label class="brief-label">Length
@@ -6499,7 +6484,7 @@ async function renderStudio(view, opts = {}) {
     done: async (out) => {
       if (out.items.length) shown.photo.id = out.items[0].id;
       await reload().catch(() => {});
-      if (out.items.length) showToast(`${out.items.length} new photo${out.items.length === 1 ? '' : 's'}. Compare and check each one before using it.`, 'success');
+      if (out.items.length) showToast(`${out.items.length} new photo${out.items.length === 1 ? '' : 's'}.`, 'success');
       if (out.errors && out.errors.length) showToast(out.errors[0], 'error');
     },
     fail: (err) => showToast(err.message, 'error'),
@@ -6547,17 +6532,15 @@ async function renderStudio(view, opts = {}) {
   });
 
   const onMediaAction = async (e) => {
-    const t = e.target.closest('[data-m-check], [data-m-cancel], [data-m-del], [data-m-post]');
+    const t = e.target.closest('[data-m-cancel], [data-m-del], [data-m-post]');
     if (!t) return;
-    const item = items.find((i) => i.id === (t.dataset.mCheck || t.dataset.mCancel || t.dataset.mDel || t.dataset.mPost));
+    const item = items.find((i) => i.id === (t.dataset.mCancel || t.dataset.mDel || t.dataset.mPost));
     if (!item) return;
     try {
       if (t.dataset.mPost) {
         await planFetch(`/plan/tasks/${encodeURIComponent(hand.taskId)}`, 'PATCH', { clientName: state.activeClient, media: item.id });
-        showToast(item.check === 'pending' ? 'Added to the post. Compare and check it before it can be posted.' : 'Added to the post.', 'success');
+        showToast('Added to the post.', 'success');
         if (opts.onClose) { opts.onClose(); return; }
-      } else if (t.dataset.mCheck) {
-        openMediaCompare(item, items, reload);
       } else if (t.dataset.mCancel) {
         await postDashboard(`/media/${item.id}/cancel`, { clientName: state.activeClient });
         await reload();
@@ -6572,56 +6555,19 @@ async function renderStudio(view, opts = {}) {
   };
   view.querySelector('.studio-grid').addEventListener('click', onMediaAction);
 
-  // One idea, one 15-second video (video-plan.js). It opens first unless a
-  // draft brought single-clip settings.
+  // A video is made only as an Ad film (21 Dec 2026, the owner's choice):
+  // Moving photos, AI opening, All AI and one short clip are no longer
+  // offered; videos made with them before stay on their posts.
   let plan = null;
   let film = null;
-  const planBox = view.querySelector('#st-vplan');
-  if (planBox) {
-    const oneBox = view.querySelector('#st-vone');
-    const filmBox = view.querySelector('#st-vfilm');
-    // Ad film (ad-film-view.js): mounted the first time it is picked, or
-    // straight away when Make from this on an idea opened this page.
-    const mountFilm = () => {
-      if (film || typeof AdFilm === 'undefined') return;
-      film = AdFilm.mount(filmBox, {
-        client, postId: (hand && hand.taskId) || '', hand: hand && hand.adFilm, items: () => items, photo: pick, reload,
-        compare: (item, queue) => openMediaCompare(item, items, queue ? queue.next : reload, queue || null), runFor,
-        canMake: () => st.gemini.ready, aiReady: () => st.higgsfield.ready && !videoLimit(),
-      });
-    };
-    // Four kinds of video (Moving photos, AI opening, All AI, Ad film) sit in
-    // one row painted by video-plan.js; one short clip is a link under it.
-    // The storyboard needs the whole width: the preview beside it steps aside.
-    let mode = 'plan';
-    const oneLink = view.querySelector('#st-oneclip');
-    const setMode = (m) => {
-      mode = m;
-      planBox.hidden = m !== 'plan'; filmBox.hidden = m !== 'film'; oneBox.hidden = m !== 'one';
-      if (oneLink) oneLink.textContent = m === 'one' ? 'Back to a 15-second video' : 'Or make one short clip';
-      if (plan) plan.paintKinds();
-      const split = filmBox.closest('.studio-split');
-      if (split) split.classList.toggle('af-wide', m === 'film');
-      view.classList.toggle('af-on', m === 'film');
-      if (m === 'film') mountFilm();
-    };
-    const start = hand && hand.adFilm ? 'film' : hand && hand.videoPlan ? 'plan' : hand && hand.motion ? 'one' : 'plan';
-    setMode(start);
-    if (oneLink) oneLink.addEventListener('click', () => setMode(mode === 'one' ? 'plan' : 'one'));
-    // A post that already has an Ad film (Make the videos for me) opens on it.
-    if (start === 'plan' && hand && hand.taskId && !hand.videoPlan) {
-      fetchJson(`/films?${mediaQ()}`).then((d) => {
-        if (filmBox.isConnected && d.films.some((f) => f.postId === hand.taskId)) setMode('film');
-      }).catch(() => {});
-    }
-    plan = VideoPlan.mount(planBox, {
-      client, forWhat: forWhat || 'studio', card: hand && hand.videoPlan, postId: (hand && hand.taskId) || '',
-      items: () => items, photo: pick, reload, madeFor, runFor, rateUsd: vModel.rateUsd || null,
-      kindsBox: view.querySelector('#st-vkinds'), kind: () => mode, onKind: (k) => setMode(k),
-      canMake: () => st.gemini.ready,
-      aiReady: () => st.higgsfield.ready && !videoLimit(),
-      showVideo: (id) => { shown.video.id = id; paintShow('video'); },
-      compare: (item) => openMediaCompare(item, items, reload),
+  const filmBox = view.querySelector('#st-vfilm');
+  if (filmBox && typeof AdFilm !== 'undefined') {
+    const split = filmBox.closest('.studio-split');
+    if (split) split.classList.add('af-wide');
+    view.classList.add('af-on');
+    film = AdFilm.mount(filmBox, {
+      client, postId: (hand && hand.taskId) || '', hand: hand && hand.adFilm, items: () => items, photo: pick, reload, runFor,
+      canMake: () => st.gemini.ready, aiReady: () => st.higgsfield.ready && !videoLimit(),
     });
   }
   // A shot finishing (or being checked) shows on the plan too.
@@ -6631,70 +6577,6 @@ async function renderStudio(view, opts = {}) {
   paintPreset();
   paint();
   watch();
-}
-
-// Side by side with the owner's real photo; the owner ticks that the
-// product matches before the AI photo or video can be used.
-// queue: { at, of, onSkip, onClose } when several are checked one after another.
-function openMediaCompare(item, items, onDone, queue = null) {
-  const real = items.find((i) => i.id === item.rootId) || items.find((i) => i.id === item.parentId);
-  const old = document.getElementById('media-modal');
-  if (old) old.remove();
-  const wrap = document.createElement('div');
-  wrap.className = 'sched-modal';
-  wrap.id = 'media-modal';
-  const show = (i) => (i.kind === 'video'
-    ? `<video src="${escapeHtml(mediaSrc(i))}" controls autoplay muted loop playsinline></video>`
-    : `<img src="${escapeHtml(mediaSrc(i))}" alt="${escapeHtml(i.title)}">`);
-  const count = queue ? ` <small class="mc-count">${queue.at} / ${queue.of}</small>` : '';
-  const skip = queue ? '<button type="button" class="secondary-btn" id="mc-skip">Skip</button>' : '';
-  // A Canva poster has no product photo to compare with: check its words.
-  wrap.innerHTML = item.source === 'canva' && item.canvaKind !== 'ai-product' ? `
-    <div class="sched-backdrop"></div>
-    <div class="sched-box media-compare-box" role="dialog" aria-modal="true" aria-labelledby="mc-title">
-      <div class="sched-head">
-        <h3 id="mc-title">Is everything on it right?${count}</h3>
-        <button type="button" class="ref-modal-close" id="mc-close" aria-label="Close">&times;</button>
-      </div>
-      <div class="media-compare media-compare-one">
-        <figure>${show(item)}<figcaption>Canva: ${escapeHtml(item.title)}</figcaption></figure>
-      </div>
-      <p class="studio-note">Read every word, price and date. Canva's AI may have added a picture: make sure it doesn't show a product you don't sell or look like your product when it isn't. To change anything, click Edit in Canva, then Get the latest from Canva.</p>
-      <label class="media-confirm"><input type="checkbox" id="mc-ok"${item.check === 'ok' ? ' checked' : ''}> The words, prices and pictures are right</label>
-      <div class="studio-row"><button type="button" class="run-btn" id="mc-save">Save</button>${skip}</div>
-    </div>` : `
-    <div class="sched-backdrop"></div>
-    <div class="sched-box media-compare-box" role="dialog" aria-modal="true" aria-labelledby="mc-title">
-      <div class="sched-head">
-        <h3 id="mc-title">Does the product still look like yours?${count}</h3>
-        <button type="button" class="ref-modal-close" id="mc-close" aria-label="Close">&times;</button>
-      </div>
-      <div class="media-compare">
-        <figure>${real ? show(real) : '<div class="media-empty">Your original photo was deleted.</div>'}<figcaption>Your real photo</figcaption></figure>
-        <figure>${show(item)}<figcaption>${item.kind === 'video' ? 'AI video' : 'AI photo'}: ${escapeHtml(item.title)}</figcaption></figure>
-      </div>
-      ${item.realProduct ? '<p class="studio-note">Your real product was cut out of your photo and put into this scene. Check its size and place, and that nothing of the AI\'s copy shows around its edges.</p>' : item.realNote ? `<p class="vp-warn">${escapeHtml(item.realNote)}</p>` : ''}
-      <p class="studio-note">Look closely at the shape, colours, label, logo and any printed words. Customers must get exactly what the picture shows. If anything changed, delete it and make another.</p>
-      <label class="media-confirm"><input type="checkbox" id="mc-ok"${item.check === 'ok' ? ' checked' : ''}> The product looks the same as my real one</label>
-      <div class="studio-row"><button type="button" class="run-btn" id="mc-save">Save</button>${skip}</div>
-    </div>`;
-  layerHost().appendChild(wrap);
-  let release = () => {};
-  const close = () => { wrap.remove(); release(); };
-  const leave = () => { close(); if (queue) queue.onClose(); };
-  release = trapDialog(wrap.querySelector('.sched-box'), { onEscape: leave, initialFocus: '#mc-close' });
-  wrap.querySelector('#mc-close').addEventListener('click', leave);
-  wrap.querySelector('.sched-backdrop').addEventListener('click', leave);
-  if (queue) wrap.querySelector('#mc-skip').addEventListener('click', () => { close(); queue.onSkip(); });
-  wrap.querySelector('#mc-save').addEventListener('click', async () => {
-    const ok = wrap.querySelector('#mc-ok').checked;
-    try {
-      await postDashboard(`/media/${item.id}/check`, { clientName: state.activeClient, ok });
-      close();
-      await onDone();
-      showToast(ok ? 'Checked. You can now use it in a post or as the start of a video.' : 'Saved as not checked.', 'success');
-    } catch (err) { showToast(err.message, 'error'); }
-  });
 }
 
 // Photos and videos the Schedule form may use: the owner's own photos and

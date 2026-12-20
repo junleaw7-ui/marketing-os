@@ -1740,7 +1740,6 @@ function postView(business, t, sends, actions, items, resultsById = null, commen
   const warnings = words && !pictureOnly
     ? brandCheck({ preview: postText(words.body), business, action: '', summary: `${t.skill} ${t.platform}`, brief: [words.brief, t.brief, t.topic].filter(Boolean).join('\n') })
     : [];
-  if (media && !media.usable && !media.making && media.check === 'pending') warnings.push('The AI photo or video is not checked yet: compare it with your real product first.');
   const results = (resultsById || allPostResults(business, actions)).get(t.id)
     || RESULTS.postResults({ tasks: [t], actions, insights: metaInsightsCached(business), textOf: postWords })[0];
   // Comments on this post (comments read from Meta, sorted by AI): useful

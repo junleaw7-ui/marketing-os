@@ -1,5 +1,7 @@
 // Ad film (15 Dec 2026, the owner's choice after watching three Douyin "AI
 // ad film" tutorials, see memory project_ad-film-plan): a 15-second video
+// (until 21 Dec 2026 in three versions; now one: the person picks one of
+// three sketched openings, and Try another opening adds a test version)
 // in three versions that share one body and have three different openings,
 // to post as three test posts and keep the one that does best.
 //
@@ -260,6 +262,13 @@ function createFilms({
   }
   const allShots = (f) => [...f.hooks, ...f.shots];
   const shotOf = (f, key) => allShots(f).find((s) => s.key === key) || null;
+  // One film, one opening (21 Dec 2026, the owner's choice): the person picks
+  // one of the three sketched openings and only that one is drawn, moved and
+  // joined. "Try another opening" adds one more, as a test post. A film from
+  // before keeps all three in use.
+  const inUse = (f) => (Array.isArray(f.uses) ? f.hooks.filter((h) => f.uses.includes(h.key)) : f.hooks);
+  const filmShots = (f) => [...inUse(f), ...f.shots];
+  const labelOf = (f, key) => VERSIONS[Math.max(0, inUse(f).findIndex((h) => h.key === key))] || 'A';
 
   // A picture as the page shows it.
   function pic(b, id) {
@@ -286,7 +295,8 @@ function createFilms({
     save(b, f);
     return { film: view(b, f) };
   }
-  const engineOf = (f) => f.engine || (media.filmEngine ? media.filmEngine() : 'kling');
+  // Clips are always made by Higgsfield (Kling 4.0), the owner's choice of 21 Dec 2026.
+  const engineOf = () => 'kling';
   function setEngine(b, id, engine) {
     const f = raw(b, id);
     if (!f) return { error: 'That film is gone.' };
@@ -306,12 +316,12 @@ function createFilms({
     const engine = engineOf(f);
     const rate = media.rateUsd(engine) || 0;
     const pics = media.pictureUsd ? media.pictureUsd() : 0;
-    const clips = f.hooks.length + f.shots.length;
-    const left = allShots(f).filter((s) => !s.clip).length;
+    const clips = inUse(f).length + f.shots.length;
+    const left = filmShots(f).filter((s) => !s.clip).length;
     const usd = Math.round(clips * CLIP_SECS * rate * 100) / 100;
     const leftUsd = Math.round(left * CLIP_SECS * rate * 100) / 100;
     const limitUsd = read(b).limitUsd;
-    return { clips, secs: clips * CLIP_SECS, usd, left, leftUsd, firstUsd: Math.round(CLIP_SECS * rate * 100) / 100, rateUsd: rate, limitUsd, over: usd > limitUsd, engine, engines, pictures: f.drawn || 0, picturesUsd: Math.round((f.drawn || 0) * pics * 100) / 100, pictureUsd: pics };
+    return { clips, secs: clips * CLIP_SECS, usd, left, leftUsd, firstUsd: Math.round(CLIP_SECS * rate * 100) / 100, rateUsd: rate, limitUsd, over: usd > limitUsd, engine, engines, pictures: f.drawn || 0, picturesUsd: Math.round((f.drawn || 0) * pics * 100) / 100, pictureUsd: pics, picturesPerShot: 2 };
   }
 
   function view(b, f) {
@@ -320,16 +330,17 @@ function createFilms({
     // product is dropped, and one cut at 160 letters loses its broken end.
     const why = (s) => (s.product === 'none' && s.why === LOOKS_RIGHT ? '' : String(s.why || '').length === 160 ? trimNote(s.why, 159) : s.why || '');
     const shot = (s) => ({ ...s, why: why(s), pick: pic(b, s.pick), endPic: s.endFrom === s.pick ? pic(b, s.endPick) : null, wantsEnd: wantsEnd(s), candidates: (s.candidates || []).map((c) => pic(b, c)).filter(Boolean), clip: Boolean(s.clip), clipUrl: s.clip ? `/films/${f.id}/clip/${s.key}` : '' });
-    const hooks = f.hooks.map(shot);
+    const used = new Set(inUse(f).map((h) => h.key));
+    const hooks = f.hooks.map((h) => ({ ...shot(h), inUse: used.has(h.key), label: used.has(h.key) ? labelOf(f, h.key) : '', sketch: fs.existsSync(sketchFile(b, f.id, h.key)) ? `/films/${f.id}/sketch/${h.key}?v=${h.sketchAt || f.sheetAt || 0}` : '' }));
     const shots = f.shots.map(shot);
-    const missing = [...hooks, ...shots].filter((s) => !s.clip && (!s.pick || (s.wantsEnd && !s.endPic))).length;
-    const unchecked = [...hooks, ...shots].filter((s) => !s.clip).flatMap((s) => [s.pick, s.endPic]).filter((p) => p && !ticked(p)).length;
+    const missing = [...hooks.filter((h) => h.inUse), ...shots].filter((s) => !s.clip && (!s.pick || (s.wantsEnd && !s.endPic))).length;
+    const unchecked = 0;
     const options = {};
     for (const k of OPTION_KINDS) options[k] = (f.options[k] || []).map((o) => ({ ...o, pic: pic(b, o.mediaId) }));
     return {
       id: f.id, postId: f.postId, ideaId: f.ideaId, productId: f.productId, kind: f.kind, kindLabel: KIND_LABEL[f.kind], way: f.way, topic: f.topic, angle: f.angle, ask: f.ask || '', smallPhoto: f.smallPhoto || '',
       productLook: natural(f) ? 'natural' : 'exact', stage: f.stage, chooseAt: f.chooseAt, choices: f.choices, options, lines: f.lines, music: f.music, episode: f.episode || 1, parentId: f.parentId || '',
-      hooks, shots, missing, unchecked, ready: missing === 0 && unchecked === 0,
+      hooks, shots, missing, unchecked, ready: missing === 0, opening: f.opening || '', spare: f.hooks.filter((h) => !used.has(h.key)).length,
       model: f.modelId ? pic(b, f.modelId) : null,
       versions: (f.versions || []).map((v) => ({ ...v, video: media.itemOf(b, v.mediaId) ? { id: v.mediaId, url: `/media/file/${v.mediaId}`, check: media.itemOf(b, v.mediaId).check } : null })),
       cost: estimate(b, f), error: f.error || '', createdAt: f.createdAt, updatedAt: f.updatedAt,
@@ -413,14 +424,14 @@ function createFilms({
       id: newId(), postId: clean(postId, 40), ideaId: clean(ideaId, 40), kind, way, topic: clean(topic, 300), angle: plan.angle || clean(angle, 300), ask: plan.ask, script: clean(script, 2000),
       productId, productLook: 'natural', hooks: plan.hooks, shots: plan.shots, lines: plan.lines, options: {}, choices: choices || {},
       modelId: modelId || (kind !== 'hero' && lk.model ? lk.model.mediaId : ''), music: 'calm', episode, parentId,
-      stage: way === 'choose' ? 'choose' : way === 'own' ? 'board' : 'frames', chooseAt: way === 'choose' ? firstOption(kind, choices) : '',
+      stage: way === 'choose' ? 'choose' : 'opening', chooseAt: way === 'choose' ? firstOption(kind, choices) : '', uses: [],
       ...(size && Math.min(size.w, size.h) < SHARP_PX ? { smallPhoto: `${size.w} × ${size.h}` } : {}),
       versions: [], createdAt: now(),
     };
     save(b, film);
     log(`[film] ${b || 'marketing-os'} ${film.id} started ${kind} ${way}${parentId ? ` episode ${episode} of ${parentId}` : ''}`);
-    if (way === 'auto') return drawFrames(b, film.id, step);
-    return { film: view(b, film) };
+    if (way === 'choose') return { film: view(b, film) };
+    return sketchOpenings(b, film.id, step);
   }
   const optionOrder = (kind) => OPTION_KINDS.filter((k) => !(kind === 'hero' && k === 'person'));
   const firstOption = (kind, choices) => optionOrder(kind).find((k) => !(choices && choices[k])) || '';
@@ -482,7 +493,7 @@ function createFilms({
     }
     const next = order[order.indexOf(what) + 1] || '';
     f.chooseAt = next;
-    if (!next) f.stage = 'board';
+    if (!next) f.stage = 'opening';
     save(b, f);
     return { film: view(b, f), keepModel: keepModel && what === 'person' && Boolean(mediaId) };
   }
@@ -490,7 +501,7 @@ function createFilms({
   function chooseAgain(b, id, what) {
     const f = raw(b, id);
     if (!f) return { error: 'That film is gone.' };
-    if (!optionOrder(f.kind).includes(what) || !['choose', 'board'].includes(f.stage)) return { error: 'That can no longer be changed here.' };
+    if (!optionOrder(f.kind).includes(what) || !['choose', 'opening', 'board'].includes(f.stage) || inUse(f).some((h) => h.pick)) return { error: 'That can no longer be changed here.' };
     Object.assign(f, { stage: 'choose', chooseAt: what });
     save(b, f);
     return { film: view(b, f) };
@@ -500,7 +511,7 @@ function createFilms({
   function editShot(b, id, key, { text, words: w, motion, product, person } = {}) {
     const f = raw(b, id);
     if (!f) return { error: 'That film is gone.' };
-    if (!['board', 'stop', 'frames'].includes(f.stage)) return { error: 'The clips are made: start the next episode to change shots.' };
+    if (!['opening', 'board', 'stop', 'frames'].includes(f.stage)) return { error: 'The clips are made: start the next episode to change shots.' };
     const s = shotOf(f, key);
     if (!s) return { error: 'That shot is gone.' };
     if (text !== undefined) {
@@ -576,16 +587,18 @@ function createFilms({
       c.mood && c.mood.text ? `Mood and light: ${c.mood.text}.` : '',
       s.product !== 'none' && c.pose && c.pose.text && s.product === 'ai' ? `How the product is shown: ${c.pose.text}.` : '',
       s.person ? (f.modelId ? 'The person is the one in the person picture, with the same face, hair and clothes; where the words above name other clothes or looks, the person picture wins.' : c.person && c.person.text ? `The person: ${c.person.text}.` : '') : (s.product === 'ai' || s.end ? 'Only hands if any, no face.' : 'No people.'),
-      s.key.startsWith('h') ? 'Keep the top fifth of the picture calm: words go there.' : '',
+      s.key.startsWith('h') ? 'Keep the lower third of the picture calm: words go there.' : '',
+      s.note ? `The owner asked for this change: ${s.note}` : '',
+      s.refId ? 'Use the owner\'s added picture as the guide for how it should look.' : '',
     ].filter(Boolean).join(' ');
   }
   const sketchFile = (b, id, key) => path.join(filmDir(b, id), `sketch-${key}.jpg`);
   // All shots small on one sheet first (3 by 3), so the person, clothes,
   // place and light are the same in every shot. Each cell then guides its
   // own sharp picture. Without a sheet the shots are drawn on their own.
-  async function drawSheet(b, f) {
+  async function drawSheet(b, f, { again = false } = {}) {
     const shots = allShots(f).slice(0, 9);
-    if (!videoTools.cell || shots.some((s) => s.pick)) return;
+    if (!videoTools.cell || (!again && shots.some((s) => s.pick))) return;
     const c = f.choices || {};
     const sheet = path.join(filmDir(b, f.id), 'sheet.jpg');
     const out = await media.drawPicture(b, {
@@ -603,6 +616,77 @@ function createFilms({
     for (const [i, s] of shots.entries()) {
       try { await videoTools.cell(sheet, sketchFile(b, f.id, s.key), i); } catch (err) { log(`[film] plan sheet cut failed: ${err.message}`); return; }
     }
+    const g = raw(b, f.id);
+    if (g) { g.sheetAt = now(); save(b, g); }
+  }
+
+  /* ----- the opening: three sketches on one picture, the person picks one ----- */
+  async function sketchOpenings(b, id, step = () => {}) {
+    const f = raw(b, id);
+    if (!f) return { error: 'That film is gone.' };
+    step('Sketching three openings on one picture');
+    await drawSheet(b, f, { again: true });
+    const g = raw(b, id);
+    if (!f.hooks.some((h) => fs.existsSync(sketchFile(b, id, h.key)))) {
+      g.error = 'The sketches could not be drawn. Try again.';
+      save(b, g);
+      return { error: g.error, film: view(b, g) };
+    }
+    g.error = '';
+    save(b, g);
+    // Do it for me: the AI takes the first opening and draws on.
+    if (g.way === 'auto') return pickOpening(b, id, g.hooks[0].key, step);
+    return { film: view(b, g) };
+  }
+  // Three new openings in place of the old ones (Show me 3 others).
+  async function otherOpenings(b, id, step = () => {}) {
+    const f = raw(b, id);
+    if (!f) return { error: 'That film is gone.' };
+    if (f.stage !== 'opening') return { error: 'The opening is picked already.' };
+    const product = media.itemOf(b, f.productId) || {};
+    step('Writing three other openings');
+    let text;
+    try {
+      text = await ask(planAsk({ kind: f.kind, topic: f.topic, angle: f.angle, script: f.script, brand: brandOf(b), product: product.title || '', context: contextOf(b), competitors: competitorsOf(b), previous: { angle: f.angle, hook: f.hooks.map((h) => h.text).join(' / ') } }), 'ad-film-plan', b);
+    } catch (err) { return { error: `The openings could not be written: ${err.message}` }; }
+    const plan = readFilmPlan(text, { kind: f.kind, competitors: competitorsOf(b) });
+    if (plan.error) return plan;
+    const g = raw(b, id);
+    g.hooks = plan.hooks;
+    save(b, g);
+    return sketchOpenings(b, id, step);
+  }
+  // One sketch drawn again with the person's change (and their picture).
+  async function changeSketch(b, id, key, { note = '', refId = '' } = {}, step = () => {}) {
+    const f = raw(b, id);
+    if (!f) return { error: 'That film is gone.' };
+    const s = f.hooks.find((h) => h.key === key);
+    if (!s) return { error: 'Pick an opening.' };
+    const t = clean(note, 300);
+    if (!t && !refId) return { error: 'Say what should change, or add a picture.' };
+    if (refId && !media.itemOf(b, refId)) return { error: 'That picture is gone.' };
+    step('Drawing that opening again');
+    Object.assign(s, { note: t, refId: refId || '' });
+    const out = await media.drawPicture(b, {
+      prompt: `A small sketch-like still for an ad film opening. ${framePrompt(f, s)}`, aspect: '9:16', productId: s.product === 'none' ? '' : f.productId, productMode: 'ai',
+      refs: [refId, f.modelId].filter(Boolean), title: 'Opening sketch', saveTo: sketchFile(b, id, key),
+    });
+    if (out.error) return out;
+    const g = raw(b, id);
+    const live = g.hooks.find((h) => h.key === key);
+    Object.assign(live, { note: t, refId: refId || '', sketchAt: now() });
+    g.drawn = (g.drawn || 0) + 1;
+    save(b, g);
+    return { film: view(b, g) };
+  }
+  // The person's pick: only this opening is drawn and moved.
+  async function pickOpening(b, id, key, step = () => {}) {
+    const f = raw(b, id);
+    if (!f) return { error: 'That film is gone.' };
+    if (!f.hooks.some((h) => h.key === key)) return { error: 'Pick an opening.' };
+    Object.assign(f, { uses: [key], opening: key, stage: 'board' });
+    save(b, f);
+    return drawFrames(b, id, step);
   }
   // The last moment of a shot, drawn from its first one.
   async function drawEnd(b, f, s) {
@@ -611,7 +695,7 @@ function createFilms({
       // The film's person (20 Dec 2026: an end picture with only "a hand" in its
       // start drew a different woman): anyone who comes in is Your model.
       refs: f.modelId ? [f.modelId] : [],
-      title: `${f.topic || 'Ad film'}: ${s.key.startsWith('h') ? `opening ${VERSIONS[Number(s.key[1])]}` : 'shot'}, last moment`.slice(0, 80),
+      title: `${f.topic || 'Ad film'}: ${s.key.startsWith('h') ? 'opening' : 'shot'}, last moment`.slice(0, 80),
       meta: { film: f.id, filmShot: s.key, filmEnd: true, postId: f.postId },
     });
     if (out.item) drew(b, f.id, 1);
@@ -624,8 +708,8 @@ function createFilms({
       productId: s.product === 'none' ? '' : f.productId, productMode: s.product === 'ai' || natural(f) ? 'ai' : 'exact', pasteBack: !natural(f),
       ...(s.size ? { look: { size: s.size, side: s.side || 'middle' } } : {}),
       ...(!s.stale && fs.existsSync(sketchFile(b, f.id, s.key)) ? { sketch: sketchFile(b, f.id, s.key) } : {}),
-      refs: [s.person && f.modelId ? f.modelId : '', c.scene && c.scene.mediaId ? c.scene.mediaId : ''].filter(Boolean),
-      title: `${f.topic || 'Ad film'}: ${s.key.startsWith('h') ? `opening ${VERSIONS[Number(s.key[1])]}` : 'shot'}${n ? ` (${n + 1})` : ''}`.slice(0, 80),
+      refs: [s.refId || '', s.person && f.modelId ? f.modelId : '', c.scene && c.scene.mediaId ? c.scene.mediaId : ''].filter(Boolean),
+      title: `${f.topic || 'Ad film'}: ${s.key.startsWith('h') ? 'opening' : 'shot'}${n ? ` (${n + 1})` : ''}`.slice(0, 80),
       meta: { film: f.id, filmShot: s.key, postId: f.postId },
     });
   }
@@ -700,8 +784,8 @@ function createFilms({
     if (!['board', 'frames', 'stop'].includes(f.stage)) return { error: 'Choose the pictures first.' };
     f.stage = 'frames'; f.error = '';
     save(b, f);
-    const todo = allShots(f).filter(needsDrawing).map((s) => s.key);
-    if (todo.length > 2) { step('Planning all the shots together on one sheet'); await drawSheet(b, f); }
+    const todo = filmShots(f).filter(needsDrawing).map((s) => s.key);
+    if (todo.length > 2 && !f.sheetAt) { step('Planning all the shots together on one sheet'); await drawSheet(b, f); }
     let done = 0;
     let error = '';
     const queue = todo.slice();
@@ -739,6 +823,22 @@ function createFilms({
     const why = await drawEndOf(b, id, key);
     return why ? { error: why, film: view(b, raw(b, id)) } : { film: view(b, raw(b, id)) };
   }
+  // The storyboard's box: one shot or all of them drawn again with the
+  // person's words (and their picture).
+  async function changeShots(b, id, { key = '', note = '', refId = '' } = {}, step = () => {}) {
+    const f = raw(b, id);
+    if (!f) return { error: 'That film is gone.' };
+    if (!['board', 'stop', 'frames'].includes(f.stage)) return { error: 'The clips are made: start the next episode to change shots.' };
+    const t = clean(note, 300);
+    if (!t && !refId) return { error: 'Say what should change, or add a picture.' };
+    if (refId && !media.itemOf(b, refId)) return { error: 'That picture is gone.' };
+    const list = key ? [shotOf(f, key)].filter(Boolean) : filmShots(f);
+    if (!list.length) return { error: 'That shot is gone.' };
+    if (list.some((s) => s.clip)) return { error: 'That shot\'s clip is made already.' };
+    for (const s of list) Object.assign(s, { note: t, refId: refId || '', stale: true, endPick: '' });
+    save(b, f);
+    return drawFrames(b, id, step);
+  }
   function pick(b, id, key, mediaId) {
     const f = raw(b, id);
     if (!f) return { error: 'That film is gone.' };
@@ -754,7 +854,6 @@ function createFilms({
   function readyError(b, f) {
     const v = view(b, f);
     if (v.missing) return 'Every shot needs its first and last picture. Draw the changed shots first.';
-    if (v.unchecked) return `Tick "The product looks the same as my real one" on ${v.unchecked === 1 ? 'the last picture' : `${v.unchecked} pictures`} first.`;
     return '';
   }
   async function makeClips(b, id, keys, step, again = false) {
@@ -763,7 +862,7 @@ function createFilms({
     fs.mkdirSync(out, { recursive: true });
     let done = 0;
     const queue = keys.slice();
-    const wait = engineOf(f) === 'omni' ? 'a minute or two each' : 'about 4 minutes each';
+    const wait = 'about 4 minutes each';
     const errors = [];
     async function worker() {
       while (queue.length) {
@@ -774,7 +873,7 @@ function createFilms({
           const file = path.join(out, `${key}.mp4`);
           const endId = wantsEnd(s) && s.endFrom === s.pick ? s.endPick : '';
           // Only what happens: the first picture already shows the rest.
-          await media.filmClip(b, { frameId: s.pick, endId, prompt: wantsEnd(s) ? `${s.motion} It ends like this: ${s.end}` : `${s.motion} ${s.words}`.slice(0, 400), secs: CLIP_SECS, out: file, engine: engineOf(f) });
+          await media.filmClip(b, { frameId: s.pick, endId, prompt: `${wantsEnd(s) ? `${s.motion} It ends like this: ${s.end}` : `${s.motion} ${s.words}`}${s.clipNote ? ` Change asked: ${s.clipNote}` : ''}`.slice(0, 500), secs: CLIP_SECS, out: file, engine: engineOf(f) });
           const seen = media.checkClip ? await media.checkClip(b, { file, productId: s.product === 'none' ? '' : f.productId, action: s.motion }).catch(() => null) : null;
           const g = raw(b, id);
           const live = shotOf(g, key);
@@ -801,7 +900,7 @@ function createFilms({
     if (!f) return { error: 'That film is gone.' };
     const why = readyError(b, f);
     if (why) return { error: why };
-    const r = await makeClips(b, id, [f.hooks[0].key], step);
+    const r = await makeClips(b, id, [inUse(f)[0].key], step);
     if (r.error) return r;
     const g = raw(b, id);
     g.stage = 'first';
@@ -810,11 +909,13 @@ function createFilms({
   }
   // One clip made again (it costs one clip). The old one stays until the new
   // one is there; finished versions are joined again with it.
-  async function clipAgain(b, id, key, step = () => {}) {
+  async function clipAgain(b, id, key, step = () => {}, { note = '' } = {}) {
     const f = raw(b, id);
     if (!f) return { error: 'That film is gone.' };
     const s = shotOf(f, key);
     if (!s || !s.clip) return { error: 'This shot has no clip yet.' };
+    s.clipNote = clean(note, 300);
+    save(b, f);
     const out = await makeClips(b, id, [key], step, true);
     if (out.error) return out;
     return f.stage === 'done' ? assemble(b, id, step) : { film: view(b, raw(b, id)) };
@@ -824,7 +925,7 @@ function createFilms({
     if (!f) return { error: 'That film is gone.' };
     const why = readyError(b, f);
     if (why) return { error: why };
-    const keys = allShots(f).filter((s) => !s.clip).map((s) => s.key);
+    const keys = filmShots(f).filter((s) => !s.clip).map((s) => s.key);
     if (keys.length) {
       const r = await makeClips(b, id, keys, step);
       if (r.error) return r;
@@ -844,15 +945,15 @@ function createFilms({
   async function assemble(b, id, step = () => {}) {
     const f = raw(b, id);
     if (!f) return { error: 'That film is gone.' };
-    if (allShots(f).some((s) => !s.clip)) return { error: 'Some clips are not made yet.' };
+    if (filmShots(f).some((s) => !s.clip)) return { error: 'Some clips are not made yet.' };
     const out = filmDir(b, id);
-    step('Putting the three versions together');
+    step('Putting your film together');
     try {
       const music = musicOf(b, f.music) || '';
       const logo = logoOf(b) || '';
       const cut = cuts(f, Boolean(logo || f.ask));
       const norm = {};
-      for (const s of allShots(f)) {
+      for (const s of filmShots(f)) {
         norm[s.key] = path.join(out, `${s.key}-n.mp4`);
         const secs = s.key.startsWith('h') ? cut.hook : cut.body[f.shots.indexOf(s)];
         await videoTools.shot(path.join(out, s.clip), norm[s.key], { secs, speed: CLIP_SECS / secs });
@@ -862,20 +963,21 @@ function createFilms({
       const product = media.itemOf(b, f.productId) || {};
       const old = f.versions || [];
       const versions = [];
-      for (let v = 0; v < f.hooks.length; v++) {
+      const hooks = inUse(f);
+      for (let v = 0; v < hooks.length; v++) {
         const joined = path.join(out, `v${VERSIONS[v]}-joined.mp4`);
-        await videoTools.join([norm[f.hooks[v].key], ...f.shots.map((s) => norm[s.key]), ...card], joined);
+        await videoTools.join([norm[hooks[v].key], ...f.shots.map((s) => norm[s.key]), ...card], joined);
         const mid = media.newId();
         const file = `${mid}.mp4`;
         const secs = cut.total;
-        await videoTools.film(joined, path.join(dir(b), file), { hook: f.hooks[v].text, music, secs });
+        await videoTools.film(joined, path.join(dir(b), file), { hook: hooks[v].text, music, secs });
         fs.rmSync(joined, { force: true });
         media.register(b, {
           id: mid, kind: 'video', source: 'film', file, status: 'done', aspect: '9:16', seconds: secs,
-          title: `${f.topic || 'Ad film'} (${VERSIONS[v]})`.slice(0, 80), film: f.id, version: VERSIONS[v], hook: f.hooks[v].text,
-          parentId: product.id || '', rootId: product.rootId || product.id || '', aiMade: true, check: 'pending', postId: f.postId,
+          title: `${f.topic || 'Ad film'}${v ? ` (${VERSIONS[v]})` : ''}`.slice(0, 80), film: f.id, version: VERSIONS[v], hook: hooks[v].text,
+          parentId: product.id || '', rootId: product.rootId || product.id || '', aiMade: true, check: 'ok', postId: f.postId,
         });
-        versions.push({ label: VERSIONS[v], mediaId: mid, hook: f.hooks[v].text, postId: (old[v] && old[v].postId) || '' });
+        versions.push({ label: VERSIONS[v], mediaId: mid, hook: hooks[v].text, postId: (old[v] && old[v].postId) || '' });
       }
       const g = raw(b, id);
       Object.assign(g, { versions, stage: 'done', error: '', doneAt: now() });
@@ -888,6 +990,26 @@ function createFilms({
       save(b, g);
       return { error: g.error, film: view(b, g) };
     }
+  }
+  // Try another opening: the next unused opening (with the person's change and
+  // picture, if any) is drawn, moved and joined as a second version, which
+  // becomes a test post.
+  async function anotherOpening(b, id, { note = '', refId = '' } = {}, step = () => {}) {
+    const f = raw(b, id);
+    if (!f) return { error: 'That film is gone.' };
+    if (f.stage !== 'done') return { error: 'Finish this film first.' };
+    const spare = f.hooks.find((h) => !inUse(f).includes(h));
+    if (!spare) return { error: 'All three openings are in use.' };
+    if (refId && !media.itemOf(b, refId)) return { error: 'That picture is gone.' };
+    Object.assign(spare, { note: clean(note, 300), refId: refId || '', stale: Boolean(spare.pick) });
+    f.uses = [...inUse(f).map((h) => h.key), spare.key];
+    save(b, f);
+    step('Drawing the other opening');
+    const why = await drawShot(b, id, spare.key);
+    if (why) return { error: why, film: view(b, raw(b, id)) };
+    const r = await makeClips(b, id, [spare.key], step);
+    if (r.error) return r;
+    return assemble(b, id, step);
   }
   function setVersionPost(b, id, label, postId) {
     const f = raw(b, id);
@@ -919,10 +1041,10 @@ function createFilms({
     const f = raw(b, id);
     if (!f) return null;
     const files = [];
-    allShots(f).forEach((s, i) => {
+    filmShots(f).forEach((s, i) => {
       if (!s.clip) return;
       const p = path.join(filmDir(b, id), s.clip);
-      if (fs.existsSync(p)) files.push({ name: `clips/${String(i + 1).padStart(2, '0')}-${s.key.startsWith('h') ? `opening-${VERSIONS[Number(s.key[1])]}` : 'shot'}.mp4`, buf: fs.readFileSync(p) });
+      if (fs.existsSync(p)) files.push({ name: `clips/${String(i + 1).padStart(2, '0')}-${s.key.startsWith('h') ? `opening-${labelOf(f, s.key)}` : 'shot'}.mp4`, buf: fs.readFileSync(p) });
     });
     for (const v of f.versions || []) {
       const it = media.itemOf(b, v.mediaId);
@@ -930,7 +1052,7 @@ function createFilms({
     }
     const words = [
       `${KIND_LABEL[f.kind]}: ${f.topic}`, f.angle ? `Angle: ${f.angle}` : '', '',
-      ...f.hooks.map((h, i) => `Opening ${VERSIONS[i]} (words on screen, 0-2 s): ${h.text}\n  ${h.words}`), '',
+      ...inUse(f).map((h, i) => `Opening ${VERSIONS[i]} (words on screen, 0-2 s): ${h.text}\n  ${h.words}`), '',
       ...f.shots.map((s, i) => `Shot ${i + 1}: ${s.words}\n  ${s.motion}`),
     ].filter((l) => l !== null).join('\r\n');
     files.push({ name: 'shots.txt', buf: Buffer.from(words, 'utf8') });
@@ -951,7 +1073,7 @@ function createFilms({
     const v = Math.max(0, VERSIONS.indexOf(label));
     return {
       kind: f.kind, productId: f.productId, choices: f.choices, modelId: f.modelId, parentId: f.id, episode: (f.episode || 1) + 1,
-      previous: { angle: f.angle, hook: (f.hooks[v] || f.hooks[0]).text }, topic: f.topic,
+      previous: { angle: f.angle, hook: (inUse(f)[v] || inUse(f)[0] || f.hooks[0]).text }, topic: f.topic,
     };
   }
   function remove(b, id) {
@@ -963,12 +1085,19 @@ function createFilms({
     fs.rmSync(filmDir(b, id), { recursive: true, force: true });
     return { ok: true };
   }
+  function sketchPath(b, id, key) {
+    const f = raw(b, id);
+    if (!f || !SHOT_RE.test(String(key))) return null;
+    const p = sketchFile(b, id, key);
+    return fs.existsSync(p) ? p : null;
+  }
   function byPost(b, postId) { return read(b).films.find((f) => f.postId === postId) || null; }
 
   return {
     list, get, limit, setLimit, looks, saveLook, removeLook, makeModel, start, drawOptions, choose, chooseAgain,
     editShot, moveShot, dropShot, addShot, drawFrames, redo, pick, estimate: (b, id) => (raw(b, id) ? estimate(b, raw(b, id)) : null),
     firstClip, rest, clipAgain, setEngine, setProductLook, setAsk, assemble, setVersionPost, setMusic, zip, clipFile, episodeOf, remove, byPost,
+    sketchOpenings, otherOpenings, changeSketch, pickOpening, changeShots, anotherOpening, sketchPath,
   };
 }
 

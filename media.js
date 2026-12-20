@@ -7,10 +7,9 @@
 // - Everything is kept per business, in memory/media/ (root profile, AP Hair) or
 //   clients/<name>/media/, with an index in media.json. Businesses never see
 //   each other's photos.
-// - Gemini redraws the whole picture, so a generated photo or video starts as
-//   "needs check": the owner compares it with the real photo and ticks that
-//   the product still looks exactly the same before it can be used (in the
-//   Schedule form or as the start of a video).
+// - Gemini redraws the whole picture. Until 21 Dec 2026 a generated photo or
+//   video started as "needs check"; now the person judges it by looking at it
+//   and it can be used at once (the owner's choice).
 //
 // Proven designs this follows:
 // - triggerdotdev/examples product-image-generator (Apache-2.0): send the
@@ -150,6 +149,7 @@ const SHOTS = { hook: 'Hook', show: 'Show', ask: 'Ask' };
 const MAX_SPOKEN_WORDS = 11;
 const MAX_SUBTITLE = 90;
 const SUBTITLE_Y = 0.15; // top of the subtitle box, as a share of the height
+const FILM_HOOK_Y = 0.64; // an Ad film's opening line: in the lower part, above the apps' name and buttons
 const MAX_CLIP_BYTES = 40 * 1024 * 1024;
 const FIND_PRODUCT = 'Find the main product for sale in this photo, with its cap, pump or lid. Return JSON: [{"box_2d": [ymin, xmin, ymax, xmax], "label": "product"}] with coordinates from 0 to 1000. One box, the product only.';
 const wordCount = (s) => String(s || '').trim().split(/\s+/).filter(Boolean).length;
@@ -525,10 +525,13 @@ const ffmpegTools = {
     const textFile = `${out}.hook.txt`;
     let vf = '[0:v]setsar=1';
     if (hook) {
-      fs.writeFileSync(textFile, wrapSubtitle(hook, 20));
+      // The opening line (21 Dec 2026, the owner's choice): small white words
+      // with a soft shadow and no box, in the lower part, clear of the apps'
+      // buttons on the right and the name at the bottom.
+      fs.writeFileSync(textFile, wrapSubtitle(hook, 24));
       const font = subtitleFont(hook);
       const esc = fontPath;
-      vf += `,drawtext=${font ? `fontfile='${esc(font)}':` : ''}textfile='${esc(textFile)}':fontsize=76:fontcolor=white:text_align=C:line_spacing=12:box=1:boxcolor=black@0.55:boxborderw=26:x=(w-text_w)/2:y=h*${SUBTITLE_Y}:enable='lt(t,2)'`;
+      vf += `,drawtext=${font ? `fontfile='${esc(font)}':` : ''}textfile='${esc(textFile)}':fontsize=52:fontcolor=white:text_align=C:line_spacing=10:borderw=2:bordercolor=black@0.35:shadowx=0:shadowy=3:shadowcolor=black@0.5:x=(w-text_w)/2:y=h*${FILM_HOOK_Y}:enable='lt(t,2)'`;
     }
     vf += '[v0]';
     let last = '[v0]';
@@ -598,8 +601,14 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
     fs.appendFileSync(path.join(root, 'logs', 'media.log'), text + '\n');
   }
 
+  // No product check any more (21 Dec 2026, the owner's choice: the person
+  // looks at the picture or video itself). An older item still waiting for
+  // its check counts as checked.
   function readIndex(business) {
-    try { return JSON.parse(fs.readFileSync(indexFile(business), 'utf8')); } catch (err) { return { items: [] }; }
+    let idx;
+    try { idx = JSON.parse(fs.readFileSync(indexFile(business), 'utf8')); } catch (err) { return { items: [] }; }
+    for (const i of idx.items || []) if (i.check === 'pending') i.check = 'ok';
+    return idx;
   }
   function writeIndex(business, idx) {
     fs.mkdirSync(dirFor(business), { recursive: true });
@@ -882,7 +891,7 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
       const item = {
         id, kind: 'photo', source: 'gemini', file, parentId: s.src.id, rootId: s.src.rootId || s.src.id,
         title: `${PRESETS[preset].label}${idea ? `: ${clean(idea, 60)}` : ''}`,
-        preset, scene: idea, aspect, model: cfg.imageModel, prompt: prompts[k], written: Boolean(written.length), pose: placed ? 'exact' : 'ai', check: 'pending', createdAt: now(),
+        preset, scene: idea, aspect, model: cfg.imageModel, prompt: prompts[k], written: Boolean(written.length), pose: placed ? 'exact' : 'ai', check: 'ok', createdAt: now(),
         ...origin({ draft, postId }),
       };
       idx.items.push(item);
@@ -1063,7 +1072,7 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
       seconds: v.total, model: v.id, modelLabel: v.m.label, prompt: v.prompt, written: Boolean(written.length), aspect: v.opts.aspect || s.src.aspect, sound: v.opts.sound,
       status: first.status, current: 0,
       parts: v.parts.map((secs, n) => (n === 0 ? { secs, ...first } : { secs, status: 'waiting' })),
-      check: 'pending', createdAt: now(),
+      check: 'ok', createdAt: now(),
       ...origin(body),
     };
     const idx = readIndex(business);
@@ -1293,7 +1302,7 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
       shots: parts.map((p) => ({ mediaId: p.item.id, subtitle: p.subtitle, shot: p.shot, ai: p.item.source !== 'upload' })),
       ...(ai ? { parentId: ai.item.parentId, rootId: ai.item.rootId } : {}),
       ...(base ? { variantOf: base.id, changed: changed || '' } : {}),
-      check: 'pending', createdAt: now(), ...origin({ draft, postId }),
+      check: 'ok', createdAt: now(), ...origin({ draft, postId }),
     };
     const idx = readIndex(business);
     idx.items.push(item);
@@ -1553,7 +1562,7 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
       parentId: s.src.id, rootId: s.src.rootId || s.src.id,
       ...(base ? { variantOf: base.id, changed: change } : {}),
       ...(base && change === 'hook' ? { tried: [...(base.tried || []), base.lines.hook] } : {}),
-      check: 'pending', createdAt: now(), ...origin({ draft: body.draft || (base && base.draft), postId }),
+      check: 'ok', createdAt: now(), ...origin({ draft: body.draft || (base && base.draft), postId }),
     };
     const idx = readIndex(business);
     idx.items.push(item);

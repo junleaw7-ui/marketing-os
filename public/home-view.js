@@ -102,11 +102,10 @@
   }
 
   /* ---- Do this first, then the boxes ---- */
-  // The control that does an item: approve or check over this page, else its page.
+  // The control that does an item: approve over this page, else its page.
   function control(n, cls, inner) {
     const title = `title="${esc(n.title)}"`;
     if (n.go.approve) return `<button type="button" class="${cls}" ${title} data-approve="${esc(n.go.approve)}">${inner}</button>`;
-    if (n.go.type === 'check') return `<button type="button" class="${cls}" ${title} data-check="${esc(n.go.id)}">${inner}</button>`;
     if (n.go.type === 'open') return `<a class="${cls}" ${title} href="${esc(n.go.url)}" target="_blank" rel="noopener noreferrer">${inner}</a>`;
     return `<a class="${cls}" ${title} href="${esc(n.go.href)}">${inner}</a>`;
   }
@@ -136,18 +135,10 @@
   function boxHtml(g) {
     const chev = licon('chevron-right', 16);
     const line = (n) => `<li>${control(n, 'hm-line', `<span>${esc(n.title)}</span>${chev}`)}</li>`;
-    const checks = g.items.filter((n) => n.go.type === 'check');
-    let lines;
-    if (checks.length > 1) {
-      const of = (kind) => checks.filter((n) => n.media === kind).length;
-      const what = [of('video') && plural(of('video'), 'video', 'videos'), of('photo') && plural(of('photo'), 'photo', 'photos')].filter(Boolean).join(', ');
-      lines = `<li><button type="button" class="hm-line" data-check="${esc(checks.map((n) => n.go.id).join(','))}"><span>${what}</span><em>Check all</em>${chev}</button></li>${g.items.filter((n) => n.go.type !== 'check').slice(0, 2).map(line).join('')}`;
-    } else {
-      const shown = g.items.slice(0, g.items.length > 3 ? 2 : 3);
-      const left = g.items.length - shown.length;
-      const all = { posts: '#/activity', setup: '#/settings' }[g.id] || '#/inbox';
-      lines = shown.map(line).join('') + (left ? `<li><a class="hm-line" href="${all}"><span>And ${left} more</span>${chev}</a></li>` : '');
-    }
+    const shown = g.items.slice(0, g.items.length > 3 ? 2 : 3);
+    const left = g.items.length - shown.length;
+    const all = { posts: '#/activity', setup: '#/settings' }[g.id] || '#/inbox';
+    const lines = shown.map(line).join('') + (left ? `<li><a class="hm-line" href="${all}"><span>And ${left} more</span>${chev}</a></li>` : '');
     return `<section class="hm-box"><h3><span>${esc(g.title)}</span> <b>${g.count}</b></h3><ul>${lines}</ul></section>`;
   }
 
@@ -224,7 +215,6 @@
     // A post on the week opens its whole card over Home (openPostOver in app.js).
     const details = (id) => openPostOver(id, state.activeClient, again);
     const on = (sel, fn) => el.querySelectorAll(sel).forEach((b) => b.addEventListener('click', () => fn(b.dataset)));
-    on('[data-check]', (d) => checkAll(d.check.split(','), again));
     on('[data-approve]', (d) => openApproval(d.approve, again));
     on('[data-day-add]', (d) => openNewPost({ postOn: d.dayAdd }));
     on('[data-day-post]', (d) => details(d.dayPost));
@@ -238,20 +228,6 @@
       });
       m.body.querySelectorAll('[data-post]').forEach((x) => x.addEventListener('click', () => { m.close(); details(x.dataset.post); }));
     });
-  }
-
-  // AI photos and videos, one after another in the same compare window.
-  async function checkAll(ids, done) {
-    let items;
-    try { ({ items } = await fetchJson(`/media?${mediaQ()}`)); } catch (err) { showToast('Could not open the photo. Try again.', 'error'); return; }
-    const queue = ids.map((id) => items.find((m) => m.id === id)).filter(Boolean);
-    if (!queue.length) { showToast('That photo is no longer there.', 'error'); done(); return; }
-    const show = (i) => {
-      if (i >= queue.length) { done(); return; }
-      const next = () => show(i + 1);
-      openMediaCompare(queue[i], items, next, queue.length > 1 ? { at: i + 1, of: queue.length, onSkip: next, onClose: done } : null);
-    };
-    show(0);
   }
 
   window.renderHome = renderHome;

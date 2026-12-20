@@ -1,38 +1,38 @@
 /* Ad film (ad-film.js on the server, 15 Dec 2026): one idea made into a
- * 15-second film in three versions (openings A, B and C, the same body).
+ * 15-second film, opened in a video post's Video step.
  *
- * Shown in Photos & videos → Video as the "Ad film" choice, and opened there
- * by Make from this on an idea. The steps:
- *   Plan → (Let me choose: Scene, Person, Mood, How it's shown) → Storyboard
- *   → Check & cost (the one stop) → First clip → Three versions.
- * Nothing that costs clip money runs without a click on this panel.
- *
- * Design references from the Component Library (vanilla build of each):
- * - Stepper: the steps along the top, done ones ticked, the current one lit.
- * - Pricing Table: the three ways in, side by side, lifting on hover.
- * - Kanban: the storyboard's shot cards in two lanes (Openings, Body), each
- *   with a drag-free move left or right, redo and remove.
- * - Image grid with staggered entrance for the 4-picture choices.
+ * Since 21 Dec 2026 (the owner's choice) the steps are How → Opening (three
+ * sketches drawn small on one picture; one is picked) → Storyboard (the
+ * opening, the shots and a free end screen) → First clip → Done, and there is
+ * one film; another opening is optional at the end and becomes a test post.
+ * Each step has one chat box (chat-box.js: + for a photo or screenshot, the
+ * microphone inside) whose Generate shows the cost now and after the change.
+ * There is no product check: the owner watches the pictures and the clips.
+ * Clips come from Higgsfield (Kling 4.0). Nothing that costs clip money runs
+ * without a click on this panel.
  */
 const AdFilm = (() => {
   const KINDS = [['hero', 'Product hero', 'sparkle', 'Your product up close: texture, light, a hand using it.'], ['model', 'Model shoot', 'shirt', 'A person and your product, like a fashion shoot.'], ['story', 'Mini story', 'clapperboard', 'A tiny everyday story with your product in it.']];
-  const WAYS = [['auto', 'Do it for me', 'zap', 'Planned and drawn for you. You check the pictures and the cost before any clip is made.'], ['choose', 'Let me choose', 'layout-grid', 'Pick the scene, the person, the mood and how your product is shown from pictures.'], ['own', 'Change the idea first', 'pencil', 'Write or say what you want to see, then see it as pictures.']];
+  // Two ways in (21 Dec 2026): the film's idea is written in the box either way.
+  const WAYS = [['auto', 'Do it for me', 'zap', 'The AI picks the opening, place and person. You see the pictures and the price before any clip is made.'], ['choose', 'Let me choose', 'layout-grid', 'Pick the place, the person and the opening from pictures, one question at a time.']];
   const OPTION = { scene: ['Scene', 'map-pin'], person: ['Person', 'user-round'], mood: ['Mood and light', 'palette'], pose: ['How the product is shown', 'sparkle'] };
   // What each choice asks, in the owner's words (20 Dec 2026).
   const ASK = { scene: 'Pick the place', person: 'Pick the person', mood: 'Pick the mood and light', pose: 'Pick how your product is shown' };
-  const PRODUCT = [['exact', 'On its own'], ['ai', 'In a hand'], ['none', 'Not in it']];
-  const STEPS = [['plan', 'Plan'], ['choose', 'Choose'], ['board', 'Storyboard'], ['stop', 'Check & cost'], ['first', 'First clip'], ['done', 'Three versions']];
+  const STEPS = [['how', 'How'], ['opening', 'Opening'], ['board', 'Storyboard'], ['first', 'First clip'], ['done', 'Done']];
   const esc = (s) => escapeHtml(String(s == null ? '' : s));
   const q = () => mediaQ();
   const src = (p) => (p ? `${p.url}?${q()}` : '');
-  const ticked = (p) => p && (p.check === 'ok' || p.check === 'real');
+  const sketchSrc = (h) => (h && h.sketch ? `${h.sketch}&${q()}` : '');
+  const stepOf = (f) => (!f || f.stage === 'choose' ? 'how' : f.stage === 'opening' ? 'opening' : ['board', 'frames', 'stop'].includes(f.stage) ? 'board' : f.stage);
+  const money = (n) => (Number.isFinite(n) ? `about ${usd(n)}` : '');
 
   // ctx: { client, postId, hand (the Make sheet's choice), items(), photo(),
-  //   reload(), compare(item), runFor, aiReady(), canMake() }
+  //   reload(), runFor, aiReady(), canMake() }
   function mount(box, ctx) {
     const hand = ctx.hand || null;
-    const st = { film: null, kind: (hand && hand.kind) || 'hero', way: (hand && hand.way) || 'auto', script: '', extra: null, loading: true, mine: [] };
+    const st = { film: null, kind: (hand && hand.kind) || 'hero', way: (hand && hand.way === 'choose') ? 'choose' : 'auto', script: (hand && hand.idea && (hand.idea.angle || hand.idea.title)) || '', extra: null, loading: true, pickKey: '', changeKey: '', shotKey: '', boxText: '' };
     const runKey = () => `${ctx.client}|film|${st.film ? st.film.id : `post-${ctx.postId || 'none'}`}`;
+    let chat = null;
 
     async function load() {
       st.loading = true;
@@ -41,7 +41,6 @@ const AdFilm = (() => {
         st.extra = d;
         const want = (hand && hand.filmId) || '';
         st.film = d.films.find((f) => f.id === want) || (ctx.postId ? d.films.find((f) => f.postId === ctx.postId) : null) || null;
-        st.mine = ctx.postId ? [] : d.films.slice(0, 6);
       } catch (e) { st.extra = null; }
       st.loading = false;
       bindRun();
@@ -53,9 +52,9 @@ const AdFilm = (() => {
       try { st.film = await fetchJson(`/films/${encodeURIComponent(st.film.id)}?${q()}`); } catch (e) { /* keep what is shown */ }
       paint();
     }
-
     function run(label, url, body = {}) {
       RUNS.start({ ...ctx.runFor, key: runKey(), label, url, body: { clientName: ctx.client, ...body } });
+      st.boxText = '';
       paint();
     }
     function bindRun() {
@@ -68,7 +67,7 @@ const AdFilm = (() => {
           bindRun();
           await ctx.reload();
           paint();
-          if (out.film && out.film.stage === 'done') showToast('Your three versions are ready. Watch each, then check it before posting.', 'success');
+          if (out.film && out.film.stage === 'done') showToast('Your film is on the post. Watch it before posting.', 'success');
           else if (out.film && out.film.stage === 'first') showToast('Your first clip is ready. Watch it before making the rest.', 'success');
         },
         fail: (err) => { paint(); showToast(err.message, 'error'); refresh(); },
@@ -87,19 +86,46 @@ const AdFilm = (() => {
     function startFilm() {
       const photo = ctx.photo();
       if (!photo) { showToast('Add a photo of your product first.', 'error'); return; }
-      if (st.way === 'own' && !st.script.trim()) { showToast('Write what you want to see first.', 'error'); return; }
       if (!ctx.postId) { showToast('Open the Ad film from a post or an idea (Posts → Ideas → Make from this).', 'error'); return; }
-      run(st.way === 'auto' ? 'Planning and drawing your Ad film' : 'Planning your Ad film', '/films/start', {
+      run(st.way === 'auto' ? 'Planning your film and sketching three openings' : 'Planning your Ad film', '/films/start', {
         taskId: ctx.postId, kind: st.kind, way: st.way, productId: photo.id, script: st.script, ideaId: hand && hand.idea ? hand.idea.id : '',
       });
     }
 
+    /* ---------- what it costs, now and after a change ---------- */
+    const total = (f) => (f ? (f.cost.picturesUsd || 0) + (f.cost.usd || 0) : 0);
+    function changeCost(f) {
+      const c = f.cost;
+      const pic = c.pictureUsd || 0;
+      const at = stepOf(f);
+      if (at === 'opening') return { usd: pic, what: 'one new sketch' };
+      if (at === 'board') {
+        const n = st.shotKey ? 1 : f.hooks.filter((h) => h.inUse).length + f.shots.length;
+        return { usd: n * 2 * pic, what: n === 1 ? 'draws 1 shot again' : `draws ${n} shots again` };
+      }
+      if (at === 'first') return { usd: c.firstUsd || 0, what: 'makes this clip again' };
+      if (at === 'done') return { usd: 2 * pic + (c.firstUsd || 0), what: '2 pictures and 1 clip, as a test post' };
+      return { usd: 0, what: '' };
+    }
+
     /* ---------- drawing ---------- */
     function stepperHtml(f) {
-      const at = f ? (f.stage === 'frames' ? 'board' : f.stage) : 'plan';
-      const steps = STEPS.filter(([k]) => k !== 'choose' || (f && f.way === 'choose'));
-      const idx = steps.findIndex(([k]) => k === at);
-      return `<ol class="af-steps" aria-label="Steps">${steps.map(([k, l], i) => `<li class="${i < idx ? 'is-done' : i === idx ? 'is-on' : ''}"${i === idx ? ' aria-current="step"' : ''}><span>${i < idx ? licon('check', 12) : i + 1}</span>${esc(l)}</li>`).join('')}</ol>`;
+      const at = stepOf(f);
+      const idx = STEPS.findIndex(([k]) => k === at);
+      return `<ol class="af-steps" aria-label="Steps">${STEPS.map(([k, l], i) => `<li class="${i < idx ? 'is-done' : i === idx ? 'is-on' : ''}"${i === idx ? ' aria-current="step"' : ''}><span>${i < idx ? licon('check', 12) : i + 1}</span>${esc(l)}</li>`).join('')}</ol>`;
+    }
+    // The one chat box of a step. Generate, with the cost now and after,
+    // shows only once something is written or a picture is added.
+    function chatHtml(f, { label = '', placeholder = '' } = {}) {
+      const has = Boolean(st.boxText.trim());
+      const c = changeCost(f);
+      return `<div class="af-chat">
+        ${CHATBOX.html({ id: 'af', label, placeholder, value: st.boxText })}
+        <div class="af-go"${has ? '' : ' hidden'}>
+          ${c.usd ? `<p class="cbx-cost">Estimated cost: <b>${esc(money(total(f)))}</b> <span aria-hidden="true">→</span> after this change: <b>${esc(money(total(f) + c.usd))}</b> <span class="af-muted">(${esc(c.what)})</span></p>` : ''}
+          <button type="button" class="run-btn cbx-go" data-act="generate">Generate</button>
+        </div>
+      </div>`;
     }
     function startHtml() {
       const idea = hand && hand.idea;
@@ -109,12 +135,12 @@ const AdFilm = (() => {
         <div class="af-kinds" role="radiogroup" aria-label="Kind of film">${KINDS.map(([v, l, ic, d]) => `<button type="button" role="radio" aria-checked="${st.kind === v}" class="af-kind${st.kind === v ? ' is-on' : ''}" data-kind="${v}" title="${esc(d)}">${licon(ic, 15)}<span>${esc(l)}</span></button>`).join('')}</div>
         <div class="af-label">How do you want to make it?</div>
         <div class="af-ways" role="radiogroup" aria-label="How to make it">${WAYS.map(([v, l, ic, d], i) => `<button type="button" role="radio" aria-checked="${st.way === v}" class="af-way${st.way === v ? ' is-on' : ''}" data-way="${v}" style="--i:${i}">${licon(ic, 18)}<b>${esc(l)}</b><small>${esc(d)}</small></button>`).join('')}</div>
-        ${st.way === 'own' ? `<label class="brief-label">What you want to see<textarea id="af-script" rows="4" placeholder="e.g. Rain on the window, she touches her frizzy ends, three drops of oil, she walks out calm. End on the bottle.">${esc(st.script)}</textarea></label>` : ''}
-        ${ctx.postId ? `<div class="studio-make-row"><button type="button" class="run-btn" data-act="start"${ctx.canMake() ? '' : ' disabled'}>${st.way === 'auto' ? 'Make the pictures' : 'Plan it'}</button></div>`
+        <label class="af-label" for="af-script">The film's idea</label>
+        <textarea id="af-script" class="af-script" rows="2" placeholder="e.g. Her ends feel dry by 3pm; the one step after washing">${esc(st.script)}</textarea>
+        ${ctx.postId ? `<div class="studio-make-row"><button type="button" class="run-btn" data-act="start"${ctx.canMake() ? '' : ' disabled'}>${st.way === 'auto' ? 'Sketch the openings' : 'Start choosing'}</button></div>`
     : `<div class="af-empty">${licon('clapperboard', 15)} <span>An Ad film is made for a video post.</span> <a class="secondary-btn" href="#/ideas">Pick an idea</a> <a class="link-btn" href="#/posts">Open Posts</a></div>`}
         ${ctx.canMake() ? '' : '<p class="studio-hint">Photos (Gemini) are not set up.</p>'}
-        ${keptHtml()}
-        ${st.mine.length ? `<div class="af-label">Your films</div><ul class="af-mine">${st.mine.map((f) => `<li><button type="button" class="link-btn" data-open="${esc(f.id)}">${esc(f.topic || f.kindLabel)}</button> <span class="af-muted">${esc(f.kindLabel)} · ${esc((STEPS.find(([k]) => k === (f.stage === 'frames' ? 'board' : f.stage)) || ['', ''])[1])}</span></li>`).join('')}</ul>` : ''}`;
+        ${keptHtml()}`;
     }
     // Your model and Your looks, kept for every film; each can be removed.
     function keptHtml() {
@@ -125,8 +151,6 @@ const AdFilm = (() => {
     }
     // The choices in order (a Product hero has no person).
     const order = (f) => Object.keys(OPTION).filter((k) => !(f.kind === 'hero' && k === 'person'));
-    // The picture of a choice already made: one of its options, a saved
-    // look or Your model.
     function pickedPic(f, k) {
       const c = f.choices && f.choices[k];
       if (!c || !c.mediaId) return null;
@@ -138,12 +162,10 @@ const AdFilm = (() => {
       if (lk && lk.model && lk.model.mediaId === c.mediaId) return lk.model.pic;
       return f.model && f.model.id === c.mediaId ? f.model : null;
     }
-    // Your picks, after the Component Library's Stepper: done ones with their
-    // picture and Change, the one being picked lit, later ones waiting.
     function picksHtml(f) {
       const list = order(f);
       const at = f.stage === 'choose' ? list.indexOf(f.chooseAt) : list.length;
-      const canChange = ['choose', 'board'].includes(f.stage) && !f.hooks.concat(f.shots).some((s) => s.pick);
+      const canChange = ['choose', 'opening'].includes(f.stage);
       return `<ol class="af-picks" aria-label="Your picks">${list.map((k, i) => {
         const c = f.choices && f.choices[k];
         const p = i < at ? pickedPic(f, k) : null;
@@ -165,9 +187,8 @@ const AdFilm = (() => {
       const model = what === 'person' && st.extra && st.extra.looks && st.extra.looks.model && st.extra.looks.model.pic ? st.extra.looks.model : null;
       const tile = (p, text, data, i, tag = '') => `<button type="button" class="af-opt" ${data} style="--i:${i}"><img src="${esc(src(p))}" alt="" loading="lazy">${tag ? `<span class="af-tag">${esc(tag)}</span>` : ''}<span class="af-cap">${esc(text)}</span></button>`;
       const left = (f.lines[what] || []).length - opts.length;
-      // What the next pictures cost, said on the button (Gemini, about US$0.05 each).
       const n = Math.min(4, Math.max(0, left));
-      const price = f.cost && f.cost.pictureUsd ? ` (about ${usd(n * f.cost.pictureUsd)})` : '';
+      const price = f.cost && f.cost.pictureUsd ? ` (${money(n * f.cost.pictureUsd)})` : '';
       return `
         ${picksHtml(f)}
         <h3 class="af-h">${licon(ic, 16)} ${esc(ASK[what])} <span class="af-count">${list.indexOf(what) + 1} of ${list.length}</span></h3>
@@ -187,111 +208,81 @@ const AdFilm = (() => {
           <button type="button" class="link-btn" data-act="skip">Let the AI pick</button>
         </div>`;
     }
-    function shotHtml(f, s, i, lane) {
+    // The opening line as it shows on the video: small, no box, in the lower part.
+    const capHtml = (text) => (text ? `<span class="af-vcap">${esc(text)}</span>` : '');
+    function openingHtml(f) {
+      if (!f.hooks.some((h) => h.sketch)) {
+        return `${f.way === 'choose' ? picksHtml(f) : ''}<div class="studio-make-row"><button type="button" class="run-btn" data-act="sketches">${licon('image', 15)} Sketch 3 openings (${esc(money(f.cost.pictureUsd || 0))})</button></div>`;
+      }
+      if (!st.pickKey || !f.hooks.some((h) => h.key === st.pickKey)) st.pickKey = f.hooks[0].key;
+      return `${f.way === 'choose' ? picksHtml(f) : ''}
+        <h3 class="af-h">Pick the opening <span class="af-muted">sketches, drawn together on one picture</span></h3>
+        <div class="afo-grid">${f.hooks.map((h, i) => `<div class="afo-card${h.key === st.pickKey ? ' is-picked' : ''}${h.key === st.changeKey ? ' is-changing' : ''}" style="--i:${i}">
+            <button type="button" class="afo-pic" data-pick-open="${esc(h.key)}" aria-label="Pick this opening">${h.sketch ? `<img src="${esc(sketchSrc(h))}" alt="" loading="lazy">` : `<span class="afo-none">${licon('image', 22)}</span>`}${capHtml(h.text)}<span class="afo-tag">sketch</span></button>
+            <p class="afo-words">${esc(h.words)}</p>
+            <div class="afo-acts">
+              <button type="button" class="link-btn" data-pick-open="${esc(h.key)}">${h.key === st.pickKey ? `${licon('check', 13)} Picked` : 'Pick this'}</button>
+              <button type="button" class="link-btn" data-change-open="${esc(h.key)}">Change this</button>
+            </div>
+          </div>`).join('')}</div>
+        ${chatHtml(f, { label: st.changeKey ? 'What should change in this opening?' : '', placeholder: "What should change? e.g. she's older, in a kitchen" })}
+        <div class="studio-make-row">
+          <button type="button" class="run-btn" data-act="use-opening">Use this opening</button>
+          <button type="button" class="secondary-btn" data-act="others">Show me 3 others (${esc(money(f.cost.pictureUsd || 0))})</button>
+          <button type="button" class="link-btn" data-act="ai-opening">Let the AI pick</button>
+        </div>`;
+    }
+    const shotName = (f, key) => (String(key).startsWith('h') ? 'the opening' : `shot ${f.shots.findIndex((s) => s.key === key) + 2}`);
+    function tileHtml(f, s, name, i, isHook) {
       const p = s.pick;
-      const hook = lane === 'open';
-      const locked = s.clip || !['board', 'stop', 'frames'].includes(f.stage);
-      const cands = (s.candidates || []).filter((c) => !p || c.id !== p.id);
-      const e = s.endPic;
-      const look = [p, e].find((x) => x && !ticked(x));
-      const needs = !s.clip && look;
-      const all = p && (!s.wantsEnd || e);
-      return `<article class="af-shot${needs ? ' needs' : ''}" data-key="${esc(s.key)}" style="--i:${i}">
-        <div class="af-pic${s.wantsEnd && !s.clip ? ' is-two' : ''}">${s.clip ? `<video src="${esc(s.clipUrl)}?${q()}&t=${esc(s.clipAt || 0)}" controls muted loop playsinline preload="metadata"></video>`
-    : `${p ? `<img src="${esc(src(p))}" alt="First moment" loading="lazy">` : `<span>${licon('image', 22)}</span>`}${s.wantsEnd ? (e ? `<img src="${esc(src(e))}" alt="Last moment" loading="lazy">` : `<span>${licon('image', 22)}</span>`) : ''}`}
-          ${hook ? `<span class="af-letter">${'ABC'[i]}</span>` : `<span class="af-letter n">${i + 1}</span>`}
-          ${s.wantsEnd && !s.clip && p ? '<span class="af-when">Start</span><span class="af-when is-end">End</span>' : ''}
-        </div>
-        ${s.clip ? clipNoteHtml(f, s) : needs ? `<button type="button" class="af-needs" data-check="${esc(look.id)}">${licon('circle-alert', 13)} Check the product${s.wantsEnd && e ? (look === p ? ' (start)' : ' (end)') : ''}</button>` : all ? `<p class="af-ok">${licon('check', 13)} ${p.noProduct ? 'No product in it' : 'Product checked'}</p>` : ''}
-        ${needs && look.realNote ? `<p class="af-muted">${esc(look.realNote)}</p>` : ''}
-        ${s.why && !s.clip ? `<p class="af-why">${licon('sparkle', 12)} ${esc(s.why)}</p>` : ''}
-        ${cands.length && !locked ? `<div class="af-cands">${cands.map((c) => `<button type="button" data-pick="${esc(c.id)}" title="Use this one"><img src="${esc(src(c))}" alt="" loading="lazy"></button>`).join('')}</div>` : ''}
-        ${hook ? `<label class="af-mini">On screen (0–2 s)<input type="text" data-field="text" value="${esc(s.text)}" maxlength="120"${locked && f.stage !== 'first' ? ' disabled' : ''}></label>` : ''}
-        <label class="af-mini">What we see first<textarea data-field="words" rows="2"${locked ? ' disabled' : ''}>${esc(s.words)}</textarea></label>
-        <label class="af-mini">What happens<textarea data-field="motion" rows="2" placeholder="e.g. She presses the pump once"${locked ? ' disabled' : ''}>${esc(s.motion)}</textarea></label>
-        <label class="af-mini">Your product<select data-field="product"${locked ? ' disabled' : ''}>${PRODUCT.map(([v, l]) => `<option value="${v}"${s.product === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
-        ${!s.clip && p && (s.stale || (s.wantsEnd && !e)) ? '<p class="af-muted">Changed: draw it again to see it.</p>' : ''}
-        ${locked ? '' : `<div class="af-tools">
-          ${['stop', 'frames'].includes(f.stage) || p ? `<button type="button" class="icon-btn" data-redo title="Draw again">${licon('refresh-cw', 14)}</button>` : ''}
-          ${hook ? '' : `<button type="button" class="icon-btn" data-move="up" title="Move earlier">${licon('chevron-left', 14)}</button><button type="button" class="icon-btn" data-move="down" title="Move later">${licon('chevron-right', 14)}</button><button type="button" class="icon-btn" data-drop title="Take out">${licon('trash-2', 14)}</button>`}
-        </div>`}
-      </article>`;
-    }
-    // Under a clip: what Gemini saw in it, and making it again (one clip's price).
-    function clipNoteHtml(f, s) {
-      const k = s.clipCheck;
-      const bad = k && (!k.moves || !k.label);
-      const note = !k ? '' : bad ? `<p class="af-warn">${licon('circle-alert', 13)} ${esc(!k.moves ? 'Little movement' : 'Look at the label')}${k.note ? `: ${esc(k.note)}` : ''}</p>` : `<p class="af-ok">${licon('check', 13)} It moves and the product looks right</p>`;
-      const price = f.cost.rateUsd ? ` (about ${usd(f.cost.firstUsd)})` : '';
-      return `${note}<button type="button" class="link-btn af-again" data-clip-again>${licon('refresh-cw', 13)} Make this clip again${price}</button>`;
-    }
-    // Who makes the clips: each with its price and where the money comes from.
-    function engineHtml(f) {
-      const list = f.cost.engines || [];
-      if (list.length < 2) return '';
-      const n = f.cost.left * 3;
-      return `<div class="af-label">Who makes the clips</div>
-        <div class="af-kinds" role="radiogroup" aria-label="Who makes the clips">${list.map((e) => `<button type="button" role="radio" aria-checked="${f.cost.engine === e.id}" class="af-kind${f.cost.engine === e.id ? ' is-on' : ''}" data-engine="${esc(e.id)}"${e.ready ? '' : ' disabled'}><span>${esc(e.label)} <small class="af-muted">${e.ready ? `about ${usd(n * e.rateUsd)} of ${esc(e.pays)}` : 'not set up'}</small></span></button>`).join('')}</div>`;
+      const on = st.shotKey === s.key;
+      const note = String(s.motion || s.words || '').replace(/\.$/, '');
+      return `<div class="af-tile${on ? ' is-on' : ''}" data-key="${esc(s.key)}" style="--i:${i}">
+        <div class="af-tile-pic">${s.clip ? `<video src="${esc(s.clipUrl)}?${q()}&t=${esc(s.clipAt || 0)}" muted loop playsinline preload="metadata" controls></video>` : p ? `<img src="${esc(src(p))}" alt="" loading="lazy">` : `<span>${licon('image', 20)}</span>`}${isHook && !s.clip ? capHtml(s.text) : ''}</div>
+        <span class="af-tile-name"><b>${esc(name)}</b> ${esc(note.length > 70 ? `${note.slice(0, 68)}…` : note)}</span>
+        ${s.clip || !['board', 'stop'].includes(f.stage) ? '' : `<button type="button" class="link-btn" data-change-shot="${esc(s.key)}">${on ? 'Change all shots' : 'Change this shot'}</button>`}
+      </div>`;
     }
     function boardHtml(f) {
-      const picks = f.way === 'choose' && ['board', 'frames'].includes(f.stage) ? picksHtml(f) : '';
-      const todo = f.hooks.concat(f.shots).filter((s) => !s.clip && (!s.pick || s.stale || (s.wantsEnd && !s.endPic)));
-      const drawing = f.stage === 'board' || todo.length;
-      // Pictures the button will draw (a first and a last moment a shot), with their price.
-      const n = todo.reduce((k, s) => k + 1 + (s.wantsEnd ? 1 : 0), 0);
-      const price = n && f.cost && f.cost.pictureUsd ? ` (about ${usd(n * f.cost.pictureUsd)})` : '';
-      return `${picks}
+      const hooks = f.hooks.filter((h) => h.inUse);
+      const tiles = [...hooks.map((h, i) => tileHtml(f, h, 'Opening', i, true)), ...f.shots.map((s, i) => tileHtml(f, s, String(i + 2), i + hooks.length, false))];
+      const logo = st.extra && st.extra.logo;
+      tiles.push(`<div class="af-tile is-end" style="--i:${tiles.length}"><div class="af-tile-pic">${logo ? `<img src="${esc(logo)}" alt="">` : `<span>${licon('image', 20)}</span>`}</div><span class="af-tile-name"><b>End</b> ${esc(f.ask || 'your logo and a few words')} · free</span></div>`);
+      const todo = [...hooks, ...f.shots].filter((s) => !s.clip && (!s.pick || s.stale || (s.wantsEnd && !s.endPic)));
+      return `<h3 class="af-h">Your storyboard <span class="af-muted">the opening, ${f.shots.length} shots and the end screen</span></h3>
         ${f.angle ? `<p class="af-angle">${licon('target', 14)} ${esc(f.angle)}</p>` : ''}
-        <div class="af-lane"><h4>Openings <span class="af-muted">one for each version</span></h4><div class="af-row">${f.hooks.map((s, i) => shotHtml(f, s, i, 'open')).join('')}</div></div>
-        <div class="af-lane"><h4>Body <span class="af-muted">the same in all three</span></h4><div class="af-row">${f.shots.map((s, i) => shotHtml(f, s, i, 'body')).join('')}
-          ${['board', 'stop'].includes(f.stage) && f.shots.length < 5 && !f.shots.some((s) => s.clip) ? `<div class="af-add"><textarea id="af-add" rows="3" placeholder="Add a shot: what we see"></textarea><button type="button" class="secondary-btn" data-act="add">${licon('plus', 14)} Add</button></div>` : ''}
-        </div></div>
-        ${drawing && ['board', 'stop'].includes(f.stage) ? `<div class="studio-make-row"><button type="button" class="run-btn" data-act="frames">${licon('image', 15)} ${f.stage === 'board' ? 'Draw the pictures' : 'Draw the changed shots'}${price}</button></div>` : ''}`;
-    }
-    // Pictures still to check, in film order (openings, then the body; start before end).
-    function uncheckedIds(f) {
-      return f.hooks.concat(f.shots).filter((s) => !s.clip).flatMap((s) => [s.pick, s.endPic]).filter((p) => p && !ticked(p)).map((p) => p.id);
-    }
-    // Every unchecked picture in the compare window, one after another
-    // (the same window Home's Check AI work uses), then back here.
-    async function checkAll() {
-      await ctx.reload();
-      const list = uncheckedIds(st.film).map((id) => ctx.items().find((i) => i.id === id)).filter(Boolean);
-      if (!list.length) { showToast('That picture is not in your photos any more.', 'error'); return; }
-      const finish = async () => { await ctx.reload(); refresh(); };
-      const show = (i) => {
-        if (i >= list.length) { finish(); return; }
-        const next = () => show(i + 1);
-        ctx.compare(list[i], list.length > 1 ? { at: i + 1, of: list.length, onSkip: next, onClose: finish, next } : null);
-      };
-      show(0);
+        <div class="af-tiles">${tiles.join('')}</div>
+        ${todo.length && ['board', 'stop'].includes(f.stage) ? `<div class="studio-make-row"><button type="button" class="run-btn" data-act="frames">${licon('image', 15)} Draw the pictures (${esc(money(todo.length * 2 * (f.cost.pictureUsd || 0)))})</button></div>` : ''}
+        ${['board', 'stop'].includes(f.stage) ? chatHtml(f, { label: st.shotKey ? `Change ${shotName(f, st.shotKey)}` : '', placeholder: st.shotKey ? 'e.g. show the back of the bottle, she smiles' : 'What should change in all shots? e.g. warmer light' }) : ''}
+        ${f.stage === 'stop' ? stopHtml(f) : ''}
+        <details class="af-more"><summary>Music and the last screen</summary>${soundHtml(f)}</details>`;
     }
     function stopHtml(f) {
       const c = f.cost;
       const owner = typeof isOwner !== 'function' || isOwner();
       const blocked = c.over && !owner;
-      const eng = (c.engines || []).find((e) => e.id === c.engine);
-      const ready = eng ? eng.ready : ctx.aiReady();
-      const why = f.missing ? 'Every shot needs its first and last picture.' : f.unchecked ? `Check the product on ${f.unchecked} ${f.unchecked === 1 ? 'picture' : 'pictures'} first.` : '';
-      const toCheck = uncheckedIds(f);
-      return `<div class="af-stop">
-        <div class="af-cost">
-          <div><span class="af-big">${c.rateUsd ? `about ${usd(c.usd)}` : `${c.clips} clips`}</span><span class="af-muted">${c.clips} clips × 3 s${c.rateUsd ? ` at ${usd(c.rateUsd)} a second` : ''}${c.pictures ? `, after ${c.pictures} pictures (about ${usd(c.picturesUsd)}, already used)` : ''}</span></div>
-          <div><span class="af-big">${usd(c.limitUsd)}</span><span class="af-muted">limit a video${owner ? ' (Settings → AI videos)' : ''}</span></div>
-          <div><span class="af-big">${f.unchecked + f.missing || licon('check', 22)}</span><span class="af-muted">${f.unchecked + f.missing ? 'pictures still to check' : 'every picture checked'}</span></div>
+      const ready = ctx.aiReady();
+      return `<div class="af-bar">
+          <span>Clips: <b>${esc(money(c.usd))}</b> for ${c.clips} · end screen free</span>
+          <button type="button" class="run-btn" data-act="first"${f.missing || blocked || !ready ? ' disabled' : ''}>${licon('video', 15)} Make first clip (${esc(money(c.firstUsd))})</button>
         </div>
-        ${c.over ? `<p class="af-warn">${licon('circle-alert', 14)} This is over the limit.${owner ? ' You are the owner, so you can still make it.' : ' Only the owner can make it: ask them, or take out a shot.'}</p>` : ''}
-        ${engineHtml(f)}
-        ${soundHtml(f)}
-        ${why ? `<div class="af-warn af-todo"><span>${licon('circle-alert', 14)} ${esc(why)}</span>${toCheck.length && !f.missing ? `<button type="button" class="run-btn" data-act="check-all">${licon('eye', 15)} ${toCheck.length === 1 ? 'Check it now' : `Check them one by one (${toCheck.length})`}</button>` : ''}</div>` : ''}
-        ${f.stage === 'first' ? `
-          <div class="af-first"><video src="${esc(f.hooks[0].clipUrl)}?${q()}" controls playsinline preload="metadata"></video>
-          <div><b>Your first clip</b><p class="af-muted">Opening A, as it will move. If it looks right, make the other ${c.left} clips.</p>
-          <button type="button" class="run-btn" data-act="rest"${why || blocked || !ready ? ' disabled' : ''}>${licon('clapperboard', 15)} Make the rest${c.rateUsd ? ` (about ${usd(c.leftUsd)})` : ''}</button>
-          ${clipNoteHtml(f, { ...f.hooks[0] }).replace('data-clip-again', 'data-clip-again="h0"')}</div></div>`
-    : `<div class="studio-make-row"><button type="button" class="run-btn" data-act="first"${why || blocked || !ready ? ' disabled' : ''}>${licon('video', 15)} Make first clip${c.rateUsd ? ` (about ${usd(c.firstUsd)})` : ''}</button></div>`}
-        ${ready ? '' : '<p class="studio-hint">This maker is not set up on this computer.</p>'}
-      </div>`;
+        ${c.over ? `<p class="af-warn">${licon('circle-alert', 14)} This is over the limit of ${esc(usd(c.limitUsd))} a video.${owner ? ' You are the owner, so you can still make it.' : ' Only the owner can make it: ask them.'}</p>` : ''}
+        ${ready ? '' : '<p class="studio-hint">Higgsfield is not set up on this computer.</p>'}`;
+    }
+    const firstClip = (f) => f.hooks.find((x) => x.inUse && x.clip) || f.hooks.find((x) => x.clip);
+    function firstHtml(f) {
+      const h = firstClip(f);
+      const k = h && h.clipCheck;
+      const owner = typeof isOwner !== 'function' || isOwner();
+      return `<div class="af-first">
+          ${h ? `<div class="af-video"><video src="${esc(h.clipUrl)}?${q()}&t=${esc(h.clipAt || 0)}" controls playsinline preload="metadata"></video></div>` : ''}
+          <div class="af-first-side">
+            <h3 class="af-h">Your first clip</h3>
+            ${k && k.note ? `<p class="af-muted">${esc(k.note)}</p>` : ''}
+            <button type="button" class="run-btn" data-act="rest"${f.cost.over && !owner ? ' disabled' : ''}>${licon('clapperboard', 15)} Make the rest (${esc(money(f.cost.leftUsd))})</button>
+            ${chatHtml(f, { label: 'What should change in this clip?', placeholder: 'e.g. move slower, she looks at the camera' })}
+          </div>
+        </div>`;
     }
     function soundHtml(f) {
       const music = (st.extra && st.extra.music) || [];
@@ -302,23 +293,23 @@ const AdFilm = (() => {
           <label class="secondary-btn af-file">${licon('music', 14)} Your own music<input type="file" id="af-music-file" accept=".mp3,.m4a,.wav,audio/*" hidden></label>
         </div>
         <label class="af-mini">Words on the last screen<input type="text" id="af-ask" maxlength="80" value="${esc(f.ask)}" placeholder="e.g. Message us to ask"></label>
-        <p class="af-muted">${logo ? `${licon('check', 13)} Your logo gets its own last screen, 2 seconds.` : `${licon('image', 13)} No logo yet: <a href="#/brand">add one on Brand profile</a> to end each version with it.`}</p>`;
+        <p class="af-muted">${logo ? `${licon('check', 13)} Your logo gets its own last screen, 2 seconds.` : `${licon('image', 13)} No logo yet: <a href="#/brand">add one on Brand profile</a> to end the film with it.`}</p>`;
     }
     function doneHtml(f) {
-      return `<div class="af-versions">${f.versions.map((v, i) => `<figure class="af-ver" style="--i:${i}">
-          ${v.video ? `<video src="${esc(v.video.url)}?${q()}" controls playsinline preload="metadata"></video>` : '<div class="af-pic"></div>'}
-          <figcaption><span class="af-letter">${esc(v.label)}</span> “${esc(v.hook)}”</figcaption>
-          ${v.video ? (ticked(v.video) ? `<p class="af-ok">${licon('check', 13)} Checked</p>` : `<button type="button" class="af-needs" data-check="${esc(v.video.id)}">${licon('circle-alert', 13)} Check the product</button>`) : ''}
-          <p class="af-muted">${v.label === 'A' ? 'On this post' : v.postId ? `Test post ${esc(v.label)}` : ''}</p>
-        </figure>`).join('')}</div>
-        <p class="af-muted">${licon('chart-column', 13)} Post all three on the same days. What to do next compares them after 3 days.</p>
-        <div class="studio-make-row">
-          <a class="secondary-btn" href="${esc(fu('zip'))}?${q()}" download>${licon('download', 15)} Clips for CapCut</a>
-          <button type="button" class="secondary-btn" data-act="join">${licon('layers', 15)} Join again</button>
-          <label class="af-mini af-inline">Next episode from<select id="af-next">${f.versions.map((v) => `<option value="${esc(v.label)}">opening ${esc(v.label)}</option>`).join('')}</select></label>
-          <button type="button" class="run-btn" data-act="next">${licon('clapperboard', 15)} Make next episode</button>
-        </div>
-        <details class="af-more"><summary>Music and logo for Join again</summary>${soundHtml(f)}</details>`;
+      const [a, ...tests] = f.versions;
+      return `<div class="af-first">
+          ${a && a.video ? `<div class="af-video"><video src="${esc(a.video.url)}?${q()}" controls playsinline preload="metadata"></video></div>` : ''}
+          <div class="af-first-side">
+            <h3 class="af-h">Your film is on the post</h3>
+            ${tests.length ? `<div class="af-tests">${tests.map((v) => `<figure>${v.video ? `<video src="${esc(v.video.url)}?${q()}" controls playsinline preload="metadata"></video>` : ''}<figcaption>Test post: “${esc(v.hook)}”</figcaption></figure>`).join('')}</div><p class="af-muted">${licon('chart-column', 13)} Post them on the same days. What to do next compares them after 3 days.</p>` : ''}
+            <div class="studio-make-row">
+              <button type="button" class="run-btn" data-act="next">${licon('clapperboard', 15)} Make next episode</button>
+              <a class="secondary-btn" href="${esc(fu('zip'))}?${q()}" download>${licon('download', 15)} Clips for CapCut</a>
+            </div>
+            ${f.spare ? chatHtml(f, { label: 'Try another opening (optional)', placeholder: 'Your idea for it, or add a screenshot of an opening you liked' }) : ''}
+            <details class="af-more"><summary>Music and logo</summary>${soundHtml(f)}<button type="button" class="secondary-btn" data-act="join">${licon('layers', 15)} Join again</button></details>
+          </div>
+        </div>`;
     }
 
     function paint() {
@@ -329,45 +320,56 @@ const AdFilm = (() => {
       let body = '';
       if (!f) body = startHtml();
       else if (f.stage === 'choose') body = chooseHtml(f);
-      else if (f.stage === 'done') body = `${doneHtml(f)}${boardHtml(f)}`;
-      else body = `${boardHtml(f)}${['stop', 'first'].includes(f.stage) ? stopHtml(f) : ''}`;
+      else if (f.stage === 'opening') body = openingHtml(f);
+      else if (f.stage === 'first') body = firstHtml(f);
+      else if (f.stage === 'done') body = doneHtml(f);
+      else body = boardHtml(f);
       box.innerHTML = `<div class="af">
-        ${stepperHtml(f)}
+        <div class="af-head">${stepperHtml(f)}${f ? `<span class="af-total">Estimated cost: <b>${esc(money(total(f)))}</b></span>` : ''}</div>
         ${f ? `<div class="af-top"><b>${esc(f.kindLabel)}${f.episode > 1 ? ` · episode ${f.episode}` : ''}</b>${f.topic ? ` <span class="af-muted">${esc(f.topic)}</span>` : ''}<button type="button" class="link-btn" data-act="new">Start another</button></div>` : ''}
         ${f && f.smallPhoto && f.stage !== 'done' ? `<p class="af-warn">${licon('circle-alert', 14)} Your product photo is small (${esc(f.smallPhoto)}), so its label will look blurry. A new phone photo of the product gives a sharper film.</p>` : ''}
         ${f && f.error ? `<p class="af-warn">${licon('circle-alert', 14)} ${esc(f.error)}</p>` : ''}
         ${busy ? `<div class="loading-state">${esc(busy.label || 'Working')}${DOTS}</div>${RUNS.stepsHtml(busy)}` : ''}
         <div class="af-body${busy ? ' is-busy' : ''}">${body}</div>
       </div>`;
+      const cb = box.querySelector('.af-chat');
+      chat = cb ? CHATBOX.wire(cb, {
+        onInput: ({ text, files }) => {
+          st.boxText = text;
+          const go = box.querySelector('.af-go');
+          if (go) go.hidden = !(text.trim() || files.length);
+        },
+      }) : null;
     }
+    function generate() {
+      const f = st.film;
+      const note = chat ? chat.value() : st.boxText.trim();
+      const files = chat ? chat.files() : [];
+      const refId = files[0] ? files[0].id : '';
+      if (!note && !refId) { showToast('Say what should change, or add a picture.', 'error'); return; }
+      const at = stepOf(f);
+      if (at === 'opening') { const key = st.changeKey || st.pickKey; st.changeKey = ''; run('Drawing that opening again', fu('sketch-change'), { key, note, refId }); } else if (at === 'board') run(st.shotKey ? 'Drawing that shot again' : 'Drawing the shots again', fu('change'), { key: st.shotKey, note, refId });
+      else if (at === 'first') { const h = firstClip(f); run('Making the clip again', fu('clip-again'), { key: h ? h.key : '', note }); } else if (at === 'done') run('Making another opening', fu('another'), { note, refId });
+    }
+    const focusBox = () => { const ta = box.querySelector('.cbx-text'); if (ta) ta.focus(); };
 
     /* ---------- actions ---------- */
     box.addEventListener('click', async (e) => {
       const t = e.target.closest('button, [data-act]');
       if (!t || t.disabled || RUNS.running(runKey())) return;
+      if (t.closest('.cbx-box')) return;
       const f = st.film;
-      const shot = t.closest('[data-key]');
-      const key = shot && shot.dataset.key;
       if (t.dataset.kind) { st.kind = t.dataset.kind; paint(); return; }
       if (t.dataset.way) { st.way = t.dataset.way; paint(); return; }
-      if (t.dataset.open) { st.film = (st.extra.films || []).find((x) => x.id === t.dataset.open) || null; bindRun(); paint(); return; }
-      if (t.dataset.check) {
-        await ctx.reload();
-        const item = ctx.items().find((i) => i.id === t.dataset.check);
-        if (item) ctx.compare(item); else showToast('That picture is not in your photos any more.', 'error');
-        return;
-      }
       if (t.dataset.unlook) {
         try { st.extra.looks = await postDashboard(`/films/looks/${encodeURIComponent(t.dataset.unlook)}/delete`, { clientName: ctx.client }); paint(); } catch (err) { showToast(err.message, 'error'); }
         return;
       }
-      if (t.dataset.pick && key) { call(fu('pick'), { key, mediaId: t.dataset.pick }); return; }
-      if (t.hasAttribute('data-redo') && key) { run('Drawing the shot again', fu('redo'), { key }); return; }
-      if (t.hasAttribute('data-clip-again')) { run('Making the clip again', fu('clip-again'), { key: t.dataset.clipAgain || key }); return; }
+      if (t.dataset.pickOpen) { st.pickKey = t.dataset.pickOpen; st.changeKey = ''; paint(); return; }
+      if (t.dataset.changeOpen) { st.changeKey = t.dataset.changeOpen; st.pickKey = t.dataset.changeOpen; paint(); focusBox(); return; }
+      if (t.dataset.changeShot) { st.shotKey = st.shotKey === t.dataset.changeShot ? '' : t.dataset.changeShot; paint(); focusBox(); return; }
       if (t.dataset.again) { call(fu('again'), { what: t.dataset.again }); return; }
-      if (t.dataset.engine) { call(fu('engine'), { engine: t.dataset.engine }); return; }
-      if (t.dataset.move && key) { call(fu('move'), { key, dir: t.dataset.move }); return; }
-      if (t.hasAttribute('data-drop') && key) { call(fu('drop'), { key }); return; }
+      const sketchAfter = (out) => { if (out && out.film && out.film.stage === 'opening' && !out.film.hooks.some((h) => h.sketch)) run('Sketching three openings', fu('sketches')); };
       if (t.dataset.choosePic || t.dataset.chooseLook) {
         const keep = f.chooseAt === 'person' && box.querySelector('#af-keep-model') && box.querySelector('#af-keep-model').checked;
         const mediaId = t.dataset.choosePic || t.dataset.media;
@@ -375,9 +377,10 @@ const AdFilm = (() => {
         if (out && keep && t.dataset.choosePic) {
           RUNS.start({ ...ctx.runFor, key: `${ctx.client}|film-model`, label: 'Making Your model (front, side, back)', url: '/films/model', body: { clientName: ctx.client, fromId: mediaId } });
         }
+        sketchAfter(out);
         return;
       }
-      if (t.dataset.chooseModel) { call(fu('choose'), { what: 'person', text: '', mediaId: t.dataset.chooseModel }); return; }
+      if (t.dataset.chooseModel) { sketchAfter(await call(fu('choose'), { what: 'person', text: '', mediaId: t.dataset.chooseModel })); return; }
       switch (t.dataset.act) {
         case 'start': startFilm(); break;
         case 'new': st.film = null; if (hand) { hand.filmId = ''; hand.started = true; } bindRun(); paint(); break;
@@ -386,22 +389,20 @@ const AdFilm = (() => {
         case 'own-choice': {
           const text = box.querySelector('#af-own-text').value.trim();
           if (!text) { showToast('Type what you want first.', 'error'); return; }
-          call(fu('choose'), { what: f.chooseAt, text });
+          sketchAfter(await call(fu('choose'), { what: f.chooseAt, text }));
           break;
         }
-        case 'skip': call(fu('choose'), { what: f.chooseAt, skip: true }); break;
-        case 'check-all': checkAll(); break;
+        case 'skip': sketchAfter(await call(fu('choose'), { what: f.chooseAt, skip: true })); break;
+        case 'sketches': run('Sketching three openings', fu('sketches')); break;
+        case 'others': run('Writing and sketching three other openings', fu('openings-again')); break;
+        case 'use-opening': run('Drawing your storyboard', fu('opening'), { key: st.pickKey }); break;
+        case 'ai-opening': run('Drawing your storyboard', fu('opening'), { key: f.hooks[0].key }); break;
+        case 'generate': generate(); break;
         case 'frames': run('Drawing your storyboard', fu('frames')); break;
-        case 'add': {
-          const words = box.querySelector('#af-add').value.trim();
-          if (!words) { showToast('Say what the shot shows.', 'error'); return; }
-          call(fu('add'), { words });
-          break;
-        }
         case 'first': run('Making your first clip', fu('first')); break;
         case 'rest': run('Making the rest of your Ad film', fu('rest')); break;
-        case 'join': run('Joining your three versions again', fu('join')); break;
-        case 'next': run('Planning and drawing the next episode', fu('next'), { label: box.querySelector('#af-next').value }); break;
+        case 'join': run('Joining your film again', fu('join')); break;
+        case 'next': run('Planning and drawing the next episode', fu('next'), { label: 'A' }); break;
         default: break;
       }
     });
@@ -420,16 +421,11 @@ const AdFilm = (() => {
           await call(fu('music'), { music: 'own' });
           showToast('Your music is saved. Use only music you have the right to use.', 'success');
         } catch (err) { showToast(err.message, 'error'); }
-        return;
       }
-      const field = t.dataset.field;
-      const shot = t.closest('[data-key]');
-      if (field && shot && st.film) call(fu('shot'), { key: shot.dataset.key, [field]: t.value });
     });
 
     load();
-    // The studio repaints after a check or a reload: read the film again,
-    // at most every 3 seconds.
+    // The studio repaints after a reload: read the film again, at most every 3 seconds.
     let last = 0;
     return { paint: () => { if (st.film && Date.now() - last > 3000) { last = Date.now(); refresh(); } } };
   }
