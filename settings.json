@@ -52,6 +52,8 @@
   "media": {
     "imageModel": "gemini-nano-banana-3",
     "imageSize": "2K",
+    "keepRealProduct": false,
+    "keepRealProductNote": "false (20 Dec 2026, the owner's choice): every AI photo and Ad film picture is drawn natural by Gemini from the real photo; nothing is cut out and pasted. The owner checks the label on each.",
     "videoModel": "kling-video/v4.0/image-to-video",
     "filmEngine": "kling",
     "dailyImages": 80,

@@ -630,6 +630,9 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
   // product put back over the one the image model drew. Off in the online
   // copy and when media.keepRealProduct is false.
   const keepReal = Boolean(cutTools) && cfg.keepRealProduct !== false && env.ONLINE !== '1';
+  // Natural (20 Dec 2026, the owner's choice): the AI draws the product from
+  // the real photo, in the scene's own light, and nothing is pasted over it.
+  const NATURAL_NOTE = 'The AI drew your product here, so it sits in the light of the scene. Compare the label and the small print closely.';
   const cutJobs = new Map();
   const realOf = (business, src) => (src.source === 'upload' ? src : getItem(business, src.rootId));
   const cutReady = (business, real) => Boolean(real && real.cutout && real.cutBox && fs.existsSync(path.join(dirFor(business), real.cutout)));
@@ -889,6 +892,7 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
     if (made.length) writeIndex(business, idx);
     if (made.length < n) addUsage('images', made.length - n); // failed ones don't count
     let out = made;
+    if (!keepReal) out = made.map((item) => update(business, item.id, { realProduct: false, realNote: NATURAL_NOTE }) || item);
     if (keepReal && made.length) {
       const real = realOf(business, s.src);
       step(cutReady(business, getItem(business, real && real.id)) ? 'Putting your real product into the photos' : 'Cutting your product out of your photo (the first time takes a few minutes)');
@@ -1377,7 +1381,8 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
   // of the same product that carry the real product, then the owner's own
   // photo. An AI photo whose product the image model drew is left out (its
   // small print is the model's, the video test run). Fewer than three: used in turn.
-  const realEnough = (i) => i.source === 'upload' || i.realProduct === true;
+  // With natural pictures (the owner's keepRealProduct false), a checked AI photo is used too.
+  const realEnough = (i) => i.source === 'upload' || i.realProduct === true || cfg.keepRealProduct === false;
   function pickPhotos(business, src) {
     const root = src.rootId || src.id;
     const others = readIndex(business).items
@@ -1567,7 +1572,6 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
   // A picture with the product starts as "needs check" and gets the real
   // product put back over the drawn one; one with no product needs no check.
   const PERSON_RULES = 'Any person is a believable adult, natural and respectful, dressed modestly for Malaysia, with a calm, natural expression; no celebrity or real person. No words, letters, logos or watermarks anywhere.';
-  const NATURAL_NOTE = 'The AI drew your product here, so it sits in the light of the scene. Compare the label and the small print closely.';
   async function drawPicture(business, { prompt, aspect = '9:16', productId = '', productMode = 'exact', base = '', refs = [], title = '', meta = {}, look = null, after = '', sketch = '', saveTo = '', pasteBack = true } = {}) {
     if (!geminiKey()) return { error: 'Gemini is not set up: add its key in Settings → Apps and team → AI keys.' };
     if (!CANVAS[aspect]) return { error: 'Pick a size.' };
@@ -1657,11 +1661,11 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
     idx.items.push(item);
     writeIndex(business, idx);
     log(`[film-picture] ${business || 'marketing-os'} ${id} ${product ? `product ${placed ? 'exact' : 'ai'}` : 'no product'}${base ? ` ${after ? 'end of' : 'from'} ${base}` : ''}`);
-    if (!keepReal || !rootFrom) return { item: view(item) };
+    if (!rootFrom) return { item: view(item) };
     // Natural (Ad film, 20 Dec 2026, the owner's choice): the AI draws the
     // product itself, in the scene's own light, from the real photo; nothing
     // is pasted over it, so the label must be checked closely.
-    if (!pasteBack) return { item: view(update(business, id, { realProduct: false, realNote: NATURAL_NOTE }) || item) };
+    if (!keepReal || !pasteBack) return { item: view(update(business, id, { realProduct: false, realNote: NATURAL_NOTE }) || item) };
     const fields = await putRealBack(business, rootFrom, item, placed || (baseItem && baseItem.realProduct ? baseItem.productBox : null))
       .catch((err) => ({ realProduct: false, realNote: `Your real product could not be put in (${err.message}). This is the AI's copy of it.` }));
     return { item: view(update(business, id, fields) || item) };

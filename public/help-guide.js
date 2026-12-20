@@ -57,7 +57,6 @@
     w('#studio-sheet #st-vkinds', 'Pick the kind of video', 'Moving photos is free. The kinds with AI clips show their price first.', { when: videoTools }),
     w('#studio-sheet #st-vplan', 'Make the video', ['Type your idea in a few words.', 'Check the three lines.', 'Press the make button.'], { when: videoTools }),
     w('#studio-sheet .af-picks', 'Pick what you want to see', ['Press Draw for pictures to pick from. The price is on the button.', 'Press the one you like.', '~Changed your mind? Press Change on a pick.'], { when: videoTools }),
-    w('#studio-sheet .af-look', 'How your product is drawn', ['Natural: the AI draws it in the light of the scene. Check the label closely.', 'Exact label: your own photo is put in. The label stays exact, but it can look stuck on.'], { when: videoTools }),
     w('#studio-sheet [data-act="check-all"]', 'Check the pictures', ['Press this. Each picture shows beside your real product.', 'Tick only if the product looks the same.'], { press: true, until: '#media-modal .sched-box', opens: true, when: videoTools }),
     w(...COMPARE[1]),
     w('#studio-sheet [for="st-scene"]', 'Say your idea', 'A few words are enough, like "on a bathroom shelf". Or leave it empty.', { when: photoTools }),

@@ -746,6 +746,26 @@ async function pollUntilDone(m, id, max = 100) {
     assert.ok(!fs.existsSync(path.join(root, 'memory', 'media', r.items[1].aiFile)));
   });
 
+  await test('natural (keepRealProduct false): nothing is cut out or pasted, the AI draws the product, its check says to compare the label', async () => {
+    const cut = fakeCutTools();
+    const { m, apis } = setup({ media: { keepRealProduct: false }, extra: { cutTools: cut } });
+    geminiAll(apis);
+    const up = m.addUpload('', { name: 'Shampoo', base64: PNG.toString('base64') }).item;
+    const r = await m.generateImages('', { sourceId: up.id, preset: 'lifestyle', aspect: '1:1', count: 1, scene: 'bathroom shelf' });
+    const it = r.items[0];
+    assert.strictEqual(it.realProduct, false);
+    assert.match(it.realNote, /The AI drew your product/);
+    assert.strictEqual(it.check, 'pending');
+    assert.deepStrictEqual([cut.cuts.length, cut.pastes.length], [0, 0], 'no cut-out, no paste');
+    assert.strictEqual(m.status().exact, false, 'no Keep it exact choice');
+    const d = await m.drawPicture('', { prompt: 'A bathroom shelf', productId: up.id, productMode: 'exact' });
+    assert.match(d.item.realNote, /The AI drew your product/);
+    assert.deepStrictEqual([cut.cuts.length, cut.pastes.length], [0, 0]);
+    // A checked natural photo may go into a video (the owner checked its label).
+    m.setCheck('', it.id, true);
+    assert.ok(m.list('').some((i) => i.id === it.id && i.check === 'ok'));
+  });
+
   await test('real product: kept as the AI copy, with a reason, when it can\'t be placed', async () => {
     const cut = fakeCutTools();
     const { m, apis } = setup({ extra: { cutTools: cut } });
@@ -808,7 +828,8 @@ async function pollUntilDone(m, id, max = 100) {
     geminiAll(apis);
     const up = m.addUpload('', { name: 'Shampoo', base64: PNG.toString('base64') }).item;
     const it = (await m.generateImages('', { sourceId: up.id, preset: 'clean', aspect: '1:1', count: 1 })).items[0];
-    assert.strictEqual(it.realProduct, undefined);
+    assert.strictEqual(it.realProduct, false);
+    assert.match(it.realNote, /The AI drew your product/, 'its check says the AI drew it');
     assert.strictEqual(cut.cuts.length, 0);
   });
 

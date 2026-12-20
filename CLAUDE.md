@@ -299,7 +299,14 @@ The `image-generation` skill writes an idea for that box,
 and the empty photo area in a post's preview (**Add a photo**, only on posts
 that need one) opens the photo tools over that post. There is
 no Picture box on the card; once an AI picture is there, its check is.
-AI photos keep the real product (12 Dec 2026, `cutout.js`): the product is cut
+**Every AI picture is natural** (20 Dec 2026, the owner's choice after the
+pasted bottle in the first paid Ad film looked stuck on; `settings.json`
+`media.keepRealProduct: false`): Gemini draws the product from the real photo in
+the scene's own light, nothing is cut out or pasted, and each check says "The AI
+drew your product here … Compare the label and the small print closely". A
+checked natural photo may go into a video. The cut-and-paste way below stays in
+the code, off; setting `keepRealProduct` to true brings it back.
+Before that, AI photos kept the real product (12 Dec 2026, `cutout.js`): the product is cut
 out of the owner's photo once (BiRefNet_lite through `onnxruntime-node`, in a
 low-priority child process; the 224 MB model is downloaded on first use to
 `~/.marketing-os/models`, outside the repo and OneDrive), Gemini finds the
@@ -381,12 +388,7 @@ marked as synthetic on YouTube, and the Post step reminds the person to switch
 on the other apps' AI label. Let me choose shows the picks in a row (picture,
 words, Change until the shots are drawn), "3 of 4" beside each question and the
 price on each Draw button; the stop's **Check them one by one** opens every
-unchecked picture in the compare window in turn (20 Dec 2026). An Ad film's product
-is **Natural** by default (20 Dec 2026, the owner's choice after the pasted
-bottle looked stuck on): Gemini draws it from the real photo in the scene's
-light and nothing is pasted over it, so its check says to compare the label
-closely; **Exact label** (the switch on the storyboard) pastes the real cut-out
-as before. Changing it marks the product shots to draw again. On 20 Dec two
+unchecked picture in the compare window in turn (20 Dec 2026). On 20 Dec two
 films for AP Hair were planned and drawn for real (Claude and Gemini, about
 US$2.50); no clip has been made yet (Higgsfield not used).
 Canva is retired (11 Dec 2026, `status: "retired"` in `connectors.json`): it is

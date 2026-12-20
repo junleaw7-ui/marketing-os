@@ -240,12 +240,7 @@ const AdFilm = (() => {
       // Pictures the button will draw (a first and a last moment a shot), with their price.
       const n = todo.reduce((k, s) => k + 1 + (s.wantsEnd ? 1 : 0), 0);
       const price = n && f.cost && f.cost.pictureUsd ? ` (about ${usd(n * f.cost.pictureUsd)})` : '';
-      // How the product is drawn: Natural (the AI draws it in the scene's
-      // light) or Exact label (the real photo pasted in). 20 Dec 2026.
-      const looks = [['natural', 'Natural', 'drawn in the scene\'s light'], ['exact', 'Exact label', 'your photo pasted in']];
-      const lookHtml = ['board', 'stop'].includes(f.stage) && !f.hooks.concat(f.shots).some((s) => s.clip) ? `<div class="af-label">Your product</div>
-        <div class="af-kinds af-look" role="radiogroup" aria-label="Your product">${looks.map(([v, l, d]) => `<button type="button" role="radio" aria-checked="${f.productLook === v}" class="af-kind${f.productLook === v ? ' is-on' : ''}" data-look="${v}"><span>${esc(l)} <small class="af-muted">${esc(d)}</small></span></button>`).join('')}</div>` : '';
-      return `${picks}${lookHtml}
+      return `${picks}
         ${f.angle ? `<p class="af-angle">${licon('target', 14)} ${esc(f.angle)}</p>` : ''}
         <div class="af-lane"><h4>Openings <span class="af-muted">one for each version</span></h4><div class="af-row">${f.hooks.map((s, i) => shotHtml(f, s, i, 'open')).join('')}</div></div>
         <div class="af-lane"><h4>Body <span class="af-muted">the same in all three</span></h4><div class="af-row">${f.shots.map((s, i) => shotHtml(f, s, i, 'body')).join('')}
@@ -369,7 +364,6 @@ const AdFilm = (() => {
       if (t.dataset.pick && key) { call(fu('pick'), { key, mediaId: t.dataset.pick }); return; }
       if (t.hasAttribute('data-redo') && key) { run('Drawing the shot again', fu('redo'), { key }); return; }
       if (t.hasAttribute('data-clip-again')) { run('Making the clip again', fu('clip-again'), { key: t.dataset.clipAgain || key }); return; }
-      if (t.dataset.look) { if (t.dataset.look !== f.productLook) call(fu('product-look'), { look: t.dataset.look }); return; }
       if (t.dataset.again) { call(fu('again'), { what: t.dataset.again }); return; }
       if (t.dataset.engine) { call(fu('engine'), { engine: t.dataset.engine }); return; }
       if (t.dataset.move && key) { call(fu('move'), { key, dir: t.dataset.move }); return; }
