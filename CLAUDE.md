@@ -828,7 +828,7 @@ a draft's prompt.
 **Start it**
 1. Follow "Local setup" in `README.md`. Claude Code must be installed and
    signed in, because drafts run through its `claude` command.
-2. Run `npm test`. All 55 suites should pass.
+2. Run `npm test`. All 58 suites should pass.
 3. Run `npm start` and open http://127.0.0.1:3000. Restart after changing
    `server.js` or `.env`.
 4. Read `docs/OWNER_WALKTHROUGH.md` to learn the screens, and

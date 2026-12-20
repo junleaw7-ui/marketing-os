@@ -12,6 +12,7 @@
 const fs = require('fs');
 const path = require('path');
 const { writeSafe } = require('./safe-write');
+const STEPS = require('./action-steps');
 const crypto = require('crypto');
 
 const EXPIRE_HOURS = 72;
@@ -75,16 +76,15 @@ function createActions(root, { onLog = null } = {}) {
   }
 
   // After approval, for actions that complete later (a scheduled post):
-  // record what happened next. Only these moves are allowed:
-  //   scheduled → published | failed | cancelled | scheduled (new time)
-  //   failed → published | scheduled (tried again) | cancelled
-  const LATER = { scheduled: ['published', 'failed', 'cancelled', 'scheduled'], failed: ['published', 'scheduled', 'cancelled', 'failed'] };
+  // record what happened next. Only the moves in action-steps.js from
+  // scheduled or failed are allowed (published, failed, cancelled, a new
+  // time, tried again); approve, reject and expiry happen in decide() alone.
   function update(id, status, { result, payload, by, event } = {}) {
     const item = read(id);
     if (!item) return { error: 'Action not found.', status: 404 };
-    if (!(LATER[item.status] || []).includes(status)) return { error: `This action is ${item.status}; it can't become ${status}.`, status: 409 };
+    if (!STEPS.LATER_FROM.includes(item.status) || !STEPS.canMove(item.status, status)) return { error: `This action is ${item.status}; it can't become ${status}.`, status: 409 };
     if (item.status === status && status !== 'scheduled' && (result === undefined || result === item.result)) return { action: item };
-    item.status = status;
+    STEPS.move(item, status);
     if (result !== undefined) item.result = String(result || '').slice(0, 1000);
     if (payload) { item.payload = payload; item.payloadHash = hash(payload); }
     item.updatedAt = new Date().toISOString();
@@ -123,7 +123,7 @@ function createActions(root, { onLog = null } = {}) {
 
   function expireIfDue(item) {
     if (item.status === 'pending' && Date.parse(item.expiresAt) < Date.now()) {
-      item.status = 'expired';
+      STEPS.move(item, 'expired');
       write(item);
       log('expired', item);
     }
@@ -147,7 +147,7 @@ function createActions(root, { onLog = null } = {}) {
     expireIfDue(item);
     if (item.status !== 'pending') return { error: `This action is already ${item.status}.`, status: 409 };
     if (hash(item.payload) !== item.payloadHash) {
-      item.status = 'failed';
+      STEPS.move(item, 'failed');
       item.result = 'The action changed after it was proposed, so it was not run.';
       write(item);
       log('failed', item, { result: item.result });
@@ -156,13 +156,13 @@ function createActions(root, { onLog = null } = {}) {
     item.decidedAt = new Date().toISOString();
     item.decidedBy = by;
     if (decision === 'reject') {
-      item.status = 'rejected';
+      STEPS.move(item, 'rejected');
       write(item);
       log('rejected', item, { by });
       return { action: item };
     }
     if (decision !== 'approve') return { error: 'Unknown decision.', status: 400 };
-    item.status = 'running';
+    STEPS.move(item, 'running');
     write(item);
     log('approved', item, { by });
     try {
@@ -170,10 +170,10 @@ function createActions(root, { onLog = null } = {}) {
       // action only completes later (a post goes out at its set time).
       const result = await run(item);
       const later = result && typeof result === 'object' && result.status === 'scheduled';
-      item.status = later ? 'scheduled' : 'done';
+      STEPS.move(item, later ? 'scheduled' : 'done');
       item.result = String((later ? result.result : result) || 'Done.').slice(0, 1000);
     } catch (err) {
-      item.status = 'failed';
+      STEPS.move(item, 'failed');
       item.result = String(err.message || err).slice(0, 1000);
     }
     write(item);
@@ -208,7 +208,7 @@ function createActions(root, { onLog = null } = {}) {
         item.payloadHash = hash(payload);
       }
       const out = Object.keys((item.payload && item.payload.posted) || {});
-      item.status = 'failed';
+      STEPS.move(item, 'failed');
       item.result = `Marketing OS stopped while this was going out${out.length ? ` (it did go out on ${out.join(' and ')})` : ''}. Look at ${LOOK[item.connector] || 'the app'} first: send it again only if it is not there.`;
       item.updatedAt = new Date().toISOString();
       write(item);

@@ -13,6 +13,7 @@
     "test:memory": "node scripts/memory-retrieval-test.js",
     "test:meaning": "node scripts/meaning-test.js",
     "test:records-index": "node scripts/records-index-test.js",
+    "test:action-steps": "node scripts/action-steps-test.js",
     "test:ads": "node scripts/ads-test.js",
     "test:tokens": "node scripts/token-expiry-test.js",
     "test:media": "node scripts/media-test.js",
