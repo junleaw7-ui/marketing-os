@@ -17,9 +17,11 @@ the owner's approval (see Scope).
 
 At the start of every session:
 1. Read up to 15 entries of `MEMORY.md`, not the full file. Dashboard runs
-   get the 5 most recent plus older entries relevant to the brief
-   (`memory.js`; `settings.json` → `memory.mode` switches back to the last
-   15 only).
+   get the 5 most recent plus older entries relevant to the brief, by its
+   words (BM25) and by meaning (`memory.js`, `meaning.js`; 20 Dec 2026, the
+   owner's choice). `settings.json` → `memory.mode`: `hybrid` (the default),
+   `retrieval` (words only) or `tail` (the last 15 only); restart after a
+   change.
 2. Read `memory/active-todos.md`.
 3. Read `BRAND.md` before producing any content.
 4. Do not read `memory/obsidian-vault/raw/` or `/wiki/` unless a skill's
@@ -266,7 +268,11 @@ written to `logs/actions.log`, which Business → **Activity** (`activity.js`)
 reads back: what went out, when, who approved it. There is no auto-approve
 for posts or ads and no Outbox page. Anything cut off half-way by a stop is marked failed on
 the next start, never sent again by itself. The design follows pendpost (github.com/pendpost/pendpost, MIT),
-except that approving is never a tool the model can call.
+except that approving is never a tool the model can call. Every status change
+goes through one table (`action-steps.js`, 20 Dec 2026): 9 steps (pending,
+running, done, scheduled, published, failed, rejected, expired, cancelled) and
+the 15 moves allowed between them; any other move is refused. Asked the owner
+and Sent back are marks on a pending action, not steps.
 
 Product photos and videos (`media.js`) are made by the server, not by
 skills. There is no Photos & videos page (15 Dec 2026, the owner's choice):
@@ -760,7 +766,7 @@ PDFs sent along, only the API's web search for competitor and trend finds).
 Posting, sending, connected apps, ads, videos and the cut-out say "This
 needs Marketing OS installed on your own computer". It starts without the
 owner's customers, posts or photos. The owner's computer is not affected.
-Sign-up is off there (`signupOff` in `server.js`), but if a team file is
+Sign-up is off there (`signupOff` in `routes/team.js`), but if a team file is
 brought onto an online copy, its sign-in replaces the access code and
 posting and sending work again, each still approved (`online.js`); so never
 upload `actions/team.json` to it.
@@ -769,7 +775,26 @@ Not yet run on a real host. The Railway set-up (`Dockerfile`) still works;
 computer, through a cloudflared link.
 
 Data files are saved with `writeSafe` (`safe-write.js`), never a plain
-`writeFileSync`. `backup.js` copies everything but `.env` once a day to a
+`writeFileSync`. The files are the record. Each business also has an
+`index.db` (in `memory/` for AP Hair, in its folder for others; node:sqlite
+through `local-index.js`, 20 Dec 2026) holding copies made from them: each
+memory entry's meaning numbers (`meaning.js`: the local model
+Xenova/paraphrase-multilingual-MiniLM-L12-v2, downloaded once to
+`~/.marketing-os/models`, merged with the word ranking by Reciprocal Rank
+Fusion; words only if it is not ready in 15 s) and its customers and messages
+for the Customers word search (`records-index.js`, FTS5 trigram, `GET
+/customers/search`, rebuilt when `customers.json` or `inbox.json` changes).
+Never commit it; delete it and it is made again. Supabase and PostgreSQL were
+weighed and not used (the free plan pauses, and the data would leave the
+computer).
+Routes live in `routes/<area>.js` (20 Dec 2026): each is an express.Router
+made by a function that gets `DEPS`, mounted in `server.js` where its routes
+used to be, so their order is the same. `DEPS` (near the top of `server.js`)
+hands over shared state as getters, read when a request arrives; a route file
+that needs another shared name gets it added there. `server.js` keeps
+start-up, the middleware and sign-in checks, the shared helpers and the
+clocks. Tests that look for a rule in the server's code read `server.js` and
+`routes/` together (`scripts/server-source.js`). `backup.js` copies everything but `.env` once a day to a
 folder outside OneDrive and keeps 14 days (Settings → Daily backup; `npm run
 restore-backup`). `npm test` runs every test; GitHub runs it on each push.
 `npm run check:flow` (needs Playwright, `PLAYWRIGHT=<folder>`) clicks through

@@ -45,12 +45,12 @@ nothing can be posted or sent.
 | Pick a topic for a video | `video-ideas.js` | Tests |
 | Ideas list (Posts → Ideas): from trends, competitor points, saved ads and customer topics; Make from this asks how | `ideas.js`, `public/ideas-view.js` | Tests |
 | Ad film: one idea, three versions (openings A, B, C, the same body), Do it for me / Let me choose / Change the idea first | `ad-film.js`, `public/ad-film-view.js` | Tests with stand-ins for Claude, Gemini and Higgsfield; looked at with a made-up film; never run for real |
-| Ad film's one stop: every picture's product tick, the clip cost, Make first clip, the rest after another click; over the per-video limit only the owner | `ad-film.js`, `overLimitWhy` in `server.js` | Tests |
+| Ad film's one stop: every picture's product tick, the clip cost, Make first clip, the rest after another click; over the per-video limit only the owner | `ad-film.js`, `overLimitWhy` in `routes/ad-film.js` | Tests |
 | Ad film edit: hook on screen 0–2 s, music bed, the owner's real logo on the last 2 s, 1080x1920 15 s | `ffmpegTools.film` in `media.js` | Tried with made-up clips (ffmpeg, 15 Dec 2026) |
 | Versions B and C as test posts; Make next episode; clips zip for CapCut | `server.js`, `ad-film.js` | Tests |
 | Your model (front, side, back) and Your looks, used again in later films | `ad-film.js` | Tests |
 | Music beds made on this computer (simple tones, not songs) or the owner's own file | `music.js` | Four beds made by ffmpeg, 15 Dec 2026 |
-| Make the videos for me (Posts): an Ad film for each video post of the week, up to its stop | `/films/week` in `server.js` | Built; not run |
+| Make the videos for me (Posts): an Ad film for each video post of the week, up to its stop | `/films/week` in `routes/ad-film.js` | Built; not run |
 | Logo on Brand profile; AI videos limit in Settings | `public/ad-film-view.js` | Built; not looked at |
 
 ## Going out
