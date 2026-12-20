@@ -994,6 +994,24 @@ function runSkill(args, done) {
     .then((meaning) => runSkillNow(args, done, meaning), () => runSkillNow(args, done, null));
 }
 
+// The post a run writes for: its app comes from the post itself, so a post
+// with its own brief is never asked "which platform?". No app on the post:
+// the model picks the best one for this business and says which.
+function postBlockFor(business, taskId) {
+  if (typeof taskId !== 'string' || !taskId) return '';
+  let t = null;
+  try { t = PLANS.allTasks(business).find((x) => x.id === taskId); } catch (err) { t = null; }
+  if (!t) return '';
+  const app = oneLine(t.platform || '', 60);
+  return [
+    `--- THIS POST ---`,
+    app ? `Platform: ${app} (the post is for this app; write for it, do not ask)` : `Platform: not chosen. Do not ask: pick the one app that suits this business and this post best, from BRAND.md and the records above, and name it on the Platform: line.`,
+    t.video ? `Kind: a video post. Write its caption only (the video's own lines are made in its Video step).` : '',
+    t.topic ? `Topic: ${oneLine(t.topic, 200)}` : '',
+    `--- END THIS POST ---`,
+  ].filter(Boolean).join('\n');
+}
+
 function runSkillNow({ skillName, brief, clientName, referenceFile, taskId, referenceNote, adsBlock, files, doing }, done, meaning) {
   const startedAt = Date.now();
 
@@ -1109,6 +1127,7 @@ function runSkillNow({ skillName, brief, clientName, referenceFile, taskId, refe
     referenceBlock,
     attached.block,
     adsBlock || '',
+    postBlockFor(isClientRun ? clientName : '', taskId),
     ``,
     `Brief: ${brief}`,
   ].join('\n');

@@ -4940,6 +4940,15 @@ async function usePostWords(card, t, rerender) {
   state.history = null;
   state.focusPostId = t.id;
   const next = t.post.picture.needed && !(t.post.picture.media && t.post.picture.media.usable) ? 'the picture' : isSendPost(t) ? 'send it' : 'post it';
+  // Make from this: the words came first; the Ad film picked there opens now.
+  const film = state.pendingAdFilm && state.pendingAdFilm.taskId === t.id && state.pendingAdFilm.client === state.activeClient ? state.pendingAdFilm : null;
+  if (film) {
+    state.pendingAdFilm = null;
+    showToast('Saved. Next: the video.', 'success');
+    rerender();
+    openAdFilm(film);
+    return;
+  }
   showToast(`${data.learned ? 'Saved. Your changes will shape later drafts.' : 'Saved.'} Next: ${next}.`, 'success');
   rerender();
 }

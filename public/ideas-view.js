@@ -7,7 +7,8 @@
  *   Do it for me          → the Ad film runs by itself up to the cost stop
  *   Let me choose         → picture cards: Scene, Person, Mood, Pose
  *   Change the idea first → My own idea, already filled in
- * then opens that post's Ad film (ad-film-view.js) over the page.
+ * then opens the new post on Posts and writes its caption first; the Ad
+ * film (ad-film-view.js) opens over the page once the words are used.
  *
  * Design references from the Component Library, rebuilt in plain JS: Data
  * Catalogue (the same items as picture cards, a filter row above), Pricing
@@ -61,7 +62,10 @@ function ideaMakeSheet(idea, { onDone } = {}) {
       const out = await postDashboard(`/ideas/${encodeURIComponent(idea.id)}/make`, { clientName: state.activeClient, kind });
       m.close();
       if (onDone) onDone();
-      openAdFilm({ taskId: out.taskId, topic: out.topic, way: b.dataset.way, kind: out.kind, idea: out.idea });
+      // Words first, then the video: the caption is written on the post now,
+      // and the Ad film picked here opens once the person clicks Use this.
+      state.pendingAdFilm = { client: state.activeClient, taskId: out.taskId, topic: out.topic, way: b.dataset.way, kind: out.kind, idea: out.idea };
+      location.hash = `#/posts?write=${encodeURIComponent(out.taskId)}`;
     } catch (err) {
       m.body.querySelectorAll('[data-way]').forEach((x) => { x.disabled = false; });
       showToast(err.message, 'error');

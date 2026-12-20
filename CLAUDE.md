@@ -362,7 +362,10 @@ version: the structure only, never their words, people, music, logo or name)
 and, by themselves, customer topics written about 3+ times in 30 days, Use it
 trends and Winner ads; Plan my week reads open ideas first. Make from this
 asks Do it for me / Let me choose / Change the idea first and starts a video
-post. The **Ad film** (`ad-film.js`, `public/ad-film-view.js`; in a video
+post: words first (its caption is written on Posts), and the Ad film picked
+opens once the person clicks Use this (20 Dec 2026, the owner's choice). A
+post's own app is put in every draft of it (`postBlockFor` in `server.js`);
+with no app, the model picks the best one and never asks. The **Ad film** (`ad-film.js`, `public/ad-film-view.js`; in a video
 post's Video step, the fourth kind beside Moving photos, AI opening and All
 AI, with one short clip as a link under them) is a 15-second film in three versions with three
 openings and the same 4-shot body. Something really happens in every shot (17

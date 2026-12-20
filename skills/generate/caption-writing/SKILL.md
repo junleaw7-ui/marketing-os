@@ -30,7 +30,11 @@ the dashboard, using that business's `BRAND.md`.
 - Optional: occasion (e.g. Hari Raya, CNY, Deepavali, Merdeka, 11.11,
   school holidays)
 
-If the platform or topic is missing, ask for it instead of guessing.
+If the platform is missing, never ask for it: choose the one app that
+suits this business best for this topic, from `BRAND.md`, what the
+business's records show and the kind of post (a video post: Instagram
+Reels unless the records point elsewhere), and name it on the
+`Platform:` line. If the topic is missing, ask for it.
 
 ## Process
 
