@@ -204,12 +204,11 @@ Only posts that need a picture show an empty photo area.
    product (good light, whole product in view, label not covered), or pick
    one you uploaded before.
 3. Under **2. New picture**, type your idea in a few words (or leave it
-   empty), then click **Make** (up to a minute). The new picture shows on the left, the
-   way Instagram or Facebook would show it.
-4. Each AI result shows **Needs your check**. Click **Compare and check**:
-   your real photo and the AI photo side by side. Tick **The product looks
-   the same as my real one** only if it does, then **Save**. If not,
-   **Delete** it and make another.
+   empty; **+** adds a screenshot of a look you like), then click **Make** (up
+   to a minute). The new picture shows on the left, the way Instagram or
+   Facebook would show it.
+4. Look at it closely: the label, the shape and the colour must match your
+   real product. If anything is wrong, **Delete** it and make another.
 5. What you make here is added to the post. Already have the picture?
    Pick it with **Change photo** and click **Add to this post**. Close the sheet (**×** or **Back to
    this post**) to see the card again.
@@ -254,10 +253,8 @@ off-brand lines. It suggests fixes; you decide.
 **Do this first** is the most urgent thing only you can do, with one button: a
 post that didn't go out (**See why**), something waiting for your OK (**Look
 and approve** opens it over Home), messages to answer (**Open Messages**).
-**Also needs you** holds the rest in up to four boxes: Posts, Check AI work,
-Customers and Set-up (the owner only). **Check all** shows the AI photos and
-videos one after another; **Skip** leaves one for later. When it says **All
-clear**, you are done.
+**Also needs you** holds the rest in up to three boxes: Posts, Customers and
+Set-up (the owner only). When it says **All clear**, you are done.
 
 **How did it do?** lists posts that are out and need their numbers typed.
 **Add the numbers** opens the post: type them in one line, for example
@@ -324,30 +321,28 @@ an event) or **Make a short video**, which writes a **script** and then a
    trend, each with three opening lines. Tap the line you like (or skip it),
    then **Write my draft**: the script starts with that line. If your trend or
    competitor checks are old, the page offers to check again first.
-2. Open **Photos & videos** for the post and pick your real product photo in
-   step 1. In the video step pick **15-second video**.
-3. Type what the video is about in a few words (or nothing), and pick one:
-   **Moving photos** (free: slow zooms over your own photos, your product
-   exactly as it is), **AI opening** (about US$0.63: the first 5 seconds move
-   with AI) or **All AI** (about US$1.89). Click **Make my video**; a paid
-   choice asks once more with the price.
-4. You get one 15-second video in three parts: a question or problem, what
-   the product is, and what to do next. A voice says each line and the words
-   show on screen. Under it you see whether the voice said every line
-   exactly; if not, it quotes what it said.
-5. To change the words, open **Write the words myself** (at most 11 words a
-   line) and click **Make again with these words**. Only the changed lines
-   are recorded again; the pictures stay. It is free.
-6. **Compare and check** the video against your real product before using
-   it. **Try another opening** makes only a new first part; **Add video B as
-   a test post** puts it on a copy of the post. Post both; Insights compares
-   them only after the same number of days.
+2. Click **Use this** on the caption, then **Add a video** on the post. Pick
+   your real product photo. The video is an **Ad film** (15 seconds):
+   - **How**: the kind of film, **Do it for me** or **Let me choose**, and the
+     film's idea in a few words. Click **Sketch the openings**.
+   - **Opening**: three openings drawn small on one picture. **Pick this** on
+     the one you like, or **Change this** and write what to change (**+** adds
+     a screenshot). **Generate** shows the cost now and after the change.
+     **Show me 3 others** writes three new ones. Then **Use this opening**.
+   - **Storyboard**: the opening, four shots and the end screen with your
+     logo. **Change this shot** and write what to change, or change all shots.
+     The bar shows the price of the clips; **Make first clip** makes only one.
+   - **First clip**: watch it. Write what should change and **Generate**, or
+     **Make the rest**.
+   - **Done**: the film is on the post. Watch it before posting. **Try another
+     opening** (optional) makes a test post with a new opening.
+3. Clips are made on Higgsfield (Kling 4.0) and cost money: nothing paid runs
+   until you click it, and the price is shown first.
 
 AI photos keep your real product: the AI makes the scene, then your own
 product is cut out of your photo and put back into it, so the label and small
 print stay exactly as they are. The first time takes a few minutes. When the
-product in the scene is turned or partly hidden, the AI's copy is kept and the
-check says so.
+product in the scene is turned or partly hidden, the AI's copy is kept.
 
 ### Plan my week (Posts)
 

@@ -8,6 +8,9 @@
  * profile. One post per kind of draft: Instagram + Facebook share one
  * caption; WhatsApp is a broadcast, so it gets its own.
  */
+
+// What + in New post's What box takes (files.js reads each kind).
+const NP_FILE_TYPES = '.jpg,.jpeg,.png,.webp,.gif,.pdf,.docx,.xlsx,.csv,.txt,.md,.mp4,.mov,.webm,.m4v';
 (function () {
   const TILE_COLORS = ['var(--tomato-soft)', 'var(--sky)', 'var(--sun-soft)', 'var(--mint)', 'var(--violet-soft)', 'var(--peach)'];
   const START_ICONS = {
@@ -130,7 +133,7 @@
                 <button type="button" class="np-item np-item-add" data-add-item>${licon('plus', 24)}<b>Add to shop</b></button>
               </div>
               <p class="np-or">or type it</p>` : ''}
-            <input type="text" id="np-other" class="np-input" value="${escapeHtml(st.other)}" placeholder="${escapeHtml((s.fields.find((f) => f.id === 'what') || {}).placeholder || '')}" autocomplete="off">
+            ${CHATBOX.html({ id: 'np', inputId: 'np-other', rows: 2, value: st.other, placeholder: (s.fields.find((f) => f.id === 'what') || {}).placeholder || '', accept: NP_FILE_TYPES })}
           </section>` : ''}
 
           ${s.id === 'video' ? `
@@ -182,12 +185,6 @@
             </div>`}
             <textarea class="np-input" id="np-extra" rows="2" placeholder="${escapeHtml((s.fields.find((f) => f.id === 'extra') || {}).placeholder || 'Anything else')}"></textarea>
           </section>` : ''}
-
-          <section class="np-sec np-files">
-            <button type="button" class="secondary-btn" id="np-file-add">${licon('paperclip', 16)} Add a photo or file</button>
-            <input type="file" id="np-file-input" multiple hidden accept=".jpg,.jpeg,.png,.webp,.gif,.pdf,.docx,.xlsx,.csv,.txt,.md,.mp4,.mov,.webm,.m4v">
-            <ul class="file-chips" id="np-file-list" hidden></ul>
-          </section>
 
           <div class="modal-actions np-foot">
             <button type="button" class="ghost-btn" id="np-back">${licon('chevron-left', 16)} Back</button>
@@ -253,32 +250,30 @@
       $('#np-back').addEventListener('click', () => { product = null; stepOne(); });
       const topics = s.id === 'video' ? mountTopics($('#np-topics'), client, () => values(), () => m.close()) : null;
 
-      // Files go up straight away and go with the draft (files.js).
-      const listEl = $('#np-file-list');
-      const paintFiles = () => {
-        listEl.hidden = !files.length;
-        listEl.innerHTML = files.map((f, i) => `<li class="file-chip${f.uploading ? ' is-uploading' : ''}"><span class="file-chip-name">${escapeHtml(f.name)}</span><span class="file-chip-meta">${f.uploading ? 'Adding…' : escapeHtml(f.label || '')}</span>${f.uploading ? '' : `<button type="button" class="file-chip-remove" data-rm="${i}" aria-label="Remove ${escapeHtml(f.name)}">×</button>`}</li>`).join('');
-        listEl.querySelectorAll('[data-rm]').forEach((b) => b.addEventListener('click', () => {
-          const [f] = files.splice(Number(b.dataset.rm), 1);
-          paintFiles();
-          if (f && f.id) postDashboard(`/files/${encodeURIComponent(f.id)}/delete`, { clientName: client }).catch(() => {});
-        }));
-      };
-      const fileInput = $('#np-file-input');
-      $('#np-file-add').addEventListener('click', () => fileInput.click());
-      fileInput.addEventListener('change', async () => {
-        for (const file of Array.from(fileInput.files || [])) {
-          if (files.length >= PANEL_FILE_LIMIT) { showToast(`Up to ${PANEL_FILE_LIMIT} files per post.`, 'error'); break; }
-          const entry = { name: file.name, uploading: true };
-          files.push(entry); paintFiles();
-          try {
+      // Files go up straight away and go with the draft (files.js). They are
+      // added with + in the What box (chat-box.js), or pasted or dragged in.
+      const npBox = m.body.querySelector('.cbx[data-cbx="np"]');
+      if (npBox) CHATBOX.wire(npBox, {
+        onFiles: async (picked) => {
+          const chips = [];
+          for (const file of picked) {
+            if (files.length >= PANEL_FILE_LIMIT) { showToast(`Up to ${PANEL_FILE_LIMIT} files per post.`, 'error'); break; }
             // eslint-disable-next-line no-await-in-loop
             const out = await postDashboard('/files/upload', { clientName: client, name: file.name, data: await readFileBase64(file) });
-            Object.assign(entry, out.file, { uploading: false });
-          } catch (err) { files.splice(files.indexOf(entry), 1); showToast(err.message, 'error'); }
-          paintFiles();
-        }
-        fileInput.value = '';
+            files.push(out.file);
+            chips.push({ id: out.file.id, name: file.name, thumb: /^image\//.test(file.type) ? URL.createObjectURL(file) : '' });
+          }
+          return chips;
+        },
+        onInput: ({ files: kept }) => {
+          const ids = new Set(kept.map((c) => c.id));
+          for (let i = files.length - 1; i >= 0; i -= 1) {
+            if (files[i] && files[i].id && !ids.has(files[i].id)) {
+              const [f] = files.splice(i, 1);
+              postDashboard(`/files/${encodeURIComponent(f.id)}/delete`, { clientName: client }).catch(() => {});
+            }
+          }
+        },
       });
 
       // Apps that share a kind of draft go on one post.

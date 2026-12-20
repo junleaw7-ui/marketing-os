@@ -282,9 +282,11 @@ first on a video post; uploaded photos stay saved and every post's photo
 picker shows them. In short: the owner uploads a real product
 photo, and on the owner's click Gemini puts that product in a new scene
 and Higgsfield turns a photo into a short clip. No skill gets these
-tools. A picture downloads as a JPEG (`toJpeg`). Every AI photo or video stays "needs check" until the owner
-confirms the product looks the same as the real one; only then can it be
-scheduled or animated. Image Generation's rule still holds: the product
+tools. A picture downloads as a JPEG (`toJpeg`). **There is no product check**
+(21 Dec 2026, the owner's choice: "the user can check themself through
+watching"): an AI photo or video can be used at once, there is no compare
+window, badge or Check AI work on Home, and `media.js` reads an old
+"pending" as "ok". Image Generation's rule still holds: the product
 itself is never invented, only the scene around it. The owner types one
 idea in a few words (or none) and clicks Make. Behind it the server asks
 Claude for the real prompt (`media-prompts.js`, never shown): it looks at the
@@ -293,18 +295,27 @@ photo (same idea, different looks) or the movement for a video, drops
 sentences that would spoil the result, and `media.js` adds the
 product-keeping rules. If that fails, the owner's own words are used. What is made shows on the left of its own
 step inside an Instagram or Facebook frame (`appFrameHtml` in
-`postpreview.js`), with the controls on the right, its check under it and
+`postpreview.js`), with the controls on the right and
 small pictures of earlier ones; there is no list at the bottom of the page.
 The `image-generation` skill writes an idea for that box,
 and the empty photo area in a post's preview (**Add a photo**, only on posts
 that need one) opens the photo tools over that post. There is
-no Picture box on the card; once an AI picture is there, its check is.
+no Picture box on the card. A post's video plays in place without sound, and
+a click opens it big with sound (`pv-play`, 21 Dec 2026).
+**One chat box** (`public/chat-box.js`, 21 Dec 2026, the owner's choice): the
+words, **+** at the bottom left (opens the files at once; a pasted screenshot or
+a dragged picture works too, without being shown) and the microphone inside at
+the bottom right. It is in New post's What box (it replaced Add a photo or
+file), a post's Words **What should change?** (the rewrite reads the file), the
+photo tools' idea (a screenshot is sent to Gemini as the look to follow, never a
+product to copy), every Ad film step and Ask AI; not in the Inbox reply, the
+spoken lines, the Results line, search or set up. A screenshot added for an
+idea is kept as a reference (`ref`) and left out of the photo lists.
 **Every AI picture is natural** (20 Dec 2026, the owner's choice after the
 pasted bottle in the first paid Ad film looked stuck on; `settings.json`
 `media.keepRealProduct: false`): Gemini draws the product from the real photo in
-the scene's own light, nothing is cut out or pasted, and each check says "The AI
-drew your product here … Compare the label and the small print closely". A
-checked natural photo may go into a video. The cut-and-paste way below stays in
+the scene's own light, nothing is cut out or pasted. A natural photo may go
+into a video. The cut-and-paste way below stays in
 the code, off; setting `keepRealProduct` to true brings it back.
 Before that, AI photos kept the real product (12 Dec 2026, `cutout.js`): the product is cut
 out of the owner's photo once (BiRefNet_lite through `onnxruntime-node`, in a
@@ -318,13 +329,15 @@ the real product goes back on the same spot (or where the model moved its
 copy). **Let the AI pose it** (the photo tools → Your product) is the old way:
 when the product there is turned or partly hidden, the AI's copy is kept with
 a reason for the check. Videos only use uploads or photos with the real product back.
-A short video is **one idea, one video** (12 Dec 2026, `public/video-plan.js`,
+**Since 21 Dec 2026 the Video step offers only the Ad film** (the owner's
+choice); the kinds below are no longer offered, and videos made with them stay
+on their posts. Before that, a short video was **one idea, one video** (12 Dec 2026, `public/video-plan.js`,
 `makeVideo` in `media.js`, `POST /media/make-video`): the owner types an idea
 and picks Moving photos (free zooms), AI opening (one Kling 4.0 clip) or All AI
 (three). Claude writes three lines, Hook, Show, Ask, at most 11 words each
 (`buildPlanAsk`/`readPlan` in `media-prompts.js`); Gemini TTS says the exact
 words, a listen-back checks them, ffmpeg burns them in and joins 15 s at
-1080x1920. The made video is "needs check". Changing the words re-records only
+1080x1920. Changing the words re-records only
 those lines; **Try another opening** remakes only the Hook; **Add video B as a
 test post** copies the post (`testOf`), and What to do next compares the two
 only after the same number of days (`nextsteps.js`). The older shot-by-shot
@@ -365,18 +378,28 @@ asks Do it for me / Let me choose / Change the idea first and starts a video
 post: words first (its caption is written on Posts), and the Ad film picked
 opens once the person clicks Use this (20 Dec 2026, the owner's choice). A
 post's own app is put in every draft of it (`postBlockFor` in `server.js`);
-with no app, the model picks the best one and never asks. The **Ad film** (`ad-film.js`, `public/ad-film-view.js`; in a video
-post's Video step, the fourth kind beside Moving photos, AI opening and All
-AI, with one short clip as a link under them) is a 15-second film in three versions with three
-openings and the same 4-shot body. Something really happens in every shot (17
+with no app, the model picks the best one and never asks. The **Ad film** (`ad-film.js`, `public/ad-film-view.js`; a video
+post's Video step, the only kind since 21 Dec 2026) is a 15-second film:
+an opening and a 4-shot body. Since 21 Dec 2026 (the owner's choice after a
+mockup) it is **one film**, in five steps: How (kind, Do it for me or Let me
+choose, the idea), **Opening** (three openings sketched small on one cheap
+picture, no letters; Pick this, Change this with a note or a screenshot, Show
+me 3 others, Let the AI pick; `sketchOpenings`, `changeSketch`,
+`otherOpenings`, `pickOpening`), **Storyboard** (the opening in use, the shots
+and a free end screen; Change this shot or all shots, `changeShots`), **First
+clip** (what should change in it, `clip-again` with a note) and **Done**, where
+**Try another opening** is optional and becomes a test post (`anotherOpening`).
+Each step has one chat box whose **Generate** shows only once something is
+written and gives the cost now and after the change; the header shows the
+estimated cost. Clips always come from Higgsfield (Kling 4.0); there is no
+choice of maker. The opening line on the film is smaller, with no box, about
+two thirds down (`FILM_HOOK_Y`). Films made before keep their three versions. Something really happens in every shot (17
 Dec 2026, the owner's choice: the first film was only zooms): Claude plans one
 action a shot and how it ends (a camera move alone is refused, `onlyCamera`),
 Gemini draws all shots small on one plan sheet so the person, place and light
 match, then each shot's first and last moment at 2K with the real product
 (`drawPicture` in `media.js`), looks at the first one and draws a bad one once
-more. The one stop shows every picture's product tick, the cost, who makes the
-clips (**Kling 4.0** on Higgsfield credit or **Gemini Omni** on the Gemini key)
-and **Make first clip**; Gemini says under each clip whether it moves and the
+more. The storyboard shows the cost of the clips and **Make first clip**; Gemini says under each clip whether it moves and the
 label stayed right, and **Make this clip again** remakes one; the other clips are made only after **Make the
 rest**. Over the per-video limit (Settings → AI videos, the owner's) only the
 owner can make clips. ffmpeg joins each version with shorter cuts, the hook on screen for 2
@@ -386,12 +409,11 @@ owner's real logo (Brand profile → Logo) and a few words; there is no
 voice-over. Version A goes on the post, B and C become
 its test posts; **Make next episode** keeps the look and the person. A picked
 person is kept as **Your model** (front, side, back) and picked scenes as
-**Your looks**. Each version stays "needs check". A video made with AI is
+**Your looks**. A video made with AI is
 marked as synthetic on YouTube, and the Post step reminds the person to switch
 on the other apps' AI label. Let me choose shows the picks in a row (picture,
 words, Change until the shots are drawn), "3 of 4" beside each question and the
-price on each Draw button; the stop's **Check them one by one** opens every
-unchecked picture in the compare window in turn (20 Dec 2026). On 20 Dec two
+price on each Draw button (20 Dec 2026). On 20 Dec two
 films for AP Hair were planned and drawn for real (Claude and Gemini, about
 US$3); the second (Let me choose, natural product) became the first real Ad
 film: 7 Kling 4.0 clips on Higgsfield (about US$2.64) joined into versions A, B
@@ -579,8 +601,8 @@ open to their pages, then Customers, then the business being worked on.
 Its button or Ctrl B hides it completely, and a slim bar with the page name
 takes its place. The menu (15 Dec 2026): Home (This week; `public/home-view.js`, `buildHome`
 in `needs.js`, redone 15 Dec after the owner found it messy: three numbers,
-**Do this first** (the most urgent thing; approve and AI checks open over Home),
-**Also needs you** in boxes Posts, Check AI work, Customers and Set-up (the
+**Do this first** (the most urgent thing; approve opens over Home),
+**Also needs you** in boxes Posts, Customers and Set-up (the
 owner's only), the week as seven days in the Calendar's colours, each post with
 its next step in words, then **How did it do?** for posts whose numbers a person
 types; New post is the only black button; an AI check that is a post's next step
@@ -598,8 +620,7 @@ auto-reply, whose Switch it on turns an app's messages on right there),
 **Ads and videos** and **Apps and team** (connected apps, AI keys, sending and
 posting, team, Save from Chrome, About this system). A switch or a pick saves
 at once; a card with typed boxes has one **Save changes** that wakes up only
-once something changed. Check AI work on Home counts only AI pictures and
-videos that are on a post not yet done. Customers' code is in
+once something changed. Customers' code is in
 `public/customers-view.js`. **Past posts**
 (`public/past-posts.js`, `GET /past-posts`; it replaced All drafts on 15
 Dec 2026) shows only posts that went out, newest first, with picture, app,
@@ -699,7 +720,11 @@ only the numbers it counted (posts by app over 90 days, each post, messages,
 topics, sales, followers, what past posts showed) and the brand profile; a
 number in the answer that is not in them becomes "–". Each answer says whether
 it fits the business and offers at most two buttons, only to open a listed
-page or start a post. Nothing posts, sends or spends from it. Rules guard, AI
+page or start a post. Since 21 Dec 2026 (the owner's choice) an answer is one
+bold line, at most 3 points and the numbers it used ("From your numbers"),
+with a fit pill and one main button; while it works a spinner shows the real
+steps and Stop (stops waiting); the questions to start with follow the page,
+and + adds a screenshot or file. Nothing posts, sends or spends from it. Rules guard, AI
 suggests: Overview's **Do this first** stays a fixed-rule card, with **Ask AI
 what else** beside it.
 **Fits your business?** (`fit-check.js`, `public/fit-check-view.js`) is a

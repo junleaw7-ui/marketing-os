@@ -321,7 +321,10 @@ module.exports = function insightsRoutes(d) {
       .map((h) => ({ who: h && h.who === 'ai' ? 'ai' : 'owner', text: String((h && h.text) || '').slice(0, 600) }));
     d.RUNS.step('Reading your numbers');
     const facts = await askFacts(b);
-    const ask = ASK_AI.buildPrompt({ question, page: String(body.page || '').slice(0, 60), history, facts, brand: d.brandOf(b), business: d.businessLabel(b), today: todayIso() });
+    // A screenshot or file added with + (files.js ids, this business only).
+    const attached = Array.isArray(body.files) && body.files.length ? d.FILES.forRun(b, body.files).block : '';
+    if (attached) d.RUNS.step('Reading what you added');
+    const ask = ASK_AI.buildPrompt({ question, page: String(body.page || '').slice(0, 60), history, facts, brand: d.brandOf(b), business: d.businessLabel(b), today: todayIso(), attached });
     d.RUNS.step('Thinking');
     const startedAt = Date.now();
     return new Promise((resolve) => {

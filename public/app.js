@@ -4390,7 +4390,8 @@ function postWordsStep(t) {
       <div class="pw-needs" hidden></div>
       <div class="pw-revise" hidden>
         <label class="pw-label" for="pwr-${escapeHtml(t.id)}">What should change?</label>
-        <div class="panel-revise-row"><input type="text" class="pw-revise-notes" id="pwr-${escapeHtml(t.id)}" autocomplete="off" placeholder="e.g. shorter, drop the price, more casual">${postBtn('rewrite', 'Rewrite', true)}</div>
+        ${CHATBOX.html({ id: 'pw', inputId: `pwr-${t.id}`, cls: 'pw-revise-notes', rows: 2, placeholder: 'e.g. shorter, drop the price, more casual', accept: 'image/*,.pdf' })}
+        <div class="studio-row">${postBtn('rewrite', 'Rewrite', true)}</div>
       </div>
       <div class="studio-row">${postBtn('use-words', w.stage === 'draft' ? 'Use this' : 'Use the changes', true)}${postBtn('ask-changes', 'Ask for changes')}<button type="button" class="link-btn" data-act="write">Write again</button></div>`)
       // The editor gets the card's full width.
@@ -4868,7 +4869,7 @@ function revisePostWords(card) {
   if (!notes) { fieldError(input, 'Say what you want changed first.'); return; }
   RUNS.start({
     key: cardRewriteKey(card), label: 'Rewriting a post', detail: notes.slice(0, 60), href: '#/posts', client: state.activeClient,
-    url: `/history/${encodeURIComponent(editor.dataset.file)}/revise`, body: { notes, currentText: postWordsFull(card) },
+    url: `/history/${encodeURIComponent(editor.dataset.file)}/revise`, body: { notes, currentText: postWordsFull(card), clientName: state.activeClient, files: card.pwChat ? card.pwChat.files().map((f) => f.id) : [] },
     meta: { notes, postId: card.dataset.task },
   });
 }
@@ -4897,6 +4898,7 @@ function bindCardRewrite(card) {
       editor.value = card.pwSplit ? card.pwSplit.post : revised;
       (card.pwNotes = card.pwNotes || []).push(run.meta.notes);
       input.value = '';
+      if (card.pwChat) card.pwChat.clear();
       card.querySelector('.pw-revise').hidden = true;
       renderPostNeeds(card);
       showToast('Rewritten. Check it, then click Use this.', 'success');
@@ -5074,6 +5076,9 @@ function wirePostCards(el, plan, client, rerender, sched = {}) {
       loadPostWords(card);
       loadAudience(card, t);
       const reviseInput = card.querySelector('.pw-revise-notes');
+      // + beside the words: a screenshot or file to show what should change.
+      const pwBox = card.querySelector('.cbx[data-cbx="pw"]');
+      card.pwChat = pwBox ? CHATBOX.wire(pwBox, { onFiles: CHATBOX.uploadFiles }) : null;
       if (reviseInput) {
         reviseInput.addEventListener('keydown', (e) => {
           if (e.key === 'Enter') { e.preventDefault(); revisePostWords(card, client).catch((err) => showToast(err.message, 'error')); }
@@ -6173,6 +6178,15 @@ function wirePhotoPicker(root, onPick) {
   });
 }
 
+// A post's video plays in place (postpreview.js); a click on it opens it big.
+document.addEventListener('click', (e) => {
+  const v = e.target.closest && e.target.closest('video.pv-play[data-zoom-src]');
+  if (!v) return;
+  e.preventDefault();
+  e.stopPropagation();
+  openZoom(v.dataset.zoomSrc, 'video');
+}, true);
+
 // See a photo or video big over a blurred page. Click outside, the close
 // button or Escape closes it.
 function openZoom(src, kind) {
@@ -6266,9 +6280,7 @@ async function renderStudio(view, opts = {}) {
         <div class="studio-show" id="st-show-photo"></div>
         <div class="studio-form">
         <div class="studio-chips" role="radiogroup" aria-label="Kind of photo">${radio('st-preset', Object.entries(st.presets).map(([id, p]) => [id, p.label]))}</div>
-        <label class="brief-label" for="st-scene">Your idea, in a few words (optional)
-          <textarea class="brief-input" id="st-scene" rows="4" maxlength="400"></textarea>
-        </label>
+        ${CHATBOX.html({ id: 'scene', inputId: 'st-scene', label: 'Your idea, in a few words (optional)', rows: 3 })}
         <div class="studio-row">
           <label class="brief-label">Size
             <select id="st-aspect">${Object.entries(st.aspects).map(([v, l]) => `<option value="${escapeHtml(v)}">${escapeHtml(l)}</option>`).join('')}</select>
@@ -6330,6 +6342,10 @@ async function renderStudio(view, opts = {}) {
   const videoBtn = view.querySelector('#st-video');
   const confirmEl = view.querySelector('#st-video-confirm');
   const sceneEl = view.querySelector('#st-scene');
+  sceneEl.maxLength = 400;
+  // + beside the idea: a screenshot of the look wanted (never a product to copy).
+  const sceneBox = view.querySelector('.cbx[data-cbx="scene"]');
+  const sceneChat = sceneBox ? CHATBOX.wire(sceneBox) : null;
   const preset = () => (view.querySelector('input[name="st-preset"]:checked') || {}).value;
   const motion = () => (view.querySelector('input[name="st-motion"]:checked') || {}).value;
   // Which draft and post the next photo or video is made for (stored only).
@@ -6471,6 +6487,7 @@ async function renderStudio(view, opts = {}) {
       ...runFor, key: photosKey, label: 'Making your photos', url: '/media/images',
       body: {
         clientName: client, sourceId: sel.id, preset: preset(), scene: sceneEl.value,
+        refId: sceneChat && sceneChat.files()[0] ? sceneChat.files()[0].id : '',
         aspect: view.querySelector('#st-aspect').value, count: Number(view.querySelector('#st-count').value),
         pose: (view.querySelector('#st-pose') || {}).value || 'exact',
         ...madeFor(),

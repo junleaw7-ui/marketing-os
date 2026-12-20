@@ -5,19 +5,35 @@
  * most two buttons that open a page or start a post. Nothing is posted, sent
  * or spent from here.
  *
+ * 21 Dec 2026 (the owner's choice, "too messy and blur"): while it works it
+ * shows a spinner with the real steps and Stop; an answer is one bold line,
+ * at most 3 short points, the numbers it used in a "From your numbers" box,
+ * a fit pill and one main button. The questions to start with follow the
+ * page. The box is the same chat box as everywhere (chat-box.js): + for a
+ * screenshot or file, the microphone, send.
+ *
  * Layout follows the Component Library's Drawer (a sheet that slides up on a
  * phone) and the side sheet it pairs with on wider screens; the launcher sits
  * at the bottom right, and the list of running jobs moves up above it.
  */
 (function () {
   const esc = (s) => escapeHtml(String(s == null ? '' : s));
-  const TRY = [
-    'What should I post this week?',
-    'Why does Instagram get more views than Facebook?',
-    'What do customers ask about most?',
-    'Which post did best, and why?',
-  ];
-  const FIT = { yes: ['circle-check', 'Fits your business'], partly: ['circle-alert', 'Partly fits your business'], no: ['circle-alert', 'Does not fit your business'] };
+  // Questions to start with, by page (the first part of the address).
+  const TRY = {
+    '': ['What should I do first today?', 'What should I post this week?', 'Which post did best, and why?'],
+    posts: ['What should I post this week?', 'Which post did best, and why?', 'Which app should this post go on?'],
+    insights: ['Why does Instagram get more views than Facebook?', 'Which post did best, and why?', 'What do my numbers say I should change?'],
+    inbox: ['What do customers ask about most?', 'Which questions should I answer in a post?', 'How fast do I reply?'],
+    customers: ['Who may buy again soon?', 'What do customers ask about most?', 'How do I get more repeat customers?'],
+    competitors: ['What are my competitors doing that I am not?', 'Which competitor idea fits my business?', 'What should I post this week?'],
+    ads: ['Is my ad money well spent?', 'Which post should I advertise?', 'What should I post this week?'],
+  };
+  const PAGE_OF = { calendar: 'posts', ideas: 'posts', 'past-posts': 'posts', overview: 'insights', trends: 'competitors', sales: 'insights', 'ad-results': 'ads' };
+  const tryFor = () => {
+    const h = (location.hash || '#/').replace(/^#\/?/, '').split(/[?/]/)[0];
+    return TRY[PAGE_OF[h] || h] || TRY[''];
+  };
+  const FIT = { yes: ['circle-check', 'Fits your business'], partly: ['circle-alert', 'Partly fits'], no: ['circle-alert', 'Does not fit'] };
   const pageName = () => {
     const h = (location.hash || '#/').split('?')[0];
     const t = document.querySelector('.page-title, h1');
@@ -29,17 +45,35 @@
 
   let root = null;
   let open = false;
+  let chat = null;
 
   function client() { return (typeof state !== 'undefined' && state.activeClient) || ''; }
 
   function bubble(m) {
-    if (m.who === 'owner') return `<div class="ask-msg is-owner">${esc(m.text)}</div>`;
+    if (m.who === 'owner') return `<div class="ask-msg is-owner">${esc(m.text)}${m.files ? `<span class="ask-files">${licon('paperclip', 12)} ${esc(m.files)}</span>` : ''}</div>`;
+    if (m.stopped) return `<div class="ask-msg is-ai is-note">${esc(m.text)}</div>`;
     const fit = FIT[m.fit];
+    const [main, ...more] = m.buttons || [];
+    // Older answers (one text) still show as they were.
+    const body = m.headline
+      ? `<p class="ask-head-line">${esc(m.headline)}</p>
+        ${(m.points || []).length ? `<ul class="ask-points">${m.points.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>` : ''}
+        ${(m.numbers || []).length ? `<div class="ask-nums"><small>${licon('chart-column', 12)} From your numbers</small><ul>${m.numbers.map((n) => `<li>${esc(n)}</li>`).join('')}</ul></div>` : ''}`
+      : `<div class="ask-text">${esc(m.text)}</div>`;
     return `<div class="ask-msg is-ai">
-      <div class="ask-text">${esc(m.text)}</div>
-      ${fit ? `<div class="ask-fit is-${esc(m.fit)}">${licon(fit[0], 14)} <span>${esc(fit[1])}${m.fitWhy ? `: ${esc(m.fitWhy)}` : ''}</span></div>` : ''}
+      ${body}
+      ${fit ? `<span class="ask-fit is-${esc(m.fit)}" title="${esc(m.fitWhy || '')}">${licon(fit[0], 13)} ${esc(fit[1])}${m.fitWhy ? `<span>: ${esc(m.fitWhy)}</span>` : ''}</span>` : ''}
       ${m.removed ? `<div class="ask-note">${m.removed === 1 ? 'A number' : `${m.removed} numbers`} not in your records was taken out (–).</div>` : ''}
-      ${(m.buttons || []).length ? `<div class="ask-btns">${m.buttons.map((b) => `<a class="secondary-btn" href="${esc(b.href)}">${esc(b.label)} ${licon('arrow-right', 14)}</a>`).join('')}</div>` : ''}
+      ${main ? `<div class="ask-btns"><a class="run-btn" href="${esc(main.href)}">${esc(main.label)} ${licon('arrow-right', 14)}</a>${more.map((b) => `<a class="link-btn" href="${esc(b.href)}">${esc(b.label)}</a>`).join('')}</div>` : ''}
+    </div>`;
+  }
+
+  function busyHtml(run) {
+    const steps = (run && run.steps) || [];
+    return `<div class="ask-msg is-ai is-busy" role="status">
+      <div class="ask-wait"><span class="ask-spin" aria-hidden="true"></span><b>${esc(steps.slice(-1)[0] || 'Starting')}…</b>
+        <button type="button" class="link-btn ask-stop">Stop</button></div>
+      ${steps.length > 1 ? `<ol class="ask-steps">${steps.slice(0, -1).map((s) => `<li>${licon('check', 12)} ${esc(s)}</li>`).join('')}</ol>` : ''}
     </div>`;
   }
 
@@ -51,27 +85,39 @@
     const busy = run && run.state === 'running';
     const log = root.querySelector('.ask-log');
     log.innerHTML = list.length
-      ? list.map(bubble).join('') + (busy ? '<div class="ask-msg is-ai is-busy"><span class="ask-dots"><i></i><i></i><i></i></span></div>' : '')
+      ? list.map(bubble).join('') + (busy ? busyHtml(run) : '')
       : `<div class="ask-start"><p>Ask what to do next, or why something happened.</p>
-          <div class="ask-chips">${TRY.map((t) => `<button type="button" class="ask-chip">${esc(t)}</button>`).join('')}</div></div>`;
+          <div class="ask-chips">${tryFor().map((t) => `<button type="button" class="ask-chip">${esc(t)}</button>`).join('')}</div></div>`;
     log.querySelectorAll('.ask-chip').forEach((b) => b.addEventListener('click', () => ask(b.textContent)));
     log.querySelectorAll('.ask-btns a').forEach((a) => a.addEventListener('click', () => toggle(false)));
-    root.querySelector('.ask-send').disabled = Boolean(busy);
+    const stop = log.querySelector('.ask-stop');
+    if (stop) stop.addEventListener('click', stopWaiting);
+    if (chat) chat.busy(Boolean(busy));
     log.scrollTop = log.scrollHeight;
   }
 
-  function ask(text) {
+  // Stop: the answer is no longer waited for (one already on its way is dropped).
+  function stopWaiting() {
+    const c = client();
+    RUNS.clear(keyOf(c));
+    const list = load(c);
+    list.push({ who: 'ai', stopped: true, text: 'Stopped. Ask again any time.' });
+    keep(c, list);
+    paint();
+  }
+
+  function ask(text, files = []) {
     const q = String(text || '').trim();
     if (!q) return;
     const c = client();
     const key = keyOf(c);
     if (RUNS.get(key) && RUNS.get(key).state === 'running') return;
     const list = load(c);
-    const history = list.slice(-6).map((m) => ({ who: m.who, text: m.text }));
-    list.push({ who: 'owner', text: q });
+    const history = list.filter((m) => !m.stopped).slice(-6).map((m) => ({ who: m.who, text: m.text }));
+    list.push({ who: 'owner', text: q, files: files.map((f) => f.name).join(', ') });
     keep(c, list);
-    root.querySelector('textarea').value = '';
-    RUNS.start({ client: c, key, label: 'Ask AI', detail: q.slice(0, 60), href: location.hash || '#/', dropOnOpen: true, url: '/ask-ai', body: { clientName: c, question: q, history, page: pageName() } });
+    if (chat) chat.clear();
+    RUNS.start({ client: c, key, label: 'Ask AI', detail: q.slice(0, 60), href: location.hash || '#/', dropOnOpen: true, url: '/ask-ai', body: { clientName: c, question: q, history, page: pageName(), files: files.map((f) => f.id) } });
     paint();
   }
 
@@ -82,7 +128,7 @@
       idle: () => paint(),
       done: (out) => {
         const list = load(c);
-        list.push({ who: 'ai', text: out.answer, fit: out.fit, fitWhy: out.fitWhy, buttons: out.buttons || [], removed: out.removedNumbers || 0 });
+        list.push({ who: 'ai', text: out.answer, headline: out.headline || '', points: out.points || [], numbers: out.numbers || [], fit: out.fit, fitWhy: out.fitWhy, buttons: out.buttons || [], removed: out.removedNumbers || 0 });
         keep(c, list);
         RUNS.clear(keyOf(c));
         paint();
@@ -102,11 +148,11 @@
     root.classList.toggle('is-open', open);
     document.body.classList.toggle('ask-open', open);
     root.querySelector('.ask-launch').setAttribute('aria-expanded', String(open));
-    if (open) { bindRun(); paint(); setTimeout(() => root.querySelector('textarea').focus(), 180); }
+    if (open) { bindRun(); paint(); setTimeout(() => chat && chat.focus(), 180); }
   }
 
   function mount() {
-    if (root || document.body.classList.contains('signin-page')) return;
+    if (root || document.body.classList.contains('signin-page') || !window.CHATBOX) return;
     root = document.createElement('div');
     root.className = 'ask-ai';
     root.innerHTML = `
@@ -120,12 +166,13 @@
           </div>
         </header>
         <div class="ask-log" aria-live="polite"></div>
-        <form class="ask-form">
-          <textarea rows="2" placeholder="Ask anything about your posts, customers or what to do next" aria-label="Your question"></textarea>
-          <button type="submit" class="run-btn ask-send" aria-label="Ask">${licon('send', 16)}</button>
-        </form>
+        <div class="ask-form">${CHATBOX.html({ id: 'ask', rows: 2, send: true, accept: 'image/*,.pdf,.xlsx,.csv,.txt', placeholder: 'Ask about your posts, customers or what to do next' })}</div>
       </section>`;
     document.body.appendChild(root);
+    chat = CHATBOX.wire(root.querySelector('.ask-form'), {
+      onFiles: CHATBOX.uploadFiles,
+      onSend: ({ text, files }) => ask(text, files),
+    });
     root.querySelector('.ask-launch').addEventListener('click', () => toggle());
     // Phones (19 Dec 2026): the button is a small round icon that slides
     // away while the page scrolls down and comes back on the way up or at
@@ -140,10 +187,6 @@
     }, { passive: true });
     root.querySelector('.ask-close').addEventListener('click', () => toggle(false));
     root.querySelector('.ask-new').addEventListener('click', () => { keep(client(), []); paint(); });
-    const form = root.querySelector('.ask-form');
-    const ta = form.querySelector('textarea');
-    form.addEventListener('submit', (e) => { e.preventDefault(); ask(ta.value); });
-    ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); ask(ta.value); } });
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && open) toggle(false); });
     window.addEventListener('hashchange', () => { if (open) paint(); });
   }

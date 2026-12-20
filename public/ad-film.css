@@ -342,3 +342,4 @@ figcaption .af-letter { position: static; margin-right: 4px; }
 @keyframes afIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .afo-card, .af-tile { animation: none; } }
 @media (max-width: 640px) { .afo-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; } }
+.af-bar .run-btn { width: auto; margin: 0; }

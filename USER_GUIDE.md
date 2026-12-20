@@ -63,8 +63,6 @@ with one button. **Also needs you** holds the rest in boxes. These can be there:
 - a post that **didn't go out**, and why (**See why** opens that post or its line in Activity)
 - anything **waiting for your OK**, and when it expires
 - **sending is paused** while posts are scheduled
-- an AI photo or video that needs your **product check**
-  (**Compare and check** opens it right there)
 - a **Meta token** that has stopped working or ends soon
 - **messages to answer**, and customers to follow up
 - the **daily backup**, if it has not worked for 2 days

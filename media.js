@@ -149,6 +149,8 @@ const SHOTS = { hook: 'Hook', show: 'Show', ask: 'Ask' };
 const MAX_SPOKEN_WORDS = 11;
 const MAX_SUBTITLE = 90;
 const SUBTITLE_Y = 0.15; // top of the subtitle box, as a share of the height
+// The note sent with a screenshot the owner added with + to a photo idea.
+const REF_NOTE = 'The next picture is a screenshot the owner added to show the look they want. Follow its setting, light, colours and mood only. Never copy a product, a logo, a person\'s face or any words from it: the product is only the one in the first picture.';
 const FILM_HOOK_Y = 0.64; // an Ad film's opening line: in the lower part, above the apps' name and buttons
 const MAX_CLIP_BYTES = 40 * 1024 * 1024;
 const FIND_PRODUCT = 'Find the main product for sale in this photo, with its cap, pump or lid. Return JSON: [{"box_2d": [ymin, xmin, ymax, xmax], "label": "product"}] with coordinates from 0 to 1000. One box, the product only.';
@@ -767,7 +769,8 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
   }
 
   function list(business) {
-    return readIndex(business).items.slice().sort((a, b) => b.createdAt - a.createdAt).map(view);
+    // A screenshot added with + in a chat box (ref) is not a product photo: it is kept out of the lists.
+    return readIndex(business).items.filter((i) => !i.ref).sort((a, b) => b.createdAt - a.createdAt).map(view);
   }
 
   function fileOf(business, id) {
@@ -779,14 +782,14 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
     return { path: full, mime, name: `${item.kind}-${item.id}.${path.extname(item.file).slice(1)}` };
   }
 
-  function addUpload(business, { name, base64 } = {}) {
+  function addUpload(business, { name, base64, ref } = {}) {
     if (typeof base64 !== 'string' || !base64) return { error: 'Choose a photo first.' };
     const buf = Buffer.from(base64, 'base64');
     if (buf.length > MAX_UPLOAD_BYTES) return { error: 'That photo is over 7 MB. Send a smaller copy (most phones have a "medium" size when sharing).' };
     const type = sniffImage(buf);
     if (!type) return { error: 'Use a JPG, PNG or WebP photo. iPhone HEIC photos: share or export them as JPG first.' };
     const { id, file } = saveFile(business, type.ext, buf);
-    const item = { id, kind: 'photo', source: 'upload', file, title: clean(name, 80) || 'Product photo', check: 'real', createdAt: now() };
+    const item = { id, kind: 'photo', source: 'upload', file, title: clean(name, 80) || (ref ? 'Screenshot' : 'Product photo'), check: 'real', ...(ref ? { ref: true } : {}), createdAt: now() };
     const idx = readIndex(business);
     idx.items.push(item);
     writeIndex(business, idx);
@@ -822,7 +825,7 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
     }
   }
 
-  async function generateImages(business, { sourceId, preset, scene, aspect, count, draft, postId, pose } = {}) {
+  async function generateImages(business, { sourceId, preset, scene, aspect, count, draft, postId, pose, refId } = {}) {
     if (!geminiKey()) return { error: 'Gemini is not set up: add its key in Settings → Apps and team → AI keys.' };
     if (!PRESETS[preset]) return { error: 'Pick a kind of photo.' };
     if (!ASPECTS[aspect]) return { error: 'Pick a size.' };
@@ -861,8 +864,11 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
       step('Making your photos');
     }
     const prompts = Array.from({ length: n }, (_, i) => [written.length ? buildWrittenImagePrompt(preset, written[i]) : buildImagePrompt(preset, idea), placed ? KEEP_PLACED : ''].filter(Boolean).join(' '));
+    // A screenshot added with + (21 Dec 2026): the look to follow, never a product to copy.
+    const ref = refId ? fileOf(business, refId) : null;
+    const refParts = ref && ref.mime.startsWith('image/') ? [{ text: REF_NOTE }, { inlineData: { mimeType: ref.mime, data: fs.readFileSync(ref.path).toString('base64') } }] : [];
     const bodyFor = (prompt) => ({
-      contents: [{ role: 'user', parts: [{ text: prompt }, { inlineData: { mimeType: sendMime, data: sendBuf.toString('base64') } }] }],
+      contents: [{ role: 'user', parts: [{ text: prompt }, { inlineData: { mimeType: sendMime, data: sendBuf.toString('base64') } }, ...refParts] }],
       generationConfig: { responseModalities: ['TEXT', 'IMAGE'], imageConfig: imageConfig(aspect) },
     });
     const url = `${geminiBase}/v1beta/models/${encodeURIComponent(cfg.imageModel)}:generateContent`;

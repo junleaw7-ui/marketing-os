@@ -126,9 +126,17 @@ module.exports = function postsRoutes(d) {
     }
   });
 
+  // Files added with + in a change box (files.js ids), for that business only.
+  const attachedFor = (clientName, ids) => {
+    if (!Array.isArray(ids) || !ids.length) return '';
+    const b = d.mediaBusiness(clientName);
+    if (b === null) return '';
+    const { block } = d.FILES.forRun(b, ids);
+    return block ? `${block}\n` : '';
+  };
   router.post('/history/:filename/revise', (req, res) => {
     const { filename } = req.params;
-    const { notes, currentText } = req.body || {};
+    const { notes, currentText, clientName } = req.body || {};
 
     if (!d.HISTORY_FILENAME_RE.test(filename)) {
       return res.status(400).json({ error: 'Invalid filename.' });
@@ -164,6 +172,8 @@ module.exports = function postsRoutes(d) {
       `The founder wants these changes made to it:`,
       notes.trim(),
       ``,
+      // A screenshot or file added with + beside the words (21 Dec 2026).
+      attachedFor(clientName, req.body && req.body.files),
       `Rewrite the draft with these changes applied. Keep the same overall`,
       `format and platform/structure as the original unless the requested`,
       `changes say otherwise. Do not invent statistics, results, prices, or`,

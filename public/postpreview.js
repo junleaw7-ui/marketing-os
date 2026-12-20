@@ -35,7 +35,8 @@
       // A picture from Facebook or Instagram keeps its own address.
       const src = /^https?:/.test(m.url) ? m.url : `${m.url}?${mediaQ()}`;
       return m.kind === 'video'
-        ? `<video class="${cls}" src="${esc(src)}" muted playsinline loop preload="metadata"></video>`
+        // A video plays in place, without sound; a click opens it big with sound (21 Dec 2026).
+        ? `<video class="${cls} pv-play" src="${esc(src)}" data-zoom-src="${esc(src)}" muted autoplay playsinline loop preload="metadata" title="Click to watch it big, with sound"></video>`
         : `<img class="${cls}" src="${esc(src)}" alt="">`;
     }
     const pic = (t.post && t.post.picture) || {};

@@ -125,5 +125,28 @@
   window.addEventListener('resize', () => { if (!btn.hidden) place(); });
   window.addEventListener('hashchange', () => { stop(); btn.hidden = true; target = null; });
 
-  window.VOICE = { supported: true, langs: LANGS, lang };
+  // A chat box's own microphone (chat-box.js): it listens into that box, and
+  // its button shows when it is listening; the floating one stays away.
+  let own = null;
+  const ownPaint = () => {
+    if (!own) return;
+    own.classList.toggle('is-listening', listening);
+    own.setAttribute('aria-pressed', String(listening));
+    own.innerHTML = window.licon ? window.licon(listening ? 'mic-off' : 'mic', 16) : '';
+  };
+  function toggleFor(el, button) {
+    if (listening && target === el) { stop(); ownPaint(); return; }
+    if (listening) stop();
+    target = el;
+    own = button;
+    btn.hidden = true;
+    start();
+    ownPaint();
+    if (rec) {
+      const end = rec.onend;
+      rec.onend = () => { end(); ownPaint(); };
+    }
+  }
+
+  window.VOICE = { supported: true, langs: LANGS, lang, toggleFor };
 })();
