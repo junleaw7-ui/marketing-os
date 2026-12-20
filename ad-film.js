@@ -608,6 +608,9 @@ function createFilms({
   async function drawEnd(b, f, s) {
     const out = await media.drawPicture(b, {
       prompt: `The last moment of the shot: ${s.end}`, after: `${s.motion} ${s.end}`, aspect: '9:16', base: s.pick, productId: s.product === 'none' ? '' : f.productId, pasteBack: !natural(f),
+      // The film's person (20 Dec 2026: an end picture with only "a hand" in its
+      // start drew a different woman): anyone who comes in is Your model.
+      refs: f.modelId ? [f.modelId] : [],
       title: `${f.topic || 'Ad film'}: ${s.key.startsWith('h') ? `opening ${VERSIONS[Number(s.key[1])]}` : 'shot'}, last moment`.slice(0, 80),
       meta: { film: f.id, filmShot: s.key, filmEnd: true, postId: f.postId },
     });

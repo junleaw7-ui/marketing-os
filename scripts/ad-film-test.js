@@ -312,6 +312,7 @@ test('Let me choose: the plan leaves the person\'s looks out, the picked photo w
   await s.films.drawFrames('', film.id);
   const frame = s.calls.draw.filter((d) => d.meta && d.meta.filmShot).find((d) => /person picture/.test(d.prompt));
   assert.match(frame.prompt, /the person picture wins/);
+  assert.ok(s.calls.ends.length && s.calls.ends.every((d) => d.refs.includes(m.model.mediaId)), 'the last moment is given Your model too');
 });
 
 test('product look: Natural lets the AI draw the product with nothing pasted; Exact label pastes it', async () => {
