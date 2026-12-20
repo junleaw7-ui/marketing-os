@@ -2451,3 +2451,4 @@ stderr:
 [2026-12-19T18:27:13.096Z] [advertise] ad ae8362f79cca: AP Hair has no ad account connected yet (META_ADS_MANAGE_TOKEN in .env). The steps are in docs/APP_SETUP.md, under Advertise.
 [2026-12-19T19:12:10.422Z] [advertise] ad ae8362f79cca: AP Hair has no ad account connected yet (META_ADS_MANAGE_TOKEN in .env). The steps are in docs/APP_SETUP.md, under Advertise.
 [2026-12-19T19:12:20.090Z] [advertise] ad ae8362f79cca: AP Hair has no ad account connected yet (META_ADS_MANAGE_TOKEN in .env). The steps are in docs/APP_SETUP.md, under Advertise.
+[2026-12-20T06:55:37.395Z] [advertise] ad ae8362f79cca: AP Hair has no ad account connected yet (META_ADS_MANAGE_TOKEN in .env). The steps are in docs/APP_SETUP.md, under Advertise.
