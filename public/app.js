@@ -6220,6 +6220,14 @@ async function renderStudio(view, opts = {}) {
   // Canva is retired (connectors.json): its controls show only if it returns.
   const vModel = st.higgsfield.models[0] || {};
   const hand = state.studioHandoff && state.studioHandoff.client === state.activeClient ? state.studioHandoff : null;
+  // Opened over a post that already has an Ad film: start on that film's
+  // product, not the newest upload (20 Dec 2026: a stock test picture was
+  // shown, and a new film would have been made with it).
+  if (hand && hand.taskId) {
+    const fl = await fetchJson(`/films?${mediaQ()}`).catch(() => null);
+    const film = fl && (fl.films || []).find((x) => x.postId === hand.taskId && x.productId);
+    if (film && items.some((i) => i.id === film.productId)) state.studioSel[state.activeClient] = film.productId;
+  }
   const handBanner = hand ? `
     <div class="studio-handoff" role="status">
       <p>${hand.draft

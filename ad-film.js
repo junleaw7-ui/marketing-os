@@ -74,6 +74,16 @@ const SHOT_RE = /^(h[0-2]|s[a-f0-9]{6})$/;
 const BAD_LINE = [/\bRM\s?\d/i, /https?:|www\./i, /#\w/, /\b(guarantee[sd]?|cures?|cured|100%|permanent(ly)?|miracle|instant(ly)?|best|no\.?\s?1|number one)\b/i, /\bin \d+ (days?|weeks?|hours?)\b/i];
 
 const clean = (v, max) => String(v == null ? '' : v).replace(/[\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
+// A note for the owner, cut at the end of a sentence (or a word) rather
+// than in the middle of one ("…standing alone. In Pi").
+function trimNote(v, max) {
+  const t = clean(v, 4000);
+  if (t.length <= max) return t;
+  const cut = t.slice(0, max);
+  const end = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('! '), cut.lastIndexOf('? '));
+  return end > max * 0.4 ? cut.slice(0, end + 1) : `${cut.replace(/\s+\S*$/, '')}…`;
+}
+const LOOKS_RIGHT = 'Looks right next to your real product.';
 const words = (s) => clean(s, 400).split(' ').filter(Boolean).length;
 const squash = (s) => String(s || '').toLowerCase().normalize('NFKC').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 const newId = () => crypto.randomBytes(6).toString('hex');
@@ -97,7 +107,7 @@ const KIND_SHOTS = {
   story: 'Body shots tell a tiny everyday story through what one person does: meets a small problem, reaches for the product, uses it with their hands, and gets on with the day. The same person in every shot.',
 };
 
-function planAsk({ kind, topic = '', angle = '', script = '', brand = '', product = '', context = '', competitors = [], previous = null, looks = [] }) {
+function planAsk({ kind, topic = '', angle = '', script = '', brand = '', product = '', context = '', competitors = [], previous = null, looks = [], choosing = false, hasModel = false }) {
   return [
     `You plan a ${CLIP_SECS * (1 + BODY)}-second vertical ad film (${KIND_LABEL[kind]}) for a small Malaysian business. Gemini will draw the first and the last moment of each shot, and an AI video model fills in the ${CLIP_SECS} seconds between them. There is no voice-over: the only words are the opening line on screen.`,
     '',
@@ -118,6 +128,10 @@ function planAsk({ kind, topic = '', angle = '', script = '', brand = '', produc
     `3. "shots": ${BODY} body shots, the same for all three versions. Each has "words" (what we see at the first moment: place, subject, light; one or two sentences), "action", "end", "size", "product" and "person", as above. ${KIND_SHOTS[kind]} Use all three sizes, never the same size twice in a row. At least one shot starts with the product on its own ("exact"), best the last one.`,
     'Every "action" is something a person, a hand, the product, water or foam really does, big enough to notice on a phone: press, pour, open, rub, pick up, put down, turn, walk in, hair swings. One action a shot, small enough to finish in 3 seconds. Never only a camera move, a zoom, or light that changes. "shot" and "words" are before the action and "end" is after it; "end" changes only what the action changed, and it must look clearly different. When "product" is exact it already stands there at the start, so a hand reaches in and presses, turns or picks it up. The front label faces the camera whenever the product is in view, and fingers do not cover it.',
     'All shots happen with the same person, clothes, place and light, unless the story needs one change of place.',
+    // 20 Dec 2026: the person is picked from pictures after this plan (Let
+    // me choose) or is the business's saved model. Clothes written here then
+    // fought the picked person ("a lilac blouse" for a model in white).
+    choosing || hasModel ? `The person is ${choosing ? 'picked by the owner from pictures after this plan' : 'the business\'s own model, from a photo'}: in "shot", "words" and "end" call them only "the woman", "the man" or "the person", with no age, hair, skin or clothes.` : '',
     `4. "ask": the words on the last screen, at most ${ASK_WORDS} words: what to do next, the way the brand profile says customers get in touch (for example "Message us to ask").`,
     `5. "options": lines for pictures the owner can choose from, ${LINES_PER_OPTION} of each, all different: "scene" (a place), "person" (${kind === 'hero' ? 'leave empty' : 'one adult: age, look, hair, clothes'}), "mood" (colour and light), "pose" (how the product is shown or held).`,
     '',
@@ -285,7 +299,10 @@ function createFilms({
 
   function view(b, f) {
     if (!f) return null;
-    const shot = (s) => ({ ...s, pick: pic(b, s.pick), endPic: s.endFrom === s.pick ? pic(b, s.endPick) : null, wantsEnd: wantsEnd(s), candidates: (s.candidates || []).map((c) => pic(b, c)).filter(Boolean), clip: Boolean(s.clip), clipUrl: s.clip ? `/films/${f.id}/clip/${s.key}` : '' });
+    // Notes kept before 20 Dec 2026: "Looks right…" on a shot with no
+    // product is dropped, and one cut at 160 letters loses its broken end.
+    const why = (s) => (s.product === 'none' && s.why === LOOKS_RIGHT ? '' : String(s.why || '').length === 160 ? trimNote(s.why, 159) : s.why || '');
+    const shot = (s) => ({ ...s, why: why(s), pick: pic(b, s.pick), endPic: s.endFrom === s.pick ? pic(b, s.endPick) : null, wantsEnd: wantsEnd(s), candidates: (s.candidates || []).map((c) => pic(b, c)).filter(Boolean), clip: Boolean(s.clip), clipUrl: s.clip ? `/films/${f.id}/clip/${s.key}` : '' });
     const hooks = f.hooks.map(shot);
     const shots = f.shots.map(shot);
     const missing = [...hooks, ...shots].filter((s) => !s.clip && (!s.pick || (s.wantsEnd && !s.endPic))).length;
@@ -293,7 +310,7 @@ function createFilms({
     const options = {};
     for (const k of OPTION_KINDS) options[k] = (f.options[k] || []).map((o) => ({ ...o, pic: pic(b, o.mediaId) }));
     return {
-      id: f.id, postId: f.postId, ideaId: f.ideaId, kind: f.kind, kindLabel: KIND_LABEL[f.kind], way: f.way, topic: f.topic, angle: f.angle, ask: f.ask || '', smallPhoto: f.smallPhoto || '',
+      id: f.id, postId: f.postId, ideaId: f.ideaId, productId: f.productId, kind: f.kind, kindLabel: KIND_LABEL[f.kind], way: f.way, topic: f.topic, angle: f.angle, ask: f.ask || '', smallPhoto: f.smallPhoto || '',
       stage: f.stage, chooseAt: f.chooseAt, choices: f.choices, options, lines: f.lines, music: f.music, episode: f.episode || 1, parentId: f.parentId || '',
       hooks, shots, missing, unchecked, ready: missing === 0 && unchecked === 0,
       model: f.modelId ? pic(b, f.modelId) : null,
@@ -369,7 +386,7 @@ function createFilms({
     step('Planning the film');
     const prompt = planAsk({
       kind, topic, angle, script, brand: brandOf(b), product: product.title || '', context: contextOf(b), competitors: competitorsOf(b), previous,
-      looks: lk.looks.slice(0, 6),
+      looks: lk.looks.slice(0, 6), choosing: way === 'choose', hasModel: Boolean(modelId || (kind !== 'hero' && lk.model)),
     });
     let text;
     try { text = await ask(prompt, 'ad-film-plan', b); } catch (err) { return { error: `The plan could not be written: ${err.message}` }; }
@@ -411,6 +428,9 @@ function createFilms({
     }
     const fresh = raw(b, id);
     fresh.options[what] = [...(fresh.options[what] || []), ...made];
+    // Pictures to choose from cost the same as the shots: count them in
+    // the cost box too (20 Dec 2026: 16 of them were left out).
+    fresh.drawn = (fresh.drawn || 0) + made.length;
     save(b, fresh);
     return { film: view(b, fresh) };
   }
@@ -419,7 +439,13 @@ function createFilms({
     if (what === 'scene') return { ...base, prompt: `A photo-real place for an ad film, no people, no products: ${line}. Vertical framing, premium ad look.` };
     if (what === 'person') return { ...base, prompt: `A photo-real portrait of one adult for an ad film: ${line}. Waist up, looking slightly off camera, soft light, plain background.`, meta: { ...base.meta, role: 'model' } };
     if (what === 'mood') return { ...base, prompt: `${scene ? `The place: ${scene}. ` : ''}Show this mood and light: ${line}. No people, no products. Photo-real, premium ad look.`, refs: f.choices.scene && f.choices.scene.mediaId ? [f.choices.scene.mediaId] : [] };
-    return { ...base, productId: f.productId, productMode: /hand|hold|apply|use|pour|spray|comb|brush/i.test(line) ? 'ai' : 'exact', prompt: `How the product is shown: ${line}. ${scene ? `Place: ${scene}.` : 'Plain soft background.'} Photo-real, premium ad look.` };
+    // With a picked person (Your model), a hand or a person in the pose is
+    // that person, so the owner sees the film's own face (20 Dec 2026).
+    const refs = [f.modelId, f.choices.scene && f.choices.scene.mediaId].filter(Boolean);
+    return {
+      ...base, productId: f.productId, productMode: /hand|hold|apply|use|pour|spray|comb|brush/i.test(line) ? 'ai' : 'exact', refs,
+      prompt: `How the product is shown: ${line}. ${scene ? `Place: ${scene}.` : 'Plain soft background.'}${f.modelId ? ' If a person or a hand is in it, it is the person in the person picture, with the same face, hair and clothes.' : ''} Photo-real, premium ad look.`,
+    };
   }
   // The owner's pick (a picture, saved look or own words), or a skip.
   function choose(b, id, { what, text = '', mediaId = '', skip = false, keepModel = false } = {}) {
@@ -532,7 +558,7 @@ function createFilms({
       c.scene && c.scene.text ? `Place: ${c.scene.text}.` : '',
       c.mood && c.mood.text ? `Mood and light: ${c.mood.text}.` : '',
       s.product !== 'none' && c.pose && c.pose.text && s.product === 'ai' ? `How the product is shown: ${c.pose.text}.` : '',
-      s.person ? (f.modelId ? 'The person is the one in the person picture.' : c.person && c.person.text ? `The person: ${c.person.text}.` : '') : (s.product === 'ai' || s.end ? 'Only hands if any, no face.' : 'No people.'),
+      s.person ? (f.modelId ? 'The person is the one in the person picture, with the same face, hair and clothes; where the words above name other clothes or looks, the person picture wins.' : c.person && c.person.text ? `The person: ${c.person.text}.` : '') : (s.product === 'ai' || s.end ? 'Only hands if any, no face.' : 'No people.'),
       s.key.startsWith('h') ? 'Keep the top fifth of the picture calm: words go there.' : '',
     ].filter(Boolean).join(' ');
   }
@@ -550,7 +576,7 @@ function createFilms({
         'A film plan sheet: one picture cut into a grid of 3 columns and 3 rows, nine equal upright panels that touch, with no gaps, borders, numbers or words.',
         'Every panel is a photo-real still from the same ad film: exactly the same person with the same face, hair and clothes, the same product, the same light and colours.',
         c.scene && c.scene.text ? `Place: ${c.scene.text}.` : '', c.mood && c.mood.text ? `Mood and light: ${c.mood.text}.` : '',
-        !f.modelId && c.person && c.person.text ? `The person: ${c.person.text}.` : '',
+        f.modelId ? 'The person is the one in the person picture, same face, hair and clothes in every panel, whatever clothes the panels below name.' : c.person && c.person.text ? `The person: ${c.person.text}.` : '',
         ...Array.from({ length: 9 }, (_, i) => (shots[i] ? `Panel ${i + 1} (${(SIZE_WORDS[shots[i].size] || 'medium').toLowerCase()}): ${clean(shots[i].words, 170)}` : `Panel ${i + 1}: the product alone.`)),
       ].filter(Boolean).join(' '),
       aspect: '9:16', productId: f.productId, productMode: 'ai', refs: [f.modelId, c.scene && c.scene.mediaId].filter(Boolean), title: 'Plan sheet', saveTo: sheet,
@@ -601,7 +627,7 @@ function createFilms({
     try {
       const j = readJson(await ask(prompt, 'ad-film-pick', b));
       const n = Number(j && j.pick);
-      if (Number.isInteger(n) && n >= 1 && n <= items.length) return { pick: items[n - 1].id, why: clean(j.why, 160) };
+      if (Number.isInteger(n) && n >= 1 && n <= items.length) return { pick: items[n - 1].id, why: trimNote(j.why, 200) };
     } catch (err) { log(`[film] pick failed: ${err.message}`); }
     return { pick: fallback, why: '' };
   }
@@ -621,7 +647,9 @@ function createFilms({
         drew(b, id, 1);
         ids.push(out.item.id);
         const seen = media.checkFrame ? await media.checkFrame(b, { id: out.item.id, productId: s.product === 'none' ? '' : f.productId, words: s.words }) : { ok: false };
-        if (!seen || seen.ok) { why = seen ? 'Looks right next to your real product.' : ''; break; }
+        // "Looks right next to your real product" only means something when
+        // the product is in the shot.
+        if (!seen || seen.ok) { why = seen && s.product !== 'none' ? LOOKS_RIGHT : ''; break; }
         log(`[film] ${id} ${key} picture ${n + 1}: ${seen.why || 'not good enough'}`);
       }
       const last = ids[ids.length - 1];
@@ -924,4 +952,4 @@ function createFilms({
   };
 }
 
-module.exports = { createFilms, planAsk, readFilmPlan, onlyCamera, zipStore, KINDS, KIND_LABEL, WAYS, OPTION_KINDS, OPTION_LABEL, VERSIONS, CLIP_SECS, HOOK_WORDS, DEFAULT_LIMIT_USD };
+module.exports = { createFilms, planAsk, trimNote, readFilmPlan, onlyCamera, zipStore, KINDS, KIND_LABEL, WAYS, OPTION_KINDS, OPTION_LABEL, VERSIONS, CLIP_SECS, HOOK_WORDS, DEFAULT_LIMIT_USD };

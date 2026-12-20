@@ -289,6 +289,43 @@ test('words on the last screen: at most 7, no promises', () => {
   assert.strictEqual(readFilmPlan(JSON.stringify({ ...JSON.parse(PLAN), ask: 'The best, guaranteed' }), { kind: 'hero' }).ask, '');
 });
 
+// 20 Dec 2026, found in the first paid test on AP Hair.
+test('Let me choose: the plan leaves the person\'s looks out, the picked photo wins', async () => {
+  const { planAsk } = require('../ad-film');
+  assert.match(planAsk({ kind: 'story', choosing: true }), /picked by the owner from pictures.*no age, hair, skin or clothes/);
+  assert.match(planAsk({ kind: 'story', hasModel: true }), /business's own model/);
+  assert.doesNotMatch(planAsk({ kind: 'story' }), /no age, hair, skin or clothes/);
+  const s = stand();
+  const m = await s.films.makeModel('', { desc: 'A woman in a white blouse' });
+  const { film } = await s.films.start('', { postId: 'p1', kind: 'story', way: 'choose', productId: s.product.id });
+  for (const what of ['scene', 'person', 'mood']) {
+    const r = await s.films.drawOptions('', film.id, { what });
+    s.films.choose('', film.id, what === 'person' ? { what, mediaId: m.model.mediaId } : { what, mediaId: r.film.options[what][0].mediaId });
+  }
+  const before = s.calls.draw.length;
+  const r = await s.films.drawOptions('', film.id, { what: 'pose' });
+  const pose = s.calls.draw.slice(before);
+  assert.ok(pose.every((d) => d.refs.includes(m.model.mediaId) && /person in the person picture/.test(d.prompt)), 'the pose pictures show Your model');
+  const options = Object.values(r.film.options).reduce((n, o) => n + o.length, 0);
+  assert.ok(options >= 4 && r.film.cost.pictures === options, 'every picture to choose from is in the cost box');
+  s.films.choose('', film.id, { what: 'pose', mediaId: r.film.options.pose[0].mediaId });
+  await s.films.drawFrames('', film.id);
+  const frame = s.calls.draw.filter((d) => d.meta && d.meta.filmShot).find((d) => /person picture/.test(d.prompt));
+  assert.match(frame.prompt, /the person picture wins/);
+});
+
+test('notes: cut at a sentence, never mid-word; no "looks right" without the product', async () => {
+  const s = stand();
+  const { film } = await s.films.start('', { postId: 'p1', kind: 'story', way: 'auto', productId: s.product.id });
+  const f = s.films.get('', film.id);
+  for (const sh of [...f.hooks, ...f.shots]) if (sh.product === 'none') assert.notStrictEqual(sh.why, 'Looks right next to your real product.');
+  const { trimNote } = require('../ad-film');
+  const long = 'Both pictures show a hand that the shot does not call for, but in Picture 2 it stays clear of the bottle, so the bottle still reads as standing alone. In Picture 1 the hand covers the label.';
+  assert.strictEqual(trimNote(long, 160), 'Both pictures show a hand that the shot does not call for, but in Picture 2 it stays clear of the bottle, so the bottle still reads as standing alone.');
+  assert.match(trimNote('one two three four five six seven', 12), /^one two…$/);
+  assert.strictEqual(f.productId, s.product.id, 'the film says which product it is about');
+});
+
 (async () => {
   for (const [name, fn] of tests) {
     try { await fn(); passed += 1; console.log(`ok   ${name}`); } catch (err) { console.log(`FAIL ${name}\n     ${err.stack.split('\n').slice(0, 3).join('\n     ')}`); process.exitCode = 1; }
