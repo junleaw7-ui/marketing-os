@@ -6579,9 +6579,13 @@ async function renderStudio(view, opts = {}) {
   let film = null;
   const filmBox = view.querySelector('#st-vfilm');
   if (filmBox && typeof AdFilm !== 'undefined') {
-    const split = filmBox.closest('.studio-split');
-    if (split) split.classList.add('af-wide');
-    view.classList.add('af-on');
+    // A video post: the film gets the whole width and the photo card steps
+    // aside. A photo post keeps its photo card first.
+    if (hand && hand.video) {
+      const split = filmBox.closest('.studio-split');
+      if (split) split.classList.add('af-wide');
+      view.classList.add('af-on');
+    }
     film = AdFilm.mount(filmBox, {
       client, postId: (hand && hand.taskId) || '', hand: hand && hand.adFilm, items: () => items, photo: pick, reload, runFor,
       canMake: () => st.gemini.ready, aiReady: () => st.higgsfield.ready && !videoLimit(),

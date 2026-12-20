@@ -68,12 +68,13 @@
     </div>`;
   }
 
+  // The real steps come from the server as they happen (runs.js keeps the
+  // list marked data-run-steps up to date).
   function busyHtml(run) {
-    const steps = (run && run.steps) || [];
     return `<div class="ask-msg is-ai is-busy" role="status">
-      <div class="ask-wait"><span class="ask-spin" aria-hidden="true"></span><b>${esc(steps.slice(-1)[0] || 'Starting')}…</b>
+      <div class="ask-wait"><span class="ask-spin" aria-hidden="true"></span><b>Working on your answer</b>
         <button type="button" class="link-btn ask-stop">Stop</button></div>
-      ${steps.length > 1 ? `<ol class="ask-steps">${steps.slice(0, -1).map((s) => `<li>${licon('check', 12)} ${esc(s)}</li>`).join('')}</ol>` : ''}
+      ${RUNS.stepsHtml(run)}
     </div>`;
   }
 
@@ -81,7 +82,7 @@
     if (!root) return;
     const c = client();
     const list = load(c);
-    const run = window.RUNS && RUNS.get(keyOf(c));
+    const run = typeof RUNS !== 'undefined' ? RUNS.get(keyOf(c)) : null;
     const busy = run && run.state === 'running';
     const log = root.querySelector('.ask-log');
     log.innerHTML = list.length

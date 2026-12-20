@@ -1438,7 +1438,7 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
       const data = res && res.ok ? await res.json().catch(() => ({})) : {};
       if (data.status === 'completed') {
         const url = data.video && data.video.url;
-        if (!url || !/^https:\/\//.test(url)) throw new Error('Higgsfield finished but sent no video link');
+        if (!url || (!/^https:\/\//.test(url) && !url.startsWith(hfBase))) throw new Error('Higgsfield finished but sent no video link');
         const vid = await fetchFn(url);
         const clip = Buffer.from(await vid.arrayBuffer());
         if (!vid.ok || !isMp4(clip)) throw new Error('the AI shot could not be downloaded');
@@ -1728,7 +1728,7 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
       const data = res && res.ok ? await res.json().catch(() => ({})) : {};
       if (data.status === 'completed') {
         const url = data.video && data.video.url;
-        if (!url || !/^https:\/\//.test(url)) throw new Error('Higgsfield finished but sent no video link');
+        if (!url || (!/^https:\/\//.test(url) && !url.startsWith(hfBase))) throw new Error('Higgsfield finished but sent no video link');
         const vid = await fetchFn(url);
         const clip = Buffer.from(await vid.arrayBuffer());
         if (!vid.ok || !isMp4(clip)) throw new Error('a clip could not be downloaded');
