@@ -18,6 +18,11 @@
   let rec = null;
   let listening = false;
   let hideTimer = 0;
+  // While listening, the words said so far show in the box at once (like a
+  // phone's chat app): the text before and after the cursor is kept, and
+  // the words in between are rebuilt on every result.
+  let around = null;
+  let speakTimer = 0;
 
   const btn = document.createElement('button');
   btn.type = 'button';
@@ -25,7 +30,7 @@
   btn.hidden = true;
   btn.setAttribute('aria-label', 'Speak instead of typing');
   btn.title = 'Speak instead of typing';
-  const paint = () => { btn.innerHTML = window.licon ? window.licon(listening ? 'mic-off' : 'mic', 16) : '🎤'; };
+  const paint = () => { btn.innerHTML = window.licon ? window.licon('mic', 16) : '🎤'; };
   paint();
 
   const lang = () => {
@@ -56,30 +61,45 @@
     place();
   }
 
-  function insert(text) {
-    if (!target || !text) return;
+  function mark() {
+    if (!target) return;
     const el = target;
     const start = el.selectionStart ?? el.value.length;
     const end = el.selectionEnd ?? el.value.length;
-    const before = el.value.slice(0, start);
-    const gap = before && !/\s$/.test(before) ? ' ' : '';
-    el.value = before + gap + text + el.value.slice(end);
-    const at = start + gap.length + text.length;
+    around = { before: el.value.slice(0, start), after: el.value.slice(end), said: '' };
+  }
+  // Every result so far, final and not yet final, joined (no spaces in Chinese).
+  function show(results) {
+    if (!target || !around) return;
+    const join = /^zh/.test(lang()) ? '' : ' ';
+    const said = [...results].map((r) => r[0].transcript.trim()).filter(Boolean).join(join);
+    if (said === around.said) return;
+    around.said = said;
+    const el = target;
+    const gap = around.before && said && !/\s$/.test(around.before) && join ? ' ' : '';
+    el.value = around.before + gap + said + around.after;
+    const at = around.before.length + gap.length + said.length;
     try { el.setSelectionRange(at, at); } catch (e) { /* some inputs refuse */ }
     el.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+  // The button blinks while words are coming in, and rests in between.
+  function speaking(on) {
+    clearTimeout(speakTimer);
+    btn.classList.toggle('is-speaking', on);
+    if (own) own.classList.toggle('is-speaking', on);
+    if (on) speakTimer = setTimeout(() => speaking(false), 900);
   }
 
   function start() {
     if (!target) return;
     rec = new Rec();
     rec.lang = lang();
-    rec.interimResults = false;
+    rec.interimResults = true;
     rec.continuous = true;
-    rec.onresult = (e) => {
-      for (let i = e.resultIndex; i < e.results.length; i++) {
-        if (e.results[i].isFinal) insert(e.results[i][0].transcript.trim());
-      }
-    };
+    mark();
+    rec.onresult = (e) => { speaking(true); show(e.results); };
+    rec.onspeechstart = () => speaking(true);
+    rec.onspeechend = () => speaking(false);
     rec.onerror = (e) => {
       if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
         if (window.showToast) window.showToast('Allow the microphone for this page to speak instead of typing.', 'error');
@@ -87,7 +107,7 @@
         if (window.showToast) window.showToast('Speech needs an internet connection.', 'error');
       }
     };
-    rec.onend = () => { listening = false; btn.classList.remove('is-listening'); paint(); };
+    rec.onend = () => { listening = false; around = null; speaking(false); btn.classList.remove('is-listening'); paint(); };
     try {
       rec.start();
       listening = true;
@@ -101,6 +121,8 @@
   function stop() {
     if (rec) try { rec.stop(); } catch (e) { /* already stopped */ }
     listening = false;
+    around = null;
+    speaking(false);
     btn.classList.remove('is-listening');
     btn.setAttribute('aria-pressed', 'false');
     paint();
@@ -132,7 +154,8 @@
     if (!own) return;
     own.classList.toggle('is-listening', listening);
     own.setAttribute('aria-pressed', String(listening));
-    own.innerHTML = window.licon ? window.licon(listening ? 'mic-off' : 'mic', 16) : '';
+    own.title = listening ? 'Stop listening' : 'Say it';
+    own.setAttribute('aria-label', own.title);
   };
   function toggleFor(el, button) {
     if (listening && target === el) { stop(); ownPaint(); return; }
@@ -147,6 +170,10 @@
       rec.onend = () => { end(); ownPaint(); };
     }
   }
+
+  document.addEventListener('keydown', (e) => {
+    if (listening && e.target === target && !e.isComposing && e.key.length === 1) { stop(); ownPaint(); }
+  });
 
   window.VOICE = { supported: true, langs: LANGS, lang, toggleFor };
 })();

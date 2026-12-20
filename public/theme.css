@@ -594,7 +594,8 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--ink); }
 }
 .mic-btn:hover { transform: translate(-1px, -1px); }
 .mic-btn[hidden] { display: none; }
-.mic-btn.is-listening { background: var(--tomato); color: #161514; animation: mic-pulse 1.2s ease-out infinite; }
+.mic-btn.is-listening { background: var(--tomato); border-color: var(--tomato); color: #fff; }
+.mic-btn.is-speaking { animation: mic-pulse 0.9s ease-out infinite; }
 @keyframes mic-pulse {
   0% { box-shadow: 2px 2px 0 0 var(--ink), 0 0 0 0 rgba(255, 90, 54, 0.5); }
   100% { box-shadow: 2px 2px 0 0 var(--ink), 0 0 0 12px rgba(255, 90, 54, 0); }
@@ -627,7 +628,7 @@ textarea { padding-right: 40px; }
 @media (prefers-reduced-motion: reduce) {
   .licon * { animation: none !important; }
   .side-group { animation: none; }
-  .mic-btn.is-listening { animation: none; }
+  .mic-btn.is-speaking { animation: none; }
 }
 
 /* ---------- Dark theme (theme.js) ----------

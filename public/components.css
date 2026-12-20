@@ -3183,13 +3183,24 @@ html.dark .tc-in { background: #005c4b; color: #e9edef; }
 .cbx.is-drop .cbx-box { border-style: dashed; border-color: var(--tomato); }
 .cbx.is-adding .cbx-box { opacity: 0.7; }
 .cbx-text { width: 100%; box-sizing: border-box; border: 0; resize: none; padding: 2px; background: transparent; color: var(--ink); font: var(--fs-md)/1.4 var(--font); min-height: 2.8em; max-height: 9em; }
-.cbx-text:focus { outline: none; }
+.cbx .cbx-text:focus, .cbx .cbx-text:focus-visible { outline: none; border: 0; box-shadow: none; }
 .cbx-row { display: flex; align-items: center; gap: 6px; }
 .cbx-gap { flex: 1; }
 .cbx-btn { width: 32px; height: 32px; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 50%; background: var(--surface-2); color: var(--ink); cursor: pointer; transition: background 160ms ease; }
 .cbx-btn:hover { background: var(--fill-strong); }
 .cbx-btn:focus-visible { outline: 2px solid var(--tomato); outline-offset: 2px; }
-.cbx-mic.is-listening { background: var(--tomato); color: #fff; }
+/* The mic, after WeChat's (21 Dec 2026): a plain grey icon at rest; a
+   tomato circle with a white mic while it listens; a ring that blinks while
+   words are coming in (voice.js sets is-speaking). */
+.cbx-mic { position: relative; background: transparent; color: var(--text-secondary); }
+.cbx-mic:hover { background: var(--surface-2); color: var(--ink); }
+.cbx-mic.is-listening { background: var(--tomato); color: #fff; box-shadow: 0 0 0 3px var(--tomato-soft); }
+.cbx-mic.is-listening:hover { background: var(--tomato); color: #fff; }
+.cbx-mic.is-speaking { animation: cbx-mic-blink 0.9s ease-in-out infinite; }
+.cbx-mic.is-speaking::after { content: ""; position: absolute; inset: -3px; border-radius: 50%; border: 2px solid var(--tomato); animation: cbx-mic-ring 0.9s ease-out infinite; pointer-events: none; }
+@keyframes cbx-mic-blink { 0%, 100% { box-shadow: 0 0 0 3px var(--tomato-soft); } 50% { box-shadow: 0 0 0 6px var(--tomato-soft); filter: brightness(1.12); } }
+@keyframes cbx-mic-ring { 0% { transform: scale(1); opacity: 0.8; } 100% { transform: scale(1.7); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .cbx-mic.is-speaking, .cbx-mic.is-speaking::after { animation: none; } }
 .cbx-send { background: var(--ink); color: var(--on-ink); }
 .cbx-send:disabled { background: var(--fill-strong); color: var(--surface); cursor: default; }
 .cbx-files { display: flex; flex-wrap: wrap; gap: 6px; }

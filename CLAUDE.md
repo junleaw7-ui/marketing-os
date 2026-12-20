@@ -305,7 +305,10 @@ a click opens it big with sound (`pv-play`, 21 Dec 2026).
 **One chat box** (`public/chat-box.js`, 21 Dec 2026, the owner's choice): the
 words, **+** at the bottom left (opens the files at once; a pasted screenshot or
 a dragged picture works too, without being shown) and the microphone inside at
-the bottom right. It is in New post's What box (it replaced Add a photo or
+the bottom right. The microphone follows WeChat's (21 Dec 2026, the owner's choice): a
+grey icon at rest, a tomato circle while it listens, a ring that blinks while
+words come in; the words show in the box as they are said (`public/voice.js`),
+and typing stops it. It is in New post's What box (it replaced Add a photo or
 file), a post's Words **What should change?** (the rewrite reads the file), the
 photo tools' idea (a screenshot is sent to Gemini as the look to follow, never a
 product to copy), every Ad film step and Ask AI; not in the Inbox reply, the
