@@ -3,7 +3,7 @@
 // Builds synthetic MEMORY.md logs of different sizes, plants one known fact
 // at a chosen depth (entries from the end), then asks: for a later run whose
 // brief needs that fact, does the entry reach the prompt? Compares "tail"
-// (last 15 entries, the CP1 design) with "retrieval" (memory.js).
+// (last 15 entries, the first design) with "retrieval" (memory.js).
 //
 // All entries here are synthetic test fixtures, not real business history.
 //
@@ -193,7 +193,7 @@ if (tmp) { require('../local-index').closeAll(); fs.rmSync(tmp, { recursive: tru
 })().catch((err) => { console.error(err.message || err); process.exitCode = 1; });
 
 // Old offers in memory stay out of new drafts unless the brief names them
-// (Study A ratings, 18 Dec 2026).
+// (the draft test ratings, 18 Dec 2026).
 {
   const assert = require('assert');
   const path = require('path');

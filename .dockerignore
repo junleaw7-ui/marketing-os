@@ -11,6 +11,8 @@ node_modules
 logbook
 cp2_report
 evaluation
+CLAUDE.local.md
+IMG_*.mp4
 # The online copy starts empty: no customers, photos, drafts or run history
 MEMORY.md
 BRAND.previous.md

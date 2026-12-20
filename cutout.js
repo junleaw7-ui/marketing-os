@@ -1,7 +1,7 @@
 // Keeps the real product in AI photos (12 Dec 2026).
 //
 // The image model redraws the whole picture, so the product's small print
-// changes (Study E4). Proven product-photo tools never let the model draw the
+// changes (the cut-out test). Proven product-photo tools never let the model draw the
 // product: they cut the real one out of the owner's photo and put it back
 // over the new scene (rembg + IC-Light, github.com/danielgatis/rembg MIT,
 // github.com/lllyasviel/IC-Light Apache-2.0). Here:
@@ -134,7 +134,7 @@ function createCutout({ modelDir = process.env.MOS_MODELS_DIR || path.join(os.ho
         if (!fs.existsSync(modelFile)) await download();
         const lib = ort || require('onnxruntime-node');
         // Half the cores and no memory pools, so a laptop with 8 GB keeps
-        // room for the dashboard while it runs (Study E7: all cores and the
+        // room for the dashboard while it runs (the video test run: all cores and the
         // pools stalled the dashboard for over a minute).
         session = await lib.InferenceSession.create(modelFile, {
           graphOptimizationLevel: 'basic', intraOpNumThreads: Math.max(1, Math.floor(os.cpus().length / 2)), interOpNumThreads: 1,

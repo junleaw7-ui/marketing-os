@@ -15,7 +15,7 @@
 // records. Competitors are background only: the no-go list still forbids
 // naming or knocking them in a post.
 //
-// Note for the report: the 60 Study A drafts were made before this block
+// Note: the 60 first test drafts were made before this block
 // existed (11 Dec 2026); the drafting prompt changed after them.
 const MAX_ITEMS = 5;
 const clip = (s, n) => {

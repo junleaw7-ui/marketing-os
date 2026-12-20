@@ -74,8 +74,8 @@ This agent handles AP Hair's own marketing by default (see
 `skills/` for the full list — 24 skills across 4 pipeline stages:
 Foundation, Capture, Generate, Orchestrate), using the root-level
 `BRAND.md`/`MEMORY.md` in this repository. AP Hair's drafts get its own short
-marketing context, `agent-context.md` (20 Dec 2026, the owner's choice;
-after Study I, `scripts/eval-parts.js`), not this file: this file is for
+marketing context, `agent-context.md` (20 Dec 2026, the owner's choice,
+after a test of which parts help a draft), not this file: this file is for
 whoever builds the system. Every Claude run is told to load no CLAUDE.md and
 no Claude notes by itself (`ISOLATED_RUN_ARGS` in `server.js`); the server
 puts the business's own context in the prompt. Before that, every draft of
@@ -662,9 +662,8 @@ Meta's webhook (`connectors/meta-dm`, `GET/POST /webhooks/meta`, signed with
 META_APP_SECRET) and are answered through the Page (`meta-dm` executor, 24-hour
 window). Messages → **Test chat** (`public/test-chat-view.js`) types as a
 customer and shows what would be answered and why; nothing is sent and test
-messages stay out of the Inbox, Customers and Insights. Study H
-(`scripts/eval-auto-reply.js`, `evaluation/auto-reply-languages.json`) runs the
-same steps on 29 messages in every language with real Claude.
+messages stay out of the Inbox, Customers and Insights. The same steps were
+tried on 29 messages in every language with real Claude.
 **Comments** on the business's own Facebook and Instagram posts are read with
 the hourly numbers (`readComments` in `connectors/meta-post/publisher.js`) and
 sorted by the same AI read into question, buying, complaint, praise or noise:
@@ -838,12 +837,10 @@ a draft's prompt.
 - `.env` (keys), `clients/`, `actions/`, and the customer, shop, inbox and
   photo files in `memory/`. They hold keys and personal data: never commit
   them.
-- `evaluation/results/` (study drafts), `cp2_report/` (final report, to-do
-  page) and `logbook/`.
 
 **Still to do**
 - AI auto-reply (19 Dec 2026): tried only with stand-ins for WhatsApp, Gmail
-  and Meta, plus Study H with real Claude (nothing sent). Before switching it
+  and Meta, plus 29 test messages with real Claude (nothing sent). Before switching it
   on for a real app, set up Meta's webhook (`docs/APP_SETUP.md`, Instagram and
   Messenger messages) and send one message from a phone with the owner there.
 - AP Hair's own Page: `.env` on the owner's computer still holds a test
@@ -864,25 +861,15 @@ a draft's prompt.
   `chrome-addon/content.js`. Their Instagram posts were read for real on
   16 Dec with the Page token in `.env`.
 - Online copy: the owner puts it online in their own way (`docs/ONLINE.md`).
-- Evaluation: the two raters' scores for Study A and C came back on 18 Dec
-  and are in the report. The owner sessions (Studies B and D, SUS) were
-  dropped on 18 Dec, the owner's choice: RO4 and RQ2 rest on the users'
-  comments (`evaluation/README.md`). The ethics reference number was taken
-  out on 18 Dec (the owner does not have it); the report has no [PENDING].
-- Brand check (`brand-check.js`, fixed rules, no model): after Study F it also
+- Brand check (`brand-check.js`, fixed rules, no model): since 17 Dec it also
   covers phone numbers, discounts, medical claims, counts, quotes, contents and
   opening hours. It cannot see a made-up benefit in ordinary words. After a page
   change run `scripts/eval-pages.js` with `THEME=light` and `THEME=dark`.
-- Videos: the free Moving photos video was tested for real (Study E7 v2);
+- Videos: the free Moving photos video was tested for real;
   the paid AI opening was not, because Higgsfield had too little credit
   (it answered `not_enough_credits`, nothing was charged).
-- Report, logbook and system are due 24 Dec 2026.
 
 **Be careful**
-- The 60 Study A drafts were made on 11 Dec 2026 and are not made again. On
-  13 Dec the owner lifted the freeze: the drafting prompt now also reads the
-  business's records (`business-context.js`), so Study A describes the 11 Dec
-  prompt. Study A2 (17 Dec, `scripts/eval-run2.js`) covers the present one.
 - Ask the owner each time before a real post, a real message, a real ad or
   a push to GitHub.
 - No skill or model may get a tool that posts, sends or spends.

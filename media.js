@@ -435,7 +435,7 @@ const ffmpegTools = {
       const esc = fontPath;
       // Just under the top 14% that Reels covers with its own header, and
       // above the middle where the product's label sits: at 68% (first
-      // try, Study E7) the box hid the product name on the AI shots.
+      // try, the video test run) the box hid the product name on the AI shots.
       vf += `,drawtext=${font ? `fontfile='${esc(font)}':` : ''}textfile='${esc(textFile)}':fontsize=68:fontcolor=white:text_align=C:line_spacing=12:box=1:boxcolor=black@0.55:boxborderw=24:x=(w-text_w)/2:y=h*${SUBTITLE_Y}`;
     }
     const args = ['-i', inFile, '-f', 'lavfi', '-t', String(secs), '-i', 'anullsrc=r=48000:cl=stereo'];
@@ -1303,7 +1303,7 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
   // (Apache-2.0), MoneyPrinterTurbo (MIT) and the TikTok Shop video agent
   // (MartinW-CS/tiktok-aigc-video-agent): the words are written behind the
   // scenes, a text-to-speech voice says them exactly (the video model's own
-  // voice got them wrong, Study E7), the subtitles are burned in by ffmpeg,
+  // voice got them wrong, the video test run), the subtitles are burned in by ffmpeg,
   // and the three 5-second shots (Hook, Show, Ask) are joined. A shot is a
   // moving photo (free, the real product as it is) or an AI clip (Kling).
   const ROLES = ['hook', 'show', 'ask'];
@@ -1376,7 +1376,7 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
   // Photos for the three shots: the one picked first, then checked AI photos
   // of the same product that carry the real product, then the owner's own
   // photo. An AI photo whose product the image model drew is left out (its
-  // small print is the model's, Study E7). Fewer than three: used in turn.
+  // small print is the model's, the video test run). Fewer than three: used in turn.
   const realEnough = (i) => i.source === 'upload' || i.realProduct === true;
   function pickPhotos(business, src) {
     const root = src.rootId || src.id;

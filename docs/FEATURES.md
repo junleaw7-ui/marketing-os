@@ -29,7 +29,7 @@ nothing can be posted or sent.
 
 | Feature | Where | State |
 |---|---|---|
-| New post → Write my draft | `public/newpost.js` | Tests, real drafts (Study A, C) |
+| New post → Write my draft | `public/newpost.js` | Tests, real drafts |
 | Save for later, and a Needs you reminder after two days | `public/newpost.js`, `needs.js` | Tests; button looked at |
 | Each app on New post says Goes out by itself or You post it | `public/newpost.js` | Looked at on a test copy |
 | Post card: Words, Picture, Post, Results | `public/app.js` | Looked at |
@@ -40,7 +40,7 @@ nothing can be posted or sent.
 | Four kinds of video in a video post (Moving photos, AI opening, All AI, Ad film) | `public/video-plan.js` | Looked at on the look-only copy |
 | Past posts: posts that went out, filters, best results, Use again | `public/past-posts.js`, `GET /past-posts` | Tests for Use again; the page looked at on the look-only copy. Use again itself not clicked there, because the look-only copy refuses changes |
 | Keep it exact: the real product placed first, the AI draws around it, pasted back on the same spot (Let the AI pose it as second choice) | `cutout.js` `placeOnCanvas`, `media.js` | Tests; one real Gemini photo on a copy of IDEX's photos, 13 Dec 2026 |
-| Short video (Moving photos) | `public/video-plan.js` | Real (Study E7 v2) |
+| Short video (Moving photos) | `public/video-plan.js` | Real |
 | Short video (paid AI opening) | `media.js` | Not run for real (no Higgsfield credit) |
 | Pick a topic for a video | `video-ideas.js` | Tests |
 | Ideas list (Posts → Ideas): from trends, competitor points, saved ads and customer topics; Make from this asks how | `ideas.js`, `public/ideas-view.js` | Tests |

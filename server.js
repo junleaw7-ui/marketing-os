@@ -103,7 +103,7 @@ const ONLINE = createOnline({ root: ROOT, teamOn: () => TEAM.on() });
 const HOST = ONLINE ? (process.env.ONLINE_HOST || '0.0.0.0') : SETTINGS.server.host;
 // PORT in the environment lets a second copy run for testing.
 const PORT = Number(process.env.PORT) || 3000;
-// "retrieval" (recent + relevant older entries) or "tail" (last N, the CP1
+// "retrieval" (recent + relevant older entries) or "tail" (last N, the first
 // design); switchable so the evaluation can compare the two.
 const MEMORY_SETTINGS = { mode: 'retrieval', budget: 15, recent: 5, ...(SETTINGS.memory || {}) };
 // memory.mode "hybrid" (20 Dec 2026, the owner's choice): word matching plus
@@ -1006,7 +1006,7 @@ function runSkillNow({ skillName, brief, clientName, referenceFile, taskId, refe
 
   // AP Hair (the root profile) has its own short marketing context. The root
   // CLAUDE.md is the developers' file: two thirds of every AP Hair prompt and
-  // no help to the drafts (Study I, 19 Dec 2026). It stays the fallback.
+  // no help to the drafts (the parts test, 19 Dec 2026). It stays the fallback.
   const rootContext = path.join(ROOT, 'agent-context.md');
   let claudeMdPath = fs.existsSync(rootContext) ? rootContext : path.join(ROOT, 'CLAUDE.md');
   let brandMdPath = path.join(ROOT, 'BRAND.md');

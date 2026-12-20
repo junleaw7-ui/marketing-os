@@ -44,7 +44,7 @@ test('sends only when sure, citing real facts, with every number backed; ends wi
   assert.match(zh.text, /请回复「真人」。$/);
 });
 
-test('Study H fixes: emoji only is nothing to answer; the AI\'s hand-off guess counts only in a language it answers', () => {
+test('language test fixes: emoji only is nothing to answer; the AI\'s hand-off guess counts only in a language it answers', () => {
   assert.strictEqual(AUTO.decide({ ai: ai({ language: 'other', languageName: 'emoji' }), message: '👍', facts: FACTS, on: true }).action, 'none');
   assert.strictEqual(AUTO.decide({ ai: ai({ language: 'other', languageName: 'Thai', wantsPerson: true }), message: 'แชมพูนี้ราคาเท่าไหร่ครับ', facts: FACTS, on: true }).action, 'tip');
   assert.strictEqual(AUTO.decide({ ai: ai({ wantsPerson: true }), message: 'the bot no help, someone call me', facts: FACTS, on: true }).action, 'handoff');

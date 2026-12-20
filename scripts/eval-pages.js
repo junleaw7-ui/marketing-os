@@ -1,4 +1,4 @@
-// Study F5 (17 Dec 2026): every page of a look-only copy (PREVIEW=1), at
+// Page check (17 Dec 2026): every page of a look-only copy (PREVIEW=1), at
 // computer and phone size: axe-core WCAG 2 A/AA checks, pages wider than the
 // screen, script errors, and the time until the page's content is there.
 // Needs Playwright and axe-core, which are not packages of this project:

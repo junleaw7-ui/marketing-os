@@ -1,6 +1,6 @@
 // Chooses which MEMORY.md entries go into a skill run's prompt.
 //
-// "tail" mode sends the last N entries (the CP1 design). That always recalls
+// "tail" mode sends the last N entries (the first design). That always recalls
 // recent runs, but anything older than N entries is invisible, however
 // relevant. "retrieval" mode keeps a few recent entries for continuity and
 // fills the rest of the same budget with the older entries that best match
@@ -95,7 +95,7 @@ function bm25Scores(entries, queryTokens, k1 = 1.2, b = 0.75) {
 
 // Returns { text, label, selected } where selected lists the chosen entry
 // indexes (oldest first) and why each was chosen, for logs and tests.
-// options.mode: "tail" (last entries only, the CP1 design), "retrieval"
+// options.mode: "tail" (last entries only, the first design), "retrieval"
 // (recent + word matching) or "hybrid" (recent + words and meaning merged).
 // options.meaning: for "hybrid", one meaning score per entry (meaning.js,
 // same order as parseMemory's entries); without it "hybrid" works as
@@ -165,7 +165,7 @@ function briefExcerpt(brief, max = 240) {
 }
 
 // Memory holds past briefs, and their offers can be over or not meant for
-// this draft (Study A, 18 Dec 2026: an old RM99 offer reached 6 drafts whose
+// this draft (the draft test, 18 Dec 2026: an old RM99 offer reached 6 drafts whose
 // brief never named it). Added to every draft's prompt rules in server.js.
 const PAST_OFFER_RULE = [
   'Past briefs in SESSION MEMORY are background only: never put a price,',

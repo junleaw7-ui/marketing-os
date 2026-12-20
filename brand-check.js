@@ -5,7 +5,7 @@
 // "hurry", a cure). Others are compared with what the owner has given: the
 // brief, BRAND.md and the Shop and facts. A phone number, discount, opening
 // hour, count or price that is in none of them gets a warning; one the owner
-// typed in the brief does not (17 Dec 2026, after Study F: the old check
+// typed in the brief does not (17 Dec 2026, after the page test: the old check
 // warned about every price from a brief, and had no rule for the rest).
 // It cannot tell that a benefit in plain words ("smooth all day") was never
 // stated; the owner's own reading is still needed.
@@ -43,13 +43,13 @@ function createBrandCheck({ library, brandPathOf, competitorsOf = () => [], now 
     const missing = (list) => [...new Set(list.map((x) => x.trim()))].filter((x) => !known.includes(squash(x)));
 
     if (/\[(NEED|your name|name|insert|tbc|todo)[^\]]*\]/i.test(text) || /\bTODO\b/.test(text)) warnings.push('Has an unfilled placeholder such as [NEED: ...] or [your name].');
-    // "best" as advice ("the best size for you", "best regards") is not a claim (19 Dec 2026, Study H).
+    // "best" as advice ("the best size for you", "best regards") is not a claim (19 Dec 2026, the language test).
     const claim = text.match(/\b(best(?!\s+(?:size|way|time|regards|wishes|one for you|for you))|no\.?\s?1|#1|most popular|guaranteed?|cheapest|number one)\b/i);
     if (claim) warnings.push(`Makes a claim that may be hard to prove: "${claim[0]}".`);
     const pressure = text.match(/(limited slots|sells? out|hurry|last chance|act now|don't miss)/i);
     if (pressure) warnings.push(`Uses pressure wording: "${pressure[0]}". Check it fits your brand.`);
     if (/send_.*(message|template|campaign)|broadcast/i.test(`${action.action || ''} ${action.summary || ''}`) && !/(STOP|unsubscribe|keluar|opt[- ]?out)/i.test(text)) warnings.push('No way to opt out (e.g. "Reply STOP").');
-    // A link from the business's own Shop, facts or brand profile is known; any other is worth one look (19 Dec 2026, Study H).
+    // A link from the business's own Shop, facts or brand profile is known; any other is worth one look (19 Dec 2026, the language test).
     const ownLinks = new Set([brand, brief, ...['facts', 'products', 'contacts', 'answers'].flatMap((k) => (lib[k] || []).flatMap((x) => [x.link, x.value, x.text, x.answer]))]
       .flatMap((v) => String(v || '').match(/https?:\/\/[^\s)"'<>]+/gi) || []).map((u) => u.replace(/[.,;:!?]+$/, '').replace(/\/$/, '').toLowerCase()));
     const newLink = (text.match(/https?:\/\/[^\s)"'<>]+/gi) || []).map((u) => u.replace(/[.,;:!?]+$/, '').replace(/\/$/, '')).find((u) => !ownLinks.has(u.toLowerCase()));

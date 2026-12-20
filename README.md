@@ -307,24 +307,7 @@ Each skill declares a maturity tier:
   the words and the broadcast lists; sending happens in the WhatsApp
   Business app. Receiving WhatsApp messages live needs the server to be
   reachable from the internet (a tunnel or hosting).
-- **Simulated case study.** The first case study (CP1) was a simulated
-  agency, not a real business — see the FYP proposal for the research
-  context and evaluation methodology.
 
 ## Repository
 
 https://github.com/junleaw7-ui/marketing-os
-
-## FYP context
-
-This repository is the working prototype for a Design Science Research
-capstone project evaluating a Marketing AI Agent System against four
-metrics: output consistency, task completion time, memory retention, and
-System Usability Scale (SUS) score, plus error/failure rate as a
-supporting metric.
-
-The CP2 evaluation plan, revised after CP1 supervisor feedback, is in
-[evaluation/](evaluation/README.md): scenarios, the fixed baseline prompt,
-the rating guide, the owner session script with SUS, and the task survey.
-`node scripts/eval-run.js` generates the blinded outputs. Results and real
-participants' business folders are gitignored and never pushed.

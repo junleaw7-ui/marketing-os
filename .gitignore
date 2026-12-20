@@ -118,3 +118,21 @@ memory/auto-chats.json
 
 # "Fits your business?" verdicts, per machine
 memory/fits.json
+
+# Report and research material: kept on this computer, never on GitHub (20 Dec 2026)
+/cp2_report/
+/evaluation/
+/CLAUDE.local.md
+/IMG_*.mp4
+/scripts/eval-auto-reply.js
+/scripts/eval-extra.js
+/scripts/eval-memory.js
+/scripts/eval-parts.js
+/scripts/eval-run.js
+/scripts/eval-run2.js
+/scripts/image-compare.js
+/scripts/model-compare.js
+/scripts/prompt-compare.js
+/scripts/rating-pack.js
+/scripts/video-make-run.js
+/scripts/video-plan-run.js

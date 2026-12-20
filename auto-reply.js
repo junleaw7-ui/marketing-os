@@ -180,7 +180,7 @@ function decide({ ai, message, facts = [], warnings = [], chat = {}, on = false,
   if (!on) return why('off', 'Auto-reply is off for this app.');
   if (paused) return why('off', 'Sending is paused in Settings.');
   if (chat.handoff) return why('quiet', 'A person is handling this chat.');
-  // Only emoji or signs: nothing to answer (19 Dec 2026, Study H).
+  // Only emoji or signs: nothing to answer (19 Dec 2026, the language test).
   if (!/[\p{L}\p{N}]/u.test(String(message || ''))) return why('none', 'Only emoji or signs: nothing to answer.');
   // The AI's own guess that they want a person counts only in a language it
   // answers in; the fixed words (PERSON, ORANG, 真人...) always count.

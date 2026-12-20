@@ -1,7 +1,7 @@
 // Meaning search for memory (meaning.js, memory.js "hybrid", local-index.js).
 // Uses a stand-in model (a few hand-made vectors), so it needs no download
 // and no internet. The real model is measured by memory-retrieval-test.js
-// --hybrid (Study C, offline).
+// --hybrid (offline).
 //
 // Run: npm run test:meaning
 const assert = require('assert');
