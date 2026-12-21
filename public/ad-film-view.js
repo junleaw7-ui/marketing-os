@@ -428,7 +428,13 @@ const AdFilm = (() => {
     load();
     // The studio repaints after a reload: read the film again, at most every 3 seconds.
     let last = 0;
-    return { paint: () => { if (st.film && Date.now() - last > 3000) { last = Date.now(); refresh(); } } };
+    // fresh: a new film for this post (Make a new Ad film); again: back to
+    // the post's own film (Change this film). Change the video, 21 Dec 2026.
+    return {
+      paint: () => { if (st.film && Date.now() - last > 3000) { last = Date.now(); refresh(); } },
+      fresh: () => { st.film = null; if (hand) { hand.filmId = ''; hand.started = true; } bindRun(); paint(); },
+      again: () => load(),
+    };
   }
 
   return { mount };

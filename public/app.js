@@ -4973,7 +4973,10 @@ function wirePostCards(el, plan, client, rerender, sched = {}) {
       // types an idea, then clicks Make.
       'make-picture': () => {
         const tall = /stor(y|ies)|reel|tiktok/i.test(t.platform || '');
-        state.studioHandoff = { client, taskId: t.id, postTopic: t.topic, skillName: '', draft: '', video: isVideoTask(t), ...(tall ? { aspect: '9:16' } : {}) };
+        // What is on the post now, for the window's "On the post now".
+        const m = t.post.picture.media;
+        const current = m && m.url && !m.making ? { id: m.id, url: m.url, kind: m.kind, title: m.title || '', source: m.source || '' } : null;
+        state.studioHandoff = { client, taskId: t.id, postTopic: t.topic, skillName: '', draft: '', video: isVideoTask(t), current, ...(tall ? { aspect: '9:16' } : {}) };
         openStudioSheet(rerender);
       },
       write: () => writePostWords(t, client, rerender),
@@ -6176,6 +6179,17 @@ function wirePhotoPicker(root, onPick) {
   });
 }
 
+// A small video to pick from shows its first moment, and plays while the
+// pointer is on it (Earlier ones, Pick one I already have).
+document.addEventListener('mouseover', (e) => {
+  const v = e.target.closest && e.target.closest('video[data-hover-play]');
+  if (v && v.paused) v.play().catch(() => {});
+});
+document.addEventListener('mouseout', (e) => {
+  const v = e.target.closest && e.target.closest('video[data-hover-play]');
+  if (v && !(e.relatedTarget && v.contains(e.relatedTarget))) { v.pause(); }
+});
+
 // See a photo or video big over a blurred page. Click outside, the close
 // button or Escape closes it.
 function openZoom(src, kind) {
@@ -6222,11 +6236,20 @@ async function renderStudio(view, opts = {}) {
   // Opened over a post that already has an Ad film: start on that film's
   // product, not the newest upload (20 Dec 2026: a stock test picture was
   // shown, and a new film would have been made with it).
+  let postFilm = null;
   if (hand && hand.taskId) {
     const fl = await fetchJson(`/films?${mediaQ()}`).catch(() => null);
     const film = fl && (fl.films || []).find((x) => x.postId === hand.taskId && x.productId);
     if (film && items.some((i) => i.id === film.productId)) state.studioSel[state.activeClient] = film.productId;
+    // The film made on this post, or the film whose version B or C is this test post.
+    postFilm = (fl && ((fl.films || []).find((x) => x.postId === hand.taskId)
+      || (fl.films || []).find((x) => (x.versions || []).some((v) => v.postId === hand.taskId)))) || null;
+    if (postFilm) { hand.adFilm = hand.adFilm || {}; if (!hand.adFilm.filmId) hand.adFilm.filmId = postFilm.id; }
   }
+  // Over a post: "Change the video" (or photo) with what is on the post now
+  // and four clear choices (21 Dec 2026, the owner's choice after a mockup).
+  const changeMode = Boolean(opts.sheet && hand && hand.taskId && !hand.draft);
+  const noun = hand && hand.video ? 'video' : 'photo';
   const handBanner = hand ? `
     <div class="studio-handoff" role="status">
       <p>${hand.draft
@@ -6248,11 +6271,11 @@ async function renderStudio(view, opts = {}) {
   view.innerHTML = `
     ${tabsHtml}
     <div class="hero hero-wide">
-      <h1>${hand && hand.video ? 'Video for this post' : 'Picture for this post'}</h1>
+      <h1 id="st-title">${changeMode ? `${hand.current ? 'Change' : 'Add'} the ${noun}` : hand && hand.video ? 'Video for this post' : 'Picture for this post'}</h1>
     </div>
-    ${handBanner}
+    ${changeMode ? '<div class="chg" id="st-change"></div>' : handBanner}
     <div class="studio-status" id="st-status" role="status"></div>
-    <div class="studio-grid">
+    <div class="studio-grid"${changeMode ? ' hidden' : ''}>
       <section class="studio-card">
         <h2>Your product photo</h2>
         <div class="studio-source">
@@ -6385,7 +6408,7 @@ async function renderStudio(view, opts = {}) {
       <div class="pv-stage no-cap${zoomable ? ' can-zoom' : ''}"${zoomable ? ` data-zoom-src="${escapeHtml(cur.url)}" data-zoom-kind="${escapeHtml(cur.kind)}"` : ''}>${appFrameHtml(app, { post: { picture } }, '', 'Instagram')}</div>`;
     const sideHtml = cur || made.length > 1 ? `
       ${cur && !(making && kind === 'photo') ? `<div class="studio-side-now"><h3>${kind === 'video' ? 'This video' : 'This photo'}</h3>${mediaActionsHtml(cur, Boolean(hand && hand.taskId))}</div>` : ''}
-      ${made.length > 1 ? `<div class="studio-side-earlier"><h3>Earlier ones <span class="cal-count">${made.length}</span></h3><div class="studio-strip">${made.map((i) => `<button type="button" class="studio-thumb${i === cur ? ' on' : ''}" data-show-id="${escapeHtml(i.id)}" aria-pressed="${i === cur}" aria-label="${escapeHtml(i.title)}" title="${escapeHtml(i.title)}">${i.file && i.kind !== 'video' ? `<img src="${escapeHtml(mediaSrc(i))}" alt="" loading="lazy">` : licon(i.kind === 'video' ? 'video' : 'image-plus', 20)}</button>`).join('')}</div></div>` : ''}` : '';
+      ${made.length > 1 ? `<div class="studio-side-earlier"><h3>Earlier ones <span class="cal-count">${made.length}</span></h3><div class="studio-strip">${made.map((i) => `<button type="button" class="studio-thumb${i === cur ? ' on' : ''}" data-show-id="${escapeHtml(i.id)}" aria-pressed="${i === cur}" aria-label="${escapeHtml(i.title)}" title="${escapeHtml(i.title)}">${i.file ? i.kind === 'video' ? `<video src="${escapeHtml(mediaSrc(i))}#t=0.5" muted playsinline loop preload="metadata" data-hover-play></video>` : `<img src="${escapeHtml(mediaSrc(i))}" alt="" loading="lazy">` : licon(i.kind === 'video' ? 'video' : 'image-plus', 20)}</button>`).join('')}</div></div>` : ''}` : '';
     const side = view.querySelector(`#st-side-${kind}`);
     if (side && side.dataset.html !== sideHtml) { side.dataset.html = sideHtml; side.innerHTML = sideHtml; }
     // Drawn again only when something changed, so a playing video goes on.
@@ -6417,7 +6440,7 @@ async function renderStudio(view, opts = {}) {
     // showing the chosen photo and its name, opening a list of small
     // pictures with names (search when there are many).
     selEl.innerHTML = sel
-      ? `<div class="studio-selected"><button type="button" class="studio-sel-pic" data-zoom="${escapeHtml(mediaSrc(sel))}" data-zoom-kind="photo" aria-label="See ${escapeHtml(sel.title)} big"><img src="${escapeHtml(mediaSrc(sel))}" alt="${escapeHtml(sel.title)}"></button><div class="studio-sel-body">${choices.length > 1 ? photoPickerHtml(choices, sel) : `<div class="media-title">${escapeHtml(sel.title)}</div>`}${mediaBadge(sel)}${sel.source === 'upload' ? `<div class="media-actions">${hand && hand.taskId ? `<button type="button" class="secondary-btn" data-m-post="${sel.id}">Add to this post</button>` : ''}<button type="button" class="media-del" data-m-del="${sel.id}">Delete</button></div>` : ''}</div></div>`
+      ? `<div class="studio-selected"><button type="button" class="studio-sel-pic" data-zoom="${escapeHtml(mediaSrc(sel))}" data-zoom-kind="photo" aria-label="See ${escapeHtml(sel.title)} big"><img src="${escapeHtml(mediaSrc(sel))}" alt="${escapeHtml(sel.title)}"></button><div class="studio-sel-body">${choices.length > 1 ? photoPickerHtml(choices, sel) : `<div class="media-title">${escapeHtml(sel.title)}</div>`}${mediaBadge(sel)}${sel.source === 'upload' ? `<div class="media-actions">${hand && hand.taskId && !changeMode ? `<button type="button" class="secondary-btn" data-m-post="${sel.id}">Add to this post</button>` : ''}<button type="button" class="media-del" data-m-del="${sel.id}">Delete</button></div>` : ''}</div></div>`
       : '';
     paintShow('photo');
     paintShow('video');
@@ -6582,7 +6605,143 @@ async function renderStudio(view, opts = {}) {
   }
   // A shot finishing (or being checked) shows on the plan too.
   const paintAll = paint;
-  paint = () => { paintAll(); if (plan) plan.paint(); if (film) film.paint(); };
+  paint = () => { paintAll(); if (plan) plan.paint(); if (film) film.paint(); if (changeMode) paintChange(); };
+
+  // ---------- Change the video / photo (changeMode) ----------
+  // On the post now, then What would you like to do?: Change this film (a
+  // post with an Ad film), Pick one I already have, Upload my own, Make a
+  // new one. Nothing on the post changes until Use this on the post.
+  const ch = { choice: '', picked: '', prev: undefined, changed: false, html: '' };
+  const video = noun === 'video';
+  const dayOf = (iso) => (iso ? new Date(iso).toLocaleDateString('en-MY', { day: 'numeric', month: 'short' }) : '');
+  const kindOf = (i) => (i.source === 'upload' ? 'Your own' : 'Made with AI');
+  const pool = () => items.filter((i) => i.file && !i.ref && i.source !== 'canva' && !mediaMaking(i)
+    && (i.check === 'real' || i.check === 'ok') && (video ? i.kind === 'video' : i.kind !== 'video'))
+    .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+  const thumbOf = (i) => (i.kind === 'video'
+    ? `<video class="chg-pic" src="${escapeHtml(mediaSrc(i))}#t=0.5" muted playsinline loop preload="metadata" data-hover-play></video>`
+    : `<img class="chg-pic" src="${escapeHtml(mediaSrc(i))}" alt="" loading="lazy">`);
+  function paintChange() {
+    const box = view.querySelector('#st-change');
+    if (!box) return;
+    const cur = hand.current;
+    const curItem = cur && items.find((i) => i.id === cur.id);
+    const title = `${cur ? 'Change' : 'Add'} the ${noun}`;
+    view.querySelector('#st-title').textContent = title;
+    const dlg = view.closest('.studio-sheet-box');
+    if (dlg) dlg.setAttribute('aria-label', title);
+    const list = [
+      ...(video && postFilm ? [['film', 'Change this film', 'A clip, the opening or the music', 'clapperboard']] : []),
+      ['pick', 'Pick one I already have', video ? 'Your earlier films and videos' : 'Your saved and AI photos', 'layout-grid'],
+      ['upload', 'Upload my own', video ? 'A video from your phone' : 'A photo or screenshot', 'upload'],
+      ['make', video ? 'Make a new Ad film' : 'Make a new one with AI', video ? 'Start again from the idea' : 'Your product in a new scene', 'sparkles'],
+    ];
+    const now = cur ? `<section class="chg-now">
+        <div class="chg-now-pic${video ? ' is-tall' : ''}">${cur.kind === 'video'
+          ? `<video src="${escapeHtml(cur.url)}?${mediaQ()}" muted autoplay loop playsinline></video>`
+          : `<img src="${escapeHtml(cur.url)}?${mediaQ()}" alt="The ${noun} on the post now">`}</div>
+        <div class="chg-now-body">
+          <div class="chg-tags"><span class="chg-tag">On the post now</span>${ch.changed ? '<span class="chg-tag is-new">Changed just now</span>' : ''}</div>
+          <b class="chg-topic">${escapeHtml(hand.postTopic || '')}</b>
+          <span class="chg-meta">${escapeHtml([curItem ? kindOf(curItem) : '', cur.title, curItem ? dayOf(curItem.createdAt) : ''].filter(Boolean).join(' · '))}</span>
+          <div class="chg-row"><button type="button" class="secondary-btn" data-chg="keep">${ch.changed ? 'Done' : 'Keep it'}</button>${ch.changed ? '<button type="button" class="link-btn" data-chg="undo">Undo</button>' : ''}</div>
+        </div>
+      </section>` : '';
+    let panel = '';
+    if (ch.choice === 'pick') {
+      const p = pool();
+      panel = p.length ? `<section class="chg-panel">
+          <h3>${video ? 'Your films and videos' : 'Your photos'} <span class="cal-count">${p.length}</span></h3>
+          <div class="chg-grid${video ? ' is-tall' : ''}">${p.map((i) => {
+            const on = ch.picked === i.id;
+            return `<button type="button" class="chg-tile${on ? ' on' : ''}" data-pick-item="${escapeHtml(i.id)}" aria-pressed="${on}">${thumbOf(i)}${cur && cur.id === i.id ? '<span class="chg-onpost">On the post</span>' : ''}<span class="chg-name">${escapeHtml(i.title || kindOf(i))}</span><small>${escapeHtml([kindOf(i), dayOf(i.createdAt)].filter(Boolean).join(' · '))}</small></button>`;
+          }).join('')}</div>
+          <div class="chg-foot"><span class="chg-hint">${ch.picked ? 'It takes the place of the one on the post. You can undo.' : `Pick a ${noun} first`}</span><button type="button" class="run-btn" data-chg="use"${ch.picked && !(cur && cur.id === ch.picked) ? '' : ' disabled'}>Use this on the post</button></div>
+        </section>`
+        : `<section class="chg-panel"><p class="chg-hint">No ${noun}s yet. Upload your own or make a new one.</p></section>`;
+    } else if (ch.choice === 'upload') {
+      panel = `<section class="chg-panel"><label class="chg-drop">
+          <input type="file" id="chg-file" accept="${video ? 'video/mp4,video/quicktime,.mp4,.mov' : '.jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp'}" hidden>
+          ${licon('upload', 26)}<b>${video ? 'Drop a video here, or click to choose one' : 'Drop a photo here, or click to choose one'}</b>
+          <small>${video ? 'MP4 or MOV from your phone, up to 40 MB and 90 seconds' : 'JPG, PNG or WebP, up to 7 MB'}</small>
+          <small>It shows in Pick one I already have first; nothing changes on the post until you press Use this on the post.</small>
+        </label></section>`;
+    }
+    const html = `${now}
+      <h2 class="chg-h">What would you like to do?</h2>
+      <div class="chg-choices" style="--n:${list.length}">${list.map(([id, label, line, ic]) => `<button type="button" class="chg-choice${ch.choice === id ? ' on' : ''}" data-choice="${id}" aria-pressed="${ch.choice === id}"><span class="chg-ic">${licon(ic, 20)}</span><b>${label}</b><small>${line}</small></button>`).join('')}</div>
+      ${panel}`;
+    // Drawn again only when something changed, so a playing video goes on.
+    if (ch.html !== html) { ch.html = html; box.innerHTML = html; }
+    view.querySelector('.studio-grid').hidden = !['make', 'film'].includes(ch.choice);
+  }
+  async function useOnPost(id) {
+    await planFetch(`/plan/tasks/${encodeURIComponent(hand.taskId)}`, 'PATCH', { clientName: state.activeClient, media: id });
+    const it = items.find((i) => i.id === id);
+    hand.current = it ? { id: it.id, url: it.url, kind: it.kind, title: it.title || '', source: it.source || '' } : hand.current;
+  }
+  async function takeUpload(file) {
+    if (!file) return;
+    const isVid = /^video\//.test(file.type) || /\.(mp4|mov)$/i.test(file.name);
+    if (video !== isVid) { showToast(video ? 'Choose a video (MP4 or MOV).' : 'Choose a photo (JPG, PNG or WebP).', 'error'); return; }
+    if (file.size > (video ? 40 : 7) * 1024 * 1024) { showToast(video ? 'That video is over 40 MB. Send a smaller copy.' : 'That photo is over 7 MB. Send a smaller copy.', 'error'); return; }
+    const drop = view.querySelector('.chg-drop');
+    if (drop) drop.classList.add('is-busy');
+    try {
+      const name = file.name.replace(/\.[^.]+$/, '');
+      const out = video
+        ? await postDashboard('/media/clip', { clientName: state.activeClient, name, base64: await readFileBase64(file), whole: true, postId: hand.taskId })
+        : await postDashboard('/media/upload', { clientName: state.activeClient, name, base64: await readFileBase64(file) });
+      await reload();
+      Object.assign(ch, { choice: 'pick', picked: out.item.id });
+      paintChange();
+      showToast(`Your ${noun} is added. Press Use this on the post to put it on.`, 'success');
+    } catch (err) { showToast(err.message, 'error'); }
+    if (drop && drop.isConnected) drop.classList.remove('is-busy');
+  }
+  if (changeMode) {
+    const box = view.querySelector('#st-change');
+    box.addEventListener('click', async (e) => {
+      const c = e.target.closest('[data-choice]');
+      if (c) {
+        const was = ch.choice;
+        ch.choice = was === c.dataset.choice ? '' : c.dataset.choice;
+        ch.picked = '';
+        // A new Ad film, or back to the post's own film.
+        if (film && video && ch.choice === 'make') film.fresh();
+        else if (film && video && ch.choice === 'film' && was === 'make') { if (postFilm) hand.adFilm.filmId = postFilm.id; film.again(); }
+        paintChange();
+        if (['make', 'film'].includes(ch.choice)) view.querySelector('.studio-grid').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        return;
+      }
+      const tile = e.target.closest('[data-pick-item]');
+      if (tile) { ch.picked = tile.dataset.pickItem; paintChange(); return; }
+      const a = e.target.closest('[data-chg]');
+      if (!a) return;
+      if (a.dataset.chg === 'keep') { if (opts.onClose) opts.onClose(); return; }
+      try {
+        if (a.dataset.chg === 'use' && ch.picked) {
+          a.disabled = true;
+          const before = hand.current;
+          await useOnPost(ch.picked);
+          Object.assign(ch, { prev: before, changed: true, choice: '', picked: '' });
+          paintChange();
+          showToast(`Now on the post.`, 'success');
+        } else if (a.dataset.chg === 'undo') {
+          const back = ch.prev;
+          await planFetch(`/plan/tasks/${encodeURIComponent(hand.taskId)}`, 'PATCH', { clientName: state.activeClient, media: back ? back.id : '' });
+          hand.current = back || null;
+          Object.assign(ch, { prev: undefined, changed: false });
+          paintChange();
+          showToast('Put back.', 'success');
+        }
+      } catch (err) { showToast(err.message, 'error'); paintChange(); }
+    });
+    box.addEventListener('change', (e) => { if (e.target.id === 'chg-file') { takeUpload(e.target.files[0]); e.target.value = ''; } });
+    box.addEventListener('dragover', (e) => { const d = e.target.closest('.chg-drop'); if (d) { e.preventDefault(); d.classList.add('is-over'); } });
+    box.addEventListener('dragleave', (e) => { const d = e.target.closest('.chg-drop'); if (d) d.classList.remove('is-over'); });
+    box.addEventListener('drop', (e) => { const d = e.target.closest('.chg-drop'); if (d && e.dataTransfer.files.length) { e.preventDefault(); d.classList.remove('is-over'); takeUpload(e.dataTransfer.files[0]); } });
+  }
 
   paintPreset();
   paint();

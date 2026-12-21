@@ -305,6 +305,14 @@ small stop and play in the middle and sound at the bottom left; a click no longe
 opens it big. On a post card, Change and Download are icons at the bottom right
 of the photo or video (`pv-mwrap` in `postpreview.js`, 21 Dec 2026, the owner's
 choice); the Change button under it is gone.
+Change opens **Change the video** (or photo; "Add the …" when there is none) (21
+Dec 2026, the owner's choice after a mockup; `paintChange` in `public/app.js`):
+**On the post now** with Keep it, then What would you like to do?: **Change this
+film** (a post with an Ad film, or its test post B or C), **Pick one I already
+have** (real video frames, playing on hover; photos), **Upload my own** (a video
+is kept whole up to 90 s, `addClip(..., whole)` in `media.js`) and **Make a new
+Ad film** / **Make a new one with AI**. Nothing on the post changes until **Use
+this on the post**, which offers Undo.
 **One chat box** (`public/chat-box.js`, 21 Dec 2026, the owner's choice): the
 words, **+** at the bottom left (opens the files at once; a pasted screenshot or
 a dragged picture works too, without being shown) and the microphone inside at

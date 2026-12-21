@@ -145,6 +145,7 @@ const keepVideo = (idea) => (asksForPerson(idea) ? KEEP_PRODUCT_VIDEO_PERSON : K
 // sound), so its exact words and timing are not guaranteed: the subtitle
 // always shows the planned words, and the owner checks the result.
 const SHOT_SECS = 5;
+const WHOLE_MAX_SECS = 90;
 const SHOTS = { hook: 'Hook', show: 'Show', ask: 'Ask' };
 const MAX_SPOKEN_WORDS = 11;
 const MAX_SUBTITLE = 90;
@@ -425,6 +426,11 @@ const ffmpegTools = {
   // re-encoding.
   // speed over 1 plays a clip a little faster, so a whole action fits a
   // shorter cut.
+  // How long a video is, in seconds (0 when it can't be read).
+  async seconds(inFile) {
+    const m = /Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)/.exec(await ffmpegInfo(inFile));
+    return m ? Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3]) : 0;
+  },
   async shot(inFile, out, { secs = SHOT_SECS, subtitle = '', voice = '', speed = 1 } = {}) {
     const info = await ffmpegInfo(inFile);
     if (!/Stream #.*Video:/.test(info)) throw new Error('that file has no video in it');
@@ -1223,7 +1229,10 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
   // A clip the owner filmed for one shot (MP4 or MOV from a phone). Kept as
   // the shot it is for: 1080x1920, SHOT_SECS seconds (the start of the
   // clip), its own sound. It is the owner's real footage, so it needs no check.
-  async function addClip(business, { name, base64, shot, postId, draft } = {}) {
+  // whole: the owner's own video for a post (Change the video → Upload my
+  // own, 21 Dec 2026), kept at its own length up to WHOLE_MAX_SECS, not cut
+  // to one shot.
+  async function addClip(business, { name, base64, shot, postId, draft, whole = false } = {}) {
     if (typeof base64 !== 'string' || !base64) return { error: 'Choose a video clip first.' };
     if (shot !== undefined && shot !== '' && !SHOTS[shot]) return { error: 'Unknown shot.' };
     const buf = Buffer.from(base64, 'base64');
@@ -1236,8 +1245,10 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
     const file = `${id}.mp4`;
     fs.writeFileSync(raw, buf);
     step('Getting your clip ready');
+    let secs = SHOT_SECS;
     try {
-      await videoTools.shot(raw, path.join(dir, file), { secs: SHOT_SECS });
+      if (whole && videoTools.seconds) secs = Math.min(WHOLE_MAX_SECS, Math.max(1, Math.round(await videoTools.seconds(raw)) || SHOT_SECS));
+      await videoTools.shot(raw, path.join(dir, file), { secs });
     } catch (err) {
       fs.rmSync(path.join(dir, file), { force: true });
       log(`[clip] ${business || 'marketing-os'} ${id} could not be read: ${err.message}`);
@@ -1246,7 +1257,7 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
       fs.rmSync(raw, { force: true });
     }
     const item = {
-      id, kind: 'video', source: 'upload', file, title: clean(name, 80) || `${SHOTS[shot] || 'My'} clip`, seconds: SHOT_SECS, aspect: '9:16',
+      id, kind: 'video', source: 'upload', file, title: clean(name, 80) || (whole ? 'My video' : `${SHOTS[shot] || 'My'} clip`), seconds: secs, aspect: '9:16',
       status: 'done', check: 'real', createdAt: now(), ...(shot ? { shot } : {}), ...origin({ draft, postId }),
     };
     const idx = readIndex(business);
