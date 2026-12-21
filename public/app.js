@@ -1249,10 +1249,7 @@ async function renderHistory(view) {
         </div>
         <div class="hi-revise-form" hidden>
           <div class="revise-step-notes">
-            <label class="brief-label">
-              What would you like changed? A few words is enough — the AI rewrites the draft and remembers this for next time.
-              <textarea class="revise-notes-textarea" rows="3" placeholder="e.g. shorter, drop the pricing mention, more casual tone"></textarea>
-            </label>
+            ${CHATBOX.html({ id: 'hr', cls: 'revise-notes-textarea', label: 'What would you like changed?', placeholder: 'e.g. shorter, drop the pricing mention, more casual tone', add: false })}
             <div class="panel-actions">
               <button type="button" class="generate-revision-btn" data-filename="${escapeHtml(h.filename)}">Generate Revision</button>
               <button type="button" class="cancel-revise-btn">Cancel</button>
@@ -1272,6 +1269,7 @@ async function renderHistory(view) {
         </div>
       </div>
     `).join('') || `<div class="empty-state">${history.length ? 'No drafts match these filters.' : 'No drafts yet. Start a post from Home.'}</div>`;
+    list.querySelectorAll('.cbx[data-cbx="hr"]').forEach((c) => CHATBOX.wire(c));
 
     list.querySelectorAll('.history-item').forEach((el) => {
       el.addEventListener('click', async (e) => {

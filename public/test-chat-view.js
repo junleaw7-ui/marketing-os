@@ -58,8 +58,7 @@
         <div class="tc-try">${TRY.map((t) => `<button type="button" class="chip-btn" data-try="${esc(t)}" data-no-i18n>${esc(t)}</button>`).join('')}</div>
         <form class="tc-form">
           <input class="brief-input tc-name" name="from" value="Test customer" maxlength="40" aria-label="Your name as the customer">
-          <textarea class="brief-input tc-text" name="text" rows="2" maxlength="2000" placeholder="Type as a customer…" aria-label="Message as a customer"></textarea>
-          <button type="submit" class="run-btn">${licon('send-horizontal', 16)} <span>Send</span></button>
+          ${CHATBOX.html({ id: 'tc', cls: 'tc-text', placeholder: 'Type as a customer…', send: true, add: false, max: 2000 })}
         </form>
         <p class="tc-foot"><button type="button" class="link-btn tc-clear">Start again</button> <a href="#/settings">Switch auto-reply on for your real apps in Settings</a></p>
       </div>`;
@@ -71,23 +70,24 @@
     await load();
     const form = view.querySelector('.tc-form');
     const ta = form.querySelector('.tc-text');
+    let box = null;
     const send = async () => {
       const text = ta.value.trim();
       if (!text) { fieldError(ta, 'Type a message first.'); return; }
-      const btn = form.querySelector('[type=submit]');
-      btn.disabled = true;
-      ta.value = '';
+      box.clear();
+      box.busy(true);
       log.insertAdjacentHTML('beforeend', `<div class="tc-turn"><div class="tc-msg tc-in"><b data-no-i18n>${esc(form.from.value)}</b><span data-no-i18n>${esc(text)}</span></div><div class="tc-why"><p>${licon('loader', 14)} AI is reading it…</p></div></div>`);
       log.scrollTop = log.scrollHeight;
       try {
         await postDashboard('/test-chat', { clientName: client, from: form.from.value, text });
       } catch (err) { showToast(err.message, 'error'); }
-      btn.disabled = false;
+      box.busy(false);
+      ta.focus();
       if (state.activeClient === client && view.isConnected) await load();
     };
+    box = CHATBOX.wire(form, { onSend: () => send() });
     form.addEventListener('submit', (e) => { e.preventDefault(); send(); });
-    ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } });
-    view.querySelectorAll('[data-try]').forEach((b) => b.addEventListener('click', () => { ta.value = b.dataset.try; ta.focus(); }));
+    view.querySelectorAll('[data-try]').forEach((b) => b.addEventListener('click', () => box.set(b.dataset.try)));
     view.querySelector('.tc-clear').addEventListener('click', async () => {
       try { await postDashboard('/test-chat/clear', { clientName: client }); await load(); } catch (err) { showToast(err.message, 'error'); }
     });

@@ -13,6 +13,7 @@
   if (!Rec) { window.VOICE = { supported: false }; return; }
 
   const LANGS = { en: 'en-MY', ms: 'ms-MY', zh: 'zh-CN' };
+  const tr = (t) => (window.I18N ? window.I18N.tr(t) : t);
   const FIELD = 'textarea, input[type="text"], input[type="search"], input:not([type])';
   let target = null;
   let rec = null;
@@ -102,9 +103,9 @@
     rec.onspeechend = () => speaking(false);
     rec.onerror = (e) => {
       if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
-        if (window.showToast) window.showToast('Allow the microphone for this page to speak instead of typing.', 'error');
+        if (window.showToast) window.showToast(tr('Allow the microphone for this page to speak instead of typing.'), 'error');
       } else if (e.error === 'network') {
-        if (window.showToast) window.showToast('Speech needs an internet connection.', 'error');
+        if (window.showToast) window.showToast(tr('Speech needs an internet connection.'), 'error');
       }
     };
     rec.onend = () => { listening = false; around = null; speaking(false); btn.classList.remove('is-listening'); paint(); };
@@ -154,7 +155,7 @@
     if (!own) return;
     own.classList.toggle('is-listening', listening);
     own.setAttribute('aria-pressed', String(listening));
-    own.title = listening ? 'Stop listening' : 'Say it';
+    own.title = tr(listening ? 'Stop listening' : 'Say it');
     own.setAttribute('aria-label', own.title);
   };
   function toggleFor(el, button) {

@@ -2,8 +2,11 @@
  * the owner's choice): the words, + at the bottom left (opens the photos and
  * files at once; a pasted screenshot or a dragged picture works too, without
  * being shown) and the microphone at the bottom right.
+ * One line, like ChatGPT's (21 Dec 2026, the owner's choice): + , the words,
+ * the mic and send sit in one rounded box; it grows as the words wrap.
+ * add: false leaves out + where no file can go with the words.
  *
- *   CHATBOX.html({ id, inputId, cls, placeholder, label, value, rows, send, accept })
+ *   CHATBOX.html({ id, inputId, cls, placeholder, label, value, send, accept, add, max })
  *   CHATBOX.wire(root, { onInput, onFiles, onSend }) → { value, files, clear, busy }
  *
  * onFiles(fileList) gets the picked, pasted or dropped files and returns the
@@ -14,17 +17,16 @@ window.CHATBOX = (() => {
   const esc = (s) => escapeHtml(String(s == null ? '' : s));
   const ic = (name, size = 16) => (window.licon ? window.licon(name, size) : '');
 
-  function html({ id = '', inputId = '', cls = '', placeholder = '', label = '', value = '', rows = 2, send = false, accept = 'image/*' } = {}) {
+  function html({ id = '', inputId = '', cls = '', placeholder = '', label = '', value = '', send = false, accept = 'image/*', add = true, max = 0 } = {}) {
     const tid = inputId || (id ? `cbx-${id}` : '');
     return `<div class="cbx" data-cbx="${esc(id)}">
       ${label ? `<label class="cbx-label"${tid ? ` for="${esc(tid)}"` : ''}>${esc(label)}</label>` : ''}
       <div class="cbx-box">
         <div class="cbx-files" hidden></div>
-        <textarea${tid ? ` id="${esc(tid)}"` : ''} class="cbx-text${cls ? ` ${esc(cls)}` : ''}" rows="${Number(rows) || 2}" data-no-mic placeholder="${esc(placeholder)}"${label ? '' : ` aria-label="${esc(placeholder || 'Your words')}"`}>${esc(value)}</textarea>
-        <div class="cbx-row">
-          <button type="button" class="cbx-btn cbx-add" title="Add a photo or screenshot" aria-label="Add a photo or screenshot">${ic('plus')}</button>
-          <input type="file" class="cbx-file" accept="${esc(accept)}" multiple hidden>
-          <span class="cbx-gap"></span>
+        <div class="cbx-line">
+          ${add ? `<button type="button" class="cbx-btn cbx-add" title="Add a photo or screenshot" aria-label="Add a photo or screenshot">${ic('plus', 18)}</button>
+          <input type="file" class="cbx-file" accept="${esc(accept)}" multiple hidden>` : ''}
+          <textarea${tid ? ` id="${esc(tid)}"` : ''} class="cbx-text${cls ? ` ${esc(cls)}` : ''}" rows="1"${max ? ` maxlength="${Number(max)}"` : ''} data-no-mic placeholder="${esc(placeholder)}"${label ? '' : ` aria-label="${esc(placeholder || 'Your words')}"`}>${esc(value)}</textarea>
           ${window.VOICE && window.VOICE.supported ? `<button type="button" class="cbx-btn cbx-mic" title="Say it" aria-label="Say it" aria-pressed="false">${ic('mic')}</button>` : ''}
           ${send ? `<button type="button" class="cbx-btn cbx-send" title="Send" aria-label="Send" disabled>${ic('arrow-up')}</button>` : ''}
         </div>
@@ -61,10 +63,21 @@ window.CHATBOX = (() => {
     const input = box.querySelector('.cbx-file');
     const list = box.querySelector('.cbx-files');
     const send = box.querySelector('.cbx-send');
+    const inner = box.querySelector('.cbx-box');
     let files = [];
     let busy = false;
+    // The box grows with the words (up to about 8 lines, then it scrolls)
+    // and its ends round less once it is more than one line.
+    const fit = () => {
+      ta.style.height = 'auto';
+      // Empty, it stays one line even when its hint is long.
+      const h = ta.value ? Math.min(ta.scrollHeight, 180) : 36;
+      ta.style.height = `${h}px`;
+      inner.classList.toggle('is-tall', h > 40 || files.length > 0);
+    };
     const changed = () => {
       if (send) send.disabled = busy || (!ta.value.trim() && !files.length);
+      fit();
       onInput({ text: ta.value, files });
     };
     const paint = () => {
@@ -83,8 +96,11 @@ window.CHATBOX = (() => {
       } catch (err) { showToast(err.message || 'That file could not be added.', 'error'); }
       box.classList.remove('is-adding');
     }
-    box.querySelector('.cbx-add').addEventListener('click', () => input.click());
-    input.addEventListener('change', () => { take(input.files); input.value = ''; });
+    const addBtn = box.querySelector('.cbx-add');
+    if (addBtn) {
+      addBtn.addEventListener('click', () => input.click());
+      input.addEventListener('change', () => { take(input.files); input.value = ''; });
+    }
     list.addEventListener('click', (e) => {
       const b = e.target.closest('[data-drop]');
       if (!b) return;
@@ -94,21 +110,23 @@ window.CHATBOX = (() => {
     });
     ta.addEventListener('input', changed);
     // A screenshot pasted with Ctrl+V, or a picture dragged onto the box.
-    ta.addEventListener('paste', (e) => {
+    if (addBtn) ta.addEventListener('paste', (e) => {
       const pics = Array.from((e.clipboardData && e.clipboardData.files) || []).filter((f) => /^image\//.test(f.type));
       if (pics.length) { e.preventDefault(); take(pics); }
     });
-    box.addEventListener('dragover', (e) => { if (e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files')) { e.preventDefault(); box.classList.add('is-drop'); } });
+    if (addBtn) box.addEventListener('dragover', (e) => { if (e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files')) { e.preventDefault(); box.classList.add('is-drop'); } });
     box.addEventListener('dragleave', () => box.classList.remove('is-drop'));
-    box.addEventListener('drop', (e) => { if (e.dataTransfer && e.dataTransfer.files.length) { e.preventDefault(); box.classList.remove('is-drop'); take(e.dataTransfer.files); } });
+    if (addBtn) box.addEventListener('drop', (e) => { if (e.dataTransfer && e.dataTransfer.files.length) { e.preventDefault(); box.classList.remove('is-drop'); take(e.dataTransfer.files); } });
     const mic = box.querySelector('.cbx-mic');
     if (mic) mic.addEventListener('click', () => window.VOICE.toggleFor(ta, mic));
     if (send && onSend) {
       send.addEventListener('click', () => onSend({ text: ta.value.trim(), files }));
       ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !send.disabled) { e.preventDefault(); onSend({ text: ta.value.trim(), files }); } });
     }
+    requestAnimationFrame(fit);
     return {
       value: () => ta.value.trim(),
+      set: (text) => { ta.value = text; changed(); ta.focus(); },
       files: () => files.slice(),
       clear: () => { ta.value = ''; files = []; paint(); changed(); },
       busy: (on) => { busy = Boolean(on); ta.disabled = busy; changed(); },

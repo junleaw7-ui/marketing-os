@@ -308,7 +308,10 @@ a dragged picture works too, without being shown) and the microphone inside at
 the bottom right. The microphone follows WeChat's (21 Dec 2026, the owner's choice): a
 grey icon at rest, a tomato circle while it listens, a ring that blinks while
 words come in; the words show in the box as they are said (`public/voice.js`),
-and typing stops it. It is in New post's What box (it replaced Add a photo or
+and typing stops it. The box is one line like ChatGPT's (21 Dec 2026, the owner's
+choice): +, the words, the mic and send in one rounded box that grows as the
+words wrap; `add: false` leaves out + where no file can go. It is also the Ad
+film's idea, Test chat's message and a draft page's What would you like changed? It is in New post's What box (it replaced Add a photo or
 file), a post's Words **What should change?** (the rewrite reads the file), the
 photo tools' idea (a screenshot is sent to Gemini as the look to follow, never a
 product to copy), every Ad film step and Ask AI; not in the Inbox reply, the

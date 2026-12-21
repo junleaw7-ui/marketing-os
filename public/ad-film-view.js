@@ -135,8 +135,7 @@ const AdFilm = (() => {
         <div class="af-kinds" role="radiogroup" aria-label="Kind of film">${KINDS.map(([v, l, ic, d]) => `<button type="button" role="radio" aria-checked="${st.kind === v}" class="af-kind${st.kind === v ? ' is-on' : ''}" data-kind="${v}" title="${esc(d)}">${licon(ic, 15)}<span>${esc(l)}</span></button>`).join('')}</div>
         <div class="af-label">How do you want to make it?</div>
         <div class="af-ways" role="radiogroup" aria-label="How to make it">${WAYS.map(([v, l, ic, d], i) => `<button type="button" role="radio" aria-checked="${st.way === v}" class="af-way${st.way === v ? ' is-on' : ''}" data-way="${v}" style="--i:${i}">${licon(ic, 18)}<b>${esc(l)}</b><small>${esc(d)}</small></button>`).join('')}</div>
-        <label class="af-label" for="af-script">The film's idea</label>
-        <textarea id="af-script" class="af-script" rows="2" placeholder="e.g. Her ends feel dry by 3pm; the one step after washing">${esc(st.script)}</textarea>
+        <div class="af-idea-box">${CHATBOX.html({ id: 'afs', inputId: 'af-script', label: 'The idea for the film', placeholder: 'e.g. Her ends feel dry by 3pm; the one step after washing', value: st.script, add: false })}</div>
         ${ctx.postId ? `<div class="studio-make-row"><button type="button" class="run-btn" data-act="start"${ctx.canMake() ? '' : ' disabled'}>${st.way === 'auto' ? 'Sketch the openings' : 'Start choosing'}</button></div>`
     : `<div class="af-empty">${licon('clapperboard', 15)} <span>An Ad film is made for a video post.</span> <a class="secondary-btn" href="#/ideas">Pick an idea</a> <a class="link-btn" href="#/posts">Open Posts</a></div>`}
         ${ctx.canMake() ? '' : '<p class="studio-hint">Photos (Gemini) are not set up.</p>'}
@@ -332,6 +331,8 @@ const AdFilm = (() => {
         ${busy ? `<div class="loading-state">${esc(busy.label || 'Working')}${DOTS}</div>${RUNS.stepsHtml(busy)}` : ''}
         <div class="af-body${busy ? ' is-busy' : ''}">${body}</div>
       </div>`;
+      const idea = box.querySelector('.cbx[data-cbx="afs"]');
+      if (idea) CHATBOX.wire(idea, { onInput: ({ text }) => { st.script = text; } });
       const cb = box.querySelector('.af-chat');
       chat = cb ? CHATBOX.wire(cb, {
         onInput: ({ text, files }) => {
