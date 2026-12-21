@@ -853,11 +853,12 @@ function runClaude(prompt, connectorRun, callback) {
   // The prompt goes in through stdin, not as an argument: Windows caps a
   // command line at ~32k characters, and a long prompt (brand + memory +
   // skill + brief) made spawn throw ENAMETOOLONG and crash the server.
-  // A plain run may ask for a longer time limit: { timeoutMs } with no args.
+  // A plain run may ask for a longer time limit: { timeoutMs } with no args,
+  // and its own model: { model } (taskModels in settings.json).
   if (connectorRun && !connectorRun.args) {
-    const longer = connectorRun.timeoutMs;
+    const { timeoutMs: longer, model } = connectorRun;
     connectorRun = null;
-    if (longer) return runClaudePlain(prompt, longer, callback);
+    if (longer || model) return runClaudePlain(prompt, longer || null, callback, null, model);
   }
   return runClaudePlain(prompt, null, callback, connectorRun);
 }
@@ -890,7 +891,8 @@ const { OFF_MESSAGE } = require('./online');
 // business's own context into the prompt.
 const ISOLATED_RUN_ARGS = ['--settings', JSON.stringify({ claudeMdExcludes: ['**/CLAUDE.md'] })];
 
-function runClaudePlain(prompt, timeoutMs, callback, connectorRun = null) {
+function runClaudePlain(prompt, timeoutMs, callback, connectorRun = null, model = '') {
+  const useModel = model || SETTINGS.model;
   if (VIA_API) {
     // Only a web search may be given here; connected apps need the program.
     const web = Boolean(connectorRun && connectorRun.names && connectorRun.names['builtin:WebSearch']);
@@ -898,13 +900,13 @@ function runClaudePlain(prompt, timeoutMs, callback, connectorRun = null) {
     if (ONLINE && !ONLINE.takeRun()) return setImmediate(() => callback(new Error('Daily limit of Claude runs reached.'), '', '', []));
     const step = RUNS.stepper();
     if (web) step('Searching the web');
-    API_RUNNER.run({ prompt, model: SETTINGS.model, web }).then(
+    API_RUNNER.run({ prompt, model: useModel, web }).then(
       ({ text, calls, outputs }) => (connectorRun ? callback(null, text, '', calls, [], outputs) : callback(null, text, '', [])),
       (err) => callback(err, '', String(err.message || err), []),
     );
     return undefined;
   }
-  const args = ['-p', '--model', SETTINGS.model, ...(connectorRun ? connectorRun.args : ONLINE ? [] : PLAIN_RUN_ARGS)];
+  const args = ['-p', '--model', useModel, ...(connectorRun ? connectorRun.args : ONLINE ? [] : PLAIN_RUN_ARGS)];
   const options = connectorRun
     ? { cwd: ROOT, timeout: connectorRun.timeoutMs || CONNECTOR_TIMEOUT_MS, env: connectorRun.env, maxBuffer: 20 * 1024 * 1024 }
     : { cwd: ROOT, timeout: timeoutMs || TIMEOUT_MS, maxBuffer: 20 * 1024 * 1024 };
@@ -2134,10 +2136,18 @@ const RANGE_KEYS = ['period', 'since', 'until', 'compare', 'cSince', 'cUntil'];
 const rangeQuery = (src) => Object.fromEntries(RANGE_KEYS.map((k) => [k, typeof src[k] === 'string' ? src[k] : '']));
 
 // A short model call with no tools (topic list, tagging): the reply text.
+// taskModels (settings.json): a short, rule-bound task may run on a smaller
+// model, by its tag. Since 21 Dec 2026 topic-tags runs on Haiku 5.5: on the
+// 60-message sorting set it gave the same 180 of 180 as Sonnet 5.5.
+function modelFor(tag) {
+  const m = SETTINGS.taskModels && SETTINGS.taskModels[tag];
+  return typeof m === 'string' && /^claude-[a-z0-9.-]+$/.test(m) ? m : '';
+}
+
 function askClaude(prompt, tag, business, { timeoutMs } = {}) {
   const startedAt = Date.now();
   return new Promise((resolve, reject) => {
-    runClaude(prompt, { timeoutMs }, (err, stdout) => {
+    runClaude(prompt, { timeoutMs, model: modelFor(tag) }, (err, stdout) => {
       logLine('timing.log', `${new Date().toISOString()} ${tag} ${Date.now() - startedAt}ms`);
       logLine('invocations.log', `${new Date().toISOString()} ${tag} ${business || 'marketing-os'}${err ? ' FAIL' : ''}`);
       if (err) {

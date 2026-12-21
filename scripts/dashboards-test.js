@@ -263,6 +263,18 @@ test('festive line: fixed dates exact, moving dates marked to confirm, nothing w
   assert.strictEqual(festiveLine(new Date(2027, 5, 1)), '');
 });
 
+test('topic sorting alone runs on Haiku 5.5 (taskModels, 21 Dec 2026); drafts keep the main model', () => {
+  const root = require('path').join(__dirname, '..');
+  const s = JSON.parse(require('fs').readFileSync(require('path').join(root, 'settings.json'), 'utf8'));
+  assert.strictEqual(s.model, 'claude-sonnet-5-5');
+  assert.deepStrictEqual(Object.keys(s.taskModels).filter((k) => k !== 'note'), ['topic-tags']);
+  assert.strictEqual(s.taskModels['topic-tags'], 'claude-haiku-5-5');
+  const src = require('./server-source').serverSource();
+  assert.ok(src.includes("askClaude(p, 'topic-tags', business)"));
+  assert.ok(/runClaude\(prompt, \{ timeoutMs, model: modelFor\(tag\) \}/.test(src));
+  assert.ok(src.includes("'--model', useModel"));
+});
+
 (async () => {
   for (const [name, fn] of queue) {
     try { await fn(); passed += 1; console.log(`ok   ${name}`); } catch (err) { console.log(`FAIL ${name}\n     ${err.stack}`); process.exitCode = 1; }

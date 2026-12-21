@@ -537,7 +537,9 @@ and number columns are picked once), and competitor notes the owner wrote
 down. The model never supplies
 a number. It only drafts a topic list the owner edits, sorts each customer
 message into one topic from that fixed list (`reply-and-route` adds a
-`Topic:` line; older messages are sorted once in the background; the owner
+`Topic:` line; older messages are sorted once in the background, on Haiku 5.5
+since 21 Dec 2026, `settings.json` `taskModels`, after it matched Sonnet 5.5's
+180 of 180 on the 60-message sorting set; the owner
 can change any topic), and on the owner's click **Write a note** runs
 `performance-mining`, `audience-analysis` or `competitor-analysis` with
 only the numbers on screen.

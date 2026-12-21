@@ -1,5 +1,9 @@
 {
   "model": "claude-sonnet-5-5",
+  "taskModels": {
+    "topic-tags": "claude-haiku-5-5",
+    "note": "A short, rule-bound task may run on a smaller model, by its run tag (askClaude in server.js). topic-tags = sorting customer messages into the owner's topic list: Haiku 5.5 gave 180 of 180 on the 60-message set (21 Dec 2026), the same as Sonnet 5.5. Any other run uses model above."
+  },
   "permissions": {
     "deny": [
       "send_email",
