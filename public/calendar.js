@@ -101,7 +101,7 @@
         <div class="cal-cell-top"><span class="cal-num">${d.getDate()}</span>${(festive[key] || []).map((f) => `<span class="cal-fest" title="${escapeHtml(f.name + (f.confirm ? ' (date to confirm)' : ''))}">${licon('party-popper', 11)} ${escapeHtml(f.name)}</span>`).join('')}</div>
         <div class="cal-evs">${list.slice(0, 3).map((p) => badgeHtml(p)).join('')}</div>
         ${list.length > 3 ? `<button type="button" class="cal-more" data-more="${key}">+${list.length - 3} more</button>` : ''}
-        ${key >= today ? `<button type="button" class="cal-add" data-add="${key}" aria-label="New post on ${escapeHtml(d.toLocaleDateString('en-MY', { day: 'numeric', month: 'long' }))}">${licon('plus', 14)}<span>Add</span></button>` : ''}
+        ${key >= today ? `<button type="button" class="cal-add" data-add="${key}" aria-label="Add a post on ${escapeHtml(d.toLocaleDateString('en-MY', { day: 'numeric', month: 'long' }))}">${licon('plus', 14)}<span>Add</span></button>` : ''}
       </div>`);
     }
     const body = `<div class="cal-month"><div class="cal-dow">${DAYS.map((d) => `<span>${d}</span>`).join('')}</div><div class="cal-grid">${cells.join('')}</div></div>`;

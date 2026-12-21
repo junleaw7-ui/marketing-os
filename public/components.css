@@ -2474,7 +2474,7 @@ html.dark .hm-step.is-bad { color: #161514; }
 /* ---- Inbox overview: the service-standard dashboard (15 Dec 2026) ---- */
 .ms-standard { display: flex; align-items: center; gap: 6px; margin: -4px 0 14px; font-size: var(--fs-sm); color: var(--text-secondary); }
 .ms-standard a { color: var(--ink); font-weight: 600; }
-.kpi.is-bad .n { color: var(--tomato, #d9482b); }
+.kpi.is-bad .n { color: var(--danger); }
 .ms-grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 14px; margin-bottom: 14px; }
 .ms-grid > .ic-card, .ms-needs { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 18px 18px 14px; }
 .ms-stack { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
@@ -2653,6 +2653,7 @@ html.dark .ibx-whatsapp .ibx-earlier .ib-in { background: #202c33; color: #e9ede
 html.dark .ibx-whatsapp .ibx-earlier .ib-out { background: #005c4b; color: #e9edef; }
 html.dark .ibx-instagram .ibx-earlier .ib-in, html.dark .ibx-facebook .ibx-earlier .ib-in { background: #262626; color: #f5f5f5; }
 html.dark .ibx-linkedin .ib-chat-linkedin .ib-out { color: #8fc3ff; }
+html.dark .ibx-gmail .ibx-earlier .ib-in { background: #2d2e30; color: #e3e3e3; }
 html.dark .ibx-gmail .gm-row { background: #1f1f1f; }
 html.dark .ibx-gmail .gm-row.is-unread { background: #2d2e30; }
 html.dark .ibx-gmail .gm-row.on { background: #0b3a5c; }

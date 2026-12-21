@@ -168,7 +168,7 @@
         <span class="hm-day-n"><span>${d.toLocaleDateString('en-MY', { weekday: 'short' })}</span> <b>${d.getDate()}</b></span>
         ${list.slice(0, 2).map(chip).join('')}
         ${list.length > 2 ? `<button type="button" class="hm-more" data-day-all="${key}">+${list.length - 2} more</button>` : ''}
-        ${!list.length && can ? `<button type="button" class="hm-add" data-day-add="${key}" aria-label="New post on ${esc(name)}">${licon('plus', 14)}<span>Add</span></button>` : ''}
+        ${!list.length && can ? `<button type="button" class="hm-add" data-day-add="${key}" aria-label="Add a post on ${esc(name)}">${licon('plus', 14)}<span>Add</span></button>` : ''}
         ${list.length || can ? `<button type="button" class="hm-tap" ${tap} aria-label="${esc(name)}: ${list.length ? plural(list.length, 'post', 'posts') : 'add a post'}"></button>` : ''}
       </li>`;
     };
