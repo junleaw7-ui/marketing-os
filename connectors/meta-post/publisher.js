@@ -8,7 +8,8 @@
 //   every minute and posts what is due, unless sending is paused. "Post now"
 //   is a post whose time is now. Marketing OS must be running at that time;
 //   a post more than 6 hours late is not posted and is marked failed.
-// - Facebook and Instagram, one photo or video a post.
+// - Facebook and Instagram, one photo or video a post, or a carousel of 2
+//   to 10 photos (payload.more holds slides 2 onwards, each with its hash).
 // - Each business posts with its own Page: .env META_PAGE_ID,
 //   META_PAGE_ACCESS_TOKEN and META_IG_USER_ID belong to the business in
 //   settings.json meta.postBusiness ("" = the root profile, AP Hair); any other business
@@ -25,6 +26,7 @@ const IMAGE_EXT = ['jpg', 'jpeg', 'png'];
 const VIDEO_EXT = ['mp4', 'mov'];
 const MAX_IMAGE = 8 * 1024 * 1024; // Instagram's photo limit
 const MAX_VIDEO = 100 * 1024 * 1024;
+const MAX_SLIDES = 10; // Facebook and Instagram carousels
 const NOW_WINDOW_MS = 2 * 60 * 1000;
 const MAX_AHEAD_MS = 90 * 24 * 3600 * 1000;
 const LATE_MS = 6 * 3600 * 1000;
@@ -104,7 +106,7 @@ function createPublisher({ root, actions, settings, labelFor, paused = () => fal
     return [
       `Post on: ${p.platforms.map(nice).join(', ')} (posts for real)`,
       `When: ${p.now ? 'now, as soon as you approve' : localTime(p.scheduledAt)}`,
-      `Photo/video: ${p.isVideo ? 'video' : 'photo'} attached`,
+      `Photo/video: ${p.more && p.more.length ? `carousel of ${p.more.length + 1} photos` : p.isVideo ? 'video' : 'photo'} attached`,
       blockers.length ? `Can't post yet: ${blockers.join('; ')}` : 'Meta check: ready once approved',
       '',
       p.caption,
@@ -113,7 +115,7 @@ function createPublisher({ root, actions, settings, labelFor, paused = () => fal
 
   // The Schedule form's "Check": saves the photo and a pending owner action.
   // Nothing is posted yet.
-  async function prepare({ business, skill, draft, text, platforms, scheduledAt, postNow, media, altText }) {
+  async function prepare({ business, skill, draft, text, platforms, scheduledAt, postNow, media, more, altText }) {
     const st = status(business);
     if (!st.allowed) return { error: st.reason, status: 403 };
     const caption = String(text || '').replace(/\r\n/g, '\n').trim();
@@ -132,6 +134,21 @@ function createPublisher({ root, actions, settings, labelFor, paused = () => fal
     if (!isVideo && !IMAGE_EXT.includes(ext)) return { error: 'Use a .jpg or .png photo, or an .mp4 or .mov video.' };
     const buf = Buffer.from(media.base64, 'base64');
     if (buf.length > (isVideo ? MAX_VIDEO : MAX_IMAGE)) return { error: isVideo ? 'The video is over 100 MB.' : 'The photo is over 8 MB. Use a smaller one.' };
+    // A carousel: media is its first slide, more the rest (photos only, 2 to
+    // 10 in all, Meta's limit).
+    const extra = [];
+    if (more !== undefined) {
+      if (!Array.isArray(more) || !more.length) return { error: 'A carousel needs at least 2 slides.' };
+      if (isVideo) return { error: 'A carousel can only hold photos.' };
+      if (more.length + 1 > MAX_SLIDES) return { error: `A carousel holds at most ${MAX_SLIDES} slides.` };
+      for (const m of more) {
+        const e = m && typeof m.name === 'string' && typeof m.base64 === 'string' ? (m.name.split('.').pop() || '').toLowerCase() : '';
+        if (!IMAGE_EXT.includes(e)) return { error: 'Every slide must be a .jpg or .png photo.' };
+        const b = Buffer.from(m.base64, 'base64');
+        if (!b.length || b.length > MAX_IMAGE) return { error: 'A slide is over 8 MB. Use a smaller one.' };
+        extra.push({ ext: e === 'jpeg' ? 'jpg' : e, buf: b });
+      }
+    }
 
     const perms = await permsFor(business, { fresh: true });
     const blockers = where.map((p) => platformBlocker(business, p, perms)).filter(Boolean);
@@ -139,10 +156,16 @@ function createPublisher({ root, actions, settings, labelFor, paused = () => fal
     fs.mkdirSync(mediaDir, { recursive: true });
     const file = `${postId}.${ext === 'jpeg' ? 'jpg' : ext}`;
     fs.writeFileSync(path.join(mediaDir, file), buf);
+    const slides = extra.map((x, i) => {
+      const f = `${postId}-${i + 2}.${x.ext}`;
+      fs.writeFileSync(path.join(mediaDir, f), x.buf);
+      return { file: f, hash: sha(x.buf) };
+    });
     const iso = new Date(when).toISOString();
     const payload = {
       campaign: 'marketing-os', postId, platforms: where, scheduledAt: iso, now: Boolean(postNow), caption,
       media: file, mediaHash: sha(buf), isVideo, altText: altText && !isVideo ? String(altText).slice(0, 500) : '',
+      ...(slides.length ? { more: slides } : {}),
       posted: {},
     };
     const item = actions.propose({
@@ -155,8 +178,11 @@ function createPublisher({ root, actions, settings, labelFor, paused = () => fal
   }
 
   const mediaPath = (p) => path.join(mediaDir, path.basename(String(p.media || '')));
+  const morePaths = (p) => (Array.isArray(p.more) ? p.more : []).map((m) => path.join(mediaDir, path.basename(String((m && m.file) || ''))));
   function dropMedia(item) {
-    try { fs.unlinkSync(mediaPath(item.payload || {})); } catch (err) { /* already gone */ }
+    for (const f of [mediaPath(item.payload || {}), ...morePaths(item.payload || {})]) {
+      try { fs.unlinkSync(f); } catch (err) { /* already gone */ }
+    }
   }
 
   // Owner closed the form without approving, or rejected it.
@@ -179,7 +205,7 @@ function createPublisher({ root, actions, settings, labelFor, paused = () => fal
     const when = Date.parse(scheduledAt);
     if (!Number.isFinite(when) || when < now() + NOW_WINDOW_MS) return { error: 'Pick a time at least 2 minutes from now.' };
     if (when > now() + MAX_AHEAD_MS) return { error: 'Pick a time within the next 90 days.' };
-    if (!fs.existsSync(mediaPath(item.payload))) return { error: 'The photo for this post is gone. Prepare it again from the post.' };
+    if (![mediaPath(item.payload), ...morePaths(item.payload)].every((f) => fs.existsSync(f))) return { error: 'The photo for this post is gone. Prepare it again from the post.' };
     const iso = new Date(when).toISOString();
     return actions.update(item.id, 'scheduled', {
       by, event: 'rescheduled', result: `Will post on ${localTime(iso)}.`,
@@ -199,6 +225,12 @@ function createPublisher({ root, actions, settings, labelFor, paused = () => fal
     let buf = null;
     try { buf = fs.readFileSync(file); } catch (err) { errors.push('The photo or video for this post is missing.'); }
     if (buf && sha(buf) !== p.mediaHash) errors.push('The photo or video changed after you approved it, so nothing was posted.');
+    const more = morePaths(p);
+    (Array.isArray(p.more) ? p.more : []).forEach((m, i) => {
+      let b = null;
+      try { b = fs.readFileSync(more[i]); } catch (err) { errors.push(`Slide ${i + 2} of this carousel is missing.`); return; }
+      if (sha(b) !== m.hash) errors.push(`Slide ${i + 2} changed after you approved it, so nothing was posted.`);
+    });
     if (!errors.length) {
       const g = graphFor(creds);
       // Noted before the first call and after each platform: if Marketing OS
@@ -209,7 +241,11 @@ function createPublisher({ root, actions, settings, labelFor, paused = () => fal
         actions.update(item.id, 'scheduled', { by: 'Marketing OS', event: 'posting', payload: { ...p, posted: { ...done }, sending } });
         try {
           // eslint-disable-next-line no-await-in-loop
-          if (platform === 'facebook') done.facebook = p.isVideo ? await g.facebookVideo(creds.pageId, file, p.caption) : await g.facebookPhoto(creds.pageId, file, p.caption);
+          if (more.length && platform === 'facebook') done.facebook = await g.facebookCarousel(creds.pageId, [file, ...more], p.caption);
+          // eslint-disable-next-line no-await-in-loop
+          else if (more.length && platform === 'instagram') done.instagram = await g.instagramCarousel(creds.pageId, creds.igUserId, [file, ...more], p.caption);
+          // eslint-disable-next-line no-await-in-loop
+          else if (platform === 'facebook') done.facebook = p.isVideo ? await g.facebookVideo(creds.pageId, file, p.caption) : await g.facebookPhoto(creds.pageId, file, p.caption);
           // eslint-disable-next-line no-await-in-loop
           else if (platform === 'instagram') done.instagram = await g.instagram(creds.pageId, creds.igUserId, file, p.caption, p.isVideo);
         } catch (err) {

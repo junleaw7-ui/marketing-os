@@ -42,7 +42,10 @@
         ? `<video class="${cls} pv-vid" src="${esc(src)}" muted autoplay playsinline loop preload="metadata"></video>
           <button type="button" class="pv-pp" data-pv-play aria-label="Stop" title="Stop">${licon('pause', 18)}</button>
           <button type="button" class="pv-snd is-off" data-pv-sound aria-label="Sound on" title="Sound on">${licon('volume-2', 15)}</button>`
-        : `<img class="${cls}" src="${esc(src)}" alt="">`;
+        : Array.isArray(m.slides) && m.slides.length > 1
+          // A carousel: every slide in a row that swipes, as on the app.
+          ? `<div class="pv-slides" aria-label="Carousel, ${m.slides.length} slides" tabindex="0">${m.slides.map((x, i) => `<img class="${cls}" src="${esc(`${x.url}?${mediaQ()}`)}" alt="Slide ${i + 1} of ${m.slides.length}" loading="lazy">`).join('')}</div>`
+          : `<img class="${cls}" src="${esc(src)}" alt="">`;
       // On a post card: Change and Download as icons at the bottom right.
       const what = m.kind === 'video' ? 'video' : 'photo';
       const tools = `<span class="pv-tools">

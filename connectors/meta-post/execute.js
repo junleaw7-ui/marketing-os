@@ -15,6 +15,12 @@ const ACTIONS = {
     let buf;
     try { buf = fs.readFileSync(file); } catch (err) { throw new Error('The photo or video for this post is missing. Prepare it again.'); }
     if (crypto.createHash('sha256').update(buf).digest('hex') !== p.mediaHash) throw new Error('The photo or video changed after it was prepared. Nothing was approved.');
+    // A carousel's other slides: each one unchanged too.
+    for (const m of Array.isArray(p.more) ? p.more : []) {
+      let b;
+      try { b = fs.readFileSync(path.join(ROOT, 'actions', 'media', path.basename(String((m && m.file) || '')))); } catch (err) { throw new Error('A slide of this carousel is missing. Prepare it again.'); }
+      if (crypto.createHash('sha256').update(b).digest('hex') !== m.hash) throw new Error('A slide changed after it was prepared. Nothing was approved.');
+    }
     const at = Date.parse(p.scheduledAt);
     if (!p.now && at < Date.now()) throw new Error('Its time has passed. Pick a new time.');
     return { status: 'scheduled', result: p.now ? 'Posting now.' : `Will post on ${p.platforms.join(' and ')} at its time.` };

@@ -313,6 +313,21 @@ have** (real video frames, playing on hover; photos), **Upload my own** (a video
 is kept whole up to 90 s, `addClip(..., whole)` in `media.js`) and **Make a new
 Ad film** / **Make a new one with AI**. Nothing on the post changes until **Use
 this on the post**, which offers Undo.
+**Words on the picture, every size, carousels** (21 Dec 2026, the owner's
+choice; `poster.js`, `routes/poster.js`, `public/poster-editor.js`). A photo
+post's Change the photo window has **Add words and size** and **Make a
+carousel**. The browser draws on a canvas: the photo (or a plain colour), a
+headline, a short line, a price picked only from the Shop, and the real logo;
+no AI draws a letter. Size buttons (4:5 Instagram and Facebook, 1:1 Shopee and
+Lazada, 9:16 Story and TikTok, 3:4 Xiaohongshu) redraw it at once; the post's
+app picks the first. The server refuses a price not in the Shop, runs the
+brand check on the words and keeps an AI photo's mark. Save puts it on the
+post (Undo puts back the one before). A carousel is 2 to 10 slides; **Write
+the slides for me** asks Claude for each slide's words, kept honest by fixed
+rules (a number not in the post, brand profile or Library becomes "–", a
+promise or cure is dropped). It is one item holding its slides, and Post sends
+it to Facebook (one post, attached_media) and Instagram (CAROUSEL) after one
+approval; only tried with stand-in Meta answers. Other apps get Download.
 **One chat box** (`public/chat-box.js`, 21 Dec 2026, the owner's choice): the
 words, **+** at the bottom left (opens the files at once; a pasted screenshot or
 a dragged picture works too, without being shown) and the microphone inside at
@@ -757,7 +772,7 @@ Posting to Facebook and Instagram is done by Marketing OS itself
 post lets the owner pick the exact text, photo and time (or Now), the Check step asks Meta what the Page token may do, and one confirm
 approves it. The server posts due posts every minute (never while paused;
 a post more than 6 hours late is marked failed) through the Graph API:
-Facebook photo or video, and Instagram from Meta's own copy of the file.
+Facebook photo, video or carousel, and Instagram from Meta's own copy of the file.
 Each business posts only with its own Page: `.env` META_PAGE_ID,
 META_PAGE_ACCESS_TOKEN and META_IG_USER_ID belong to `settings.json`
 `meta.postBusiness` ("" = AP Hair); others use the same names ending
@@ -886,7 +901,7 @@ a draft's prompt.
 **Start it**
 1. Follow "Local setup" in `README.md`. Claude Code must be installed and
    signed in, because drafts run through its `claude` command.
-2. Run `npm test`. All 58 suites should pass.
+2. Run `npm test`. All 59 suites should pass.
 3. Run `npm start` and open http://127.0.0.1:3000. Restart after changing
    `server.js` or `.env`.
 4. Read `docs/OWNER_WALKTHROUGH.md` to learn the screens, and

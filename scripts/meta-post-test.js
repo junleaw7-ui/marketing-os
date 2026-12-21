@@ -15,6 +15,8 @@ function check(name, cond) {
 // A fake Graph API. `scopes` is what debug_token reports.
 function fakeMeta({ scopes = ['pages_manage_posts', 'instagram_content_publish'], failInstagram = false } = {}) {
   const calls = [];
+  let tmp = 0;
+  let child = 0;
   const json = (body, status = 200) => ({ ok: status < 400, status, json: async () => body });
   async function fetchImpl(url, opts = {}) {
     const u = new URL(url);
@@ -24,15 +26,18 @@ function fakeMeta({ scopes = ['pages_manage_posts', 'instagram_content_publish']
     if (p === 'debug_token') return json({ data: { is_valid: true, type: 'PAGE', scopes } });
     if (opts.method === 'POST' && p === 'PAGE/photos') {
       const unpublished = opts.body.get('published') === 'false';
-      return json(unpublished ? { id: 'TMP1' } : { id: 'PH1', post_id: 'PAGE_POST1' });
+      tmp += unpublished ? 1 : 0;
+      return json(unpublished ? { id: `TMP${tmp}` } : { id: 'PH1', post_id: 'PAGE_POST1' });
     }
-    if (opts.method === 'GET' && p === 'TMP1') return json({ images: [{ width: 1080, source: 'https://cdn.example/tmp1.jpg' }] });
-    if (opts.method === 'DELETE' && p === 'TMP1') return json({ success: true });
+    if (opts.method === 'GET' && /^TMP\d+$/.test(p)) return json({ images: [{ width: 1080, source: `https://cdn.example/${p}.jpg` }] });
+    if (opts.method === 'DELETE' && /^TMP\d+$/.test(p)) return json({ success: true });
+    if (opts.method === 'POST' && p === 'PAGE/feed') return json({ id: 'PAGE_FEED1' });
     if (opts.method === 'POST' && p === 'IG/media') {
       if (failInstagram) return json({ error: { message: 'The aspect ratio is not supported.' } }, 400);
+      if (opts.body.get('is_carousel_item') === 'true') { child += 1; return json({ id: `CH${child}` }); }
       return json({ id: 'C1' });
     }
-    if (opts.method === 'GET' && p === 'C1') return json({ status_code: 'FINISHED' });
+    if (opts.method === 'GET' && (p === 'C1' || /^CH\d+$/.test(p))) return json({ status_code: 'FINISHED' });
     if (opts.method === 'POST' && p === 'IG/media_publish') return json({ id: 'M1' });
     if (opts.method === 'GET' && p === 'M1') return json({ permalink: 'https://instagram.com/p/x' });
     return json({ error: { message: `unexpected ${opts.method} ${p}` } }, 400);
@@ -84,6 +89,38 @@ async function setup(opts = {}) {
     check('Facebook and Instagram ids are kept', a.payload.posted.facebook.postId === 'PAGE_POST1' && a.payload.posted.instagram.id === 'M1');
     check('the temporary photo for Instagram is deleted', t.meta.calls.some((c) => c.method === 'DELETE' && c.path === 'TMP1'));
     check('the saved photo is removed after posting', !fs.existsSync(path.join(t.root, 'actions', 'media', a.payload.media)));
+  }
+
+  console.log('A carousel of 3 photos (21 Dec 2026)');
+  {
+    const t = await setup();
+    const more = [{ name: 'b.png', base64: PNG }, { name: 'c.png', base64: PNG }];
+    const out = await t.pub.prepare({ business: '', text: 'Three tips', platforms: ['facebook', 'instagram'], postNow: true, media: { name: 'a.png', base64: PNG }, more });
+    check('prepare keeps the other slides with their hashes', out.action && out.action.payload.more.length === 2 && out.action.payload.more.every((m) => m.file && m.hash));
+    check('the preview says it is a carousel of 3', /carousel of 3 photos/.test(out.action.preview));
+    await t.approve(out.action.id);
+    await t.tick({ id: out.action.id });
+    const a = t.actions.read(out.action.id);
+    check('it is published', a.status === 'published');
+    const feed = t.meta.calls.find((c) => c.path === 'PAGE/feed');
+    check('Facebook gets one post with all 3 photos attached', feed && ['attached_media[0]', 'attached_media[1]', 'attached_media[2]'].every((k) => feed.body.get(k)) && !feed.body.get('attached_media[3]'));
+    const igs = t.meta.calls.filter((c) => c.method === 'POST' && c.path === 'IG/media');
+    check('Instagram gets 3 slide items and one CAROUSEL with them', igs.filter((c) => c.body.get('is_carousel_item') === 'true').length === 3
+      && igs.some((c) => c.body.get('media_type') === 'CAROUSEL' && c.body.get('children') === 'CH1,CH2,CH3' && c.body.get('caption') === 'Three tips'));
+    check('every saved slide is removed after posting', [a.payload.media, ...a.payload.more.map((m) => m.file)].every((f) => !fs.existsSync(path.join(t.root, 'actions', 'media', f))));
+  }
+  {
+    const t = await setup();
+    const out = await t.pub.prepare({ business: '', text: 'x', platforms: ['facebook'], postNow: true, media: { name: 'a.png', base64: PNG }, more: [{ name: 'b.png', base64: PNG }] });
+    fs.writeFileSync(path.join(t.root, 'actions', 'media', out.action.payload.more[0].file), Buffer.from('changed'));
+    await t.approve(out.action.id);
+    await t.tick({ id: out.action.id });
+    const a = t.actions.read(out.action.id);
+    check('a slide changed after approval: nothing is posted', a.status === 'failed' && /Slide 2 changed/.test(a.result) && !t.meta.calls.some((c) => c.path === 'PAGE/feed'));
+    const many = await t.pub.prepare({ business: '', text: 'x', platforms: ['facebook'], postNow: true, media: { name: 'a.png', base64: PNG }, more: Array.from({ length: 10 }, () => ({ name: 'b.png', base64: PNG })) });
+    check('more than 10 slides is refused', /at most 10/.test(many.error || ''));
+    const vid = await t.pub.prepare({ business: '', text: 'x', platforms: ['facebook'], postNow: true, media: { name: 'a.mp4', base64: PNG }, more: [{ name: 'b.png', base64: PNG }] });
+    check('a carousel with a video is refused', /only hold photos/.test(vid.error || ''));
   }
 
   console.log('Scheduled, paused, then due');

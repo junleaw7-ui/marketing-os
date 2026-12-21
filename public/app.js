@@ -4976,7 +4976,7 @@ function wirePostCards(el, plan, client, rerender, sched = {}) {
         // What is on the post now, for the window's "On the post now".
         const m = t.post.picture.media;
         const current = m && m.url && !m.making ? { id: m.id, url: m.url, kind: m.kind, title: m.title || '', source: m.source || '' } : null;
-        state.studioHandoff = { client, taskId: t.id, postTopic: t.topic, skillName: '', draft: '', video: isVideoTask(t), current, ...(tall ? { aspect: '9:16' } : {}) };
+        state.studioHandoff = { client, taskId: t.id, postTopic: t.topic, platform: t.platform || '', skillName: '', draft: '', video: isVideoTask(t), current, ...(tall ? { aspect: '9:16' } : {}) };
         openStudioSheet(rerender);
       },
       write: () => writePostWords(t, client, rerender),
@@ -5732,7 +5732,7 @@ async function openScheduleForm(draftFile, body, opts = {}) {
           <input type="file" id="sched-media" accept=".jpg,.jpeg,.png,.mp4,.mov">
         </label>
         ${library.length ? `<label class="brief-label" for="sched-library">Or one of your photos
-          <select id="sched-library"><option value="">None</option>${library.map((i) => `<option value="${escapeHtml(i.id)}"${i.id === opts.mediaId ? ' selected' : ''}>${escapeHtml(`${i.source === 'upload' ? 'Your photo' : i.kind === 'video' ? 'AI video (checked)' : 'AI photo (checked)'}: ${i.title}`)}</option>`).join('')}</select>
+          <select id="sched-library"><option value="">None</option>${library.map((i) => `<option value="${escapeHtml(i.id)}"${i.id === opts.mediaId ? ' selected' : ''}>${escapeHtml(i.source === 'carousel' || i.source === 'poster' ? i.title : `${i.source === 'upload' ? 'Your photo' : i.kind === 'video' ? 'AI video (checked)' : 'AI photo (checked)'}: ${i.title}`)}</option>`).join('')}</select>
         </label>` : ''}
         <p class="sched-note">Facebook and Instagram posts need one. Photos up to 8 MB (.jpg, .png), videos up to 100 MB (.mp4, .mov; a Reel on Instagram). Marketing OS must be running at the post time.</p>
         <label class="brief-label" for="sched-alttext">Describe the photo (optional, for people using screen readers)
@@ -5807,8 +5807,12 @@ async function openScheduleForm(draftFile, body, opts = {}) {
     checkBtn.disabled = true;
     loading.hidden = false;
     try {
-      const media = file ? { name: file.name, base64: await readFileBase64(file) } : await mediaAsUpload(fromLibrary);
+      // A carousel goes out as its slides: the first as the photo, the rest as more.
+      const slideIds = !file && fromLibrary && Array.isArray(fromLibrary.slides) && fromLibrary.slides.length > 1 ? fromLibrary.slides : null;
+      const slideFiles = slideIds ? await Promise.all(slideIds.map((id) => mediaAsUpload({ id, kind: 'photo', url: `/media/file/${id}` }))) : null;
+      const media = file ? { name: file.name, base64: await readFileBase64(file) } : slideFiles ? slideFiles[0] : await mediaAsUpload(fromLibrary);
       const out = await postDashboard('/schedule/prepare', {
+        ...(slideFiles ? { more: slideFiles.slice(1) } : {}),
         clientName: state.activeClient,
         draft: draftFile || '',
         text: textEl.value,
@@ -6615,7 +6619,7 @@ async function renderStudio(view, opts = {}) {
   const video = noun === 'video';
   const dayOf = (iso) => (iso ? new Date(iso).toLocaleDateString('en-MY', { day: 'numeric', month: 'short' }) : '');
   const kindOf = (i) => (i.source === 'upload' ? 'Your own' : 'Made with AI');
-  const pool = () => items.filter((i) => i.file && !i.ref && i.source !== 'canva' && !mediaMaking(i)
+  const pool = () => items.filter((i) => i.file && !i.ref && !i.slide && i.source !== 'canva' && !mediaMaking(i)
     && (i.check === 'real' || i.check === 'ok') && (video ? i.kind === 'video' : i.kind !== 'video'))
     .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
   const thumbOf = (i) => (i.kind === 'video'
@@ -6635,6 +6639,8 @@ async function renderStudio(view, opts = {}) {
       ['pick', 'Pick one I already have', video ? 'Your earlier films and videos' : 'Your saved and AI photos', 'layout-grid'],
       ['upload', 'Upload my own', video ? 'A video from your phone' : 'A photo or screenshot', 'upload'],
       ['make', video ? 'Make a new Ad film' : 'Make a new one with AI', video ? 'Start again from the idea' : 'Your product in a new scene', 'sparkles'],
+      // Words on the picture, every size, and carousels (poster-editor.js).
+      ...(video ? [] : [['words', 'Add words and size', 'Headline, price and logo, any size', 'pen-line'], ['slides', 'Make a carousel', '2 to 10 slides people swipe', 'layers']]),
     ];
     const now = cur ? `<section class="chg-now">
         <div class="chg-now-pic${video ? ' is-tall' : ''}">${cur.kind === 'video'
@@ -6659,6 +6665,8 @@ async function renderStudio(view, opts = {}) {
           <div class="chg-foot"><span class="chg-hint">${ch.picked ? 'It takes the place of the one on the post. You can undo.' : `Pick a ${noun} first`}</span><button type="button" class="run-btn" data-chg="use"${ch.picked && !(cur && cur.id === ch.picked) ? '' : ' disabled'}>Use this on the post</button></div>
         </section>`
         : `<section class="chg-panel"><p class="chg-hint">No ${noun}s yet. Upload your own or make a new one.</p></section>`;
+    } else if (ch.choice === 'words' || ch.choice === 'slides') {
+      panel = `<section class="chg-panel"><div id="pe-box" data-mode="${ch.choice}"></div></section>`;
     } else if (ch.choice === 'upload') {
       panel = `<section class="chg-panel"><label class="chg-drop">
           <input type="file" id="chg-file" accept="${video ? 'video/mp4,video/quicktime,.mp4,.mov' : '.jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp'}" hidden>
@@ -6672,8 +6680,31 @@ async function renderStudio(view, opts = {}) {
       <div class="chg-choices" style="--n:${list.length}">${list.map(([id, label, line, ic]) => `<button type="button" class="chg-choice${ch.choice === id ? ' on' : ''}" data-choice="${id}" aria-pressed="${ch.choice === id}"><span class="chg-ic">${licon(ic, 20)}</span><b>${label}</b><small>${line}</small></button>`).join('')}</div>
       ${panel}`;
     // Drawn again only when something changed, so a playing video goes on.
-    if (ch.html !== html) { ch.html = html; box.innerHTML = html; }
+    if (ch.html !== html) { ch.html = html; box.innerHTML = html; mountPoster(); }
     view.querySelector('.studio-grid').hidden = !['make', 'film'].includes(ch.choice);
+  }
+  // Add words and size / Make a carousel: the editor draws, saves, and what
+  // it saved goes on the post at once (Undo puts the one before back).
+  function mountPoster() {
+    const pe = view.querySelector('#pe-box');
+    if (!pe || typeof PosterEditor === 'undefined') return;
+    const photos = pool();
+    const start = (hand.current && hand.current.kind !== 'video' && photos.find((i) => i.id === hand.current.id && i.source !== 'carousel')) || photos.find((i) => i.source !== 'carousel');
+    PosterEditor.mount(pe, {
+      client: state.activeClient, taskId: hand.taskId, topic: hand.postTopic || '', platform: hand.platform || '',
+      mode: pe.dataset.mode === 'slides' ? 'carousel' : 'poster',
+      // The photo it starts on first, then the newest others.
+      photos: [start, ...photos.filter((i) => i !== start)].filter((i) => i && i.source !== 'carousel' && !(i.source === 'poster' && i.words)).slice(0, 12),
+      from: start ? (start.source === 'poster' && start.from ? start.from : start.id) : '',
+      onDone: async (item, warnings) => {
+        await reload();
+        const before = hand.current;
+        await useOnPost(item.id);
+        Object.assign(ch, { prev: before, changed: true, choice: '', picked: '' });
+        paintChange();
+        showToast(warnings.length ? `Now on the post. Brand check: ${warnings[0]}` : 'Now on the post.', warnings.length ? 'error' : 'success');
+      },
+    });
   }
   async function useOnPost(id) {
     await planFetch(`/plan/tasks/${encodeURIComponent(hand.taskId)}`, 'PATCH', { clientName: state.activeClient, media: id });
@@ -6753,7 +6784,7 @@ async function renderStudio(view, opts = {}) {
 async function postableMedia() {
   try {
     const { items } = await fetchJson(`/media?${mediaQ()}`);
-    return items.filter((i) => i.file && (i.check === 'real' || i.check === 'ok') && ['jpg', 'jpeg', 'png', 'mp4'].includes(i.ext));
+    return items.filter((i) => i.file && !i.slide && (i.check === 'real' || i.check === 'ok') && ['jpg', 'jpeg', 'png', 'mp4'].includes(i.ext));
   } catch (err) { return []; }
 }
 

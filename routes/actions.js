@@ -83,7 +83,7 @@ module.exports = function actionsRoutes(d) {
 
   router.post('/schedule/prepare', async (req, res) => {
     if (!d.fromDashboard(req)) return res.status(403).json({ error: 'Only the dashboard can schedule.' });
-    const { clientName, draft, text, platforms, scheduledAt, postNow, media, altText } = req.body || {};
+    const { clientName, draft, text, platforms, scheduledAt, postNow, media, more, altText } = req.body || {};
     const business = typeof clientName === 'string' ? clientName : '';
     if (!d.isKnownBusiness(business)) return res.status(400).json({ error: 'Unknown business.' });
     let skill = '';
@@ -93,7 +93,7 @@ module.exports = function actionsRoutes(d) {
       skill = m[2];
     }
     try {
-      const out = await d.SCHEDULER.prepare({ business, skill, draft: draft || '', text, platforms, scheduledAt, postNow: postNow === true, media, altText });
+      const out = await d.SCHEDULER.prepare({ business, skill, draft: draft || '', text, platforms, scheduledAt, postNow: postNow === true, media, more, altText });
       if (out.action) out.action = d.ACTIONS.claim(out.action.id, d.who(req)) || out.action;
       if (out.error) return res.status(out.status || 400).json({ error: out.error });
       res.json({ action: d.actionView(out.action), blockers: out.blockers, mode: out.mode });

@@ -1664,7 +1664,10 @@ function postMedia(t, items) {
   return {
     id: item.id, kind: item.kind, title: item.title, url: item.url, source: item.source, check: item.check, making, editUrl: item.editUrl || '',
     // Made with AI: the Post step reminds the person of the app's AI label.
-    ai: item.source === 'gemini' || isAiVideo(item),
+    ai: item.source === 'gemini' || item.ai === true || isAiVideo(item),
+    // A carousel's slides, in order (poster.js).
+    ...(Array.isArray(item.slides) ? { slides: item.slides.map((id) => ({ id, url: `/media/file/${id}` })) } : {}),
+    ...(item.aspect && item.kind === 'photo' ? { aspect: item.aspect } : {}),
     usable: Boolean(item.file) && (item.check === 'real' || item.check === 'ok'),
     // When it became usable: an upload at once, an AI one when it was checked.
     readyAt: item.check === 'real' ? item.createdAt : item.check === 'ok' ? item.checkedAt || '' : '',
@@ -2097,6 +2100,8 @@ const onboardFileRoute = (handler) => async (req, res) => {
 };
 // Photos and videos, and the TikTok inbox and YouTube uploads: routes/media.js.
 app.use(require('./routes/media')(DEPS));
+// Posters and carousels drawn on the page: routes/poster.js.
+app.use(require('./routes/poster')(DEPS));
 // Set up a business, its brand profile, and reading the business's files and website: routes/onboarding.js.
 app.use(require('./routes/onboarding')(DEPS));
 

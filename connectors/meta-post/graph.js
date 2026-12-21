@@ -86,30 +86,78 @@ function createGraph({ token, fetchImpl = globalThis.fetch, wait = (ms) => new P
     return { address, cleanup: () => call('DELETE', up.id).catch(() => {}) };
   }
 
+  // Instagram fetches and processes a file before it can be published.
+  async function ready(containerId, isVideo) {
+    let status = '';
+    for (let i = 0; i < (isVideo ? 60 : 10); i += 1) {
+      // eslint-disable-next-line no-await-in-loop
+      const st = await call('GET', containerId, { query: { fields: 'status_code,status' } });
+      status = st.status_code || '';
+      if (status === 'FINISHED') return;
+      if (status === 'ERROR' || status === 'EXPIRED') throw new Error(`Instagram could not use the file (${st.status || status}).`);
+      // eslint-disable-next-line no-await-in-loop
+      await wait(isVideo ? 5000 : 2000);
+    }
+    throw new Error('Instagram took too long to get the file ready.');
+  }
+  async function publishIg(igUserId, containerId) {
+    const out = await call('POST', `${igUserId}/media_publish`, { form: new URLSearchParams({ creation_id: containerId }) });
+    let permalink = '';
+    try { permalink = (await call('GET', out.id, { query: { fields: 'permalink' } })).permalink || ''; } catch (err) { /* link is optional */ }
+    return { id: out.id, url: permalink };
+  }
+
   async function instagram(pageId, igUserId, file, caption, isVideo) {
     const copy = await publicCopy(pageId, file, isVideo);
     try {
       const container = await call('POST', `${igUserId}/media`, {
         form: new URLSearchParams(isVideo ? { media_type: 'REELS', video_url: copy.address, caption } : { image_url: copy.address, caption }),
       });
-      // Instagram fetches and processes the file before it can be published.
-      let status = '';
-      for (let i = 0; i < (isVideo ? 60 : 10); i += 1) {
-        // eslint-disable-next-line no-await-in-loop
-        const st = await call('GET', container.id, { query: { fields: 'status_code,status' } });
-        status = st.status_code || '';
-        if (status === 'FINISHED') break;
-        if (status === 'ERROR' || status === 'EXPIRED') throw new Error(`Instagram could not use the file (${st.status || status}).`);
-        // eslint-disable-next-line no-await-in-loop
-        await wait(isVideo ? 5000 : 2000);
-      }
-      if (status !== 'FINISHED') throw new Error('Instagram took too long to get the file ready.');
-      const out = await call('POST', `${igUserId}/media_publish`, { form: new URLSearchParams({ creation_id: container.id }) });
-      let permalink = '';
-      try { permalink = (await call('GET', out.id, { query: { fields: 'permalink' } })).permalink || ''; } catch (err) { /* link is optional */ }
-      return { id: out.id, url: permalink };
+      await ready(container.id, isVideo);
+      return await publishIg(igUserId, container.id);
     } finally {
       await copy.cleanup();
+    }
+  }
+
+  // A carousel (2 to 10 photos people swipe), 21 Dec 2026. Facebook: each
+  // photo is uploaded unpublished, then one Page post carries them all
+  // (attached_media). Instagram: one item container per photo, then a
+  // CAROUSEL container with those children and the caption.
+  async function facebookCarousel(pageId, files, message) {
+    const ids = [];
+    for (const file of files) {
+      const form = new FormData();
+      form.append('source', fileBlob(file, mimeOf(file)), 'photo');
+      form.append('published', 'false');
+      // eslint-disable-next-line no-await-in-loop
+      ids.push((await call('POST', `${pageId}/photos`, { form })).id);
+    }
+    const form = new URLSearchParams({ message });
+    ids.forEach((id, i) => form.append(`attached_media[${i}]`, JSON.stringify({ media_fbid: id })));
+    const out = await call('POST', `${pageId}/feed`, { form });
+    return { id: out.id, postId: out.id, url: `https://www.facebook.com/${out.id}` };
+  }
+
+  async function instagramCarousel(pageId, igUserId, files, caption) {
+    const copies = [];
+    try {
+      const children = [];
+      for (const file of files) {
+        // eslint-disable-next-line no-await-in-loop
+        const copy = await publicCopy(pageId, file, false);
+        copies.push(copy);
+        // eslint-disable-next-line no-await-in-loop
+        const child = await call('POST', `${igUserId}/media`, { form: new URLSearchParams({ image_url: copy.address, is_carousel_item: 'true' }) });
+        // eslint-disable-next-line no-await-in-loop
+        await ready(child.id, false);
+        children.push(child.id);
+      }
+      const container = await call('POST', `${igUserId}/media`, { form: new URLSearchParams({ media_type: 'CAROUSEL', children: children.join(','), caption }) });
+      await ready(container.id, false);
+      return await publishIg(igUserId, container.id);
+    } finally {
+      for (const c of copies) await c.cleanup(); // eslint-disable-line no-await-in-loop
     }
   }
 
@@ -201,7 +249,7 @@ function createGraph({ token, fetchImpl = globalThis.fetch, wait = (ms) => new P
     })).filter((c) => c.text);
   }
 
-  return { read, permissions, facebookPhoto, facebookVideo, instagram, facebookNumbers, instagramNumbers, pagePosts, igMedia, views, comments };
+  return { read, permissions, facebookPhoto, facebookVideo, instagram, facebookCarousel, instagramCarousel, facebookNumbers, instagramNumbers, pagePosts, igMedia, views, comments };
 }
 
 // Instagram's media_type -> 'video' or 'photo' (Insights' kind of post).
