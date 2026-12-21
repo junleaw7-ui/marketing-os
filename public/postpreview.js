@@ -33,11 +33,23 @@
     const m = t.post && t.post.picture && t.post.picture.media;
     if (m && m.url && !m.making) {
       // A picture from Facebook or Instagram keeps its own address.
-      const src = /^https?:/.test(m.url) ? m.url : `${m.url}?${mediaQ()}`;
-      return m.kind === 'video'
-        // A video plays in place, without sound; a click opens it big with sound (21 Dec 2026).
-        ? `<video class="${cls} pv-play" src="${esc(src)}" data-zoom-src="${esc(src)}" muted autoplay playsinline loop preload="metadata" title="Click to watch it big, with sound"></video>`
+      const own = !/^https?:/.test(m.url);
+      const src = own ? `${m.url}?${mediaQ()}` : m.url;
+      // A video plays in place without sound; a small button in the middle
+      // stops and plays it, and one at the bottom left turns the sound on
+      // (21 Dec 2026, the owner's choice: no click to open it big).
+      const media = m.kind === 'video'
+        ? `<video class="${cls} pv-vid" src="${esc(src)}" muted autoplay playsinline loop preload="metadata"></video>
+          <button type="button" class="pv-pp" data-pv-play aria-label="Stop" title="Stop">${licon('pause', 18)}</button>
+          <button type="button" class="pv-snd is-off" data-pv-sound aria-label="Sound on" title="Sound on">${licon('volume-2', 15)}</button>`
         : `<img class="${cls}" src="${esc(src)}" alt="">`;
+      // On a post card: Change and Download as icons at the bottom right.
+      const what = m.kind === 'video' ? 'video' : 'photo';
+      const tools = `<span class="pv-tools">
+          <button type="button" class="pv-tool" data-act="make-picture" title="Change the ${what}" aria-label="Change the ${what}">${licon('pencil', 15)}</button>
+          <a class="pv-tool" href="${esc(own ? `${m.url}?${mediaQ()}&download=1` : m.url)}" ${own ? 'download' : 'target="_blank" rel="noopener"'} title="Download the ${what}" aria-label="Download the ${what}">${licon('download', 15)}</a>
+        </span>`;
+      return `<div class="pv-mwrap">${media}${tools}</div>`;
     }
     const pic = (t.post && t.post.picture) || {};
     if ((m && m.making) || (pic.poster && pic.poster.state === 'making')) return `<div class="${cls} pv-nopic is-making">${licon('image-plus', 30)}<span>Making it…</span></div>`;
@@ -144,6 +156,38 @@
     const i = Number(box.dataset.pvOn) || 0;
     box.querySelector('.pv-stage').innerHTML = frame(kindOf(list[i]), card.pvTask, card.pvText || '', list[i]);
   }
+
+  // A post's video: stop and play in the middle, sound at the bottom left.
+  document.addEventListener('click', (e) => {
+    const pp = e.target.closest && e.target.closest('[data-pv-play], [data-pv-sound]');
+    if (!pp) return;
+    const v = pp.closest('.pv-mwrap') && pp.closest('.pv-mwrap').querySelector('video');
+    if (!v) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (pp.hasAttribute('data-pv-play')) {
+      if (v.paused) v.play().catch(() => {}); else v.pause();
+    } else {
+      v.muted = !v.muted;
+      if (!v.muted && v.paused) v.play().catch(() => {});
+      const on = !v.muted;
+      pp.classList.toggle('is-off', !on);
+      pp.title = on ? 'Sound off' : 'Sound on';
+      pp.setAttribute('aria-label', pp.title);
+    }
+  }, true);
+  // The middle button follows the video: pause while it plays, play once stopped.
+  ['play', 'pause'].forEach((type) => document.addEventListener(type, (e) => {
+    const v = e.target;
+    if (!(v instanceof HTMLVideoElement) || !v.classList.contains('pv-vid')) return;
+    const b = v.parentElement && v.parentElement.querySelector('[data-pv-play]');
+    if (!b) return;
+    const playing = type === 'play';
+    b.innerHTML = licon(playing ? 'pause' : 'play', 18);
+    b.title = playing ? 'Stop' : 'Play';
+    b.setAttribute('aria-label', b.title);
+    b.classList.toggle('is-stopped', !playing);
+  }, true));
 
   document.addEventListener('click', (e) => {
     const tab = e.target.closest('[data-pv-tab]');

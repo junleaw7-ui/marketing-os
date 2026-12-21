@@ -300,8 +300,11 @@ small pictures of earlier ones; there is no list at the bottom of the page.
 The `image-generation` skill writes an idea for that box,
 and the empty photo area in a post's preview (**Add a photo**, only on posts
 that need one) opens the photo tools over that post. There is
-no Picture box on the card. A post's video plays in place without sound, and
-a click opens it big with sound (`pv-play`, 21 Dec 2026).
+no Picture box on the card. A post's video plays in place without sound, with a
+small stop and play in the middle and sound at the bottom left; a click no longer
+opens it big. On a post card, Change and Download are icons at the bottom right
+of the photo or video (`pv-mwrap` in `postpreview.js`, 21 Dec 2026, the owner's
+choice); the Change button under it is gone.
 **One chat box** (`public/chat-box.js`, 21 Dec 2026, the owner's choice): the
 words, **+** at the bottom left (opens the files at once; a pasted screenshot or
 a dragged picture works too, without being shown) and the microphone inside at

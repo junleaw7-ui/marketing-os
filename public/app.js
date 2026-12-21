@@ -4409,8 +4409,8 @@ function postPictureStep(t) {
   const canvaLinks = m.source === 'canva'
     ? `${m.editUrl ? `<a class="post-link" href="${escapeHtml(m.editUrl)}" target="_blank" rel="noopener">Open in Canva</a>` : ''}`
     : '';
-  const main = postBtn('make-picture', 'Change');
-  return `<div class="post-pic-step">${main}${canvaLinks}</div>`;
+  // Change and Download are icons on the photo or video itself (postpreview.js).
+  return canvaLinks ? `<div class="post-pic-step">${canvaLinks}</div>` : '';
 }
 
 // How a post leaves the business: Marketing OS posts or sends it after the
@@ -6175,15 +6175,6 @@ function wirePhotoPicker(root, onPick) {
     else if (e.key === 'Enter' && i >= 0) { e.preventDefault(); close(); onPick(list[i].dataset.pick); }
   });
 }
-
-// A post's video plays in place (postpreview.js); a click on it opens it big.
-document.addEventListener('click', (e) => {
-  const v = e.target.closest && e.target.closest('video.pv-play[data-zoom-src]');
-  if (!v) return;
-  e.preventDefault();
-  e.stopPropagation();
-  openZoom(v.dataset.zoomSrc, 'video');
-}, true);
 
 // See a photo or video big over a blurred page. Click outside, the close
 // button or Escape closes it.

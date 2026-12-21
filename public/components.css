@@ -3218,4 +3218,24 @@ html.dark .tc-in { background: #005c4b; color: #e9edef; }
 .cbx-cost { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: var(--fs-sm); color: var(--text-secondary); }
 .cbx-cost b { color: var(--ink); }
 .cbx-go { width: 100%; justify-content: center; }
-.pv-play { cursor: zoom-in; }
+/* A post's photo or video (postpreview.js, 21 Dec 2026): a small stop and
+   play in the middle of a video, sound at the bottom left, and on a post card
+   Change and Download as icons at the bottom right. */
+.pv-mwrap { position: relative; }
+.pv-pp, .pv-snd, .pv-tool { display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 50%; cursor: pointer; transition: opacity 160ms ease, transform 160ms ease, background 160ms ease; }
+.pv-pp { position: absolute; left: 50%; top: 50%; width: 42px; height: 42px; margin: -21px 0 0 -21px; background: rgba(22, 21, 20, 0.5); color: #fff; opacity: 0; }
+.pv-mwrap:hover .pv-pp, .pv-pp:focus-visible, .pv-pp.is-stopped { opacity: 1; }
+.pv-pp:hover { background: rgba(22, 21, 20, 0.72); transform: scale(1.06); }
+.pv-pp.is-stopped svg { margin-left: 2px; }
+.pv-snd { position: absolute; left: 8px; bottom: 8px; width: 30px; height: 30px; background: rgba(22, 21, 20, 0.5); color: #fff; }
+.pv-snd:hover { background: rgba(22, 21, 20, 0.72); }
+.pv-snd.is-off::after { content: ""; position: absolute; width: 18px; height: 2px; background: #fff; border-radius: 2px; transform: rotate(-45deg); box-shadow: 0 0 0 1px rgba(22, 21, 20, 0.5); }
+.pv-tools { display: none; }
+.post-card .pv-tools { position: absolute; right: 8px; bottom: 8px; display: flex; gap: 6px; }
+.pv-tool { width: 32px; height: 32px; background: rgba(255, 255, 255, 0.92); color: var(--ink); box-shadow: 0 1px 4px rgba(22, 21, 20, 0.25); text-decoration: none; }
+.pv-tool:hover { background: #fff; transform: translateY(-1px); }
+.pv-pp:focus-visible, .pv-snd:focus-visible, .pv-tool:focus-visible { outline: 2px solid var(--tomato); outline-offset: 2px; }
+.pv-pp, .pv-snd, .pv-tools { z-index: 2; }
+/* Reels and TikTok: the caption sits at the bottom, so the sound goes to the top left. */
+.pv-vt .pv-snd { top: 10px; bottom: auto; }
+@media (hover: none) { .pv-pp { opacity: 0.85; } }
