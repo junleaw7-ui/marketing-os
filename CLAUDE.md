@@ -638,7 +638,10 @@ in `needs.js`, redone 15 Dec after the owner found it messy: three numbers,
 **Also needs you** in boxes Posts, Customers and Set-up (the
 owner's only), the week as seven days in the Calendar's colours, each post with
 its next step in words, then **How did it do?** for posts whose numbers a person
-types; New post is the only black button; an AI check that is a post's next step
+types, then **Last week** (21 Dec 2026, the weekly summary users asked for;
+`weekly.js`, `GET /weekly`): Monday to Sunday before this week beside the week
+before, posts out, seen, liked or commented, messages, bought and sales, counted
+like Overview, "no numbers yet" never 0, no % change, no model; New post is the only black button; an AI check that is a post's next step
 shows on that post only) · New post · **Business** (Posts, Calendar, Ideas, Past
 posts, Brand profile, Shop, Activity) ·
 **Messages** (one row since 19 Dec 2026: Overview, each app's chat and Test chat
@@ -901,7 +904,7 @@ a draft's prompt.
 **Start it**
 1. Follow "Local setup" in `README.md`. Claude Code must be installed and
    signed in, because drafts run through its `claude` command.
-2. Run `npm test`. All 59 suites should pass.
+2. Run `npm test`. All 60 suites should pass.
 3. Run `npm start` and open http://127.0.0.1:3000. Restart after changing
    `server.js` or `.env`.
 4. Read `docs/OWNER_WALKTHROUGH.md` to learn the screens, and

@@ -12,6 +12,7 @@ const { festiveLine } = require('../festive');
 const fs = require('fs');
 const { nextSteps } = require('../nextsteps');
 const { overviewSteps } = require('../nextsteps');
+const { weeklySummary } = require('../weekly');
 const path = require('path');
 const { readLink: readAdLink } = require('../ad-library');
 
@@ -48,6 +49,8 @@ module.exports = function insightsRoutes(d) {
     if (campaigns.error) return campaigns;
     return { numbers, customers, campaigns, steps: overviewSteps({ numbers: numbers.next, customers: customers.next, campaigns: campaigns.next }) };
   }, { write: false }));
+  // Last week in one look, for Home (weekly.js): counted, no model.
+  router.get('/weekly', d.mediaRoute((b) => weeklySummary(d.DASH, b), { write: false }));
   router.get('/dash/competitors', d.mediaRoute(async (b, body, req) => {
     const v = d.DASH.competitors(b, d.rangeQuery(req.query));
     if (v.error) return v;

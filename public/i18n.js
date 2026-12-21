@@ -687,6 +687,9 @@
     ['Help', 'Bantuan', '帮助'],
     ['All posts', 'Semua siaran', '所有帖子'],
     ['How did it do?', 'Bagaimana prestasinya?', '效果如何？'],
+    // Home: Last week (21 Dec 2026)
+    ['Last week', 'Minggu lepas', '上周'],
+    ['Most seen:', 'Paling banyak dilihat:', '最多人看：'],
     ['Add the numbers', 'Masukkan angka', '填写数字'],
     ['Every post this week is out.', 'Semua siaran minggu ini sudah keluar.', '本周的帖子都已发出。'],
     ['No posts planned yet.', 'Belum ada siaran dirancang.', '还没有计划帖子。'],

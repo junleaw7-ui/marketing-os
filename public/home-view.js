@@ -47,9 +47,10 @@
     if (!el) return;
     const client = state.activeClient;
     const q = `client=${encodeURIComponent(client)}`;
-    const [needs, plan] = await Promise.all([
+    const [needs, plan, weekly] = await Promise.all([
       fetchJson(`/needs?${q}`).catch(() => null),
       fetchJson(`/plan?${q}`).catch(() => null),
+      fetchJson(`/weekly?${q}`).catch(() => null),
     ]);
     const home = needs && needs.home;
     const [cal, idea] = await Promise.all([
@@ -71,7 +72,8 @@
       ${tilesHtml(home, plan, tasks, tasks.filter(isOutNow).length)}
       ${home ? needsHtml(home, idea, tasks.length) : ''}
       ${plan ? weekHtml(plan, cal, tasks, tasks.filter((t) => !isOutNow(t))) : ''}
-      ${resultsHtml(tasks)}`;
+      ${resultsHtml(tasks)}
+      ${weeklyHtml(weekly)}`;
     if (enter) el.querySelectorAll('[data-count]').forEach(countUp);
     wire(el, cal);
   }
@@ -206,6 +208,25 @@
     const list = tasks.filter((t) => postRung(t) === 'results' && !(t.post.results && t.post.results.auto));
     if (!list.length) return '';
     return `<section><h2 class="hm-h">How did it do?</h2><ul class="week-tasks">${list.map((t) => rowHtml(t, t.platform, '<span class="hm-step is-link">Add the numbers</span>')).join('')}</ul></section>`;
+  }
+
+  /* ---- Last week in one look (weekly.js; 21 Dec 2026) ----
+   * Monday to Sunday before this week beside the week before, counted by the
+   * server. A number no record gave says "no numbers yet", never 0. */
+  function weeklyHtml(w) {
+    if (!w || w.error || w.empty || !Array.isArray(w.rows)) return '';
+    const fmt = (r, v) => (v === null || v === undefined ? '' : r.money ? Number(v).toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : Number(v).toLocaleString('en-MY'));
+    const cells = w.rows.map((r) => `<li class="hm-wk-cell">
+        <span class="hm-wk-label">${esc(r.label)}</span>
+        ${r.now === null ? '<span class="hm-wk-none">no numbers yet</span>' : `<b class="hm-wk-num">${esc(fmt(r, r.now))}</b>`}
+        ${r.before === null ? '' : `<span class="hm-wk-before">${esc(fmt(r, r.before))} the week before</span>`}
+      </li>`).join('');
+    const best = w.best ? `<p class="hm-wk-best">Most seen: <b>${esc(w.best.topic || 'a post')}</b>${w.best.platform ? ` on ${esc(w.best.platform)}` : ''}, ${esc(Number(w.best.views).toLocaleString('en-MY'))} views</p>` : '';
+    return `<section class="hm-wk" aria-labelledby="hm-wk-t">
+      <h2 class="hm-h" id="hm-wk-t">Last week <span class="hm-wk-dates">${esc(w.label)}</span></h2>
+      <ul class="hm-wk-grid">${cells}</ul>
+      ${best}
+    </section>`;
   }
 
   function wire(el, cal) {
