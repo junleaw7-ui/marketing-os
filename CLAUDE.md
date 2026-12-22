@@ -839,7 +839,10 @@ for a photo. An Instagram video goes by its own upload (22 Dec 2026, after
 Instagram refused a correct 9:16 H.264 Ad film fetched from the Page video's
 address as "format not supported"): the Reel container asks for
 `upload_type=resumable` and the file's bytes go to rupload.facebook.com
-(`instagramVideo` in `graph.js`). Check also reads the video against
+(`instagramVideo` in `graph.js`). Every file sent to the Page keeps its real name and
+ending (`nameOf` in `graph.js`): a Facebook video sent as just "video" was
+refused as "a format that isn't supported" (22 Dec 2026); that was also the
+cause of the first Instagram video failure. Check also reads the video against
 Instagram's Reels rules (`video-fit.js`, ffmpeg): a codec, colour format,
 frame rate, width or sound it doesn't take is made again to fit (the tick
 says so); too short, too long, a refused shape or over 300 MB is a reason it

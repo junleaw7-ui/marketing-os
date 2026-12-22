@@ -35,6 +35,13 @@ function fakeMeta({ scopes = ['pages_manage_posts', 'instagram_content_publish']
       tmp += unpublished ? 1 : 0;
       return json(unpublished ? { id: `TMP${tmp}` } : { id: 'PH1', post_id: 'PAGE_POST1' });
     }
+    // Like the real one: a Page video whose file name has no .mp4 or .mov is
+    // "a format that isn't supported" (code 352), whatever the bytes are.
+    if (opts.method === 'POST' && p === 'PAGE/videos') {
+      const src = opts.body.get('source');
+      if (!/\.(mp4|mov)$/i.test((src && src.name) || '')) return json({ error: { code: 352, message: "The video you're trying to upload is in a format that isn't supported." } }, 400);
+      return json({ id: 'VID1' });
+    }
     if (opts.method === 'GET' && /^TMP\d+$/.test(p)) return json({ images: [{ width: 1080, source: `https://cdn.example/${p}.jpg` }] });
     if (opts.method === 'DELETE' && /^TMP\d+$/.test(p)) return json({ success: true });
     if (opts.method === 'POST' && p === 'PAGE/feed') return json({ id: 'PAGE_FEED1' });
@@ -132,6 +139,22 @@ async function setup(opts = {}) {
     await t.pub.tick({ id: ok.action.id });
     const a = t.actions.read(ok.action.id);
     check('the internet dropped while posting: never tried again by itself, and told to look first', a.status === 'failed' && /may or may not be out/.test(a.result));
+  }
+
+  console.log('A Facebook video is sent with its file name and ending (22 Dec 2026)');
+  {
+    const t = await setup();
+    t.pub = createPublisher({
+      root: t.root, actions: t.actions, settings: { meta: { postBusiness: '' } }, labelFor: (b) => b || 'AP Hair',
+      fetchImpl: t.meta.fetchImpl, now: t.getClock, fitVideo: async () => ({ ok: true, fixed: false, was: [], problems: [] }),
+    });
+    const out = await t.pub.prepare({ business: '', text: 'A video', platforms: ['facebook'], postNow: true, media: { name: 'v.mp4', base64: Buffer.from('bytes').toString('base64') } });
+    await t.approve(out.action.id);
+    await t.tick({ id: out.action.id });
+    const a = t.actions.read(out.action.id);
+    const up = t.meta.calls.find((c) => c.method === 'POST' && c.path === 'PAGE/videos');
+    check('the video goes to the Page with a name ending in .mp4', up && /\.mp4$/.test(up.body.get('source').name));
+    check('the Facebook video is posted', a.status === 'published' && a.payload.posted.facebook && a.payload.posted.facebook.id === 'VID1');
   }
 
   console.log('An Instagram video goes by its own upload (22 Dec 2026)');

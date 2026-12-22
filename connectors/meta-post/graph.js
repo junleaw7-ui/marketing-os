@@ -14,6 +14,7 @@
 // Instagram often could not read the Page video's address and answered that
 // the format was not supported, even for a correct H.264/AAC 9:16 file.
 const fs = require('fs');
+const path = require('path');
 
 const version = () => process.env.META_GRAPH_VERSION || 'v23.0';
 const base = (video) => {
@@ -70,6 +71,12 @@ function createGraph({ token, fetchImpl = globalThis.fetch, wait = (ms) => new P
     return data;
   }
   const fileBlob = (file, type) => new Blob([fs.readFileSync(file)], { type });
+  // The name sent with the file keeps its ending (.mp4, .jpg). Facebook's
+  // video upload reads the format from it: a video sent as just "video" was
+  // refused as "a format that isn't supported" (22 Dec 2026), for a correct
+  // H.264/AAC file. That was also the first Instagram video failure, back
+  // when Instagram's copy went through the same Page video upload.
+  const nameOf = (file) => path.basename(file);
   const mimeOf = (file) => (/\.png$/i.test(file) ? 'image/png' : /\.mov$/i.test(file) ? 'video/quicktime' : /\.mp4$/i.test(file) ? 'video/mp4' : 'image/jpeg');
 
   // What this token may do, from Meta's debug_token (a read).
@@ -81,7 +88,7 @@ function createGraph({ token, fetchImpl = globalThis.fetch, wait = (ms) => new P
 
   async function facebookPhoto(pageId, file, message) {
     const form = new FormData();
-    form.append('source', fileBlob(file, mimeOf(file)), 'photo');
+    form.append('source', fileBlob(file, mimeOf(file)), nameOf(file));
     form.append('message', message);
     const out = await call('POST', `${pageId}/photos`, { form });
     const postId = out.post_id || out.id;
@@ -90,7 +97,7 @@ function createGraph({ token, fetchImpl = globalThis.fetch, wait = (ms) => new P
 
   async function facebookVideo(pageId, file, description) {
     const form = new FormData();
-    form.append('source', fileBlob(file, mimeOf(file)), 'video');
+    form.append('source', fileBlob(file, mimeOf(file)), nameOf(file));
     form.append('description', description);
     const out = await call('POST', `${pageId}/videos`, { form, video: true, timeout: 300000 });
     return { id: out.id, postId: out.id, url: `https://www.facebook.com/${out.id}` };
@@ -100,7 +107,7 @@ function createGraph({ token, fetchImpl = globalThis.fetch, wait = (ms) => new P
   // photo or video. Returns { address, cleanup }.
   async function publicCopy(pageId, file, isVideo) {
     const form = new FormData();
-    form.append('source', fileBlob(file, mimeOf(file)), isVideo ? 'video' : 'photo');
+    form.append('source', fileBlob(file, mimeOf(file)), nameOf(file));
     form.append('published', 'false');
     if (!isVideo) form.append('temporary', 'true');
     const up = await call('POST', `${pageId}/${isVideo ? 'videos' : 'photos'}`, { form, video: isVideo, timeout: isVideo ? 300000 : 60000 });
@@ -180,7 +187,7 @@ function createGraph({ token, fetchImpl = globalThis.fetch, wait = (ms) => new P
     const ids = [];
     for (const file of files) {
       const form = new FormData();
-      form.append('source', fileBlob(file, mimeOf(file)), 'photo');
+      form.append('source', fileBlob(file, mimeOf(file)), nameOf(file));
       form.append('published', 'false');
       // eslint-disable-next-line no-await-in-loop
       ids.push((await call('POST', `${pageId}/photos`, { form })).id);
