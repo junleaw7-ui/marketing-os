@@ -1,4 +1,4 @@
-# Secrets
+﻿# Secrets
 .env
 
 # Vercel build output
@@ -7,7 +7,7 @@
 # Dependencies
 node_modules/
 
-# Generated skill outputs (not evaluation evidence — logs/ covers that)
+# Generated skill outputs (not evaluation evidence â€” logs/ covers that)
 memory/obsidian-vault/output/
 .gstack/
 
@@ -101,7 +101,7 @@ memory/import-issues.json
 
 vercel-static/
 
-# Ideas list (Posts → Ideas): per machine
+# Ideas list (Posts â†’ Ideas): per machine
 memory/ideas.json
 
 # Competitor checks, trend finds and their link previews (business data)
@@ -143,4 +143,6 @@ memory/fits.json
 # Keep for next time suggestions (business data), Word lock files, local server output
 memory/fact-suggestions.json
 ~$*
+logs/server-run.log
+logs/server-err.log
 logs/server-run.log
