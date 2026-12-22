@@ -38,7 +38,7 @@ const STOP = new Set(['the', 'and', 'for', 'our', 'you', 'your', 'are', 'with', 
 function buildAsk({ brief, known = [] }) {
   return [
     'You read a short brief that a small business owner wrote for one marketing post.',
-    'List facts about the business itself that will stay true for later posts: opening hours, a regular event and when it runs, where customers can park, delivery areas, how to order, a policy.',
+    'List facts about the business itself that will stay true for later posts: opening hours (holiday hours too), a regular event and when it runs, where customers can park, delivery areas, how to order, a policy, an account name, or a rule the owner sets for every post (a line that must be shown, something never to say).',
     'Do NOT list: anything only about this one post, prices, discounts, offers, vouchers or a one-time date, product claims or results, or anything the brief does not say.',
     "Write each fact as one short sentence in the brief's own language, using the brief's own words. Do not translate and do not add anything.",
     `At most ${MAX_FACTS} facts. If there is none, reply [].`,
