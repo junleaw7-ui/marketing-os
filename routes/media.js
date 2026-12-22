@@ -22,9 +22,9 @@ module.exports = function mediaRoutes(d) {
 
   /* ---------- TikTok inbox and YouTube private uploads ---------- */
   router.get('/app-posts', d.mediaRoute((b) => ({ apps: d.APP_POSTS.status(b) }), { write: false }));
-  router.post('/app-posts/prepare', d.mediaRoute((b, body, req) => {
-    const out = d.APP_POSTS.prepare(b, body);
-    return out.error ? out : { action: d.actionView(d.ACTIONS.claim(out.action.id, d.who(req)) || out.action) };
+  router.post('/app-posts/prepare', d.mediaRoute(async (b, body, req) => {
+    const out = await d.APP_POSTS.prepare(b, body);
+    return out.error ? out : { action: d.actionView(d.ACTIONS.claim(out.action.id, d.who(req)) || out.action), videoCheck: out.videoCheck || null };
   }));
   router.post('/boosts/:id/stop', d.mediaRoute((b, body, req) => d.BOOSTS.stop(b, req.params.id, d.who(req))));
   router.post('/boosts/:id/resume', d.mediaRoute((b, body, req) => (body.confirm === true ? d.BOOSTS.resume(b, req.params.id, d.who(req)) : { error: 'Confirm first.' })));

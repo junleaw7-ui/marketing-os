@@ -128,6 +128,26 @@ async function setup(opts = {}) {
     check('a video Instagram can\'t take is a reason it can\'t go out, before approval', out.blockers.some((b) => /Instagram can't take this video: it is 1.0 seconds long/.test(b)));
   }
 
+  console.log('An Instagram photo outside 4:5 to 1.91:1 gets its own copy (22 Dec 2026)');
+  {
+    const t = await setup();
+    t.pub = createPublisher({
+      root: t.root, actions: t.actions, settings: { meta: { postBusiness: '' } }, labelFor: (b) => b || 'AP Hair',
+      fetchImpl: t.meta.fetchImpl, now: t.getClock,
+      fitPhoto: async (from, into) => { fs.writeFileSync(into, 'ig copy'); return { ok: true, fixed: true, was: ['the photo is taller than 4:5, which Instagram refuses'], file: into }; },
+    });
+    const out = await t.pub.prepare({ business: '', text: 'Tall photo', platforms: ['facebook', 'instagram'], postNow: true, media: { name: 'a.png', base64: PNG } });
+    check('the check says the photo was shaped for Instagram', out.videoCheck && out.videoCheck.photo && /taller than 4:5/.test(out.videoCheck.was.join(' ')));
+    check('the Instagram copy is kept with its own hash', out.action.payload.ig && out.action.payload.ig[0].file !== out.action.payload.media);
+    await t.approve(out.action.id);
+    await t.tick({ id: out.action.id });
+    const a = t.actions.read(out.action.id);
+    const fbPhoto = t.meta.calls.find((c) => c.method === 'POST' && c.path === 'PAGE/photos' && c.body.get('published') !== 'false');
+    const igCopy = t.meta.calls.find((c) => c.method === 'POST' && c.path === 'PAGE/photos' && c.body.get('published') === 'false');
+    check('Facebook gets the original, Instagram the copy', a.status === 'published' && fbPhoto && igCopy && fbPhoto.body.get('source').size === Buffer.from(PNG, 'base64').length && igCopy.body.get('source').size === Buffer.byteLength('ig copy'));
+    check('both files are removed after posting', !fs.existsSync(path.join(t.root, 'actions', 'media', a.payload.ig[0].file)));
+  }
+
   console.log('A carousel of 3 photos (21 Dec 2026)');
   {
     const t = await setup();

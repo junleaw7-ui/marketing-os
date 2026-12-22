@@ -822,7 +822,13 @@ address as "format not supported"): the Reel container asks for
 Instagram's Reels rules (`video-fit.js`, ffmpeg): a codec, colour format,
 frame rate, width or sound it doesn't take is made again to fit (the tick
 says so); too short, too long, a refused shape or over 300 MB is a reason it
-can't go out. Only tried with stand-in Meta answers.
+can't go out. A photo or carousel slide outside Instagram's 4:5 to 1.91:1
+(a 9:16 Story picture, an Ad film frame) gets an Instagram-only copy at the
+nearest allowed shape, the whole picture on a blurred edge
+(`fitPhotoForInstagram`, `payload.ig`); Facebook gets the original. A TikTok
+inbox upload is checked against TikTok's rules (3 s to 10 min, 23-60 fps, at
+least 360 px; `TIKTOK`) before approval, and a copy made to fit is the one
+sent (`fitted` in `app-posts.js`). Only tried with stand-in answers.
 Each business posts only with its own Page: `.env` META_PAGE_ID,
 META_PAGE_ACCESS_TOKEN and META_IG_USER_ID belong to `settings.json`
 `meta.postBusiness` ("" = AP Hair); others use the same names ending

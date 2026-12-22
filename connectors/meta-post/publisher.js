@@ -20,7 +20,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { createGraph } = require('./graph');
-const { fitForInstagram } = require('./video-fit');
+const { fitForInstagram, fitPhotoForInstagram } = require('./video-fit');
 
 const PLATFORMS = ['facebook', 'instagram'];
 const IMAGE_EXT = ['jpg', 'jpeg', 'png'];
@@ -41,7 +41,7 @@ function localTime(iso) {
   return isNaN(d) ? String(iso) : `${d.toLocaleString('en-MY', { timeZone: 'Asia/Kuala_Lumpur', dateStyle: 'full', timeStyle: 'short' })} (Malaysia time)`;
 }
 
-function createPublisher({ root, actions, settings, labelFor, paused = () => false, isLinked = () => true, fetchImpl, now = () => Date.now(), fitVideo = fitForInstagram }) {
+function createPublisher({ root, actions, settings, labelFor, paused = () => false, isLinked = () => true, fetchImpl, now = () => Date.now(), fitVideo = fitForInstagram, fitPhoto = fitPhotoForInstagram }) {
   const mediaDir = path.join(root, 'actions', 'media');
   const postBusiness = () => {
     const m = settings.meta && typeof settings.meta.postBusiness === 'string' ? settings.meta.postBusiness : null;
@@ -171,11 +171,30 @@ function createPublisher({ root, actions, settings, labelFor, paused = () => fal
       fs.writeFileSync(path.join(mediaDir, f), x.buf);
       return { file: f, hash: sha(x.buf) };
     });
+    // Photos for Instagram: one outside 4:5 to 1.91:1 gets an Instagram-only
+    // copy at the nearest allowed shape (video-fit.js); Facebook keeps the original.
+    let ig = null;
+    const photoFixes = [];
+    if (!isVideo && where.includes('instagram')) {
+      const all = [file, ...slides.map((x) => x.file)];
+      const copies = [];
+      for (const [i, f] of all.entries()) {
+        const igFile = `${postId}-ig-${i + 1}.jpg`;
+        // eslint-disable-next-line no-await-in-loop
+        const r = await fitPhoto(path.join(mediaDir, f), path.join(mediaDir, igFile));
+        if (!r.ok) blockers.push(`Instagram can't take ${all.length > 1 ? `slide ${i + 1}` : 'this photo'}: ${r.problems.join('; ')}.`);
+        if (r.fixed) photoFixes.push(...r.was.map((w) => (all.length > 1 ? `slide ${i + 1}: ${w}` : w)));
+        copies.push(r.fixed ? { file: igFile, hash: sha(fs.readFileSync(path.join(mediaDir, igFile))) } : null);
+      }
+      if (copies.some(Boolean)) ig = copies.map((c, i) => c || { file: all[i], hash: i ? slides[i - 1].hash : savedHash });
+    }
+    if (photoFixes.length) videoCheck = { ok: true, fixed: true, photo: true, was: photoFixes, problems: [] };
     const iso = new Date(when).toISOString();
     const payload = {
       campaign: 'marketing-os', postId, platforms: where, scheduledAt: iso, now: Boolean(postNow), caption,
       media: file, mediaHash: savedHash, isVideo, altText: altText && !isVideo ? String(altText).slice(0, 500) : '',
       ...(slides.length ? { more: slides } : {}),
+      ...(ig ? { ig } : {}),
       posted: {},
     };
     const item = actions.propose({
@@ -189,8 +208,9 @@ function createPublisher({ root, actions, settings, labelFor, paused = () => fal
 
   const mediaPath = (p) => path.join(mediaDir, path.basename(String(p.media || '')));
   const morePaths = (p) => (Array.isArray(p.more) ? p.more : []).map((m) => path.join(mediaDir, path.basename(String((m && m.file) || ''))));
+  const igPaths = (p) => (Array.isArray(p.ig) ? p.ig : []).map((m) => path.join(mediaDir, path.basename(String((m && m.file) || ''))));
   function dropMedia(item) {
-    for (const f of [mediaPath(item.payload || {}), ...morePaths(item.payload || {})]) {
+    for (const f of [mediaPath(item.payload || {}), ...morePaths(item.payload || {}), ...igPaths(item.payload || {})]) {
       try { fs.unlinkSync(f); } catch (err) { /* already gone */ }
     }
   }
@@ -241,6 +261,15 @@ function createPublisher({ root, actions, settings, labelFor, paused = () => fal
       try { b = fs.readFileSync(more[i]); } catch (err) { errors.push(`Slide ${i + 2} of this carousel is missing.`); return; }
       if (sha(b) !== m.hash) errors.push(`Slide ${i + 2} changed after you approved it, so nothing was posted.`);
     });
+    // Instagram's own copies of photos that needed its shape.
+    const igFiles = igPaths(p);
+    (Array.isArray(p.ig) ? p.ig : []).forEach((m, i) => {
+      let b = null;
+      try { b = fs.readFileSync(igFiles[i]); } catch (err) { errors.push('The Instagram copy of the photo is missing.'); return; }
+      if (sha(b) !== m.hash) errors.push('The Instagram copy of the photo changed after you approved it, so nothing was posted.');
+    });
+    const igMain = igFiles.length ? igFiles[0] : file;
+    const igMore = igFiles.length ? igFiles.slice(1) : more;
     if (!errors.length) {
       const g = graphFor(creds);
       // Noted before the first call and after each platform: if Marketing OS
@@ -253,11 +282,11 @@ function createPublisher({ root, actions, settings, labelFor, paused = () => fal
           // eslint-disable-next-line no-await-in-loop
           if (more.length && platform === 'facebook') done.facebook = await g.facebookCarousel(creds.pageId, [file, ...more], p.caption);
           // eslint-disable-next-line no-await-in-loop
-          else if (more.length && platform === 'instagram') done.instagram = await g.instagramCarousel(creds.pageId, creds.igUserId, [file, ...more], p.caption);
+          else if (more.length && platform === 'instagram') done.instagram = await g.instagramCarousel(creds.pageId, creds.igUserId, [igMain, ...igMore], p.caption);
           // eslint-disable-next-line no-await-in-loop
           else if (platform === 'facebook') done.facebook = p.isVideo ? await g.facebookVideo(creds.pageId, file, p.caption) : await g.facebookPhoto(creds.pageId, file, p.caption);
           // eslint-disable-next-line no-await-in-loop
-          else if (platform === 'instagram') done.instagram = await g.instagram(creds.pageId, creds.igUserId, file, p.caption, p.isVideo);
+          else if (platform === 'instagram') done.instagram = await g.instagram(creds.pageId, creds.igUserId, igMain, p.caption, p.isVideo);
         } catch (err) {
           errors.push(`${nice(platform)}: ${err.message}`);
         }

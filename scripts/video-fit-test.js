@@ -4,7 +4,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { execFileSync, spawnSync } = require('child_process');
-const { fitForInstagram, parse, problems } = require('../connectors/meta-post/video-fit');
+const { fitForInstagram, fitPhotoForInstagram, fitVideo, parse, problems, TIKTOK } = require('../connectors/meta-post/video-fit');
 
 let passed = 0;
 let failed = 0;
@@ -52,6 +52,37 @@ const make = (name, args) => {
     fs.writeFileSync(notVideo, 'hello');
     const r4 = await fitForInstagram(notVideo);
     check('a file that is not a video can\'t go', !r4.ok && /could not be read/.test(r4.problems.join(' ')));
+  }
+
+  console.log('TikTok rules');
+  {
+    const ok = make('tt.mp4', ['-f', 'lavfi', '-i', 'testsrc=size=540x960:rate=30:duration=4', '-c:v', 'libx264', '-pix_fmt', 'yuv420p']);
+    const into = path.join(dir, 'tt-copy.mp4');
+    const r = await fitVideo(ok, TIKTOK, into);
+    check('a clip that fits TikTok needs no copy', r.ok && !r.fixed && !fs.existsSync(into));
+    const small = make('small.mp4', ['-f', 'lavfi', '-i', 'testsrc=size=200x356:rate=30:duration=4', '-c:v', 'libx264', '-pix_fmt', 'yuv420p']);
+    const r2 = await fitVideo(small, TIKTOK, into);
+    check('a clip under 360 pixels can\'t go to TikTok', !r2.ok && r2.problems.some((p) => /360/.test(p)));
+    const odd = make('odd2.mp4', ['-f', 'lavfi', '-i', 'testsrc=size=540x960:rate=15:duration=4', '-c:v', 'mpeg4']);
+    const before = fs.readFileSync(odd);
+    const r3 = await fitVideo(odd, TIKTOK, into);
+    check('a 15 fps clip gets a TikTok copy, and the original stays as it was', r3.ok && r3.fixed && fs.existsSync(into) && fs.readFileSync(odd).equals(before));
+  }
+
+  console.log('Instagram photo shapes');
+  {
+    const tall = make('tall.png', ['-f', 'lavfi', '-i', 'testsrc=size=1080x1920', '-frames:v', '1']);
+    const out = path.join(dir, 'tall-ig.jpg');
+    const r = await fitPhotoForInstagram(tall, out);
+    const info = parse(String(spawnSync(bin, ['-hide_banner', '-i', out], { windowsHide: true }).stderr));
+    check('a 9:16 photo gets an Instagram copy at 4:5 (1080x1350)', r.ok && r.fixed && info.width === 1080 && info.height === 1350);
+    check('and says why', /taller than 4:5/.test(r.was.join(' ')));
+    const wide = make('wide.png', ['-f', 'lavfi', '-i', 'testsrc=size=1920x800', '-frames:v', '1']);
+    const r2 = await fitPhotoForInstagram(wide, path.join(dir, 'wide-ig.jpg'));
+    check('a very wide photo gets a 1.91:1 copy', r2.ok && r2.fixed && /wider than 1.91/.test(r2.was.join(' ')));
+    const square = make('square.png', ['-f', 'lavfi', '-i', 'testsrc=size=1080x1080', '-frames:v', '1']);
+    const r3 = await fitPhotoForInstagram(square, path.join(dir, 'sq-ig.jpg'));
+    check('a square photo is left as it is', r3.ok && !r3.fixed && !fs.existsSync(path.join(dir, 'sq-ig.jpg')));
   }
 
   fs.rmSync(dir, { recursive: true, force: true });

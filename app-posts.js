@@ -12,6 +12,9 @@
 // Field names follow TikTok's and Google's guides and have only been tried
 // against stand-ins in the tests: check them before the first real upload.
 const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const { fitVideo: fitVideoTo, TIKTOK } = require('./connectors/meta-post/video-fit');
 
 const CONNECTOR = 'app-post';
 const ACTION = 'upload_video';
@@ -48,7 +51,7 @@ const numbersOf = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => 
 const clip = (s, n) => String(s || '').replace(/\s+/g, ' ').trim().slice(0, n);
 
 // isLinked(business, connectorId): switched on in Connected apps.
-function createAppPosts({ actions, media, settings = {}, tokens, labelFor = (b) => b || 'AP Hair', paused = () => false, isLinked = () => true, fetchImpl = (...a) => globalThis.fetch(...a) }) {
+function createAppPosts({ actions, media, settings = {}, tokens, labelFor = (b) => b || 'AP Hair', paused = () => false, isLinked = () => true, fetchImpl = (...a) => globalThis.fetch(...a), fitVideo = fitVideoTo }) {
   // The keys belong to one business (settings.json meta.postBusiness, as for
   // Facebook and Instagram); others use the same names ending in _<BUSINESS>.
   const suffixOf = (business) => ((business || '') === ((settings.meta && settings.meta.postBusiness) || '') ? '' : `_${String(business).toUpperCase().replace(/[^A-Z0-9]+/g, '_')}`);
@@ -67,7 +70,7 @@ function createAppPosts({ actions, media, settings = {}, tokens, labelFor = (b) 
     return Object.fromEntries(Object.keys(APPS).map((app) => [app, { ...ready(business, app), name: undefined, label: APPS[app].label, open: APPS[app].open, finish: APPS[app].finish }]));
   }
 
-  function prepare(business, { app, mediaId, text = '', title = '', draft = '' } = {}) {
+  async function prepare(business, { app, mediaId, text = '', title = '', draft = '' } = {}) {
     const a = APPS[app];
     if (!a) return { error: 'Pick TikTok or YouTube.' };
     const r = ready(business, app);
@@ -78,6 +81,16 @@ function createAppPosts({ actions, media, settings = {}, tokens, labelFor = (b) 
     const file = media.fileOf(business, item.id);
     if (!file) return { error: 'The video file was not found.' };
     if (fs.statSync(file.path).size > MAX_BYTES) return { error: 'The video is over 64 MB. Make a shorter one.' };
+    // TikTok's own video rules (22 Dec 2026): checked before approval; a copy
+    // in the format TikTok takes is made when that mends it (video-fit.js).
+    let fitted = null;
+    let videoCheck = null;
+    if (app === 'tiktok') {
+      const into = path.join(path.dirname(file.path), `${item.id}.tiktok.mp4`);
+      videoCheck = await fitVideo(file.path, TIKTOK, into);
+      if (!videoCheck.ok) return { error: `TikTok can't take this video: ${videoCheck.problems.join('; ')}.` };
+      if (videoCheck.fixed) fitted = { file: path.basename(into), hash: crypto.createHash('sha256').update(fs.readFileSync(into)).digest('hex') };
+    }
     const words = clip(text, 4900);
     const name = clip(title, 95) || clip(words.split('\n')[0], 95) || `${labelFor(business)} video`;
     // Made with AI (an Ad film, an AI clip or a video with AI shots): YouTube
@@ -94,9 +107,9 @@ function createAppPosts({ actions, media, settings = {}, tokens, labelFor = (b) 
         ai ? (app === 'youtube' ? 'Marked on YouTube as altered or synthetic content (made with AI).' : 'Made with AI: switch on TikTok\'s "AI-generated content" label when you post it.') : '',
         words ? `\n${words}` : '',
       ].filter(Boolean).join('\n'),
-      payload: { app, mediaId: item.id, title: name, text: words, ai },
+      payload: { app, mediaId: item.id, title: name, text: words, ai, ...(fitted ? { fitted } : {}) },
     });
-    return { action };
+    return { action, ...(videoCheck ? { videoCheck } : {}) };
   }
 
   // Runs inside actions.decide(), after a person's Approve.
@@ -108,7 +121,13 @@ function createAppPosts({ actions, media, settings = {}, tokens, labelFor = (b) 
     if (!r.ready) throw new Error(r.reason);
     const file = media.fileOf(business, p.mediaId);
     if (!file) throw new Error('The video file was not found.');
-    const bytes = fs.readFileSync(file.path);
+    let bytes = fs.readFileSync(file.path);
+    // The copy made to fit TikTok at Check, if one was needed.
+    if (p.fitted) {
+      const copy = path.join(path.dirname(file.path), path.basename(String(p.fitted.file)));
+      try { bytes = fs.readFileSync(copy); } catch (err) { throw new Error('The TikTok copy of the video is missing. Prepare it again from the post.'); }
+      if (crypto.createHash('sha256').update(bytes).digest('hex') !== p.fitted.hash) throw new Error('The TikTok copy of the video changed after you approved it, so nothing was sent.');
+    }
     return p.app === 'tiktok' ? tiktokInbox(r.name, bytes) : youtubePrivate(r.name, bytes, p);
   }
 

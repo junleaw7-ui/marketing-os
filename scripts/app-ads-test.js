@@ -273,22 +273,22 @@ const googleAd = (f = {}) => ({ app: 'google', link: YT, landing: 'https://aphai
     };
     const env = { TIKTOK_CLIENT_KEY: 'k', TIKTOK_CLIENT_SECRET: 's', TIKTOK_POST_REFRESH_TOKEN: 'r', GOOGLE_OAUTH_CLIENT_ID: 'c', GOOGLE_OAUTH_CLIENT_SECRET: 's', YOUTUBE_REFRESH_TOKEN: 'r' };
     let linked = false;
-    const posts = createAppPosts({ actions, media, tokens: { tiktok: async () => 'TT-KEY', google: async () => 'G-KEY' }, isLinked: () => linked, fetchImpl });
-    check('not connected: says which .env names are missing', /TIKTOK_POST_REFRESH_TOKEN/.test(posts.prepare('', { app: 'tiktok', mediaId: 'vid1' }).error));
+    const posts = createAppPosts({ actions, media, tokens: { tiktok: async () => 'TT-KEY', google: async () => 'G-KEY' }, isLinked: () => linked, fetchImpl, fitVideo: async (f) => ({ ok: true, fixed: false, was: [], problems: [], file: f }) });
+    check('not connected: says which .env names are missing', /TIKTOK_POST_REFRESH_TOKEN/.test((await posts.prepare('', { app: 'tiktok', mediaId: 'vid1' })).error));
     Object.assign(process.env, env);
-    check('keys but switched off in Connected apps: refused', /Connected apps/.test(posts.prepare('', { app: 'tiktok', mediaId: 'vid1' }).error));
+    check('keys but switched off in Connected apps: refused', /Connected apps/.test((await posts.prepare('', { app: 'tiktok', mediaId: 'vid1' })).error));
     linked = true;
-    check('videos only, and only a checked one', /videos only/.test(posts.prepare('', { app: 'tiktok', mediaId: 'pic1' }).error) && /Check the video first/.test(posts.prepare('', { app: 'youtube', mediaId: 'vid2' }).error));
-    const tt = posts.prepare('', { app: 'tiktok', mediaId: 'vid1', text: 'Dry hair? Try this.' });
+    check('videos only, and only a checked one', /videos only/.test((await posts.prepare('', { app: 'tiktok', mediaId: 'pic1' })).error) && /Check the video first/.test((await posts.prepare('', { app: 'youtube', mediaId: 'vid2' })).error));
+    const tt = (await posts.prepare('', { app: 'tiktok', mediaId: 'vid1', text: 'Dry hair? Try this.' }));
     check('preparing sends nothing', tt.action.status === 'pending' && calls.length === 0 && /inbox as a draft/.test(tt.action.preview));
     const ttDone = await actions.decide(tt.action.id, 'approve', (a) => posts.run(a), 'owner');
     check('TikTok: one upload to the inbox, the key never in the result', ttDone.action.status === 'done' && /inbox as a draft/.test(ttDone.action.result) && calls.some((c) => /open-upload/.test(c.url) && c.method === 'PUT') && !/TT-KEY/.test(JSON.stringify(ttDone.action)));
-    const yt = posts.prepare('', { app: 'youtube', mediaId: 'vid1', text: 'Dry hair? Try this.' });
+    const yt = (await posts.prepare('', { app: 'youtube', mediaId: 'vid1', text: 'Dry hair? Try this.' }));
     const ytDone = await actions.decide(yt.action.id, 'approve', (a) => posts.run(a), 'owner');
     const start = calls.find((c) => /uploadType=resumable/.test(c.url));
     check('YouTube: asked for private, and the result links to Studio', JSON.parse(start.body).status.privacyStatus === 'private' && ytDone.action.status === 'done' && /studio\.youtube\.com\/video\/yt123/.test(ytDone.action.result));
     ytPrivacy = 'public';
-    const yt2 = posts.prepare('', { app: 'youtube', mediaId: 'vid1' });
+    const yt2 = (await posts.prepare('', { app: 'youtube', mediaId: 'vid1' }));
     const yt2Done = await actions.decide(yt2.action.id, 'approve', (a) => posts.run(a), 'owner');
     check('YouTube kept it public: the person is told to look now', yt2Done.action.status === 'failed' && /not private/.test(yt2Done.action.result));
     check('a video not made with AI is not marked', JSON.parse(start.body).status.containsSyntheticMedia === undefined);
@@ -296,12 +296,17 @@ const googleAd = (f = {}) => ({ app: 'google', link: YT, landing: 'https://aphai
     // and the TikTok preview reminds the person to switch on its AI label.
     ytPrivacy = 'private';
     items.push({ id: 'film1', kind: 'video', file: 'v.mp4', check: 'ok', source: 'film', aiMade: true });
-    const yt3 = posts.prepare('', { app: 'youtube', mediaId: 'film1' });
+    const yt3 = (await posts.prepare('', { app: 'youtube', mediaId: 'film1' }));
     check('AI video: the YouTube preview says it is marked', /altered or synthetic/.test(yt3.action.preview));
     await actions.decide(yt3.action.id, 'approve', (a) => posts.run(a), 'owner');
     const start3 = calls.filter((c) => /uploadType=resumable/.test(c.url)).pop();
     check('AI video: YouTube is asked to mark it as synthetic', JSON.parse(start3.body).status.containsSyntheticMedia === true);
-    check('AI video: the TikTok preview asks for its AI label', /AI-generated content/.test(posts.prepare('', { app: 'tiktok', mediaId: 'film1' }).action.preview));
+    // TikTok's own video rules (22 Dec 2026): a video it can't take is refused
+    // before approval; one that was made again to fit is the one sent.
+    const strict = createAppPosts({ actions, media, tokens: { tiktok: async () => 'TT-KEY', google: async () => 'G-KEY' }, isLinked: () => true, fetchImpl, fitVideo: async () => ({ ok: false, fixed: false, was: [], problems: ['it is 1.0 seconds long (at least 3)'] }) });
+    check('TikTok: a video it can\'t take is refused before approval, with the reason', /TikTok can't take this video: it is 1.0 seconds long/.test((await strict.prepare('', { app: 'tiktok', mediaId: 'vid1' })).error || ''));
+    check('YouTube does not use TikTok\'s rules', Boolean((await strict.prepare('', { app: 'youtube', mediaId: 'vid1' })).action));
+    check('AI video: the TikTok preview asks for its AI label', /AI-generated content/.test((await posts.prepare('', { app: 'tiktok', mediaId: 'film1' })).action.preview));
 
     // Views of pasted video links, read only (13 Dec 2026).
     const { youtubeId, tiktokId } = require('../app-posts');
