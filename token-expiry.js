@@ -7,7 +7,9 @@
 const TOKENS = {
   meta: [
     { env: 'META_PAGE_ACCESS_TOKEN', label: 'Page token' },
-    { env: 'META_ADS_ACCESS_TOKEN', label: 'Ads token' },
+    // An ads token from Marketing API Tools may answer neither debug_token
+    // nor /me, yet read its ad account: that read is the last try.
+    { env: 'META_ADS_ACCESS_TOKEN', label: 'Ads token', also: () => (process.env.META_AD_ACCOUNT_ID ? `act_${String(process.env.META_AD_ACCOUNT_ID).replace(/^act_/, '')}?fields=id` : '') },
   ],
 };
 const WARN_DAYS = 14;
@@ -18,8 +20,16 @@ const version = () => process.env.META_GRAPH_VERSION || 'v23.0';
 const base = () => (/^http:\/\/127\.0\.0\.1:\d+$/.test(process.env.META_GRAPH_BASE || '') ? process.env.META_GRAPH_BASE : 'https://graph.facebook.com');
 const isoDay = (sec) => new Date(sec * 1000).toISOString().slice(0, 10);
 
-// One token's state. `fetchFn` is swappable for tests.
-async function checkToken(token, { fetchFn = fetch, now = Date.now() } = {}) {
+// Meta's error codes that mean the token itself is no good (190: invalid or
+// expired, 102: session ended). Anything else, a busy Meta above all (#4,
+// 17, 32, 613, is_transient), says nothing about the token (22 Dec 2026: a
+// rate limit showed "Ads token stopped working" on Home for a working token).
+const REFUSED = [190, 102];
+const BUSY = [1, 2, 4, 17, 32, 341, 613];
+
+// One token's state. `fetchFn` is swappable for tests; `also` is one more
+// read that shows the token works (its ad account).
+async function checkToken(token, { fetchFn = fetch, now = Date.now(), also = '' } = {}) {
   const get = async (pathAndQuery) => {
     const res = await fetchFn(`${base()}/${version()}/${pathAndQuery}&access_token=${encodeURIComponent(token)}`, { signal: AbortSignal.timeout(10000) });
     return res.json();
@@ -39,7 +49,14 @@ async function checkToken(token, { fetchFn = fetch, now = Date.now() } = {}) {
     // fall back to asking whether the token still works at all.
     const me = await get('me?fields=id');
     if (me && me.id) return { works: true, until: null, daysLeft: null, known: false };
-    return { works: false, note: 'Meta refused this token.' };
+    if (also) {
+      const own = await get(also);
+      if (own && own.id) return { works: true, until: null, daysLeft: null, known: false };
+    }
+    const e = (me && me.error) || {};
+    if (REFUSED.includes(Number(e.code))) return { works: false, note: 'Meta refused this token.' };
+    if (e.is_transient || BUSY.includes(Number(e.code))) return { works: null, note: 'Meta was busy, so it could not be checked; it is checked again later.' };
+    return { works: null, note: 'Meta did not say whether this token works.' };
   } catch (err) {
     return { works: null, note: 'Could not reach Meta to check.' };
   }
@@ -70,7 +87,7 @@ function createTokenExpiry({ fetchFn = fetch, nowFn = Date.now } = {}) {
         for (const t of list) {
           const value = process.env[t.env];
           if (!value) continue;
-          next[appId].push(describe(t.label, await checkToken(value, { fetchFn, now: nowFn() })));
+          next[appId].push(describe(t.label, await checkToken(value, { fetchFn, now: nowFn(), also: t.also ? t.also() : '' })));
         }
       }
       cache = next;

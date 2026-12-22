@@ -55,6 +55,26 @@ function fakeMeta({ debug, me }) {
     assert.strictEqual(describe('Ads token', await checkToken('T', { fetchFn, now: NOW })).level, 'bad');
   });
 
+  await test('a busy Meta (rate limit) is unknown, never "stopped working"', async () => {
+    const { fetchFn } = fakeMeta({ debug: { error: { code: 100 } }, me: { error: { code: 4, is_transient: true } } });
+    const d = describe('Ads token', await checkToken('T', { fetchFn, now: NOW }));
+    assert.strictEqual(d.level, 'unknown');
+    assert.match(d.text, /busy/);
+  });
+
+  await test('an ads token that reads its ad account works, though it answers neither debug_token nor /me', async () => {
+    const calls = [];
+    const fetchFn = async (url) => { calls.push(url); return { json: async () => (url.includes('/act_9?') ? { id: 'act_9' } : { error: { code: 100 } }) }; };
+    const d = describe('Ads token', await checkToken('T', { fetchFn, now: NOW, also: 'act_9?fields=id' }));
+    assert.strictEqual(d.level, 'ok');
+    assert.strictEqual(calls.length, 3);
+  });
+
+  await test('an error that is not about the token is unknown, not bad', async () => {
+    const { fetchFn } = fakeMeta({ debug: { error: { code: 100 } }, me: { error: { code: 200 } } });
+    assert.strictEqual(describe('Ads token', await checkToken('T', { fetchFn, now: NOW })).level, 'unknown');
+  });
+
   await test('Meta unreachable: unknown, not bad', async () => {
     const s = await checkToken('T', { fetchFn: async () => { throw new Error('offline'); }, now: NOW });
     assert.strictEqual(describe('Page token', s).level, 'unknown');
