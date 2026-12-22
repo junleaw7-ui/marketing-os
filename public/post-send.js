@@ -152,6 +152,11 @@
   async function sendPost({ t, at, sched, client, card, done }) {
     const draft = t.post.words.needed ? t.post.words.draft : '';
     const body = draft ? (await fetchJson(`/history/${encodeURIComponent(draft)}`)).content : '';
+    // Asked again at the press, never from what the page was given at load.
+    const meta = /facebook|instagram/i.test(t.platform || '');
+    if (meta || /email|newsletter/i.test(t.platform || '')) sched = await loadScheduleStatus({ fresh: true });
+    // The check itself failed: nothing is done, never a reminder in its place.
+    if (meta && sched.failed) { showToast(`Not posted and not scheduled: ${sched.reason}`, 'error'); return; }
     const go = goesOut(t, sched);
     const m = t.post.picture.media;
     if (m && !m.usable && !m.making) { showToast('Check the picture first: compare it with your real product.', 'error'); return; }
@@ -166,7 +171,9 @@
     }
     if (at) {
       await planFetch(`/plan/tasks/${encodeURIComponent(t.id)}`, 'PATCH', { clientName: client, postAt: at });
-      showToast('On the calendar. You get a reminder when it is time.', 'success', { label: 'See the calendar', ms: 6000, onClick: () => { location.hash = '#/calendar'; } });
+      // A Facebook or Instagram post that can't go out by itself says why (23 Dec 2026).
+      const why = meta && sched.reason ? ` Marketing OS can't post it by itself: ${sched.reason}` : '';
+      showToast(`On the calendar. You get a reminder when it is time.${why}`, why ? 'error' : 'success', { label: 'See the calendar', ms: why ? 12000 : 6000, onClick: () => { location.hash = '#/calendar'; } });
       return;
     }
     const text = broadcastText(body);

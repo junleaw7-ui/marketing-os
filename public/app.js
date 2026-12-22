@@ -4331,7 +4331,7 @@ function postWhenStep(t, sched) {
       <div class="po-mode" role="group" aria-label="When">${tab('now', 'Now')}${tab('later', 'At a time')}</div>
       <label class="post-when"><input type="datetime-local" class="post-when-input" value="${t.post.when.postAt ? escapeHtml(toLocalInput(Date.parse(t.post.when.postAt))) : ''}" aria-label="Post on: ${escapeHtml(t.topic)}"></label>
       <button type="button" class="run-btn po-go" data-act="post">${licon(send ? 'send-horizontal' : 'send', 16)} <span>${verb}</span></button>
-      ${goesOut(t, sched).system ? '<p class="post-hint po-later-note">It goes out at that time only while Marketing OS is running on this computer.</p>' : ''}
+      ${goesOut(t, sched).system ? `<p class="post-hint po-later-note">${sched.alwaysOn ? 'It goes out at that time by itself, even with your computer off.' : 'It goes out at that time only while Marketing OS is running on this computer.'}</p>` : ''}
     </div>`;
   const tone = ['ready', 'waiting', 'failed'].includes(stage) ? 'now' : 'wait';
   return postStepHtml(name, tone, `${back}${failed}${postCheckNote(t)}${send ? `<div class="au" data-channel="${/whatsapp/i.test(t.platform) ? 'whatsapp' : 'email'}"></div>` : ''}${controls}${advice}`);
@@ -5375,13 +5375,20 @@ function toLocalInput(ms) {
 
 // Whether this business can post to Facebook and Instagram (its own Page
 // connected) and send email posts (Gmail on). Cached per business.
-async function loadScheduleStatus() {
+// Only an answer is kept, never a failed ask (23 Dec 2026: one failed ask, as
+// Railway restarted, made every Facebook post on that page a reminder only).
+// fresh: asked again, as Post does before anything goes out.
+async function loadScheduleStatus({ fresh = false } = {}) {
   const client = state.activeClient;
-  if (state.scheduleStatus && state.scheduleStatus.client === client) return state.scheduleStatus.data;
-  let data = { linked: false };
-  try { data = await fetchJson(`/schedule/status?client=${encodeURIComponent(client)}`); } catch (err) { /* off */ }
-  state.scheduleStatus = { client, data };
-  return data;
+  if (!fresh && state.scheduleStatus && state.scheduleStatus.client === client) return state.scheduleStatus.data;
+  try {
+    const data = await fetchJson(`/schedule/status?client=${encodeURIComponent(client)}`);
+    state.scheduleStatus = { client, data };
+    return data;
+  } catch (err) {
+    if (state.scheduleStatus && state.scheduleStatus.client === client) return state.scheduleStatus.data;
+    return { linked: false, failed: true, reason: "Marketing OS couldn't check the Facebook and Instagram connection just now. Try again in a moment." };
+  }
 }
 
 // The text that would actually be posted, picked out of a draft: a Caption
@@ -5749,7 +5756,7 @@ async function openScheduleForm(draftFile, body, opts = {}) {
     wrap.classList.add('is-ready');
     wrap.querySelector('#sched-title').textContent = 'Ready to post';
     wrap.querySelectorAll('.pp-mode').forEach((p) => { p.hidden = true; });
-    const when = view.postNow ? 'Goes out now, when you press Post now.' : `Goes out ${String(a.summary || '').replace(/^.*? post, /, '')}. Keep Marketing OS running until then.`;
+    const when = view.postNow ? 'Goes out now, when you press Post now.' : `Goes out ${String(a.summary || '').replace(/^.*? post, /, '')}. ${st.alwaysOn ? 'It goes out by itself, even with your computer off.' : 'Keep Marketing OS running until then.'}`;
     checkEl.innerHTML = postReady.html({
       apps: view.platforms,
       ticks: [
@@ -5828,7 +5835,7 @@ async function openScheduleForm(draftFile, body, opts = {}) {
           throw new Error(res.action.result || 'It was not posted.');
         }
         if (st2 === 'published') showToast(res.action.result || 'Posted.', 'success');
-        else showToast(`Scheduled: ${(a.summary || '').replace(/^.*? post, /, '') || 'it goes out at its time'}. Keep Marketing OS running until then.`, 'success', { label: 'See the calendar', ms: 8000, onClick: () => { location.hash = '#/calendar'; } });
+        else showToast(`Scheduled: ${(a.summary || '').replace(/^.*? post, /, '') || 'it goes out at its time'}. ${st.alwaysOn ? 'It goes out by itself, even with your computer off.' : 'Keep Marketing OS running until then.'}`, 'success', { label: 'See the calendar', ms: 8000, onClick: () => { location.hash = '#/calendar'; } });
         wrap.remove();
         release();
         state.history = null;

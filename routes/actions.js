@@ -45,7 +45,8 @@ module.exports = function actionsRoutes(d) {
     // What the Page token may do (asked from Meta, kept 10 minutes), so the
     // status never says "ready" when a permission is missing.
     await d.SCHEDULER.permsFor(business).catch(() => null);
-    res.json({ ...d.SCHEDULER.status(business), email: d.emailPostStatus(business) });
+    // alwaysOn: the online copy, which posts at the time with the owner's computer off.
+    res.json({ ...d.SCHEDULER.status(business), email: d.emailPostStatus(business), alwaysOn: Boolean(d.ONLINE) });
   });
 
   router.post('/email-post/prepare', d.mediaRoute((business, body, req) => {

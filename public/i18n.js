@@ -754,6 +754,7 @@
     ['Scheduling…', 'Sedang menjadualkan…', '正在安排…'],
     ['Asking the owner…', 'Sedang bertanya pemilik…', '正在询问老板…'],
     ['Getting it ready…', 'Sedang bersedia…', '正在准备…'],
+    ['It goes out at that time by itself, even with your computer off.', 'Ia keluar sendiri pada masa itu, walaupun komputer anda dimatikan.', '到时间会自己发出，即使你的电脑关着。'],
     ['A video can take a minute or two. This window closes by itself when it is out.', 'Video boleh mengambil masa seminit dua. Tetingkap ini tertutup sendiri apabila siap.', '视频可能要一两分钟。发布后这个窗口会自己关闭。'],
     ['Posting now. Wait a moment: the window closes by itself when it is done.', 'Sedang menghantar. Tunggu sebentar: tetingkap tertutup sendiri apabila siap.', '正在发布。请稍等：完成后窗口会自己关闭。'],
     ['Your earlier videos', 'Video anda sebelum ini', '你之前的视频'],
