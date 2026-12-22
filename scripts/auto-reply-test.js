@@ -267,7 +267,6 @@ test('server: the model gets no send tool; the server sends with the app\'s exec
   assert.match(server, /ACTIONS\.decide\(action\.id, 'approve', \(a\) => executor\.run\(a, creds \? \{ creds \} : undefined\), 'AI auto-reply \(fixed rules\)'\)/);
   const { needs } = require('../team');
   assert.strictEqual(needs('PUT', '/business-auto-reply'), 'admin'); // the switches are the owner's
-  assert.strictEqual(needs('POST', '/test-chat'), 'worker');
   const runSrc = fs.readFileSync(path.join(__dirname, '..', 'auto-reply-run.js'), 'utf8');
   assert.doesNotMatch(runSrc, /--allowedTools|mcp__/);
 });

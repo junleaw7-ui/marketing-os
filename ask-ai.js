@@ -13,7 +13,7 @@
 const PAGES = {
   '#/': 'Home', '#/posts': 'Posts', '#/posts?plan=1': 'Plan my week', '#/calendar': 'Calendar', '#/ideas': 'Ideas',
   '#/past': 'Past posts', '#/profile': 'Brand profile', '#/shop': 'Shop', '#/activity': 'Activity',
-  '#/inbox': 'Messages', '#/test-chat': 'Test chat', '#/customers': 'Customers', '#/settings': 'Settings',
+  '#/inbox': 'Messages', '#/customers': 'Customers', '#/settings': 'Settings',
   '#/insights?tab=numbers': 'Insights overview', '#/insights?tab=competitors': 'Competitors', '#/insights?tab=trends': 'Trends',
   '#/sales': 'Sales', '#/results': 'Ads',
 };

@@ -178,7 +178,7 @@ It uses the same Page and token as **Facebook and Instagram posting** (`META_PAG
 5. Let Meta reach this computer: run `cloudflared tunnel --url http://localhost:3000` and keep it open. In the app's **Webhooks** settings, for **Page** set the callback URL to the printed address plus `/webhooks/meta`, with your phrase from step 4, and subscribe to **messages** and **feed**. For **Instagram** use the same address and subscribe to **messages** and **comments**. Then subscribe the Page to the app (Messenger → Settings → **Add or remove Pages**).
 6. In **Connected apps**, switch **Instagram and Messenger messages** on for the business that owns the Page.
 7. Test: from another account, send the Page a message and comment on a post. Both show in Messages; the comment is sorted (question, buying, complaint, praise or noise).
-8. AI auto-reply: Settings → **AI auto-reply** (owner only). Try Messages → **Test chat** first, then switch on one app at a time.
+8. AI auto-reply: Settings → **AI auto-reply** (owner only). Switch on one app at a time.
 
 Meta's own rules: a reply through the Page works within 24 hours of the customer's last message, and is at most 1,000 characters. The free tunnel address changes each time it restarts, so set it again in Webhooks then.
 

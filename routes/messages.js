@@ -1,4 +1,4 @@
-// Messages: Inbox, AI auto-reply, test chat and the message webhooks: routes moved out of server.js on 20 Dec 2026, one file per
+// Messages: Inbox, AI auto-reply and the message webhooks: routes moved out of server.js on 20 Dec 2026, one file per
 // area (an express.Router mounted where they were, so their order is the same).
 // Shared state comes in `d`, read when a request arrives.
 const express = require('express');
@@ -319,33 +319,6 @@ module.exports = function messagesRoutes(d) {
     const m = d.INBOX.get(business, String(req.params.id));
     if (!m) return res.status(404).json({ error: 'Message not found.' });
     res.json({ chat: d.AUTO_REPLY.setHandoff(business, m, (req.body || {}).person === true) });
-  });
-
-  // The test chat: type as a customer and see what AI would answer, in any
-  // language. Nothing leaves this computer; it always answers (no switch).
-  router.get('/test-chat', (req, res) => {
-    const business = inboxBusiness(req, res);
-    if (business === null) return;
-    res.json({ messages: d.INBOX.list(business, { test: true }).filter((m) => m.source === 'test').reverse() });
-  });
-  router.post('/test-chat', async (req, res) => {
-    const business = inboxBusiness(req, res);
-    if (business === null) return;
-    const { text, from } = req.body || {};
-    const name = String(from || 'Test customer').trim().slice(0, 40) || 'Test customer';
-    if (!String(text || '').trim()) return res.status(400).json({ error: 'Type a message first.' });
-    try {
-      const { message } = d.INBOX.add(business, { source: 'test', channel: 'Test chat', from: name, replyTo: `test-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`, text });
-      const done = await d.AUTO_REPLY.handle(business, message.id, { test: true });
-      res.json({ message: done });
-    } catch (err) { res.status(400).json({ error: err.message }); }
-  });
-  router.post('/test-chat/clear', (req, res) => {
-    const business = inboxBusiness(req, res);
-    if (business === null) return;
-    for (const m of d.INBOX.list(business, { test: true }).filter((x) => x.source === 'test')) d.INBOX.remove(business, m.id);
-    d.AUTO_REPLY.clearTests(business);
-    res.json({ ok: true });
   });
 
   // Instagram and Messenger messages, and comments on the Page's and

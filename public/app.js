@@ -229,7 +229,6 @@ const SEARCH_PAGES = [
   ['#/inbox?app=facebook', 'Messenger', 'Facebook Messenger messages'],
   ['#/inbox?app=gmail', 'Gmail', 'Emails from customers'],
   ['#/inbox?app=linkedin', 'LinkedIn messages', 'LinkedIn messages pasted in'],
-  ['#/test-chat', 'Test chat', 'Type as a customer and see what AI auto-reply would answer'],
   ['#/posts', 'Plan this week', 'Plan the posts for the week'],
   ['#/calendar', 'Calendar', 'Every post on its day: planned, scheduled and posted'],
   ['#/results', 'Ads', 'Facebook and Instagram ads'],
@@ -494,7 +493,7 @@ function currentRoute() {
 const PAGE_NAMES = {
   '/': 'Home', '/posts': 'Posts', '/insights': 'Insights', '/profile': 'Brand profile', '/more': 'More',
   '/create': 'All tools', '/studio': 'Photos & videos', '/results': 'Ads', '/how': 'Help',
-  '/history': 'Drafts', '/past': 'Past posts', '/calendar': 'Calendar', '/ideas': 'Ideas', '/activity': 'Activity', '/settings': 'Settings', '/library': 'Brand profile', '/inbox': 'Messages', '/test-chat': 'Test chat', '/customers': 'Customers', '/shop': 'Shop', '/sales': 'Sales',
+  '/history': 'Drafts', '/past': 'Past posts', '/calendar': 'Calendar', '/ideas': 'Ideas', '/activity': 'Activity', '/settings': 'Settings', '/library': 'Brand profile', '/inbox': 'Messages', '/customers': 'Customers', '/shop': 'Shop', '/sales': 'Sales',
   '/onboard': 'Set up my business', '/welcome': 'Welcome',
 };
 function addBackButton(view, route, prev, viaNav) {
@@ -604,8 +603,6 @@ async function router() {
       await renderProfile(view);
     } else if (route === '/inbox') {
       await renderInbox(view);
-    } else if (route === '/test-chat') {
-      await renderTestChat(view);
     } else if (route === '/customers') {
       await renderCustomers(view);
     } else {

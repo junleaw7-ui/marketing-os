@@ -366,7 +366,7 @@ words come in; the words show in the box as they are said (`public/voice.js`),
 and typing stops it. The box is one line like ChatGPT's (21 Dec 2026, the owner's
 choice): +, the words, the mic and send in one rounded box that grows as the
 words wrap; `add: false` leaves out + where no file can go. It is also the Ad
-film's idea, Test chat's message and a draft page's What would you like changed? It is in New post's What box (it replaced Add a photo or
+film's idea and a draft page's What would you like changed? It is in New post's What box (it replaced Add a photo or
 file), a post's Words **What should change?** (the rewrite reads the file), the
 photo tools' idea (a screenshot is sent to Gemini as the look to follow, never a
 product to copy), every Ad film step and Ask AI; not in the Inbox reply, the
@@ -694,7 +694,7 @@ before, posts out, seen, liked or commented, messages, bought and sales, counted
 like Overview, "no numbers yet" never 0, no % change, no model; New post is the only black button; an AI check that is a post's next step
 shows on that post only) · New post · **Business** (Posts, Calendar, Ideas, Past
 posts, Brand profile, Shop, Activity) ·
-**Messages** (one row since 19 Dec 2026: Overview, each app's chat and Test chat
+**Messages** (one row since 19 Dec 2026: Overview and each app's chat
 are buttons along the top of Messages, `chatAppsBar` in `shell.js`, with counts;
 Search finds each chat) ·
 **Insights** (Overview, Competitors, Trends, Sales, Ads) · **Customers**. Help,
@@ -785,10 +785,10 @@ switch stops it, and only messages from the last 24 hours are answered.
 Instagram and Messenger direct messages and Page comments come in through
 Meta's webhook (`connectors/meta-dm`, `GET/POST /webhooks/meta`, signed with
 META_APP_SECRET) and are answered through the Page (`meta-dm` executor, 24-hour
-window). Messages → **Test chat** (`public/test-chat-view.js`) types as a
-customer and shows what would be answered and why; nothing is sent and test
-messages stay out of the Inbox, Customers and Insights. The same steps were
-tried on 29 messages in every language with real Claude.
+window). Messages → Test chat was taken off on 22 Dec 2026 (the owner's
+choice: no use to an owner); older test messages (source `test`) still stay
+out of the Inbox, Customers and Insights. The same steps were tried on 29
+messages in every language with real Claude.
 **Comments** on the business's own Facebook and Instagram posts are read with
 the hourly numbers (`readComments` in `connectors/meta-post/publisher.js`) and
 sorted by the same AI read into question, buying, complaint, praise or noise:

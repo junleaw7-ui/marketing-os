@@ -29,8 +29,8 @@ const MENU = [
     ],
   },
   // Messages is one row (19 Dec 2026, a shorter menu): each app's chat and
-  // the test chat are buttons along the top of the Inbox (inbox-view.js).
-  { id: 'messages', icon: 'message-circle', label: 'Messages', href: '#/inbox', count: 'all', on: (r) => r === '/inbox' || r === '/test-chat' },
+  // are buttons along the top of the Inbox (inbox-view.js).
+  { id: 'messages', icon: 'message-circle', label: 'Messages', href: '#/inbox', count: 'all', on: (r) => r === '/inbox' },
   {
     id: 'insights', icon: 'chart-column', label: 'Insights',
     items: [
@@ -118,9 +118,9 @@ function crumbsOf(route) {
   if (!state.businessChosen || route === '/' || route === '/welcome') return [];
   const list = [{ label: 'Home', href: '#/' }];
   // Messages: Home › Messages, or Home › Messages › the app's chat.
-  if (route === '/inbox' || route === '/test-chat') {
+  if (route === '/inbox') {
     const app = new URLSearchParams(location.hash.split('?')[1] || '').get('app');
-    const sub = route === '/test-chat' ? 'Test chat' : CHAT_NAME[app] || '';
+    const sub = CHAT_NAME[app] || '';
     return sub ? [...list, { label: 'Messages', href: '#/inbox' }, { label: sub }] : [...list, { label: 'Messages' }];
   }
   // A draft's own page (links from older notices): under Posts, named Drafts.
@@ -229,16 +229,16 @@ function wireSideGlide(nav) {
   list.addEventListener('pointerleave', () => { shown = false; glide.style.opacity = '0'; });
 }
 
-// Messages' own row of buttons (19 Dec 2026): Overview, each app's chat and
-// the test chat, with how many wait in each. current: '' (overview), an app
-// or 'test'. It replaced seven rows in the menu.
+// Messages' own row of buttons (19 Dec 2026): Overview and each app's chat,
+// with how many wait in each. current: '' (overview) or an app. It replaced
+// seven rows in the menu. Test chat was taken off on 22 Dec 2026 (the
+// owner's choice: no use to an owner).
 function chatAppsBar(current = '') {
   const c = window.lastMenuCounts || {};
   const btn = (key, href, label, icon, count) => `<a href="${href}" class="ib-app${current === key ? ' on' : ''}"${current === key ? ' aria-current="page"' : ''}>${icon}<span>${label}</span>${count ? `<span class="ib-app-n" data-count="${count}"${c[count] ? '' : ' hidden'}>${c[count] || ''}</span>` : ''}</a>`;
   return `<nav class="ib-apps" aria-label="Messages">
     ${btn('', '#/inbox', 'Overview', licon('layout-grid', 16), 'all')}
     ${[['whatsapp', 'whatsapp'], ['instagram', 'instagram'], ['facebook', 'messenger'], ['gmail', 'gmail'], ['linkedin', 'linkedin']].map(([k, brand]) => btn(k, `#/inbox?app=${k}`, CHAT_NAME[k], brandIcon(brand, 16), k)).join('')}
-    ${btn('test', '#/test-chat', 'Test chat', licon('bot', 16), '')}
   </nav>`;
 }
 

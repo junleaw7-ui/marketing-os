@@ -208,8 +208,7 @@ async function renderAutoReplyCard(box) {
     : `<button type="button" class="secondary-btn auto-link" data-link="${app}">Switch it on</button>`}
       </div>`).join('')}</div>
     ${st.paused ? '<p class="ic-note">Sending is paused, so AI sends nothing now.</p>' : ''}
-    ${owner ? '' : '<p class="ic-note">Only the owner can change this.</p>'}
-    <p><a href="#/test-chat">Try it in the test chat</a></p>`;
+    ${owner ? '' : '<p class="ic-note">Only the owner can change this.</p>'}`;
   box.querySelectorAll('[data-auto]').forEach((sw) => sw.addEventListener('change', async () => {
     try {
       await putDashboard('/business-auto-reply', { clientName: client, app: sw.dataset.auto, on: sw.checked });

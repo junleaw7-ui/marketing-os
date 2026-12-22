@@ -1575,7 +1575,7 @@ function autoReplySoon(business, m) {
     if (u && u.auto) logLine('connectors.log', `${new Date().toISOString()} auto-reply ${business || 'root'} ${m.source} ${u.auto.state}`);
   }).catch((err) => logLine('errors.log', `[${new Date().toISOString()}] [auto-reply] ${err.message}`));
 }
-// Messages: Inbox, AI auto-reply, test chat and the message webhooks: routes/messages.js.
+// Messages: Inbox, AI auto-reply and the message webhooks: routes/messages.js.
 app.use(require('./routes/messages')(DEPS));
 
 /* ---------- Customers (customers.js): who may get a broadcast ---------- */

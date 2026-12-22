@@ -24,7 +24,7 @@ PHRASES.forEach((p) => { if (!HAVE.has(p[0])) HAVE.set(p[0], p); });
 const MUST = [
   'Settings', 'Business', 'Messages', 'Ads and videos', 'Apps and team', 'Connected apps', 'AI keys', 'Connect', 'Change keys',
   'Not connected', 'Save and check', 'Save changes', 'Saving…', 'About this system', 'Auto-reply', 'Switch it on', 'Reply standard',
-  'Pause all sending', 'Sending and posting', 'Daily backup', 'Team', 'Test chat', 'Top customers', 'Add a purchase', 'Due to buy again',
+  'Pause all sending', 'Sending and posting', 'Daily backup', 'Team', 'Top customers', 'Add a purchase', 'Due to buy again',
   'Purchases', 'Who bought', 'Order number', 'Says they paid · counted as a purchase', 'Add the amount', 'Sent by AI', 'Was this right?',
   'Give back to AI', 'Ask the owner', 'Not this time', 'Sent back', 'Ask AI', 'Ask AI what else', 'Fits your business?', 'Careful',
   'Rows to fix', 'This row had nothing in it.', 'Needs a reply', 'Typical reply', 'Replied on time',
