@@ -267,7 +267,8 @@ test('topic sorting alone runs on Haiku 5.5 (taskModels, 21 Dec 2026); drafts ke
   const root = require('path').join(__dirname, '..');
   const s = JSON.parse(require('fs').readFileSync(require('path').join(root, 'settings.json'), 'utf8'));
   assert.strictEqual(s.model, 'claude-sonnet-5-5');
-  assert.deepStrictEqual(Object.keys(s.taskModels).filter((k) => k !== 'note'), ['topic-tags']);
+  assert.deepStrictEqual(Object.keys(s.taskModels).filter((k) => k !== 'note'), ['topic-tags', 'fact-extract']);
+  assert.strictEqual(s.taskModels['fact-extract'], 'claude-haiku-5-5');
   assert.strictEqual(s.taskModels['topic-tags'], 'claude-haiku-5-5');
   const src = require('./server-source').serverSource();
   assert.ok(src.includes("askClaude(p, 'topic-tags', business)"));

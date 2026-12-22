@@ -19,10 +19,11 @@ At the start of every session:
 1. Read up to 15 entries of `MEMORY.md`, not the full file. Dashboard runs
    get the 5 most recent plus older entries relevant to the brief, by its
    words (BM25) and by meaning (`memory.js`, `meaning.js`; 20 Dec 2026, the
-   owner's choice). `settings.json` → `memory.mode`: `hybrid` (the default),
-   `layered` (21 Dec 2026: the owner's corrections first, then the best word
-   matches, then meaning; it found 12 of 15 facts on a held-out set where
-   hybrid found 6), `retrieval` (words only) or `tail` (the last 15 only);
+   owner's choice). `settings.json` → `memory.mode`: `layered` (the default
+   since 22 Dec 2026, the owner's choice: the owner's corrections first, then
+   the best word matches, then meaning; it found 12 of 15 facts on a held-out
+   set where hybrid found 6), `hybrid` (words and meaning merged),
+   `retrieval` (words only) or `tail` (the last 15 only);
    restart after a change.
 2. Read `memory/active-todos.md`.
 3. Read `BRAND.md` before producing any content.
@@ -106,6 +107,17 @@ in its folder, `memory/library.json` for AP Hair): facts, products,
 contacts and standard answers the owner checked. Drafts may use them as
 written; anything a draft needs that is in neither the brief, `BRAND.md`
 nor the library is written as `[NEED: ...]`, never guessed.
+**Keep for next time** (22 Dec 2026, the owner's choice after the memory
+check missed facts written only inside past briefs; `fact-extract.js`, after
+mem0): once a draft is made, Haiku 5.5 (`settings.json` `taskModels`
+`fact-extract`) reads the owner's brief for lasting facts about the business
+(hours, a workshop day, parking). Fixed rules drop an offer, price, discount
+or code, a promise or cure, a number not in the brief, a fact whose words are
+mostly not in the brief and one the library already has; at most 3. They wait
+on the post's Words step, where the owner can change the words and press
+Keep (into the library's facts, "Owner's brief" and the day) or No. Nothing
+is kept without a press. `factExtraction: false` in `settings.json` stops it;
+off in the look-only and online copies.
 Set up my business and the Brand profile page share one box for this
 (`business-read.js`): the owner drops photos, screenshots, a PDF or a
 price list, or pastes the website. Excel/CSV cells are copied as typed;

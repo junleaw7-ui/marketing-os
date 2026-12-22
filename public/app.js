@@ -4348,8 +4348,8 @@ function planFetch(url, method, body) {
 /* ---------- Post cards (Home) ---------- */
 // Each planned task is one post with four steps: Words (the skill drafts
 // it), Picture (added in the preview, made in Photos & videos), Post (or
-// Who will receive it: now or at a time) and Check (the brand check, plus an
-// optional deeper check by Final Publish Approval). Nothing here sends or
+// Who will receive it: now or at a time) and Check (the brand check, run again
+// when Post is pressed). Nothing here sends or
 // makes anything by itself: every button opens a skill, a page or a form.
 
 const STEP_TONE = { done: 'Done', now: 'Now', wait: 'Later', off: '' };
@@ -4386,6 +4386,7 @@ function postWordsStep(t) {
     return postStepHtml('Words', 'now', `
       <textarea class="pw-editor output-editor" id="pw-${escapeHtml(t.id)}" data-file="${escapeHtml(w.draft)}" rows="7" spellcheck="true" readonly>Loading…</textarea>
       <div class="pw-needs" hidden></div>
+      <div class="pw-facts" hidden></div>
       <div class="pw-revise" hidden>
         <label class="pw-label" for="pwr-${escapeHtml(t.id)}">What should change?</label>
         ${CHATBOX.html({ id: 'pw', inputId: `pwr-${t.id}`, cls: 'pw-revise-notes', rows: 2, placeholder: 'e.g. shorter, drop the price, more casual', accept: 'image/*,.pdf' })}
@@ -4397,7 +4398,7 @@ function postWordsStep(t) {
   }
   // Once it is waiting for an OK, scheduled or out, the words are fixed here.
   const canChange = w.stage === 'ready' && !t.done;
-  return postStepHtml('Words', 'done', `<p class="pw-preview" data-file="${escapeHtml(w.draft)}">…</p>${canChange ? '<button type="button" class="link-btn" data-act="edit-words">Change the words</button>' : ''}`);
+  return postStepHtml('Words', 'done', `<p class="pw-preview" data-file="${escapeHtml(w.draft)}">…</p>${canChange ? '<button type="button" class="link-btn" data-act="edit-words">Change the words</button>' : ''}<div class="pw-facts" hidden></div>`);
 }
 
 // Only shown once there is a picture: the empty photo area in the preview is
@@ -4480,14 +4481,14 @@ function postWhenStep(t, sched) {
 
 // The brand check is part of the Post step (12 Dec 2026): what it found shows
 // above the Post button, and it runs again on the words and picture together
-// before anything goes out. Deeper check stays a link here.
+// before anything goes out. The Deeper check link was taken off on 22 Dec
+// 2026 (the owner's choice): its points are fixed rules in brand-check.js.
 const isOut = (t) => t.done || ['sent', 'done', 'scheduled'].includes(t.stage);
 function postCheckNote(t) {
   const c = t.post.check;
   if (isOut(t) || (!t.post.words.needed && !c.warnings.length)) return '';
-  const deeper = c.deeper ? draftLink(c.deeper, 'See the deeper check') : (t.post.words.draft && t.post.words.stage !== 'draft' ? '<button type="button" class="link-btn" data-act="deeper">Deeper check</button>' : '');
-  if (!c.warnings.length) return deeper ? `<p class="post-check-ok">${deeper}</p>` : '';
-  return `<div class="post-check"><p>${c.warnings.length} thing${c.warnings.length === 1 ? '' : 's'} to look at before it goes out:</p><ul class="post-warnings">${c.warnings.map((w) => `<li>${escapeHtml(w)}</li>`).join('')}</ul>${deeper}</div>`;
+  if (!c.warnings.length) return '';
+  return `<div class="post-check"><p>${c.warnings.length} thing${c.warnings.length === 1 ? '' : 's'} to look at before it goes out:</p><ul class="post-warnings">${c.warnings.map((w) => `<li>${escapeHtml(w)}</li>`).join('')}</ul></div>`;
 }
 
 // Results: once a post is out, how many people saw it. From Meta for posts
@@ -4798,6 +4799,7 @@ async function loadPostWords(card) {
   const split = splitPostText(data.content);
   const post = split ? split.post : String(data.content || '');
   paintPostPreview(card, post.trim());
+  renderPostFacts(card);
   if (target.classList.contains('pw-preview')) {
     const text = isSendPost(card.pvTask) ? broadcastText(post) : post.trim();
     target.textContent = text.length > 220 ? `${text.slice(0, 217)}…` : text;
@@ -4818,6 +4820,46 @@ const postWordsFull = (card) => {
   const value = card.querySelector('.pw-editor').value;
   return card.pwSplit ? card.pwSplit.merge(value) : value;
 };
+
+// Facts to keep, read from the owner's brief after the draft (fact-extract.js,
+// 22 Dec 2026). Nothing is kept until a person presses Keep; the words can be
+// changed first. The read finishes a little after the draft, so a fresh card
+// asks once more after 20 seconds.
+async function renderPostFacts(card, again = true) {
+  const el = card.querySelector('.pw-facts');
+  const task = card.dataset.task;
+  if (!el || !task) return;
+  const client = state.activeClient;
+  let items = [];
+  try { items = (await fetchJson(`/library/suggested?client=${encodeURIComponent(client)}&task=${encodeURIComponent(task)}`)).items || []; } catch (err) { items = []; }
+  if (client !== state.activeClient || !document.body.contains(el)) return;
+  if (!items.length) {
+    el.hidden = true; el.innerHTML = '';
+    if (again && !card.pwFactsAsked) { card.pwFactsAsked = true; setTimeout(() => renderPostFacts(card, false), 20000); }
+    return;
+  }
+  el.innerHTML = `
+    <p class="pw-label">Keep for next time?</p>
+    <ul class="need-list">${items.map((x) => `
+      <li class="need-row pf-row" data-fact="${escapeHtml(x.id)}">
+        <input type="text" class="pf-text" value="${escapeHtml(x.text)}" aria-label="Fact from your brief" maxlength="300" autocomplete="off">
+        <div class="studio-row"><button type="button" class="run-btn" data-pf-keep>Keep</button><button type="button" class="link-btn" data-pf-skip>No</button></div>
+      </li>`).join('')}</ul>`;
+  el.hidden = false;
+  const decide = async (row, keep) => {
+    const text = row.querySelector('.pf-text').value.trim();
+    if (keep && !text) { fieldError(row.querySelector('.pf-text'), 'Type the fact first.'); return; }
+    try {
+      await postDashboard(`/library/suggested/${encodeURIComponent(row.dataset.fact)}`, { clientName: client, keep, text });
+      if (keep) showToast('Kept in your Business library. Every draft will use it.', 'success');
+    } catch (err) { showToast(err.message, 'error'); return; }
+    renderPostFacts(card, false);
+  };
+  el.querySelectorAll('.pf-row').forEach((row) => {
+    row.querySelector('[data-pf-keep]').addEventListener('click', () => decide(row, true));
+    row.querySelector('[data-pf-skip]').addEventListener('click', () => decide(row, false));
+  });
+}
 
 // [NEED: ...] gaps on the card: fill them in, and keep them in the library.
 function renderPostNeeds(card) {
@@ -4991,7 +5033,6 @@ function wirePostCards(el, plan, client, rerender, sched = {}) {
       },
       rewrite: () => revisePostWords(card, client),
       'use-words': () => usePostWords(card, t, rerender),
-      deeper: () => openSkillPanel('final-publish-approval', { brief: `Give this post a last check before it goes out: ${brief}`, reference: wordsDraft, ...fromPost }),
       studio: () => {
         state.studioHandoff = { client, taskId: t.id, postTopic: t.topic, skillName: '', draft: '', video: isVideoTask(t) };
         openStudioSheet(rerender);

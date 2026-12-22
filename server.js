@@ -14,6 +14,7 @@ const LOCAL_INDEX = require('./local-index');
 const { createPlans, parsePlanTasks, PICTURE_SKILLS, planningWeekStart, isoDate } = require('./plans');
 const { learnFacts } = require('./learn');
 const { createLibrary } = require('./library');
+const { createFactSuggestions } = require('./fact-extract');
 const LIBIMPORT = require('./library-import');
 const SCOUT = require('./scout');
 const VIDEO_IDEAS = require('./video-ideas');
@@ -153,6 +154,7 @@ const DEPS = {
   get INSIGHTS() { return INSIGHTS; },
   get ISSUES() { return ISSUES; },
   get LIBRARY() { return LIBRARY; },
+  get FACTS() { return FACTS; },
   get MEDIA() { return MEDIA; },
   get MEDIA_PROMPT_MS() { return MEDIA_PROMPT_MS; },
   get ONBOARD_FILES() { return ONBOARD_FILES; },
@@ -454,6 +456,8 @@ const HISTORY_FILENAME_RE = /^(?:([a-z0-9-]+)__)?([a-z0-9-]+)-(\d+)\.md$/;
 const CLIENT_NAME_RE = /^[a-z0-9-]+$/;
 const PLANS = createPlans({ root: ROOT, clientsDir: CLIENTS_DIR });
 const LIBRARY = createLibrary({ root: ROOT, clientsDir: CLIENTS_DIR });
+// Facts to keep, from the owner's own brief (fact-extract.js, 22 Dec 2026).
+const FACTS = createFactSuggestions({ root: ROOT, clientsDir: CLIENTS_DIR, library: LIBRARY });
 const SHOP = SHOPLIB.createShop({ root: ROOT, clientsDir: CLIENTS_DIR, library: LIBRARY });
 const CUSTOMERS = CUST.createCustomers({ root: ROOT, clientsDir: CLIENTS_DIR });
 const ISSUES = createImportIssues({ root: ROOT, clientsDir: CLIENTS_DIR });
@@ -1192,6 +1196,15 @@ function runSkillNow({ skillName, brief, clientName, referenceFile, taskId, refe
 
     logLine('invocations.log', `${new Date().toISOString()} ${skillName} SUCCESS`);
     appendMemory(memoryPath, skillName, 'success', outputFilename, appsUsed, brief);
+    // Lasting facts in the owner's brief (opening hours, a regular workshop,
+    // where to park) wait on the post card until a person keeps them in the
+    // library. One small run after the draft, never in the way of it.
+    const factBusiness = hasClient ? clientName : '';
+    if (!PREVIEW && !ONLINE && SETTINGS.factExtraction !== false && FACTS.wants(factBusiness, brief)) {
+      setImmediate(() => FACTS.extract(factBusiness, { brief, taskId }, (p) => askClaude(p, 'fact-extract', factBusiness))
+        .then((got) => { if (got.length) logLine('invocations.log', `${new Date().toISOString()} fact-extract ${factBusiness || 'root'} ${got.length} waiting`); })
+        .catch((err) => logLine('errors.log', `[${new Date().toISOString()}] [fact-extract] ${err.message}`)));
+    }
 
     // Sends this run prepared point back to this draft, so the Outbox and
     // Drafts can show one another.

@@ -251,6 +251,18 @@ module.exports = function libraryShopRoutes(d) {
     return d.SHOP.summary(b, { since: day(req.query.since), until: day(req.query.until) });
   }, { write: false }));
 
+  // Facts to keep, read from the owner's brief after a draft (fact-extract.js).
+  // They wait on the post card; Keep puts one in the library, No drops it.
+  router.get('/library/suggested', d.mediaRoute((b, body, req) => ({
+    items: d.FACTS.waiting(b, { taskId: typeof req.query.task === 'string' ? req.query.task.slice(0, 80) : '' })
+      .map((x) => ({ id: x.id, text: x.text, at: x.at, taskId: x.taskId })),
+  }), { write: false }));
+  router.post('/library/suggested/:id', d.mediaRoute((b, body, req) => {
+    const out = d.FACTS.decide(b, String(req.params.id).slice(0, 40), { keep: body.keep === true, text: typeof body.text === 'string' ? body.text : '' });
+    if (!out.error) d.logLine('invocations.log', `${new Date().toISOString()} fact-${out.status} ${b || 'root'}`);
+    return out;
+  }));
+
   // One item, e.g. a [NEED: ...] the owner just filled in under a draft.
   router.post('/library/add', (req, res) => {
     const { clientName, section, item } = req.body || {};

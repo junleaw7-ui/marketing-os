@@ -687,6 +687,10 @@
     ['Help', 'Bantuan', '帮助'],
     ['All posts', 'Semua siaran', '所有帖子'],
     ['How did it do?', 'Bagaimana prestasinya?', '效果如何？'],
+    // Post card: facts to keep from the brief (22 Dec 2026)
+    ['Keep for next time?', 'Simpan untuk lain kali?', '留着下次用吗？'],
+    ['Keep', 'Simpan', '保留'],
+    ['Kept in your Business library. Every draft will use it.', 'Disimpan dalam Pustaka Perniagaan anda. Setiap draf akan menggunakannya.', '已存入你的商家资料库，之后每份草稿都会用到。'],
     // Home: Last week (21 Dec 2026)
     ['Last week', 'Minggu lepas', '上周'],
     ['Most seen:', 'Paling banyak dilihat:', '最多人看：'],
@@ -723,8 +727,6 @@
     ['Add one anyway', 'Tambah juga', '仍然添加'],
     ['Suggest a good time', 'Cadangkan masa yang sesuai', '建议合适时间'],
     ['See time advice', 'Lihat nasihat masa', '查看时间建议'],
-    ['Deeper check', 'Semakan terperinci', '深入检查'],
-    ['See the deeper check', 'Lihat semakan terperinci', '查看深入检查'],
     ['Compare and check', 'Banding dan semak', '对比检查'],
     // 21 Dec 2026: one Ad film, the chat box, Ask AI.
     ['Generate', 'Jana', '生成'],

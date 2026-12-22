@@ -1957,6 +1957,8 @@ a { color: inherit; text-decoration: none; }
 .need-list { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 10px; }
 .need-row { padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
 .need-row .brief-label { margin-bottom: 0; color: var(--text-primary); font-weight: 600; }
+.pf-row .pf-text { width: 100%; margin-bottom: 8px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface); color: var(--text-primary); font: inherit; font-size: var(--fs-sm); }
+.pf-row .studio-row { gap: 10px; align-items: center; }
 .need-save { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; font-size: var(--fs-sm); color: var(--text-secondary); }
 
 /* Kind of business (set up and Brand profile) */
