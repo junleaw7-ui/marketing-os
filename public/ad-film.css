@@ -174,7 +174,12 @@ p.cp-nums { display: flex; align-items: center; gap: 6px; } p.cp-nums svg:nth-of
 .af-top { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; font-size: var(--fs-md); }
 .af-top .link-btn { margin-left: auto; }
 .af-muted { color: var(--text-tertiary); font-size: var(--fs-xs); margin: 0; }
-.af-label { font-size: var(--fs-sm); font-weight: 600; line-height: 1.4; margin: 6px 0 -4px; }
+/* A label sits on its own line with room above and below (22 Dec 2026: a
+   negative margin pulled the buttons up into the words). */
+.af-label { font-size: var(--fs-sm); font-weight: 600; line-height: 1.4; margin: 14px 0 8px; }
+.af-label:first-child { margin-top: 0; }
+.af-idea-box { margin-top: 14px; }
+.af-idea-box .cbx-label { display: block; margin-bottom: 8px; }
 .af-empty { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 12px 14px; border-radius: 12px; background: var(--surface-2); font-size: var(--fs-sm); }
 .af-idea, .af-angle { display: flex; gap: 6px; align-items: flex-start; margin: 0; font-size: var(--fs-sm); color: var(--text-secondary); }
 .af-warn { display: flex; gap: 6px; align-items: flex-start; margin: 0; padding: 8px 12px; border-radius: 10px; font-size: var(--fs-sm); background: var(--accent-soft); color: var(--accent-strong); }

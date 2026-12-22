@@ -1685,7 +1685,10 @@ function postText(body) {
   };
   const caption = grab('Caption');
   if (caption) return `${caption}\n${grab('Hashtags')}`.trim();
-  return lines.filter((l) => !/draft only/i.test(l) && !/^\s*\**\s*(Note|Check before posting)\s*\**\s*:/i.test(l)).join('\n').trim();
+  // No Caption section: the notes for the owner at the top (Platform,
+  // Language) never go out with the post (22 Dec 2026).
+  return lines.filter((l, i) => !/draft only/i.test(l) && !/^\s*\**\s*(Note|Check before posting)\s*\**\s*:/i.test(l)
+    && !(i < 8 && /^\s*\**\s*(Platform|Language)\s*\**\s*:/i.test(l))).join('\n').trim();
 }
 
 // Whether a post needs a photo or video: feeds and Reels do, WhatsApp

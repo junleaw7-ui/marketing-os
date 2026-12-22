@@ -5526,7 +5526,10 @@ function postableText(body) {
   const tags = grab('Hashtags');
   const alt = grab('Alternative first line');
   if (caption) return { text: tags && !/^(none|n\/a|-)$/i.test(tags) ? `${caption}\n\n${tags}` : caption, alt };
-  return { text: lines.filter((l) => !/draft only/i.test(l) && !/^\s*Note:/i.test(l)).join('\n').trim(), alt: '' };
+  // No Caption section: the notes at the top (Platform, Language) are for the
+  // owner and never go out with the post (22 Dec 2026).
+  return { text: lines.filter((l, i) => !/draft only/i.test(l) && !/^\s*Note:/i.test(l)
+    && !(i < 8 && /^\s*\**\s*(Platform|Language)\s*\**\s*:/i.test(l))).join('\n').trim(), alt: '' };
 }
 
 // Splits a draft that has a "Caption:" section into the post itself (caption,

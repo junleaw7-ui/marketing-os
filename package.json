@@ -72,7 +72,8 @@
     "test:auto-reply": "node scripts/auto-reply-test.js",
     "test:env-keys": "node scripts/env-keys-test.js",
     "test:i18n": "node scripts/i18n-test.js",
-    "check:flow": "node scripts/flow-check.js"
+    "check:flow": "node scripts/flow-check.js",
+    "test:post-text": "node scripts/post-text-test.js"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",
