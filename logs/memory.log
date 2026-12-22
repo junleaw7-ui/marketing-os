@@ -169,3 +169,33 @@
 2026-12-17T12:04:01.693Z reply-and-route root mode=retrieval total=8 chosen=0,1,2,3,4,5,6,7
 2026-12-18T17:17:51.953Z reply-and-route root mode=retrieval total=9 chosen=0,1,2,3,4,5,6,7,8
 2026-12-20T06:44:14.733Z meaning model ready in 4043 ms
+2026-12-20T07:20:22.799Z meaning model ready in 2877 ms
+2026-12-20T07:29:02.781Z meaning model ready in 4248 ms
+2026-12-20T09:50:02.556Z meaning model ready in 3610 ms
+2026-12-20T09:56:15.229Z meaning model ready in 2393 ms
+2026-12-20T10:48:41.011Z meaning model ready in 4335 ms
+2026-12-20T10:49:01.776Z meaning model ready in 3509 ms
+2026-12-20T10:57:32.153Z meaning model ready in 3744 ms
+2026-12-20T11:12:16.398Z meaning model ready in 3281 ms
+2026-12-20T14:41:43.463Z meaning model ready in 4691 ms
+2026-12-20T14:56:43.230Z caption-writing root mode=hybrid words-only total=10 chosen=0,1,2,3,4,5,6,7,8,9
+2026-12-20T15:11:54.220Z meaning model ready in 2444 ms
+2026-12-20T15:12:18.236Z caption-writing root mode=hybrid words-only total=11 chosen=0,1,2,3,4,5,6,7,8,9,10
+2026-12-20T16:37:48.796Z caption-writing root mode=hybrid words-only total=12 chosen=0,1,2,3,4,5,6,7,8,9,10,11
+2026-12-20T18:20:50.079Z meaning model ready in 2967 ms
+2026-12-20T19:04:18.786Z meaning model ready in 2592 ms
+2026-12-21T13:02:59.688Z meaning model ready in 4574 ms
+2026-12-21T13:37:30.141Z caption-writing root mode=hybrid words-only total=13 chosen=0,1,2,3,4,5,6,7,8,9,10,11,12
+2026-12-21T14:10:47.208Z meaning model ready in 4748 ms
+2026-12-22T03:53:19.798Z meaning model ready in 5478 ms
+2026-12-22T04:56:17.417Z caption-writing root mode=layered words-only total=15 chosen=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14
+2026-12-22T06:41:10.707Z meaning model ready in 3439 ms
+2026-12-22T10:15:10.056Z meaning model ready in 6118 ms
+2026-12-22T10:43:06.877Z meaning model ready in 1926 ms
+2026-12-22T10:49:10.685Z caption-writing root mode=layered+meaning total=16 chosen=1*,2*,3*,4*,5*,6*,7*,8*,9*,10*,11,12,13,14,15
+2026-12-22T10:52:25.696Z meaning model ready in 2686 ms
+2026-12-22T14:59:12.250Z caption-writing root mode=layered+meaning total=17 chosen=0*,1*,2*,3*,4*,6*,7*,8*,9*,11*,12,13,14,15,16
+2026-12-22T15:00:14.589Z content-strategy-and-bets root mode=layered+meaning total=18 chosen=1*,3*,4*,5*,6*,7*,8*,9*,10*,11*,13,14,15,16,17
+2026-12-22T15:01:04.361Z caption-writing root mode=layered+meaning total=19 chosen=0*,1*,3*,4*,5*,6*,10*,11*,12*,13*,14,15,16,17,18
+2026-12-22T15:01:24.582Z caption-writing root mode=layered+meaning total=20 chosen=1*,2*,3*,6*,7*,10*,11*,12*,13*,14*,15,16,17,18,19
+2026-12-22T15:33:09.349Z meaning model ready in 14464 ms

@@ -226,3 +226,143 @@
 [2026-12-19T13:32:45.002Z] [competitor-posts] idex-professional @nxhairbeauty.ig: 20 posts read
 [2026-12-19T13:32:45.764Z] [competitor-posts] idex-professional @pcqhairandbeauty: 20 posts read
 [2026-12-19T13:32:46.575Z] [competitor-posts] idex-professional @headgame.asia: 20 posts read
+[2026-12-20T07:29:50.910Z] [film] marketing-os fe03f606a8a2 started story auto
+[2026-12-20T07:29:51.256Z] [film-picture] marketing-os failed:  Gemini said: Your prepayment credits are depleted. Please go to AI Studio at https://aistudio.google.com/projects to manage your project and billing. Adding funds can also move you to a higher tier with higher rate limits. See your progress at https://aistudio.google.com/billing. For billing questions, contact Cloud Billing support. Learn more at https://aistudio.google.com/docs/billing#prepay. 
+[2026-12-20T07:29:51.257Z] [film] plan sheet failed: Gemini said: Your prepayment credits are depleted. Please go to AI Studio at https://aistudio.google.com/projects to manage your project and billing. Adding funds can also move you to a higher tier with higher rate limits. See your progress at https://aistudio.google.com/billing. For billing questions, contact Cloud Billing support. Learn more at https://aistudio.google.com/docs/billing#prepay. 
+[2026-12-20T07:29:51.456Z] [film-picture] marketing-os failed:  Gemini said: Your prepayment credits are depleted. Please go to AI Studio at https://aistudio.google.com/projects to manage your project and billing. Adding funds can also move you to a higher tier with higher rate limits. See your progress at https://aistudio.google.com/billing. For billing questions, contact Cloud Billing support. Learn more at https://aistudio.google.com/docs/billing#prepay. 
+[2026-12-20T07:29:51.545Z] [film-picture] marketing-os failed:  Gemini said: Your prepayment credits are depleted. Please go to AI Studio at https://aistudio.google.com/projects to manage your project and billing. Adding funds can also move you to a higher tier with higher rate limits. See your progress at https://aistudio.google.com/billing. For billing questions, contact Cloud Billing support. Learn more at https://aistudio.google.com/docs/billing#prepay. 
+[2026-12-20T07:29:51.962Z] [film-picture] marketing-os failed:  Gemini said: Your prepayment credits are depleted. Please go to AI Studio at https://aistudio.google.com/projects to manage your project and billing. Adding funds can also move you to a higher tier with higher rate limits. See your progress at https://aistudio.google.com/billing. For billing questions, contact Cloud Billing support. Learn more at https://aistudio.google.com/docs/billing#prepay. 
+[2026-12-20T07:53:49.249Z] [film-picture] marketing-os ebd746962edf no product
+[2026-12-20T07:53:50.967Z] [film-picture] marketing-os d52e38522915 no product
+[2026-12-20T07:53:57.616Z] [film-picture] marketing-os 66a4a746c327 product exact
+[2026-12-20T07:54:15.242Z] [film] fe03f606a8a2 h2 picture 1: Hand touches bottle and pump nozzle is duplicated and malformed
+[2026-12-20T07:54:17.008Z] [film-picture] marketing-os 68d97e7b1b2d no product end of ebd746962edf
+[2026-12-20T07:54:25.363Z] [film-picture] marketing-os 68ad557a4f61 no product end of d52e38522915
+[2026-12-20T07:54:31.343Z] [film-picture] marketing-os 2b3d9262d1a7 no product
+[2026-12-20T07:54:57.638Z] [film-picture] marketing-os 0c697c804254 no product end of 2b3d9262d1a7
+[2026-12-20T07:54:59.395Z] [film-picture] marketing-os e3c5b568720b product exact
+[2026-12-20T07:55:07.969Z] [film-picture] marketing-os a59fdf12a8c8 product exact
+[2026-12-20T07:55:15.543Z] [film] fe03f606a8a2 h2 picture 2: The bottle does not stand alone and the pump dispenser is distorted
+[2026-12-20T07:55:20.276Z] [film-picture] marketing-os 6c5d8b621ecd no product
+[2026-12-20T07:55:36.048Z] [film-picture] marketing-os 0d92bfc3d7b1 product ai end of a59fdf12a8c8
+[2026-12-20T07:56:10.490Z] [film-picture] marketing-os 8dda796bc22e no product end of 6c5d8b621ecd
+[2026-12-20T07:56:13.646Z] [film-picture] marketing-os 081ceef7ae8d product ai end of e3c5b568720b
+[2026-12-20T07:56:27.308Z] [film-picture] marketing-os df96e9c5724f product exact
+[2026-12-20T07:56:47.879Z] [film] fe03f606a8a2 s26bcfc picture 1: Bottle does not stand alone; an added woman is touching it.
+[2026-12-20T07:57:24.742Z] [film-picture] marketing-os d8519495d28e product exact
+[2026-12-20T07:57:44.889Z] [film] fe03f606a8a2 s26bcfc picture 2: a person is present and bottle cap is not open
+[2026-12-20T08:05:28.890Z] [film] pick failed: The assistant could not answer just now. Please try again.
+[2026-12-20T08:06:01.213Z] [film-picture] marketing-os e2550599182c product ai end of df96e9c5724f
+[2026-12-20T08:55:43.483Z] [film] marketing-os b7b7c629c852 started story choose
+[2026-12-20T08:56:27.235Z] [film-picture] marketing-os e262725f49b7 no product
+[2026-12-20T08:56:42.846Z] [film-picture] marketing-os 5e0bff1bdca4 no product
+[2026-12-20T08:56:54.082Z] [film-picture] marketing-os f4e3b7acfe3b no product
+[2026-12-20T08:57:06.492Z] [film-picture] marketing-os 5cd564126333 no product
+[2026-12-20T08:58:12.873Z] [film-picture] marketing-os 086a8e0fa90f no product
+[2026-12-20T08:58:25.374Z] [film-picture] marketing-os 2cdc638251e2 no product
+[2026-12-20T08:58:36.644Z] [film-picture] marketing-os 5ca8da30fc19 no product
+[2026-12-20T08:58:46.622Z] [film-picture] marketing-os 7a27a2df5a17 no product
+[2026-12-20T08:59:30.640Z] [film-picture] marketing-os 50d35ec154ef no product
+[2026-12-20T08:59:52.932Z] [film-picture] marketing-os 70689cdf2107 no product
+[2026-12-20T09:00:09.909Z] [film-picture] marketing-os cc5c1fe96220 no product
+[2026-12-20T09:00:34.644Z] [film-picture] marketing-os 86b685cae91d no product
+[2026-12-20T09:01:15.063Z] [film-picture] marketing-os 3a1066df1885 product ai
+[2026-12-20T09:01:40.645Z] [film-picture] marketing-os 6ef7d1544659 product ai
+[2026-12-20T09:02:10.505Z] [film-picture] marketing-os b767ebad74d4 product exact
+[2026-12-20T09:02:34.473Z] [film-picture] marketing-os 410899a179cf product exact
+[2026-12-20T09:05:30.137Z] [film-picture] marketing-os a087b28846ae no product
+[2026-12-20T09:05:32.420Z] [film-picture] marketing-os 3c52e32c8e9f no product
+[2026-12-20T09:05:38.909Z] [film-picture] marketing-os 0c6c0bfdac61 product exact
+[2026-12-20T09:06:07.924Z] [film-picture] marketing-os 13892dc78940 no product end of a087b28846ae
+[2026-12-20T09:06:10.273Z] [film-picture] marketing-os 424eac904556 no product end of 3c52e32c8e9f
+[2026-12-20T09:06:22.862Z] [film-picture] marketing-os 4ea445891a94 product ai
+[2026-12-20T09:06:28.795Z] [film-picture] marketing-os 14fd4cb5af6f no product
+[2026-12-20T09:06:32.268Z] [film-picture] marketing-os 8b36d72d3277 product ai end of 0c6c0bfdac61
+[2026-12-20T09:06:41.081Z] [film] b7b7c629c852 s81b841 picture 1: The desk is oddly set inside a bathroom beside a bathtub.
+[2026-12-20T09:06:53.639Z] [film-picture] marketing-os 0339ac67df32 no product
+[2026-12-20T09:07:04.550Z] [film-picture] marketing-os a2c605aa20e2 no product
+[2026-12-20T09:07:08.130Z] [film-picture] marketing-os f21cbf5364fa product ai end of 4ea445891a94
+[2026-12-20T09:07:27.555Z] [film-picture] marketing-os 07b02fda84f8 no product end of 0339ac67df32
+[2026-12-20T09:07:40.155Z] [film-picture] marketing-os c1673c6979b6 no product end of a2c605aa20e2
+[2026-12-20T09:07:42.778Z] [film-picture] marketing-os 4d6127d68f38 product exact
+[2026-12-20T09:08:21.208Z] [film-picture] marketing-os 22d1b42c686f product ai end of 4d6127d68f38
+[2026-12-20T11:01:32.595Z] [film-picture] marketing-os 4ba24720216e product ai
+[2026-12-20T11:01:32.859Z] [film-picture] marketing-os 7ad79e8a1fe1 product ai
+[2026-12-20T11:01:45.472Z] [film-picture] marketing-os a56973e2fe7e product ai
+[2026-12-20T11:01:57.682Z] [film] b7b7c629c852 h2 picture 1: Hand has extra fingers and product does not stand alone.
+[2026-12-20T11:02:00.032Z] [film-picture] marketing-os 6be3495574fa product ai end of 7ad79e8a1fe1
+[2026-12-20T11:02:11.964Z] [film-picture] marketing-os f2cc2847076d product ai end of 4ba24720216e
+[2026-12-20T11:02:45.284Z] [film-picture] marketing-os 5f1d487e228b product ai
+[2026-12-20T11:02:57.147Z] [film] b7b7c629c852 h2 picture 2: The product does not stand alone and an extra hand appears
+[2026-12-20T11:04:08.944Z] [film-picture] marketing-os 994dfdf6182d product ai end of a56973e2fe7e
+[2026-12-20T11:12:23.689Z] [check] marketing-os 7ad79e8a1fe1 product matches
+[2026-12-20T11:12:23.736Z] [check] marketing-os 6be3495574fa product matches
+[2026-12-20T11:12:45.369Z] [film-picture] marketing-os 8c256e97790f product ai
+[2026-12-20T11:13:13.673Z] [film-picture] marketing-os c2d00136e50d product ai end of 8c256e97790f
+[2026-12-20T11:13:26.014Z] [film-picture] marketing-os 8b04b2f0a494 product ai
+[2026-12-20T11:13:39.422Z] [film-picture] marketing-os f9f1cc83ab85 product ai end of 8b04b2f0a494
+[2026-12-20T14:44:40.881Z] [competitor-posts] marketing-os @nxhairbeauty.ig: 20 posts read
+[2026-12-20T14:44:43.178Z] [competitor-posts] marketing-os @pcqhairandbeauty: 20 posts read
+[2026-12-20T14:44:44.597Z] [competitor-posts] marketing-os @headgame.asia: 20 posts read
+[2026-12-20T14:44:45.661Z] [competitor-posts] idex-professional @nxhairbeauty.ig: 20 posts read
+[2026-12-20T14:44:46.343Z] [competitor-posts] idex-professional @pcqhairandbeauty: 20 posts read
+[2026-12-20T14:44:46.978Z] [competitor-posts] idex-professional @headgame.asia: 20 posts read
+[2026-12-20T14:46:55.918Z] [check] marketing-os 4ba24720216e unchecked
+[2026-12-20T14:46:59.288Z] [check] marketing-os 8c256e97790f unchecked
+[2026-12-20T14:47:08.515Z] [check] marketing-os 8c256e97790f product matches
+[2026-12-20T14:47:10.023Z] [check] marketing-os c2d00136e50d product matches
+[2026-12-20T14:47:11.547Z] [check] marketing-os 4ba24720216e product matches
+[2026-12-20T14:47:13.063Z] [check] marketing-os f2cc2847076d product matches
+[2026-12-20T14:53:01.524Z] [film-clip] marketing-os submitted request=01a293f1-1b9f-7030-9c2c-e64560e985fc from a087b28846ae
+[2026-12-20T14:57:08.614Z] [film-clip] marketing-os submitted request=01a293f4-e10a-70c4-a304-e1d3713c6c62 from 3c52e32c8e9f
+[2026-12-20T14:57:08.910Z] [film-clip] marketing-os submitted request=01a293f4-e233-7d3b-93d7-e215fb61376f from 8c256e97790f
+[2026-12-20T14:57:09.204Z] [film-clip] marketing-os submitted request=01a293f4-e2fb-72e6-9611-632184bd5116 from a2c605aa20e2
+[2026-12-20T15:00:34.549Z] [film-clip] marketing-os submitted request=01a293f8-0535-776c-82c2-efb9b1628524 from 4ba24720216e
+[2026-12-20T15:00:58.716Z] [film-clip] marketing-os submitted request=01a293f8-63c3-7689-8307-17630272d0bc from 0339ac67df32
+[2026-12-20T15:01:00.511Z] [film-clip] marketing-os submitted request=01a293f8-6ab4-762a-b390-603d5209e115 from 7ad79e8a1fe1
+[2026-12-20T15:05:50.847Z] [film] marketing-os b7b7c629c852 made 6e94456127b7,7020927fddbb,85cf9f1e0cd0
+[2026-12-20T16:38:33.779Z] [film] marketing-os 99b57dc8ac8a started hero auto
+[2026-12-20T16:39:14.787Z] [film-picture] marketing-os ab61497a0db7 product ai
+[2026-12-20T16:39:17.710Z] [film-picture] marketing-os 8cb71ccd89dd product ai
+[2026-12-20T16:39:30.973Z] [film-picture] marketing-os ee7fc58c01be product ai
+[2026-12-20T16:39:43.742Z] [film] 99b57dc8ac8a h1 picture 1: misspelled text on the shampoo bottle label
+[2026-12-20T16:40:09.098Z] [film-picture] marketing-os 367255d5395c product ai end of 8cb71ccd89dd
+[2026-12-20T16:40:19.608Z] [film-picture] marketing-os 46951214c7f3 product ai end of ab61497a0db7
+[2026-12-20T16:40:26.315Z] [film-picture] marketing-os 1e9741b89bfa product ai
+[2026-12-20T16:40:31.699Z] [film-picture] marketing-os 309f71bede47 product ai
+[2026-12-20T16:40:41.506Z] [film] 99b57dc8ac8a h1 picture 2: Label contains misspelled text and the hand appears slightly unnatural.
+[2026-12-20T16:40:43.230Z] [film] 99b57dc8ac8a s81bffa picture 1: Shampoo is misspelled as SHAMPOE on the bottle label.
+[2026-12-20T16:40:44.299Z] [film-picture] marketing-os 90079555e62c product ai
+[2026-12-20T16:41:00.070Z] [film-picture] marketing-os 49b3f9878b6c product ai
+[2026-12-20T16:41:06.570Z] [film] 99b57dc8ac8a se5599a picture 1: Garbled label text and incorrect bottle volume.
+[2026-12-20T16:41:21.476Z] [film-picture] marketing-os d015d51cac1c product ai
+[2026-12-20T16:41:28.007Z] [film-picture] marketing-os a3589e072f46 product ai end of 1e9741b89bfa
+[2026-12-20T16:41:33.553Z] [film-picture] marketing-os eaafb994d3aa product ai end of 49b3f9878b6c
+[2026-12-20T16:41:34.707Z] [film] 99b57dc8ac8a se5599a picture 2: Misspelled label text and inverted background lettering.
+[2026-12-20T16:41:45.763Z] [film-picture] marketing-os 33c9a25170bd product ai
+[2026-12-20T16:41:57.880Z] [film-picture] marketing-os 32d55751bc72 product ai
+[2026-12-20T16:41:58.432Z] [film] 99b57dc8ac8a s83d7b0 picture 1: incorrect text spelling on label and extra objects on shelf
+[2026-12-20T16:42:22.957Z] [film-picture] marketing-os 94a504a6b862 product ai end of 90079555e62c
+[2026-12-20T16:42:32.725Z] [film-picture] marketing-os 96eaa17a3ed4 product ai
+[2026-12-20T16:42:40.019Z] [film-picture] marketing-os 0887f5d2fdce product ai end of 32d55751bc72
+[2026-12-20T16:42:43.125Z] [film] 99b57dc8ac8a s83d7b0 picture 2: A hand is visible and the bottle does not stand alone
+[2026-12-20T16:43:30.197Z] [film-picture] marketing-os 371a58ffe4e6 product ai end of 33c9a25170bd
+[2026-12-21T13:28:13.929Z] [film] marketing-os 3699fa15163b started hero choose
+[2026-12-21T13:28:31.197Z] [film-picture] marketing-os failed:  Gemini said: Your prepayment credits are depleted. Please go to AI Studio at https://aistudio.google.com/projects to manage your project and billing. Adding funds can also move you to a higher tier with higher rate limits. See your progress at https://aistudio.google.com/billing. For billing questions, contact Cloud Billing support. Learn more at https://aistudio.google.com/docs/billing#prepay. 
+[2026-12-21T13:28:31.198Z] [film] plan sheet failed: Gemini said: Your prepayment credits are depleted. Please go to AI Studio at https://aistudio.google.com/projects to manage your project and billing. Adding funds can also move you to a higher tier with higher rate limits. See your progress at https://aistudio.google.com/billing. For billing questions, contact Cloud Billing support. Learn more at https://aistudio.google.com/docs/billing#prepay. 
+[2026-12-21T13:28:52.259Z] [film-picture] marketing-os failed:  Gemini said: Your prepayment credits are depleted. Please go to AI Studio at https://aistudio.google.com/projects to manage your project and billing. Adding funds can also move you to a higher tier with higher rate limits. See your progress at https://aistudio.google.com/billing. For billing questions, contact Cloud Billing support. Learn more at https://aistudio.google.com/docs/billing#prepay. 
+[2026-12-21T13:28:52.260Z] [film] plan sheet failed: Gemini said: Your prepayment credits are depleted. Please go to AI Studio at https://aistudio.google.com/projects to manage your project and billing. Adding funds can also move you to a higher tier with higher rate limits. See your progress at https://aistudio.google.com/billing. For billing questions, contact Cloud Billing support. Learn more at https://aistudio.google.com/docs/billing#prepay. 
+[2026-12-21T15:10:43.889Z] [competitor-posts] marketing-os @nxhairbeauty.ig: 20 posts read
+[2026-12-21T15:10:45.161Z] [competitor-posts] marketing-os @pcqhairandbeauty: 20 posts read
+[2026-12-21T15:10:46.222Z] [competitor-posts] marketing-os @headgame.asia: 20 posts read
+[2026-12-21T15:10:47.309Z] [competitor-posts] idex-professional @nxhairbeauty.ig: 20 posts read
+[2026-12-21T15:10:47.889Z] [competitor-posts] idex-professional @pcqhairandbeauty: 20 posts read
+[2026-12-21T15:10:48.634Z] [competitor-posts] idex-professional @headgame.asia: 20 posts read
+[2026-12-21T15:40:38.731Z] [film-picture] marketing-os failed:  Gemini said: Your prepayment credits are depleted. Please go to AI Studio at https://aistudio.google.com/projects to manage your project and billing. Adding funds can also move you to a higher tier with higher rate limits. See your progress at https://aistudio.google.com/billing. For billing questions, contact Cloud Billing support. Learn more at https://aistudio.google.com/docs/billing#prepay. 
+[2026-12-21T15:40:38.744Z] [film] plan sheet failed: Gemini said: Your prepayment credits are depleted. Please go to AI Studio at https://aistudio.google.com/projects to manage your project and billing. Adding funds can also move you to a higher tier with higher rate limits. See your progress at https://aistudio.google.com/billing. For billing questions, contact Cloud Billing support. Learn more at https://aistudio.google.com/docs/billing#prepay. 
+[2026-12-22T15:35:57.318Z] [competitor-posts] marketing-os @nxhairbeauty.ig: 20 posts read
+[2026-12-22T15:36:00.208Z] [competitor-posts] marketing-os @pcqhairandbeauty: 20 posts read
+[2026-12-22T15:36:01.764Z] [competitor-posts] marketing-os @headgame.asia: 20 posts read
+[2026-12-22T15:36:03.549Z] [competitor-posts] idex-professional @nxhairbeauty.ig: 20 posts read
+[2026-12-22T15:36:07.420Z] [competitor-posts] idex-professional @pcqhairandbeauty: 20 posts read
+[2026-12-22T15:36:08.506Z] [competitor-posts] idex-professional @headgame.asia: 20 posts read

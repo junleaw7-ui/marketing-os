@@ -139,3 +139,8 @@ memory/fits.json
 /scripts/rating-pack.js
 /scripts/video-make-run.js
 /scripts/video-plan-run.js
+
+# Keep for next time suggestions (business data), Word lock files, local server output
+memory/fact-suggestions.json
+~$*
+logs/server-run.log
