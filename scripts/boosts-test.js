@@ -274,6 +274,22 @@ function setup(opts = {}) {
     check('the real ad says what it can spend', /spends up to RM30/.test(real.action.result));
   }
 
+  console.log('Made-up ads (demo)');
+  {
+    const { t, root, boosts } = setup();
+    const file = path.join(root, 'actions', 'boosts.json');
+    const ad = (id, endAt) => ({ id, demo: true, business: '', mode: 'live', state: 'running', post: { id: 'P', platform: 'facebook', text: 'x' }, totalSen: 5000, days: 5, startAt: t.time - 86400000, endAt, spentSen: 1000, reach: 50, meta: { campaign: `C_${id}`, adset: 'S', creative: 'R', ad: 'A' }, note: '', checkedAt: 0 });
+    fs.writeFileSync(file, JSON.stringify([ad('d1', t.time + 86400000), ad('d2', t.time - 1000)]));
+    t.calls.length = 0;
+    await boosts.sync();
+    const all = JSON.parse(fs.readFileSync(file, 'utf8'));
+    check('a made-up ad is never asked about at Meta', t.calls.length === 0);
+    check('a made-up ad past its last day finishes here, numbers kept', all.find((b) => b.id === 'd2').state === 'finished' && all.find((b) => b.id === 'd2').spentSen === 1000);
+    check('a made-up ad still within its days stays running', all.find((b) => b.id === 'd1').state === 'running');
+    const out = await boosts.stop('', 'd1', 'owner', 'test');
+    check('stopping a made-up ad never calls Meta', !out.error && t.calls.length === 0 && boosts.list('').find((b) => b.id === 'd1').state === 'stopped');
+  }
+
   ENV.forEach((k) => { delete process.env[k]; });
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed ? 1 : 0);

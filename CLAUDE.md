@@ -187,7 +187,9 @@ owner's choice: every page filled) AP Hair also has its real logo from the
 website, brand profile versions 1 to 4 written by hand before the live one,
 approve-and-post records in `logs/actions.log` and `actions/` for its
 Facebook, Instagram and email posts, three Meta ads and their campaigns
-with the same numbers as `memory/records/ads.json`, Rows to fix, Ideas, and
+with the same numbers as `memory/records/ads.json` (made-up ads carry
+`demo: true` in `actions/boosts.json`: never asked about or stopped at Meta,
+finished here after their last day; 22 Dec 2026), Rows to fix, Ideas, and
 three competitor ads in the ad library from invented shops (Lumora Hair
 Co., Kemas Hair Supply, Rimbun Salon Mart; no real business), made as
 recordings and watched by Gemini and Claude for real. Its AI photos,

@@ -339,6 +339,13 @@ function createBoosts({ root, clientsDir, settings, actions, scheduler, labelFor
     const b = find(business, id);
     if (!b) return { error: 'That ad was not found.' };
     if (!ON.includes(b.state) || !b.meta.campaign) return { error: 'This ad is not running.' };
+    // A made-up ad (demo: true, AP Hair's filled pages) was never at Meta:
+    // it is stopped on this computer only.
+    if (b.demo) {
+      save({ ...b, state: 'stopped', note: why });
+      actions.note(b.action, 'ad stopped', { by, result: why });
+      return { boost: view(find(business, id)) };
+    }
     let off = false;
     let said = '';
     try { off = await switchOff(metaFor(business, b.mode), b); } catch (err) { said = ` ${err.message}`; }
@@ -415,7 +422,13 @@ function createBoosts({ root, clientsDir, settings, actions, scheduler, labelFor
   let syncing = null;
   async function sync({ maxAge = SYNC_MS } = {}) {
     if (syncing) return syncing;
-    const due = readAll().filter((b) => b.meta.campaign && !b.finalAt && !['making', 'failed'].includes(b.state) && (b.mode === 'test' || now() - (b.checkedAt || 0) >= maxAge));
+    // Made-up ads (demo: true) have invented Meta IDs: never asked about at
+    // Meta (22 Dec 2026, it logged an error every hour). One past its last
+    // day is marked finished here, with the numbers it already holds.
+    for (const b of readAll().filter((x) => x.demo && !x.finalAt && ON.includes(x.state) && x.endAt <= now())) {
+      save({ ...b, state: 'finished', finalAt: now() });
+    }
+    const due = readAll().filter((b) => !b.demo && b.meta.campaign && !b.finalAt && !['making', 'failed'].includes(b.state) && (b.mode === 'test' || now() - (b.checkedAt || 0) >= maxAge));
     syncing = (async () => {
       for (const b of due) {
         try { await refresh(b); } catch (err) { log(`ad ${b.id}: ${err.message}`); } // eslint-disable-line no-await-in-loop
