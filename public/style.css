@@ -2124,6 +2124,7 @@ details.ins-report[open] > summary.ic-title { margin-bottom: 8px; }
 
 /* On a video post the video tools come before the photo ones. */
 .studio-grid.is-video #st-video-card { order: 1; }
+.studio-grid.is-photo #st-video-card { display: none; }
 .studio-grid.is-video #st-photo-card { order: 2; }
 .studio-grid.is-video > .studio-card:first-child { order: 0; }
 
@@ -2152,7 +2153,13 @@ details.ins-report[open] > summary.ic-title { margin-bottom: 8px; }
 .chg-choice.on .chg-ic { background: var(--tomato); color: #fff; }
 .chg-panel { display: grid; gap: 12px; padding: 16px; border: 1px solid var(--border); border-radius: 18px; background: var(--surface); }
 .chg-panel h3 { margin: 0; font-size: var(--fs-md); display: flex; align-items: center; gap: 8px; }
-.chg-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; max-height: 470px; overflow-y: auto; padding: 4px; }
+.chg-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; padding: 4px; }
+.chg-grid > [hidden] { display: none; }
+.chg-shelves { margin-bottom: 0; justify-self: start; flex-wrap: wrap; }
+.chg-shelves .cal-count { margin-left: 4px; }
+.chg-more { justify-self: center; }
+.photo-pick-head { padding: 8px 10px 4px; font-size: var(--fs-xs); font-weight: 600; color: var(--text-secondary); text-transform: none; list-style: none; }
+.photo-pick-head[hidden] { display: none; }
 .chg-grid.is-tall { grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); }
 .chg-tile { position: relative; display: grid; gap: 4px; padding: 6px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); text-align: left; cursor: pointer; font: inherit; color: var(--ink); transition: transform 160ms ease, box-shadow 160ms ease; }
 .chg-tile:hover { transform: translateY(-2px); box-shadow: 0 6px 16px rgba(22, 21, 20, 0.1); }

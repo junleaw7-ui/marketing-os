@@ -11,11 +11,31 @@
 const { AsyncLocalStorage } = require('async_hooks');
 
 const ID_RE = /^[a-z0-9-]{16,64}$/i;
+// The run the code is working for, one per process, so any module can ask
+// whether its run was stopped (stopped()) without being handed the run.
+const current = new AsyncLocalStorage();
+const STOPPED = 'Stopped. Nothing more is made for it.';
+
+// Stop (22 Dec 2026, the owner's choice: a cancel icon on everything being
+// made). watcher() is taken where a run starts its work: cancelled() says
+// whether the person pressed Stop, onCancel(fn) runs fn then (e.g. ends the
+// Claude program). Work in steps (photos, clips) asks before each paid step.
+function watcher() {
+  const run = current.getStore();
+  return {
+    cancelled: () => Boolean(run && run.cancelled),
+    onCancel: (fn) => {
+      if (!run) return;
+      if (run.cancelled) { try { fn(); } catch (err) { /* already ended */ } return; }
+      (run.onStop = run.onStop || []).push(fn);
+    },
+  };
+}
+const stopped = () => Boolean(current.getStore() && current.getStore().cancelled);
 
 function createRuns({ keepMs = 2 * 60 * 60 * 1000, max = 200, now = Date.now, persist = null } = {}) {
   const keep = (id, data) => { if (persist) { try { persist.save(id, data); } catch (err) { /* the answer still goes to the page */ } } };
   const runs = new Map(); // id -> { state, startedAt, endedAt, status, body, steps }
-  const current = new AsyncLocalStorage(); // the run the code is working for
 
   // Says what this run is doing now, in the owner's words ("Read your brand
   // profile"). Called where the work really happens, so a step is only ever
@@ -58,6 +78,7 @@ function createRuns({ keepMs = 2 * 60 * 60 * 1000, max = 200, now = Date.now, pe
     const json = res.json.bind(res);
     res.json = (body) => { settle(res.statusCode, body); return json(body); };
     // Answered some other way (an error page): the run is over, with nothing to show.
+    run.settle = settle;
     res.on('finish', () => settle(res.statusCode < 400 ? 500 : res.statusCode, { error: 'Something went wrong. Please try again.' }));
     current.run(run, next);
   }
@@ -74,7 +95,19 @@ function createRuns({ keepMs = 2 * 60 * 60 * 1000, max = 200, now = Date.now, pe
     return r.state === 'running' ? { state: 'running', ...(r.steps ? { steps: r.steps } : {}) } : { state: 'done', status: r.status, body: r.body };
   }
 
-  return { middleware, get, step, stepper };
+  // Stop: the run ends now for the person; its work is told to stop.
+  function cancel(id) {
+    const r = runs.get(String(id));
+    if (!r) return { error: 'That run is not here.' };
+    if (r.state === 'done') return { ok: true, done: true };
+    r.cancelled = true;
+    for (const fn of r.onStop || []) { try { fn(); } catch (err) { /* already ended */ } }
+    r.onStop = [];
+    if (r.settle) r.settle(499, { error: STOPPED, stopped: true });
+    return { ok: true };
+  }
+
+  return { middleware, get, step, stepper, cancel, watcher, stopped };
 }
 
-module.exports = { createRuns };
+module.exports = { createRuns, watcher, stopped, STOPPED };

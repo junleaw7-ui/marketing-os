@@ -2,7 +2,7 @@
 // is gone (runs.js).
 const assert = require('assert');
 const express = require('express');
-const { createRuns } = require('../runs');
+const { createRuns, stopped, STOPPED } = require('../runs');
 
 // Waits for a state instead of a fixed time, so a busy computer still passes.
 const until = async (check) => {
@@ -20,6 +20,13 @@ const wait = (ms) => new Promise((r) => { setTimeout(r, ms); });
   let ran = 0;
   app.post('/slow', (req, res) => { ran += 1; setTimeout(() => res.json({ ok: req.body.n }), 800); });
   app.post('/steps', async (req, res) => { runs.step('Read your brand profile'); await wait(30); const step = runs.stepper(); step('Writing'); step('Writing'); await wait(400); res.json({ ok: 1 }); });
+  // Work in steps that asks before each one, and a program ended on Stop.
+  let made = 0; let killed = 0;
+  app.post('/steps-paid', async (req, res) => {
+    runs.watcher().onCancel(() => { killed += 1; });
+    for (let i = 0; i < 20; i += 1) { if (stopped()) break; made += 1; await wait(40); } // eslint-disable-line no-await-in-loop
+    res.json({ made });
+  });
   app.post('/bad', (req, res) => res.status(400).json({ error: 'No.' }));
   app.post('/crash', () => { throw new Error('boom'); });
   app.use((err, req, res, next) => { res.status(500).send('error page'); }); // eslint-disable-line no-unused-vars
@@ -66,6 +73,19 @@ const wait = (ms) => new Promise((r) => { setTimeout(r, ms); });
   assert.deepStrictEqual(await (await post('/slow')).json(), { ok: 7 });
   await post('/bad', '../x');
   assert.strictEqual(runs.get('../x'), null);
+
+  // Stop: the run ends at once for the page, its program is ended, and work
+  // in steps goes no further (22 Dec 2026).
+  const x = 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee';
+  const going = post('/steps-paid', x);
+  await until(() => made >= 2);
+  assert.deepStrictEqual(runs.cancel(x), { ok: true });
+  assert.strictEqual(killed, 1);
+  assert.deepStrictEqual(runs.get(x), { state: 'done', status: 499, body: { error: STOPPED, stopped: true } });
+  const late = await (await going).json();
+  assert.ok(late.made < 20 && late.made === made, 'no step after Stop');
+  assert.deepStrictEqual(runs.get(x).body, { error: STOPPED, stopped: true }, 'the late answer does not replace Stopped');
+  assert.ok(runs.cancel('ffffffff-ffff-ffff-ffff-ffffffffffff').error);
 
   // Old answers go.
   clock += 6000;

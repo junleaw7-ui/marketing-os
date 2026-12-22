@@ -132,6 +132,23 @@ const put = (root, rel, text) => { const f = path.join(root, rel); fs.mkdirSync(
     assert.strictEqual(of('We had 48 orders since Monday 14 Dec.', { brief: '48 Shopee orders' }), '');
     assert.strictEqual(of('1. "What does a scalp brush do?" — Curiosity'), '');
     assert.strictEqual(of('Our hair treatments suit dry hair. The talk is at 2pm.'), '');
+    // What the deeper check looked for, now fixed rules at Post (22 Dec 2026).
+    for (const [bad, says] of [["It's not just a shampoo, it's a ritual.", /not X/], ['Ini bukan sekadar syampu, tapi rutin.', /not X/], ['🌿 Light\n💧 Soft\n✨ Shiny', /emoji/], ['Tag a friend who needs this!', /reach/], ['Comment YES for the link', /reach/]]) assert.match(of(bad), says, bad);
+    assert.match(of(Array.from({ length: 31 }, (_, i) => `#tag${i}`).join(' '), { summary: 'instagram' }), /30/);
+    assert.match(of('a'.repeat(2300), { summary: 'Instagram post, now' }), /2,200/);
+    assert.strictEqual(of('a'.repeat(2300), { summary: 'facebook' }), '');
+    assert.strictEqual(of("It's light, not greasy. Tag us in your photos."), '');
+  });
+  await test('a post title never carries a competitor, a phone number or a link', () => {
+    const { cleanTopic, fromDraft } = require('../topic-clean');
+    const names = ['Hairizon', 'Headgame Barbergear (hairdressing.com.my)'];
+    const bad = cleanTopic('a competitor Hub Sdn Bhd is listed as a business in Puchong, Selangor, with phone number 03-8060 8783', names);
+    assert.ok(bad.weak);
+    assert.doesNotMatch(bad.topic, /Hub|Sdn|03-8060|phone|competitor/i);
+    assert.deepStrictEqual(cleanTopic('Weekly scalp tip reels with a stylist', names), { topic: 'Weekly scalp tip reels with a stylist', weak: false });
+    assert.ok(cleanTopic('Hairizon posts a weekly scalp tip reel', names).weak);
+    assert.doesNotMatch(cleanTopic('See hairdressing.com.my or www.x.com, call 012-560 5388', names).topic, /hairdressing|www|012/);
+    assert.strictEqual(fromDraft('---\nskill: caption-writing\n---\nPlatform: Instagram Reels\nCaption: Oily scalp again by the afternoon? 😩\n\nMore', names), 'Oily scalp again by the afternoon');
   });
   await test('a "Week 2" heading is never joined to the line before it', () => {
     const line = '- Instagram: start the year with your scalp and a question on how often you wash, for caption-writing';

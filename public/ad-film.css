@@ -343,3 +343,6 @@ figcaption .af-letter { position: static; margin-right: 4px; }
 @media (prefers-reduced-motion: reduce) { .afo-card, .af-tile { animation: none; } }
 @media (max-width: 640px) { .afo-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; } }
 .af-bar .run-btn { width: auto; margin: 0; }
+.af-nav { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.af-nav .af-back { display: inline-flex; align-items: center; gap: 6px; }
+.af-nav .af-fwd { display: inline-flex; align-items: center; gap: 4px; }

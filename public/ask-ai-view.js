@@ -74,7 +74,7 @@
     return `<div class="ask-msg is-ai is-busy" role="status">
       <div class="ask-wait"><span class="ask-spin" aria-hidden="true"></span><b>Working on your answer</b>
         <button type="button" class="link-btn ask-stop">Stop</button></div>
-      ${RUNS.stepsHtml(run)}
+      ${RUNS.stepsHtml(run, { stop: false })}
     </div>`;
   }
 
@@ -97,9 +97,12 @@
     log.scrollTop = log.scrollHeight;
   }
 
-  // Stop: the answer is no longer waited for (one already on its way is dropped).
+  // Stop: the work on the server is ended and the answer no longer waited for.
   function stopWaiting() {
     const c = client();
+    const run = RUNS.get(keyOf(c));
+    // The work on the server stops too (22 Dec 2026), not only the waiting.
+    if (run && run.state === 'running') RUNS.cancel(run.id, { quiet: true });
     RUNS.clear(keyOf(c));
     const list = load(c);
     list.push({ who: 'ai', stopped: true, text: 'Stopped. Ask again any time.' });

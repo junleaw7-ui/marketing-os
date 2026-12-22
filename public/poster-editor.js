@@ -1,6 +1,6 @@
 // Words on the picture, every size, and carousels (21 Dec 2026, poster.js).
-// Opened from a photo post's "Change the photo" window: Add words and size,
-// or Make a carousel. The browser draws everything on a canvas: the photo
+// Opened from a photo post's "Change the photo" window: Make a carousel
+// (Add words and size was taken off on 22 Dec 2026, the owner's choice). The browser draws everything on a canvas: the photo
 // (or a plain colour), the headline, a short line, the price picked from the
 // Shop and the real logo. No AI draws a letter, so the words are exact, and
 // clicking a size redraws the picture in that shape at once. Save sends the

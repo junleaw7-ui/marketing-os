@@ -90,7 +90,8 @@ test('server: posts and ads need the owner; replies do not; changes to a held po
   assert.match(server, /decision === 'approve' && isPostOrAd\(item\) && shownRole\(req\) !== 'admin'/);
   assert.doesNotMatch(server, /isPostOrAd = [^\n]*send_reply/);
   assert.match(server, /is editing this post\. You can change it once they close it\./);
-  assert.match(server, /CLAUDE_LINE\.run\(\(release\) => \{\s*let child;/);
+  // A run stopped while it waited in line never starts (22 Dec 2026).
+  assert.match(server, /CLAUDE_LINE\.run\(\(release\) => \{\s*\/\/ Stopped while it waited in line: never started\.\s*if \(stop\.cancelled\(\)\) \{ release\(\);[^\n]*\s*let child;/);
 });
 
 (async () => {

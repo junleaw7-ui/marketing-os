@@ -1689,6 +1689,11 @@ html.dark .ib-copy.is-copied { color: #3ddc97; }
 /* What a run is doing (runs.js): ticks for done, a live dot for now. */
 .run-steps { display: flex; flex-direction: column; gap: 7px; margin: 10px 0 0; padding: 0; list-style: none; font-size: var(--fs-sm); text-align: left; }
 .run-steps:empty { display: none; }
+.run-steps-box { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.run-steps-box .run-steps { flex: 1; min-width: 0; }
+.run-stop { flex: none; display: inline-flex; align-items: center; gap: 4px; margin-top: 8px; padding: 4px 10px 4px 7px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--text-secondary); font: 600 var(--fs-xs) var(--font); cursor: pointer; transition: color 160ms ease, border-color 160ms ease; }
+.run-stop:hover, .run-stop:focus-visible { color: var(--tomato); border-color: var(--tomato); }
+.run-stop:disabled { opacity: 0.5; cursor: default; }
 .run-steps li { display: flex; align-items: center; gap: 9px; color: var(--text-secondary); animation: lv-rise 0.3s var(--ease-out); }
 .run-steps li i { display: grid; place-items: center; flex: none; width: 18px; height: 18px; border-radius: 50%; color: var(--success); }
 .run-steps .is-now { color: var(--ink); font-weight: 600; }

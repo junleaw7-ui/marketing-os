@@ -40,6 +40,8 @@ const path = require('path');
 const crypto = require('crypto');
 const zlib = require('zlib');
 const { writeSafe } = require('./safe-write');
+const { cleanTopic } = require('./topic-clean');
+const { stopped, STOPPED } = require('./runs');
 
 const KINDS = ['hero', 'model', 'story'];
 const KIND_LABEL = { hero: 'Product hero', model: 'Model shoot', story: 'Mini story' };
@@ -338,7 +340,7 @@ function createFilms({
     const options = {};
     for (const k of OPTION_KINDS) options[k] = (f.options[k] || []).map((o) => ({ ...o, pic: pic(b, o.mediaId) }));
     return {
-      id: f.id, postId: f.postId, ideaId: f.ideaId, productId: f.productId, kind: f.kind, kindLabel: KIND_LABEL[f.kind], way: f.way, topic: f.topic, angle: f.angle, ask: f.ask || '', smallPhoto: f.smallPhoto || '',
+      id: f.id, postId: f.postId, ideaId: f.ideaId, canBack: canBack(f), ...(f.backFrom && f.backFrom.sig === sigOf(f) ? { forwardTo: f.backFrom.stage } : {}), productId: f.productId, kind: f.kind, kindLabel: KIND_LABEL[f.kind], way: f.way, topic: f.topic, angle: f.angle, ask: f.ask || '', smallPhoto: f.smallPhoto || '',
       productLook: natural(f) ? 'natural' : 'exact', stage: f.stage, chooseAt: f.chooseAt, choices: f.choices, options, lines: f.lines, music: f.music, episode: f.episode || 1, parentId: f.parentId || '',
       hooks, shots, missing, unchecked, ready: missing === 0, opening: f.opening || '', spare: f.hooks.filter((h) => !used.has(h.key)).length,
       model: f.modelId ? pic(b, f.modelId) : null,
@@ -688,6 +690,16 @@ function createFilms({
     save(b, f);
     return drawFrames(b, id, step);
   }
+  // A picture's name: the film's title, short enough that ": opening A" or
+  // ": shot, last moment" always fits, with no competitor name or phone
+  // number in it (22 Dec 2026: a long title cut the ending off every name).
+  function filmName(b, f) {
+    let names = [];
+    try { names = (competitorsOf(b) || []).map((c) => (typeof c === 'string' ? c : c && c.name)).filter(Boolean); } catch (err) { names = []; }
+    const t = cleanTopic(f.topic || '', names).topic || 'Ad film';
+    return t.length > 48 ? `${t.slice(0, 48).replace(/\s+\S*$/, '')}…` : t;
+  }
+  const shotName = (s) => (s.key.startsWith('h') ? `opening ${'ABC'[Number(s.key.slice(1))] || ''}`.trim() : 'shot');
   // The last moment of a shot, drawn from its first one.
   async function drawEnd(b, f, s) {
     const out = await media.drawPicture(b, {
@@ -695,7 +707,7 @@ function createFilms({
       // The film's person (20 Dec 2026: an end picture with only "a hand" in its
       // start drew a different woman): anyone who comes in is Your model.
       refs: f.modelId ? [f.modelId] : [],
-      title: `${f.topic || 'Ad film'}: ${s.key.startsWith('h') ? 'opening' : 'shot'}, last moment`.slice(0, 80),
+      title: `${filmName(b, f)}: ${shotName(s)}, last moment`.slice(0, 80),
       meta: { film: f.id, filmShot: s.key, filmEnd: true, postId: f.postId },
     });
     if (out.item) drew(b, f.id, 1);
@@ -709,7 +721,7 @@ function createFilms({
       ...(s.size ? { look: { size: s.size, side: s.side || 'middle' } } : {}),
       ...(!s.stale && fs.existsSync(sketchFile(b, f.id, s.key)) ? { sketch: sketchFile(b, f.id, s.key) } : {}),
       refs: [s.refId || '', s.person && f.modelId ? f.modelId : '', c.scene && c.scene.mediaId ? c.scene.mediaId : ''].filter(Boolean),
-      title: `${f.topic || 'Ad film'}: ${s.key.startsWith('h') ? 'opening' : 'shot'}${n ? ` (${n + 1})` : ''}`.slice(0, 80),
+      title: `${filmName(b, f)}: ${shotName(s)}${n ? ` (${n + 1})` : ''}`.slice(0, 80),
       meta: { film: f.id, filmShot: s.key, postId: f.postId },
     });
   }
@@ -746,6 +758,7 @@ function createFilms({
       const ids = [];
       let why = '';
       for (let n = 0; n < Math.max(1, candidates); n++) {
+        if (n && stopped()) break;
         const out = await drawOne(b, f, s, n);
         if (out.error) { if (!ids.length) return out.error; break; }
         drew(b, id, 1);
@@ -792,6 +805,8 @@ function createFilms({
     const say = () => step(`Drawing the first and last moment of each shot (${done} of ${todo.length} done)`);
     async function worker() {
       while (queue.length && !error) {
+        // Stopped: the shots not started yet are not drawn (nothing paid).
+        if (stopped()) { error = STOPPED; break; }
         const key = queue.shift();
         const why = await drawShot(b, id, key);
         if (why) error = error || why; else { done += 1; say(); }
@@ -866,6 +881,8 @@ function createFilms({
     const errors = [];
     async function worker() {
       while (queue.length) {
+        // Stopped: the clips not started yet are not made (nothing paid).
+        if (stopped()) { errors.push(STOPPED); break; }
         const key = queue.shift();
         const s = shotOf(raw(b, id), key);
         if (!s || (s.clip && !again)) continue;
@@ -887,11 +904,52 @@ function createFilms({
     await Promise.all(Array.from({ length: Math.min(pool, keys.length) }, worker));
     f = raw(b, id);
     if (errors.length) {
-      f.error = `${errors.length} clip${errors.length === 1 ? '' : 's'} could not be made: ${errors[0]}`;
+      f.error = errors.includes(STOPPED) ? STOPPED : `${errors.length} clip${errors.length === 1 ? '' : 's'} could not be made: ${errors[0]}`;
       save(b, f);
       return { error: f.error, film: view(b, f) };
     }
     f.error = '';
+    save(b, f);
+    return { film: view(b, f) };
+  }
+  // Back one step (22 Dec 2026, the owner's choice). Nothing drawn or made is
+  // deleted: the step before shows again with what it had, and going on from
+  // there works as before. First clip → Storyboard → Opening → the last
+  // question of Let me choose. Not from Done: the film is on the post then,
+  // and Change this film is the way back.
+  function canBack(f) {
+    return ['first', 'board', 'frames', 'stop'].includes(f.stage) || (f.stage === 'opening' && f.way === 'choose')
+      || (f.stage === 'choose' && optionOrder(f.kind).indexOf(f.chooseAt) > 0);
+  }
+  // What the film holds, to tell whether anything changed after Back.
+  const sigOf = (f) => JSON.stringify([f.hooks, f.shots, f.uses, f.opening, f.choices, f.clips]);
+  function stepBack(b, id) {
+    const f = raw(b, id);
+    if (!f) return { error: 'That film is gone.' };
+    const was = { stage: f.stage, chooseAt: f.chooseAt || '' };
+    const sigBefore = sigOf(f);
+    if (!canBack(f)) return { error: 'There is no step before this one.' };
+    if (f.stage === 'first') f.stage = 'stop';
+    else if (['board', 'frames', 'stop'].includes(f.stage)) f.stage = 'opening';
+    else if (f.stage === 'opening' && f.way === 'choose') Object.assign(f, { stage: 'choose', chooseAt: optionOrder(f.kind).slice(-1)[0] });
+    else if (f.stage === 'choose' && optionOrder(f.kind).indexOf(f.chooseAt) > 0) f.chooseAt = optionOrder(f.kind)[optionOrder(f.kind).indexOf(f.chooseAt) - 1];
+    else return { error: 'There is no step before this one.' };
+    // Several Backs in a row keep the first place, so Forward goes to where
+    // the person was; after a change it starts again from here.
+    if (!f.backFrom || f.backFrom.sig !== sigBefore) f.backFrom = { ...was, sig: '' };
+    f.backFrom.sig = sigOf(f);
+    f.error = '';
+    save(b, f);
+    return { film: view(b, f) };
+  }
+  // Forward again, free, only while nothing was changed after Back.
+  function stepForward(b, id) {
+    const f = raw(b, id);
+    if (!f) return { error: 'That film is gone.' };
+    const to = f.backFrom;
+    delete f.backFrom;
+    if (!to || to.sig !== sigOf(f)) { save(b, f); return { error: 'Something changed, so carry on from this step.', film: view(b, f) }; }
+    Object.assign(f, { stage: to.stage, chooseAt: to.chooseAt });
     save(b, f);
     return { film: view(b, f) };
   }
@@ -974,7 +1032,7 @@ function createFilms({
         fs.rmSync(joined, { force: true });
         media.register(b, {
           id: mid, kind: 'video', source: 'film', file, status: 'done', aspect: '9:16', seconds: secs,
-          title: `${f.topic || 'Ad film'}${v ? ` (${VERSIONS[v]})` : ''}`.slice(0, 80), film: f.id, version: VERSIONS[v], hook: hooks[v].text,
+          title: `${filmName(b, f)}${v ? ` (${VERSIONS[v]})` : ''}`.slice(0, 80), film: f.id, version: VERSIONS[v], hook: hooks[v].text,
           parentId: product.id || '', rootId: product.rootId || product.id || '', aiMade: true, check: 'ok', postId: f.postId,
         });
         versions.push({ label: VERSIONS[v], mediaId: mid, hook: hooks[v].text, postId: (old[v] && old[v].postId) || '' });
@@ -1097,7 +1155,7 @@ function createFilms({
     list, get, limit, setLimit, looks, saveLook, removeLook, makeModel, start, drawOptions, choose, chooseAgain,
     editShot, moveShot, dropShot, addShot, drawFrames, redo, pick, estimate: (b, id) => (raw(b, id) ? estimate(b, raw(b, id)) : null),
     firstClip, rest, clipAgain, setEngine, setProductLook, setAsk, assemble, setVersionPost, setMusic, zip, clipFile, episodeOf, remove, byPost,
-    sketchOpenings, otherOpenings, changeSketch, pickOpening, changeShots, anotherOpening, sketchPath,
+    sketchOpenings, otherOpenings, changeSketch, pickOpening, changeShots, anotherOpening, sketchPath, stepBack, stepForward,
   };
 }
 

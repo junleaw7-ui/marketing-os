@@ -326,11 +326,24 @@ film** (a post with an Ad film, or its test post B or C), **Pick one I already
 have** (real video frames, playing on hover; photos), **Upload my own** (a video
 is kept whole up to 90 s, `addClip(..., whole)` in `media.js`) and **Make a new
 Ad film** / **Make a new one with AI**. Nothing on the post changes until **Use
-this on the post**, which offers Undo.
+this on the post**, which offers Undo (so does **Use on this post** in the photo
+tools). On a photo post, Make a new one with AI shows only Make a photo, never
+the video card. Every picker sorts pictures onto shelves (22 Dec 2026, the
+owner's choice; `mediaShelf`, `clampGrid` in `public/app.js`, after the
+Component Library's Data Catalogue): **Product photos** (uploads), **AI photos**
+and **From your films** (Ad film frames, Your model, looks), or for videos Your
+own, Ad films and Made with AI, as tabs with counts; two rows show, then **See
+more**. The product photo list has no film frames.
+A post's title never carries a competitor's name, a phone number, an email or
+a link (22 Dec 2026, `topic-clean.js`): a post made from a competitor point or
+a saved ad gets a cleaned title, and one that still does not read like a topic
+takes the caption's opening line once the words are written (`topicFromDraft`).
+Ad film pictures are named from a short film name so ": opening A" or ": shot,
+last moment" always fits.
 **Words on the picture, every size, carousels** (21 Dec 2026, the owner's
 choice; `poster.js`, `routes/poster.js`, `public/poster-editor.js`). A photo
-post's Change the photo window has **Add words and size** and **Make a
-carousel**. The browser draws on a canvas: the photo (or a plain colour), a
+post's Change the photo window has **Make a carousel** (**Add words and size**
+was taken off on 22 Dec 2026, the owner's choice; its code stays). The browser draws on a canvas: the photo (or a plain colour), a
 headline, a short line, a price picked only from the Shop, and the real logo;
 no AI draws a letter. Size buttons (4:5 Instagram and Facebook, 1:1 Shopee and
 Lazada, 9:16 Story and TikTok, 3:4 Xiaohongshu) redraw it at once; the post's
@@ -845,7 +858,14 @@ started them (`public/runs.js`, `runs.js`). The owner can open another
 page, close the panel or refresh: a small list at the bottom right shows
 what is still working (with the real step it is on) and what is ready, with
 **Open**. The server keeps
-each answer for 2 hours in memory; only restarting the server stops a run.
+each answer for 2 hours in memory. Every working run has a **Stop** (×) beside
+its steps and in that list (22 Dec 2026, the owner's choice; `POST
+/runs/:id/cancel`, `watcher`/`stopped` in `runs.js`): the Claude program behind
+it is ended, a run still waiting in line never starts, and photos, shots and
+clips stop before the next paid step; anything already made stays. The Ad film
+has **Back** on each step but Done (`stepBack`, `stepForward` in `ad-film.js`):
+nothing drawn is deleted, and **Back to …** goes forward again for free while
+nothing changed.
 
 The online copy (`online.js`, `docs/ONLINE.md`) is a link others can try,
 put online by the owner in their own way (15 Dec 2026, the owner's choice:
@@ -956,7 +976,10 @@ a draft's prompt.
 - Online copy: the owner puts it online in their own way (`docs/ONLINE.md`).
 - Brand check (`brand-check.js`, fixed rules, no model): since 17 Dec it also
   covers phone numbers, discounts, medical claims, counts, quotes, contents and
-  opening hours. It cannot see a made-up benefit in ordinary words. After a page
+  opening hours. Since 22 Dec it also holds what the Deeper check
+  (final-publish-approval) looked for, and that link was taken off the post:
+  "it's not X, it's Y", emoji as bullets, asking for likes or tags, and each
+  app's length and hashtag limits. It cannot see a made-up benefit in ordinary words. After a page
   change run `scripts/eval-pages.js` with `THEME=light` and `THEME=dark`.
 - Videos: the free Moving photos video was tested for real, and on 20 Dec
   one Ad film was made for real with Kling 4.0 (7 clips). The AI opening and

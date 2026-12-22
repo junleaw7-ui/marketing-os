@@ -52,6 +52,7 @@ const { createTokenExpiry } = require('./token-expiry');
 const { createMedia, ffmpegTools, toJpeg } = require('./media');
 const { createAdLibrary, readLink: readAdLink } = require('./ad-library');
 const { createIdeas, KINDS: IDEAS_KINDS, suggestKind: IDEAS_SUGGEST } = require('./ideas');
+const TOPIC = require('./topic-clean');
 const { createFilms } = require('./ad-film');
 const { createMusic } = require('./music');
 const MEDIA_PROMPTS = require('./media-prompts');
@@ -213,6 +214,8 @@ const DEPS = {
   get gmailChecked() { return gmailChecked; },
   get gmailOn() { return gmailOn; },
   get ideasCtx() { return ideasCtx; },
+  get TOPIC() { return TOPIC; },
+  get competitorNames() { return competitorNames; },
   get igReader() { return igReader; },
   get instagramName() { return instagramName; },
   get isHidden() { return isHidden; },
@@ -426,6 +429,13 @@ app.get('/runs/:id', (req, res) => {
   const run = RUNS.get(req.params.id);
   if (!run) return res.status(404).json({ error: 'That run is not here.' });
   res.set('Cache-Control', 'no-store').json(run);
+});
+// Stop a run (the × beside it): its Claude program is ended, and work in
+// steps stops before the next paid step. Anything already made stays.
+app.post('/runs/:id/cancel', (req, res) => {
+  if (req.get('x-requested-with') !== 'dashboard') return res.status(403).json({ error: 'Only the dashboard can do this.' });
+  const out = RUNS.cancel(req.params.id);
+  res.status(out.error ? 404 : 200).json(out);
 });
 // The browser checks for a newer copy every time (a quick 304 when nothing
 // changed), so a dashboard update shows on the next reload, never a stale page.
@@ -930,8 +940,11 @@ function runClaudePlain(prompt, timeoutMs, callback, connectorRun = null, model 
   args.push(...(ONLINE ? [] : ['--setting-sources', 'project']), ...ISOLATED_RUN_ARGS);
   options.env = { ...(options.env || process.env), CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1' };
   const step = RUNS.stepper();
+  const stop = RUNS.watcher();
   // In line with every other run (work-locks.js): at most a few at once.
   CLAUDE_LINE.run((release) => {
+    // Stopped while it waited in line: never started.
+    if (stop.cancelled()) { release(); return setImmediate(() => callback(new Error('Stopped.'), '', 'Stopped.', [])); }
     let child;
     try {
       child = execFile('claude', args, options, (err, stdout, stderr) => {
@@ -947,6 +960,7 @@ function runClaudePlain(prompt, timeoutMs, callback, connectorRun = null, model 
       return setImmediate(() => callback(spawnErr, '', String(spawnErr.message || spawnErr), []));
     }
     if (connectorRun && child.stdout) watchTools(child.stdout, connectorRun.names, step);
+    stop.onCancel(() => { try { child.kill(); } catch (err) { /* already ended */ } });
     child.stdin.on('error', () => {}); // the CLI exiting early must not crash the server
     child.stdin.end(prompt);
     return undefined;
@@ -1214,7 +1228,10 @@ function runSkillNow({ skillName, brief, clientName, referenceFile, taskId, refe
     // is not put on the post, so the post's step stays "to do".
     const trimmed = String(output || '').replace(/Draft only[^\n]*$/i, '').trim();
     const asking = trimmed.length < 600 && trimmed.endsWith('?');
-    if (taskId && !asking) PLANS.linkDraft(hasClient ? clientName : '', taskId, outputFilename, skillName);
+    if (taskId && !asking) {
+      const b = hasClient ? clientName : '';
+      PLANS.linkDraft(b, taskId, outputFilename, skillName, () => TOPIC.fromDraft(output, competitorNames(b)));
+    }
 
     done(null, { output, appCalls, filename: outputFilename, make: made.cards });
   });
@@ -2278,6 +2295,10 @@ function customerTopics(b) {
 }
 // What derived ideas are made from: customer topics, the newest trend
 // search and the ad library.
+// The business's competitors by name, for titles that must not carry them.
+function competitorNames(b) {
+  try { return DASH.competitorsData(b).competitors.map((c) => c.name).filter(Boolean); } catch (err) { return []; }
+}
 function ideasCtx(b) {
   const run = SCOUT_STORE.runs(b)[0];
   return { topics: customerTopics(b), trends: run ? run.trends || [] : [], ads: AD_LIBRARY.list(b) };

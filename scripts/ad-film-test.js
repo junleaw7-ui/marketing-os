@@ -182,6 +182,22 @@ test('Let me choose: 4 pictures at a time, a pick is kept as a look, then the op
   const frame = s.calls.draw[s.calls.draw.length - 1];
   assert.ok(frame.refs.includes(pickScene.mediaId), 'the chosen scene is shown to Gemini');
   assert.strictEqual(drawn.film.stage, 'stop');
+  // Back (22 Dec 2026): one step at a time, nothing deleted; forward is free
+  // while nothing changed, and gone after a change.
+  const draws = s.calls.draw.length;
+  let back = s.films.stepBack('', film.id);
+  assert.strictEqual(back.film.stage, 'opening');
+  assert.ok(back.film.hooks[2].pick, 'the drawn opening is kept');
+  back = s.films.stepBack('', film.id);
+  assert.strictEqual(back.film.stage, 'choose');
+  assert.strictEqual(back.film.chooseAt, 'pose');
+  assert.strictEqual(back.film.forwardTo, 'stop');
+  const fwd = s.films.stepForward('', film.id);
+  assert.strictEqual(fwd.film.stage, 'stop');
+  assert.strictEqual(s.calls.draw.length, draws, 'going back and forward draws nothing');
+  s.films.stepBack('', film.id);
+  await s.films.pickOpening('', film.id, 'h1');
+  assert.ok(!s.films.get('', film.id).forwardTo, 'a change ends the free way forward');
 });
 
 test('openings: a sketch drawn again with the change and the added picture; three others', async () => {

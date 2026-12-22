@@ -311,6 +311,15 @@ const AdFilm = (() => {
         </div>`;
     }
 
+    // Back one step, and a free way forward again while nothing changed
+    // (22 Dec 2026, the owner's choice). Not on Done: Change this film is.
+    function navHtml(f) {
+      if (!f) return '';
+      const back = Boolean(f.canBack);
+      const label = (STEPS.find(([k]) => k === stepOf({ stage: f.forwardTo })) || [])[1];
+      if (!back && !f.forwardTo) return '';
+      return `<div class="af-nav">${back ? `<button type="button" class="secondary-btn af-back" data-act="back">${licon('arrow-left', 15)} Back</button>` : ''}${f.forwardTo && label ? `<button type="button" class="link-btn af-fwd" data-act="forward">Back to ${esc(label)} ${licon('arrow-right', 14)}</button>` : ''}</div>`;
+    }
     function paint() {
       if (!box.isConnected) return;
       const f = st.film;
@@ -329,6 +338,7 @@ const AdFilm = (() => {
         ${f && f.smallPhoto && f.stage !== 'done' ? `<p class="af-warn">${licon('circle-alert', 14)} Your product photo is small (${esc(f.smallPhoto)}), so its label will look blurry. A new phone photo of the product gives a sharper film.</p>` : ''}
         ${f && f.error ? `<p class="af-warn">${licon('circle-alert', 14)} ${esc(f.error)}</p>` : ''}
         ${busy ? `<div class="loading-state">${esc(busy.label || 'Working')}${DOTS}</div>${RUNS.stepsHtml(busy)}` : ''}
+        ${busy ? '' : navHtml(f)}
         <div class="af-body${busy ? ' is-busy' : ''}">${body}</div>
       </div>`;
       const idea = box.querySelector('.cbx[data-cbx="afs"]');
@@ -384,6 +394,8 @@ const AdFilm = (() => {
       if (t.dataset.chooseModel) { sketchAfter(await call(fu('choose'), { what: 'person', text: '', mediaId: t.dataset.chooseModel })); return; }
       switch (t.dataset.act) {
         case 'start': startFilm(); break;
+        case 'back': st.pickKey = ''; st.changeKey = ''; st.shotKey = ''; call(fu('back')); break;
+        case 'forward': call(fu('forward')); break;
         case 'new': st.film = null; if (hand) { hand.filmId = ''; hand.started = true; } bindRun(); paint(); break;
         case 'options': run(`Drawing 4 ${OPTION[f.chooseAt][0].toLowerCase()} pictures`, fu('options'), { what: f.chooseAt }); break;
         case 'more': run(`Drawing 4 more ${OPTION[f.chooseAt][0].toLowerCase()} pictures`, fu('options'), { what: f.chooseAt, more: true }); break;

@@ -237,9 +237,10 @@ What happens next depends on where it goes:
 
 The brand check runs by itself. Anything it finds shows in the **Post** step,
 above the **Post** button, and it runs again on the words and the picture
-together before anything is sent. **Deeper check** (in the same step) opens
-Final Publish Approval for a full read-through: risky claims, wrong dates,
-off-brand lines. It suggests fixes; you decide.
+together when you press **Post**, before anything is sent. It looks for risky
+claims, wrong dates, prices and phone numbers you never gave, a competitor's
+name, lines that sound written by AI, asking for likes or tags, and captions too
+long for the app. You tick that you read it, or change the words first.
 
 ### Step F. Follow it (Posts → Calendar)
 
@@ -705,8 +706,8 @@ this draft** chips that open the natural next tool with this draft attached.
 ### Orchestrate: check, then send
 
 **21. Final Publish Approval** (human-led)
-- *Where*: **Posts → Post → Deeper check**, the **Final Publish Approval**
-  chip under any draft, or All tools → Check or reuse a finished post.
+- *Where*: the **Final Publish Approval** chip under any draft (its checks
+  also run by themselves when you press **Post**), or All tools → Check or reuse a finished post.
 - *Type*: the finished text and the original facts. Example: "Check this
   WhatsApp broadcast before I send it tomorrow: ... The brief was: RM25, walk
   in, weekends from 1 Dec."

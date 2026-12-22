@@ -98,6 +98,25 @@ function createBrandCheck({ library, brandPathOf, competitorsOf = () => [], now 
     const sections = brand.split(/\n(?=#{1,3} )/).filter((s) => /^#{1,3} .*(avoid|no-go|never)/i.test(s));
     const terms = sections.flatMap((s) => [...s.matchAll(/["“]([^"”]{2,30})["”]/g)].map((m) => m[1]));
     for (const t of terms) if (text.toLowerCase().includes(t.toLowerCase())) warnings.push(`Uses "${t}", which your brand profile says to avoid.`);
+    // What the deeper check (final-publish-approval) used to look for, as
+    // fixed rules, so the check at Post covers it (22 Dec 2026, the owner's
+    // choice: the Deeper check link was taken off the post).
+    // Sounds human: no "it's not X, it's Y", no emoji as bullets, no bait.
+    if (/\b(?:it'?s|it is|this is|that'?s)\s+not\s+(?:just\s+)?[^.!?\n]{1,40}?[,;:—–-]+\s*(?:it'?s|it is|this is)\b/i.test(text)
+      || /\bbukan\s+(?:sekadar\s+|hanya\s+)?[^.!?\n]{1,40}?,?\s+(?:tapi|tetapi|sebaliknya)\b/i.test(text)) {
+      warnings.push('Uses the "it\'s not X, it\'s Y" pattern, which sounds written by AI. Say it plainly.');
+    }
+    if (text.split('\n').filter((l) => /^\s*\p{Extended_Pictographic}/u.test(l)).length >= 3) warnings.push('Uses emoji as bullet points. Plain lines read better.');
+    const bait = text.match(/\b(?:tag (?:a|your|\d+) (?:friends?|bestie|bff)|tag kawan|(?:comment|komen) ["“']?(?:yes|ya|1|below if)|like (?:this )?if|share (?:this )?if|double tap if)\b/i);
+    if (bait) warnings.push(`Asks for likes or tags to get reach ("${bait[0]}"). Ask a real question instead.`);
+    // Platform fit: the limits that stop a post going out, from the app named
+    // on the post or the action.
+    const where = `${action.platform || ''} ${action.summary || ''}`.toLowerCase();
+    const tags = (text.match(/(?:^|\s)#[\p{L}\p{N}_]+/gu) || []).length;
+    if (/instagram/.test(where) && text.length > 2200) warnings.push(`Is ${text.length} characters long; Instagram cuts a caption at 2,200.`);
+    if (/instagram/.test(where) && tags > 30) warnings.push(`Has ${tags} hashtags; Instagram allows at most 30.`);
+    if (/xiaohongshu|rednote|小红书/.test(where) && text.length > 1000) warnings.push(`Is ${text.length} characters long; Xiaohongshu allows 1,000.`);
+    if (/tiktok/.test(where) && text.length > 2200) warnings.push(`Is ${text.length} characters long; TikTok cuts a caption at 2,200.`);
     // Prices that are in neither the Shop (only when it lists prices) nor the brief.
     try {
       const inBrief = [...brief.matchAll(/\brm\s?([\d,]*\d(?:\.\d{1,2})?)/gi)].map((m) => amount(m[1]));

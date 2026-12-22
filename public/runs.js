@@ -91,10 +91,12 @@ const RUNS = (() => {
   /* ---- What a run is doing now ----
    * The server names each step as it starts it (runs.js there): what it read,
    * a web search, an app it looks in, then the writing. Only real steps. */
-  function stepsHtml(run) {
+  function stepsHtml(run, { stop: withStop = true } = {}) {
     const list = (run && run.steps) || [];
     const rows = list.map((s, i) => `<li class="${i === list.length - 1 ? 'is-now' : 'is-done'}">${i === list.length - 1 ? '<i></i>' : `<i>${licon('check', 12)}</i>`}<span>${escapeHtml(s)}</span></li>`).join('');
-    return `<ol class="run-steps" data-run-steps="${run ? run.id : ''}" aria-live="polite">${rows}</ol>`;
+    // The × stops it (22 Dec 2026, the owner's choice): shown wherever a run is working.
+    const stop = withStop && run && run.state === 'running' ? `<button type="button" class="run-stop" data-run-stop="${escapeHtml(run.id)}" aria-label="Stop" title="Stop">${licon('x', 15)}<span>Stop</span></button>` : '';
+    return `<div class="run-steps-box" data-run-steps="${run ? run.id : ''}"><ol class="run-steps" aria-live="polite">${rows}</ol>${stop}</div>`;
   }
   function tookSteps(run, out) {
     if (out.state !== 'running' || !Array.isArray(out.steps) || out.steps.length === (run.steps || []).length) return;
@@ -142,6 +144,35 @@ const RUNS = (() => {
       finish(run, res.status, data);
     })();
   }
+
+  // Stop: the server ends the work; the page lets go of it at once. What
+  // was already made stays.
+  // quiet: the page has its own way of saying so (Ask AI).
+  async function cancel(id, { quiet = false } = {}) {
+    const run = [...runs.values()].find((r) => r.id === id);
+    if (!run || run.state !== 'running') return;
+    try {
+      await fetch(`/runs/${encodeURIComponent(run.id)}/cancel`, { method: 'POST', headers: { 'X-Requested-With': 'dashboard' } });
+    } catch (e) { /* the page still lets go of it */ }
+    if (runs.get(run.key) !== run || run.state !== 'running') return;
+    run.state = 'cancelled';
+    runs.delete(run.key);
+    save();
+    if (quiet) { paint(); return; }
+    const view = viewOf(run.key);
+    if (view && view.idle) view.idle();
+    if (view && view.fail) view.fail(Object.assign(new Error('Stopped.'), { stopped: true }), { late: false, run });
+    else showToast('Stopped.', 'success');
+    paint();
+  }
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-run-stop]');
+    if (!b) return;
+    e.preventDefault();
+    e.stopPropagation();
+    b.disabled = true;
+    cancel(b.dataset.runStop);
+  }, true);
 
   // Where a run is shown. `where` is an element (shown while it is on the
   // page) or a function. Shows straight away what is running or finished.
@@ -207,7 +238,7 @@ const RUNS = (() => {
           <span class="rd-dot" aria-hidden="true"></span>
           <div class="rd-text"><b>${escapeHtml(r.label)}</b>${sub ? `<small>${escapeHtml(sub)}</small>` : ''}<small class="rd-status">${status}</small></div>
           <button type="button" class="secondary-btn" data-open="${r.id}">Open</button>
-          ${r.state === 'running' ? '' : `<button type="button" class="icon-btn rd-x" data-drop="${r.id}" aria-label="Dismiss">&times;</button>`}
+          ${r.state === 'running' ? `<button type="button" class="icon-btn rd-x" data-run-stop="${r.id}" aria-label="Stop" title="Stop">&times;</button>` : `<button type="button" class="icon-btn rd-x" data-drop="${r.id}" aria-label="Dismiss">&times;</button>`}
         </div>`;
       }).join('');
     }
@@ -235,5 +266,5 @@ const RUNS = (() => {
     paint();
   });
 
-  return { start, bind, get, running, clear, open, stepsHtml };
+  return { start, bind, get, running, clear, open, stepsHtml, cancel };
 })();

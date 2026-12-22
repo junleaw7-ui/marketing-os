@@ -28,6 +28,7 @@ const os = require('os');
 const path = require('path');
 const { writeSafe } = require('./safe-write');
 const { asksForPerson } = require('./media-prompts');
+const { stopped, STOPPED } = require('./runs');
 const crypto = require('crypto');
 
 const GEMINI_BASE = 'https://generativelanguage.googleapis.com';
@@ -889,6 +890,9 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
       }
       return readGeminiImage(data);
     };
+    // Stopped (the × beside it) while the scenes were written: nothing is
+    // sent to Gemini, and nothing is counted.
+    if (stopped()) { addUsage('images', -n); return { error: STOPPED, stopped: true }; }
     const results = await Promise.all(prompts.map((p) => one(p).catch((err) => ({ error: `Couldn't reach Gemini: ${err.message}` }))));
 
     const made = [];

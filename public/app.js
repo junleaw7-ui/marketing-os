@@ -6182,12 +6182,42 @@ async function openStudioSheet(onClosed) {
 // A product photo picker after the Component Library's Combobox: the
 // chosen photo with its name on a button; the list shows a small picture
 // and the name of each, with search once there are more than 6.
+// Which shelf a photo or video sits on when a person picks one (22 Dec 2026,
+// the owner's choice: product photos, AI pictures and film frames were one
+// mixed list). Layout follows the Component Library's Data Catalogue: tabs
+// over picture cards, two rows at first, then See more.
+function mediaShelf(i) {
+  if (i.source === 'upload') return 'own';
+  if (i.source === 'film' || i.film || i.filmShot || i.role || i.noProduct) return 'film';
+  return 'ai';
+}
+const SHELF_LABELS = {
+  photo: { own: 'Product photos', ai: 'AI photos', film: 'From your films' },
+  video: { own: 'Your own', film: 'Ad films', ai: 'Made with AI' },
+};
+// Shows `rows` rows of a grid's tiles and hides the rest; the More button
+// says how many are left and is hidden when none are.
+function clampGrid(grid, rows, moreBtn) {
+  if (!grid) return;
+  const tiles = [...grid.children];
+  const cols = Math.max(1, getComputedStyle(grid).gridTemplateColumns.split(' ').filter(Boolean).length);
+  const show = rows * cols;
+  tiles.forEach((t, n) => { t.hidden = n >= show; });
+  if (moreBtn) {
+    const left = Math.max(0, tiles.length - show);
+    moreBtn.hidden = !left;
+    moreBtn.textContent = `See more (${left})`;
+  }
+}
 function photoPickerHtml(choices, sel) {
   return `<div class="photo-pick">
     <button type="button" class="photo-pick-btn" aria-haspopup="listbox" aria-expanded="false"><img src="${escapeHtml(mediaSrc(sel))}" alt=""><span>${escapeHtml(sel.title)}</span>${licon('chevrons-up-down', 16)}</button>
     <div class="photo-pick-pop" hidden>
       ${choices.length > 6 ? '<input type="search" class="photo-pick-q" placeholder="Search photos" aria-label="Search photos" autocomplete="off">' : ''}
-      <ul class="photo-pick-list" role="listbox" aria-label="Your product photo">${choices.map((c, n) => `<li role="option" class="photo-pick-opt${c.id === sel.id ? ' on' : ''}" data-pick="${escapeHtml(c.id)}" data-name="${escapeHtml(String(c.title || '').toLowerCase())}" aria-selected="${c.id === sel.id}" tabindex="-1" style="--i:${Math.min(n, 10)}"><img src="${escapeHtml(mediaSrc(c))}" alt="" loading="lazy"><span>${escapeHtml(c.title)}</span>${licon('check', 15)}</li>`).join('')}</ul>
+      <ul class="photo-pick-list" role="listbox" aria-label="Your product photo">${['own', 'ai'].map((shelf) => {
+        const list = choices.filter((c) => mediaShelf(c) === shelf);
+        return list.length ? `<li class="photo-pick-head" role="presentation">${SHELF_LABELS.photo[shelf]} <span class="cal-count">${list.length}</span></li>${list.map((c, n) => `<li role="option" class="photo-pick-opt${c.id === sel.id ? ' on' : ''}" data-pick="${escapeHtml(c.id)}" data-name="${escapeHtml(String(c.title || '').toLowerCase())}" aria-selected="${c.id === sel.id}" tabindex="-1" style="--i:${Math.min(n, 10)}"><img src="${escapeHtml(mediaSrc(c))}" alt="" loading="lazy"><span>${escapeHtml(c.title)}</span>${licon('check', 15)}</li>`).join('')}` : '';
+      }).join('')}</ul>
       <p class="photo-pick-none" hidden>No photo with that name.</p>
     </div>
   </div>`;
@@ -6211,6 +6241,7 @@ function wirePhotoPicker(root, onPick) {
   if (q) q.addEventListener('input', () => {
     const t = q.value.trim().toLowerCase();
     box.querySelectorAll('.photo-pick-opt').forEach((o) => { o.hidden = Boolean(t) && !o.dataset.name.includes(t); });
+    box.querySelectorAll('.photo-pick-head').forEach((h) => { h.hidden = Boolean(t); });
     box.querySelector('.photo-pick-none').hidden = opts().length > 0;
   });
   box.addEventListener('click', (e) => { const o = e.target.closest('[data-pick]'); if (o) { close(); onPick(o.dataset.pick); } });
@@ -6391,6 +6422,9 @@ async function renderStudio(view, opts = {}) {
   // What is being made here is for this post or draft (or the page itself).
   const client = state.activeClient;
   if (hand && hand.video) view.querySelector('.studio-grid').classList.add('is-video');
+  // A photo post makes photos only: no video card under Make a new one with
+  // AI (22 Dec 2026, the owner's choice).
+  else if (hand) view.querySelector('.studio-grid').classList.add('is-photo');
   const forWhat = hand ? hand.taskId || hand.draft || '' : '';
   const photosKey = `${client}|photos|${forWhat}`;
   const runFor = { client, href: opts.sheet ? '#/posts' : '#/studio', detail: (hand && hand.postTopic) || '', meta: { postId: (opts.sheet && hand && hand.taskId) || '' } };
@@ -6435,7 +6469,7 @@ async function renderStudio(view, opts = {}) {
   const shown = { photo: { id: '', app: 'instagram' }, video: { id: '', app: 'instagram' } };
   function paintShow(kind) {
     const now = shown[kind];
-    const made = items.filter((i) => i.source !== 'upload' && (i.kind === 'video') === (kind === 'video'))
+    const made = items.filter((i) => i.source !== 'upload' && (i.kind === 'video') === (kind === 'video') && (kind === 'video' || mediaShelf(i) !== 'film'))
       .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
     const cur = made.find((i) => i.id === now.id) || (hand && hand.taskId ? made.find((i) => i.postId === hand.taskId) : made[0]) || null;
     const making = kind === 'photo' ? Boolean(RUNS.running(photosKey)) : Boolean(cur && mediaMaking(cur));
@@ -6480,7 +6514,7 @@ async function renderStudio(view, opts = {}) {
 
   let paint = function paint() {
     const sel = pick();
-    const choices = items.filter((i) => mediaUsable(i) && i.source !== 'canva' && i.kind !== 'video');
+    const choices = items.filter((i) => mediaUsable(i) && i.source !== 'canva' && i.kind !== 'video' && mediaShelf(i) !== 'film');
     // The photo picker follows the Component Library's Combobox: a button
     // showing the chosen photo and its name, opening a list of small
     // pictures with names (search when there are many).
@@ -6612,8 +6646,18 @@ async function renderStudio(view, opts = {}) {
     if (!item) return;
     try {
       if (t.dataset.mPost) {
-        await planFetch(`/plan/tasks/${encodeURIComponent(hand.taskId)}`, 'PATCH', { clientName: state.activeClient, media: item.id });
-        showToast('Added to the post.', 'success');
+        const before = hand.current ? hand.current.id : '';
+        const taskId = hand.taskId;
+        const client = state.activeClient;
+        await planFetch(`/plan/tasks/${encodeURIComponent(taskId)}`, 'PATCH', { clientName: client, media: item.id });
+        // Undo puts back what was on the post (22 Dec 2026, the owner's choice).
+        showToast('Added to the post.', 'success', { label: 'Undo', ms: 8000, onClick: async () => {
+          try {
+            await planFetch(`/plan/tasks/${encodeURIComponent(taskId)}`, 'PATCH', { clientName: client, media: before });
+            showToast('Put back.', 'success');
+            if (client === state.activeClient) router();
+          } catch (err) { showToast(err.message, 'error'); }
+        } });
         if (opts.onClose) { opts.onClose(); return; }
       } else if (t.dataset.mCancel) {
         await postDashboard(`/media/${item.id}/cancel`, { clientName: state.activeClient });
@@ -6656,7 +6700,7 @@ async function renderStudio(view, opts = {}) {
   // On the post now, then What would you like to do?: Change this film (a
   // post with an Ad film), Pick one I already have, Upload my own, Make a
   // new one. Nothing on the post changes until Use this on the post.
-  const ch = { choice: '', picked: '', prev: undefined, changed: false, html: '' };
+  const ch = { choice: '', picked: '', prev: undefined, changed: false, html: '', shelf: '', rows: 2 };
   const video = noun === 'video';
   const dayOf = (iso) => (iso ? new Date(iso).toLocaleDateString('en-MY', { day: 'numeric', month: 'short' }) : '');
   const kindOf = (i) => (i.source === 'upload' ? 'Your own' : 'Made with AI');
@@ -6680,8 +6724,9 @@ async function renderStudio(view, opts = {}) {
       ['pick', 'Pick one I already have', video ? 'Your earlier films and videos' : 'Your saved and AI photos', 'layout-grid'],
       ['upload', 'Upload my own', video ? 'A video from your phone' : 'A photo or screenshot', 'upload'],
       ['make', video ? 'Make a new Ad film' : 'Make a new one with AI', video ? 'Start again from the idea' : 'Your product in a new scene', 'sparkles'],
-      // Words on the picture, every size, and carousels (poster-editor.js).
-      ...(video ? [] : [['words', 'Add words and size', 'Headline, price and logo, any size', 'pen-line'], ['slides', 'Make a carousel', '2 to 10 slides people swipe', 'layers']]),
+      // Carousels (poster-editor.js). Add words and size was taken off on 22
+      // Dec 2026 (the owner's choice).
+      ...(video ? [] : [['slides', 'Make a carousel', '2 to 10 slides people swipe', 'layers']]),
     ];
     const now = cur ? `<section class="chg-now">
         <div class="chg-now-pic${video ? ' is-tall' : ''}">${cur.kind === 'video'
@@ -6696,17 +6741,25 @@ async function renderStudio(view, opts = {}) {
       </section>` : '';
     let panel = '';
     if (ch.choice === 'pick') {
-      const p = pool();
-      panel = p.length ? `<section class="chg-panel">
-          <h3>${video ? 'Your films and videos' : 'Your photos'} <span class="cal-count">${p.length}</span></h3>
+      // One shelf at a time (Product photos, AI photos, From your films), the
+      // one on the post first, two rows, then See more.
+      const all = pool();
+      const shelves = ['own', 'ai', 'film'].filter((k) => all.some((i) => mediaShelf(i) === k));
+      if (!shelves.includes(ch.shelf)) ch.shelf = (curItem && shelves.includes(mediaShelf(curItem)) && mediaShelf(curItem)) || (shelves.includes('ai') ? 'ai' : shelves[0]) || '';
+      const p = all.filter((i) => mediaShelf(i) === ch.shelf).sort((a, b) => (cur && b.id === cur.id) - (cur && a.id === cur.id));
+      const tabs = shelves.length > 1 ? `<div class="seg chg-shelves" role="tablist" aria-label="Which ${noun}s">${shelves.map((k) => `<button type="button" class="seg-btn${ch.shelf === k ? ' on' : ''}" role="tab" aria-selected="${ch.shelf === k}" data-shelf="${k}">${SHELF_LABELS[noun][k]} <span class="cal-count">${all.filter((i) => mediaShelf(i) === k).length}</span></button>`).join('')}</div>` : '';
+      panel = all.length ? `<section class="chg-panel">
+          <h3>${shelves.length > 1 ? `Pick a ${noun}` : `${SHELF_LABELS[noun][ch.shelf]} <span class="cal-count">${p.length}</span>`}</h3>
+          ${tabs}
           <div class="chg-grid${video ? ' is-tall' : ''}">${p.map((i) => {
             const on = ch.picked === i.id;
-            return `<button type="button" class="chg-tile${on ? ' on' : ''}" data-pick-item="${escapeHtml(i.id)}" aria-pressed="${on}">${thumbOf(i)}${cur && cur.id === i.id ? '<span class="chg-onpost">On the post</span>' : ''}<span class="chg-name">${escapeHtml(i.title || kindOf(i))}</span><small>${escapeHtml([kindOf(i), dayOf(i.createdAt)].filter(Boolean).join(' · '))}</small></button>`;
+            return `<button type="button" class="chg-tile${on ? ' on' : ''}" data-pick-item="${escapeHtml(i.id)}" aria-pressed="${on}">${thumbOf(i)}${cur && cur.id === i.id ? '<span class="chg-onpost">On the post</span>' : ''}<span class="chg-name">${escapeHtml(i.title || kindOf(i))}</span><small>${escapeHtml(dayOf(i.createdAt))}</small></button>`;
           }).join('')}</div>
+          <button type="button" class="secondary-btn chg-more" data-chg="more" hidden>See more</button>
           <div class="chg-foot"><span class="chg-hint">${ch.picked ? 'It takes the place of the one on the post. You can undo.' : `Pick a ${noun} first`}</span><button type="button" class="run-btn" data-chg="use"${ch.picked && !(cur && cur.id === ch.picked) ? '' : ' disabled'}>Use this on the post</button></div>
         </section>`
         : `<section class="chg-panel"><p class="chg-hint">No ${noun}s yet. Upload your own or make a new one.</p></section>`;
-    } else if (ch.choice === 'words' || ch.choice === 'slides') {
+    } else if (ch.choice === 'slides') {
       panel = `<section class="chg-panel"><div id="pe-box" data-mode="${ch.choice}"></div></section>`;
     } else if (ch.choice === 'upload') {
       panel = `<section class="chg-panel"><label class="chg-drop">
@@ -6722,9 +6775,10 @@ async function renderStudio(view, opts = {}) {
       ${panel}`;
     // Drawn again only when something changed, so a playing video goes on.
     if (ch.html !== html) { ch.html = html; box.innerHTML = html; mountPoster(); }
+    clampGrid(box.querySelector('.chg-grid'), ch.rows, box.querySelector('.chg-more'));
     view.querySelector('.studio-grid').hidden = !['make', 'film'].includes(ch.choice);
   }
-  // Add words and size / Make a carousel: the editor draws, saves, and what
+  // Make a carousel: the editor draws, saves, and what
   // it saved goes on the post at once (Undo puts the one before back).
   function mountPoster() {
     const pe = view.querySelector('#pe-box');
@@ -6765,7 +6819,7 @@ async function renderStudio(view, opts = {}) {
         ? await postDashboard('/media/clip', { clientName: state.activeClient, name, base64: await readFileBase64(file), whole: true, postId: hand.taskId })
         : await postDashboard('/media/upload', { clientName: state.activeClient, name, base64: await readFileBase64(file) });
       await reload();
-      Object.assign(ch, { choice: 'pick', picked: out.item.id });
+      Object.assign(ch, { choice: 'pick', picked: out.item.id, shelf: mediaShelf(items.find((i) => i.id === out.item.id) || out.item), rows: 2 });
       paintChange();
       showToast(`Your ${noun} is added. Press Use this on the post to put it on.`, 'success');
     } catch (err) { showToast(err.message, 'error'); }
@@ -6786,8 +6840,12 @@ async function renderStudio(view, opts = {}) {
         if (['make', 'film'].includes(ch.choice)) view.querySelector('.studio-grid').scrollIntoView({ behavior: 'smooth', block: 'start' });
         return;
       }
+      const shelf = e.target.closest('[data-shelf]');
+      if (shelf) { Object.assign(ch, { shelf: shelf.dataset.shelf, rows: 2, picked: '' }); paintChange(); return; }
       const tile = e.target.closest('[data-pick-item]');
       if (tile) { ch.picked = tile.dataset.pickItem; paintChange(); return; }
+      const more = e.target.closest('[data-chg="more"]');
+      if (more) { ch.rows += 2; clampGrid(box.querySelector('.chg-grid'), ch.rows, more); return; }
       const a = e.target.closest('[data-chg]');
       if (!a) return;
       if (a.dataset.chg === 'keep') { if (opts.onClose) opts.onClose(); return; }

@@ -140,6 +140,10 @@ function createPlans({ root, clientsDir }) {
     addedAt: new Date().toISOString(),
     // Who on the team started it ('' with sign-in off).
     ...(t.by ? { by: String(t.by).slice(0, 80) } : {}),
+    // A title made from a competitor point or a saved ad that does not read
+    // like a topic: the caption's opening line takes its place once written
+    // (topic-clean.js, 22 Dec 2026).
+    ...(t.topicFromDraft ? { topicFromDraft: true } : {}),
     // A test post: the same post as testOf with one thing changed (`test`,
     // e.g. 'hook'), compared on Insights after the same number of days.
     ...(TASK_ID_RE.test(t.testOf || '') ? { testOf: t.testOf, test: String(t.test || '').slice(0, 20) } : {}),
@@ -288,7 +292,8 @@ function createPlans({ root, clientsDir }) {
   // The draft a run started from a post produced, in the step its skill
   // fills. Looks in every week, so a task drafted just after midnight on
   // Monday still gets its draft.
-  function linkDraft(business, id, draft, skill) {
+  // retitle(task): a new title for a post waiting for one (topicFromDraft).
+  function linkDraft(business, id, draft, skill, retitle) {
     if (!TASK_ID_RE.test(id || '')) return;
     const all = readAll(business);
     for (const plan of Object.values(all)) {
@@ -297,6 +302,10 @@ function createPlans({ root, clientsDir }) {
         const slot = slotFor(task, skill);
         if (!slot) return;
         task[slot] = draft;
+        if (slot === 'draft' && task.topicFromDraft && typeof retitle === 'function') {
+          const title = String(retitle(task) || '').slice(0, 200);
+          if (title) { task.topic = title; delete task.topicFromDraft; }
+        }
         writeAll(business, all);
         return;
       }

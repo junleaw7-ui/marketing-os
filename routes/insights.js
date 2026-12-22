@@ -420,7 +420,10 @@ module.exports = function insightsRoutes(d) {
     res.json({ ok: true, business, competitor: out.ad.competitorName || '' });
   });
   router.get('/ideas', d.mediaRoute((b) => ({ ideas: d.IDEAS.list(b, d.ideasCtx(b)) }), { write: false }));
-  router.post('/ideas', d.mediaRoute((b, body) => d.IDEAS.add(b, body)));
+  // A title from a competitor point or a saved ad never carries their name,
+  // a phone number or a link (topic-clean.js).
+  router.post('/ideas', d.mediaRoute((b, body) => d.IDEAS.add(b, ['competitor', 'ad'].includes(body.from)
+    ? { ...body, title: d.TOPIC.cleanTopic(body.title, d.competitorNames(b)).topic } : body)));
   router.post('/ideas/:id/status', d.mediaRoute((b, body, req) => d.IDEAS.setStatus(b, String(req.params.id), String(body.status || ''), d.ideasCtx(b))));
   /* ---------- "Fits your business?" (fit-check.js) ----------
    * On the owner's click: an idea, a competitor point, a trend or a saved
@@ -468,20 +471,24 @@ module.exports = function insightsRoutes(d) {
     const idea = d.IDEAS.get(b, String(req.params.id), d.ideasCtx(b));
     if (!idea) return { error: 'That idea is not on the list.' };
     const kind = IDEAS_KINDS[body.kind] ? body.kind : idea.kind;
-    const topic = d.oneLine(idea.title, 200);
+    // The post's title is cleaned the same way; one that still does not read
+    // like a topic is taken from the caption's opening line once written.
+    const named = d.TOPIC.cleanTopic(d.oneLine(idea.title, 200), d.competitorNames(b));
+    const topic = named.topic || d.oneLine(idea.title, 200);
+    const topicFromDraft = named.weak || ['competitor', 'ad'].includes(idea.from);
     // From the Competitors page: a photo post or a video, and its words are
     // written straight away. Only the idea is used, never their words or name.
     if (body.format === 'photo' || body.format === 'video') {
       const video = body.format === 'video';
-      const words = [`${video ? 'Short video' : 'Photo post'}: ${idea.title.replace(/[.\s]+$/, '')}.`, idea.angle || '', 'Use our own words, people, place and product. Never name the competitor.'].filter(Boolean).join(' ').slice(0, 1500);
-      const made = d.PLANS.addTask(b, { by: d.memberName(req), skill: 'caption-writing', video, topic, platform: video ? 'Instagram Reels' : 'Instagram, Facebook', brief: words });
+      const words = [`${video ? 'Short video' : 'Photo post'}: ${topic.replace(/[.\s…]+$/, '')}.`, idea.angle || '', 'Use our own words, people, place and product. Never name the competitor.'].filter(Boolean).join(' ').slice(0, 1500);
+      const made = d.PLANS.addTask(b, { by: d.memberName(req), skill: 'caption-writing', video, topic, topicFromDraft, platform: video ? 'Instagram Reels' : 'Instagram, Facebook', brief: words });
       if (made.error) return made;
       const post = made.plan.tasks[made.plan.tasks.length - 1];
       d.IDEAS.setStatus(b, idea.id, 'used', { postId: post.id, kind });
       return { taskId: post.id, topic: post.topic };
     }
-    const brief = [`Ad film (${IDEAS_KINDS[kind]}): ${idea.title}.`, idea.angle ? `Angle: ${idea.angle}` : '', `Idea from: ${idea.fromLabel}.`].filter(Boolean).join(' ').slice(0, 1500);
-    const out = d.PLANS.addTask(b, { by: d.memberName(req), skill: 'caption-writing', video: true, topic, platform: 'Instagram Reels', brief });
+    const brief = [`Ad film (${IDEAS_KINDS[kind]}): ${topic.replace(/[.\s…]+$/, '')}.`, idea.angle ? `Angle: ${idea.angle}` : '', `Idea from: ${idea.fromLabel}.`].filter(Boolean).join(' ').slice(0, 1500);
+    const out = d.PLANS.addTask(b, { by: d.memberName(req), skill: 'caption-writing', video: true, topic, topicFromDraft, platform: 'Instagram Reels', brief });
     if (out.error) return out;
     const task = out.plan.tasks[out.plan.tasks.length - 1];
     d.IDEAS.setStatus(b, idea.id, 'used', { postId: task.id, kind });

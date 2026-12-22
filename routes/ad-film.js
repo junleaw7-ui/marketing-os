@@ -107,6 +107,8 @@ module.exports = function adFilmRoutes(d) {
   router.get('/films/:id', d.mediaRoute((b, body, req) => FILMS.get(b, req.params.id) || { error: 'That film is gone.' }, { write: false }));
   router.post('/films/:id/options', d.mediaRoute((b, body, req) => FILMS.drawOptions(b, req.params.id, { what: String(body.what || ''), more: Boolean(body.more) }, stepper())));
   router.post('/films/:id/choose', d.mediaRoute((b, body, req) => FILMS.choose(b, req.params.id, body)));
+  router.post('/films/:id/back', d.mediaRoute((b, body, req) => FILMS.stepBack(b, req.params.id)));
+  router.post('/films/:id/forward', d.mediaRoute((b, body, req) => FILMS.stepForward(b, req.params.id)));
   router.post('/films/:id/again', d.mediaRoute((b, body, req) => FILMS.chooseAgain(b, req.params.id, String(body.what || ''))));
   router.post('/films/:id/shot', d.mediaRoute((b, body, req) => FILMS.editShot(b, req.params.id, String(body.key || ''), body)));
   router.post('/films/:id/move', d.mediaRoute((b, body, req) => FILMS.moveShot(b, req.params.id, String(body.key || ''), body.dir === 'up' ? 'up' : 'down')));
