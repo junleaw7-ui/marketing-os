@@ -93,9 +93,11 @@ paste your website and click **Read my website**. Tick what is right: at set
 up it fills in the form; facts go into your brand profile under **About the
 business**, and products into your **Shop**.
 
-Change your brand profile any time: **Business → Brand profile**, type your
-change or paste an example, click **Suggest changes**, then **Use this
-version** and **Save profile**.
+Change your brand profile any time on **Business → Brand profile**: click
+the words to change them, then **Save**. Or tell **Ask AI** what you like or
+what to remember ("stop using emoji", "I like short captions"): its answer
+offers **Keep in my brand profile**, which adds that line under **Notes from
+the owner**. Nothing is kept until you press it.
 
 **Business → Business library** holds what you'd otherwise retype in every
 request: facts you can say (and where each comes from), products and
@@ -479,9 +481,8 @@ changes those campaigns. The download icon saves the table as a CSV file.
 
 - **Business → Activity**: everything that went out or was stopped, who
   prepared it and who approved it. Pick a period (**This month**, **Last
-  month**, **Last 7 days**, **Last 30 days**), download it as a spreadsheet
-  (the download button) or click **Print report** for a page with a summary
-  and **Checked by / Signature / Date** lines.
+  month**, **Last 7 days**, **Last 30 days**) and download it as a
+  spreadsheet with the download button.
 - **Settings → Team** (owner): turn on sign-in and invite the people who
   help you with a link. Two roles: **Owner** (everything, including ad
   limits, the team, connected apps and backups) and **Worker** (everything
@@ -489,9 +490,9 @@ changes those campaigns. The download icon saves the table as a CSV file.
   ad within your limits).
 - Each post card shows who did each step and when (Words, Picture, Post,
   Results).
-- **Brand profile → Versions**: every saved change is kept and goes live at
-  once; open a version to see what changed. The bell tells the owner when a
-  worker changed it.
+- **Brand profile**: every saved change goes live at once and the one
+  before is kept on this computer (`brand-versions.json`). The bell tells
+  the owner when a worker changed it.
 - **Rows to fix** (Customers, Shop, Sales): rows of an imported sheet that
   could not be used (no phone or email, no name) wait here instead of being
   dropped. Fill in what is missing and **Add it**, or **Leave it out**.

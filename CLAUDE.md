@@ -260,8 +260,14 @@ From the DLMI spare-parts system (13 Dec 2026, `docs/FEATURES.md`): a bell
 changed the brand profile, and a worker about what they prepared; the menu
 shows counts (`GET /counts`); each post card shows who did each step and
 when; every brand profile save is a version that goes live at once
-(`brand-versions.js`); import rows that could not be used wait in **Rows to
-fix** (`import-issues.js`); Activity has a period, CSV and **Print report**;
+(`brand-versions.js`; since 23 Dec 2026, the owner's choice, the page shows no
+Versions list and no Improve with AI: the owner tells **Ask AI** what they like
+or what to remember, and its answer offers **Keep in my brand profile**, one
+line checked by fixed rules (no offer, price or promise, no number the owner
+did not type, mostly the owner's words; `keepLine` in `ask-ai.js`, `POST
+/ask-ai/keep`) and saved on a press under "## Notes from the owner"); import
+rows that could not be used wait in **Rows to fix** (`import-issues.js`);
+Activity has a period and CSV (no Print report since 23 Dec 2026);
 Insights tables download as CSV; open pages
 refresh their counts by themselves (`live.js`, off in the online copy); phones
 get a tab bar along the bottom (Home, Posts, New post, Messages, Menu since 19
@@ -534,7 +540,8 @@ Agenda views, festive dates, Add on a day, dragging an unscheduled post to
 another day, and Change the time / Cancel for scheduled ones. Clicking a
 post there (or on Home's week) opens its whole card over the page
 (`openPostOver` in `public/app.js`, `GET /plan/tasks/:id`; 19 Dec 2026, the
-owner's choice), from any week. The
+owner's choice), from any week. A post with no day yet shows only on Posts
+(the No day yet box was taken off on 23 Dec 2026, the owner's choice). The
 `publishing` skill is found through Search for advice but is not on the post.
 
 Posts have no campaign (13 Dec 2026). A **campaign** is a group of ads on
@@ -824,7 +831,9 @@ page or start a post. Since 21 Dec 2026 (the owner's choice) an answer is one
 bold line, at most 3 points and the numbers it used ("From your numbers"),
 with a fit pill and one main button; while it works a spinner shows the real
 steps and Stop (stops waiting); the questions to start with follow the page,
-and + adds a screenshot or file. Nothing posts, sends or spends from it. Rules guard, AI
+and + adds a screenshot or file. Since 23 Dec 2026 an answer to "I like…" or
+"remember…" may also offer **Keep in my brand profile** (one line, kept only on
+a press). Nothing posts, sends or spends from it. Rules guard, AI
 suggests: Overview's **Do this first** stays a fixed-rule card, with **Ask AI
 what else** beside it.
 **Fits your business?** (`fit-check.js`, `public/fit-check-view.js`) is a

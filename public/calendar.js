@@ -82,7 +82,6 @@
     Object.values(byDay).forEach((l) => l.sort((a, b) => (a.at < b.at ? -1 : 1)));
     const festive = {};
     for (const f of data.festive || []) (festive[f.date] = festive[f.date] || []).push(f);
-    const noDay = posts.filter((p) => !p.at && statusOf(p) !== 'posted');
     const today = iso(new Date());
     // The key counts what this month shows (and the posts with no day yet),
     // so its numbers add up with the month's own count.
@@ -132,8 +131,7 @@
         </div>
         <div class="cal-legend">${Object.entries(STATUS).map(([k, s]) => `<button type="button" class="cal-leg ${s.cls}${hidden.has(k) ? ' is-off' : ''}" data-leg="${k}" aria-pressed="${!hidden.has(k)}"><span class="cal-ev-dot"></span>${escapeHtml(s.label)}${counts[k] ? ` <b>${counts[k]}</b>` : ''}</button>`).join('')}</div>
         ${body}
-      </div>
-      ${noDay.length ? `<div class="cal-noday"><h3>${licon('calendar-clock', 16)} No day yet <span class="cal-count">${noDay.length}</span></h3><div class="cal-evs cal-noday-list">${noDay.map((p) => badgeHtml(p, { time: false })).join('')}</div></div>` : ''}`;
+      </div>`;
 
     const rerender = () => renderCalendar(view);
     const byId = (id) => data.posts.find((p) => p.id === id);
@@ -148,7 +146,7 @@
       const m = openModal({ title: new Date(`${key}T00:00`).toLocaleDateString('en-MY', { weekday: 'long', day: 'numeric', month: 'long' }), size: 'sm', html: `<div class="cal-evs cal-day-list">${(byDay[key] || []).map((p) => badgeHtml(p)).join('')}</div>` });
       m.body.querySelectorAll('[data-post]').forEach((el) => el.addEventListener('click', () => { m.close(); openPostOver(el.dataset.post, client, rerender); }));
     }));
-    view.querySelectorAll('.cal-card [data-post], .cal-noday [data-post]').forEach((el) => {
+    view.querySelectorAll('.cal-card [data-post]').forEach((el) => {
       el.addEventListener('click', () => openPostOver(el.dataset.post, client, rerender));
       el.addEventListener('dragstart', (e) => { e.dataTransfer.setData('text/plain', el.dataset.post); el.classList.add('is-drag'); });
       el.addEventListener('dragend', () => el.classList.remove('is-drag'));

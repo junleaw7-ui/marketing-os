@@ -138,17 +138,19 @@ function mergeItems(...lists) {
   return out;
 }
 
-// Ticked facts go under "## About the business" in BRAND.md. Facts the
-// profile already says (same words) are not added twice.
-function addFactsToBrand(md, facts) {
+// Ticked facts go under "## About the business" in BRAND.md (or under the
+// heading given: Ask AI's kept lines go under "## Notes from the owner").
+// Facts the profile already says (same words) are not added twice.
+function addFactsToBrand(md, facts, heading = 'About the business') {
   const text = String(md || '').replace(/\r\n/g, '\n');
   const have = new Set(text.split('\n').map((l) => squash(l.replace(/^\s*[-*]\s+/, ''))));
   const fresh = [...new Set((facts || []).map((f) => cut(f, 300)).filter(Boolean))].filter((f) => !have.has(squash(f)));
   if (!fresh.length) return text;
   const bullets = fresh.map((f) => `- ${f}`);
   const lines = text.split('\n');
-  const h = lines.findIndex((l) => /^##\s+about the business\s*$/i.test(l.trim()));
-  if (h < 0) return `${text.trimEnd()}\n\n## About the business\n\n${bullets.join('\n')}\n`;
+  const want = heading.toLowerCase().replace(/\s+/g, ' ');
+  const h = lines.findIndex((l) => /^##\s/.test(l.trim()) && l.trim().replace(/^##\s+/, '').toLowerCase().replace(/\s+/g, ' ') === want);
+  if (h < 0) return `${text.trimEnd()}\n\n## ${heading}\n\n${bullets.join('\n')}\n`;
   let end = h + 1;
   while (end < lines.length && !/^#{1,2}\s/.test(lines[end])) end += 1;
   let at = end;

@@ -3,6 +3,7 @@
 // Shared state comes in `d`, read when a request arrives.
 const express = require('express');
 const ASK_AI = require('../ask-ai');
+const { addFactsToBrand } = require('../business-read');
 const FIT = require('../fit-check');
 const { KINDS: IDEAS_KINDS } = require('../ideas');
 const LIBIMPORT = require('../library-import');
@@ -340,6 +341,27 @@ module.exports = function insightsRoutes(d) {
       });
     });
   }));
+  // Keep in my brand profile (23 Dec 2026): the one line an answer offered,
+  // on the person's press, under "Notes from the owner". It is checked by the
+  // same fixed rules again against the owner's own words, and saved as a new
+  // brand profile version like any other save.
+  router.post('/ask-ai/keep', (req, res) => {
+    const { clientName, line, question } = req.body || {};
+    const paths = d.resolveProfilePaths(clientName || '');
+    if (!paths) return res.status(400).json({ error: 'Unknown business.' });
+    const said = String(question || '').slice(0, 1000);
+    const keep = ASK_AI.keepLine(line, said);
+    if (!keep) return res.status(400).json({ error: 'This line could not be kept. Change it on Brand profile instead.' });
+    const current = fs.readFileSync(paths.brandMdPath, 'utf8');
+    const next = addFactsToBrand(current, [keep], ASK_AI.KEEP_HEADING).trim();
+    if (next === current.replace(/\r\n/g, '\n').trim()) return res.json({ ok: true, already: true });
+    const out = d.BRAND_VERSIONS.propose(clientName || '', { text: next, by: d.who(req) });
+    if (out.error) return res.status(400).json(out);
+    const timestamp = new Date().toISOString().slice(0, 16).replace('T', ' ');
+    fs.appendFileSync(paths.memoryPath, `\n## ${timestamp} — brand-profile (Ask AI)\nKept in BRAND.md under "${ASK_AI.KEEP_HEADING}" (version ${out.version.version}): ${keep}\n`);
+    d.logLine('invocations.log', `${new Date().toISOString()} ask-ai-keep ${clientName || 'root'} SUCCESS`);
+    res.json({ ok: true, version: out.version.version });
+  });
   // The business whose Competitors page was opened last: where the Chrome
   // button saves, unless a business is picked in the add-on.
   let chromeBusiness = '';

@@ -73,6 +73,29 @@ test('buttons: only listed pages and post starts; anything else is dropped; at m
   assert.strictEqual(out.fit, '', 'a missing fit is blank, not guessed');
 });
 
+test('keep: the owner\'s own rule is kept; offers, promises, new numbers and other words are dropped', () => {
+  assert.strictEqual(ASK.keepLine('No emoji in captions.', 'Remember: stop using emoji in my captions'), 'No emoji in captions.');
+  assert.strictEqual(ASK.keepLine('We are closed on Mondays.', 'remember we close on Mondays, closed Mondays'), 'We are closed on Mondays.');
+  assert.strictEqual(ASK.keepLine('Mention our 20% discount on captions', 'remember our discount on captions'), '', 'an offer');
+  assert.strictEqual(ASK.keepLine('Say the tonic cures hair loss', 'say the tonic cures hair loss'), '', 'a promise');
+  assert.strictEqual(ASK.keepLine('Reply within 2 hours', 'remember to reply fast'), '', 'a number the owner did not type');
+  assert.strictEqual(ASK.keepLine('Use a luxurious premium salon tone', 'I like short captions'), '', 'not the owner\'s words');
+  assert.strictEqual(ASK.keepLine('', 'anything'), '');
+  const out = ASK.parseAnswer('{"headline":"Got it.","keep":"Short captions, no emoji"}', { question: 'I like short captions with no emoji' });
+  assert.strictEqual(out.keep, 'Short captions, no emoji');
+});
+
+test('keep: the line goes under Notes from the owner, once', () => {
+  const { addFactsToBrand } = require('../business-read');
+  const md = '# AP Hair — Brand Guide\n\n## Voice\n\nHonest.\n';
+  const once = addFactsToBrand(md, ['No emoji in captions.'], ASK.KEEP_HEADING);
+  assert.match(once, /## Notes from the owner\n\n- No emoji in captions\.\n$/);
+  const twice = addFactsToBrand(once, ['Short captions.', 'No emoji in captions.'], ASK.KEEP_HEADING);
+  assert.strictEqual((twice.match(/## Notes from the owner/g) || []).length, 1);
+  assert.match(twice, /- No emoji in captions\.\n- Short captions\./);
+  assert.match(addFactsToBrand(md, ['Open 9 to 6.']), /## About the business\n\n- Open 9 to 6\./, 'the default heading is unchanged');
+});
+
 test('bad or empty answers are refused', () => {
   assert.strictEqual(ASK.parseAnswer('no json here'), null);
   assert.strictEqual(ASK.parseAnswer('{"answer":"   "}'), null);

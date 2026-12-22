@@ -111,7 +111,7 @@ nothing can be posted or sent.
 | Counts on the menu (messages, posts to finish, waiting for an OK) | `GET /counts` | Looked at |
 | Live updates (counts, bell and Needs you catch up by themselves) | `live.js` | Tests; the page's connection looked at. A change reaching another open page was not tried, because the look-only copy refuses changes |
 | Activity: what went out, who prepared and approved it | `activity.js`, `public/activity-view.js` | Tests, looked at |
-| Activity: period, CSV and Print report (with sign-off lines) | `public/activity-view.js` | Looked at |
+| Activity: period and CSV (Print report taken off 23 Dec 2026) | `public/activity-view.js` | Looked at |
 
 ## Everywhere
 

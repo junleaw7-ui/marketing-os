@@ -44,7 +44,8 @@
 }
 
 /* ---------- 2. Cap the measure ---------- */
-.ins-body, .cd-desc, .onboard-hint, .ic-sub, .ic-note, .brand-card p, .brand-card li,
+/* The brand profile's words fill their box (23 Dec 2026, the owner's choice). */
+.ins-body, .cd-desc, .onboard-hint, .ic-sub, .ic-note,
 .hero p, .empty-big p, .ins-report-meta { max-width: var(--measure); }
 
 /* ---------- 3. The menu is beside the page, or over it ---------- */

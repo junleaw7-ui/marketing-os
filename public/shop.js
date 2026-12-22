@@ -392,7 +392,7 @@ async function renderShopSales(view) {
       <div class="chart-grid">
         <section class="chart-card"><h3>Top items</h3>${CHARTS.rankBars(s.items.slice(0, 8).map((i) => ({ label: i.key, value: i.units, thumb: photo(i.key), sub: [i.sales !== null ? `RM ${Number(i.sales).toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '', Object.entries(i.channels).map(([k, v]) => `${({ shopee: 'Shopee', lazada: 'Lazada', website: 'Website' })[k] || 'Other'} ${v}`).join(' · '), i.inShop ? '' : 'not in your shop list'].filter(Boolean).join(' · ') })))}</section>
         <section class="chart-card"><h3>Sales by item (RM)</h3>${s.items.some((i) => i.sales) ? CHARTS.rankBars([...s.items].filter((i) => i.sales).sort((a, b) => b.sales - a.sales).slice(0, 8).map((i) => ({ label: i.key, value: i.sales, thumb: photo(i.key) })), { money: true }) : '<p class="onboard-hint">These reports have no amounts.</p>'}
-          ${s.unsold.length ? `<h4 class="unsold-h">${licon('circle-alert', 16)} No sales in this range</h4><div class="chip-row">${s.unsold.slice(0, 12).map((n) => `<span class="cat-chip warn">${escapeHtml(n)}</span>`).join('')}${s.unsold.length > 12 ? `<span class="cat-chip">+${s.unsold.length - 12}</span>` : ''}</div>` : ''}
+          ${s.unsold.length ? `<details class="unsold"><summary>${licon('chevron-right', 14)} ${s.unsold.length} Shop ${s.unsold.length === 1 ? 'item' : 'items'} sold nothing in these days</summary><ul>${s.unsold.map((n) => `<li>${escapeHtml(n)}</li>`).join('')}</ul></details>` : ''}
         </section>
       </div>` : '<div class="empty-state">No sales in this range. Pick a longer one.</div>'}
       <details class="learn-box"><summary>Reports added (${s.imports.length})</summary>

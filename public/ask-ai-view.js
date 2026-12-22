@@ -12,6 +12,10 @@
  * page. The box is the same chat box as everywhere (chat-box.js): + for a
  * screenshot or file, the microphone, send.
  *
+ * 23 Dec 2026: telling it what you like or what to remember ("stop using
+ * emoji") offers Keep in my brand profile, which replaced the Brand profile
+ * page's Improve with AI.
+ *
  * Layout follows the Component Library's Drawer (a sheet that slides up on a
  * phone) and the side sheet it pairs with on wider screens; the launcher sits
  * at the bottom right, and the list of running jobs moves up above it.
@@ -21,6 +25,7 @@
   // Questions to start with, by page (the first part of the address).
   const TRY = {
     '': ['What should I do first today?', 'What should I post this week?', 'Which post did best, and why?'],
+    profile: ['Remember: no emoji in my captions', 'I like short, friendly captions', 'What should my posts sound like?'],
     posts: ['What should I post this week?', 'Which post did best, and why?', 'Which app should this post go on?'],
     insights: ['Why does Instagram get more views than Facebook?', 'Which post did best, and why?', 'What do my numbers say I should change?'],
     inbox: ['What do customers ask about most?', 'Which questions should I answer in a post?', 'How fast do I reply?'],
@@ -64,6 +69,7 @@
       ${body}
       ${fit ? `<span class="ask-fit is-${esc(m.fit)}" title="${esc(m.fitWhy || '')}">${licon(fit[0], 13)} ${esc(fit[1])}${m.fitWhy ? `<span>: ${esc(m.fitWhy)}</span>` : ''}</span>` : ''}
       ${m.removed ? `<div class="ask-note">${m.removed === 1 ? 'A number' : `${m.removed} numbers`} not in your records was taken out (–).</div>` : ''}
+      ${m.keep ? `<div class="ask-keep"><small>${licon('bookmark', 12)} For every post from now on</small><p>${esc(m.keep)}</p>${m.kept ? `<span class="ask-kept">${licon('check', 13)} Kept in your brand profile</span>` : `<button type="button" class="secondary-btn ask-keep-btn" data-keep="${m.i}">${licon('bookmark', 14)} Keep in my brand profile</button>`}</div>` : ''}
       ${main ? `<div class="ask-btns"><a class="run-btn" href="${esc(main.href)}">${esc(main.label)} ${licon('arrow-right', 14)}</a>${more.map((b) => `<a class="link-btn" href="${esc(b.href)}">${esc(b.label)}</a>`).join('')}</div>` : ''}
     </div>`;
   }
@@ -86,15 +92,37 @@
     const busy = run && run.state === 'running';
     const log = root.querySelector('.ask-log');
     log.innerHTML = list.length
-      ? list.map(bubble).join('') + (busy ? busyHtml(run) : '')
+      ? list.map((m, i) => bubble({ ...m, i })).join('') + (busy ? busyHtml(run) : '')
       : `<div class="ask-start"><p>Ask what to do next, or why something happened.</p>
           <div class="ask-chips">${tryFor().map((t) => `<button type="button" class="ask-chip">${esc(t)}</button>`).join('')}</div></div>`;
     log.querySelectorAll('.ask-chip').forEach((b) => b.addEventListener('click', () => ask(b.textContent)));
     log.querySelectorAll('.ask-btns a').forEach((a) => a.addEventListener('click', () => toggle(false)));
+    log.querySelectorAll('[data-keep]').forEach((btn) => btn.addEventListener('click', () => keepIt(Number(btn.dataset.keep), btn)));
     const stop = log.querySelector('.ask-stop');
     if (stop) stop.addEventListener('click', stopWaiting);
     if (chat) chat.busy(Boolean(busy));
     log.scrollTop = log.scrollHeight;
+  }
+
+  // Keep in my brand profile (23 Dec 2026, in place of Brand profile →
+  // Improve with AI): the line goes under "Notes from the owner" and every
+  // later draft reads it. Checked again on the server against the owner's words.
+  async function keepIt(i, btn) {
+    const c = client();
+    const list = load(c);
+    const m = list[i];
+    if (!m || !m.keep || m.kept) return;
+    btn.disabled = true;
+    try {
+      await postDashboard('/ask-ai/keep', { clientName: c, line: m.keep, question: m.asked || '' });
+      m.kept = true;
+      keep(c, list);
+      paint();
+      showToast('Kept in your brand profile. New drafts will use it.', 'success');
+    } catch (err) {
+      btn.disabled = false;
+      showToast(err.message || 'Could not keep it.', 'error');
+    }
   }
 
   // Stop: the work on the server is ended and the answer no longer waited for.
@@ -132,7 +160,8 @@
       idle: () => paint(),
       done: (out) => {
         const list = load(c);
-        list.push({ who: 'ai', text: out.answer, headline: out.headline || '', points: out.points || [], numbers: out.numbers || [], fit: out.fit, fitWhy: out.fitWhy, buttons: out.buttons || [], removed: out.removedNumbers || 0 });
+        const asked = ([...list].reverse().find((m) => m.who === 'owner') || {}).text || '';
+        list.push({ who: 'ai', text: out.answer, headline: out.headline || '', points: out.points || [], numbers: out.numbers || [], fit: out.fit, fitWhy: out.fitWhy, buttons: out.buttons || [], removed: out.removedNumbers || 0, keep: out.keep || '', asked });
         keep(c, list);
         RUNS.clear(keyOf(c));
         paint();

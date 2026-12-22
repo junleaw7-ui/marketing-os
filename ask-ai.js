@@ -5,7 +5,8 @@
 // business's own records (facts block below) and the brand profile; the
 // model never supplies a number of its own. It may offer buttons, but only
 // ones from a fixed list: open a page, or start a post with its first
-// answer filled in. Nothing posts, sends or spends from here.
+// answer filled in. Nothing posts, sends or spends from here. One line the
+// owner asked to remember can be kept in the brand profile, on their press.
 //
 // Every suggestion carries a "fits the business?" line (yes, partly, no),
 // and a number in the answer that is not in the facts is taken out.
@@ -72,6 +73,7 @@ function buildPrompt({ question, page = '', history = [], facts = '', brand = ''
     '- Answer in this shape: the headline is the answer in one short sentence; points are at most 3 short steps or reasons; numbers are at most 3 counted facts you used, copied from FACTS (none if you used none).',
     `- You may offer up to 2 buttons. Pages you may open: ${Object.entries(PAGES).map(([h, n]) => `${n} (${h})`).join(', ')}.`,
     `  Or start a post: kind one of ${Object.keys(STARTS).join(', ')}, with "what" in a few words.`,
+    '- If the owner tells you what they like or dislike in their posts, or asks you to remember something for every post (e.g. "I like short captions", "stop using emoji", "remember we close on Mondays"), put it in "keep" as one short line in the owner\'s own words, written as a rule for later posts. Say in the headline that they can keep it with the button. Otherwise leave "keep" empty. Never put a price, an offer or a promise in "keep".',
     '',
     today ? `Today: ${today}. The owner is on the page: ${page || 'unknown'}.` : `The owner is on the page: ${page || 'unknown'}.`,
     '',
@@ -90,7 +92,7 @@ function buildPrompt({ question, page = '', history = [], facts = '', brand = ''
     '"""',
     '',
     'Answer with one JSON object only:',
-    '{"headline":"the answer in one short sentence","points":["a short step or reason"],"numbers":["a counted fact you used, e.g. Instagram: 4 posts, 600 views a post"],"fit":"yes|partly|no","fitWhy":"a few words","buttons":[{"open":"#/posts"},{"start":"offer","what":"..."}]}',
+    '{"headline":"the answer in one short sentence","points":["a short step or reason"],"numbers":["a counted fact you used, e.g. Instagram: 4 posts, 600 views a post"],"fit":"yes|partly|no","fitWhy":"a few words","buttons":[{"open":"#/posts"},{"start":"offer","what":"..."}],"keep":""}',
   ].filter((l) => l !== '').join('\n');
 }
 
@@ -108,6 +110,33 @@ function checkNumbers(answer, sources) {
     return '–';
   });
   return { text, removed };
+}
+
+// Brand profile → Improve with AI was taken off (23 Dec 2026, the owner's
+// choice): the owner tells Ask AI what they like or what to remember, and the
+// answer offers one line to keep in the brand profile, under "Notes from the
+// owner". Fixed rules, after Keep for next time (fact-extract.js): no offer,
+// price or promise, no number the owner did not type, and mostly the owner's
+// own words. Nothing is kept without a press.
+const KEEP_HEADING = 'Notes from the owner';
+const OFFER = /(\brm\s?\d|\d\s?%|\bdiscount|\bdiskaun|\bpromo|\bsale\b|\boffer\b|\btawaran|\bvoucher|\bbaucar|free gift|hadiah percuma|优惠|折扣|促销|打折|买一送一|特价)/i;
+const PROMISE = /(\bcure|\bguarantee|\b100\s?%|\bsembuh|\bjamin|保证|治愈|根治|\bpermanent)/i;
+const digitsOf = (s) => (String(s).match(/\d+(?:[.,:]\d+)*/g) || []).map((n) => n.replace(/[.,:]/g, ''));
+const wordsOf = (s) => {
+  const t = String(s).toLowerCase();
+  return [...(t.match(/[a-z\u00c0-\u024f]{3,}/g) || []), ...(t.match(/[\u4e00-\u9fff]/g) || [])];
+};
+const STOP = new Set(['the', 'and', 'for', 'our', 'you', 'your', 'are', 'with', 'that', 'this', 'from', 'has', 'have', 'dan', 'yang', 'untuk', 'kami', 'ini', 'itu', 'dengan', 'kita', 'every', 'post', 'posts', 'always', 'never', 'use', 'using']);
+function keepLine(raw, said = '') {
+  const line = String(raw || '').replace(/\s+/g, ' ').replace(/^[-*•\s]+/, '').trim();
+  if (line.length < 6 || line.length > 200) return '';
+  if (OFFER.test(line) || PROMISE.test(line)) return '';
+  const saidDigits = new Set(digitsOf(said));
+  if (digitsOf(line).some((n) => !saidDigits.has(n))) return '';
+  const saidWords = new Set(wordsOf(said));
+  const words = wordsOf(line).filter((w) => !STOP.has(w));
+  if (!words.length || words.filter((w) => saidWords.has(w)).length / words.length < 0.5) return '';
+  return line;
 }
 
 function parseAnswer(raw, { facts = '', question = '' } = {}) {
@@ -145,7 +174,8 @@ function parseAnswer(raw, { facts = '', question = '' } = {}) {
     fit: ['yes', 'partly', 'no'].includes(o.fit) ? o.fit : '',
     fitWhy: String(o.fitWhy || '').trim().slice(0, 160),
     buttons,
+    keep: keepLine(o.keep, question),
   };
 }
 
-module.exports = { factsBlock, buildPrompt, parseAnswer, checkNumbers, PAGES, STARTS };
+module.exports = { factsBlock, buildPrompt, parseAnswer, checkNumbers, keepLine, KEEP_HEADING, PAGES, STARTS };

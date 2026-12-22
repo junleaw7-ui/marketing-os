@@ -2302,47 +2302,10 @@ document.addEventListener('click', (e) => {
   if (el) { e.preventDefault(); el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
 });
 
-/* ---- Brand profile versions (brand-versions.js) ----
- * After DLMI Spare Parts' procedures library: each save is a numbered
- * version that goes live at once; each shows what changed, line by line. */
-function lineDiff(a, b) {
-  const A = String(a || '').split('\n'); const B = String(b || '').split('\n');
-  const n = A.length; const m = B.length;
-  if (n * m > 400000) return [...A.map((x) => ['-', x]), ...B.map((x) => ['+', x])];
-  const L = Array.from({ length: n + 1 }, () => new Uint16Array(m + 1));
-  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) L[i][j] = A[i] === B[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
-  const out = []; let i = 0; let j = 0;
-  while (i < n && j < m) {
-    if (A[i] === B[j]) { out.push([' ', A[i]]); i++; j++; } else if (L[i + 1][j] >= L[i][j + 1]) out.push(['-', A[i++]]); else out.push(['+', B[j++]]);
-  }
-  while (i < n) out.push(['-', A[i++]]);
-  while (j < m) out.push(['+', B[j++]]);
-  return out;
-}
-function diffHtml(before, after) {
-  const rows = lineDiff(before, after).filter(([k, x]) => k !== ' ' || x.trim());
-  const changed = rows.filter(([k]) => k !== ' ');
-  if (!changed.length) return '<p class="ins-report-meta">No change.</p>';
-  return `<ol class="pf-diff">${rows.map(([k, x]) => (k === ' ' ? '' : `<li class="${k === '+' ? 'is-add' : 'is-del'}"><span aria-hidden="true">${k}</span>${escapeHtml(x) || '&nbsp;'}</li>`)).join('')}</ol>`;
-}
-const whoShort = (by) => String(by || '').replace(/^owner \(dashboard\)$/i, 'You').replace(/,\s*signed off$/i, '');
-async function renderBrandVersions(client, liveText) {
-  const list = document.getElementById('pf-version-list');
-  if (!list) return;
-  let versions = [];
-  try { versions = (await fetchJson(`/profile/versions?client=${encodeURIComponent(client)}`)).versions; } catch (err) { list.innerHTML = `<p class="ins-report-meta">${escapeHtml(err.message)}</p>`; return; }
-  if (!list.isConnected) return;
-  if (!versions.length) { list.innerHTML = '<p class="ins-report-meta">No changes saved yet. Each save becomes a version here.</p>'; return; }
-  const LABEL = { approved: ['Used before', 'off'], rejected: ['Not used', 'off'], replaced: ['Not used', 'off'] };
-  list.innerHTML = `<ol class="pf-versions">${versions.map((v, i) => {
-    const [label, tone] = v.live ? ['In use', 'good'] : LABEL[v.status] || [v.status, 'off'];
-    const prev = versions.slice(i + 1).find((x) => x.status === 'approved' || x.live);
-    const day = v.at ? new Date(v.at).toLocaleDateString('en-MY', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Before versions';
-    return `<li><details><summary><b>Version ${v.version}</b><span class="post-state is-${tone}">${label}</span><small>${escapeHtml(day)}${v.by ? ` · ${escapeHtml(whoShort(v.by))}` : ''}</small></summary>
-      ${prev ? diffHtml(prev.text, v.text) : `<pre class="pf-version-text">${escapeHtml(v.text)}</pre>`}</details></li>`;
-  }).join('')}</ol>`;
-}
-
+/* Brand profile (23 Dec 2026, the owner's choice): no Versions list and no
+ * Improve with AI. Every save is still kept as a version on the server
+ * (brand-versions.js); what the owner likes is told to Ask AI, whose answer
+ * offers Keep in my brand profile. */
 async function renderProfile(view) {
   view.innerHTML = `<div class="empty-state">Loading profile...</div>`;
   const client = state.activeClient;
@@ -2359,8 +2322,6 @@ async function renderProfile(view) {
     <nav class="jump-chips" aria-label="On this page">
       <button type="button" class="chip-btn" data-jump="pf-voice">${licon('audio-lines', 15)} Voice</button>
       <a class="chip-btn" href="#/shop">${licon('store', 15)} Shop</a>
-      <button type="button" class="chip-btn" data-jump="pf-ai">${licon('sparkles', 15)} Improve with AI</button>
-      <button type="button" class="chip-btn" data-jump="pf-versions">${licon('history', 15)} Versions</button>
     </nav>
     <div class="onboard-form profile-form">
       <div class="onboard-section onboard-review" id="pf-voice">
@@ -2373,49 +2334,14 @@ async function renderProfile(view) {
         </div>
       </div>
 
-      <div class="onboard-section" id="pf-ai">
-        <h2>${licon('sparkles', 20)} Improve with AI</h2>
-        <label class="brief-label">A post you liked, and why
-          <textarea class="brief-input" id="pf-liked" rows="3"></textarea>
-        </label>
-        <label class="brief-label">A post you disliked, and why
-          <textarea class="brief-input" id="pf-disliked" rows="3"></textarea>
-        </label>
-        <label class="brief-label">What do you want to change?
-          <input type="text" id="pf-notes" autocomplete="off" placeholder="e.g. less formal, shorter sentences, stop using emoji">
-        </label>
-        <div class="onboard-actions">
-          <button type="button" class="run-btn" id="pf-refine">Suggest changes</button>
-        </div>
-        <div class="loading-state" id="pf-loading" hidden>
-          Suggesting changes — this can take up to two minutes<span class="dots"><span>.</span><span>.</span><span>.</span></span>
-        </div>
-      </div>
-
       <div class="onboard-section" id="pf-logo"></div>
-
-      <div class="onboard-section" id="pf-versions">
-        <h2>${licon('history', 20)} Versions</h2>
-        <div id="pf-version-list"><p class="ins-report-meta">Loading…</p></div>
-      </div>
-
-      <div class="onboard-section onboard-review" id="pf-suggestion" hidden>
-        <h2>Suggested profile</h2>
-        <div class="onboard-notes" id="pf-summary"></div>
-        <textarea class="brief-input" id="pf-suggested"></textarea>
-        <div class="onboard-actions" style="margin-top:12px">
-          <button type="button" class="run-btn" id="pf-use">Use this version</button>
-          <button type="button" class="secondary-btn" id="pf-discard">Discard</button>
-        </div>
-      </div>
     </div>
   `;
 
-  renderBrandVersions(client, savedText);
   if (typeof renderLogoCard === 'function') renderLogoCard(document.getElementById('pf-logo'));
 
-  // The profile text on the page: changed by ticked facts or an AI
-  // suggestion, and kept only when the owner clicks Save.
+  // The profile text on the page: changed by ticked facts, and kept only
+  // when the owner clicks Save.
   const editor = { value: savedText };
   const saveBtn = document.getElementById('pf-save');
   const resetBtn = document.getElementById('pf-reset');
@@ -2483,63 +2409,11 @@ async function renderProfile(view) {
       savedText = brandMd;
       syncDirty();
       showToast('Profile saved. New drafts will use it.', 'success');
-      renderBrandVersions(client, profile.brandMd.trim());
       refreshMenuCounts();
     } catch (err) {
       showToast(err.message || 'Something went wrong.', 'error');
       syncDirty();
     }
-  });
-
-  document.getElementById('pf-refine').addEventListener('click', () => {
-    const likedExample = document.getElementById('pf-liked').value.trim();
-    const dislikedExample = document.getElementById('pf-disliked').value.trim();
-    const notes = document.getElementById('pf-notes').value.trim();
-    if (!likedExample && !dislikedExample && !notes) {
-      showToast('Add a post you liked or disliked, or say what you want to change.', 'error');
-      return;
-    }
-    RUNS.start({
-      key: refineKey, label: 'Improving your brand profile', href: '#/profile', client, keep: true,
-      url: '/profile/refine', body: { clientName: client, brandMd: editor.value, likedExample, dislikedExample, notes },
-      meta: { likedExample, dislikedExample, notes },
-    });
-  });
-  const refineKey = `${client}|refine`;
-  const refineBusy = (on) => {
-    document.getElementById('pf-refine').disabled = on;
-    document.getElementById('pf-refine').classList.toggle('pulsing', on);
-    document.getElementById('pf-loading').hidden = !on;
-  };
-  RUNS.bind(refineKey, document.getElementById('pf-refine'), {
-    busy: (run) => {
-      document.getElementById('pf-liked').value = run.meta.likedExample;
-      document.getElementById('pf-disliked').value = run.meta.dislikedExample;
-      document.getElementById('pf-notes').value = run.meta.notes;
-      refineBusy(true);
-    },
-    idle: () => refineBusy(false),
-    done: (data) => {
-      document.getElementById('pf-summary').textContent = data.summary || 'No summary.';
-      document.getElementById('pf-suggested').value = data.brandMd;
-      document.getElementById('pf-suggestion').hidden = false;
-      document.getElementById('pf-suggestion').scrollIntoView({ behavior: 'smooth' });
-    },
-    fail: (err) => showToast(err.message || 'Could not suggest changes.', 'error'),
-  });
-
-  document.getElementById('pf-use').addEventListener('click', () => {
-    editor.value = document.getElementById('pf-suggested').value.trim();
-    RUNS.clear(refineKey);
-    document.getElementById('pf-suggestion').hidden = true;
-    syncDirty();
-    document.getElementById('pf-brand-card').scrollIntoView({ behavior: 'smooth' });
-    showToast('Suggestion put into your profile. Read it, then click Save profile.', 'success');
-  });
-
-  document.getElementById('pf-discard').addEventListener('click', () => {
-    RUNS.clear(refineKey);
-    document.getElementById('pf-suggestion').hidden = true;
   });
 }
 

@@ -95,7 +95,6 @@
     calendar: { title: 'Calendar', steps: [
       s('.cal-grid', 'Every post on its day', ['Press a post to open it.', 'Drag one that is not scheduled yet to another day.']),
       s('.cal-legend', 'Show one colour', ['Press a colour to see only those posts.', 'Press it again to see all.']),
-      s('.cal-noday-list', 'Give these a day', 'Drag each one onto the day you want.'),
       s('.cal-add', 'Add a post on a day', ['Press Add on the day you want.', OWN], NEWPOST),
     ] },
     ideas: { title: 'Ideas', steps: [
@@ -113,9 +112,7 @@
       s('#pf-about-url', 'Or use your website', ['Paste your address here.', 'Press Next.']),
       s('#pf-about-site', 'Read your website', ['Press this if you pasted your address.', 'Then tick what to keep.']),
       s('#pf-brand-card', 'Say how you sound', ['Read it. Every draft follows this.', 'Click any words to change them.']),
-      s('#pf-save', 'Save it', 'Press Save if you changed something. Older versions are kept.'),
-      s('#pf-notes', 'Or say what to change', ['Type it in your own words, like "less formal".', 'Press Next.']),
-      s('#pf-refine', 'Get the changes', ['Press this if you typed something.', '~You see the changes before they are used.']),
+      s('#pf-save', 'Save it', 'Press Save if you changed something.'),
       s('#pf-logo', 'Add your logo', 'Pick the file here. Your videos end with it.'),
     ] },
     shop: { title: 'Shop', steps: [
@@ -138,7 +135,7 @@
     activity: { title: 'Activity', steps: [
       s('.act-period', 'Pick the dates', 'Choose this month, last month or another time.'),
       s('.act-list section', 'See what went out', ['Press a line to open it.', '~It shows who prepared it and who approved it.']),
-      s('.act-print', 'Keep a copy', 'Press this to print it. The icon beside it saves a spreadsheet file.'),
+      s('.act-csv', 'Keep a copy', 'Press this to save it as a spreadsheet file.'),
     ] },
     settings: { title: 'Settings', steps: [
       s('.set-tabs', 'Pick what to change', ['Business, Messages, Ads and videos, or Apps and team.', '~This guide shows the parts on the tab you are on.']),

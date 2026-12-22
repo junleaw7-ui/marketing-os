@@ -203,7 +203,14 @@ body.modal-open { overflow: hidden; }
 .chart-grid:has(.wide) { grid-template-columns: 2fr 1fr; }
 .chart-card { background: var(--paper); border: 1.5px solid var(--ink); border-radius: 14px; padding: 14px 16px; min-width: 0; }
 .chart-card h3 { margin: 0 0 8px; font-family: var(--font-display); font-size: var(--fs-lg); }
-.unsold-h { display: flex; align-items: center; gap: 6px; margin: 16px 0 4px; font-size: var(--fs-md); color: var(--amber-ink); }
+/* Shop items with no sales: one quiet line, the list only when opened (23 Dec 2026). */
+.unsold { margin-top: 14px; border-top: 1px solid var(--border); padding-top: 10px; }
+.unsold summary { display: flex; align-items: center; gap: 6px; cursor: pointer; list-style: none; font-size: var(--fs-sm); color: var(--text-secondary); }
+.unsold summary::-webkit-details-marker { display: none; }
+.unsold summary .licon { transition: transform 160ms ease; }
+.unsold[open] summary .licon { transform: rotate(90deg); }
+.unsold ul { margin: 8px 0 0; padding-left: 20px; columns: 2 220px; column-gap: 24px; font-size: var(--fs-sm); color: var(--text-secondary); }
+.unsold li { break-inside: avoid; margin-bottom: 2px; }
 
 /* ---------- Charts (charts.js): the Component Library's Living Charts ----------
  * Fixed figures that never sit still: a light travels each line, points
@@ -837,11 +844,6 @@ html.dark .cal-fest { color: #ffb7a3; background: #45221a; }
 .cal-astatus { font-size: var(--fs-sm); color: var(--text-secondary); white-space: nowrap; }
 .cal-empty { padding: 40px 16px; text-align: center; color: var(--text-secondary); }
 
-/* No day yet */
-.cal-noday { margin-top: 18px; border: 1.5px dashed var(--border); border-radius: 16px; padding: 14px 16px; }
-.cal-noday h3 { display: flex; align-items: center; gap: 8px; margin: 0; font: 600 var(--fs-lg) var(--font-display); }
-.cal-noday-list { flex-direction: row; flex-wrap: wrap; margin-top: 8px; }
-.cal-noday-list .cal-ev { width: auto; max-width: 320px; }
 
 /* Details and small dialogs */
 .cal-detail-when { display: flex; flex-direction: column; gap: 4px; font-weight: 600; font-size: var(--fs-sm); }
@@ -2207,19 +2209,6 @@ html.dark .hm-step.is-bad { color: #161514; }
 .pf-waiting-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; color: var(--tomato-ink); }
 .pf-waiting-head b { color: var(--ink); font-size: var(--fs-lg); }
 .pf-waiting-head span { color: var(--text-secondary); font-size: var(--fs-sm); }
-.pf-diff { list-style: none; margin: 10px 0; padding: 8px 0; max-height: 340px; overflow: auto; border-radius: 10px; background: var(--fill); font: 400 var(--fs-sm)/1.5 var(--mono); }
-.pf-diff li { display: flex; gap: 10px; padding: 1px 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
-.pf-diff li span { flex-shrink: 0; width: 1ch; font-weight: 700; }
-.pf-diff .is-add { background: color-mix(in srgb, var(--success) 14%, transparent); }
-.pf-diff .is-add span { color: var(--success); }
-.pf-diff .is-del { background: color-mix(in srgb, var(--danger) 12%, transparent); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--danger) 50%, transparent); }
-.pf-diff .is-del span { color: var(--danger); text-decoration: none; }
-.pf-versions { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-.pf-versions summary { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px; border-radius: 10px; cursor: pointer; list-style: none; transition: background 160ms ease; }
-.pf-versions summary::-webkit-details-marker { display: none; }
-.pf-versions summary:hover { background: var(--fill); }
-.pf-versions small { width: 100%; color: var(--text-secondary); font-size: var(--fs-xs); }
-.pf-version-text { max-height: 260px; overflow: auto; margin: 6px 12px 12px; white-space: pre-wrap; font: 400 var(--fs-sm)/1.5 var(--mono); }
 
 /* Rows to fix (issues-view.js), after DLMI's data issues queue. */
 .fix-box { margin: 0 0 18px; border: 1.5px solid var(--border); border-radius: var(--r-card); background: var(--paper); }
@@ -3103,6 +3092,12 @@ html.dark .ib-st-person { background: #4a1210; color: #ffb4ab; }
 .ask-fit > span { color: var(--text-tertiary); }
 .ask-btns .run-btn { display: inline-flex; align-items: center; gap: 6px; width: auto; text-decoration: none; }
 .ask-msg.is-note { font-size: var(--fs-sm); color: var(--text-secondary); }
+/* 23 Dec 2026: Keep in my brand profile (it replaced Improve with AI). */
+.ask-keep { display: grid; gap: 6px; border-radius: 10px; background: var(--surface); border: 1px dashed var(--border); padding: 8px 10px; }
+.ask-keep small { display: flex; align-items: center; gap: 4px; color: var(--text-secondary); font-size: var(--fs-xs); font-weight: 600; }
+.ask-keep p { margin: 0; font-size: var(--fs-sm); }
+.ask-keep .secondary-btn { justify-self: start; display: inline-flex; align-items: center; gap: 6px; width: auto; }
+.ask-kept { display: inline-flex; align-items: center; gap: 4px; font-size: var(--fs-xs); color: #2f8a4c; font-weight: 600; }
 .ask-wait { display: flex; align-items: center; gap: 8px; font-size: var(--fs-sm); }
 .ask-wait .ask-stop { margin-left: auto; }
 .ask-spin { width: 16px; height: 16px; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--ink) 15%, transparent); border-top-color: var(--tomato); animation: ask-spin 0.8s linear infinite; flex: none; }

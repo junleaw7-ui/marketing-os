@@ -272,11 +272,19 @@
       </a></li>`;
     }).join('')}</ul>` : '<p class="ic-note">No messages in this period.</p>';
     const lateBadge = (r) => (r.late ? `<span class="ms-badge is-late">Late by ${fmtMins(r.mins - s.sla.minutes)}</span>` : `<span class="ms-badge${r.left <= 15 ? ' is-soon' : ''}">${fmtMins(r.left)} left</span>`);
+    // The name, with the phone number under it, as on Customers (23 Dec 2026).
+    const whoCell = (from) => {
+      const raw = String(from || '').replace(/\s*<[^>]*>\s*$/, '').trim();
+      const m = raw.match(/^(.*?)\s*(\+?\d[\d\s-]{6,}\d)$/);
+      const name = (m ? m[1] : raw).trim();
+      const phone = m ? m[2].trim() : '';
+      return `<b class="cu-who">${esc(oneLine(name || phone || 'Someone', 40))}</b>${name && phone ? `<small class="cu-sub">${esc(phone)}</small>` : ''}`;
+    };
     const queue = s.queue.length ? `
       <div class="dt-scroll ms-queue"><table class="dt-table">
         <thead><tr><th>Customer</th><th>App</th><th>Message</th><th>Waited</th><th>Standard</th><th></th></tr></thead>
         <tbody>${s.queue.map((r) => `<tr class="${r.late ? 'is-late' : ''}">
-          <td><b>${esc(oneLine(String(r.from || 'Someone').replace(/\s*<[^>]*>\s*$/, '') || 'Someone', 40))}</b></td>
+          <td>${whoCell(r.from)}</td>
           <td>${brandIcon(APPS[r.app].brand, 18, { label: APPS[r.app].name })}</td>
           <td class="ms-q-text">${r.paid ? `<span class="paid-tag">${licon('wallet', 12)} Says they paid</span> ` : ''}${esc(oneLine(r.text, 90))}</td>
           <td>${fmtMins(r.mins)}</td>
