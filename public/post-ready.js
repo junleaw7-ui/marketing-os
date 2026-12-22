@@ -100,5 +100,32 @@
     return { url: item.url, kind: item.kind === 'video' ? 'video' : 'photo', ...(slides ? { slides } : {}) };
   }
 
-  window.postReady = { html, mount, mediaFrom };
+  // The last button while it works (23 Dec 2026: with no sign, a second press
+  // posted the same post twice): a spinner and what it is doing, pressed only
+  // once, and an optional line under it. Returns a function that puts it back.
+  function busy(btn, label, { note } = {}) {
+    if (!btn) return () => {};
+    const was = btn.innerHTML;
+    btn.disabled = true;
+    btn.classList.add('is-busy');
+    btn.setAttribute('aria-busy', 'true');
+    btn.innerHTML = `<span class="pr-spin" aria-hidden="true"></span> ${esc(label)}`;
+    let line = null;
+    if (note) {
+      line = document.createElement('p');
+      line.className = 'pr-busy-note';
+      line.setAttribute('role', 'status');
+      line.textContent = note;
+      (btn.closest('.pr-acts') || btn).insertAdjacentElement('afterend', line);
+    }
+    return () => {
+      btn.disabled = false;
+      btn.classList.remove('is-busy');
+      btn.removeAttribute('aria-busy');
+      btn.innerHTML = was;
+      if (line) line.remove();
+    };
+  }
+
+  window.postReady = { html, mount, mediaFrom, busy };
 })();

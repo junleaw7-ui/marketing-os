@@ -497,7 +497,13 @@ to Instagram twice from two Post now approvals; `alreadyOut`,
 the same draft (or the same words and photo), and a second approval for an
 app it is already out on is refused at Approve, skipped at sending, and any
 left waiting are taken away every minute. Use again in Past posts makes a new
-draft, so posting again on purpose still works. Meta's errors reach the owner
+draft, so posting again on purpose still works. Since 23 Dec 2026 (a post went
+out twice on Railway from two presses of Post now: the button showed nothing
+while it worked) an approval already set for later, or approved a moment ago,
+also counts at Prepare and Approve (`alreadyOut(item, { waiting: true })`);
+the posting clock never sends one approval twice at once (`inFlight`); the
+last button says Posting… with a spinner, and the Post window can't be closed
+or opened a second time while it works (`postReady.busy`). Meta's errors reach the owner
 in plain English (`plainError`, `locale=en_US`); Meta's own words stay in the
 server log. Use this refuses words with a [NEED: …] gap or that are the
 assistant asking for details.

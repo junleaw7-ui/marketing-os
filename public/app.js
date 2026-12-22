@@ -5034,8 +5034,10 @@ function wirePostCards(el, plan, client, rerender, sched = {}) {
           at = new Date(input.value).toISOString();
         }
         const btn = card.querySelector('.po-go');
-        btn.disabled = true;
-        try { await sendPost({ t, at, sched, client, card, done: rerender }); } finally { btn.disabled = false; }
+        if (btn.disabled) return;
+        // Shows it is working until the Post window is up (23 Dec 2026).
+        const idle = postReady.busy(btn, 'Getting it ready…');
+        try { await sendPost({ t, at, sched, client, card, done: rerender }); } finally { idle(); }
       },
       // A scheduled post: a new time (also how a failed one is tried again), or cancel.
       'out-move': () => openMoveScheduled(t.post.when.out, rerender),
@@ -5680,12 +5682,18 @@ async function readFileBase64(file) {
   });
 }
 
+let schedOpening = false;
 async function openScheduleForm(draftFile, body, opts = {}) {
-  const [st, library] = await Promise.all([loadScheduleStatus(), postableMedia()]);
+  if (schedOpening || document.getElementById('sched-modal')) return;
+  schedOpening = true;
+  let st;
+  let library;
+  try { [st, library] = await Promise.all([loadScheduleStatus(), postableMedia()]); } finally { schedOpening = false; }
   const { text, alt } = postableText(body);
   let actionId = '';
-  const old = document.getElementById('sched-modal');
-  if (old) old.remove();
+  // A Post window already open (a second press of Post): that one stays, and
+  // no second post is prepared beside it.
+  if (document.getElementById('sched-modal')) return;
   const wrap = document.createElement('div');
   wrap.className = `sched-modal${opts.now ? ' is-now' : ''}`;
   wrap.id = 'sched-modal';
@@ -5760,8 +5768,13 @@ async function openScheduleForm(draftFile, body, opts = {}) {
     refreshMenuCounts();
   };
   let release = () => {};
+  // While Post now / Schedule it is on its way, the window stays: closing it
+  // then said "Not posted" about a post already going out, and a second Post
+  // put it out twice (23 Dec 2026).
+  let sending = false;
   // Closed after Check but before Post now / Schedule it: say plainly that nothing went out.
   const close = async (quiet) => {
+    if (sending) { showToast('Posting now. Wait a moment: the window closes by itself when it is done.', 'error'); return; }
     const checked = Boolean(actionId) && quiet !== true;
     await discard();
     wrap.remove();
@@ -5904,16 +5917,26 @@ async function openScheduleForm(draftFile, body, opts = {}) {
       if (ack && !ack.checked) { fieldError(ack, 'Tick the box to confirm you read the brand check.'); return; }
       const signOff = checkEl.querySelector('#sched-signoff');
       if (signOff && !signOff.checked) { fieldError(signOff, 'Tick the sign-off box first.'); return; }
-      go.disabled = true;
+      if (sending) return;
+      sending = true;
+      // The button itself says it is working (23 Dec 2026: with no sign of it,
+      // a second press posted the same post twice).
+      const idle = postReady.busy(go, workerAsks(a) ? 'Asking the owner…' : view.postNow ? 'Posting…' : 'Scheduling…', {
+        note: view.postNow && view.media && view.media.kind === 'video' ? 'A video can take a minute or two. This window closes by itself when it is out.' : '',
+      });
+      const back = checkEl.querySelector('#sched-back');
+      if (back) back.disabled = true;
+      const stopBusy = () => { sending = false; idle(); if (back) back.disabled = false; };
       if (workerAsks(a)) {
         try {
           await askOwnerFor(actionId);
+          sending = false;
           actionId = ''; // waiting for the owner now: closing must not take it away
           wrap.remove();
           release();
           state.history = null;
           router();
-        } catch (err) { go.disabled = false; showToast(err.message, 'error'); }
+        } catch (err) { stopBusy(); showToast(err.message, 'error'); }
         return;
       }
       try {
@@ -5921,6 +5944,7 @@ async function openScheduleForm(draftFile, body, opts = {}) {
           decision: 'approve', confirm: true, acknowledgeWarnings: Boolean(ack && ack.checked), signedOff: Boolean(signOff && signOff.checked),
         });
         actionId = '';
+        sending = false;
         const st2 = res.action.status;
         if (!['scheduled', 'published'].includes(st2)) {
           wrap.remove();
@@ -5937,7 +5961,7 @@ async function openScheduleForm(draftFile, body, opts = {}) {
         refreshMenuCounts();
         router();
       } catch (err) {
-        go.disabled = false;
+        stopBusy();
         showToast(err.message, 'error');
         if (!actionId) { checkEl.hidden = true; editEl.hidden = false; wrap.classList.remove('is-ready'); wrap.querySelector('#sched-title').textContent = 'Post this'; }
       }

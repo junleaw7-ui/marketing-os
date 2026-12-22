@@ -155,7 +155,7 @@ function createPublisher({ root, actions, settings, labelFor, paused = () => fal
     if (caption.length > 2200) return { error: 'The text is longer than Instagram allows (2,200 characters).' };
     const where = Array.isArray(platforms) ? [...new Set(platforms)] : [];
     if (!where.length || where.some((p) => !PLATFORMS.includes(p))) return { error: 'Pick Facebook, Instagram, or both.' };
-    const twice = draft ? alreadyOutWhy({ id: '', business, draft, payload: { platforms: where } }) : '';
+    const twice = draft ? alreadyOutWhy({ id: '', business, draft, payload: { platforms: where } }, { waiting: true }) : '';
     if (twice) return { error: twice, status: 409 };
     if (where.includes('instagram') && (caption.match(/#[^\s#]+/g) || []).length > 30) return { error: 'Instagram allows up to 30 hashtags.' };
     const when = postNow ? now() : Date.parse(scheduledAt);
@@ -256,26 +256,38 @@ function createPublisher({ root, actions, settings, labelFor, paused = () => fal
   // Instagram twice, and a third waited for its OK). The same post is the same
   // draft, or with no draft the same words and photo. Use again in Past posts
   // makes a new draft, so posting again on purpose still works.
+  // Approvals being sent this moment (tick), so no other run sends them too.
+  const inFlight = new Set();
   const samePost = (a, b) => a.id !== b.id && (a.business || '') === (b.business || '')
     && (a.draft ? a.draft === b.draft : Boolean((a.payload || {}).caption) && (a.payload || {}).caption === (b.payload || {}).caption && (a.payload || {}).mediaHash === (b.payload || {}).mediaHash);
   // The apps this post is already out on (or going out on right now) through
-  // another approval: { action, platforms, at, going } or null.
-  function alreadyOut(item) {
+  // another approval: { action, platforms, at, going, waiting } or null.
+  // waiting (at Prepare and Approve, 23 Dec 2026): an approval already
+  // scheduled for its time counts too. Two Post now presses a second apart
+  // put the same post out twice, because the first was approved but not yet
+  // "sending" when the second came. Not used while posting, so two old
+  // approvals of the same post never hold each other back.
+  function alreadyOut(item, { waiting = false } = {}) {
     const want = ((item.payload || {}).platforms) || [];
     for (const a of actions.list(item.business || '')) {
       if (a.connector !== CONNECTOR || !samePost(item, a)) continue;
       const ap = a.payload || {};
       const out = a.status === 'published' ? (ap.platforms || []) : Object.keys(ap.posted || {});
-      const going = a.status === 'running' || (a.status === 'scheduled' && ap.sending) ? (ap.platforms || []) : [];
-      const hit = want.filter((x) => out.includes(x) || going.includes(x));
-      if (hit.length) return { action: a, platforms: hit, at: a.updatedAt || a.decidedAt || a.createdAt, going: !hit.some((x) => out.includes(x)) };
+      const going = a.status === 'running' || (a.status === 'scheduled' && (ap.sending || inFlight.has(a.id))) ? (ap.platforms || []) : [];
+      const later = waiting && a.status === 'scheduled' ? (ap.platforms || []) : [];
+      const hit = want.filter((x) => out.includes(x) || going.includes(x) || later.includes(x));
+      if (hit.length) {
+        const isGoing = hit.some((x) => going.includes(x)) || (later.length && Date.parse(ap.scheduledAt) <= now() + NOW_WINDOW_MS);
+        return { action: a, platforms: hit, at: a.updatedAt || a.decidedAt || a.createdAt, going: !hit.some((x) => out.includes(x)) && isGoing, waiting: !hit.some((x) => out.includes(x)) && !isGoing, when: ap.scheduledAt };
+      }
     }
     return null;
   }
-  function alreadyOutWhy(item) {
-    const h = alreadyOut(item);
+  function alreadyOutWhy(item, opts) {
+    const h = alreadyOut(item, opts);
     if (!h) return '';
     const apps = h.platforms.map(nice).join(' and ');
+    if (h.waiting) return `This post is already set to go out on ${apps} on ${localTime(h.when)}, so it was not set a second time. To change the time, use Change the time on the post.`;
     if (h.going) return `This post is going out on ${apps} right now, so it was not posted a second time.`;
     return `This post already went out on ${apps} on ${localTime(h.at)}, so it was not posted again. To post it again on purpose, open Past posts and press Use again.`;
   }
@@ -417,10 +429,12 @@ function createPublisher({ root, actions, settings, labelFor, paused = () => fal
   }
 
   // Every minute (and right after an approval): post what is due. Never
-  // while paused. One run at a time.
+  // while paused. One run at a time: a waiter that wakes to find another
+  // run already started waits again (23 Dec 2026: two waiters could both
+  // start, and the second could pick up a post the first was still sending).
   let running = null;
   async function tick({ id } = {}) {
-    if (running) { await running; if (!id) return; }
+    while (running) { await running; if (!id) return; } // eslint-disable-line no-await-in-loop
     running = (async () => {
       // Approvals left waiting for a post that is already out: taken away.
       if (!id) {
@@ -437,10 +451,13 @@ function createPublisher({ root, actions, settings, labelFor, paused = () => fal
           actions.update(a.id, 'failed', { by: 'Marketing OS', result: 'Missed its time: Marketing OS was not running then. Pick a new time to post it.' });
           continue;
         }
-        try { await publish(a); } catch (err) { actions.update(a.id, 'failed', { by: 'Marketing OS', result: `Not posted: ${err.message}` }); } // eslint-disable-line no-await-in-loop
+        if (inFlight.has(a.id)) continue;
+        inFlight.add(a.id);
+        try { await publish(a); } catch (err) { actions.update(a.id, 'failed', { by: 'Marketing OS', result: `Not posted: ${err.message}` }); } finally { inFlight.delete(a.id); } // eslint-disable-line no-await-in-loop
       }
     })();
-    try { await running; } finally { running = null; }
+    const mine = running;
+    try { await mine; } finally { if (running === mine) running = null; }
   }
 
   // Meta's numbers for this business's published posts, on request (a read).

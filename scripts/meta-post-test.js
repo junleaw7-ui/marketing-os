@@ -356,6 +356,30 @@ async function setup(opts = {}) {
     await t.tick({ id: one.action.id });
     check('a different post is not touched', t.actions.read(other.action.id).status === 'pending');
   }
+  console.log('A second press right after the first is refused (23 Dec 2026)');
+  {
+    const t = await setup();
+    const make = () => t.pub.prepare({ business: '', text: 'Pressed twice', platforms: ['facebook'], postNow: true, media: { name: 'a.png', base64: PNG } });
+    const one = await make();
+    const two = await make();
+    await t.approve(one.action.id); // approved, not sent yet: the gap the second press fell into
+    const why = t.pub.alreadyOutWhy(t.actions.read(two.action.id), { waiting: true });
+    check('an approval just made counts at the next Approve', /going out on Facebook right now/.test(why));
+    check('while posting, an approval waiting its turn does not hold another back', t.pub.alreadyOutWhy(t.actions.read(two.action.id)) === '');
+    await Promise.all([t.tick({ id: one.action.id }), t.tick({ id: one.action.id }), t.tick()]);
+    const posts = t.meta.calls.filter((c) => c.method === 'POST' && c.path === 'PAGE/photos' && c.body.get('published') !== 'false').length;
+    check('three runs of the clock at once post it once', posts === 1 && t.actions.read(one.action.id).status === 'published');
+  }
+  {
+    const t = await setup();
+    const at = new Date(t.getClock() + 3600 * 1000).toISOString();
+    const make = () => t.pub.prepare({ business: '', text: 'Set for later', platforms: ['instagram'], scheduledAt: at, media: { name: 'a.png', base64: PNG } });
+    const one = await make();
+    const two = await make();
+    await t.approve(one.action.id);
+    check('the same post already set for later is not set again', /already set to go out on Instagram/.test(t.pub.alreadyOutWhy(t.actions.read(two.action.id), { waiting: true })));
+  }
+
   console.log("Meta's errors in plain words");
   check('fetch failed becomes a sentence', plainError(new Error('fetch failed')) === 'The connection to Meta dropped before it was posted.');
   check("Instagram's video format code is explained", /does not take this video/.test(plainError(Object.assign(new Error('x'), { code: 352, subcode: 2207026 }))));

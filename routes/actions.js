@@ -166,7 +166,7 @@ module.exports = function actionsRoutes(d) {
     // The same post already out on that app (a second Post now, an old
     // approval still waiting): never posted twice, and this one is taken away.
     if (decision === 'approve' && item.connector === d.POSTS_CONNECTOR && item.status === 'pending' && d.SCHEDULER.alreadyOutWhy) {
-      const twice = d.SCHEDULER.alreadyOutWhy(item);
+      const twice = d.SCHEDULER.alreadyOutWhy(item, { waiting: true });
       if (twice) {
         await d.ACTIONS.decide(item.id, 'reject', null, 'Marketing OS');
         d.ACTIONS.mark(item.id, { result: `Taken away: ${twice}` });
