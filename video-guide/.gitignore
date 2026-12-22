@@ -3,3 +3,4 @@ out/
 public/
 storyboard/shots/
 *.mp4
+!marketing-os-guide.mp4

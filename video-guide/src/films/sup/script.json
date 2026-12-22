@@ -1,0 +1,72 @@
+[
+ {
+  "id": "p01",
+  "name": "Title",
+  "text": "Marketing O.S. An AI marketing assistant for small businesses in Malaysia. A capstone project by Aw Jun Le."
+ },
+ {
+  "id": "p02",
+  "name": "The problem",
+  "text": "Small shop owners told us the same things. They have no time to post, they do not know what to post, and they are afraid one wrong price or claim will hurt the shop. Most have no marketing team. Marketing O.S. was built from those problems."
+ },
+ {
+  "id": "p03",
+  "name": "How it works",
+  "text": "Behind the screen, twenty-four marketing skills sit in four stages. For each job, the server builds the prompt from the shop's brand profile, its checked facts and its memory, and Claude writes a draft. No model can post, send or spend. Every post waits for the owner's Approve."
+ },
+ {
+  "id": "p04",
+  "name": "What it makes",
+  "text": "Here is what it really makes, for AP Hair, a hair care shop in Ipoh. Everything you see next came out of the system."
+ },
+ {
+  "id": "p05",
+  "name": "A caption",
+  "text": "For a video post about an oily scalp, it wrote this Instagram caption in the shop's own voice. The product, its sizes, the phone number and the address all come from the shop's checked facts, with a line in Chinese for its customers. It also says what to check before posting."
+ },
+ {
+  "id": "p06",
+  "name": "A week plan",
+  "text": "Plan my week laid out the posts for the week around the twelve twelve sale day, from what had and had not gone out, with a short reason for each, and how sure it is."
+ },
+ {
+  "id": "p07",
+  "name": "Photos",
+  "text": "From one photo of the real product, Gemini made these new scenes: a bathroom shelf in the morning, and a Christmas gift. The product comes from the shop's own photo. Only the scene around it is new."
+ },
+ {
+  "id": "p08",
+  "name": "Ad film plan",
+  "text": "A video post becomes a fifteen-second Ad film. It sketches three openings to choose from, then plans every shot on one sheet, so the same woman, room and light hold from shot to shot."
+ },
+ {
+  "id": "p09",
+  "name": "The Ad film",
+  "text": "This is the first real Ad film: seven Kling clips, joined with music and the shop's logo at the end. Versions A, B and C open in three different ways, ready to test against each other."
+ },
+ {
+  "id": "p10",
+  "name": "A reply",
+  "text": "A customer asked on Instagram: do you ship to Singapore? It drafted this reply from the shop's own facts, and sorted the message under order and delivery. The facts say nothing about Singapore, so that part is left as a gap for the owner, never guessed."
+ },
+ {
+  "id": "p11",
+  "name": "Competitor ad",
+  "text": "The owner saved this ad from a competitor. Gemini watched it, and Claude broke it down: the hook, when the product appears, the structure, and an idea for the shop's own version, without copying their words."
+ },
+ {
+  "id": "p12",
+  "name": "Insights",
+  "text": "Insights counts the shop's own records, and picks what to do first by fixed rules. Here, reply to ten messages. The model never supplies a number."
+ },
+ {
+  "id": "p13",
+  "name": "Brand check",
+  "text": "Before anything goes out, the brand check reads the exact words, by fixed rules. The real drafts here pass. A risky line we typed to test it is stopped on four points: a promise, a medical claim, a call for tags, and a price the shop never gave. Then the owner approves."
+ },
+ {
+  "id": "p14",
+  "name": "Close",
+  "text": "Marketing O.S. The owner types a few words, the system does the marketing work, and nothing goes out without the owner's yes. Thank you."
+ }
+]

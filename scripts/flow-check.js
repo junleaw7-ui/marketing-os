@@ -35,7 +35,8 @@ async function step(name, fn) {
   });
 
   await step('New post: a tile opens the form', async () => {
-    await page.locator('[data-new-post]').first().click();
+    // :visible: the phones' tab bar holds a hidden New post button too.
+    await page.locator('[data-new-post]:visible').first().click();
     await page.locator('.np-tile').first().click();
     await page.waitForSelector('.np-form');
   });
