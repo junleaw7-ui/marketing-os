@@ -275,6 +275,11 @@ async function renderSendingCard(box) {
 async function renderBackupCard(box) {
   const st = await fetchJson('/backups').catch(() => null);
   if (!box || !box.isConnected || !st) return;
+  // The online copy: no daily backup; the owner downloads everything instead.
+  if (st.off && st.download && (typeof isOwner !== 'function' || isOwner())) {
+    box.innerHTML = `<h2>Backup</h2><a class="secondary-btn" href="/backups/download" download>${licon('download', 16)} Download everything</a>`;
+    return;
+  }
   if (st.off) { box.hidden = true; return; }
   const size = st.last ? `${(st.last.bytes / 1048576).toFixed(st.last.bytes < 10485760 ? 1 : 0)} MB` : '';
   box.innerHTML = `

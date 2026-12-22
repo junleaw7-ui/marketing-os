@@ -55,9 +55,25 @@ const { appFiles } = require('./try-online');
   assert.strictEqual(online.used(), 0, 'a new day');
 
   // A team that signed in: no access code, and posting and sending pass on
-  // to the server (which checks each person's role there).
+  // to the server (which checks each person's role there), but only on a
+  // copy set to post (POSTING=1, 22 Dec 2026).
+  assert.throws(() => createOnline({ env: { ...env, POSTING: '1', OPEN: '1' }, root: tmp }), /POSTING=1 cannot be used with OPEN=1/);
+  {
+    const noPost = createOnline({ env, root: tmp, now: () => clock, teamOn: () => true });
+    const a3 = express();
+    a3.use(noPost.router);
+    a3.use((req, res) => res.json({ in: true }));
+    const s3 = a3.listen(0, '127.0.0.1');
+    await new Promise((r) => { s3.once('listening', r); });
+    const b3 = `http://127.0.0.1:${s3.address().port}`;
+    assert.strictEqual(noPost.posting, false);
+    assert.strictEqual((await fetch(`${b3}/schedule/prepare`, { method: 'POST', headers: { origin: site } })).status, 403, 'a team alone does not switch posting on');
+    assert.strictEqual((await fetch(`${b3}/webhooks/meta`, { method: 'POST' })).status, 403, 'nor Meta\'s webhook');
+    s3.close();
+  }
   let team = false;
-  const teamCopy = createOnline({ env, root: tmp, now: () => clock, teamOn: () => team });
+  const teamCopy = createOnline({ env: { ...env, POSTING: '1' }, root: tmp, now: () => clock, teamOn: () => team });
+  assert.strictEqual(teamCopy.posting, true);
   const openApp = express();
   openApp.use(teamCopy.router);
   openApp.use((req, res) => res.json({ in: true }));

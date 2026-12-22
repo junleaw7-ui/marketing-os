@@ -6,9 +6,12 @@
 //   the owner chose an open copy (OPEN=1, 13 Dec 2026: a demo anyone with
 //   the link can use, with no code and, unless DAILY_RUNS is set, no cap).
 // - Posting, sending and connected apps are refused, whatever keys are set.
-// - Once a team has turned on sign-in (team.js, the first admin types the
-//   access code to get there), the team's sign-in replaces the code and
-//   posting and sending work, each approved by a manager (ads by an admin).
+// - Posting from here (22 Dec 2026, the owner's choice: an always-on copy so
+//   scheduled posts go out with the computer off) needs BOTH the host's
+//   POSTING=1 and a team that signs in. With POSTING=1, /signup is open
+//   behind the access code: the first person becomes the owner, anyone after
+//   waits for the owner. Once someone signs in, the team's sign-in replaces
+//   the code. Without POSTING=1 nothing posts or sends, even with a team.
 // - Claude runs per day are capped (DAILY_RUNS, default 60), because they are
 //   paid for by the owner. Photos keep their own cap (media.dailyImages).
 // - The Claude program is started without the other keys in its environment
@@ -52,6 +55,8 @@ ${message ? `<p id="err" role="alert">${message}</p>` : ''}<button>Open</button>
 function createOnline({ env = process.env, root, now = Date.now, teamOn = () => false } = {}) {
   if (env.ONLINE !== '1') return null;
   const open = env.OPEN === '1';
+  const posting = env.POSTING === '1';
+  if (posting && open) throw new Error('POSTING=1 cannot be used with OPEN=1: a copy that posts needs the access code and a sign-in.');
   const code = String(env.ACCESS_CODE || '').trim();
   if (!open && code.length < MIN_CODE) throw new Error(`ONLINE=1 needs ACCESS_CODE with at least ${MIN_CODE} characters (or OPEN=1 for a copy anyone with the link can use).`);
   const origins = String(env.PUBLIC_URL || '').split(',').map((u) => u.trim()).filter(Boolean).map((u) => new URL(u).origin);
@@ -113,9 +118,10 @@ function createOnline({ env = process.env, root, now = Date.now, teamOn = () => 
     }
     // The browser names the page a change came from; only our own address may make one.
     // Meta's webhooks come with no page address; the server checks their signature.
-    const webhook = team && /^\/webhooks\//.test(req.path);
+    const live = team && posting; // may post, send and take Meta's webhooks
+    const webhook = live && /^\/webhooks\//.test(req.path);
     if (!webhook && req.method !== 'GET' && req.method !== 'HEAD' && !origins.includes(req.get('origin') || '')) return res.status(403).json({ error: 'Only the dashboard can do this.' });
-    if (!team && req.method !== 'GET' && OFF.some((re) => re.test(req.path))) return res.status(403).json({ error: OFF_MESSAGE });
+    if (!live && req.method !== 'GET' && OFF.some((re) => re.test(req.path))) return res.status(403).json({ error: posting ? 'Sign in first: posting from here needs the team\'s sign-in.' : OFF_MESSAGE });
     if (req.method === 'POST' && req.get('x-run-id') && req.path !== '/media/images' && used() >= dailyRuns) {
       return res.status(429).json({ error: 'Today\'s drafts are used up. Please come back tomorrow.' });
     }
@@ -127,7 +133,7 @@ function createOnline({ env = process.env, root, now = Date.now, teamOn = () => 
   const baseArgs = ['--setting-sources', 'project'];
   // Read only, plus the disk where attached files are kept.
   const runArgs = ['--tools', 'Read', '--strict-mcp-config', '--no-session-persistence', ...(env.DATA_DIR ? ['--add-dir', env.DATA_DIR] : [])];
-  return { router, origins, takeRun, childEnv, baseArgs, runArgs, used, open };
+  return { router, origins, takeRun, childEnv, baseArgs, runArgs, used, open, posting };
 }
 
 module.exports = { createOnline, OFF_MESSAGE };

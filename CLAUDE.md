@@ -910,10 +910,16 @@ PDFs sent along, only the API's web search for competitor and trend finds).
 Posting, sending, connected apps, ads, videos and the cut-out say "This
 needs Marketing OS installed on your own computer". It starts without the
 owner's customers, posts or photos. The owner's computer is not affected.
-Sign-up is off there (`signupOff` in `routes/team.js`), but if a team file is
-brought onto an online copy, its sign-in replaces the access code and
-posting and sending work again, each still approved (`online.js`); so never
-upload `actions/team.json` to it.
+**Posting online** (22 Dec 2026, the owner's choice: an always-on copy, so
+scheduled posts, Instagram's above all, go out with the computer off; plan
+in `docs/ONLINE.md`, "Posting from the online copy"): it needs both the
+host's `POSTING=1` (refused with `OPEN=1`) and a team that signs in; a team
+alone no longer switches it on. With `POSTING=1`, sign-up opens behind the
+access code and the first person becomes the owner (`signupOff` in
+`routes/team.js`); never upload `actions/team.json`. Meta's keys go in the
+host's variables only, and only one copy may hold a Page's keys. The owner
+downloads the volume as a `.tar.gz` (`GET /backups/download`, Settings →
+Backup); there is no daily backup online. Not yet run on Railway.
 Not yet run on a real host. The Railway set-up (`Dockerfile`) still works;
 `npm run try` (`scripts/try-online.js`) is a short try on the owner's
 computer, through a cloudflared link.

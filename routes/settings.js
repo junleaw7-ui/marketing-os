@@ -158,7 +158,22 @@ module.exports = function settingsRoutes(d) {
   });
 
   // The daily backup (backup.js): when the last one was made, and one now.
-  router.get('/backups', (req, res) => res.json(d.BACKUPS ? d.BACKUPS.status() : { off: true }));
+  router.get('/backups', (req, res) => res.json(d.BACKUPS ? d.BACKUPS.status() : { off: true, download: Boolean(d.ONLINE && process.env.DATA_DIR) }));
+  // The online copy keeps its data on the host's volume (DATA_DIR) and makes
+  // no daily backup: the owner downloads all of it as one .tar.gz
+  // (22 Dec 2026). Owner only; there is no .env on the volume.
+  router.get('/backups/download', (req, res) => {
+    const dir = process.env.DATA_DIR || '';
+    if (!d.ONLINE || !dir) return res.status(404).json({ error: 'On your own computer the daily backup is in Settings.' });
+    if (d.shownRole(req) !== 'admin') return res.status(403).json({ error: 'Only the owner can download everything.' });
+    const { spawn } = require('child_process');
+    const day = new Date().toISOString().slice(0, 10);
+    res.set({ 'Content-Type': 'application/gzip', 'Content-Disposition': `attachment; filename="marketing-os-${day}.tar.gz"`, 'Cache-Control': 'no-store' });
+    const tar = spawn('tar', ['-czf', '-', '--exclude=*.db', '--exclude=*.db-*', '-C', dir, '.'], { windowsHide: true });
+    tar.stdout.pipe(res);
+    tar.on('error', () => { if (!res.headersSent) res.status(500).end(); else res.end(); });
+    req.on('close', () => tar.kill());
+  });
   router.post('/backups/run', async (req, res) => {
     if (!d.fromDashboard(req)) return res.status(403).json({ error: 'Only the dashboard can do this.' });
     if (!d.BACKUPS) return res.status(400).json({ error: 'The online copy is not backed up here.' });

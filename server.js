@@ -355,7 +355,8 @@ app.use((req, res, next) => {
   if (!TEAM.on()) {
     // A new install opens on sign-up: the first person becomes the owner.
     // Not in the online copy (no sign-in there) or the look-only copy.
-    if (!ONLINE && !PREVIEW && req.method === 'GET' && (p === '/' || p === '/index.html')) return res.redirect('/signup');
+    // An online copy set to post (POSTING=1) does too, after its access code.
+    if ((!ONLINE || ONLINE.posting) && !PREVIEW && req.method === 'GET' && (p === '/' || p === '/index.html')) return res.redirect('/signup');
     req.member = TEAM_OWNER;
     return next();
   }
@@ -1908,7 +1909,7 @@ async function collectComments(business) {
 }
 async function collectNumbers() {
   // The online copy reads them only for a signed-in team (its own Meta keys).
-  if (collecting || (ONLINE && !TEAM.on())) return;
+  if (collecting || (ONLINE && !(TEAM.on() && ONLINE.posting))) return;
   collecting = true;
   try {
     for (const b of ['', ...listClients()]) {

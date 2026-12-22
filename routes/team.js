@@ -51,7 +51,8 @@ module.exports = function teamRoutes(d) {
   });
   // Sign up: the first person becomes the owner and is signed in; anyone after
   // waits until the owner lets them in (Settings → Team, Needs you, the bell).
-  const signupOff = () => d.ONLINE || d.PREVIEW;
+  // Online, sign-up opens only on a copy set to post (POSTING=1), behind its access code.
+  const signupOff = () => d.PREVIEW || (d.ONLINE && !d.ONLINE.posting);
   router.get('/signup', (req, res) => {
     if (signupOff()) return res.redirect('/');
     if (d.TEAM.whoFor(d.TEAM.tokenOf(req))) return res.redirect('/');
