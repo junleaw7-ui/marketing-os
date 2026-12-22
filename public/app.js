@@ -5082,12 +5082,7 @@ function wirePostCards(el, plan, client, rerender, sched = {}) {
         const text = box ? box.value.trim() : '';
         if (!text) { showToast('Type the words first.', 'error'); if (box) box.focus(); return; }
         try {
-          const res = await fetch(`/plan/tasks/${encodeURIComponent(t.id)}/own-words`, {
-            method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ clientName: client, text }),
-          });
-          const data = await res.json().catch(() => ({}));
-          if (!res.ok) throw new Error(data.error || 'Could not save the words.');
+          const data = await postDashboard(`/plan/tasks/${encodeURIComponent(t.id)}/own-words`, { clientName: client, text });
           const fin = await fetch(`/history/${encodeURIComponent(data.draft)}/finalize`, {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ finalText: text }),
