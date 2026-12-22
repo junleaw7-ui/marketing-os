@@ -1010,7 +1010,10 @@ a draft's prompt.
   Messenger messages) and send one message from a phone with the owner there.
 - AP Hair's own Page: `.env` on the owner's computer still holds a test
   Page. Put in AP Hair's Page ID, Page token and Instagram ID, then make
-  one real post with the owner there. No post has gone out for real yet.
+  one real post with the owner there. On 22 Dec 2026 the owner posted to
+  Facebook and Instagram (photo and Reels) and sent an email post through
+  Gmail for real on the test Page and Gmail, all working, then deleted the
+  test posts; nothing has gone out on AP Hair's own Page yet.
 - Advertise: built, but only tried with the pretend Meta (Test). The ad
   account is blocked. When there is one that works, follow "Advertise" in
   `docs/APP_SETUP.md` and run one small ad. Meta's own guide could not be
