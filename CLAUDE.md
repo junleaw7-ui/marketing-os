@@ -713,7 +713,9 @@ copy of the words (waiting at Words for Use this) and the same picture.
 Plans, advice and number notes are in Posts → **Advice and plans**; a
 draft's own page (`#/history?open=`) is still there for links. A post is made on its own card: **New post**'s **Write my draft**
 saves the brief on the post and opens Posts, where the words are written,
-edited and accepted with **Use this**; **Add a photo** opens the photo
+edited and accepted with **Use this**; a post with no words yet shows a box to
+type them in yourself, with **Write it for me** beside it (22 Dec 2026,
+`/plan/tasks/:id/own-words`); **Add a photo** opens the photo
 tools over the card. On Posts each post is one short row (app, topic, step
 dots, what it needs) that opens the card under it, one at a time. A card has
 four steps: Words, Picture (Video on a video post), Post, Results; the brand

@@ -1195,7 +1195,7 @@ function runSkillNow({ skillName, brief, clientName, referenceFile, taskId, refe
       // knows to try again (often with a shorter brief), not that it broke.
       const minutes = Math.round((connectorRun ? CONNECTOR_TIMEOUT_MS : TIMEOUT_MS) / 60000);
       if (err.killed) return done({ status: 504, error: `This took longer than ${minutes} minutes, so it was stopped. Nothing was saved. Try again: a shorter request is usually quicker.` });
-      return done({ status: 500, error: `${whyRunFailed(err, stdout, stderr) || 'The draft could not be written this time.'} Nothing was saved.${taskId ? ' You can also press Write it myself.' : ' Please try again.'}` });
+      return done({ status: 500, error: `${whyRunFailed(err, stdout, stderr) || 'The draft could not be written this time.'} Nothing was saved.${taskId ? ' You can also type the words yourself in the Words box.' : ' Please try again.'}` });
     }
 
     const timestampSlug = Date.now();

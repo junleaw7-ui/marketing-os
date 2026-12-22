@@ -4418,15 +4418,14 @@ function postWordsStep(t) {
   if (writing) {
     return postStepHtml('Words', 'now', `<p class="pw-loading" aria-live="polite">Writing<span class="dots"><span>.</span><span>.</span><span>.</span></span> <span class="pw-time" data-started="${writing}"></span></p>${RUNS.stepsHtml(job)}`);
   }
-  if (!w.draft && (state.ownWords || {})[t.id]) {
-    // Write it myself: the person's own words, no AI run.
+  if (!w.draft) {
+    // The person can type the words here, or let the AI write them.
+    const typed = (state.ownWords || {})[t.id];
     return postStepHtml('Words', 'now', `
-      <label class="pw-label" for="pwo-${escapeHtml(t.id)}">Your words</label>
-      <textarea class="pw-own output-editor" id="pwo-${escapeHtml(t.id)}" rows="7" spellcheck="true" placeholder="Type the words for this post">${escapeHtml((state.ownWords || {})[t.id] === true ? '' : state.ownWords[t.id])}</textarea>
-      <div class="studio-row">${postBtn('own-use', 'Use this', true)}<button type="button" class="link-btn" data-act="own-cancel">Let the AI write it</button></div>`)
+      <textarea class="pw-own output-editor" id="pwo-${escapeHtml(t.id)}" rows="6" spellcheck="true" aria-label="The words for this post" placeholder="Type the words here, or press ${isVideoTask(t) ? 'Write the caption' : 'Write it'}">${escapeHtml(typeof typed === 'string' ? typed : '')}</textarea>
+      <div class="studio-row">${postBtn('own-use', 'Use this', true)}${postBtn('write', isVideoTask(t) ? 'Write the caption for me' : 'Write it for me')}</div>`)
       .replace('class="post-step ', 'class="post-step post-step-wide ');
   }
-  if (!w.draft) return postStepHtml('Words', 'now', `<p>Not written yet.</p><div class="studio-row">${postBtn('write', isVideoTask(t) ? 'Write the caption' : 'Write it', true)}${postBtn('own-words', 'Write it myself')}</div>`);
   const editing = w.stage === 'draft' || (state.postEditing || {})[t.id];
   if (editing) {
     return postStepHtml('Words', 'now', `
@@ -5064,7 +5063,7 @@ function wirePostCards(el, plan, client, rerender, sched = {}) {
     const wordsDraft = t.post.words.draft;
     // Typed own words survive the card being drawn again.
     const own = card.querySelector('.pw-own');
-    if (own) own.addEventListener('input', () => { (state.ownWords = state.ownWords || {})[t.id] = own.value || true; });
+    if (own) own.addEventListener('input', () => { (state.ownWords = state.ownWords || {})[t.id] = own.value; });
     const actions = {
       draft: () => openSkillPanel(t.skill, { brief, ...fromPost }),
       // Photos & videos over this post: the owner picks the product photo,
@@ -5078,16 +5077,6 @@ function wirePostCards(el, plan, client, rerender, sched = {}) {
         openStudioSheet(rerender);
       },
       write: () => writePostWords(t, client, rerender),
-      'own-words': () => {
-        (state.ownWords = state.ownWords || {})[t.id] = true;
-        rerender();
-        const box = document.getElementById(`pwo-${t.id}`);
-        if (box) box.focus();
-      },
-      'own-cancel': () => {
-        if (state.ownWords) delete state.ownWords[t.id];
-        rerender();
-      },
       'own-use': async () => {
         const box = card.querySelector('.pw-own');
         const text = box ? box.value.trim() : '';
