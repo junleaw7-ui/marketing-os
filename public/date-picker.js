@@ -156,6 +156,20 @@
       this.trigger.addEventListener('click', (e) => { e.stopPropagation(); this._toggle(); });
 
       this._handleOutside = (e) => { if (!this.wrap.contains(e.target)) this._close(); };
+      // Floating popover: fixed to the screen at the trigger, kept on screen.
+      this._place = () => {
+        if (this.pop.hidden) return;
+        const t = this.trigger.getBoundingClientRect();
+        this.pop.classList.add('dtp-pop--float');
+        const h = this.pop.offsetHeight;
+        const w = this.pop.offsetWidth;
+        const below = window.innerHeight - t.bottom - 8;
+        const up = below < h + 6 && t.top > below;
+        this.pop.classList.toggle('dtp-pop--up', up);
+        this.pop.style.left = `${Math.max(8, Math.min(t.left, window.innerWidth - w - 8))}px`;
+        if (up) { this.pop.style.top = ''; this.pop.style.bottom = `${window.innerHeight - t.top + 6}px`; }
+        else { this.pop.style.bottom = ''; this.pop.style.top = `${t.bottom + 6}px`; }
+      };
       this._handleEsc     = (e) => { if (e.key === 'Escape') this._close(); };
 
       // Single delegated listener on the popover
@@ -255,23 +269,36 @@
     _open() {
       this.pop.hidden = false;
       this.trigger.setAttribute('aria-expanded', 'true');
-      // Flip upward if the popover would overflow the viewport
-      requestAnimationFrame(() => {
-        const r = this.pop.getBoundingClientRect();
-        this.pop.classList.toggle('dtp-pop--up', r.bottom > window.innerHeight - 16);
-      });
+      // Inside a window (a modal clips what sticks out): the popover floats
+      // over everything at the trigger's place, below it or above it,
+      // whichever has room (22 Dec 2026: it was cut off in Change the time).
+      this._floating = Boolean(this.wrap.closest('.mos-modal, .sched-modal, .ref-modal'));
+      if (this._floating) {
+        this._place();
+        window.addEventListener('scroll', this._place, true);
+        window.addEventListener('resize', this._place);
+      } else {
+        // Flip upward if the popover would overflow the viewport
+        requestAnimationFrame(() => {
+          const r = this.pop.getBoundingClientRect();
+          this.pop.classList.toggle('dtp-pop--up', r.bottom > window.innerHeight - 16);
+        });
+      }
       document.addEventListener('click',   this._handleOutside, true);
       document.addEventListener('keydown', this._handleEsc);
     }
 
     _close() {
       if (this.pop.hidden) return;
+      window.removeEventListener('scroll', this._place, true);
+      window.removeEventListener('resize', this._place);
       document.removeEventListener('click',   this._handleOutside, true);
       document.removeEventListener('keydown', this._handleEsc);
       this.pop.classList.add('dtp-pop--out');
       const done = () => {
         this.pop.hidden = true;
-        this.pop.classList.remove('dtp-pop--out', 'dtp-pop--up');
+        this.pop.classList.remove('dtp-pop--out', 'dtp-pop--up', 'dtp-pop--float');
+        this.pop.style.left = this.pop.style.top = this.pop.style.bottom = '';
         this.trigger.setAttribute('aria-expanded', 'false');
       };
       this.pop.addEventListener('animationend', done, { once: true });

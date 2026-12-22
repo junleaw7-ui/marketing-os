@@ -5739,7 +5739,9 @@ async function openScheduleForm(draftFile, body, opts = {}) {
   tomorrow9.setHours(9, 0, 0, 0);
   // The time the owner picked on the post card, if it is still ahead.
   const picked = Date.parse(opts.postAt || '');
-  const startAt = picked > Date.now() + 10 * 60 * 1000 ? picked : tomorrow9.getTime();
+  // Same rule as the server: at least 2 minutes ahead. Never swapped silently for another day.
+  const startAt = picked > Date.now() + 2 * 60 * 1000 ? picked : tomorrow9.getTime();
+  if (opts.postAt && startAt !== picked) opts.auto = false;
   // Tick the platform(s) the post was written for: the post card's platform,
   // else the draft's own "Platform:" line. Neither named: Facebook, as before.
   const platformLine = opts.platform || ((String(body || '').match(/^\s*\**\s*Platform\s*\**\s*:\s*(.+)$/im) || [])[1] || '');

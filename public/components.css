@@ -1236,6 +1236,7 @@ a.sc-chip:hover { color: var(--text-primary); }
   animation: dtpIn 140ms ease both;
 }
 .dtp-pop[hidden] { display: none; }
+.dtp-pop.dtp-pop--float { position: fixed; z-index: 2000; max-height: calc(100vh - 16px); overflow: auto; }
 .dtp-pop--up { top: auto; bottom: calc(100% + 6px); animation-name: dtpInUp; }
 .dtp-pop--out { animation-name: dtpOut; animation-duration: 120ms; }
 .dtp-pop--up.dtp-pop--out { animation-name: dtpOutUp; }
