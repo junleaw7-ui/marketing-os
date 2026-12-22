@@ -44,8 +44,9 @@ Set a monthly spending limit on the Claude account
 (Google Cloud billing → Budgets). Without a code, these limits are what
 protect your money.
 
-Not run on a real host yet: only on this computer (`npm run test:online`,
-`npm run test:claude-api-run`).
+Running on Railway since 18 Dec 2026, with AP Hair's made-up records on its
+volume; its tests are `npm run test:online` and `npm run test:claude-api-run`.
+Posting from it (below) has not been run there yet.
 
 ## Posting from the online copy (always on)
 

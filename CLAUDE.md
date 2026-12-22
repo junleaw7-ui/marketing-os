@@ -936,8 +936,9 @@ access code and the first person becomes the owner (`signupOff` in
 `routes/team.js`); never upload `actions/team.json`. Meta's keys go in the
 host's variables only, and only one copy may hold a Page's keys. The owner
 downloads the volume as a `.tar.gz` (`GET /backups/download`, Settings →
-Backup); there is no daily backup online. Not yet run on Railway.
-Not yet run on a real host. The Railway set-up (`Dockerfile`) still works;
+Backup); there is no daily backup online. Posting from it is not yet run
+on Railway. The copy itself has run on Railway since 18 Dec 2026 (`Dockerfile`,
+AP Hair's made-up records on the volume);
 `npm run try` (`scripts/try-online.js`) is a short try on the owner's
 computer, through a cloudflared link.
 
@@ -1024,7 +1025,10 @@ a draft's prompt.
   `connectors/meta-ads/boosts.js` first.
 - TikTok, YouTube and Google Ads (ads and uploads): built 13 Dec 2026, only
   tried against pretend apps. Apply for TikTok's and Google's reviews when
-  the owner decides (owner's choice: build in Test, apply later). Shopee and
+  the owner decides (owner's choice: build in Test, apply later). Google
+  retired Ads API developer tokens on 9 Sep 2026 (access now belongs to the
+  Google Cloud project); `connectors/google-ads/api.js` still sends
+  GOOGLE_ADS_DEVELOPER_TOKEN, so change that before a real Google ad. Shopee and
   Lazada report files: typed in for now; bring them in once a real report
   from each app has been seen.
 - Competitors: the Chrome button has only been tried on a lookalike page, not
