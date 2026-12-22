@@ -54,6 +54,9 @@ function meaningText(entry) {
 // merged, not scores (Supabase and Neon hybrid search guides; 60 is the
 // usual constant).
 const RRF_K = 60;
+// "layered": places kept for the owner's corrections, then for word matches.
+const CORRECTION_PLACES = 4;
+const WORD_PLACES = 6;
 function fuse(lists) {
   const total = new Map();
   for (const list of lists) list.forEach((r, k) => total.set(r.i, (total.get(r.i) || 0) + 1 / (RRF_K + k + 1)));
@@ -96,10 +99,12 @@ function bm25Scores(entries, queryTokens, k1 = 1.2, b = 0.75) {
 // Returns { text, label, selected } where selected lists the chosen entry
 // indexes (oldest first) and why each was chosen, for logs and tests.
 // options.mode: "tail" (last entries only, the first design), "retrieval"
-// (recent + word matching) or "hybrid" (recent + words and meaning merged).
-// options.meaning: for "hybrid", one meaning score per entry (meaning.js,
-// same order as parseMemory's entries); without it "hybrid" works as
-// "retrieval".
+// (recent + word matching), "hybrid" (recent + words and meaning merged) or
+// "layered" (21 Dec 2026): the owner's corrections first, then the best word
+// matches, then meaning for the places left (see below).
+// options.meaning: for "hybrid" and "layered", one meaning score per entry
+// (meaning.js, same order as parseMemory's entries); without it "hybrid"
+// works as "retrieval" and "layered" as corrections first, then words.
 function selectMemory(fullMemory, { skillName = '', brief = '' } = {}, options = {}) {
   const mode = options.mode || 'retrieval';
   const budget = options.budget || 15;
@@ -123,14 +128,33 @@ function selectMemory(fullMemory, { skillName = '', brief = '' } = {}, options =
       .sort((a, b) => b.score - a.score || b.i - a.i);
     // Hybrid: the closest older entries in meaning, as many as there are
     // places left, merged with the word list by their places in each.
-    const meaning = mode === 'hybrid' && Array.isArray(options.meaning) && options.meaning.length === total ? options.meaning : null;
-    const byMeaning = meaning
+    const meaning = (mode === 'hybrid' || mode === 'layered') && Array.isArray(options.meaning) && options.meaning.length === total ? options.meaning : null;
+    const allByMeaning = meaning
       ? older.map((entry, i) => ({ i, score: meaning[i] }))
         .filter((r) => Number.isFinite(r.score))
         .sort((a, b) => b.score - a.score || b.i - a.i)
-        .slice(0, budget - recentCount)
       : [];
-    const ranked = meaning ? fuse([byWords, byMeaning]) : byWords;
+    let ranked;
+    if (mode === 'layered') {
+      // Layered (21 Dec 2026). Meaning search scores a new brief closest to
+      // old briefs of the same shape ("WhatsApp broadcast to ... clients"),
+      // not to the owner's standing rule it needs ("open with Hi semua"),
+      // and merging both lists favoured notes both found. So: the owner's
+      // corrections (few, and rules for every later draft) compete only with
+      // each other for up to CORRECTION_PLACES, ranked by words and meaning;
+      // then the best WORD_PLACES word matches, which are rarely wrong; then
+      // meaning for the places left, which finds reworded notes.
+      const isCorrection = (i) => /^## .*\(correction\)/.test(older[i]);
+      // Without meaning (model not ready), places a word match leaves go to
+      // the newest corrections, so they still get in.
+      const newest = older.map((e, i) => i).filter(isCorrection).reverse().map((i) => ({ i }));
+      const corrections = [...fuse([byWords.filter((r) => isCorrection(r.i)), allByMeaning.filter((r) => isCorrection(r.i))]), ...newest]
+        .filter((r, k, a) => a.findIndex((x) => x.i === r.i) === k)
+        .slice(0, CORRECTION_PLACES);
+      ranked = [...corrections, ...byWords.slice(0, WORD_PLACES), ...allByMeaning, ...byWords.slice(WORD_PLACES)];
+    } else {
+      ranked = meaning ? fuse([byWords, allByMeaning.slice(0, budget - recentCount)]) : byWords;
+    }
     usedMeaning = Boolean(meaning);
     // Skip entries whose text repeats one already chosen (the same brief run
     // twice adds nothing), so repeats don't crowd out other matches.
@@ -174,4 +198,4 @@ const PAST_OFFER_RULE = [
   'give, write [NEED: ...] instead.',
 ].join('\n');
 
-module.exports = { selectMemory, briefExcerpt, tokenize, parseMemory, meaningText, fuse, RRF_K, PAST_OFFER_RULE };
+module.exports = { selectMemory, briefExcerpt, tokenize, parseMemory, meaningText, fuse, RRF_K, CORRECTION_PLACES, WORD_PLACES, PAST_OFFER_RULE };

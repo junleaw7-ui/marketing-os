@@ -80,6 +80,33 @@ function log(entries) {
     assert.ok(r.selected.some((s) => s.index === 5) && r.selected.some((s) => s.index === 9));
   });
 
+  // Layered (21 Dec 2026): an owner's correction that neither list ranks
+  // high still gets in; then word matches; then meaning.
+  const busy = Array.from({ length: 60 }, (_, i) => ['newsletter-and-broadcast', `WhatsApp broadcast to customers about hair mask number ${i}`]);
+  busy[3] = ['newsletter-and-broadcast (correction)', 'Original draft (x.md):\nHi there\n\nFounder asked for:\nEnd with Terima kasih\n\nFounder\'s final version:\nHi there, Terima kasih'];
+  busy[8] = ['reply-and-route', 'Customer complained the parcel arrived late'];
+  const busyText = log(busy);
+  const bq = { skillName: 'newsletter-and-broadcast', brief: 'WhatsApp broadcast to customers about new hair mask stock, and sorry for slow delivery' };
+  const bm = parseMemory(busyText).entries.map((e) => cosine(fakeVector(bq.brief), fakeVector(meaningText(e))));
+
+  await ok('layered: an owner correction gets a place even when word matches fill the list', () => {
+    const r = selectMemory(busyText, bq, { mode: 'layered', budget: 15, recent: 5, meaning: bm });
+    assert.ok(r.selected.some((s) => s.index === 3 && s.reason === 'relevant'));
+    assert.strictEqual(r.selected.length, 15);
+    for (let i = 55; i < 60; i++) assert.ok(r.selected.some((s) => s.index === i));
+  });
+
+  await ok('layered: meaning still fills a place after the word matches', () => {
+    const r = selectMemory(busyText, bq, { mode: 'layered', budget: 15, recent: 5, meaning: bm });
+    assert.ok(r.selected.some((s) => s.index === 8));
+  });
+
+  await ok('layered without meaning: corrections first, then words', () => {
+    const r = selectMemory(busyText, bq, { mode: 'layered', budget: 15, recent: 5, meaning: null });
+    assert.ok(r.selected.some((s) => s.index === 3));
+    assert.ok(!r.usedMeaning);
+  });
+
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mos-meaning-'));
   try {
     await ok('notes are read once: the second call takes their numbers from index.db', async () => {
@@ -108,7 +135,8 @@ function log(entries) {
 
     await ok('runSkill works out meaning first only in hybrid mode and passes it to the memory choice', () => {
       const server = require('./server-source').serverSource();
-      assert.ok(/function runSkill\(args, done\) \{\n  if \(MEMORY_SETTINGS\.mode !== 'hybrid'/.test(server));
+      assert.ok(/function runSkill\(args, done\) \{\r?\n  if \(!USES_MEANING/.test(server));
+    assert.ok(/const USES_MEANING = MEMORY_SETTINGS\.mode === 'hybrid' \|\| MEMORY_SETTINGS\.mode === 'layered'/.test(server));
       assert.ok(/selectMemory\(fs\.readFileSync\(memoryPath, 'utf8'\), \{ skillName, brief \}, \{ \.\.\.MEMORY_SETTINGS, meaning \}\)/.test(server));
       assert.ok(/index\.db/.test(fs.readFileSync(path.join(__dirname, '..', '.gitignore'), 'utf8')), 'index.db stays out of Git');
     });

@@ -17,8 +17,10 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { selectMemory, parseMemory, meaningText } = require('../memory');
-const HYBRID = process.argv.includes('--hybrid');
-const MODES = HYBRID ? ['tail', 'retrieval', 'hybrid'] : ['tail', 'retrieval'];
+const HYBRID = process.argv.includes('--hybrid') || process.argv.includes('--layered');
+// --layered adds "layered" (21 Dec 2026: corrections, then words, then meaning).
+const LAYERED = process.argv.includes('--layered');
+const MODES = [...(HYBRID || LAYERED ? ['tail', 'retrieval', 'hybrid'] : ['tail', 'retrieval']), ...(LAYERED ? ['layered'] : [])];
 
 const SIZES = [15, 50, 150];
 const DEPTHS = [3, 10, 20, 40, 80, 140];
@@ -146,8 +148,8 @@ for (const size of SIZES) {
       const { text, factIndex } = buildLog(size, fact, depth);
       const query = { skillName: fact.probe[0], brief: fact.probe[1] };
       for (const mode of MODES) {
-        const meaning = mode === 'hybrid' ? await meaningOf(text, query.brief) : undefined;
-        if (mode === 'hybrid' && !meaning) throw new Error('The meaning model did not load: hybrid can\'t be measured.');
+        const meaning = mode === 'hybrid' || mode === 'layered' ? await meaningOf(text, query.brief) : undefined;
+        if ((mode === 'hybrid' || mode === 'layered') && !meaning) throw new Error('The meaning model did not load: hybrid can\'t be measured.');
         const result = selectMemory(text, query, { ...OPTIONS, mode, meaning });
         const hit = result.selected.some((s) => s.index === factIndex);
         rows.push({ size, depth, fact: fact.id, difficulty: fact.difficulty, mode, hit });

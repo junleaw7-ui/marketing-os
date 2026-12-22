@@ -20,8 +20,10 @@ At the start of every session:
    get the 5 most recent plus older entries relevant to the brief, by its
    words (BM25) and by meaning (`memory.js`, `meaning.js`; 20 Dec 2026, the
    owner's choice). `settings.json` → `memory.mode`: `hybrid` (the default),
-   `retrieval` (words only) or `tail` (the last 15 only); restart after a
-   change.
+   `layered` (21 Dec 2026: the owner's corrections first, then the best word
+   matches, then meaning; it found 12 of 15 facts on a held-out set where
+   hybrid found 6), `retrieval` (words only) or `tail` (the last 15 only);
+   restart after a change.
 2. Read `memory/active-todos.md`.
 3. Read `BRAND.md` before producing any content.
 4. Do not read `memory/obsidian-vault/raw/` or `/wiki/` unless a skill's

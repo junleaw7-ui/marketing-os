@@ -131,6 +131,7 @@ memory/fits.json
 /scripts/eval-run.js
 /scripts/eval-run2.js
 /scripts/eval-sort.js
+/scripts/eval-memory-heldout.js
 /scripts/eval-site.js
 /scripts/image-compare.js
 /scripts/model-compare.js
