@@ -64,7 +64,7 @@
       return;
     }
     const tasks = (plan && plan.plan && plan.plan.tasks) || [];
-    const isOutNow = (t) => ['results', 'done'].includes(postRung(t));
+    const isOutNow = (t) => postRung(t) === 'done';
     const enter = el.hasAttribute('aria-busy') && !still();
     el.removeAttribute('aria-busy');
     el.classList.toggle('is-in', enter);
@@ -194,9 +194,9 @@
         ${open.length ? `<ul class="week-tasks">${open.map(row).join('')}</ul>` : none}
       </section>`;
   }
-  const rowHtml = (t, small, right) => `
+  const rowHtml = (t, small, right, href) => `
     <li class="post-card">
-      <a class="post-row hm-row" href="#/posts?open=${encodeURIComponent(t.id)}">
+      <a class="post-row hm-row" href="${href || `#/posts?open=${encodeURIComponent(t.id)}`}">
         <span class="post-apps">${postApps(t.platform).slice(0, 2).map((a) => brandIcon(a, 26)).join('')}</span>
         <span class="post-name"><b>${esc(t.topic)}</b>${small ? `<small>${esc(small)}</small>` : ''}</span>
         ${right}
@@ -205,11 +205,13 @@
     </li>`;
 
   /* ---- Out, and a person has to type the numbers ---- */
-  // Posts whose numbers come by themselves ask for nothing, so they are not here.
+  // Posts whose numbers come by themselves ask for nothing, so they are not
+  // here. The numbers are typed on Insights → Overview → Posts (22 Dec 2026:
+  // a post has no Results step).
   function resultsHtml(tasks) {
-    const list = tasks.filter((t) => postRung(t) === 'results' && !(t.post.results && t.post.results.auto));
+    const list = tasks.filter((t) => postRung(t) === 'done' && !(t.post.results && (t.post.results.auto || t.post.results.results)));
     if (!list.length) return '';
-    return `<section><h2 class="hm-h">How did it do?</h2><ul class="week-tasks">${list.map((t) => rowHtml(t, t.platform, '<span class="hm-step is-link">Add the numbers</span>')).join('')}</ul></section>`;
+    return `<section><h2 class="hm-h">How did it do?</h2><ul class="week-tasks">${list.map((t) => rowHtml(t, t.platform, '<span class="hm-step is-link">Add the numbers</span>', '#/insights?tab=posts')).join('')}</ul></section>`;
   }
 
   /* ---- Last week in one look (weekly.js; 21 Dec 2026) ----

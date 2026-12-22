@@ -3286,3 +3286,9 @@ html.dark .ib-st-person { background: #4a1210; color: #ffb4ab; }
 .load-error { display: flex; flex-direction: column; align-items: center; gap: 12px; }
 .load-error p { margin: 0; }
 .load-error .secondary-btn { display: inline-flex; align-items: center; gap: 6px; }
+
+/* Posts grouped by where they are (22 Dec 2026): To do, Ready to post,
+   Scheduled, Posted, each under a small heading with its count. */
+.post-group + .post-group { margin-top: 22px; }
+#view .post-group-h { margin: 0 0 6px; font-size: var(--fs-sm); font-weight: 600; color: var(--text-secondary); display: flex; align-items: baseline; gap: 6px; }
+.post-group-h span { font-weight: 500; font-variant-numeric: tabular-nums; }

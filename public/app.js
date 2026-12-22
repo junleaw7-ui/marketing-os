@@ -812,64 +812,6 @@ const DASHBOARD_DEFS = [
 
 // Home is in home-view.js.
 
-/* ---------- Quick results: one line of numbers (public/quick-results.js) ----------
- * "serum post 1.2k views 40 likes" is read by fixed rules, shown back as
- * what was read and which post, and saved only on Save. A number with no
- * word beside it, or a line that fits no post, is not saved.
- */
-const QR_LABEL = { views: 'views', likes: 'likes', comments: 'comments', replies: 'replies', orders: 'orders' };
-function quickResultsHtml() {
-  return `<div class="qr">
-    <form class="qr-form">
-      <input type="text" class="qr-input" aria-label="Type a post's numbers" placeholder="e.g. 1.2k views 40 likes" autocomplete="off" maxlength="200">
-      <button type="submit" class="secondary-btn">Read it</button>
-    </form>
-    <div class="qr-check" aria-live="polite" hidden></div>
-  </div>`;
-}
-function bindQuickResults(box, outPosts, done) {
-  const input = box.querySelector('.qr-input');
-  const check = box.querySelector('.qr-check');
-  const close = () => { check.hidden = true; check.innerHTML = ''; };
-  const nameOf = (t) => `${t.topic}${t.platform ? ` (${t.platform})` : ''}`;
-  box.querySelector('.qr-form').addEventListener('submit', (e) => {
-    e.preventDefault();
-    const text = input.value.trim();
-    if (!text) { input.focus(); return; }
-    const r = window.QUICK_RESULTS.parseQuickResults(text, outPosts.map((t) => ({ id: t.id, topic: t.topic, platform: t.platform })));
-    const read = Object.entries(r.numbers).map(([k, v]) => `<b>${v.toLocaleString('en-MY')}</b> ${QR_LABEL[k]}`).join(' · ');
-    if (!read) { check.hidden = false; check.innerHTML = `<p class="qr-problem">${escapeHtml(r.problem)}</p>`; return; }
-    const choices = r.matches.length ? r.matches : outPosts;
-    const pick = choices.length === 1
-      ? `<p class="qr-post">${licon('check', 16)} ${escapeHtml(nameOf(outPosts.find((t) => t.id === choices[0].id)))}</p><input type="hidden" class="qr-pick" value="${escapeHtml(choices[0].id)}">`
-      : `<label class="qr-post"><span>${r.matches.length ? 'Which one?' : escapeHtml(r.problem)}</span>
-          <select class="qr-pick"><option value="">Pick the post</option>${choices.map((c) => `<option value="${escapeHtml(c.id)}">${escapeHtml(nameOf(outPosts.find((t) => t.id === c.id)))}</option>`).join('')}</select></label>`;
-    check.hidden = false;
-    check.innerHTML = `<p class="qr-read">${read}</p>${pick}
-      <div class="qr-acts"><button type="button" class="ghost-btn" data-qr="cancel">Cancel</button><button type="button" class="run-btn" data-qr="save">Save</button></div>`;
-    check.querySelector('[data-qr="cancel"]').addEventListener('click', () => { close(); input.focus(); });
-    check.querySelector('[data-qr="save"]').addEventListener('click', async (ev) => {
-      const id = check.querySelector('.qr-pick').value;
-      if (!id) { fieldError(check.querySelector('.qr-pick'), 'Pick the post first.'); return; }
-      const t = outPosts.find((x) => x.id === id);
-      // Numbers typed before stay unless this line gives a new one.
-      const kept = {};
-      ['views', 'likes', 'comments', 'replies', 'orders', 'link'].forEach((k) => { if (t.results && t.results[k] !== undefined && t.results[k] !== null) kept[k] = t.results[k]; });
-      const btn = ev.currentTarget;
-      btn.disabled = true;
-      try {
-        await postDashboard(`/plan/tasks/${encodeURIComponent(id)}/results`, { clientName: state.activeClient, results: { ...kept, ...r.numbers } });
-        showToast(`Saved the numbers for ${t.topic}.`, 'success');
-        input.value = '';
-        done();
-      } catch (err) {
-        showToast(err.message || 'Could not save the numbers.', 'error');
-        btn.disabled = false;
-      }
-    });
-  });
-}
-
 /* ---------- New post from Home: a goal, a few questions, a draft ---------- */
 
 // The four ways to start a post. Each asks only what that kind of post needs,
@@ -4550,65 +4492,16 @@ function readResultFields(root) {
   const val = (c) => { const el = root.querySelector(c); return el ? el.value.trim() : ''; };
   return { views: val('.pr-views'), likes: val('.pr-likes'), comments: val('.pr-comments'), replies: val('.pr-replies'), orders: val('.pr-orders'), link: val('.pr-link') };
 }
-function resultsLine(r) {
-  const parts = [];
-  if (r.views !== null && r.views !== undefined) parts.push(`${fmtCount(r.views)} views`);
-  if (r.likes !== null && r.likes !== undefined) parts.push(`${fmtCount(r.likes)} likes`);
-  if (r.comments !== null && r.comments !== undefined) parts.push(`${fmtCount(r.comments)} comments`);
-  if (r.replies !== null && r.replies !== undefined) parts.push(`${fmtCount(r.replies)} replies`);
-  if (r.orders !== null && r.orders !== undefined) parts.push(`${fmtCount(r.orders)} orders or enquiries`);
-  return parts.join(' · ');
-}
-function postResultsStep(t) {
-  const res = t.post.results;
-  if (!res || !res.posted) return '';
-  const r = res.results;
-  const own = r && r.source === 'owner' ? r : {};
-  const v = (k) => (own[k] === null || own[k] === undefined ? '' : escapeHtml(String(own[k])));
-  const form = `
-    <div class="post-results-form" hidden>
-      <div class="post-results-fields">
-        ${resultFieldsHtml(t.platform, v)}
-      </div>
-      <label class="pr-link-label">Link to the post (optional)<input type="url" class="pr-link" placeholder="https://" value="${escapeHtml(own.link || '')}"></label>
-      <div class="studio-row">${postBtn('results-save', 'Save', true)}${r && r.source === 'owner' ? '<button type="button" class="link-btn" data-act="results-clear">Take the numbers off</button>' : ''}</div>
-    </div>`;
-  const when = r && r.at ? new Date(r.at).toLocaleDateString('en-MY', { day: 'numeric', month: 'short' }) : '';
-  // Comments sorted by AI (19 Dec 2026): the useful ones wait in Messages.
-  const c = t.comments;
-  const talk = c ? `<p class="post-comments">${licon('message-circle', 15)} <span><b>${c.useful} useful comment${c.useful === 1 ? '' : 's'}</b>${[c.questions && `${c.questions} question${c.questions === 1 ? '' : 's'}`, c.buying && `${c.buying} want${c.buying === 1 ? 's' : ''} to buy`, c.complaints && `${c.complaints} complaint${c.complaints === 1 ? '' : 's'}`].filter(Boolean).length ? ` (${[c.questions && `${c.questions} question${c.questions === 1 ? '' : 's'}`, c.buying && `${c.buying} want${c.buying === 1 ? 's' : ''} to buy`, c.complaints && `${c.complaints} complaint${c.complaints === 1 ? '' : 's'}`].filter(Boolean).join(', ')})` : ''}, ${c.notUseful} not useful${c.unsorted ? `, ${c.unsorted} still being read` : ''}.</span>${c.useful ? ` <a class="post-link" href="#/inbox?app=${/insta/i.test(t.platform || '') ? 'instagram' : 'facebook'}">Answer them</a>` : ''}</p>` : '';
-  if (r && r.source === 'meta') {
-    return postStepHtml('Results', 'done', `<p><b>${escapeHtml(resultsLine(r))}</b></p>${talk}<p class="post-hint">From ${/youtube|tiktok/i.test(t.platform || '') ? escapeHtml(/youtube/i.test(t.platform) ? 'YouTube' : 'TikTok') : 'your Page'}${when ? `, read ${escapeHtml(when)}` : ''}. Read again every hour.${r.link ? ` <a href="${escapeHtml(r.link)}" target="_blank" rel="noopener">Open the post</a>` : ''}</p>`);
-  }
-  if (r) {
-    return postStepHtml('Results', 'done', `<p><b>${escapeHtml(resultsLine(r))}</b></p><p class="post-hint">You typed these${when ? ` on ${escapeHtml(when)}` : ''}.${own.link ? ` <a href="${escapeHtml(own.link)}" target="_blank" rel="noopener">Open the post</a>` : ''}</p><button type="button" class="link-btn" data-act="results">Change the numbers</button>${form}`);
-  }
-  // Facebook and Instagram with the Page connected: read every hour, also
-  // when it was posted from the phone (found by its words and day, or by
-  // the link pasted here).
-  if (res.auto === 'link') {
-    return postStepHtml('Results', 'now', `<p>Paste the video’s link on the Post step. Its views, likes and comments then come by themselves, every hour.</p><button type="button" class="link-btn" data-act="results">Type them myself</button>${form}`);
-  }
-  if (res.auto) {
-    const linkBox = res.postedHere ? '' : `
-      <div class="pr-find">
-        <label class="pr-link-label">Not showing after a day? Paste the post’s link<input type="url" class="pr-find-link" placeholder="https://" value="${escapeHtml(t.post.when.link || '')}"></label>
-        <div class="studio-row">${postBtn('results-link', 'Save the link', false)}</div>
-      </div>`;
-    return postStepHtml('Results', 'now', `<p>Its views, likes and comments come from your Page by themselves, every hour.</p>${linkBox}<button type="button" class="link-btn" data-act="results">Type them myself</button>${form}`);
-  }
-  const intro = '<p>After a few days, type the views, likes and comments from the app you posted on.</p>';
-  return postStepHtml('Results', 'now', `${intro}<button type="button" class="secondary-btn post-btn" data-act="results">Add the numbers</button>${quickResultsHtml()}${form}`);
-}
-
-// One status ladder for every post, four steps (12 Dec 2026): Words, Picture
-// (or video), Post (the check, Now or At a time, Approve; scheduled is a state
-// of this step) and Results. The Post rung is the only place anything can
-// leave the business. 'done' means it is out and has its numbers.
-const LADDER = [['words', 'Words'], ['picture', 'Picture'], ['post', 'Post'], ['results', 'Results']];
+// One status ladder for every post, three steps: Words, Picture (or video)
+// and Post (the check, Now or At a time, Approve; scheduled is a state of
+// this step). The Post rung is the only place anything can leave the
+// business. 'done' means it is out. Results was a fourth step until 22 Dec
+// 2026 (the owner's choice): a post's numbers are seen and typed on Insights
+// → Overview → Posts, not on the post.
+const LADDER = [['words', 'Words'], ['picture', 'Picture'], ['post', 'Post']];
 function postRung(t) {
   const p = t.post;
-  if (t.done || t.stage === 'sent' || t.stage === 'done') return p.results && p.results.results ? 'done' : 'results';
+  if (t.done || t.stage === 'sent' || t.stage === 'done') return 'done';
   if (t.stage === 'scheduled' || t.stage === 'waiting' || t.stage === 'failed') return 'post';
   const wordsOk = !p.words.needed || p.words.stage === 'ready';
   if (!wordsOk) return 'words';
@@ -4648,7 +4541,6 @@ function trailOf(t, k) {
     if (p.prepared) return { verb: 'Sent for an OK', ...p.prepared };
     return null;
   }
-  if (k === 'results') return tr.results && { verb: tr.results.by === 'Meta' ? 'From Meta' : 'Typed', at: tr.results.at, by: tr.results.by === 'Meta' ? '' : tr.results.by };
   return null;
 }
 const trailWords = (x) => [x.verb, trailDay(x.at), x.by].filter(Boolean).join(' · ');
@@ -4676,7 +4568,7 @@ function postStatus(t) {
     return [at ? new Date(at).toLocaleString('en-MY', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : 'Scheduled', 'set'];
   }
   const rung = postRung(t);
-  if (rung === 'done' || rung === 'results') return [send ? 'Sent' : 'Posted', 'good'];
+  if (rung === 'done') return [send ? 'Sent' : 'Posted', 'good'];
   if (t.stage === 'waiting') return ['Waiting for your OK', 'todo'];
   if (rung === 'words') return [t.post.words.draft ? 'Read the words' : isVideoTask(t) ? 'Write the caption' : 'Write the words', 'todo'];
   if (rung === 'picture') {
@@ -4688,7 +4580,7 @@ function postStatus(t) {
   return [send ? 'Ready to send' : 'Ready to post', 'ready'];
 }
 // Nothing left to do before it goes out (or it already has).
-const postIsReady = (t) => t.stage !== 'failed' && (['results', 'done'].includes(postRung(t)) || t.stage === 'scheduled'
+const postIsReady = (t) => t.stage !== 'failed' && (postRung(t) === 'done' || t.stage === 'scheduled'
   || (postRung(t) === 'post' && !t.post.check.warnings.length));
 
 // The apps a post is for, as brand icon ids.
@@ -4710,7 +4602,7 @@ function postCardHtml(t, sched, { open: always = false } = {}) {
   // A post that is out shows the day it really went out, not the day it was
   // planned for; one whose day has passed without going out says late.
   const out = (t.post && t.post.when && t.post.when.out) || {};
-  const isOut = ['done', 'results'].includes(postRung(t));
+  const isOut = postRung(t) === 'done';
   const when = isOut && ['published', 'done', 'sent'].includes(out.status) && out.scheduledAt ? out.scheduledAt : t.postAt;
   const fmtDay = (v) => new Date(v).toLocaleDateString('en-MY', { weekday: 'short', day: 'numeric', month: 'short' });
   const late = !isOut && t.stage !== 'scheduled' && t.postAt && Date.parse(t.postAt) < new Date().setHours(0, 0, 0, 0);
@@ -4739,7 +4631,7 @@ function postBodyHtml(t, sched) {
         <div class="post-right">
           ${postTrailHtml(t)}
           <div class="post-steps">
-            ${postWordsStep(t)}${postWhenStep(t, sched)}${postResultsStep(t)}
+            ${postWordsStep(t)}${postWhenStep(t, sched)}
           </div>
           <div class="post-foot">
             <button type="button" class="link-btn week-remove">Remove this post</button>
@@ -4756,9 +4648,16 @@ function daysUntil(date) {
   return Math.round((Date.parse(`${date}T00:00:00Z`) - Date.UTC(today.getFullYear(), today.getMonth(), today.getDate())) / 864e5);
 }
 
-// Posts in one list (13 Dec 2026: posts have no campaign; a campaign is a
-// group of ads): the soonest post day first, then posts with no day, then
-// the ones whose day has passed.
+// Posts grouped by where they are (22 Dec 2026, the owner's choice: posted
+// with posted, ready with ready): To do, Ready to post, Scheduled, Posted,
+// each under a small heading with its count; an empty group is left out.
+// Inside a group: the soonest post day first, then posts with no day, then
+// the ones whose day has passed (13 Dec 2026: posts have no campaign).
+const POST_GROUPS = [['todo', 'To do'], ['ready', 'Ready to post'], ['set', 'Scheduled'], ['good', 'Posted']];
+function postGroupOf(t) {
+  const tone = postStatus(t)[1];
+  return tone === 'ready' || tone === 'set' || tone === 'good' ? tone : 'todo';
+}
 function postListHtml(plan, sched) {
   const at = (t) => {
     const left = daysUntil(t.postAt);
@@ -4766,7 +4665,13 @@ function postListHtml(plan, sched) {
   };
   const tasks = plan.tasks.map((t, i) => ({ t, at: at(t), i }))
     .sort((a, b) => a.at - b.at || a.i - b.i).map((x) => x.t);
-  return `<ul class="week-tasks">${tasks.map((t) => postCardHtml(t, sched)).join('')}</ul>`;
+  const sendOnly = (list) => list.length && list.every(isSendPost);
+  return POST_GROUPS.map(([key, label]) => {
+    const list = tasks.filter((t) => postGroupOf(t) === key);
+    if (!list.length) return '';
+    const name = sendOnly(list) ? { ready: 'Ready to send', good: 'Sent' }[key] || label : label;
+    return `<section class="post-group" data-group="${key}"><h2 class="post-group-h">${escapeHtml(name)} <span>${list.length}</span></h2><ul class="week-tasks">${list.map((t) => postCardHtml(t, sched)).join('')}</ul></section>`;
+  }).join('');
 }
 
 /* ---------- Words step on the card ---------- */
@@ -5137,35 +5042,12 @@ function wirePostCards(el, plan, client, rerender, sched = {}) {
       'out-cancel': () => cancelScheduled(t.post.when.out, rerender),
       // Pay to show this post to more people (boost-view.js).
       advertise: () => openAdvertise({ links: [...((t.post.when.out && t.post.when.out.links) || []), ...(t.post.when.link ? [t.post.when.link] : [])], draft: wordsDraft || '', app: adAppOf(t.platform), text: t.topic || '' }),
-      results: () => {
-        const box = card.querySelector('.post-results-form');
-        box.hidden = !box.hidden;
-        if (!box.hidden) box.querySelector('input').focus();
-      },
-      'results-save': async () => {
-        await postDashboard(`/plan/tasks/${encodeURIComponent(t.id)}/results`, { clientName: client, results: readResultFields(card) });
-        showToast('Saved. It counts on the Insights page.', 'success');
-        rerender();
-      },
-      'results-link': async () => {
-        const link = card.querySelector('.pr-find-link').value.trim();
-        await patch(t.id, { link });
-        showToast(link ? 'Saved. Its numbers show here after the next hourly read.' : 'Link taken off.', 'success');
-        rerender();
-      },
-      'results-clear': async () => {
-        await postDashboard(`/plan/tasks/${encodeURIComponent(t.id)}/results`, { clientName: client, results: null });
-        rerender();
-      },
     };
     card.addEventListener('click', async (e) => {
       const btn = e.target.closest('[data-act]');
       if (!btn || !actions[btn.dataset.act]) return;
       try { await actions[btn.dataset.act](); } catch (err) { showToast(err.message || 'Something went wrong.', 'error'); }
     });
-    // The numbers in one typed line, on this post's Results step.
-    const qr = card.querySelector('.qr');
-    if (qr) bindQuickResults(qr, [t], rerender);
     card.querySelector('.post-row').addEventListener('click', () => {
       const now = !card.classList.contains('is-open');
       const top = card.getBoundingClientRect().top;

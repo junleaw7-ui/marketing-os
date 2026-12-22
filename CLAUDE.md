@@ -266,9 +266,9 @@ Insights tables download as CSV; open pages
 refresh their counts by themselves (`live.js`, off in the online copy); phones
 get a tab bar along the bottom (Home, Posts, New post, Messages, Menu since 19
 Dec 2026) and an app manifest; **Save for later** on New
-post, with a Needs you reminder after two days; and a post's Results
-step reads its numbers from one typed line by fixed rules (`public/quick-results.js`), shown
-back before Save. The Skill map and Pipeline chart pages were removed, and
+post, with a Needs you reminder after two days. (A post's Results step read
+its numbers from one typed line, `public/quick-results.js`; since 22 Dec 2026
+there is no Results step and that parser is on no page.) The Skill map and Pipeline chart pages were removed, and
 View as, team chat alerts and the Insights Team tab (built for a department)
 were removed on 13 Dec.
 
@@ -537,7 +537,7 @@ has left (checked at Check and again at Approve), on top of the pot and
 app caps. Ads → Campaigns shows each one's spend, reach, clicks, messages and
 cost per result (added up from the apps; a number no app gave is "–"), and
 Keep, Stop or Add money by fixed rules; Stop stops its ads, Add money is
-the owner's. Once a post is out, its **Results** (views, likes,
+the owner's. Once a post is out, its numbers (views, likes,
 comments) come by themselves (13 Dec 2026), read by the server every hour
 (`collectNumbers` in `server.js`, read-only, never for a skill): Meta's
 numbers for posts Marketing OS published and for every other recent post on
@@ -720,11 +720,15 @@ type them in yourself, with **Write it for me** beside it (22 Dec 2026,
 `/plan/tasks/:id/own-words`); **Add a photo** opens the photo
 tools over the card. On Posts each post is one short row (app, topic, step
 dots, what it needs) that opens the card under it, one at a time. A card has
-four steps: Words, Picture (Video on a video post), Post, Results; the brand
+three steps: Words, Picture (Video on a video post), Post (Results was taken
+off on 22 Dec 2026, the owner's choice: a post's numbers show and are typed
+on Insights → Overview → Posts, and Home's How did it do? opens there); the brand
 check is inside Post (above the button, run again before anything goes out),
 and At a time says it goes out only while Marketing OS is running.
-They are one list, the soonest post day first and passed ones last, with
-no headings. Posts lists every post of any week that has not gone out yet,
+They are grouped by where they are (22 Dec 2026, the owner's choice): To
+do, Ready to post (Ready to send), Scheduled and Posted (Sent), each under a
+small heading with its count (`POST_GROUPS` in `public/app.js`); inside a
+group the soonest post day first and passed ones last. Posts lists every post of any week that has not gone out yet,
 the week being planned and posts out in the last 7 days (`onPostsPage` in
 `server.js`; 19 Dec 2026, the owner's choice, so a weekend's posts stay once
 Monday's week is planned and every Open link finds its post); older posts
@@ -793,8 +797,7 @@ messages in every language with real Claude.
 the hourly numbers (`readComments` in `connectors/meta-post/publisher.js`) and
 sorted by the same AI read into question, buying, complaint, praise or noise:
 useful ones (question, buying, complaint) go to the Inbox and Customers and
-feed customer topics; the post's Results step counts them with **Answer
-them**. Comments are never answered by AI.
+feed customer topics, where they are answered. Comments are never answered by AI.
 **Customers are linked records** (`docs/DATA_MODEL.md`, an ER diagram): each
 customer links to their messages, comments, what they want (product, problem,
 budget or price worry, open question and when, newest first, each with the
