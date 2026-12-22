@@ -129,9 +129,13 @@ function postResults({ tasks = [], actions = [], insights = [], textOf = () => '
     const r = meta
       ? { source: 'meta', views: meta.views, likes: meta.likes, comments: meta.comments, at: meta.at, link: (found[0] && found[0].link) || '' }
       : owner ? { source: 'owner', views: owner.views, likes: owner.likes, comments: owner.comments, replies: owner.replies ?? null, orders: owner.orders ?? null, at: owner.at, link: owner.link || '' } : null;
-    // When it went out: ticked as posted, else approved and sent from here,
-    // else the time it was planned for. A test post names the post it tests.
-    const postedAt = t.doneAt || (sent[0] && sent[0].decidedAt) || (found[0] && found[0].at) || t.postAt || '';
+    // When it went out: ticked as posted, else the moment it was published
+    // from here (not when it was approved: a post set for later goes out
+    // later), else as found on the Page, else the time it was planned for. A
+    // late post is counted on the day it really went out (22 Dec 2026). A
+    // test post names the post it tests.
+    const outAt = sent.map((a) => a.updatedAt || a.decidedAt || '').filter(Boolean).sort()[0] || '';
+    const postedAt = t.doneAt || outAt || (found[0] && found[0].at) || t.postAt || '';
     return {
       id: t.id, topic: t.topic, platform: t.platform, campaign: t.campaign || '', week: t.week || '', postAt: t.postAt || '', posted, postedHere: sent.length > 0, results: r,
       postedAt, media: t.media || '', ...(t.testOf ? { testOf: t.testOf, test: t.test || '' } : {}),

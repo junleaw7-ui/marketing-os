@@ -33,7 +33,7 @@ function shopCardHtml(it, i) {
         <div class="cat-name">${escapeHtml(it.name)}</div>
         ${it.for ? `<div class="cat-sub">${escapeHtml(it.for)}</div>` : ''}
         <div class="cat-foot">
-          <span class="cat-price">${escapeHtml(it.price || '–')}</span>
+          <span class="cat-price">${escapeHtml(String(it.price || '–').replace(/RM\s+/g, 'RM\u00a0'))}</span>
           <span class="cat-chips">${it.category ? `<span class="cat-chip">${escapeHtml(it.category)}</span>` : ''}${sold}</span>
         </div>
       </div>
@@ -379,7 +379,7 @@ async function renderShopSales(view) {
         </ul>
       </div>` : `
       <div class="kpi-row">
-        <div class="kpi-card"><span class="eyebrow">Sales</span><b>${s.totals.sales === null ? '–' : `RM ${Number(s.totals.sales).toLocaleString('en-MY', { maximumFractionDigits: 2 })}`}</b></div>
+        <div class="kpi-card"><span class="eyebrow">Sales</span><b>${s.totals.sales === null ? '–' : `RM ${Number(s.totals.sales).toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}</b></div>
         <div class="kpi-card"><span class="eyebrow">Units sold</span><b>${fmtCount(s.totals.units)}</b></div>
         <div class="kpi-card"><span class="eyebrow">Orders</span><b>${s.totals.orders ? fmtCount(s.totals.orders) : '–'}</b><small>${s.totals.lines} order lines</small></div>
         <div class="kpi-card kpi-best"><span class="eyebrow">Best seller</span>${best ? `<div class="kb-row">${photo(best.key) ? `<img src="${escapeHtml(photo(best.key))}" alt="">` : ''}<div><b class="kb-name">${escapeHtml(best.key)}</b><small>${fmtCount(best.units)} sold</small></div></div>` : '<b>–</b>'}</div>
@@ -387,11 +387,11 @@ async function renderShopSales(view) {
       ${s.totals.units ? `
       <div class="chart-grid">
         <section class="ic-card wide" data-chart="units"></section>
-        <section class="chart-card"><h3>By channel</h3>${CHARTS.donut(s.channels.map((c) => ({ label: c.label, value: c.units, color: SHOP_COLORS[c.key] || '#9a948a' })), { center: fmtCount(s.totals.units), sub: 'units' })}</section>
+        <section class="chart-card"><h3>By channel</h3>${CHARTS.donut(s.channels.map((c, i) => ({ label: c.label, value: c.units, color: s.channels.length <= 3 ? `var(--series-${i + 1})` : SHOP_COLORS[c.key] || '#9a948a' })), { center: fmtCount(s.totals.units), sub: 'units' })}</section>
       </div>
       <div class="chart-grid">
-        <section class="chart-card"><h3>Top items</h3>${CHARTS.rankBars(s.items.slice(0, 8).map((i) => ({ label: i.key, value: i.units, thumb: photo(i.key), sub: [i.sales !== null ? `RM ${Number(i.sales).toLocaleString('en-MY')}` : '', Object.entries(i.channels).map(([k, v]) => `${({ shopee: 'Shopee', lazada: 'Lazada', website: 'Website' })[k] || 'Other'} ${v}`).join(' · '), i.inShop ? '' : 'not in your shop list'].filter(Boolean).join(' · ') })))}</section>
-        <section class="chart-card"><h3>Sales by item (RM)</h3>${s.items.some((i) => i.sales) ? CHARTS.barChart(s.items.slice(0, 10).map((i) => i.sales || 0), s.items.slice(0, 10).map((i) => (i.key.length > 12 ? `${i.key.slice(0, 11)}…` : i.key)), { money: true, highlight: 0 }) : '<p class="onboard-hint">These reports have no amounts.</p>'}
+        <section class="chart-card"><h3>Top items</h3>${CHARTS.rankBars(s.items.slice(0, 8).map((i) => ({ label: i.key, value: i.units, thumb: photo(i.key), sub: [i.sales !== null ? `RM ${Number(i.sales).toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '', Object.entries(i.channels).map(([k, v]) => `${({ shopee: 'Shopee', lazada: 'Lazada', website: 'Website' })[k] || 'Other'} ${v}`).join(' · '), i.inShop ? '' : 'not in your shop list'].filter(Boolean).join(' · ') })))}</section>
+        <section class="chart-card"><h3>Sales by item (RM)</h3>${s.items.some((i) => i.sales) ? CHARTS.rankBars([...s.items].filter((i) => i.sales).sort((a, b) => b.sales - a.sales).slice(0, 8).map((i) => ({ label: i.key, value: i.sales, thumb: photo(i.key) })), { money: true }) : '<p class="onboard-hint">These reports have no amounts.</p>'}
           ${s.unsold.length ? `<h4 class="unsold-h">${licon('circle-alert', 16)} No sales in this range</h4><div class="chip-row">${s.unsold.slice(0, 12).map((n) => `<span class="cat-chip warn">${escapeHtml(n)}</span>`).join('')}${s.unsold.length > 12 ? `<span class="cat-chip">+${s.unsold.length - 12}</span>` : ''}</div>` : ''}
         </section>
       </div>` : '<div class="empty-state">No sales in this range. Pick a longer one.</div>'}

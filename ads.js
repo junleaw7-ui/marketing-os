@@ -303,8 +303,10 @@ function summarise(campaigns, sales, range) {
     spend,
     trackedRevenue: tracked,
     enteredSales: entered,
-    totalSales: round2(tracked + entered),
-    roas: spend ? round2((tracked + entered) / spend) : null,
+    // No sale tracked by an app or typed in: unknown ("–"), never RM 0.00
+    // back for every RM 1 (22 Dec 2026).
+    totalSales: tracked + entered > 0 ? round2(tracked + entered) : null,
+    roas: spend && tracked + entered > 0 ? round2((tracked + entered) / spend) : null,
     trackedRoas: spend ? round2(tracked / spend) : null,
     leads,
     leadCost,

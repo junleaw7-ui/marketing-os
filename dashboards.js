@@ -493,7 +493,7 @@ function createDashboards({ root, clientsDir, inbox, plans, postResults, insight
   // Each post that is out, with the day it went out (the Post on date, else
   // the Monday of its week).
   async function postItems(business) {
-    return (await postResults(business)).filter((p) => p.posted).map((p) => ({ ...p, day: R.dayOf(p.postAt) || R.dayOf(p.week) })).filter((p) => p.day);
+    return (await postResults(business)).filter((p) => p.posted).map((p) => ({ ...p, day: R.dayOf(p.postedAt) || R.dayOf(p.postAt) || R.dayOf(p.week) })).filter((p) => p.day);
   }
 
   // Posts that went out in a range and the compare range (for the

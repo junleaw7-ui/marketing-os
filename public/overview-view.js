@@ -24,7 +24,7 @@
     const client = state.activeClient;
     const load = () => getDash(`/dash/overview?${insParams()}`);
     let d;
-    try { d = await load(); } catch (err) { body.innerHTML = `<div class="empty-state">${esc(err.message)}</div>`; return; }
+    try { d = await load(); } catch (err) { body.innerHTML = loadErrorHtml(err); return; }
     if (client !== state.activeClient || !document.body.contains(body)) return;
     if (!VIEWS.some(([k]) => k === state.insView)) state.insView = 'summary';
 
@@ -208,7 +208,7 @@
     const readable = money.filter((x) => !x.error);
     const add = (k) => { const l = readable.map((x) => x[k]).filter(has); return l.length ? l.reduce((a, b) => a + b, 0) : null; };
     const sale = { now: add('now'), before: add('before') };
-    const RMS = (n) => `RM${NUM(Math.round(n * 100) / 100)}`;
+    const RMS = (n) => `RM${Number(n).toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
     const rate = has(v.engagementRate.now) ? `${PCT1(v.engagementRate.now)} of views` : '';
     const card = (label, value, sub, logos = '') => `<div class="ov-num${has(value) ? '' : ' is-none'}"><span>${label}</span><b>${has(value) ? value : '–'}</b><small>${sub}</small>${logos}</div>`;
     const join = (...bits) => bits.filter(Boolean).join(' · ');
@@ -231,7 +231,7 @@
       </div>
       <div class="ov-two${steps.also.length ? '' : ' is-one'}">
         <section class="ov-card"><h3>From seen to sold</h3>
-          <ul class="ov-rows">${rows.map((x, i) => `<li><div class="ov-row"><span>${esc(x.label)}</span><b${has(x.value) ? '' : ' class="is-none"'}>${has(x.value) ? NUM(x.value) : x.key === 'bought' ? 'Not marked yet' : 'No numbers yet'}</b>${barHtml(x.value, max, i)}</div></li>`).join('')}</ul>
+          <ul class="ov-rows">${rows.map((x, i) => `<li><div class="ov-row"><span>${esc(x.key === 'bought' && has(sale.now) ? 'Bought (people in Customers)' : x.label)}</span><b${has(x.value) ? '' : ' class="is-none"'}>${has(x.value) ? NUM(x.value) : x.key === 'bought' ? 'Not marked yet' : 'No numbers yet'}</b>${barHtml(x.value, max, i)}</div></li>`).join('')}</ul>
           ${known.length ? `<p class="ov-foot"><a href="#/customers">Customers</a> ${known.map((k) => `${NUM(c[k])} ${esc(LEAD_STAGES[k].toLowerCase())}`).join(' · ')}</p>` : ''}
         </section>
         ${steps.also.length ? `<section class="ov-card"><h3>Also worth doing</h3><ul class="ov-also">${steps.also.map(stepRow).join('')}</ul></section>` : ''}
@@ -277,7 +277,7 @@
     let v = ctx.d.numbers;
     if (f.platform) {
       const asked = f.platform;
-      try { v = await getDash(`/dash/numbers?${insParams()}&platform=${encodeURIComponent(asked)}`); } catch (err) { el.innerHTML = `<div class="empty-state">${esc(err.message)}</div>`; return; }
+      try { v = await getDash(`/dash/numbers?${insParams()}&platform=${encodeURIComponent(asked)}`); } catch (err) { el.innerHTML = loadErrorHtml(err); return; }
       if (!ctx.alive() || state.insView !== 'posts' || f.platform !== asked) return;
     }
     const c = ctx.d.campaigns;

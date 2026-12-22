@@ -32,7 +32,7 @@
     const max = Math.max(1, t.spend, t.totalSales, c ? c.spend : 0, c ? c.totalSales : 0);
     const row = (label, v, was, color, better, i) => `
       <li style="--i:${i}">
-        <div class="ar-bar-top"><span>${label}</span><b>${RM(v)}</b>${was !== undefined ? changePill(v, was, better) : ''}</div>
+        <div class="ar-bar-top"><span>${label}</span><b>${v == null ? '–' : RM(v)}</b>${was !== undefined && v != null && was != null ? changePill(v, was, better) : ''}</div>
         <div class="ar-track"><span class="lv-fill" style="width:${v ? Math.max(2, (v / max) * 100).toFixed(1) : 0}%;background:${color}"></span>${was ? `<i class="ar-was" style="left:${Math.min(99.4, (was / max) * 100).toFixed(1)}%" title="Before: ${esc(RM(was))}"></i>` : ''}</div>
       </li>`;
     return `
@@ -43,7 +43,7 @@
           ${row('Ad spend', t.spend, c ? c.spend : undefined, 'var(--series-2)', '', 0)}
           ${row('Sales', t.totalSales, c ? c.totalSales : undefined, 'var(--series-3)', 'up', 1)}
         </ul>
-        <p class="ar-key">${c ? '<span><i></i>Before</span>' : ''}${t.enteredSales ? `<span>${RM(t.trackedRevenue)} tracked + ${RM(t.enteredSales)} you entered</span>` : ''}</p>
+        <p class="ar-key">${t.totalSales == null ? '<span>No sale is linked to these ads yet, so the return is not known.</span>' : ''}${c ? '<span><i></i>Before</span>' : ''}${t.enteredSales ? `<span>${RM(t.trackedRevenue)} tracked + ${RM(t.enteredSales)} you entered</span>` : ''}</p>
       </section>`;
   }
 
@@ -253,7 +253,7 @@
     if (needsDates) return;
     const asked = JSON.stringify(q);
     try { r = await loadAdResults(q); } catch (err) {
-      view.innerHTML = `${controls()}<div class="empty-state">${esc(err.message)}</div>`;
+      view.innerHTML = `${controls()}${loadErrorHtml(err)}`;
       bindControls();
       return;
     }

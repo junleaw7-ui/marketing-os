@@ -69,7 +69,11 @@ async function renderCustomers(view) {
   const wantHtml = (c) => {
     const n = c.needs || {};
     const bits = [n.product && n.product.text, n.problem && n.problem.text].filter(Boolean);
-    return bits.length ? `<span data-no-i18n>${escapeHtml(bits.join(' · '))}</span>${n.question ? `<small class="cu-open">${licon('circle-help', 11)} ${escapeHtml(n.question.text)}</small>` : ''}` : '<small class="cu-none">–</small>';
+    if (bits.length) return `<span data-no-i18n>${escapeHtml(bits.join(' · '))}</span>${n.question ? `<small class="cu-open">${licon('circle-help', 11)} ${escapeHtml(n.question.text)}</small>` : ''}`;
+    // No AI read yet (it comes with auto-reply): what their messages were
+    // about, from the topics they are already sorted into (22 Dec 2026).
+    const topics = Array.isArray(c.topics) ? c.topics.filter(Boolean) : [];
+    return topics.length ? `<span class="cu-topics" data-no-i18n>${escapeHtml(topics.slice(0, 2).join(' · '))}</span>` : '<small class="cu-none">–</small>';
   };
   // Purchases are counted by the server (one per order, money only from an
   // amount on a sheet or typed in). The table does not show the count (19 Dec

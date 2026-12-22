@@ -230,6 +230,7 @@
   }
   const fmtMins = (n) => {
     if (n === null || n === undefined) return '–';
+    if (n < 1) return 'under 1 min';
     if (n < 60) return `${n} min`;
     if (n >= 1440) { const d = Math.floor(n / 1440); const hh = Math.floor((n % 1440) / 60); return hh ? `${d} d ${hh} h` : `${d} d`; }
     const h = Math.floor(n / 60); const m = n % 60;
@@ -275,7 +276,7 @@
       <div class="dt-scroll ms-queue"><table class="dt-table">
         <thead><tr><th>Customer</th><th>App</th><th>Message</th><th>Waited</th><th>Standard</th><th></th></tr></thead>
         <tbody>${s.queue.map((r) => `<tr class="${r.late ? 'is-late' : ''}">
-          <td><b>${esc(oneLine(r.from || 'Someone', 40))}</b></td>
+          <td><b>${esc(oneLine(String(r.from || 'Someone').replace(/\s*<[^>]*>\s*$/, '') || 'Someone', 40))}</b></td>
           <td>${brandIcon(APPS[r.app].brand, 18, { label: APPS[r.app].name })}</td>
           <td class="ms-q-text">${r.paid ? `<span class="paid-tag">${licon('wallet', 12)} Says they paid</span> ` : ''}${esc(oneLine(r.text, 90))}</td>
           <td>${fmtMins(r.mins)}</td>
@@ -311,7 +312,12 @@
             { label: 'On time', value: s.onTime, color: COL.ok },
             { label: 'Replied late', value: s.replied - s.onTime, color: COL.late },
             { label: 'Waiting', value: s.waiting, color: COL.wait },
-          ], { center: s.onTimePct === null ? '–' : `${s.onTimePct}%`, sub: 'on time' })}
+          ], (() => {
+            // The share of every message here answered on time: waiting ones
+            // count against it, so 10 late of 13 never reads 100% (22 Dec 2026).
+            const all = s.replied + s.waiting;
+            return { center: all ? `${Math.round((s.onTime / all) * 100)}%` : '–', sub: 'answered on time' };
+          })())}
         </section>
       </div>
       <section class="ic-card ms-needs">
