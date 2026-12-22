@@ -235,7 +235,7 @@
     const controls = (badge) => `
       <div class="hero hero-wide"><h1>Ads</h1></div>
       <section class="bo" id="my-ads"></section>
-      ${DATE_RANGE.html(q, { periods: ['last_7', 'last_30', 'this_month', 'last_month', 'this_quarter', 'last_quarter'], compare: true })}
+      ${DATE_RANGE.html(q, { compare: true })}
       ${badge || ''}`;
 
     function bindControls() {

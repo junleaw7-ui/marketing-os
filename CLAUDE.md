@@ -350,8 +350,10 @@ Ad film pictures are named from a short film name so ": opening A" or ": shot,
 last moment" always fits.
 **Words on the picture, every size, carousels** (21 Dec 2026, the owner's
 choice; `poster.js`, `routes/poster.js`, `public/poster-editor.js`). A photo
-post's Change the photo window has **Make a carousel** (**Add words and size**
-was taken off on 22 Dec 2026, the owner's choice; its code stays). The browser draws on a canvas: the photo (or a plain colour), a
+post's Change the photo window no longer offers either (**Add words and size**
+was taken off on 22 Dec 2026 and **Make a carousel** on 23 Dec 2026, the
+owner's choices; the code stays, and a carousel already on a post still shows
+and posts). The browser draws on a canvas: the photo (or a plain colour), a
 headline, a short line, a price picked only from the Shop, and the real logo;
 no AI draws a letter. Size buttons (4:5 Instagram and Facebook, 1:1 Shopee and
 Lazada, 9:16 Story and TikTok, 3:4 Xiaohongshu) redraw it at once; the post's
@@ -583,15 +585,19 @@ choice after finding the one long page messy; `public/overview-view.js`,
 `GET /dash/overview`; the old tab links open their view). **Summary**: one
 **Do this first** card and at most two under Also worth doing
 (`overviewSteps` in `nextsteps.js`: a customer waiting, then posts without
-numbers; the goal's card keeps a place), four numbers (views, likes and
-comments, customer messages, sales from the money sheets), From seen to
-sold, and **More charts**, closed until clicked (followers, views and sales
-per day, **By app** with the posts of the picked days only, where customers
-found you). **Posts**: one list, best first, with Add the numbers on the row,
-See as a table (with CSV), and What works best (day, kind, app) only once 3
-posts have numbers. **Customer topics**: one ranked list; a topic opens its
-messages, the top one has Answer in a post, unsorted ones Sort them now, and
-the typical reply time. "Customer messages" is one count everywhere:
+numbers; the goal's card keeps a place), eight numbers (views, likes and
+comments, customer messages, sales from the money sheets; posts out,
+followers, views a post, typical reply), From seen to sold, and the charts,
+open on the page since 23 Dec 2026 (the owner's choice, "show more data";
+views and sales per day, **By app** with the posts of the picked days only,
+where customers found you). **Posts**: four numbers (posts out, with numbers,
+views a post, likes and comments), one list, best first, with Add the numbers
+on the row, See as a table (with CSV), Posts by app and Posts by kind (plain
+counts, shown at once), and What works best (day, kind, app) only once 3
+posts have numbers. **Customer topics**: four numbers (customer messages,
+waiting for a reply, replied, typical reply), one ranked list; a topic opens
+its messages, the top one has Answer in a post, unsorted ones Sort them now;
+then messages per day and by app, open. "Customer messages" is one count everywhere:
 Messages plus recorded enquiries, one written down that is also in Messages
 (same day, app and words) counted once. Apps show with their logo. No % change is shown for views when either
 side rests on fewer than 3 posts. Your sheets, Your topics, Write a note and
@@ -769,10 +775,14 @@ Copy is only an icon in the box. **Inbox overview** (first called All
 messages; renamed 15 Dec 2026, as Insights has an Overview) is a dashboard against the
 owner's reply standard (15 Dec 2026, `sla.js`; its Settings card was taken out
 on 21 Dec 2026, the owner's choice, so the saved one or the default stays: one "reply within" time, counted only in opening hours, Malaysian
-time): waiting, replied on time, typical reply and late, by app, and Needs a
-reply with the most overdue first. Its dates, like those of Insights and Ads, are
-one control (`public/date-range.js`): quick choices, and the real dates beside them
-that open a two-month calendar for a custom range. Each app opens as its own two-pane chat in
+time; the "Reply within … · Mon–Sat …" line is not shown since 23 Dec 2026):
+waiting, replied on time, typical reply and late, by app, and Needs a reply with
+the most overdue first, the phone number under the name. Its dates, like those
+of Insights and Ads, are one control (`public/date-range.js`): Last 7, 30 and 90
+days, and the real dates beside them that open a two-month calendar for a
+custom range; This month, Last month and the quarters are shortcuts at the top
+of that calendar (23 Dec 2026, the owner's choice: they read almost the same as
+30 days), and the dates button then names the one picked. Each app opens as its own two-pane chat in
 that app's look (WhatsApp Web, Instagram and Messenger direct messages,
 LinkedIn messaging, which is pasted in). In Gmail, archive, read or unread,
 star and label change the real Gmail (`connectors/gmail/act.js`, IMAP with the

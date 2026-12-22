@@ -1,7 +1,12 @@
 /* One date control for every page with numbers (15 Dec 2026): the quick
- * choices (Last 7 days, This month, ...) with the real dates always showing
- * beside them. The dates open a calendar: click the first day, then the last,
- * or type them. Used by Inbox overview, Insights and Ads.
+ * choices with the real dates always showing beside them. The dates open a
+ * calendar: click the first day, then the last, or type them. Used by Inbox
+ * overview, Insights and Ads.
+ *
+ * 23 Dec 2026 (the owner's choice: "30 days, this month and last month are
+ * almost the same"): the bar has only Last 7, 30 and 90 days. This month,
+ * Last month and the quarters are shortcuts inside the dates button, which
+ * lights up and names the one picked ("Last month · 1–30 Nov 2026").
  *
  * Calendar after the Component Library's Date Picker (the same one as
  * date-picker.js), with two months and a range. The quick choices are worked
@@ -38,15 +43,21 @@
     if (a.getFullYear() !== b.getFullYear()) return `${dm(a)} ${a.getFullYear()} – ${dm(b)} ${b.getFullYear()}`;
     return a.getMonth() === b.getMonth() ? `${a.getDate()}–${dm(b)} ${b.getFullYear()}` : `${dm(a)} – ${dm(b)} ${b.getFullYear()}`;
   }
-  const button = (which, a, b, on) => `<span class="rg-wrap"><button type="button" class="rg-btn${on ? ' on' : ''}" data-rg="${which}" aria-haspopup="dialog" aria-expanded="false" title="Pick your own dates">${licon('calendar-range', 16)}<span>${label(a, b)}</span>${licon('chevron-down', 14)}</button></span>`;
+  const QUICK = ['last_7', 'last_30', 'last_90'];
+  const SHORTCUTS = ['this_month', 'last_month', 'this_quarter', 'last_quarter'];
+  const button = (which, a, b, on, { named = '', shortcuts = [] } = {}) => `<span class="rg-wrap"><button type="button" class="rg-btn${on ? ' on' : ''}" data-rg="${which}"${shortcuts.length ? ` data-rg-short="${shortcuts.join(',')}"` : ''} aria-haspopup="dialog" aria-expanded="false" title="Pick dates">${licon('calendar-range', 16)}<span>${named ? `<b>${named}</b> · ` : ''}${label(a, b)}</span>${licon('chevron-down', 14)}</button></span>`;
 
-  function html(q, { periods = ['last_7', 'last_30', 'this_month', 'last_month', 'this_quarter'], compare = false } = {}) {
+  // periods: the shortcuts this page offers inside the dates button (the
+  // three quick choices are on every page).
+  function html(q, { periods = ['this_month', 'last_month', 'this_quarter', 'last_quarter'], compare = false } = {}) {
     const r = rangeOf(q);
+    const shortcuts = periods.filter((p) => SHORTCUTS.includes(p));
+    const quick = QUICK.includes(q.period);
     return `
       <div class="results-bar rg-bar">
         <div class="rg-main">
-          <div class="filter-tabs" role="group" aria-label="Quick dates">${periods.map((p) => `<button type="button" class="filter-tab${q.period === p ? ' active' : ''}" data-rg-p="${p}" aria-pressed="${q.period === p}">${LABEL[p]}</button>`).join('')}</div>
-          ${button('main', r.a, r.b, q.period === 'custom')}
+          <div class="filter-tabs" role="group" aria-label="Quick dates">${QUICK.map((p) => `<button type="button" class="filter-tab${q.period === p ? ' active' : ''}" data-rg-p="${p}" aria-pressed="${q.period === p}">${LABEL[p]}</button>`).join('')}</div>
+          ${button('main', r.a, r.b, !quick, { named: LABEL[q.period] && !quick ? LABEL[q.period] : '', shortcuts })}
         </div>
         ${compare ? `<div class="rg-cmp"><label class="range-compare">Compare with
           <select data-rg-cmp>
@@ -58,7 +69,7 @@
   }
 
   let shut = null; // closes the open calendar
-  function openCal(btn, from, to, onUse) {
+  function openCal(btn, from, to, onUse, { shortcuts = [], current = '', onPeriod = null } = {}) {
     if (shut) shut();
     const max = today();
     let a = from; let b = to; let hover = null;
@@ -69,6 +80,10 @@
     pop.setAttribute('role', 'dialog');
     pop.setAttribute('aria-label', 'Pick dates');
     pop.innerHTML = `
+      ${shortcuts.length && onPeriod ? `<div class="rg-short" role="group" aria-label="Shortcuts">${shortcuts.map((p) => {
+    const r = rangeOf({ period: p });
+    return `<button type="button" class="rg-chip${current === p ? ' on' : ''}" data-rg-sc="${p}" aria-pressed="${current === p}"><b>${LABEL[p]}</b><small>${label(r.a, r.b)}</small></button>`;
+  }).join('')}</div>` : ''}
       <div class="rg-typed"><label>From <input type="date" data-rg-a max="${iso(max)}"></label><label>To <input type="date" data-rg-b max="${iso(max)}"></label></div>
       <div class="rg-months"></div>
       <footer class="rg-foot"><span class="rg-count" aria-live="polite"></span><button type="button" class="run-btn" data-rg-use>Show these dates</button></footer>`;
@@ -164,6 +179,7 @@
     inA.addEventListener('change', fromTyped);
     inB.addEventListener('change', fromTyped);
     use.addEventListener('click', () => { if (a && b) { const s = iso(a); const u = iso(b); close(false); onUse(s, u); } });
+    pop.querySelectorAll('[data-rg-sc]').forEach((c) => c.addEventListener('click', () => { close(false); onPeriod(c.dataset.rgSc); }));
     typed();
     draw();
     // Keep it on the screen when the button sits at the right.
@@ -180,7 +196,9 @@
     const toggle = (btn, go) => btn.addEventListener('click', () => { if (btn.getAttribute('aria-expanded') === 'true') shut(); else go(); });
     toggle(main, () => {
       const r = rangeOf(q);
-      openCal(main, r.a, r.b, (s, u) => { q.period = 'custom'; q.since = s; q.until = u; rerender(); });
+      const shortcuts = (main.dataset.rgShort || '').split(',').filter(Boolean);
+      openCal(main, r.a, r.b, (s, u) => { q.period = 'custom'; q.since = s; q.until = u; rerender(); },
+        { shortcuts, current: q.period, onPeriod: (p) => { q.period = p; rerender(); } });
     });
     const cmp = bar.querySelector('[data-rg-cmp]');
     if (cmp) cmp.addEventListener('change', () => {

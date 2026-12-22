@@ -236,11 +236,8 @@
     const h = Math.floor(n / 60); const m = n % 60;
     return m ? `${h} h ${m} min` : `${h} h`;
   };
-  const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-  const slaLine = (s) => {
-    const d = s.days.length === 7 ? 'every day' : s.days.length === 6 && !s.days.includes(0) ? 'Mon–Sat' : s.days.length === 5 && !s.days.includes(0) && !s.days.includes(6) ? 'Mon–Fri' : s.days.map((x) => DAY_NAMES[x]).join(', ');
-    return `Reply within ${fmtMins(s.minutes)} · ${d} ${s.start}–${s.end}`;
-  };
+  // The reply standard's line (Reply within 1 h · Mon–Sat 09:00–18:00) was
+  // taken off the page on 23 Dec 2026, the owner's choice; Late still uses it.
 
   async function renderInbox(view, opts = {}) {
     const hashQ = new URLSearchParams(location.hash.split('?')[1] || '');
@@ -300,8 +297,7 @@
         </div>
       </div>
       ${chatAppsBar('')}
-      <p class="ms-standard">${licon('clock', 15)} ${esc(slaLine(s.sla))}</p>
-      ${DATE_RANGE.html(q, { periods: ['last_7', 'last_30', 'last_90', 'this_month', 'last_month'] })}
+      ${DATE_RANGE.html(q, { periods: ['this_month', 'last_month'] })}
       <div class="kpi-row ms-kpis">
         <div class="kpi${s.lateWaiting ? ' is-bad' : ''}"><div class="l">Waiting now</div><div class="n">${s.waiting}</div><div class="t">${s.lateWaiting ? `${s.lateWaiting} past the standard` : 'None past the standard'}</div></div>
         <div class="kpi"><div class="l">Replied on time</div><div class="n">${s.onTimePct === null ? '–' : `${s.onTimePct}%`}</div><div class="t">${s.replied ? `${s.onTime} of ${s.replied} replies` : 'No replies yet'}</div></div>

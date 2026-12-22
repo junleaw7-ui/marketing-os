@@ -6612,9 +6612,9 @@ async function renderStudio(view, opts = {}) {
       ['pick', 'Pick one I already have', video ? 'Your earlier videos' : 'Your saved and AI photos', 'layout-grid'],
       ['upload', 'Upload my own', video ? 'A video from your phone' : 'A photo or screenshot', 'upload'],
       ['make', video ? 'Make a new video' : 'Make a new one with AI', video ? 'Start again from the idea' : 'Your product in a new scene', 'sparkles'],
-      // Carousels (poster-editor.js). Add words and size was taken off on 22
-      // Dec 2026 (the owner's choice).
-      ...(video ? [] : [['slides', 'Make a carousel', '2 to 10 slides people swipe', 'layers']]),
+      // Add words and size (22 Dec 2026) and Make a carousel (23 Dec 2026)
+      // were taken off, the owner's choices; poster-editor.js stays, and a
+      // carousel already on a post still shows and still posts.
     ];
     const now = cur ? `<section class="chg-now">
         <div class="chg-now-pic${video ? ' is-tall' : ''}">${cur.kind === 'video'

@@ -5,7 +5,8 @@
  * meaning. Set-up (sheets, topics) and the written notes are behind "…".
  *
  * Built after the Component Library: the switch is its Tabs with a sliding
- * pill, the "…" its Data Table's drop-down, the dark card Home's. Every
+ * pill, the "…" its Data Table's drop-down, the dark card Home's. Since 23
+ * Dec 2026 each view has a row of numbers and its charts open. Every
  * number is counted by the server (GET /dash/overview); the card to do first
  * is picked by fixed rules (overviewSteps in nextsteps.js).
  */
@@ -178,19 +179,12 @@
     }));
     el.querySelectorAll('[data-sheets]').forEach((b) => b.addEventListener('click', ctx.sheets));
   }
-  const foldHtml = (inner) => `<details class="ov-charts"><summary>${licon('chevron-right', 16)}<span>More charts</span></summary><div class="ov-charts-in">${inner}</div></details>`;
-  // Charts are drawn the first time the fold is opened: a closed fold has no
-  // width to draw in.
-  function bindCharts(el, key, drawAll) {
-    const fold = el.querySelector('.ov-charts');
-    if (!fold) return;
-    state.ovCharts = state.ovCharts || {};
-    let done = false;
-    const go = () => { if (fold.open && !done) { done = true; drawAll(); } };
-    fold.open = Boolean(state.ovCharts[key]);
-    go();
-    fold.addEventListener('toggle', () => { state.ovCharts[key] = fold.open; go(); });
-  }
+  // 23 Dec 2026 (the owner's choice, "show more data"): the charts are open
+  // on the page, no longer behind More charts, and each view has a row of
+  // counted numbers. Every number is still the server's.
+  const chartsHtml = (inner) => `<div class="ov-charts-in">${inner}</div>`;
+  const numCard = (label, value, sub, logos = '') => `<div class="ov-num${has(value) ? '' : ' is-none'}"><span>${label}</span><b>${has(value) ? value : '–'}</b><small>${sub}</small>${logos}</div>`;
+  const join = (...bits) => bits.filter(Boolean).join(' · ');
   // A thin bar under a row (From seen to sold, topics).
   const barHtml = (value, max, i) => `<span class="ov-bar" aria-hidden="true"><i style="width:${value ? Math.max(1, (value / max) * 100) : 0}%;--i:${i}"></i></span>`;
 
@@ -210,8 +204,9 @@
     const sale = { now: add('now'), before: add('before') };
     const RMS = (n) => `RM${Number(n).toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
     const rate = has(v.engagementRate.now) ? `${PCT1(v.engagementRate.now)} of views` : '';
-    const card = (label, value, sub, logos = '') => `<div class="ov-num${has(value) ? '' : ' is-none'}"><span>${label}</span><b>${has(value) ? value : '–'}</b><small>${sub}</small>${logos}</div>`;
-    const join = (...bits) => bits.filter(Boolean).join(' · ');
+    const card = numCard;
+    const fol = v.followers;
+    const ck = ctx.d.customers.kpis;
 
     const rows = v.funnel.steps.filter((x) => !x.money);
     const max = Math.max(1, ...rows.map((x) => x.value || 0));
@@ -228,6 +223,10 @@
     !money.length ? '<button type="button" class="link-btn" data-sheets>Add your sales sheet</button>'
       : !readable.length ? '<button type="button" class="link-btn" data-sheets>The sheet can’t be read</button>'
         : has(sale.now) ? before(sale, RMS) : 'No sales in these days')}
+        ${card('Posts out', NUM(p.out.now), join(before(p.out), p.out.now ? `${NUM(p.withViews)} with views` : ''))}
+        ${card('Followers', fol ? NUM(fol.now) : null, fol ? (fol.change ? `${fol.change >= 0 ? '+' : ''}${NUM(fol.change)} since ${esc(shortX(fol.since))}` : 'Facebook and Instagram') : 'Not read yet')}
+        ${card('Views a post', has(v.viewsPerPost.now) ? NUM(v.viewsPerPost.now) : null, has(v.viewsPerPost.now) ? join(`Over ${count(p.withViews, 'post')}`, enough && before(v.viewsPerPost)) : 'No numbers yet')}
+        ${card('Typical reply', has(ck.replyHours) ? HOURS(ck.replyHours) : null, ck.replied ? `${count(ck.replied, 'message')} replied` : 'No replies in these days')}
       </div>
       <div class="ov-two${steps.also.length ? '' : ' is-one'}">
         <section class="ov-card"><h3>From seen to sold</h3>
@@ -236,9 +235,9 @@
         </section>
         ${steps.also.length ? `<section class="ov-card"><h3>Also worth doing</h3><ul class="ov-also">${steps.also.map(stepRow).join('')}</ul></section>` : ''}
       </div>
-      ${foldHtml('')}`;
+      ${chartsHtml('')}`;
     bindControls(el, ctx);
-    bindCharts(el, 'summary', () => summaryCharts(el.querySelector('.ov-charts-in'), ctx));
+    summaryCharts(el.querySelector('.ov-charts-in'), ctx);
   }
 
   async function summaryCharts(box, ctx) {
@@ -254,10 +253,8 @@
       ...(cal.posts || []).filter((x) => postStatusOf(x)[0] !== 'out' && dayOf(x) >= v.range.since && dayOf(x) <= v.range.until),
     ];
     const hasViews = has(v.posts.views.now);
-    const fol = v.followers;
     const sheets = v.sheets.filter((x) => !x.error && (has(x.now) || has(x.before)));
     box.innerHTML = `
-      ${fol ? `<p class="ov-line"><b>${NUM(fol.now)}</b> <span>${fol.now === 1 ? 'follower' : 'followers'} on Facebook and Instagram</span>${fol.change ? ` <span>(${fol.change >= 0 ? '+' : ''}${NUM(fol.change)} since ${esc(shortX(fol.since))})</span>` : ''}</p>` : ''}
       ${hasViews ? '<div class="ic-card" data-chart="views"></div>' : ''}
       ${sheets.map((x) => `<div class="ic-card" data-chart="s-${esc(x.id)}"></div>`).join('')}
       ${appChartHtml(v.byPlatform, inDays, '')}
@@ -330,8 +327,22 @@
       : groups.length ? `<div class="ov-groups">${groups.join('')}</div>`
         : found.length ? '' : '<p class="ov-card ov-wait">Nothing to compare yet: these posts went out on one app, one day and as one kind.</p>';
 
+    const pp = v.posts;
+    const kpis = list.length ? `<div class="ov-nums">
+      ${numCard('Posts out', NUM(pp.out.now), v.compare && has(pp.out.before) ? `${NUM(pp.out.before)} before` : count(pp.out.now, 'post'))}
+      ${numCard('With numbers', `${NUM(pp.withViews)} of ${NUM(pp.out.now)}`, missing ? `${NUM(missing)} still to add` : 'All have numbers')}
+      ${numCard('Views a post', has(v.viewsPerPost.now) ? NUM(v.viewsPerPost.now) : null, has(v.viewsPerPost.now) ? `Over ${count(pp.withViews, 'post')}` : 'No numbers yet')}
+      ${numCard('Likes and comments', has(v.engagement.now) ? NUM(v.engagement.now) : null, has(v.engagementRate.now) ? `${PCT1(v.engagementRate.now)} of views` : 'No numbers yet')}
+    </div>` : '';
+    // How many went out where and as what: plain counts, so they show
+    // before 3 posts have numbers.
+    const counted = (title, rows, apps = false) => (rows.filter((x) => x.posts).length
+      ? barListHtml({ title, valueHead: 'Posts', rows: rows.filter((x) => x.posts).map((x) => ({ key: x.name, label: x.name, app: apps ? platformId(x.name) : '', value: x.posts, sub: x.measured ? `${x.measured} with views` : 'No views yet' })) }) : '');
+    const outWhere = list.length ? [f.platform ? '' : counted('Posts by app', v.byPlatform, true), counted('Posts by kind', v.byFormat)].filter(Boolean) : [];
+
     el.innerHTML = `
       ${insChipsHtml(f)}
+      ${kpis}
       <section class="ov-card">
         <div class="ov-card-h"><h3>${list.length ? `${count(list.length, 'post')} went out` : 'No posts went out in these days'}</h3>
           <span>${missing ? `${NUM(missing)} without numbers` : list.length > 1 ? 'Best first' : ''}</span></div>
@@ -341,6 +352,7 @@
           <button type="button" class="link-btn" data-table-open>See as a table</button>
           ${v.lastRead ? `<span>Facebook and Instagram last read ${esc(new Date(v.lastRead).toLocaleString('en-MY', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }))}</span>` : ''}</div>` : ''}
       </section>
+      ${outWhere.length ? chartsHtml(outWhere.join('')) : ''}
       ${list.length ? `<section class="ov-best"><h2 class="hm-h">What works best</h2>
         ${found.length ? `<ul class="ov-card ov-also">${found.map(stepRow).join('')}</ul>` : ''}
         ${best}</section>` : ''}`;
@@ -413,10 +425,17 @@
         </div>
         <div class="ov-msgs"${open === key ? '' : ' hidden'}></div>
       </li>`;
-    const facts = [v.compare && has(k.messages.before) ? `${NUM(k.messages.before)} before` : '', has(k.replyHours) ? `Typical reply ${HOURS(k.replyHours)}` : ''].filter(Boolean).join(' · ');
+    const facts = v.compare && has(k.messages.before) ? `${NUM(k.messages.before)} before` : '';
+    const kpis = `<div class="ov-nums">
+      ${numCard('Customer messages', NUM(n), v.compare && has(k.messages.before) ? `${NUM(k.messages.before)} before` : 'In these days', logosHtml(v.byChannel.filter((x) => x.now).map((x) => x.name)))}
+      ${numCard('Waiting for a reply', NUM(k.waiting), k.waiting ? '<a href="#/inbox">Open Messages</a>' : 'None waiting')}
+      ${numCard('Replied', NUM(k.replied), 'With a reply sent')}
+      ${numCard('Typical reply', has(k.replyHours) ? HOURS(k.replyHours) : null, has(k.replyHours) ? 'From message to reply' : 'No replies in these days')}
+    </div>`;
     el.innerHTML = `
       ${v.topics.length ? '' : topicsSetupHtml()}
       ${firstHtml(first)}
+      ${kpis}
       ${!n ? '<section class="ov-card"><h3>No customer messages in these days</h3><a class="secondary-btn" href="#/inbox">Open Messages</a></section>' : `
       <section class="ov-card">
         <div class="ov-card-h"><h3>${v.topics.length ? `What ${count(n, 'message was', 'messages were')} about` : count(n, 'customer message')}</h3><span>${esc(facts)}</span></div>
@@ -426,10 +445,11 @@
           ${v.topics.length ? '' : row('*', 'Read the messages', { now: n }, 0)}
         </ul>
       </section>
-      ${foldHtml(`<div class="ic-card" data-chart="day"></div>${barListHtml({ title: 'By app', valueHead: 'Messages', rows: v.byChannel.filter((c) => c.now || c.before).map((c) => ({ key: c.name, label: c.name, app: platformId(c.name), value: c.now, before: v.compare ? (c.before ?? 0) : null })) })}`)}`}`;
+      ${chartsHtml(`<div class="ic-card" data-chart="day"></div>${barListHtml({ title: 'By app', valueHead: 'Messages', rows: v.byChannel.filter((c) => c.now || c.before).map((c) => ({ key: c.name, label: c.name, app: platformId(c.name), value: c.now, before: v.compare ? (c.before ?? 0) : null })) })}`)}`}`;
     bindControls(el, ctx);
     if (!v.topics.length) bindTopicEditor(el, v.topics, ctx.again);
-    bindCharts(el, 'topics', () => drawInsightChart(el.querySelector('[data-chart="day"]'), { kind: 'bar', title: 'Messages per day', columns: v.perDay.columns, rows: v.perDay.rows }, { tipLabel: compareTip(v) }));
+    const day = el.querySelector('[data-chart="day"]');
+    if (day) drawInsightChart(day, { kind: 'bar', title: 'Messages per day', columns: v.perDay.columns, rows: v.perDay.rows }, { tipLabel: compareTip(v) });
     el.querySelectorAll('[data-topic]').forEach((b) => {
       const box = b.closest('li').querySelector('.ov-msgs');
       if (!box.hidden) messages(box, b.dataset.topic, v, ctx);

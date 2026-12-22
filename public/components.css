@@ -2489,8 +2489,6 @@ html.dark .hm-step.is-bad { color: #161514; }
 @media (prefers-reduced-motion: reduce) { .dt-pop, .dt-table tbody tr.cu-row { animation: none; } .dt-search input { transition: none; } }
 
 /* ---- Inbox overview: the service-standard dashboard (15 Dec 2026) ---- */
-.ms-standard { display: flex; align-items: center; gap: 6px; margin: -4px 0 14px; font-size: var(--fs-sm); color: var(--text-secondary); }
-.ms-standard a { color: var(--ink); font-weight: 600; }
 .kpi.is-bad .n { color: var(--danger); }
 .ms-grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 14px; margin-bottom: 14px; }
 .ms-grid > .ic-card, .ms-needs { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 18px 18px 14px; }
@@ -2920,6 +2918,15 @@ html.dark .tour-say::before { background: #2a2825; }
 .rg-btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .rg-btn svg { color: var(--text-secondary); }
 .rg-pop { position: absolute; top: calc(100% + 6px); left: 0; z-index: 400; width: max-content; max-width: calc(100vw - 24px); padding: 14px; border: 1px solid var(--border); border-radius: 14px; background: var(--paper); box-shadow: var(--shadow-lift); animation: dtpIn 140ms ease both; }
+/* 23 Dec 2026: This month, Last month and the quarters live here, not on the bar. */
+.rg-short { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+.rg-chip { display: grid; gap: 1px; padding: 7px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text-primary); font: inherit; text-align: left; cursor: pointer; transition: border-color 140ms ease, background 140ms ease; }
+.rg-chip b { font-size: var(--fs-sm); font-weight: 600; }
+.rg-chip small { font-size: var(--fs-xs); color: var(--text-secondary); }
+.rg-chip:hover { border-color: var(--ink); }
+.rg-chip.on { border-color: var(--ink); background: var(--ink); color: var(--surface); }
+.rg-chip.on small { color: color-mix(in srgb, var(--surface) 75%, transparent); }
+.rg-btn b { font-weight: 600; }
 .rg-typed { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 12px; font-size: var(--fs-sm); color: var(--text-secondary); }
 .rg-typed input { margin-left: 4px; padding: 6px 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--background); color: var(--text-primary); font: inherit; }
 .rg-months { display: flex; gap: 22px; }
