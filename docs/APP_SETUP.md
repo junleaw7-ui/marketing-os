@@ -115,7 +115,7 @@ Two separate things, each with its own keys.
 **Uploads (the video to YouTube, as private).**
 
 1. In Google Cloud, switch on the YouTube Data API v3 and make an OAuth client (GOOGLE_OAUTH_CLIENT_ID, GOOGLE_OAUTH_CLIENT_SECRET).
-2. Sign in once with the business's channel, scope youtube.upload, and put the refresh key in YOUTUBE_REFRESH_TOKEN.
+2. Sign in once with the business's channel, scopes youtube.upload and youtube.readonly, and put the refresh key in YOUTUBE_REFRESH_TOKEN. The same key reads a pasted video's views every hour; with youtube.upload alone Google refuses that read ("insufficient authentication scopes").
 3. Switch on **YouTube uploads** in Connected apps. On a YouTube post with a checked video, Post → **Approve and send** uploads it as private. Make it public in YouTube Studio, then paste its link.
 
 **Ads (a YouTube video shown as a Demand Gen ad, with a total budget and an end date).** Starts in **Test**.
