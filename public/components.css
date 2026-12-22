@@ -1912,6 +1912,7 @@ fieldset > .bo-money { margin-top: 10px; }
 .bo-row-head { font-size: var(--fs-xs); color: var(--text-secondary); font-weight: 600; animation: none; }
 .bo-row-app { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: var(--fs-sm); }
 .bo-row-app > span { display: flex; flex-direction: column; }
+.bo-row-app small.bo-over { color: var(--danger, #c0392b); font-weight: 500; max-width: 260px; }
 .bo-row small { font-weight: 400; color: var(--text-secondary); font-size: var(--fs-xs); }
 .bo-row.is-off .bo-row-app > :first-child { filter: grayscale(1); }
 .bo-row .seg { margin: 0; }
@@ -2484,6 +2485,7 @@ html.dark .hm-step.is-bad { color: #161514; }
 .cu-list tbody tr.cu-row:hover td { background: var(--surface-2); }
 .cu-auto { display: inline-flex; align-items: center; gap: 3px; margin-left: 6px; font-size: var(--fs-xs); color: var(--text-secondary); }
 .cu-none { color: var(--text-secondary); }
+.cu-topics { color: var(--text-secondary); font-size: var(--fs-sm); }
 .cu-add-form { display: grid; gap: 12px; }
 .modal-acts { display: flex; justify-content: flex-end; }
 @media (max-width: 640px) { .dt-table th:nth-child(4), .dt-table td:nth-child(4) { display: none; } .hero-btns { width: 100%; } }
@@ -2959,13 +2961,15 @@ html.dark .tour-say::before { background: #2a2825; }
 .pp-search input { flex: 1; min-width: 0; border: 0; background: transparent; font: inherit; font-size: var(--fs-sm); color: var(--ink); outline: none; }
 .pp-bar .filter-tabs { margin: 0; }
 .pp-bar .filter-tab { display: inline-flex; align-items: center; gap: 6px; }
-.pp-bar select { width: auto; min-width: 140px; height: 38px; }
+.pp-bar select { width: auto; min-width: 140px; height: 38px; padding: 0 34px 0 12px; }
 .pp-count { margin: 6px 0 12px; color: var(--text-secondary); font-size: var(--fs-xs); }
 .pp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 16px; }
 .pp-card { display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; overflow: hidden; animation: lv-rise 0.45s var(--ease-out) both; animation-delay: calc(var(--i, 0) * 45ms); transition: box-shadow 0.25s, transform 0.25s var(--ease-out); }
 .pp-card:hover { box-shadow: 0 16px 34px -20px rgba(20, 20, 30, 0.32); transform: translateY(-3px); }
 .pp-pic { position: relative; aspect-ratio: 4 / 5; background: var(--paper); overflow: hidden; }
 .pp-media { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 0.5s var(--ease-out); }
+/* A tall video keeps its words (often at the top) whole: shown entire on the card's own colour. */
+video.pp-media { object-fit: contain; background: #111; }
 .pp-card:hover .pp-media { transform: scale(1.03); }
 .pp-play { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: rgba(0, 0, 0, 0.55); color: #fff; }
 .pp-apps { display: inline-flex; gap: 3px; }
@@ -3141,6 +3145,16 @@ html.dark .tc-in { background: #005c4b; color: #e9edef; }
   .runs-dock { bottom: calc(128px + env(safe-area-inset-bottom, 0px)); }
   .ask-sheet { top: auto; left: 0; right: 0; bottom: 0; width: auto; height: min(82vh, 640px); border-radius: 18px 18px 0 0; transform: translateY(100%); }
 }
+/* Laptops too (22 Dec 2026: it covered Save changes and a Reply): a round
+   icon that shows its name on hover, out of the way while scrolling down. */
+@media (min-width: 768px) {
+  .ask-launch { width: 48px; height: 48px; padding: 0; justify-content: center; transition: transform 220ms var(--ease-out, ease), opacity 220ms ease, width 180ms ease, padding 180ms ease; }
+  .ask-launch span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .ask-launch:hover, .ask-launch:focus-visible { width: auto; padding: 0 16px; }
+  .ask-launch:hover span, .ask-launch:focus-visible span { position: static; width: auto; height: auto; overflow: visible; clip: auto; }
+  .ask-ai.is-tucked:not(.is-open) .ask-launch { transform: translateY(140%); opacity: 0; pointer-events: none; }
+  #view { padding-bottom: 104px; }
+}
 @media (prefers-reduced-motion: reduce) { .ask-launch, .ask-sheet, .ask-msg, .ask-dots i, .ask-chip { transition: none; animation: none; } .ask-spin { animation-duration: 2.4s; } }
 @media print { .ask-ai { display: none; } }
 
@@ -3304,3 +3318,6 @@ html.dark .tc-in { background: #005c4b; color: #e9edef; }
   .pr-pill { transition: none; }
   .pr-stage.is-in { animation: none; }
 }
+.load-error { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.load-error p { margin: 0; }
+.load-error .secondary-btn { display: inline-flex; align-items: center; gap: 6px; }

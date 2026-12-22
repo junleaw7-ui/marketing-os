@@ -249,6 +249,13 @@ module.exports = function postsRoutes(d) {
     // A browser text box turns \r\n into \n; that alone is not an edit.
     const same = (a, b) => a.replace(/\r\n/g, '\n').trim() === b.replace(/\r\n/g, '\n').trim();
     const changed = typeof finalText === 'string' && !same(finalText, originalContent);
+    // Words that are not a post yet are never marked ready (22 Dec 2026: the
+    // assistant's question "I need the platform for this caption…" was).
+    const words = changed ? finalText : originalContent;
+    if (/\[NEED:/i.test(words)) return res.status(409).json({ error: 'Fill in the [NEED: …] gaps first: write in what is missing, or take that part out.' });
+    if (/\b(I need (one more detail|the platform|a few|more details?|to know)|before I can write|please send:|could you (send|tell me|share))/i.test(words.slice(0, 400))) {
+      return res.status(409).json({ error: 'These words are the assistant asking for details, not a post. Answer it in What should change?, or write the words yourself.' });
+    }
     if (changed) {
       fs.appendFileSync(
         memoryPath,

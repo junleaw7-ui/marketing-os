@@ -49,6 +49,8 @@ function buildActivity({ entries = [], actions = [], replies = [], posts = [], p
       links: p.posted ? Object.values(p.posted).map((v) => v && v.url).filter(Boolean) : [],
       scheduledAt: status === 'scheduled' ? p.scheduledAt || '' : '', post: a && a.draft ? postOf(a.draft) : '',
       steps: row.steps,
+      // Which post it was: rows all read "Instagram post, now" (22 Dec 2026).
+      about: String(p.caption || p.subject || '').split('\n').map((l) => l.trim()).find(Boolean)?.slice(0, 80) || '',
     };
   });
   const byHand = [

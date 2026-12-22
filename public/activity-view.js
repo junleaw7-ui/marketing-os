@@ -199,7 +199,7 @@
         <li class="act-row${isOpen ? ' is-open' : ''}${more ? '' : ' is-flat'}" data-id="${esc(x.id)}" style="--i:${i}">
           <button type="button" class="act-head" aria-expanded="${isOpen}"${more ? '' : ' disabled'}>
             <span class="post-apps">${appIcons(x)}</span>
-            <span class="post-name"><b>${esc(x.title)}</b>${by}</span>
+            <span class="post-name"><b>${esc(x.title)}</b>${x.about ? `<small class="act-about" data-no-i18n>${esc(x.about)}</small>` : ''}${by}</span>
             <span class="post-state is-${tone}">${esc(label)}</span>
             <time>${esc(time(x.at))}</time>
             ${more ? licon('chevron-down', 18, 'post-chev') : '<span class="post-chev"></span>'}

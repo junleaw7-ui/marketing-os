@@ -19,10 +19,10 @@ const MENU = [
   {
     id: 'business', icon: 'store', label: 'Business', open: true, count: 'posts',
     items: [
-      { href: '#/posts', label: 'Posts', count: 'posts', on: (r) => r === '/posts' },
+      { href: '#/posts', label: 'Posts', count: 'posts', on: (r) => r === '/posts' || r === '/history' },
       { href: '#/calendar', label: 'Calendar', on: (r) => r === '/calendar' },
       { href: '#/ideas', label: 'Ideas', on: (r) => r === '/ideas' },
-      { href: '#/past', label: 'Past posts', on: (r) => r === '/past' || r === '/history' },
+      { href: '#/past', label: 'Past posts', on: (r) => r === '/past' },
       { href: '#/profile', label: 'Brand profile', on: (r) => r === '/profile' || r === '/library' },
       { href: '#/shop', label: 'Shop', on: (r) => r === '/shop' },
       { href: '#/activity', label: 'Activity', count: 'waiting', on: (r) => r === '/activity' },
@@ -123,6 +123,8 @@ function crumbsOf(route) {
     const sub = route === '/test-chat' ? 'Test chat' : CHAT_NAME[app] || '';
     return sub ? [...list, { label: 'Messages', href: '#/inbox' }, { label: sub }] : [...list, { label: 'Messages' }];
   }
+  // A draft's own page (links from older notices): under Posts, named Drafts.
+  if (route === '/history') return [...list, { label: 'Posts', href: '#/posts' }, { label: 'Drafts' }];
   const group = route === '/onboard' ? MENU.find((g) => g.id === 'business') : MENU.find((g) => g.items && g.items.some((it) => menuIsOn(it, route)));
   if (!group) return [...list, { label: PAGE_NAMES[route] || '' }];
   const item = group.items.find((it) => menuIsOn(it, route));

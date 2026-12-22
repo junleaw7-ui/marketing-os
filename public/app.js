@@ -400,9 +400,33 @@ document.addEventListener('keydown', (e) => {
 // View as (admins): pages are drawn for another role; the server still
 // checks every change against the real one. Lasts until the page reloads.
 
+// The browser's own words when Marketing OS can't be reached ("Failed to
+// fetch", after the computer slept or the server stopped) become a sentence
+// the owner can act on (22 Dec 2026). Every page's fetch goes through here.
+(function plainFetchErrors() {
+  const real = window.fetch.bind(window);
+  window.fetch = (...args) => real(...args).catch((err) => {
+    if (err && err.name === 'AbortError') throw err;
+    throw new Error(navigator.onLine === false
+      ? 'This computer is not connected to the internet just now.'
+      : 'Marketing OS could not be reached. Check that it is still running, then try again.');
+  });
+}());
+
+// A page that could not load: what went wrong and Try again (reloads it).
+function loadErrorHtml(err, lead = '') {
+  return `<div class="empty-state load-error"><p>${escapeHtml(lead)}${escapeHtml((err && err.message) || String(err || 'Something went wrong.'))}</p><button type="button" class="secondary-btn" data-retry-page>${licon('refresh-cw', 15)} Try again</button></div>`;
+}
+document.addEventListener('click', (e) => {
+  if (e.target.closest && e.target.closest('[data-retry-page]')) router();
+});
+
 async function fetchJson(url) {
   const res = await fetch(url);
-  if (!res.ok) throw new Error(`Request failed: ${res.status}`);
+  if (!res.ok) {
+    const body = await res.json().catch(() => null);
+    throw new Error((body && body.error) || `Request failed: ${res.status}`);
+  }
   return res.json();
 }
 
@@ -519,6 +543,9 @@ async function router() {
   const prev = stepTrail(route, viaNav);
   // No business picked yet in this browser: Welcome first.
   if (!state.businessChosen && route !== '/welcome' && route !== '/onboard') {
+    // The page a link asked for is kept, and opened once a business is
+    // picked (22 Dec 2026: #/posts used to end on Home).
+    if (route !== '/') state.afterWelcome = location.hash;
     location.hash = '#/welcome';
     return;
   }
@@ -585,7 +612,7 @@ async function router() {
       location.hash = '#/';
     }
   } catch (err) {
-    view.innerHTML = `<div class="empty-state">Couldn't load this page: ${escapeHtml(err.message)}</div>`;
+    view.innerHTML = loadErrorHtml(err, "Couldn't load this page. ");
   }
   // A page that sent the owner elsewhere (e.g. Home → Welcome), or a newer
   // page already started, stops here.
@@ -601,13 +628,16 @@ async function router() {
 
 window.addEventListener('hashchange', router);
 document.addEventListener('DOMContentLoaded', () => {
-  // A page opened from the menu (or the logo) needs no Back button.
-  document.querySelectorAll('.sidebar').forEach((bar) => bar.addEventListener('click', (e) => {
-    if (!e.target.closest('a[href^="#/"]')) return;
+  // A page opened from the menu (or the logo), the phone's tab bar, the
+  // breadcrumbs, Messages' app buttons or search needs no Back button: only
+  // a page opened from inside another page gets one (22 Dec 2026).
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest && e.target.closest('a[href^="#/"]');
+    if (!a || !a.closest('.sidebar, #tabbar, .crumbs, .ib-apps, #search-dialog')) return;
     state.viaNav = true;
     // Clicking the page already open changes nothing: forget it again.
     setTimeout(() => { state.viaNav = false; }, 800);
-  }));
+  }, true);
   router();
   renderBusinessSelect();
   refreshMenuCounts();
@@ -1036,7 +1066,9 @@ async function renderWelcome(view) {
     state.scheduleStatus = null;
     await renderBusinessSelect();
     refreshMenuCounts();
-    location.hash = '#/';
+    const next = state.afterWelcome || '#/';
+    state.afterWelcome = '';
+    location.hash = next;
   }));
 }
 
@@ -1178,6 +1210,26 @@ function editNoteHtml(h) {
   return `<span class="hi-edits" title="How much you changed before using it">${what}${rewrites}</span>`;
 }
 
+// Drafts are named by what they are, not by the tool that wrote them, and
+// their preview drops the labels and marks meant for the machine (22 Dec 2026).
+const DRAFT_KIND = {
+  'caption-writing': 'Caption', 'reply-and-route': 'Message reply', 'audience-analysis': 'Notes on your customers',
+  'competitor-analysis': 'Competitor notes', 'performance-mining': 'Notes on your posts', 'trend-monitoring': 'Trend notes',
+  'content-strategy-and-bets': 'Week plan', 'brand-voice-and-taste': 'Brand profile', 'ad-creative': 'Ad words',
+  'carousel-production': 'Carousel', 'clip-extraction': 'Video clips', 'cross-platform-adaptation': 'For other apps',
+  'deck-production': 'Slides', 'hook-writing': 'Opening lines', 'image-generation': 'Picture idea', 'landing-page-copy': 'Web page words',
+  'publishing': 'Posting advice', 'script-writing': 'Video script', 'sponsor-relationships': 'Partner message',
+  'thumbnail-and-cover-design': 'Cover idea', 'video-production': 'Video plan', 'final-publish-approval': 'Final check',
+  'lead-magnet-builds': 'Free guide', 'newsletter-and-broadcast': 'Broadcast message',
+};
+function cleanPreview(text) {
+  let t = String(text || '').replace(/\*\*/g, '').replace(/\[EXTERNAL\]\s*/g, '').replace(/^#+\s*/gm, '');
+  // "Platform: … Language: … Caption: the words": only the words.
+  const m = t.slice(0, 300).match(/\b(Caption|Reply|Message|Subject):\s*/);
+  if (m && /\b(Platform|Language|Type|Urgency):/.test(t.slice(0, m.index))) t = t.slice(m.index + m[0].length);
+  return t.trim();
+}
+
 async function renderHistory(view) {
   view.innerHTML = `<div class="empty-state">Loading history...</div>`;
   const [historyAll, skills, sched] = await Promise.all([
@@ -1186,7 +1238,6 @@ async function renderHistory(view) {
   // Scoped to the business picked in the nav — each business only sees its
   // own drafts (the files themselves are untouched, just not shown here).
   let history = historyAll; // already this business only, starred first
-  const domains = Array.from(new Set(skills.map((s) => s.domain)));
   let activeDomain = 'all';
   let activeStage = 'all';
 
@@ -1198,10 +1249,6 @@ async function renderHistory(view) {
       <div class="filter-tabs" id="history-stage-tabs">
         <button type="button" class="filter-tab active" data-stage="all">All</button>
         ${Object.keys(STAGE_LABELS).map((s) => `<button type="button" class="filter-tab" data-stage="${s}">${escapeHtml(STAGE_LABELS[s])}</button>`).join('')}
-      </div>
-      <div class="filter-tabs" id="history-filter-tabs">
-        <button type="button" class="filter-tab active" data-filter="all">All stages of the pipeline</button>
-        ${domains.map((d) => `<button type="button" class="filter-tab" data-filter="${escapeHtml(d)}">${escapeHtml(domainShort(d))}</button>`).join('')}
       </div>
     </div>
     <div class="history-list" id="history-list"></div>
@@ -1223,7 +1270,7 @@ async function renderHistory(view) {
         <div class="hi-top">
           <span class="hi-title">
             <button type="button" class="star-btn${h.starred ? ' on' : ''}" data-star="${escapeHtml(h.filename)}" aria-pressed="${h.starred ? 'true' : 'false'}" title="${h.starred ? 'Unpin from top' : 'Star to pin to the top'}">${h.starred ? '★' : '☆'}</button>
-            <span class="hi-skill">${escapeHtml(toLabel(h.skillName))}</span>
+            <span class="hi-skill">${escapeHtml(DRAFT_KIND[h.skillName] || toLabel(h.skillName))}</span>
             ${stageChip(h.stage || 'draft')}
             ${editNoteHtml(h)}
           </span>
@@ -1233,7 +1280,7 @@ async function renderHistory(view) {
             ${formatTimestamp(h.timestamp)}
           </span>
         </div>
-        <div class="hi-preview">${escapeHtml(h.preview || '')}</div>
+        <div class="hi-preview">${escapeHtml(cleanPreview(h.preview || ''))}</div>
         <div class="hi-full"></div>
         <div class="hi-actions" hidden>
           <button type="button" class="request-changes-btn" data-filename="${escapeHtml(h.filename)}">Request Changes</button>
@@ -1496,15 +1543,6 @@ async function renderHistory(view) {
       });
     });
   }
-
-  document.getElementById('history-filter-tabs').addEventListener('click', (e) => {
-    const btn = e.target.closest('.filter-tab');
-    if (!btn) return;
-    activeDomain = btn.getAttribute('data-filter');
-    document.querySelectorAll('#history-filter-tabs .filter-tab').forEach((b) => b.classList.remove('active'));
-    btn.classList.add('active');
-    renderList();
-  });
 
   document.getElementById('history-stage-tabs').addEventListener('click', (e) => {
     const btn = e.target.closest('.filter-tab');
@@ -4665,7 +4703,14 @@ function postCardHtml(t, sched, { open: always = false } = {}) {
   const [words, tone] = postStatus(t);
   // Its post day, as Posts lists posts of every week (a scheduled post's
   // time is already its state).
-  const day = t.postAt && t.stage !== 'scheduled' ? new Date(t.postAt).toLocaleDateString('en-MY', { weekday: 'short', day: 'numeric', month: 'short' }) : '';
+  // A post that is out shows the day it really went out, not the day it was
+  // planned for; one whose day has passed without going out says late.
+  const out = (t.post && t.post.when && t.post.when.out) || {};
+  const isOut = ['done', 'results'].includes(postRung(t));
+  const when = isOut && ['published', 'done', 'sent'].includes(out.status) && out.scheduledAt ? out.scheduledAt : t.postAt;
+  const fmtDay = (v) => new Date(v).toLocaleDateString('en-MY', { weekday: 'short', day: 'numeric', month: 'short' });
+  const late = !isOut && t.stage !== 'scheduled' && t.postAt && Date.parse(t.postAt) < new Date().setHours(0, 0, 0, 0);
+  const day = when && t.stage !== 'scheduled' ? `${fmtDay(when)}${late ? ' · late' : ''}` : '';
   const sub = [t.platform, day].filter(Boolean).join(' · ');
   return `
     <li class="post-card stage-row-${escapeHtml(t.stage)}${open ? ' is-open' : ''}" data-task="${escapeHtml(t.id)}">

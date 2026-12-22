@@ -1252,6 +1252,14 @@
     ['Your picture', 'Gambar anda', '你的图片'],
     ['Natural', 'Semula jadi', '自然'],
     ['Exact label', 'Label tepat', '标签准确'],
+    ['answered on time', 'dijawab tepat masa', '准时回复'],
+    ['under 1 min', 'kurang 1 min', '不到 1 分钟'],
+    ['Loading the calendar…', 'Memuatkan kalendar…', '正在加载日历…'],
+    ['Bought (people in Customers)', 'Membeli (orang dalam Pelanggan)', '已购买（客户名单中的人）'],
+    ['No sale is linked to these ads yet, so the return is not known.', 'Belum ada jualan dikaitkan dengan iklan ini, jadi pulangannya belum diketahui.', '这些广告还没有关联任何销售，所以回报未知。'],
+    ['Marketing OS could not be reached. Check that it is still running, then try again.', 'Marketing OS tidak dapat dihubungi. Pastikan ia masih berjalan, kemudian cuba lagi.', '无法连接 Marketing OS。请确认它仍在运行，然后再试一次。'],
+    ['This computer is not connected to the internet just now.', 'Komputer ini tidak bersambung ke internet sekarang.', '这台电脑目前没有连接互联网。'],
+    ['Couldn\'t load this page. ', 'Halaman ini tidak dapat dimuatkan. ', '无法加载此页面。'],
   ];
 
   const DICT = { ms: {}, zh: {} };

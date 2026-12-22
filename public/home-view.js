@@ -180,7 +180,9 @@
     const row = (t) => {
       const [words, tone] = postStatus(t);
       const at = t.post.when.scheduledAt || t.postAt;
-      const day = at && tone !== 'set' ? new Date(at).toLocaleDateString('en-MY', { weekday: 'short', day: 'numeric', month: 'short' }) : '';
+      // Its day has passed and it is not out: said plainly (22 Dec 2026).
+      const late = tone !== 'set' && tone !== 'good' && t.postAt && Date.parse(t.postAt) < new Date().setHours(0, 0, 0, 0);
+      const day = at && tone !== 'set' ? `${new Date(at).toLocaleDateString('en-MY', { weekday: 'short', day: 'numeric', month: 'short' })}${late ? ' · late' : ''}` : '';
       const lead = { todo: '<small>Next</small> ', set: '<small>Goes out</small> ' }[tone] || '';
       return rowHtml(t, [t.platform, day].filter(Boolean).join(' · '), `<span class="hm-step is-${tone}">${lead}<span>${esc(words)}</span></span>`);
     };

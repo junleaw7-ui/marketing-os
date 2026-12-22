@@ -27,7 +27,7 @@
       return { v, s, ads: lib.ads, hooks: lib.hooks, ig, list: v.competitors };
     };
     let d;
-    try { [d] = await Promise.all([load(), scLoadPreviews(), FIT_CHECK.load()]); } catch (err) { body.innerHTML = `<div class="empty-state">${esc(err.message)}</div>`; return; }
+    try { [d] = await Promise.all([load(), scLoadPreviews(), FIT_CHECK.load()]); } catch (err) { body.innerHTML = loadErrorHtml(err); return; }
     if (client !== state.activeClient || !body.isConnected) return;
     const alive = () => client === state.activeClient && body.isConnected;
     if (state.cpClient !== client) { state.cpClient = client; state.cpWho = ''; state.cpView = 'ads'; }

@@ -455,7 +455,7 @@ function scBindTrendCards(root, list) {
 
 async function renderInsTrends(el, reports) {
   let d;
-  try { d = await getDash(`/scout/trends?${mediaQ()}`); } catch (err) { el.innerHTML = `<div class="empty-state">${escapeHtml(err.message)}</div>`; return; }
+  try { d = await getDash(`/scout/trends?${mediaQ()}`); } catch (err) { el.innerHTML = loadErrorHtml(err); return; }
   await scLoadPreviews();
   const run = d.runs[0];
   const job = d.job || {};

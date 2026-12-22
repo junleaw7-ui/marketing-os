@@ -70,6 +70,8 @@
     const last = new Date(anchor.getFullYear(), anchor.getMonth() + 1, 0);
     let days = Math.ceil((last - first) / 86400000 / 7 + 0.0001) * 7;
     if (days < 35) days = 35;
+    // Something on screen while it loads (it was blank, 22 Dec 2026).
+    if (!view.childElementCount) view.innerHTML = '<div class="empty-state">Loading the calendar…</div>';
     const data = await fetchJson(`/calendar?client=${encodeURIComponent(client)}&from=${iso(first)}&days=${days}`);
     if (state.activeClient !== client) return;
     // A post being removed (its Undo still showing) stays off the Calendar.
@@ -82,8 +84,11 @@
     for (const f of data.festive || []) (festive[f.date] = festive[f.date] || []).push(f);
     const noDay = posts.filter((p) => !p.at && statusOf(p) !== 'posted');
     const today = iso(new Date());
+    // The key counts what this month shows (and the posts with no day yet),
+    // so its numbers add up with the month's own count.
     const counts = {};
-    for (const p of data.posts) counts[statusOf(p)] = (counts[statusOf(p)] || 0) + 1;
+    const shown = (p) => (p.at ? dayOf(p.at) >= iso(first) && dayOf(p.at) <= iso(addDays(first, days - 1)) : statusOf(p) !== 'posted');
+    for (const p of data.posts.filter(shown)) counts[statusOf(p)] = (counts[statusOf(p)] || 0) + 1;
 
     const step = (n) => new Date(anchor.getFullYear(), anchor.getMonth() + n, 1);
     const link = (d) => `#/calendar?d=${iso(d)}`;
