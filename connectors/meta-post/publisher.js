@@ -38,6 +38,34 @@ const NEEDS = { facebook: 'pages_manage_posts', instagram: 'instagram_content_pu
 
 const sha = (buf) => crypto.createHash('sha256').update(buf).digest('hex');
 const nice = (p) => p[0].toUpperCase() + p.slice(1);
+// Why a post did not go out, in plain words (22 Dec 2026: "fetch failed" and
+// a Chinese sentence from Meta reached the owner). Meta's own words stay in
+// the server log. Instagram's subcodes are Meta's documented 2207xxx list.
+const IG_SUB = {
+  2207026: 'Instagram does not take this video\'s format. Make the video again or upload an .mp4, then try again.',
+  2207009: 'Instagram does not take this picture\'s shape. Use a square, 4:5 or 1.91:1 picture.',
+  2207004: 'The picture is too large for Instagram (over 8 MB).',
+  2207003: 'Instagram took too long to fetch the picture or video.',
+  2207020: 'Instagram\'s copy of the file ran out of time before it was posted.',
+  2207050: 'Instagram has limited this account for now, so it cannot post.',
+};
+function plainError(err) {
+  const msg = String((err && err.message) || err || '').trim();
+  const code = Number(err && err.code);
+  const sub = Number(err && err.subcode);
+  if (err && err.network) return msg;
+  if (IG_SUB[sub]) return IG_SUB[sub];
+  if (code === 190) return 'The Facebook key has run out or was changed. Put in a new one in Settings → Apps and team.';
+  if (code === 10 || (code >= 200 && code <= 299)) return 'The Facebook key is not allowed to post here. Check its permissions in Settings → Apps and team.';
+  if ([4, 17, 32, 613].includes(code)) return 'Meta says too much was sent just now. Wait an hour, then try again.';
+  if (/^(fetch failed|terminated|other side closed|socket hang up)$|ECONNRESET|ETIMEDOUT|aborted/i.test(msg)) return 'The connection to Meta dropped before it was posted.';
+  if (/timeout/i.test(msg)) return 'Meta took too long to answer.';
+  // Meta's words in another language, or nothing at all: say so plainly.
+  if (!msg || /[^\x00-\x7F‘’“”–—…]/.test(msg)) return `Meta refused it${code ? ` (error ${code}${sub ? `/${sub}` : ''})` : ''}.`;
+  return msg;
+}
+const sentence = (s) => (/[.!?)]$/.test(String(s).trim()) ? String(s).trim() : `${String(s).trim()}.`);
+
 function localTime(iso) {
   const d = new Date(iso);
   return isNaN(d) ? String(iso) : `${d.toLocaleString('en-MY', { timeZone: 'Asia/Kuala_Lumpur', dateStyle: 'full', timeStyle: 'short' })} (Malaysia time)`;
@@ -127,6 +155,8 @@ function createPublisher({ root, actions, settings, labelFor, paused = () => fal
     if (caption.length > 2200) return { error: 'The text is longer than Instagram allows (2,200 characters).' };
     const where = Array.isArray(platforms) ? [...new Set(platforms)] : [];
     if (!where.length || where.some((p) => !PLATFORMS.includes(p))) return { error: 'Pick Facebook, Instagram, or both.' };
+    const twice = draft ? alreadyOutWhy({ id: '', business, draft, payload: { platforms: where } }) : '';
+    if (twice) return { error: twice, status: 409 };
     if (where.includes('instagram') && (caption.match(/#[^\s#]+/g) || []).length > 30) return { error: 'Instagram allows up to 30 hashtags.' };
     const when = postNow ? now() : Date.parse(scheduledAt);
     if (!Number.isFinite(when)) return { error: 'Pick a date and time.' };
@@ -221,6 +251,50 @@ function createPublisher({ root, actions, settings, labelFor, paused = () => fal
   // Owner closed the form without approving, or rejected it.
   async function discard(item) { dropMedia(item); }
 
+  // One post is never posted twice on one app by a second approval (22 Dec
+  // 2026: two Post now approvals 38 seconds apart put the same reel on
+  // Instagram twice, and a third waited for its OK). The same post is the same
+  // draft, or with no draft the same words and photo. Use again in Past posts
+  // makes a new draft, so posting again on purpose still works.
+  const samePost = (a, b) => a.id !== b.id && (a.business || '') === (b.business || '')
+    && (a.draft ? a.draft === b.draft : Boolean((a.payload || {}).caption) && (a.payload || {}).caption === (b.payload || {}).caption && (a.payload || {}).mediaHash === (b.payload || {}).mediaHash);
+  // The apps this post is already out on (or going out on right now) through
+  // another approval: { action, platforms, at, going } or null.
+  function alreadyOut(item) {
+    const want = ((item.payload || {}).platforms) || [];
+    for (const a of actions.list(item.business || '')) {
+      if (a.connector !== CONNECTOR || !samePost(item, a)) continue;
+      const ap = a.payload || {};
+      const out = a.status === 'published' ? (ap.platforms || []) : Object.keys(ap.posted || {});
+      const going = a.status === 'running' || (a.status === 'scheduled' && ap.sending) ? (ap.platforms || []) : [];
+      const hit = want.filter((x) => out.includes(x) || going.includes(x));
+      if (hit.length) return { action: a, platforms: hit, at: a.updatedAt || a.decidedAt || a.createdAt, going: !hit.some((x) => out.includes(x)) };
+    }
+    return null;
+  }
+  function alreadyOutWhy(item) {
+    const h = alreadyOut(item);
+    if (!h) return '';
+    const apps = h.platforms.map(nice).join(' and ');
+    if (h.going) return `This post is going out on ${apps} right now, so it was not posted a second time.`;
+    return `This post already went out on ${apps} on ${localTime(h.at)}, so it was not posted again. To post it again on purpose, open Past posts and press Use again.`;
+  }
+  // Approvals still waiting for a post that is already out on every app they
+  // name: taken away, so nobody approves it a second time by mistake.
+  async function clearDuplicates(business) {
+    const waiting = actions.list(business).filter((a) => a.connector === CONNECTOR && a.status === 'pending');
+    for (const a of waiting) {
+      const h = alreadyOut(a);
+      if (!h || h.going || h.platforms.length < ((a.payload || {}).platforms || []).length) continue;
+      // eslint-disable-next-line no-await-in-loop
+      const out = await actions.decide(a.id, 'reject', null, 'Marketing OS');
+      if (!out.error) {
+        actions.mark(a.id, { result: `Taken away: ${alreadyOutWhy(a)}` });
+        dropMedia(a);
+      }
+    }
+  }
+
   // Already on its way to Meta: too late to stop or move.
   const leaving = (item) => (item.status === 'scheduled' && item.payload && item.payload.sending ? { error: 'It is going out right now. Look at it in a minute.', status: 409 } : null);
 
@@ -275,13 +349,21 @@ function createPublisher({ root, actions, settings, labelFor, paused = () => fal
     });
     const igMain = igFiles.length ? igFiles[0] : file;
     const igMore = igFiles.length ? igFiles.slice(1) : more;
+    // Out already on an app through another approval: that app is skipped.
+    const twin = alreadyOut(item);
+    const skip = new Set(twin && !twin.going ? twin.platforms.filter((x) => !done[x]) : []);
+    if (twin && twin.going) errors.push(alreadyOutWhy(item));
+    if (!errors.length && skip.size && p.platforms.every((x) => done[x] || skip.has(x)) && !Object.keys(done).length) {
+      dropMedia(item);
+      return actions.update(item.id, 'cancelled', { by: 'Marketing OS', event: 'cancelled', result: alreadyOutWhy(item) });
+    }
     if (!errors.length) {
       const g = graphFor(creds);
       // Noted before the first call and after each platform: if Marketing OS
       // stops half-way, the post is never sent again by itself (recover).
       const sending = new Date(now()).toISOString();
       for (const platform of p.platforms) {
-        if (done[platform]) continue;
+        if (done[platform] || skip.has(platform)) continue;
         actions.update(item.id, 'scheduled', { by: 'Marketing OS', event: 'posting', payload: { ...p, posted: { ...done }, sending } });
         try {
           // eslint-disable-next-line no-await-in-loop
@@ -293,7 +375,8 @@ function createPublisher({ root, actions, settings, labelFor, paused = () => fal
           // eslint-disable-next-line no-await-in-loop
           else if (platform === 'instagram') done.instagram = await g.instagram(creds.pageId, creds.igUserId, igMain, p.caption, p.isVideo);
         } catch (err) {
-          errors.push(`${nice(platform)}: ${err.message}`);
+          errors.push(`${nice(platform)}: ${plainError(err)}`);
+          if (err.message && plainError(err) !== err.message) console.warn(`[meta-post] ${platform}: ${err.message}`); // Meta's own words stay in the server log
           if (err.network && !err.maybeSent) offline = true;
           if (err.maybeSent) maybeSent = true;
         }
@@ -322,12 +405,15 @@ function createPublisher({ root, actions, settings, labelFor, paused = () => fal
     if (errors.length) {
       return actions.update(item.id, 'failed', {
         by: 'Marketing OS', payload,
-        result: `${out.length ? `Posted on ${out.map(nice).join(', ')}. ` : ''}Not posted: ${errors.join(' ')} Fix it, then pick a new time to try again.`,
+        result: `${out.length ? `Posted on ${out.map(nice).join(', ')}. ` : ''}Not posted: ${errors.map(sentence).join(' ')} Fix it, then pick a new time to try again.`,
       });
     }
     dropMedia(item);
     const links = out.map((k) => done[k].url).filter(Boolean);
-    return actions.update(item.id, 'published', { by: 'Marketing OS', payload, result: `Posted on ${out.map(nice).join(' and ')}.${links.length ? ` ${links.join(' ')}` : ''}` });
+    const twinNote = skip.size ? ` ${[...skip].map(nice).join(' and ')} already had it, so it was not posted there again.` : '';
+    const res = actions.update(item.id, 'published', { by: 'Marketing OS', payload, result: `Posted on ${out.map(nice).join(' and ')}.${links.length ? ` ${links.join(' ')}` : ''}${twinNote}` });
+    await clearDuplicates(item.business || '').catch(() => {});
+    return res;
   }
 
   // Every minute (and right after an approval): post what is due. Never
@@ -336,6 +422,11 @@ function createPublisher({ root, actions, settings, labelFor, paused = () => fal
   async function tick({ id } = {}) {
     if (running) { await running; if (!id) return; }
     running = (async () => {
+      // Approvals left waiting for a post that is already out: taken away.
+      if (!id) {
+        const names = [...new Set(actions.list().filter((a) => a.connector === CONNECTOR && a.status === 'pending').map((a) => a.business || ''))];
+        for (const b of names) await clearDuplicates(b).catch(() => {}); // eslint-disable-line no-await-in-loop
+      }
       if (paused()) return;
       const due = actions.list().filter((a) => a.connector === CONNECTOR && a.status === 'scheduled' && (!id || a.id === id)
         && Date.parse((a.payload || {}).scheduledAt) <= now()
@@ -440,7 +531,7 @@ function createPublisher({ root, actions, settings, labelFor, paused = () => fal
     return out;
   }
 
-  return { status, prepare, discard, cancel, reschedule, publish, tick, readNumbers, readAudience, readComments, permsFor, credsFor, CONNECTOR, sync: async () => {}, setPaused: async () => {} };
+  return { status, prepare, discard, cancel, reschedule, publish, tick, alreadyOutWhy, clearDuplicates, readNumbers, readAudience, readComments, permsFor, credsFor, CONNECTOR, sync: async () => {}, setPaused: async () => {} };
 }
 
-module.exports = { createPublisher, CONNECTOR };
+module.exports = { createPublisher, CONNECTOR, plainError };

@@ -62,7 +62,12 @@ function collect({ messages = [], actions = [], media = [], posts = [], unfinish
   }
 
   // More than two waiting for an OK: one line, so Home stays short.
-  const pending = actions.filter((a) => a.status === 'pending' && (admin || !a.askedOwner));
+  // An approval still waiting for a post already out on every app it names is
+  // not asked about (the server takes it away; publisher.js clearDuplicates).
+  const outOn = (b) => (b.status === 'published' ? ((b.payload || {}).platforms || []) : Object.keys((b.payload || {}).posted || {}));
+  const alreadyOut = (a) => Boolean(a.draft) && ((a.payload || {}).platforms || []).length > 0
+    && ((a.payload || {}).platforms || []).every((x) => actions.some((b) => b.id !== a.id && b.draft === a.draft && b.connector === a.connector && outOn(b).includes(x)));
+  const pending = actions.filter((a) => a.status === 'pending' && (admin || !a.askedOwner) && !alreadyOut(a));
   if (pending.length > 2) {
     const soonest = Math.min(...pending.map((a) => (a.expiresAt ? hoursLeft(a.expiresAt, now) : Infinity)));
     out.push({
@@ -72,9 +77,14 @@ function collect({ messages = [], actions = [], media = [], posts = [], unfinish
       go: { type: 'link', href: '#/activity?show=waiting', label: 'See them' },
     });
   }
+  // A failed post that went out (or is set to go) through a later approval of
+  // the same draft is done: no "Didn't go out" for it (22 Dec 2026).
+  const triedAgain = (a) => Boolean(a.draft) && actions.some((b) => b.id !== a.id && b.draft === a.draft && b.connector === a.connector
+    && ['published', 'done', 'scheduled'].includes(b.status) && time(b.updatedAt || b.decidedAt || b.createdAt) > time(a.updatedAt || a.decidedAt || a.createdAt));
   for (const a of actions) {
     // A worker's post or ad that waits for the owner: nothing for the worker to approve.
     if (a.status === 'pending' && !admin && a.askedOwner) continue;
+    if (a.status === 'pending' && alreadyOut(a)) continue;
     if (a.status === 'pending' && pending.length <= 2) {
       const h = a.expiresAt ? hoursLeft(a.expiresAt, now) : null;
       out.push({
@@ -83,7 +93,7 @@ function collect({ messages = [], actions = [], media = [], posts = [], unfinish
         detail: `${a.proposedBy ? `Prepared by ${a.proposedBy}. ` : ''}${h === null ? 'It goes out only when you say yes.' : h < 1 ? 'Expires within the hour.' : `Expires in ${h} hour${h === 1 ? '' : 's'} if you don't decide.`}`,
         go: placeOf(a),
       });
-    } else if (a.status === 'failed' && now - time(a.updatedAt || a.decidedAt || a.createdAt) < RECENT) {
+    } else if (a.status === 'failed' && now - time(a.updatedAt || a.decidedAt || a.createdAt) < RECENT && !triedAgain(a)) {
       out.push({
         kind: 'failed', urgent: true, at: time(a.updatedAt || a.decidedAt || a.createdAt),
         title: `Didn't go out: ${a.summary || 'a post'}`,

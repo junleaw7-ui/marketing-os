@@ -163,6 +163,17 @@ module.exports = function actionsRoutes(d) {
       const why = camp ? d.AD_CAMPAIGNS.room(item.business || '', camp.id, Number(item.payload && item.payload.totalSen) || 0, d.allAds(item.business || ''), d.ACTIONS.list(item.business || ''), item.id) : '';
       if (why) return res.status(409).json({ error: why });
     }
+    // The same post already out on that app (a second Post now, an old
+    // approval still waiting): never posted twice, and this one is taken away.
+    if (decision === 'approve' && item.connector === d.POSTS_CONNECTOR && item.status === 'pending' && d.SCHEDULER.alreadyOutWhy) {
+      const twice = d.SCHEDULER.alreadyOutWhy(item);
+      if (twice) {
+        await d.ACTIONS.decide(item.id, 'reject', null, 'Marketing OS');
+        d.ACTIONS.mark(item.id, { result: `Taken away: ${twice}` });
+        await d.SCHEDULER.discard(item).catch(() => {});
+        return res.status(409).json({ error: twice });
+      }
+    }
     let executor = null;
     if (decision === 'approve' && !d.BOOSTS.isBoost(item) && !d.APP_ADS.isAppAd(item) && !d.APP_POSTS.isAppPost(item)) {
       executor = d.executorFor(item.connector);

@@ -4,7 +4,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { createActions } = require('../actions');
-const { createPublisher } = require('../connectors/meta-post/publisher');
+const { createPublisher, plainError } = require('../connectors/meta-post/publisher');
 
 let passed = 0;
 let failed = 0;
@@ -307,6 +307,37 @@ async function setup(opts = {}) {
     const many = await t.pub.prepare({ business: '', text: tags, platforms: ['instagram'], postNow: true, media: { name: 'a.png', base64: PNG } });
     check('more than 30 hashtags is refused for Instagram', /30 hashtags/.test(many.error || ''));
   }
+
+  console.log('One post never goes out twice (22 Dec 2026)');
+  {
+    const t = await setup();
+    const make = () => t.pub.prepare({ business: '', text: 'Same words', platforms: ['facebook'], postNow: true, media: { name: 'a.png', base64: PNG } });
+    const one = await make();
+    const two = await make();
+    await t.approve(one.action.id);
+    await t.tick({ id: one.action.id });
+    const posts = () => t.meta.calls.filter((c) => c.method === 'POST' && c.path === 'PAGE/photos' && c.body.get('published') !== 'false').length;
+    check('the first approval goes out', t.actions.read(one.action.id).status === 'published' && posts() === 1);
+    check('an approval still waiting for the same post is taken away', t.actions.read(two.action.id).status === 'rejected' && /already went out on Facebook/.test(t.actions.read(two.action.id).result));
+    check('it says why in plain words', /Use again/.test(t.pub.alreadyOutWhy({ ...t.actions.read(two.action.id), status: 'pending' })));
+    const three = await make();
+    await t.approve(three.action.id);
+    await t.tick({ id: three.action.id });
+    check('a second approval that got through is not posted again', t.actions.read(three.action.id).status === 'cancelled' && posts() === 1);
+  }
+  {
+    const t = await setup();
+    const one = await t.pub.prepare({ business: '', text: 'Words A', platforms: ['facebook'], postNow: true, media: { name: 'a.png', base64: PNG } });
+    const other = await t.pub.prepare({ business: '', text: 'Words B', platforms: ['facebook'], postNow: true, media: { name: 'a.png', base64: PNG } });
+    await t.approve(one.action.id);
+    await t.tick({ id: one.action.id });
+    check('a different post is not touched', t.actions.read(other.action.id).status === 'pending');
+  }
+  console.log("Meta's errors in plain words");
+  check('fetch failed becomes a sentence', plainError(new Error('fetch failed')) === 'The connection to Meta dropped before it was posted.');
+  check("Instagram's video format code is explained", /does not take this video/.test(plainError(Object.assign(new Error('x'), { code: 352, subcode: 2207026 }))));
+  check('words in another language are not shown', plainError(Object.assign(new Error('你尝试上传的视频格式不受支持。'), { code: 100 })) === 'Meta refused it (error 100).');
+  check('an expired key says what to do', /Settings/.test(plainError(Object.assign(new Error('Session has expired'), { code: 190 }))));
 
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed ? 1 : 0);

@@ -42,7 +42,9 @@ function metaError(data, status) {
 
 function createGraph({ token, fetchImpl = globalThis.fetch, wait = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
   async function call(method, p, { form, query, video, timeout = 60000 } = {}) {
-    const qs = new URLSearchParams({ ...(query || {}), access_token: token });
+    // locale: Meta's error words in English, not in the account's own
+    // language (a Chinese error reached the owner on 22 Dec 2026).
+    const qs = new URLSearchParams({ locale: 'en_US', ...(query || {}), access_token: token });
     const opts = { method, signal: AbortSignal.timeout(timeout) };
     if (form) opts.body = form;
     // The internet down (or the computer just woken up): no answer at all.
