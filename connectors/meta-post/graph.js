@@ -9,6 +9,10 @@
 // as an unpublished, temporary photo (or unpublished video); Meta's own copy
 // is then the public address Instagram fetches. The temporary photo is
 // deleted again once Instagram has its copy.
+// A video goes to Instagram by its own upload (22 Dec 2026): the file itself
+// is sent to Meta's upload address (rupload, "resumable upload"), because
+// Instagram often could not read the Page video's address and answered that
+// the format was not supported, even for a correct H.264/AAC 9:16 file.
 const fs = require('fs');
 
 const version = () => process.env.META_GRAPH_VERSION || 'v23.0';
@@ -18,6 +22,13 @@ const base = (video) => {
   return video ? 'https://graph-video.facebook.com' : 'https://graph.facebook.com';
 };
 const url = (p, video) => `${base(video)}/${version()}/${p}`;
+// Where an Instagram video's bytes go. Only Meta's own upload host (or the
+// stand-in in tests) ever gets the token.
+const uploadUrl = (containerId) => {
+  const custom = process.env.META_GRAPH_BASE || '';
+  const host = /^http:\/\/127\.0\.0\.1:\d+$/.test(custom) ? custom : 'https://rupload.facebook.com';
+  return `${host}/ig-api-upload/${version()}/${encodeURIComponent(containerId)}`;
+};
 
 // Meta's error text, without anything that could hold a token.
 function metaError(data, status) {
@@ -107,11 +118,33 @@ function createGraph({ token, fetchImpl = globalThis.fetch, wait = (ms) => new P
     return { id: out.id, url: permalink };
   }
 
+  // An Instagram Reel from the file itself: make the container, send the
+  // bytes to Meta's upload address, wait until Instagram has processed it.
+  async function instagramVideo(igUserId, file, caption) {
+    const container = await call('POST', `${igUserId}/media`, {
+      form: new URLSearchParams({ media_type: 'REELS', upload_type: 'resumable', caption }),
+    });
+    const buf = fs.readFileSync(file);
+    const res = await fetchImpl(uploadUrl(container.id), {
+      method: 'POST',
+      headers: { Authorization: `OAuth ${token}`, offset: '0', file_size: String(buf.length), 'Content-Type': 'application/octet-stream' },
+      body: buf,
+      signal: AbortSignal.timeout(300000),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || data.error || data.success === false) {
+      throw metaError(data.error ? data : { error: { message: (data.debug_info && data.debug_info.message) || `Instagram did not take the video (HTTP ${res.status}).` } }, res.status);
+    }
+    await ready(container.id, true);
+    return publishIg(igUserId, container.id);
+  }
+
   async function instagram(pageId, igUserId, file, caption, isVideo) {
+    if (isVideo) return instagramVideo(igUserId, file, caption);
     const copy = await publicCopy(pageId, file, isVideo);
     try {
       const container = await call('POST', `${igUserId}/media`, {
-        form: new URLSearchParams(isVideo ? { media_type: 'REELS', video_url: copy.address, caption } : { image_url: copy.address, caption }),
+        form: new URLSearchParams({ image_url: copy.address, caption }),
       });
       await ready(container.id, isVideo);
       return await publishIg(igUserId, container.id);

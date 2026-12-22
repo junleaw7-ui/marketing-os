@@ -20,6 +20,12 @@ function fakeMeta({ scopes = ['pages_manage_posts', 'instagram_content_publish']
   const json = (body, status = 200) => ({ ok: status < 400, status, json: async () => body });
   async function fetchImpl(url, opts = {}) {
     const u = new URL(url);
+    // An Instagram video's bytes go to Meta's upload host, with the token in a header.
+    if (u.hostname === 'rupload.facebook.com') {
+      calls.push({ method: opts.method, path: u.pathname, headers: opts.headers, bytes: opts.body && opts.body.length });
+      if (!opts.headers || opts.headers.Authorization !== 'OAuth TOKEN') return json({ debug_info: { message: 'bad token' } }, 400);
+      return json({ success: true });
+    }
     const p = u.pathname.replace(/^\/v[\d.]+\//, '');
     calls.push({ method: opts.method, path: p, body: opts.body });
     if (u.searchParams.get('access_token') !== 'TOKEN') return json({ error: { message: 'bad token' } }, 400);
@@ -35,6 +41,7 @@ function fakeMeta({ scopes = ['pages_manage_posts', 'instagram_content_publish']
     if (opts.method === 'POST' && p === 'IG/media') {
       if (failInstagram) return json({ error: { message: 'The aspect ratio is not supported.' } }, 400);
       if (opts.body.get('is_carousel_item') === 'true') { child += 1; return json({ id: `CH${child}` }); }
+      if (opts.body.get('upload_type') === 'resumable') return json({ id: 'C1', uri: 'https://rupload.facebook.com/ig-api-upload/v23.0/C1' });
       return json({ id: 'C1' });
     }
     if (opts.method === 'GET' && (p === 'C1' || /^CH\d+$/.test(p))) return json({ status_code: 'FINISHED' });
@@ -89,6 +96,36 @@ async function setup(opts = {}) {
     check('Facebook and Instagram ids are kept', a.payload.posted.facebook.postId === 'PAGE_POST1' && a.payload.posted.instagram.id === 'M1');
     check('the temporary photo for Instagram is deleted', t.meta.calls.some((c) => c.method === 'DELETE' && c.path === 'TMP1'));
     check('the saved photo is removed after posting', !fs.existsSync(path.join(t.root, 'actions', 'media', a.payload.media)));
+  }
+
+  console.log('An Instagram video goes by its own upload (22 Dec 2026)');
+  {
+    const t = await setup();
+    const MP4 = Buffer.from('not really a video, but bytes').toString('base64');
+    t.pub = createPublisher({
+      root: t.root, actions: t.actions, settings: { meta: { postBusiness: '' } }, labelFor: (b) => b || 'AP Hair',
+      fetchImpl: t.meta.fetchImpl, now: t.getClock, fitVideo: async () => ({ ok: true, fixed: false, was: [], problems: [] }),
+    });
+    const out = await t.pub.prepare({ business: '', text: 'A reel', platforms: ['instagram'], postNow: true, media: { name: 'v.mp4', base64: MP4 } });
+    check('the video check is passed back', out.videoCheck && out.videoCheck.ok === true);
+    await t.approve(out.action.id);
+    await t.tick({ id: out.action.id });
+    const a = t.actions.read(out.action.id);
+    const make = t.meta.calls.find((c) => c.method === 'POST' && c.path === 'IG/media');
+    const up = t.meta.calls.find((c) => c.path === '/ig-api-upload/v23.0/C1');
+    check('the Reel container asks for its own upload, not a web address', make && make.body.get('upload_type') === 'resumable' && make.body.get('media_type') === 'REELS' && !make.body.get('video_url'));
+    check('the file itself is sent to Meta\'s upload host with its size', up && up.headers.file_size === String(Buffer.from(MP4, 'base64').length) && up.headers.offset === '0');
+    check('no hidden Page video is made for it', !t.meta.calls.some((c) => c.path === 'PAGE/videos'));
+    check('the Reel is published', a.status === 'published' && a.payload.posted.instagram.id === 'M1');
+  }
+  {
+    const t = await setup();
+    t.pub = createPublisher({
+      root: t.root, actions: t.actions, settings: { meta: { postBusiness: '' } }, labelFor: (b) => b || 'AP Hair',
+      fetchImpl: t.meta.fetchImpl, now: t.getClock, fitVideo: async () => ({ ok: false, fixed: false, was: ['it is 1.0 seconds long (at least 3)'], problems: ['it is 1.0 seconds long (at least 3)'] }),
+    });
+    const out = await t.pub.prepare({ business: '', text: 'A reel', platforms: ['instagram'], postNow: true, media: { name: 'v.mp4', base64: Buffer.from('x').toString('base64') } });
+    check('a video Instagram can\'t take is a reason it can\'t go out, before approval', out.blockers.some((b) => /Instagram can't take this video: it is 1.0 seconds long/.test(b)));
   }
 
   console.log('A carousel of 3 photos (21 Dec 2026)');

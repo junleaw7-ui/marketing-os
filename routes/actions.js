@@ -96,7 +96,7 @@ module.exports = function actionsRoutes(d) {
       const out = await d.SCHEDULER.prepare({ business, skill, draft: draft || '', text, platforms, scheduledAt, postNow: postNow === true, media, more, altText });
       if (out.action) out.action = d.ACTIONS.claim(out.action.id, d.who(req)) || out.action;
       if (out.error) return res.status(out.status || 400).json({ error: out.error });
-      res.json({ action: d.actionView(out.action), blockers: out.blockers, mode: out.mode });
+      res.json({ action: d.actionView(out.action), blockers: out.blockers, mode: out.mode, videoCheck: out.videoCheck || null });
     } catch (err) {
       d.logLine('errors.log', `[${new Date().toISOString()}] [schedule prepare] ${err.message}`);
       res.status(502).json({ error: err.message });

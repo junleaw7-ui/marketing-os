@@ -5903,6 +5903,8 @@ async function openScheduleForm(draftFile, body, opts = {}) {
       ticks: [
         { ok: !blockers.length, text: blockers.length ? "Meta: can't post yet" : 'Meta: ready' },
         { ok: !warnings.length, text: warnings.length ? 'Brand check: read below' : 'Brand check: nothing flagged' },
+        // The video, checked against Instagram's Reels rules on the server (video-fit.js).
+        ...(out.videoCheck && out.videoCheck.ok ? [{ ok: true, text: out.videoCheck.fixed ? 'Video: changed to fit Instagram' : 'Video: fits Instagram', ...(out.videoCheck.fixed ? { tip: `Made again in the format Instagram takes, because ${out.videoCheck.was.join('; ')}. It looks the same.` } : {}) }] : []),
         ...(opts.ai ? [{ ok: false, text: 'Made with AI', tip: 'Posting from here can\'t switch on Meta\'s "AI info" label. To show it, post this one from the Facebook or Instagram app and turn the label on there.' }] : []),
       ],
       problems: [...blockers.map((b) => ({ bad: true, text: b })), ...warnings.map((w) => ({ text: w }))],

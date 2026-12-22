@@ -20,6 +20,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { createGraph } = require('./graph');
+const { fitForInstagram } = require('./video-fit');
 
 const PLATFORMS = ['facebook', 'instagram'];
 const IMAGE_EXT = ['jpg', 'jpeg', 'png'];
@@ -40,7 +41,7 @@ function localTime(iso) {
   return isNaN(d) ? String(iso) : `${d.toLocaleString('en-MY', { timeZone: 'Asia/Kuala_Lumpur', dateStyle: 'full', timeStyle: 'short' })} (Malaysia time)`;
 }
 
-function createPublisher({ root, actions, settings, labelFor, paused = () => false, isLinked = () => true, fetchImpl, now = () => Date.now() }) {
+function createPublisher({ root, actions, settings, labelFor, paused = () => false, isLinked = () => true, fetchImpl, now = () => Date.now(), fitVideo = fitForInstagram }) {
   const mediaDir = path.join(root, 'actions', 'media');
   const postBusiness = () => {
     const m = settings.meta && typeof settings.meta.postBusiness === 'string' ? settings.meta.postBusiness : null;
@@ -156,6 +157,15 @@ function createPublisher({ root, actions, settings, labelFor, paused = () => fal
     fs.mkdirSync(mediaDir, { recursive: true });
     const file = `${postId}.${ext === 'jpeg' ? 'jpg' : ext}`;
     fs.writeFileSync(path.join(mediaDir, file), buf);
+    // A video for Instagram: checked against Reels' rules, and made again in
+    // the format Instagram takes when that mends it (video-fit.js).
+    let videoCheck = null;
+    let savedHash = sha(buf);
+    if (isVideo && where.includes('instagram')) {
+      videoCheck = await fitVideo(path.join(mediaDir, file));
+      if (videoCheck.fixed) savedHash = sha(fs.readFileSync(path.join(mediaDir, file)));
+      if (!videoCheck.ok) blockers.push(`Instagram can't take this video: ${videoCheck.problems.join('; ')}.`);
+    }
     const slides = extra.map((x, i) => {
       const f = `${postId}-${i + 2}.${x.ext}`;
       fs.writeFileSync(path.join(mediaDir, f), x.buf);
@@ -164,7 +174,7 @@ function createPublisher({ root, actions, settings, labelFor, paused = () => fal
     const iso = new Date(when).toISOString();
     const payload = {
       campaign: 'marketing-os', postId, platforms: where, scheduledAt: iso, now: Boolean(postNow), caption,
-      media: file, mediaHash: sha(buf), isVideo, altText: altText && !isVideo ? String(altText).slice(0, 500) : '',
+      media: file, mediaHash: savedHash, isVideo, altText: altText && !isVideo ? String(altText).slice(0, 500) : '',
       ...(slides.length ? { more: slides } : {}),
       posted: {},
     };
@@ -174,7 +184,7 @@ function createPublisher({ root, actions, settings, labelFor, paused = () => fal
       preview: previewText(payload, blockers),
       payload,
     });
-    return { action: item, blockers, mode: 'live' };
+    return { action: item, blockers, mode: 'live', ...(videoCheck ? { videoCheck } : {}) };
   }
 
   const mediaPath = (p) => path.join(mediaDir, path.basename(String(p.media || '')));

@@ -42,6 +42,7 @@
     "test:gmail": "node scripts/gmail-test.js",
     "test:whatsapp": "node scripts/whatsapp-test.js",
     "test:meta-post": "node scripts/meta-post-test.js",
+    "test:video-fit": "node scripts/video-fit-test.js",
     "test:poster": "node scripts/poster-test.js",
     "test:weekly": "node scripts/weekly-test.js",
     "test:fact-extract": "node scripts/fact-extract-test.js",

@@ -813,7 +813,16 @@ Posting to Facebook and Instagram is done by Marketing OS itself
 post lets the owner pick the exact text, photo and time (or Now), the Check step asks Meta what the Page token may do, and one confirm
 approves it. The server posts due posts every minute (never while paused;
 a post more than 6 hours late is marked failed) through the Graph API:
-Facebook photo, video or carousel, and Instagram from Meta's own copy of the file.
+Facebook photo, video or carousel, and Instagram from Meta's own copy of the file
+for a photo. An Instagram video goes by its own upload (22 Dec 2026, after
+Instagram refused a correct 9:16 H.264 Ad film fetched from the Page video's
+address as "format not supported"): the Reel container asks for
+`upload_type=resumable` and the file's bytes go to rupload.facebook.com
+(`instagramVideo` in `graph.js`). Check also reads the video against
+Instagram's Reels rules (`video-fit.js`, ffmpeg): a codec, colour format,
+frame rate, width or sound it doesn't take is made again to fit (the tick
+says so); too short, too long, a refused shape or over 300 MB is a reason it
+can't go out. Only tried with stand-in Meta answers.
 Each business posts only with its own Page: `.env` META_PAGE_ID,
 META_PAGE_ACCESS_TOKEN and META_IG_USER_ID belong to `settings.json`
 `meta.postBusiness` ("" = AP Hair); others use the same names ending
