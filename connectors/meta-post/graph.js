@@ -45,7 +45,24 @@ function createGraph({ token, fetchImpl = globalThis.fetch, wait = (ms) => new P
     const qs = new URLSearchParams({ ...(query || {}), access_token: token });
     const opts = { method, signal: AbortSignal.timeout(timeout) };
     if (form) opts.body = form;
-    const res = await fetchImpl(`${url(p, video)}?${qs}`, opts);
+    // The internet down (or the computer just woken up): no answer at all.
+    // A step that puts something out (Facebook post, Instagram publish) may
+    // have reached Meta before the answer was lost: `maybeSent`, never tried
+    // again by itself. Any other step is safe to try again.
+    const puts = method === 'POST' && (/\/(media_publish|feed)$/.test(p) || (/\/(photos|videos)$/.test(p) && !(form && typeof form.get === 'function' && form.get('published') === 'false')));
+    let res;
+    try {
+      res = await fetchImpl(`${url(p, video)}?${qs}`, opts);
+    } catch (e) {
+      // Never connected (no address, refused, no network): nothing reached Meta.
+      const code = String((e && e.cause && e.cause.code) || (e && e.code) || '');
+      const neverConnected = /^(ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ENETUNREACH|EHOSTUNREACH|ENETDOWN|UND_ERR_CONNECT_TIMEOUT)$/.test(code);
+      const maybe = puts && !neverConnected;
+      const err = new Error(maybe ? 'The internet dropped while Meta was posting it' : 'Could not reach Facebook and Instagram (no internet)');
+      err.network = true;
+      err.maybeSent = maybe;
+      throw err;
+    }
     const data = await res.json().catch(() => ({}));
     if (!res.ok || data.error) throw metaError(data, res.status);
     return data;
@@ -130,7 +147,7 @@ function createGraph({ token, fetchImpl = globalThis.fetch, wait = (ms) => new P
       headers: { Authorization: `OAuth ${token}`, offset: '0', file_size: String(buf.length), 'Content-Type': 'application/octet-stream' },
       body: buf,
       signal: AbortSignal.timeout(300000),
-    });
+    }).catch(() => { const err = new Error('Could not reach Instagram to send the video (no internet)'); err.network = true; throw err; });
     const data = await res.json().catch(() => ({}));
     if (!res.ok || data.error || data.success === false) {
       throw metaError(data.error ? data : { error: { message: (data.debug_info && data.debug_info.message) || `Instagram did not take the video (HTTP ${res.status}).` } }, res.status);

@@ -829,6 +829,14 @@ nearest allowed shape, the whole picture on a blurred edge
 inbox upload is checked against TikTok's rules (3 s to 10 min, 23-60 fps, at
 least 360 px; `TIKTOK`) before approval, and a copy made to fit is the one
 sent (`fitted` in `app-posts.js`). Only tried with stand-in answers.
+No internet when a post is due (22 Dec 2026, after a post due while the
+computer slept failed on "fetch failed" the moment it woke): if Meta was never
+reached (no address, refused, no network), nothing went out, so it stays
+scheduled and is tried again each minute, up to 10 times within the 6 late
+hours (`netTries`, `retryAt`). If the line dropped during a step that posts,
+it may be out: it is marked failed and the person is told to look at the Page
+first, never tried again by itself. Check with no internet says so, not that
+the token is broken.
 Each business posts only with its own Page: `.env` META_PAGE_ID,
 META_PAGE_ACCESS_TOKEN and META_IG_USER_ID belong to `settings.json`
 `meta.postBusiness` ("" = AP Hair); others use the same names ending

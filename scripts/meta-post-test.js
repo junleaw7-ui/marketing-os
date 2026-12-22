@@ -98,6 +98,42 @@ async function setup(opts = {}) {
     check('the saved photo is removed after posting', !fs.existsSync(path.join(t.root, 'actions', 'media', a.payload.media)));
   }
 
+  console.log('No internet when it is due (22 Dec 2026)');
+  {
+    const t = await setup();
+    let online = false;
+    t.pub = createPublisher({
+      root: t.root, actions: t.actions, settings: { meta: { postBusiness: '' } }, labelFor: (b) => b || 'AP Hair', now: t.getClock,
+      fetchImpl: (u, o) => (online ? t.meta.fetchImpl(u, o) : Promise.reject(new TypeError('fetch failed', { cause: { code: 'ENOTFOUND' } }))),
+    });
+    online = true;
+    const ok = await t.pub.prepare({ business: '', text: 'x', platforms: ['facebook', 'instagram'], postNow: true, media: { name: 'a.png', base64: PNG } });
+    await t.approve(ok.action.id);
+    online = false;
+    await t.pub.tick({ id: ok.action.id });
+    let a = t.actions.read(ok.action.id);
+    check('no internet before anything went out: still scheduled, tried again in a minute', a.status === 'scheduled' && a.payload.netTries === 1 && /No internet just now/.test(a.result) && !a.payload.sending);
+    await t.pub.tick({ id: ok.action.id });
+    check('not tried again before the minute is up', t.actions.read(ok.action.id).payload.netTries === 1);
+    online = true;
+    t.setClock(t.getClock() + 61000);
+    await t.pub.tick({ id: ok.action.id });
+    a = t.actions.read(ok.action.id);
+    check('back online: it goes out', a.status === 'published');
+  }
+  {
+    const t = await setup();
+    const ok = await t.pub.prepare({ business: '', text: 'x', platforms: ['facebook'], postNow: true, media: { name: 'a.png', base64: PNG } });
+    await t.approve(ok.action.id);
+    t.pub = createPublisher({
+      root: t.root, actions: t.actions, settings: { meta: { postBusiness: '' } }, labelFor: (b) => b || 'AP Hair', now: t.getClock,
+      fetchImpl: (u, o) => (/PAGE\/photos/.test(u) ? Promise.reject(new TypeError('fetch failed', { cause: { code: 'ECONNRESET' } })) : t.meta.fetchImpl(u, o)),
+    });
+    await t.pub.tick({ id: ok.action.id });
+    const a = t.actions.read(ok.action.id);
+    check('the internet dropped while posting: never tried again by itself, and told to look first', a.status === 'failed' && /may or may not be out/.test(a.result));
+  }
+
   console.log('An Instagram video goes by its own upload (22 Dec 2026)');
   {
     const t = await setup();

@@ -29,6 +29,8 @@ const MAX_IMAGE = 8 * 1024 * 1024; // Instagram's photo limit
 const MAX_VIDEO = 100 * 1024 * 1024;
 const MAX_SLIDES = 10; // Facebook and Instagram carousels
 const NOW_WINDOW_MS = 2 * 60 * 1000;
+const NET_TRIES = 10; // tries while there is no internet
+const NET_WAIT_MS = 60 * 1000;
 const MAX_AHEAD_MS = 90 * 24 * 3600 * 1000;
 const LATE_MS = 6 * 3600 * 1000;
 const CONNECTOR = 'meta-post';
@@ -69,8 +71,8 @@ function createPublisher({ root, actions, settings, labelFor, paused = () => fal
     const hit = PERMS.get(business || '');
     if (hit && !fresh && now() - hit.at < 10 * 60 * 1000) return hit.value;
     let value;
-    try { value = await graphFor(creds).permissions(); } catch (err) { value = { valid: false, scopes: [], error: err.message }; }
-    PERMS.set(business || '', { at: now(), value });
+    try { value = await graphFor(creds).permissions(); } catch (err) { value = { valid: false, scopes: [], error: err.message, offline: Boolean(err.network) }; }
+    if (!value.offline) PERMS.set(business || '', { at: now(), value }); // no internet is not remembered
     return value;
   }
 
@@ -80,6 +82,7 @@ function createPublisher({ root, actions, settings, labelFor, paused = () => fal
     if (!creds) return `${labelFor(business)} has no Facebook Page connected yet.`;
     if (platform === 'instagram' && !creds.igUserId) return 'No Instagram account is linked to this Page (META_IG_USER_ID).';
     if (!perms) return '';
+    if (!perms.valid && perms.offline) return 'Could not reach Facebook and Instagram: check the internet, then press Check again.';
     if (!perms.valid) return `Meta says the Page token no longer works${perms.error ? ` (${perms.error})` : ''}. Make a new one.`;
     if (!perms.scopes.includes(NEEDS[platform])) return `The Page token can't post to ${nice(platform)} yet: it needs the "${NEEDS[platform]}" permission. Make a new Page token with it.`;
     return '';
@@ -239,7 +242,7 @@ function createPublisher({ root, actions, settings, labelFor, paused = () => fal
     const iso = new Date(when).toISOString();
     return actions.update(item.id, 'scheduled', {
       by, event: 'rescheduled', result: `Will post on ${localTime(iso)}.`,
-      payload: { ...item.payload, scheduledAt: iso, now: false },
+      payload: { ...item.payload, scheduledAt: iso, now: false, netTries: 0, retryAt: '' },
     });
   }
 
@@ -250,6 +253,8 @@ function createPublisher({ root, actions, settings, labelFor, paused = () => fal
     const creds = credsFor(item.business);
     const done = { ...(p.posted || {}) };
     const errors = [];
+    let offline = false; // only "no internet" before anything could go out: try again
+    let maybeSent = false;
     if (!creds) errors.push(`${labelFor(item.business)} has no Facebook Page connected.`);
     const file = mediaPath(p);
     let buf = null;
@@ -289,11 +294,31 @@ function createPublisher({ root, actions, settings, labelFor, paused = () => fal
           else if (platform === 'instagram') done.instagram = await g.instagram(creds.pageId, creds.igUserId, igMain, p.caption, p.isVideo);
         } catch (err) {
           errors.push(`${nice(platform)}: ${err.message}`);
+          if (err.network && !err.maybeSent) offline = true;
+          if (err.maybeSent) maybeSent = true;
         }
       }
     }
     const out = Object.keys(done);
     const payload = { ...p, posted: done };
+    // No internet (the computer just woke up, the Wi-Fi dropped): nothing
+    // went out, so it waits and tries again each minute, up to 10 times and
+    // never past the 6 hours a late post is kept (22 Dec 2026).
+    const tries = (p.netTries || 0) + 1;
+    if (errors.length && offline && !maybeSent && errors.every((e) => /no internet/.test(e)) && tries <= NET_TRIES) {
+      const { sending, ...rest } = payload; // eslint-disable-line no-unused-vars
+      return actions.update(item.id, 'scheduled', {
+        by: 'Marketing OS', event: 'waiting for internet',
+        payload: { ...rest, netTries: tries, retryAt: new Date(now() + NET_WAIT_MS).toISOString() },
+        result: `${out.length ? `Posted on ${out.map(nice).join(', ')}. ` : ''}No internet just now, so nothing went out. Trying again in a minute (${tries} of ${NET_TRIES}).`,
+      });
+    }
+    if (errors.length && maybeSent) {
+      return actions.update(item.id, 'failed', {
+        by: 'Marketing OS', payload,
+        result: `${out.length ? `Posted on ${out.map(nice).join(', ')}. ` : ''}The internet dropped while it was being posted, so it may or may not be out. Look at your Page and Instagram first; only pick a new time if it is not there.`,
+      });
+    }
     if (errors.length) {
       return actions.update(item.id, 'failed', {
         by: 'Marketing OS', payload,
@@ -313,7 +338,8 @@ function createPublisher({ root, actions, settings, labelFor, paused = () => fal
     running = (async () => {
       if (paused()) return;
       const due = actions.list().filter((a) => a.connector === CONNECTOR && a.status === 'scheduled' && (!id || a.id === id)
-        && Date.parse((a.payload || {}).scheduledAt) <= now());
+        && Date.parse((a.payload || {}).scheduledAt) <= now()
+        && !((a.payload || {}).retryAt && Date.parse(a.payload.retryAt) > now()));
       for (const a of due) {
         if (paused()) return;
         if (Date.parse(a.payload.scheduledAt) < now() - LATE_MS) {
