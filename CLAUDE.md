@@ -489,6 +489,16 @@ email go out from the server after one check and one approval, now or when
 the time comes (email: `email-posts.js`, which leaves out anyone who said STOP
 since). WhatsApp is a guided send (contacts, words, sent) and other apps open
 with the words copied; At a time is a reminder in Needs you for those.
+**One post goes out once on an app** (22 Dec 2026, after the same reel went
+to Instagram twice from two Post now approvals; `alreadyOut`,
+`clearDuplicates` in `connectors/meta-post/publisher.js`): the same post is
+the same draft (or the same words and photo), and a second approval for an
+app it is already out on is refused at Approve, skipped at sending, and any
+left waiting are taken away every minute. Use again in Past posts makes a new
+draft, so posting again on purpose still works. Meta's errors reach the owner
+in plain English (`plainError`, `locale=en_US`); Meta's own words stay in the
+server log. Use this refuses words with a [NEED: …] gap or that are the
+assistant asking for details.
 **Ready to post** (22 Dec 2026, the owner's choice; `public/post-ready.js`): the
 last window before anything goes out shows the post itself as each app will
 show it (`appFrameHtml`), with exactly the words and the photo or video that
