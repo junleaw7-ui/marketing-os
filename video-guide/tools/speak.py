@@ -13,7 +13,11 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 film = sys.argv[1]
 only = set(sys.argv[2:])
 SR = 24000
-VOICE, SPEED = 'am_puck', 0.95
+VOICE = 'am_puck'
+# SPEED and GAPS (pause scale) from the environment; the loop film (22 Dec
+# 2026) is spoken at 1.05 with shorter pauses.
+SPEED = float(os.environ.get('SPEED', 0.95))
+GAPS = float(os.environ.get('GAPS', 1))
 k = Kokoro(os.path.join(ROOT, 'tts/models/kokoro-v1.0.onnx'), os.path.join(ROOT, 'tts/models/voices-v1.0.bin'))
 script = json.load(open(os.path.join(ROOT, f'src/films/{film}/script.json'), encoding='utf-8'))
 tpath = os.path.join(ROOT, f'src/films/{film}/timing.json')
@@ -57,7 +61,7 @@ for s in script:
             acc += wt
         audio.append(a); t += dur
         last = ph[-1]
-        gap = 0.0 if i == len(phrases) - 1 else (0.42 if re.search(r'[.?!]$', last) else 0.2)
+        gap = 0.0 if i == len(phrases) - 1 else (0.42 if re.search(r'[.?!]$', last) else 0.2) * GAPS
         if gap:
             audio.append(np.zeros(int(gap * SR), dtype=np.float32)); t += gap
     wav = np.concatenate(audio)

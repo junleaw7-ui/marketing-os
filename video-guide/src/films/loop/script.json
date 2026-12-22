@@ -1,0 +1,132 @@
+[
+ {
+  "id": "l01",
+  "name": "Welcome",
+  "text": "Marketing O.S. writes your posts, answers customers, and shows what works. Nothing goes out until you say yes."
+ },
+ {
+  "id": "l02",
+  "name": "The problem",
+  "text": "Small shop owners told us they have no time to post, don't know what to post, and fear one wrong price or claim. Most have no marketing team. Marketing O.S. was built for them."
+ },
+ {
+  "id": "l03",
+  "name": "Home",
+  "text": "Start on Home. Do this first shows the one thing to do. Below it is everything else that needs you, and your week."
+ },
+ {
+  "id": "l04",
+  "name": "New post",
+  "text": "To make something new, press New post. Pick what you want: promote an offer, share some news, make a short video, or answer a customer. Then type a few words."
+ },
+ {
+  "id": "l05",
+  "name": "Posts",
+  "text": "Your posts are grouped by where they are, from to do to posted. Open one, and it is a card with three steps: words, picture, and post."
+ },
+ {
+  "id": "l06",
+  "name": "A caption",
+  "text": "Here is a caption it really wrote, for a Christmas gift post. Both products and their prices come from the shop's own list, never made up."
+ },
+ {
+  "id": "l07",
+  "name": "Photo",
+  "text": "To change the photo, press the small icon on it. Pick one you already have, sorted into product photos, AI photos and your videos, or make a new one with your real product."
+ },
+ {
+  "id": "l08",
+  "name": "Photos",
+  "text": "From one photo of the real product, Gemini made these new scenes: a bathroom shelf, and a Christmas gift. Only the scene around the product is new."
+ },
+ {
+  "id": "l09",
+  "name": "Video",
+  "text": "For a video post, make a fifteen-second video in five steps: pick the kind and an opening, check the storyboard, and make the first clip before paying for the rest."
+ },
+ {
+  "id": "l10",
+  "name": "Video plan",
+  "text": "It sketches openings to choose from, then plans every shot on one sheet, so the same person, room and light hold from shot to shot."
+ },
+ {
+  "id": "l11",
+  "name": "The video",
+  "text": "This is the first real one: seven Kling clips, joined with music and the shop's logo. Versions A and B open in different ways, to test against each other."
+ },
+ {
+  "id": "l12",
+  "name": "Ready to post",
+  "text": "When it looks right, choose Now or At a time, and press Post. Ready to post shows it exactly as Instagram will. Press Post now, and Facebook, Instagram and email go out by themselves."
+ },
+ {
+  "id": "l13",
+  "name": "Ready to send",
+  "text": "For WhatsApp, Ready to send shows the message as customers will see it. Save the contacts once, then it copies the words and opens WhatsApp for you to send."
+ },
+ {
+  "id": "l14",
+  "name": "Brand check",
+  "text": "Before anything goes out, a brand check reads the words by fixed rules. Real drafts pass. A risky line we typed is stopped on four points: a promise, a medical claim, a call for tags, and a price the shop never gave."
+ },
+ {
+  "id": "l15",
+  "name": "A week plan",
+  "text": "Plan my week lays out the week's posts around the twelve twelve sale, each with a short reason, and how sure it is."
+ },
+ {
+  "id": "l16",
+  "name": "Calendar",
+  "text": "The Calendar shows every post on its day, coloured by where it is. Festive dates like Christmas are marked for you."
+ },
+ {
+  "id": "l17",
+  "name": "Messages",
+  "text": "Messages from WhatsApp, Instagram, Messenger and Gmail come into one place, each with a reply drafted from your own facts, and a gap for anything it does not know."
+ },
+ {
+  "id": "l18",
+  "name": "A reply",
+  "text": "A customer asked: do you ship to Singapore? It drafted this reply from the shop's facts, which say nothing about Singapore, so that part is left as a gap."
+ },
+ {
+  "id": "l19",
+  "name": "Auto-reply",
+  "text": "Switch on AI auto-reply for an app, and it answers only from facts you checked, handing the chat to you when it is not sure."
+ },
+ {
+  "id": "l20",
+  "name": "Customers",
+  "text": "Everyone who writes in joins Customers. Their status moves by itself, from new, to talking, to bought, and anyone who says stop never gets updates."
+ },
+ {
+  "id": "l21",
+  "name": "Insights",
+  "text": "Insights counts your own numbers: views, messages, sales, and each post's results. The top card tells you what to do first."
+ },
+ {
+  "id": "l22",
+  "name": "Ideas",
+  "text": "Ideas collects posts worth making, from trends, from what customers keep asking, and from competitor ads. Press Make from this to start one."
+ },
+ {
+  "id": "l23",
+  "name": "Competitor ad",
+  "text": "The owner saved a competitor's ad. Gemini watched it, and Claude wrote down its hook, its structure, and an idea for the shop's own version."
+ },
+ {
+  "id": "l24",
+  "name": "Advertise",
+  "text": "Ready to advertise? Pick a post that is already out, set how much and for how many days, within your limits, and approve it."
+ },
+ {
+  "id": "l25",
+  "name": "Ask AI",
+  "text": "Stuck? Press Ask AI at the bottom right, and ask what to do next. It answers from your own numbers."
+ },
+ {
+  "id": "l26",
+  "name": "Close",
+  "text": "Make, check, post, and learn. Open Marketing O.S., and press New post to start."
+ }
+]

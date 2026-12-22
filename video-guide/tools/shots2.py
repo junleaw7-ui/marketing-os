@@ -57,11 +57,17 @@ with sync_playwright() as p:
 
     for route, name in [('#/', 'home'), ('#/calendar', 'calendar'), ('#/customers', 'customers'),
                         ('#/results', 'ads'),
-                        ('#/settings?tab=messages', 'autoreply'), ('#/ideas', 'ideas')]:
+                        ('#/settings?tab=messages', 'autoreply')]:
         if only and name not in only: continue
         go(page, route)
         snap(page, name)
 
+    if not only or 'ideas' in only:
+        # Customers filter (22 Dec 2026): a trend card under All has a Chinese line.
+        go(page, '#/ideas')
+        page.locator('.tr-pill', has_text='Customers').first.click()
+        page.wait_for_timeout(1500)
+        snap(page, 'ideas')
     if not only or 'insights' in only:
         go(page, '#/insights?tab=overview')
         page.get_by_role('button', name='Last 30 days').first.click()
@@ -134,14 +140,23 @@ with sync_playwright() as p:
         page.wait_for_timeout(800)
 
     if not only or 'adfilm' in only:
-        card = open_post(page, VIDEO_POST)
-        card.locator('[data-act="make-picture"], [data-act="video"], .post-photo-add').first.click()
-        page.wait_for_timeout(1500)
-        if page.locator('[data-choice="film"]').count():
-            page.locator('[data-choice="film"]').click()
-        page.wait_for_selector('.af', timeout=15000)
-        page.wait_for_timeout(2500)
-        page.evaluate("() => { const h=[...document.querySelectorAll('h2,h3')].find(x=>/Make a video/.test(x.textContent)); (h||document.querySelector('.af')).scrollIntoView({block:'start'}); }")
+        # The How step of a new video (22 Dec 2026, loop film): no drawn
+        # storyboard, so no burned-in hook text shows.
+        go(page, '#/posts', 2500)
+        card = page.locator('.post-card', has_text='New in the shop:').first
+        card.locator('.post-row').click()
+        page.wait_for_timeout(2000)
+        page.locator('.post-card.is-open').get_by_role('button', name='Add a video').first.click()
+        page.wait_for_timeout(3000)
+        page.get_by_text(re.compile('Make a new video', re.I)).first.click()
+        page.wait_for_timeout(5000)
+        page.locator('.photo-pick-btn').first.click()
+        page.wait_for_timeout(800)
+        opt = page.locator('.photo-pick-list [role=option]').filter(has_text=re.compile('Scalp Care Shampoo', re.I)).first
+        if opt.count():
+            opt.click()
+            page.wait_for_timeout(2500)
+        page.evaluate("() => { const h=[...document.querySelectorAll('h2,h3')].find(x=>/Make a video/.test(x.textContent)); if (h) h.scrollIntoView({block:'start'}); }")
         page.wait_for_timeout(800)
         snap(page, 'adfilm')
 

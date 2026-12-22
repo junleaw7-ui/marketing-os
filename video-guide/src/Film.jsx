@@ -8,23 +8,22 @@ import { Board, FlowScene, TitleScene, SectionScene } from './Board';
 const { fontFamily } = loadFont('normal', { weights: ['500', '600', '700'], subsets: ['latin'] });
 
 export const FPS = 30;
-const LEAD = 0.5;      // quiet before the voice in each scene
-const TAIL = 1.2;     // a little slower (22 Dec 2026)
-export const FADE_FRAMES = 15;      // quiet after it
-const FADE = 15;       // frames of cross-fade between scenes
+export const FADE_FRAMES = 15;
 const ACC = '#ff5a36';
 const INK = '#141414';
 // The app window on the stage, and page pixels -> stage pixels.
 const WX = 96, WY = 54, WW = 1728, WH = 972, PS = WW / 1440;
 const ease = Easing.bezier(0.65, 0, 0.35, 1);
-let TOP = 26;          // chip and notes; lower when the film has a chapter bar
 
-export function makeFilm({ SCENES, TIMING, VOICE }) {
+// LEAD: quiet before the voice in each scene; TAIL: quiet after it; FADE:
+// frames of cross-fade; CLOSE: the last card's hold (seconds). The loop film
+// (22 Dec 2026) uses shorter ones than the guide.
+export function makeFilm({ SCENES, TIMING, VOICE, LEAD = 0.5, TAIL = 1.2, FADE = 15, CLOSE = 2.2 }) {
 const hasChapters = SCENES.some((s) => s.chapter);
-if (hasChapters) TOP = 66;
+const TOP = hasChapters ? 66 : 26; // chip and notes; lower under a chapter bar
 const timingOf = (id) => TIMING.find((t) => t.id === id);
 const lead = (s) => (s.kind === 'open' || s.kind === 'title' ? 0.4 : LEAD);
-const sceneFrames = (s) => Math.round((lead(s) + timingOf(s.id).secs + TAIL + (s.kind === 'close' ? 2.2 : 0) + (s.hold || 0)) * FPS);
+const sceneFrames = (s) => Math.round((lead(s) + timingOf(s.id).secs + TAIL + (s.kind === 'close' ? CLOSE : 0) + (s.hold || 0)) * FPS);
 const totalFrames = () => SCENES.reduce((a, s) => a + sceneFrames(s), 0) - FADE * (SCENES.length - 1);
 
 const norm = (w) => String(w).toLowerCase().replace(/[^a-z0-9]/g, '');
