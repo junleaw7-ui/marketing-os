@@ -5133,10 +5133,7 @@ function wirePostCards(el, plan, client, rerender, sched = {}) {
           try {
             await patch(t.id, { postAt: whenInput.value ? new Date(whenInput.value).toISOString() : '' });
             t.post.when.postAt = whenInput.value ? new Date(whenInput.value).toISOString() : '';
-            // Facebook, Instagram and email go out by themselves once the
-            // owner presses Post; everything else is a reminder in Needs you.
-            const msg = goesOut(t, sched).system ? `Date saved. Press ${isSendPost(t) ? 'Send' : 'Post'} to put it on the calendar.` : 'Date saved. Needs you reminds you on the day.';
-            showToast(whenInput.value ? msg : 'Date taken off.', 'success');
+            // Saved quietly: only Post puts it on the calendar, and Post says so.
           } catch (err) { showToast(err.message, 'error'); }
         });
       }
@@ -5804,7 +5801,14 @@ async function openScheduleForm(draftFile, body, opts = {}) {
     refreshMenuCounts();
   };
   let release = () => {};
-  const close = async () => { await discard(); wrap.remove(); release(); };
+  // Closed after Check but before Post now / Schedule it: say plainly that nothing went out.
+  const close = async () => {
+    const checked = Boolean(actionId);
+    await discard();
+    wrap.remove();
+    release();
+    if (checked) showToast('Not posted and not scheduled: the window was closed before you pressed the last button.', 'error');
+  };
   release = trapDialog(wrap.querySelector('.sched-box'), { onEscape: close });
   wrap.querySelector('#sched-close').addEventListener('click', close);
   wrap.querySelector('.sched-backdrop').addEventListener('click', close);
@@ -5940,7 +5944,7 @@ async function openScheduleForm(draftFile, body, opts = {}) {
           throw new Error(res.action.result || 'It was not posted.');
         }
         if (st2 === 'published') showToast(res.action.result || 'Posted.', 'success');
-        else showToast('Scheduled. It goes out at its time.', 'success', { label: 'See the calendar', ms: 6000, onClick: () => { location.hash = '#/calendar'; } });
+        else showToast(`Scheduled: ${(a.summary || '').replace(/^.*? post, /, '') || 'it goes out at its time'}. Keep Marketing OS running until then.`, 'success', { label: 'See the calendar', ms: 8000, onClick: () => { location.hash = '#/calendar'; } });
         wrap.remove();
         release();
         state.history = null;
