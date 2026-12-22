@@ -51,6 +51,20 @@ const mail = (address, h) => ({ from: { value: [{ address }] }, headers: headers
     await assert.rejects(gmail.run({ action: 'send_email_post', payload: { to: many, subject: 'Hi', text: 'Hi' } }, { transportFactory }), /at most 300/);
   });
 
+  await test('no line to Gmail stops after the first try and says why (Railway blocks SMTP, 23 Dec 2026)', async () => {
+    let tries = 0;
+    const transportFactory = () => ({ sendMail: async () => { tries += 1; throw Object.assign(new Error('Connection timeout'), { code: 'ETIMEDOUT' }); }, close() {} });
+    const was = process.env.ONLINE;
+    process.env.ONLINE = '1';
+    try {
+      await assert.rejects(gmail.run({ action: 'send_email_post', payload: { to: ['a@b.com', 'c@d.com', 'e@f.com'], subject: 'Hi', text: 'Hello' } }, { transportFactory }), /Pro plan/);
+    } finally { if (was === undefined) delete process.env.ONLINE; else process.env.ONLINE = was; }
+    assert.strictEqual(tries, 1);
+    assert.ok(/Check the internet/.test(gmail.plainSendError(Object.assign(new Error('x'), { code: 'ECONNREFUSED' }), {}).message));
+    const wrongPassword = Object.assign(new Error('Invalid login'), { code: 'EAUTH', responseCode: 535 });
+    assert.strictEqual(gmail.plainSendError(wrongPassword), wrongPassword);
+  });
+
   await test('a bad address, an empty reply or a [NEED] gap is refused before sending', async () => {
     await assert.rejects(gmail.run({ action: 'send_reply', payload: { to: 'not-an-address', text: 'hi' } }), /valid address/);
     await assert.rejects(gmail.run({ action: 'send_reply', payload: { to: 'a@b.com', text: '  ' } }), /missing/);

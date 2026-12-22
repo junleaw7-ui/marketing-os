@@ -117,7 +117,7 @@ mostly not in the brief and one the library already has; at most 3. They wait
 on the post's Words step, where the owner can change the words and press
 Keep (into the library's facts, "Owner's brief" and the day) or No. Nothing
 is kept without a press. `factExtraction: false` in `settings.json` stops it;
-off in the look-only and online copies.
+off in the look-only copy and a shared online demo (on in an online copy set to post, 23 Dec 2026).
 Set up my business and the Brand profile page share one box for this
 (`business-read.js`): the owner drops photos, screenshots, a PDF or a
 price list, or pastes the website. Excel/CSV cells are copied as typed;

@@ -136,13 +136,13 @@ module.exports = function adFilmRoutes(d) {
     filmMusicFile[`${b}|${key}`] = await MUSIC.fileFor(b, key).catch(() => '');
   }
   router.post('/films/:id/first', d.mediaRoute(async (b, body, req) => {
-    if (d.ONLINE) return { error: 'This needs Marketing OS installed on your own computer.' };
+    if (d.DEMO) return { error: 'This needs Marketing OS installed on your own computer.' };
     const why = overLimitWhy(b, req.params.id, req, 'first');
     if (why) return { error: why };
     return FILMS.firstClip(b, req.params.id, stepper());
   }));
   router.post('/films/:id/rest', d.mediaRoute(async (b, body, req) => {
-    if (d.ONLINE) return { error: 'This needs Marketing OS installed on your own computer.' };
+    if (d.DEMO) return { error: 'This needs Marketing OS installed on your own computer.' };
     const why = overLimitWhy(b, req.params.id, req, 'rest');
     if (why) return { error: why };
     await filmMusic(b, req.params.id);
@@ -150,7 +150,7 @@ module.exports = function adFilmRoutes(d) {
   }));
   // One shot's clip made again: it costs one clip, under the same limit.
   router.post('/films/:id/clip-again', d.mediaRoute(async (b, body, req) => {
-    if (d.ONLINE) return { error: 'This needs Marketing OS installed on your own computer.' };
+    if (d.DEMO) return { error: 'This needs Marketing OS installed on your own computer.' };
     const why = overLimitWhy(b, req.params.id, req, 'rest');
     if (why) return { error: why };
     await filmMusic(b, req.params.id);
@@ -161,7 +161,7 @@ module.exports = function adFilmRoutes(d) {
   router.post('/films/:id/ask', d.mediaRoute((b, body, req) => FILMS.setAsk(b, req.params.id, body.ask)));
   // Try another opening: one more picture and clip, joined as a test post.
   router.post('/films/:id/another', d.mediaRoute(async (b, body, req) => {
-    if (d.ONLINE) return { error: 'This needs Marketing OS installed on your own computer.' };
+    if (d.DEMO) return { error: 'This needs Marketing OS installed on your own computer.' };
     const why = overLimitWhy(b, req.params.id, req, 'first');
     if (why) return { error: why };
     await filmMusic(b, req.params.id);

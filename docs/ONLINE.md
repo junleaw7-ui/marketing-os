@@ -79,3 +79,27 @@ Set up, in order:
 
 Then work through the posting tests (every kind that goes out, on the test
 Page) before AP Hair's own Page keys go in.
+
+### What the owner's online copy does differently (checked 23 Dec 2026)
+
+With `POSTING=1` the copy is the owner's own, so it runs the same jobs as the
+installed one (`DEMO` in `server.js` is only a copy without `POSTING=1`):
+the Video's clips, Gmail auto-reply's check every 2 minutes, competitors'
+Instagram posts once a day, public Instagram numbers, Keep for next time and
+the exchange rate for ad budgets. What still differs:
+
+- **Email can't be sent from Railway on the Trial, Free or Hobby plan.**
+  Railway: "SMTP is only available on the Pro plan and above"
+  (docs.railway.com/reference/outbound-networking). Email posts and Gmail
+  replies use Gmail's SMTP, so they go out from the computer, or from
+  Railway on Pro. Reading Gmail (IMAP) is not named as blocked.
+- Keys are put in Railway's **Variables**, never with Connect in Settings.
+- The Video and AI photos need `GEMINI_API_KEY` and `HF_CREDENTIALS` in the
+  Variables, with credit on each.
+- The Chrome add-on saves to the computer's copy only.
+- No daily backup: Settings → Business → **Download everything**.
+- Open pages don't refresh their counts by themselves (`/live` answers 204);
+  they refresh on the next click.
+- Claude runs count against `DAILY_RUNS` (60 a day unless set).
+- The words burned into a video need fonts: the `Dockerfile` installs
+  DejaVu and Noto CJK (Chinese).

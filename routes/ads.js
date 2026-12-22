@@ -88,7 +88,7 @@ module.exports = function adsRoutes(d) {
   // GET: the pot, each app's cap, most for one ad, Test or Real and what is
   // left. A missing dollar rate is read now (TikTok's minimum needs it).
   router.get('/ad-budget', d.mediaRoute(async (b) => {
-    if (!d.FX.usdToMyr() && !d.PREVIEW && !d.ONLINE) await d.FX.refresh().catch(() => {});
+    if (!d.FX.usdToMyr() && !d.PREVIEW && !d.DEMO) await d.FX.refresh().catch(() => {});
     return { budget: d.AD_BUDGET.status(b), paused: d.actionsPaused(), guided: d.APP_ADS.GUIDED };
   }, { write: false }));
   router.put('/ad-budget', d.mediaRoute((b, body) => d.AD_BUDGET.save(b, body)));

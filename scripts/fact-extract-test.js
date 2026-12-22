@@ -86,10 +86,12 @@ test('a brief is read once, and a short one not at all', async () => {
   assert.strictEqual(facts.wants('', BRIEF), false);
 });
 
-test('the server reads the brief after the draft, on Haiku, never in the look-only or online copy', () => {
+test('the server reads the brief after the draft, on Haiku, never in the look-only copy or a shared online demo', () => {
   const src = require('./server-source').serverSource();
   assert.ok(src.includes("appendMemory(memoryPath, skillName, 'success', outputFilename, appsUsed, brief);\n    // Lasting facts"));
-  assert.ok(/!PREVIEW && !ONLINE && SETTINGS\.factExtraction !== false && FACTS\.wants/.test(src));
+  assert.ok(/!PREVIEW && !DEMO && SETTINGS\.factExtraction !== false && FACTS\.wants/.test(src));
+  // DEMO: online without POSTING=1. The owner's own online copy keeps facts too (23 Dec 2026).
+  assert.ok(src.includes('const DEMO = Boolean(ONLINE && !ONLINE.posting);'));
   assert.ok(src.includes("askClaude(p, 'fact-extract', factBusiness)"));
   assert.ok(src.includes("app.get('/library/suggested'") && src.includes("app.post('/library/suggested/:id'"));
   const s = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'settings.json'), 'utf8'));

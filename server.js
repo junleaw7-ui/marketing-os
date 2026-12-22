@@ -102,6 +102,12 @@ const READ_TIMEOUT_MS = SETTINGS.execution.readTimeoutMs || 480000;
 // With team sign-in on, the online copy is the team's own: sign-in replaces
 // the access code, and posting and sending work after a manager approves.
 const ONLINE = createOnline({ root: ROOT, teamOn: () => TEAM.on() });
+// A shared demo online (no POSTING=1): no paid clips, no Meta reads, no extra
+// runs. An online copy set to post is the owner's own, behind its access code
+// and the team's sign-in, and works like the installed one (23 Dec 2026: the
+// Video's clips, Gmail auto-reply, competitors' posts, Keep for next time and
+// the exchange rate were off on Railway though they work on the computer).
+const DEMO = Boolean(ONLINE && !ONLINE.posting);
 const HOST = ONLINE ? (process.env.ONLINE_HOST || '0.0.0.0') : SETTINGS.server.host;
 // PORT in the environment lets a second copy run for testing.
 const PORT = Number(process.env.PORT) || 3000;
@@ -161,6 +167,7 @@ const DEPS = {
   get ONBOARD_FILES() { return ONBOARD_FILES; },
   get ONBOARD_UPLOADS() { return ONBOARD_UPLOADS; },
   get ONLINE() { return ONLINE; },
+  get DEMO() { return DEMO; },
   get OUTPUT_DIR() { return OUTPUT_DIR; },
   get OWNER_APPROVES() { return OWNER_APPROVES; },
   get PAUSE_FILE() { return PAUSE_FILE; },
@@ -1228,7 +1235,7 @@ function runSkillNow({ skillName, brief, clientName, referenceFile, taskId, refe
     // where to park) wait on the post card until a person keeps them in the
     // library. One small run after the draft, never in the way of it.
     const factBusiness = hasClient ? clientName : '';
-    if (!PREVIEW && !ONLINE && SETTINGS.factExtraction !== false && FACTS.wants(factBusiness, brief)) {
+    if (!PREVIEW && !DEMO && SETTINGS.factExtraction !== false && FACTS.wants(factBusiness, brief)) {
       setImmediate(() => FACTS.extract(factBusiness, { brief, taskId }, (p) => askClaude(p, 'fact-extract', factBusiness))
         .then((got) => { if (got.length) logLine('invocations.log', `${new Date().toISOString()} fact-extract ${factBusiness || 'root'} ${got.length} waiting`); })
         .catch((err) => logLine('errors.log', `[${new Date().toISOString()}] [fact-extract] ${err.message}`)));
@@ -2224,7 +2231,7 @@ const COMPETITOR_POSTS = createCompetitorPosts({
 // Once a day each (asked every hour): their newest Instagram posts. Read only.
 let readingCompetitors = false;
 async function competitorPostsDaily() {
-  if (readingCompetitors || PREVIEW || ONLINE) return;
+  if (readingCompetitors || PREVIEW || DEMO) return;
   readingCompetitors = true;
   try {
     for (const b of ['', ...listClients()]) {
@@ -2263,7 +2270,7 @@ async function readInstagram(business, username) {
 // its post like the others) and followers once a day. Read only.
 async function collectPublicInstagram(business) {
   const name = readBusinessType(business).instagram;
-  if (!name || ONLINE) return;
+  if (!name || DEMO) return;
   const st = SCHEDULER.status(business);
   if (st.enabled && st.linked) return; // its own Page key gives fuller numbers
   const creds = igReader(business);
@@ -2368,7 +2375,7 @@ app.listen(PORT, HOST, () => {
   if (stuck) logLine('errors.log', `[${new Date().toISOString()}] [recover] ${stuck} send(s) were cut off by a stop`);
   BOOSTS.recover().catch((err) => adLog(err.message));
   APP_ADS.recover().catch((err) => adLog(err.message));
-  if (!ONLINE) FX.refresh().catch(() => {});
+  if (!DEMO) FX.refresh().catch(() => {});
   backUp();
 });
 
@@ -2384,7 +2391,7 @@ if (!PREVIEW) setInterval(backUp, 3600 * 1000).unref();
 if (!PREVIEW) setInterval(() => { syncScheduled(); }, 60 * 1000).unref();
 // Auto-reply on Gmail: new emails are read every 2 minutes, only for a
 // business that switched it on (read-only, as the Inbox does).
-if (!PREVIEW && !ONLINE) setInterval(() => {
+if (!PREVIEW && !DEMO) setInterval(() => {
   for (const b of [''].concat(listClients())) {
     if (!autoReplyConf(b).gmail || !gmailOn(b) || Date.now() - (gmailChecked[b] || 0) < 100 * 1000) continue;
     gmailChecked[b] = Date.now();
@@ -2400,5 +2407,5 @@ if (!PREVIEW) setTimeout(() => { competitorPostsDaily(); }, 3 * 60 * 1000).unref
 if (!PREVIEW) setInterval(() => { competitorPostsDaily(); }, 60 * 60 * 1000).unref();
 if (!PREVIEW) setInterval(() => { BOOSTS.sync().catch((err) => adLog(err.message)); }, 10 * 60 * 1000).unref();
 if (!PREVIEW) setInterval(() => { APP_ADS.sync().catch((err) => adLog(err.message)); }, 10 * 60 * 1000).unref();
-if (!PREVIEW && !ONLINE) setInterval(() => { FX.refresh().catch(() => {}); }, 6 * 3600 * 1000).unref();
+if (!PREVIEW && !DEMO) setInterval(() => { FX.refresh().catch(() => {}); }, 6 * 3600 * 1000).unref();
 
