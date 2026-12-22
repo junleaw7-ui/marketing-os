@@ -33,7 +33,7 @@
     const m = t.post && t.post.picture && t.post.picture.media;
     if (m && m.url && !m.making) {
       // A picture from Facebook or Instagram keeps its own address.
-      const own = !/^https?:/.test(m.url);
+      const own = !/^(https?|blob):/.test(m.url);
       const src = own ? `${m.url}?${mediaQ()}` : m.url;
       // A video plays in place without sound; a small button in the middle
       // stops and plays it, and one at the bottom left turns the sound on
@@ -209,5 +209,6 @@
 
   window.postPreviewHtml = postPreviewHtml;
   window.appFrameHtml = frame;
+  window.appKindOf = kindOf;
   window.paintPostPreview = paintPostPreview;
 })();

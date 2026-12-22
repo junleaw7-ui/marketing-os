@@ -117,12 +117,41 @@
     [/email|newsletter/i, 'Gmail', 'https://mail.google.com/mail/?view=cm&fs=1'],
   ];
 
-  async function sendPost({ t, at, sched, client, done }) {
+  // Facebook and Instagram need a photo or video. Without one, Post shows the
+  // post with its empty photo spot instead of a form: Add a photo opens the
+  // photo tools on the post itself.
+  function openNeedsPicture({ t, body, card }) {
+    const apps = /facebook/i.test(t.platform || '') && /instagram/i.test(t.platform || '') ? ['instagram', 'facebook'] : [/facebook/i.test(t.platform || '') ? 'facebook' : 'instagram'];
+    const video = typeof isVideoTask === 'function' && isVideoTask(t);
+    const mdl = openModal({
+      title: 'Ready to post', size: 'lg',
+      html: postReady.html({
+        apps,
+        ticks: [{ ok: true, text: 'Words: ready' }, { ok: false, text: video ? 'Video: not added yet' : 'Photo: not added yet' }],
+        problems: [{ bad: true, text: `Facebook and Instagram posts need a ${video ? 'video' : 'photo'}. Add one, then press Post again.` }],
+        go: video ? 'Add a video' : 'Add a photo', goIcon: 'image-plus',
+      }),
+    });
+    mdl.box.classList.add('is-ready');
+    const root = mdl.body.querySelector('.pr');
+    postReady.mount(root, { apps, text: postableText(body).text, media: null, needsPicture: true });
+    // The empty spot and the button both open the photo tools on the post.
+    const add = () => {
+      mdl.close();
+      const spot = card && card.querySelector('.post-preview .pv-nopic, [data-act="make-picture"]');
+      if (spot) spot.click();
+    };
+    root.querySelector('.pr-go').addEventListener('click', add);
+    root.querySelector('.pr-stage').addEventListener('click', (e) => { if (e.target.closest('.pv-nopic')) { e.preventDefault(); e.stopPropagation(); add(); } }, true);
+  }
+
+  async function sendPost({ t, at, sched, client, card, done }) {
     const draft = t.post.words.needed ? t.post.words.draft : '';
     const body = draft ? (await fetchJson(`/history/${encodeURIComponent(draft)}`)).content : '';
     const go = goesOut(t, sched);
     const m = t.post.picture.media;
     if (m && !m.usable && !m.making) { showToast('Check the picture first: compare it with your real product.', 'error'); return; }
+    if (go.kind === 'meta' && !(m && m.usable && m.url)) { openNeedsPicture({ t, body, card }); return; }
     if (go.kind === 'meta') {
       await openScheduleForm(draft, body, { mediaId: m && m.usable ? m.id : '', ai: Boolean(m && m.usable && m.ai), platform: t.platform, postAt: at, now: !at, auto: true });
       return;
@@ -144,10 +173,6 @@
 
   const pictureOf = (t) => { const m = t.post.picture.media; return m && m.usable && m.url ? m : null; };
   const pictureLink = (t) => { const m = pictureOf(t); return m ? `<a class="secondary-btn" href="${esc(m.url)}?${mediaQ()}&download=1" download>${licon('download', 16)} Save the ${m.kind === 'video' ? 'video' : 'picture'}</a>` : ''; };
-  // Made with AI: the apps ask for their AI label to be switched on when
-  // a person posts it (TikTok's AI-generated content, Meta's AI info).
-  const aiLine = (t) => { const m = t.post.picture.media; return m && m.ai ? `<li class="warn">! Made with AI: switch on the app's AI label when you post it.</li>` : ''; };
-  const warningsHtml = (t) => (t.post.check.warnings.length || aiLine(t) ? `<ul class="sched-results">${t.post.check.warnings.map((w) => `<li class="warn">! ${esc(w)}</li>`).join('')}${aiLine(t)}</ul>` : '');
   // A step ticks itself once it has been done.
   const tickStep = (el) => el.closest('li').classList.add('is-done');
   async function markOut(t, client, results, link = '') {
@@ -183,21 +208,22 @@
     if (!list.length) { showToast('Nobody in this group has agreed to updates on WhatsApp yet.', 'error'); return; }
     const lists = Array.from({ length: Math.ceil(list.length / LIST_SIZE) }, (_, i) => list.slice(i * LIST_SIZE, (i + 1) * LIST_SIZE).length);
     const m = pictureOf(t);
+    // The message as the broadcast will show it (post-ready.js); the steps to send it beside it.
+    const aiTick = m && m.ai ? [{ ok: false, text: 'Made with AI', tip: "Switch on the app's AI label when you post it." }] : [];
     const mdl = openModal({
-      title: `Send to ${tag || 'everyone'}`, size: 'lg',
-      html: `
-        <div class="bs">
-          <div class="bs-chat"><div class="pv-wa-bubble">${m ? (m.kind === 'video' ? `<video class="pv-media pv-wa-pic" src="${esc(m.url)}?${mediaQ()}" muted playsinline preload="metadata"></video>` : `<img class="pv-media pv-wa-pic" src="${esc(m.url)}?${mediaQ()}" alt="">`) : ''}<div class="pv-wa-text">${esc(text).replace(/\*([^*\n]+)\*/g, '<b>$1</b>').replace(/\n/g, '<br>')}</div><span class="pv-wa-meta">${licon('check-check', 14)}</span></div></div>
-          <div class="bs-side">
-            <div class="au-top"><div class="au-count"><b>${NUM(list.length)}</b><span>${list.length === 1 ? 'person' : 'people'}</span></div><div class="au-faces" aria-hidden="true">${facesHtml(list)}</div></div>
-            ${warningsHtml(t)}
-            <ol class="bs-steps">
+      title: 'Ready to send', size: 'lg',
+      html: postReady.html({
+        apps: ['whatsapp'],
+        ticks: [{ ok: true, text: `To ${tag ? `${tag}: ` : ''}${people(list.length)} who agreed` }, { ok: !t.post.check.warnings.length, text: t.post.check.warnings.length ? 'Brand check: read below' : 'Brand check: nothing flagged' }, ...aiTick],
+        problems: t.post.check.warnings.map((w) => ({ text: w })),
+        extra: `<ol class="bs-steps">
               <li><b>Save the contacts on your phone</b><div class="bs-acts">${lists.map((n, i) => `<a class="secondary-btn" data-bs="vcf" href="/customers/lists/${i + 1}.vcf?client=${encodeURIComponent(client)}&tag=${encodeURIComponent(tag)}" download>${licon('download', 16)} ${lists.length > 1 ? `List ${i + 1}: ${people(n)}` : 'Save contacts'}</a>`).join('')}</div></li>
               <li><b>Send it in WhatsApp</b><small>WhatsApp Business: ⋮ → New broadcast, pick these people, paste.</small><div class="bs-acts">${pictureLink(t)}<button type="button" class="run-btn" data-bs="open">${brandIcon('whatsapp', 18)} Copy, open WhatsApp and finish</button></div></li>
-            </ol>
-          </div>
-        </div>`,
+            </ol>`,
+      }),
     });
+    mdl.box.classList.add('is-ready');
+    postReady.mount(mdl.body.querySelector('.pr'), { apps: ['whatsapp'], text, media: m ? { url: m.url, kind: m.kind } : null });
     mdl.body.addEventListener('click', async (e) => {
       const b = e.target.closest('[data-bs]');
       if (!b) return;
@@ -224,17 +250,24 @@
     let up = null;
     if (upApp && vid && vid.kind === 'video') { try { up = (await fetchJson(`/app-posts?client=${encodeURIComponent(client)}`)).apps[upApp]; } catch (err) { /* copy and open, as before */ } }
     const upStep = up && up.ready ? `<li><b>${upApp === 'tiktok' ? 'Send the video to your TikTok inbox' : 'Upload the video to YouTube, private'}</b><small>${upApp === 'tiktok' ? 'It waits there as a draft.' : 'Nobody sees it until you make it public.'}</small><div class="bs-acts"><button type="button" class="run-btn" data-ho="up">${licon('check', 16)} ${typeof isOwner === 'function' && !isOwner() ? 'Ask the owner' : 'Approve and send'}</button></div><p class="post-bad" data-ho="up-note" hidden></p></li>` : '';
+    // The post as the app will show it (post-ready.js); the steps to post it beside it.
+    const handApp = String(t.platform || name).split(/\s*,\s*/)[0] || name;
     const mdl = openModal({
-      title: `Post on ${name}`, size: 'md',
-      html: `
-        ${reason ? `<p class="post-bad">${esc(reason)}</p>` : ''}
-        ${warningsHtml(t)}
-        ${text ? `<pre class="approval-preview">${esc(text)}</pre>` : ''}
+      title: 'Ready to post', size: 'lg',
+      html: postReady.html({
+        apps: [handApp],
+        ticks: [{ ok: true, text: `You post it on ${name}` }, { ok: !t.post.check.warnings.length, text: t.post.check.warnings.length ? 'Brand check: read below' : 'Brand check: nothing flagged' }, ...(pictureOf(t) && pictureOf(t).ai ? [{ ok: false, text: 'Made with AI', tip: "Switch on the app's AI label when you post it." }] : [])],
+        problems: [...(reason ? [{ text: reason }] : []), ...t.post.check.warnings.map((w) => ({ text: w }))],
+        extra: `
         <ol class="bs-steps">
           ${upStep || (pictureLink(t) ? `<li><b>Save the picture</b><div class="bs-acts">${pictureLink(t)}</div></li>` : '')}
           <li><b>${upStep ? `Finish it in ${esc(name)}` : `Post it on ${esc(name)}`}</b><input type="url" class="bo-place ho-link" placeholder="The post's link, if you have it (https://…)" aria-label="The post's link"><div class="bs-acts"><button type="button" class="run-btn" data-ho="open">${licon(url ? 'external-link' : 'copy', 16)} ${text ? (url ? `Copy, open ${esc(name)} and finish` : 'Copy the words and finish') : `Open ${esc(name)} and finish`}</button></div></li>
         </ol>`,
+      }),
     });
+    mdl.box.classList.add('is-ready');
+    const vidM = pictureOf(t);
+    postReady.mount(mdl.body.querySelector('.pr'), { apps: [handApp], text, media: vidM ? { url: vidM.url, kind: vidM.kind, slides: vidM.slides } : null });
     mdl.body.querySelectorAll('a[download]').forEach((a) => a.addEventListener('click', () => tickStep(a)));
     mdl.body.querySelector('[data-ho="open"]').addEventListener('click', async (e) => {
       const b = e.currentTarget;

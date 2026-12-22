@@ -489,6 +489,15 @@ email go out from the server after one check and one approval, now or when
 the time comes (email: `email-posts.js`, which leaves out anyone who said STOP
 since). WhatsApp is a guided send (contacts, words, sent) and other apps open
 with the words copied; At a time is a reminder in Needs you for those.
+**Ready to post** (22 Dec 2026, the owner's choice; `public/post-ready.js`): the
+last window before anything goes out shows the post itself as each app will
+show it (`appFrameHtml`), with exactly the words and the photo or video that
+go out, a tab per app (a highlight that glides), one line of ticks (Meta,
+brand check, Made with AI as an ⓘ), the time and one button (Post now,
+Schedule it, Send now). Facebook and Instagram, email, WhatsApp and the apps
+posted by hand all use it. A Facebook or Instagram post with no photo shows
+its empty photo spot and **Add a photo** instead of the old form; Change words
+or photo goes back to the post. Closing after the check says it was not posted.
 There is no Posted tick (15 Dec 2026): pressing Post for an app the person
 posts by hand copies the words, opens the app and finishes the post, with an
 Undo for a few seconds. A video post's Words step is its caption only; the

@@ -5802,16 +5802,16 @@ async function openScheduleForm(draftFile, body, opts = {}) {
   };
   let release = () => {};
   // Closed after Check but before Post now / Schedule it: say plainly that nothing went out.
-  const close = async () => {
-    const checked = Boolean(actionId);
+  const close = async (quiet) => {
+    const checked = Boolean(actionId) && quiet !== true;
     await discard();
     wrap.remove();
     release();
     if (checked) showToast('Not posted and not scheduled: the window was closed before you pressed the last button.', 'error');
   };
   release = trapDialog(wrap.querySelector('.sched-box'), { onEscape: close });
-  wrap.querySelector('#sched-close').addEventListener('click', close);
-  wrap.querySelector('.sched-backdrop').addEventListener('click', close);
+  wrap.querySelector('#sched-close').addEventListener('click', () => close());
+  wrap.querySelector('.sched-backdrop').addEventListener('click', () => close());
   if (!st.allowed) return;
 
   const textEl = wrap.querySelector('#sched-text');
@@ -5868,7 +5868,7 @@ async function openScheduleForm(draftFile, body, opts = {}) {
         altText: wrap.querySelector('#sched-alttext').value,
       });
       actionId = out.action.id;
-      renderCheck(out);
+      renderCheck(out, { platforms, postNow, text: textEl.value.trim(), media: postReady.mediaFrom({ file, item: fromLibrary }) });
     } catch (err) {
       showToast(err.message, 'error');
     } finally {
@@ -5884,30 +5884,47 @@ async function openScheduleForm(draftFile, body, opts = {}) {
     checkBtn.click();
   }
 
-  function renderCheck(out) {
+  // The check: the post itself as Instagram and Facebook will show it
+  // (post-ready.js), one line of ticks and the one button that finishes it.
+  function renderCheck(out, view) {
     const a = out.action;
     const warnings = a.warnings || [];
     const blockers = out.blockers || [];
     editEl.hidden = true;
     checkEl.hidden = false;
-    const results = [
-      ...(blockers.length ? blockers.map((b) => `<li class="bad">✕ ${escapeHtml(b)}</li>`) : ['<li class="good">✓ Meta: ready to post once you approve</li>']),
-      ...(warnings.length ? warnings.map((w) => `<li class="warn">! ${escapeHtml(w)}</li>`) : ['<li class="good">✓ Brand check: nothing flagged</li>']),
-    ].join('');
-    checkEl.innerHTML = `
-      <div class="sched-summary">${escapeHtml(a.summary || '')}</div>
-      <ul class="sched-results">${results}</ul>
-      <div class="approval-preview-label">Exactly what will go out</div>
-      <pre class="approval-preview">${escapeHtml(a.preview || '')}</pre>
-      ${blockers.length ? '<p class="sched-note">Fix these first, or go back and untick the app that can\'t be posted to yet. How to make a Page token with the right permissions: docs/APP_SETUP.md, under Facebook and Instagram posting.</p>' : ''}
-      ${!blockers.length && warnings.length ? "<label class=\"approval-ack\"><input type=\"checkbox\" id=\"sched-ack\"> I've read the brand check and still want to post this.</label>" : ''}
-      ${!blockers.length && a.signOff ? `<label class="approval-ack signoff-ack"><input type="checkbox" id="sched-signoff"> ${escapeHtml(a.signOff)}</label>` : ''}
-      <div class="approval-actions">
-        ${blockers.length ? '' : `<button type="button" class="confirm-btn" id="sched-go">${workerAsks(a) ? 'Ask the owner' : a.summary && / now$/.test(a.summary) ? 'Post now' : 'Schedule it'}</button>`}
-        <button type="button" class="secondary-btn" id="sched-back">Back to edit</button>
-      </div>`;
+    wrap.classList.add('is-ready');
+    wrap.querySelector('#sched-title').textContent = 'Ready to post';
+    wrap.querySelectorAll('.pp-mode').forEach((p) => { p.hidden = true; });
+    const when = view.postNow ? 'Goes out now, when you press Post now.' : `Goes out ${String(a.summary || '').replace(/^.*? post, /, '')}. Keep Marketing OS running until then.`;
+    checkEl.innerHTML = postReady.html({
+      apps: view.platforms,
+      ticks: [
+        { ok: !blockers.length, text: blockers.length ? "Meta: can't post yet" : 'Meta: ready' },
+        { ok: !warnings.length, text: warnings.length ? 'Brand check: read below' : 'Brand check: nothing flagged' },
+        ...(opts.ai ? [{ ok: false, text: 'Made with AI', tip: 'Posting from here can\'t switch on Meta\'s "AI info" label. To show it, post this one from the Facebook or Instagram app and turn the label on there.' }] : []),
+      ],
+      problems: [...blockers.map((b) => ({ bad: true, text: b })), ...warnings.map((w) => ({ text: w }))],
+      when,
+      extra: `${blockers.length ? '<p class="sched-note">Fix these first, or go back and untick the app that can\'t be posted to yet. How to make a Page token with the right permissions: docs/APP_SETUP.md, under Facebook and Instagram posting.</p>' : ''}
+        ${!blockers.length && warnings.length ? "<label class=\"approval-ack\"><input type=\"checkbox\" id=\"sched-ack\"> I've read the brand check and still want to post this.</label>" : ''}
+        ${!blockers.length && a.signOff ? `<label class="approval-ack signoff-ack"><input type="checkbox" id="sched-signoff"> ${escapeHtml(a.signOff)}</label>` : ''}`,
+      go: blockers.length ? '' : workerAsks(a) ? 'Ask the owner' : view.postNow ? 'Post now' : 'Schedule it',
+      goIcon: view.postNow ? 'send' : 'calendar-clock',
+      back: opts.auto ? 'Change words or photo' : 'Back to edit',
+      text: view.text,
+      media: view.media,
+    });
+    postReady.mount(checkEl.querySelector('.pr'), { apps: view.platforms, text: view.text, media: view.media });
+    const goBtn = checkEl.querySelector('.pr-go');
+    if (goBtn) goBtn.id = 'sched-go';
+    checkEl.querySelector('.pr-back').id = 'sched-back';
     checkEl.querySelector('#sched-back').addEventListener('click', async () => {
+      // From a post card: back to the post itself, where the words and photo are changed.
+      if (opts.auto) { await close(true); return; }
       await discard();
+      wrap.classList.remove('is-ready');
+      wrap.querySelector('#sched-title').textContent = 'Post this';
+      wrap.querySelectorAll('.pp-mode').forEach((p) => { p.hidden = false; });
       checkEl.hidden = true;
       editEl.hidden = false;
     });
@@ -5953,7 +5970,7 @@ async function openScheduleForm(draftFile, body, opts = {}) {
       } catch (err) {
         go.disabled = false;
         showToast(err.message, 'error');
-        if (!actionId) { checkEl.hidden = true; editEl.hidden = false; }
+        if (!actionId) { checkEl.hidden = true; editEl.hidden = false; wrap.classList.remove('is-ready'); wrap.querySelector('#sched-title').textContent = 'Post this'; }
       }
     });
   }

@@ -260,15 +260,31 @@
         $('#em-edit').hidden = true;
         const box = $('#em-confirm');
         box.hidden = false;
-        box.innerHTML = `
-          <div class="sched-summary">${escapeHtml(a.summary)}</div>
-          <ul class="sched-results">${warnings.length ? warnings.map((w) => `<li class="warn">! ${escapeHtml(w)}</li>`).join('') : '<li class="good">✓ Brand check: nothing flagged</li>'}</ul>
-          <div class="approval-preview-label">Exactly what will go out</div>
-          <pre class="approval-preview">${escapeHtml(a.preview || '')}</pre>
-          ${warnings.length ? '<label class="approval-ack"><input type="checkbox" id="em-ack"> I\'ve read the brand check and still want to send this.</label>' : ''}
-          ${a.signOff ? `<label class="approval-ack signoff-ack"><input type="checkbox" id="em-sign"> ${escapeHtml(a.signOff)}</label>` : ''}
-          <div class="cal-detail-actions"><button type="button" class="confirm-btn" id="em-go">${licon('send', 16)} ${workerAsks(a) ? 'Ask the owner' : $('#em-when').value ? 'Schedule it' : 'Send now'}</button><button type="button" class="secondary-btn" id="em-back">Back to edit</button></div>`;
-        $('#em-back').addEventListener('click', async () => { await discard(); box.hidden = true; $('#em-edit').hidden = false; });
+        // The email itself as the inbox will show it (post-ready.js), the ticks and one button.
+        const subject = $('#em-subject').value.trim();
+        const sentText = (/^Subject: .*\n\n([\s\S]*)$/m.exec(a.preview || '') || [])[1] || $('#em-text').value.trim();
+        const to = ((a.preview || '').match(/^To: (.+)$/m) || [])[1] || '';
+        const later = Boolean($('#em-when').value);
+        m.box && m.box.classList.add('is-ready');
+        m.setTitle('Ready to send');
+        box.innerHTML = postReady.html({
+          apps: ['email'],
+          ticks: [
+            ...(to ? [{ ok: true, text: `To ${to}` }] : []),
+            { ok: !warnings.length, text: warnings.length ? 'Brand check: read below' : 'Brand check: nothing flagged' },
+          ],
+          problems: warnings.map((w) => ({ text: w })),
+          when: later ? `Goes out ${((a.preview || '').match(/^When: (.+)$/m) || [])[1] || 'at its time'}. Keep Marketing OS running until then.` : 'Goes out now, when you press Send now.',
+          extra: `${warnings.length ? '<label class="approval-ack"><input type="checkbox" id="em-ack"> I\'ve read the brand check and still want to send this.</label>' : ''}
+            ${a.signOff ? `<label class="approval-ack signoff-ack"><input type="checkbox" id="em-sign"> ${escapeHtml(a.signOff)}</label>` : ''}`,
+          go: workerAsks(a) ? 'Ask the owner' : later ? 'Schedule it' : 'Send now',
+          goIcon: later ? 'calendar-clock' : 'send',
+          back: 'Back to edit',
+        });
+        postReady.mount(box.querySelector('.pr'), { apps: ['email'], text: sentText, subject });
+        box.querySelector('.pr-go').id = 'em-go';
+        box.querySelector('.pr-back').id = 'em-back';
+        $('#em-back').addEventListener('click', async () => { await discard(); box.hidden = true; $('#em-edit').hidden = false; m.box && m.box.classList.remove('is-ready'); m.setTitle('Send this email'); });
         $('#em-go').addEventListener('click', async () => {
           const ack = $('#em-ack');
           const sign = $('#em-sign');
