@@ -46,7 +46,7 @@ protect your money.
 
 Running on Railway since 18 Dec 2026, with AP Hair's made-up records on its
 volume; its tests are `npm run test:online` and `npm run test:claude-api-run`.
-Posting from it (below) has not been run there yet.
+Posting from it (below) first ran there on 23 Dec 2026, to the test accounts.
 
 ## Posting from the online copy (always on)
 

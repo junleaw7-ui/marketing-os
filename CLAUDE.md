@@ -949,8 +949,8 @@ access code and the first person becomes the owner (`signupOff` in
 `routes/team.js`); never upload `actions/team.json`. Meta's keys go in the
 host's variables only, and only one copy may hold a Page's keys. The owner
 downloads the volume as a `.tar.gz` (`GET /backups/download`, Settings →
-Backup); there is no daily backup online. Posting from it is not yet run
-on Railway. The copy itself has run on Railway since 18 Dec 2026 (`Dockerfile`,
+Backup); there is no daily backup online. Posting from it first ran on
+Railway on 23 Dec 2026, to the test accounts. The copy itself has run on Railway since 18 Dec 2026 (`Dockerfile`,
 AP Hair's made-up records on the volume);
 `npm run try` (`scripts/try-online.js`) is a short try on the owner's
 computer, through a cloudflared link.
