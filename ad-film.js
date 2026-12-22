@@ -696,7 +696,7 @@ function createFilms({
   function filmName(b, f) {
     let names = [];
     try { names = (competitorsOf(b) || []).map((c) => (typeof c === 'string' ? c : c && c.name)).filter(Boolean); } catch (err) { names = []; }
-    const t = cleanTopic(f.topic || '', names).topic || 'Ad film';
+    const t = cleanTopic(f.topic || '', names).topic || 'Video';
     return t.length > 48 ? `${t.slice(0, 48).replace(/\s+\S*$/, '')}…` : t;
   }
   const shotName = (s) => (s.key.startsWith('h') ? `opening ${'ABC'[Number(s.key.slice(1))] || ''}`.trim() : 'shot');

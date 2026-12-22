@@ -5303,13 +5303,13 @@ function wireFilmWeek(el, client, rerender) {
   if (!box) return;
   const key = `${client}|film-week`;
   const btn = box.querySelector('[data-film-week]');
-  btn.addEventListener('click', () => RUNS.start({ key, client, label: 'Making this week\'s Ad films', href: '#/posts', url: '/films/week', body: { clientName: client } }));
+  btn.addEventListener('click', () => RUNS.start({ key, client, label: 'Making this week\'s videos', href: '#/posts', url: '/films/week', body: { clientName: client } }));
   RUNS.bind(key, box, {
     busy: (run) => { btn.disabled = true; box.querySelector('[data-film-week-step]').innerHTML = run ? RUNS.stepsHtml(run) : ''; },
     idle: () => { btn.disabled = false; box.querySelector('[data-film-week-step]').innerHTML = ''; },
     done: (out) => {
       const n = (out.films || []).length;
-      showToast(`${n} Ad film${n === 1 ? '' : 's'} drawn. Open each video post's Add a video to check the pictures and the cost.${out.stopped ? ` One stopped: ${out.stopped}` : ''}`, 'success');
+      showToast(`${n} video${n === 1 ? '' : 's'} drawn. Open each video post's Add a video to check the pictures and the cost.${out.stopped ? ` One stopped: ${out.stopped}` : ''}`, 'success');
       rerender();
     },
     fail: (err) => { btn.disabled = false; showToast(err.message, 'error'); },
@@ -6173,8 +6173,8 @@ function mediaShelf(i) {
   return 'ai';
 }
 const SHELF_LABELS = {
-  photo: { own: 'Product photos', ai: 'AI photos', film: 'From your films' },
-  video: { own: 'Your own', film: 'Ad films', ai: 'Made with AI' },
+  photo: { own: 'Product photos', ai: 'AI photos', film: 'From your videos' },
+  video: { own: 'Your own', film: 'Made here', ai: 'Made with AI' },
 };
 // Shows `rows` rows of a grid's tiles and hides the rest; the More button
 // says how many are left and is hidden when none are.
@@ -6701,10 +6701,10 @@ async function renderStudio(view, opts = {}) {
     const dlg = view.closest('.studio-sheet-box');
     if (dlg) dlg.setAttribute('aria-label', title);
     const list = [
-      ...(video && postFilm ? [['film', 'Change this film', 'A clip, the opening or the music', 'clapperboard']] : []),
-      ['pick', 'Pick one I already have', video ? 'Your earlier films and videos' : 'Your saved and AI photos', 'layout-grid'],
+      ...(video && postFilm ? [['film', 'Change this video', 'A clip, the opening or the music', 'clapperboard']] : []),
+      ['pick', 'Pick one I already have', video ? 'Your earlier videos' : 'Your saved and AI photos', 'layout-grid'],
       ['upload', 'Upload my own', video ? 'A video from your phone' : 'A photo or screenshot', 'upload'],
-      ['make', video ? 'Make a new Ad film' : 'Make a new one with AI', video ? 'Start again from the idea' : 'Your product in a new scene', 'sparkles'],
+      ['make', video ? 'Make a new video' : 'Make a new one with AI', video ? 'Start again from the idea' : 'Your product in a new scene', 'sparkles'],
       // Carousels (poster-editor.js). Add words and size was taken off on 22
       // Dec 2026 (the owner's choice).
       ...(video ? [] : [['slides', 'Make a carousel', '2 to 10 slides people swipe', 'layers']]),

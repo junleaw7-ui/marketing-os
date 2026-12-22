@@ -46,7 +46,7 @@
   // The photo and video tools, over a post.
   const PHOTOS = [
     w('#studio-sheet .studio-source', 'Pick your product photo', ['Press the name to see your photos, or upload a new one.', 'Happy with it as it is? Press Add to this post.', 'Want a new scene or a video from it? Press Next.']),
-    w('#studio-sheet .af-ways', 'How to make your film', ['Do it for me: the AI picks, you see the pictures and the price.', 'Let me choose: pick the place and the person from pictures.'], { when: videoTools }),
+    w('#studio-sheet .af-ways', 'How to make your video', ['Do it for me: the AI picks, you see the pictures and the price.', 'Let me choose: pick the place and the person from pictures.'], { when: videoTools }),
     w('#studio-sheet .af-picks', 'Pick what you want to see', ['Press Draw for pictures to pick from. The price is on the button.', 'Press the one you like.', '~Changed your mind? Press Change on a pick.'], { when: videoTools }),
     w('#studio-sheet .afo-grid', 'Pick the opening', ['Press the sketch you like.', 'Want it different? Press Change this and write what to change.', 'Then press Use this opening.'], { when: videoTools }),
     w('#studio-sheet .af-tiles', 'Look at the storyboard', ['Watch each picture: the opening, the shots and the end.', 'Press Change this shot and write what to change, or add a screenshot with +.'], { when: videoTools }),
@@ -59,7 +59,7 @@
 
   // Make from this, on an idea or a trend.
   const MAKE = [
-    w('.idea-ways-2', 'Pick what to make', ['A post opens New post with the idea filled in.', 'An Ad film is a 15-second video with your product.', '~Not sure? Save it to Ideas for later.']),
+    w('.idea-ways-2', 'Pick what to make', ['A post opens New post with the idea filled in.', 'A video is 15 seconds long, with your product in it.', '~Not sure? Save it to Ideas for later.']),
     w('.idea-kinds', 'Pick the kind of video', 'Press one. Nothing is paid for until you see the price.'),
     w('.idea-ways:not(.idea-ways-2)', 'Pick how to make it', ['Do it for me is the quickest. Let me choose stops at each step.', '~This makes a real post. Only looking? Close this window instead.']),
   ];

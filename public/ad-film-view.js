@@ -67,7 +67,7 @@ const AdFilm = (() => {
           bindRun();
           await ctx.reload();
           paint();
-          if (out.film && out.film.stage === 'done') showToast('Your film is on the post. Watch it before posting.', 'success');
+          if (out.film && out.film.stage === 'done') showToast('Your video is on the post. Watch it before posting.', 'success');
           else if (out.film && out.film.stage === 'first') showToast('Your first clip is ready. Watch it before making the rest.', 'success');
         },
         fail: (err) => { paint(); showToast(err.message, 'error'); refresh(); },
@@ -86,8 +86,8 @@ const AdFilm = (() => {
     function startFilm() {
       const photo = ctx.photo();
       if (!photo) { showToast('Add a photo of your product first.', 'error'); return; }
-      if (!ctx.postId) { showToast('Open the Ad film from a post or an idea (Posts → Ideas → Make from this).', 'error'); return; }
-      run(st.way === 'auto' ? 'Planning your film and sketching three openings' : 'Planning your Ad film', '/films/start', {
+      if (!ctx.postId) { showToast('Open the video maker from a post or an idea (Posts → Ideas → Make from this).', 'error'); return; }
+      run(st.way === 'auto' ? 'Planning your video and sketching three openings' : 'Planning your video', '/films/start', {
         taskId: ctx.postId, kind: st.kind, way: st.way, productId: photo.id, script: st.script, ideaId: hand && hand.idea ? hand.idea.id : '',
       });
     }
@@ -131,13 +131,13 @@ const AdFilm = (() => {
       const idea = hand && hand.idea;
       return `
         ${idea ? `<p class="af-idea">${licon('lightbulb', 14)} <b>${esc(idea.title)}</b></p>` : ''}
-        <div class="af-label">Kind of film</div>
-        <div class="af-kinds" role="radiogroup" aria-label="Kind of film">${KINDS.map(([v, l, ic, d]) => `<button type="button" role="radio" aria-checked="${st.kind === v}" class="af-kind${st.kind === v ? ' is-on' : ''}" data-kind="${v}" title="${esc(d)}">${licon(ic, 15)}<span>${esc(l)}</span></button>`).join('')}</div>
+        <div class="af-label">Kind of video</div>
+        <div class="af-kinds" role="radiogroup" aria-label="Kind of video">${KINDS.map(([v, l, ic, d]) => `<button type="button" role="radio" aria-checked="${st.kind === v}" class="af-kind${st.kind === v ? ' is-on' : ''}" data-kind="${v}" title="${esc(d)}">${licon(ic, 15)}<span>${esc(l)}</span></button>`).join('')}</div>
         <div class="af-label">How do you want to make it?</div>
         <div class="af-ways" role="radiogroup" aria-label="How to make it">${WAYS.map(([v, l, ic, d], i) => `<button type="button" role="radio" aria-checked="${st.way === v}" class="af-way${st.way === v ? ' is-on' : ''}" data-way="${v}" style="--i:${i}">${licon(ic, 18)}<b>${esc(l)}</b><small>${esc(d)}</small></button>`).join('')}</div>
-        <div class="af-idea-box">${CHATBOX.html({ id: 'afs', inputId: 'af-script', label: 'The idea for the film', placeholder: 'e.g. Her ends feel dry by 3pm; the one step after washing', value: st.script, add: false })}</div>
+        <div class="af-idea-box">${CHATBOX.html({ id: 'afs', inputId: 'af-script', label: 'The idea for the video', placeholder: 'e.g. Her ends feel dry by 3pm; the one step after washing', value: st.script, add: false })}</div>
         ${ctx.postId ? `<div class="studio-make-row"><button type="button" class="run-btn" data-act="start"${ctx.canMake() ? '' : ' disabled'}>${st.way === 'auto' ? 'Sketch the openings' : 'Start choosing'}</button></div>`
-    : `<div class="af-empty">${licon('clapperboard', 15)} <span>An Ad film is made for a video post.</span> <a class="secondary-btn" href="#/ideas">Pick an idea</a> <a class="link-btn" href="#/posts">Open Posts</a></div>`}
+    : `<div class="af-empty">${licon('clapperboard', 15)} <span>A video is made on a video post.</span> <a class="secondary-btn" href="#/ideas">Pick an idea</a> <a class="link-btn" href="#/posts">Open Posts</a></div>`}
         ${ctx.canMake() ? '' : '<p class="studio-hint">Photos (Gemini) are not set up.</p>'}
         ${keptHtml()}`;
     }
@@ -197,7 +197,7 @@ const AdFilm = (() => {
           ${saved.map((l, i) => tile(l.pic, l.text, `data-choose-look="${esc(l.id)}" data-text="${esc(l.text)}" data-media="${esc(l.mediaId)}"`, i + 1, 'Your look')).join('')}
           ${opts.map((o, i) => (o.pic ? tile(o.pic, o.text, `data-choose-pic="${esc(o.mediaId)}" data-text="${esc(o.text)}"`, i + 2) : '')).join('')}
         </div>
-        ${what === 'person' && opts.length ? '<label class="af-check"><input type="checkbox" id="af-keep-model" checked> Keep the person I pick as Your model (used again in later films)</label>' : ''}
+        ${what === 'person' && opts.length ? '<label class="af-check"><input type="checkbox" id="af-keep-model" checked> Keep the person I pick as Your model (used again in later videos)</label>' : ''}
         <div class="studio-make-row">
           ${!opts.length ? `<button type="button" class="run-btn" data-act="options">${licon('layout-grid', 15)} Draw ${n} pictures${price}</button>` : left > 0 ? `<button type="button" class="secondary-btn" data-act="more">${licon('refresh-cw', 15)} Draw ${n} more${price}</button>` : ''}
         </div>
@@ -292,14 +292,14 @@ const AdFilm = (() => {
           <label class="secondary-btn af-file">${licon('music', 14)} Your own music<input type="file" id="af-music-file" accept=".mp3,.m4a,.wav,audio/*" hidden></label>
         </div>
         <label class="af-mini">Words on the last screen<input type="text" id="af-ask" maxlength="80" value="${esc(f.ask)}" placeholder="e.g. Message us to ask"></label>
-        <p class="af-muted">${logo ? `${licon('check', 13)} Your logo gets its own last screen, 2 seconds.` : `${licon('image', 13)} No logo yet: <a href="#/brand">add one on Brand profile</a> to end the film with it.`}</p>`;
+        <p class="af-muted">${logo ? `${licon('check', 13)} Your logo gets its own last screen, 2 seconds.` : `${licon('image', 13)} No logo yet: <a href="#/brand">add one on Brand profile</a> to end the video with it.`}</p>`;
     }
     function doneHtml(f) {
       const [a, ...tests] = f.versions;
       return `<div class="af-first">
           ${a && a.video ? `<div class="af-video"><video src="${esc(a.video.url)}?${q()}" controls playsinline preload="metadata"></video></div>` : ''}
           <div class="af-first-side">
-            <h3 class="af-h">Your film is on the post</h3>
+            <h3 class="af-h">Your video is on the post</h3>
             ${tests.length ? `<div class="af-tests">${tests.map((v) => `<figure>${v.video ? `<video src="${esc(v.video.url)}?${q()}" controls playsinline preload="metadata"></video>` : ''}<figcaption>Test post: “${esc(v.hook)}”</figcaption></figure>`).join('')}</div><p class="af-muted">${licon('chart-column', 13)} Post them on the same days. What to do next compares them after 3 days.</p>` : ''}
             <div class="studio-make-row">
               <button type="button" class="run-btn" data-act="next">${licon('clapperboard', 15)} Make next episode</button>
@@ -413,8 +413,8 @@ const AdFilm = (() => {
         case 'generate': generate(); break;
         case 'frames': run('Drawing your storyboard', fu('frames')); break;
         case 'first': run('Making your first clip', fu('first')); break;
-        case 'rest': run('Making the rest of your Ad film', fu('rest')); break;
-        case 'join': run('Joining your film again', fu('join')); break;
+        case 'rest': run('Making the rest of your video', fu('rest')); break;
+        case 'join': run('Joining your video again', fu('join')); break;
         case 'next': run('Planning and drawing the next episode', fu('next'), { label: 'A' }); break;
         default: break;
       }
@@ -461,7 +461,7 @@ async function renderFilmLimitCard(box) {
   const owner = typeof isOwner !== 'function' || isOwner();
   box.innerHTML = `<h2>AI videos</h2>
     <form class="af-limit" novalidate>
-      <label class="af-mini">Most for one Ad film's clips
+      <label class="af-mini">Most for one video's clips
         <span class="bo-money"><span>US$</span><input type="text" inputmode="decimal" data-no-mic name="limit" value="${escapeHtml(String(d.limitUsd))}"${owner ? '' : ' disabled'}></span></label>
       ${owner ? '<button type="submit" class="secondary-btn">Save</button>' : '<p class="bo-note">Only the owner changes this. Over it, only the owner can make the clips.</p>'}
     </form>`;

@@ -1682,7 +1682,7 @@ function createMedia({ root, clientsDir, settings = {}, env = process.env, fetch
     const product = Boolean(s || (baseItem && baseItem.rootId));
     const rootFrom = s ? s.src : baseItem && baseItem.rootId ? getItem(business, baseItem.rootId) : null;
     const item = {
-      id, kind: 'photo', source: 'gemini', file, title: clean(title, 80) || 'Ad film picture', aspect, model: cfg.imageModel, prompt: text,
+      id, kind: 'photo', source: 'gemini', file, title: clean(title, 80) || 'Video picture', aspect, model: cfg.imageModel, prompt: text,
       ...(rootFrom ? { parentId: rootFrom.id, rootId: rootFrom.rootId || rootFrom.id } : {}),
       pose: placed ? 'exact' : 'ai', check: product ? 'pending' : 'ok', ...(product ? {} : { noProduct: true, checkedAt: now() }),
       createdAt: now(), ...meta,

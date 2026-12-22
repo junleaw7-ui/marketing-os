@@ -433,7 +433,7 @@ function scTrendMake(t) {
     title: 'Make from this trend', eyebrow: t.name, size: 'md',
     html: `<div class="idea-ways idea-ways-2">
         <a class="idea-way" href="#/?start=${t.format === 'video' ? 'video' : 'news'}&what=${encodeURIComponent(what)}" data-close style="--i:0"><span class="idea-way-ico">${licon('pen-line', 22)}</span><b>A post</b><small>Words and a picture, written from the trend.</small></a>
-        <button type="button" class="idea-way is-marked" data-film style="--i:1"><em>New</em><span class="idea-way-ico">${licon('clapperboard', 22)}</span><b>An Ad film</b><small>A 15-second video that ties the trend to your product.</small></button>
+        <button type="button" class="idea-way is-marked" data-film style="--i:1"><em>New</em><span class="idea-way-ico">${licon('clapperboard', 22)}</span><b>A video</b><small>A 15-second video that ties the trend to your product.</small></button>
       </div>
       <div class="sc-form-foot"><button type="button" class="link-btn" data-save>Save to Ideas for later</button></div>`,
   });

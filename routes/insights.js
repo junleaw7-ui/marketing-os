@@ -487,7 +487,7 @@ module.exports = function insightsRoutes(d) {
       d.IDEAS.setStatus(b, idea.id, 'used', { postId: post.id, kind });
       return { taskId: post.id, topic: post.topic };
     }
-    const brief = [`Ad film (${IDEAS_KINDS[kind]}): ${topic.replace(/[.\s…]+$/, '')}.`, idea.angle ? `Angle: ${idea.angle}` : '', `Idea from: ${idea.fromLabel}.`].filter(Boolean).join(' ').slice(0, 1500);
+    const brief = [`Video (${IDEAS_KINDS[kind]}): ${topic.replace(/[.\s…]+$/, '')}.`, idea.angle ? `Angle: ${idea.angle}` : '', `Idea from: ${idea.fromLabel}.`].filter(Boolean).join(' ').slice(0, 1500);
     const out = d.PLANS.addTask(b, { by: d.memberName(req), skill: 'caption-writing', video: true, topic, topicFromDraft, platform: 'Instagram Reels', brief });
     if (out.error) return out;
     const task = out.plan.tasks[out.plan.tasks.length - 1];

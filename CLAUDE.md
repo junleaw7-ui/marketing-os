@@ -439,7 +439,7 @@ asks Do it for me / Let me choose / Change the idea first and starts a video
 post: words first (its caption is written on Posts), and the Ad film picked
 opens once the person clicks Use this (20 Dec 2026, the owner's choice). A
 post's own app is put in every draft of it (`postBlockFor` in `server.js`);
-with no app, the model picks the best one and never asks. The **Ad film** (`ad-film.js`, `public/ad-film-view.js`; a video
+with no app, the model picks the best one and never asks. The **Ad film** (on screen just **Video** since 22 Dec 2026, the owner's choice: "Make a new video", the **Made here** shelf; the code keeps the name `film`) (`ad-film.js`, `public/ad-film-view.js`; a video
 post's Video step, the only kind since 21 Dec 2026) is a 15-second film:
 an opening and a 4-shot body. Since 21 Dec 2026 (the owner's choice after a
 mockup) it is **one film**, in five steps: How (kind, Do it for me or Let me

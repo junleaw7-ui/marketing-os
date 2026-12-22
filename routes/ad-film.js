@@ -179,8 +179,8 @@ module.exports = function adFilmRoutes(d) {
     if (!ep) return { error: 'That film is gone.' };
     const first = FILMS.get(b, req.params.id);
     const parent = first && taskOf(b, first.postId);
-    const topic = `${String(ep.topic || 'Ad film').replace(/\s*\(episode \d+\)$/, '')} (episode ${ep.episode})`.slice(0, 200);
-    const out = d.PLANS.addTask(b, { by: d.memberName(req), skill: 'caption-writing', video: true, topic, platform: (parent && parent.platform) || 'Instagram Reels', brief: `Ad film, episode ${ep.episode}: what happens next after "${ep.previous.hook}".` });
+    const topic = `${String(ep.topic || 'Video').replace(/\s*\(episode \d+\)$/, '')} (episode ${ep.episode})`.slice(0, 200);
+    const out = d.PLANS.addTask(b, { by: d.memberName(req), skill: 'caption-writing', video: true, topic, platform: (parent && parent.platform) || 'Instagram Reels', brief: `Video, episode ${ep.episode}: what happens next after "${ep.previous.hook}".` });
     if (out.error) return out;
     const task = out.plan.tasks[out.plan.tasks.length - 1];
     return FILMS.start(b, { ...ep, postId: task.id, way: 'auto' }, stepper());

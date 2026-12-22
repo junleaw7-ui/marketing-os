@@ -68,7 +68,7 @@ const VideoPlan = (() => {
 
     // With ctx.kindsBox the four kinds of video sit above the maker, the Ad
     // film (ad-film-view.js) as the fourth: picking it hands over to ctx.onKind.
-    const FILM = ['film', 'Ad film', -1, 'Something happens in every shot. Three versions, music and your logo.'];
+    const FILM = ['film', 'Video', -1, 'Something happens in every shot. Three versions, music and your logo.'];
     const filmOn = () => Boolean(ctx.kindsBox && ctx.kind && ctx.kind() === 'film');
     function tiersHtml() {
       const all = ctx.kindsBox && ctx.onKind ? [...MODES, FILM] : MODES;
