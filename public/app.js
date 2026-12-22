@@ -5772,7 +5772,7 @@ async function openScheduleForm(draftFile, body, opts = {}) {
           <input type="file" id="sched-media" accept=".jpg,.jpeg,.png,.mp4,.mov">
         </label>
         ${library.length ? `<label class="brief-label" for="sched-library">Or one of your photos
-          <select id="sched-library"><option value="">None</option>${library.map((i) => `<option value="${escapeHtml(i.id)}"${i.id === opts.mediaId ? ' selected' : ''}>${escapeHtml(i.source === 'carousel' || i.source === 'poster' ? i.title : `${i.source === 'upload' ? 'Your photo' : i.kind === 'video' ? 'AI video (checked)' : 'AI photo (checked)'}: ${i.title}`)}</option>`).join('')}</select>
+          <select id="sched-library"><option value="">None</option>${library.map((i) => `<option value="${escapeHtml(i.id)}"${i.id === opts.mediaId ? ' selected' : ''}>${escapeHtml(i.source === 'carousel' || i.source === 'poster' ? i.title : `${i.source === 'upload' ? 'Your photo' : i.kind === 'video' ? 'AI video' : 'AI photo'}: ${i.title}`)}</option>`).join('')}</select>
         </label>` : ''}
         <p class="sched-note">Facebook and Instagram posts need one. Photos up to 8 MB (.jpg, .png), videos up to 100 MB (.mp4, .mov; a Reel on Instagram). Marketing OS must be running at the post time.</p>
         <label class="brief-label" for="sched-alttext">Describe the photo (optional, for people using screen readers)

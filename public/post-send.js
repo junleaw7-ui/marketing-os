@@ -30,8 +30,12 @@
     const end = lines.findIndex((l) => /^\s*\**\s*(Send to|Check before (sending|posting))\s*\**\s*:/i.test(l));
     const kept = end < 0 ? lines : lines.slice(0, end);
     return kept.filter((l, i) => !(i < 6 && /^\s*[#*]*\s*(WhatsApp Broadcast|Email Newsletter)\b.*[—–-]/i.test(l))
-      && !(i < 8 && /^\s*\**\s*(Language|Subject(?: line)?|Preview text)\s*\**\s*:/i.test(l))
-      && !/^\s*```/.test(l)).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+      && !(i < 8 && /^\s*\**\s*(Platform|Language|Subject(?: line)?|Preview text)\s*\**\s*:/i.test(l))
+      && !/^\s*```/.test(l))
+      // "Message: Hi! ..." keeps its words, not the label (22 Dec 2026: a
+      // WhatsApp broadcast showed "Platform: WhatsApp broadcast" as its first line).
+      .map((l, i) => (i < 8 ? l.replace(/^\s*\**\s*(Message|Body)\s*\**\s*:\s*\**\s*/i, '') : l))
+      .join('\n').replace(/\n{3,}/g, '\n\n').trim();
   }
 
   /* ---- Who gets it ---- */

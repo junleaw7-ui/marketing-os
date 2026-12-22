@@ -349,6 +349,8 @@ body.modal-open { overflow: hidden; }
 .read-list input[type="text"] {
   font: 400 0.95rem var(--font); padding: 9px 12px; border: 1.5px solid var(--border); border-radius: 10px; background: var(--paper); color: var(--ink);
 }
+/* Post this: a long photo name must not push the list past the window (22 Dec 2026). */
+#sched-library { width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; text-overflow: ellipsis; font: 400 0.95rem var(--font); padding: 9px 12px; border: 1.5px solid var(--border); border-radius: 10px; background: var(--paper); color: var(--ink); }
 .mos-modal input:focus, .mos-modal select:focus, .mos-modal textarea:focus, .read-list input:focus { outline: none; border-color: var(--ink); box-shadow: 2px 2px 0 0 var(--ink); }
 .cat-table td:first-child, .cat-table th:first-child { width: 56px; }
 
