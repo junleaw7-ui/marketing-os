@@ -4418,7 +4418,15 @@ function postWordsStep(t) {
   if (writing) {
     return postStepHtml('Words', 'now', `<p class="pw-loading" aria-live="polite">Writing<span class="dots"><span>.</span><span>.</span><span>.</span></span> <span class="pw-time" data-started="${writing}"></span></p>${RUNS.stepsHtml(job)}`);
   }
-  if (!w.draft) return postStepHtml('Words', 'now', `<p>Not written yet.</p>${postBtn('write', isVideoTask(t) ? 'Write the caption' : 'Write it', true)}`);
+  if (!w.draft && (state.ownWords || {})[t.id]) {
+    // Write it myself: the person's own words, no AI run.
+    return postStepHtml('Words', 'now', `
+      <label class="pw-label" for="pwo-${escapeHtml(t.id)}">Your words</label>
+      <textarea class="pw-own output-editor" id="pwo-${escapeHtml(t.id)}" rows="7" spellcheck="true" placeholder="Type the words for this post">${escapeHtml((state.ownWords || {})[t.id] === true ? '' : state.ownWords[t.id])}</textarea>
+      <div class="studio-row">${postBtn('own-use', 'Use this', true)}<button type="button" class="link-btn" data-act="own-cancel">Let the AI write it</button></div>`)
+      .replace('class="post-step ', 'class="post-step post-step-wide ');
+  }
+  if (!w.draft) return postStepHtml('Words', 'now', `<p>Not written yet.</p><div class="studio-row">${postBtn('write', isVideoTask(t) ? 'Write the caption' : 'Write it', true)}${postBtn('own-words', 'Write it myself')}</div>`);
   const editing = w.stage === 'draft' || (state.postEditing || {})[t.id];
   if (editing) {
     return postStepHtml('Words', 'now', `
@@ -5054,6 +5062,9 @@ function wirePostCards(el, plan, client, rerender, sched = {}) {
     const brief = t.platform ? `${t.platform} — ${t.topic}` : t.topic;
     const fromPost = { taskId: t.id, taskTopic: t.topic };
     const wordsDraft = t.post.words.draft;
+    // Typed own words survive the card being drawn again.
+    const own = card.querySelector('.pw-own');
+    if (own) own.addEventListener('input', () => { (state.ownWords = state.ownWords || {})[t.id] = own.value || true; });
     const actions = {
       draft: () => openSkillPanel(t.skill, { brief, ...fromPost }),
       // Photos & videos over this post: the owner picks the product photo,
@@ -5067,6 +5078,40 @@ function wirePostCards(el, plan, client, rerender, sched = {}) {
         openStudioSheet(rerender);
       },
       write: () => writePostWords(t, client, rerender),
+      'own-words': () => {
+        (state.ownWords = state.ownWords || {})[t.id] = true;
+        rerender();
+        const box = document.getElementById(`pwo-${t.id}`);
+        if (box) box.focus();
+      },
+      'own-cancel': () => {
+        if (state.ownWords) delete state.ownWords[t.id];
+        rerender();
+      },
+      'own-use': async () => {
+        const box = card.querySelector('.pw-own');
+        const text = box ? box.value.trim() : '';
+        if (!text) { showToast('Type the words first.', 'error'); if (box) box.focus(); return; }
+        try {
+          const res = await fetch(`/plan/tasks/${encodeURIComponent(t.id)}/own-words`, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ clientName: client, text }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data.error || 'Could not save the words.');
+          const fin = await fetch(`/history/${encodeURIComponent(data.draft)}/finalize`, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ finalText: text }),
+          });
+          if (!fin.ok) throw new Error(((await fin.json().catch(() => ({}))).error) || 'Could not save the words.');
+          if (state.ownWords) delete state.ownWords[t.id];
+          state.history = null;
+          state.focusPostId = t.id;
+          const next = t.post.picture.needed && !(t.post.picture.media && t.post.picture.media.usable) ? 'the picture' : isSendPost(t) ? 'send it' : 'post it';
+          showToast(`Saved. Next: ${next}.`, 'success');
+          await rerender();
+        } catch (err) { showToast(err.message, 'error'); }
+      },
       'edit-words': () => {
         (state.postEditing = state.postEditing || {})[t.id] = true;
         rerender();

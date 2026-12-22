@@ -970,6 +970,19 @@ function runClaudePlain(prompt, timeoutMs, callback, connectorRun = null, model 
 // The waiting line for AI runs: settings.json "maxRuns" at once, else 3.
 const CLAUDE_LINE = createQueue({ max: () => SETTINGS.maxRuns || 3 });
 
+// A run that failed for a reason the person can act on says so in plain words
+// (22 Dec 2026: the online copy only ever said "could not be written").
+function whyRunFailed(err, stdout, stderr) {
+  const all = `${(err && err.message) || ''}\n${stdout || ''}\n${stderr || ''}`;
+  if (/Daily limit of Claude runs/i.test(all)) return 'Today\'s AI runs are used up here; more tomorrow.';
+  if (/credit balance|billing|insufficient.?credit/i.test(all)) return 'The AI account has no credit left: top it up at console.anthropic.com.';
+  if (/invalid.?x?-?api.?key|authentication_error|invalid api key|not logged in|please run \/login|OAuth token/i.test(all)) return 'The AI key is missing or not working: check ANTHROPIC_API_KEY.';
+  if (/overloaded|rate.?limit|529|429/i.test(all)) return 'The AI is busy just now: try again in a minute.';
+  if (err && err.code === 'ENOENT') return 'The AI program is not installed here.';
+  if (/^Stopped\.?$/.test(String((err && err.message) || ''))) return 'Stopped.';
+  return '';
+}
+
 function isValidSkillName(name) {
   return typeof name === 'string' && /^[a-z0-9-]+$/.test(name) && Object.prototype.hasOwnProperty.call(SKILL_INDEX, name);
 }
@@ -1182,7 +1195,7 @@ function runSkillNow({ skillName, brief, clientName, referenceFile, taskId, refe
       // knows to try again (often with a shorter brief), not that it broke.
       const minutes = Math.round((connectorRun ? CONNECTOR_TIMEOUT_MS : TIMEOUT_MS) / 60000);
       if (err.killed) return done({ status: 504, error: `This took longer than ${minutes} minutes, so it was stopped. Nothing was saved. Try again: a shorter request is usually quicker.` });
-      return done({ status: 500, error: 'The draft could not be written this time. Nothing was saved. Please try again.' });
+      return done({ status: 500, error: `${whyRunFailed(err, stdout, stderr) || 'The draft could not be written this time.'} Nothing was saved.${taskId ? ' You can also press Write it myself.' : ' Please try again.'}` });
     }
 
     const timestampSlug = Date.now();

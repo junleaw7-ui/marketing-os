@@ -516,6 +516,28 @@ module.exports = function postsRoutes(d) {
     res.json({ ...d.planView(business), newId: out.newId });
   });
 
+  // Write it myself (22 Dec 2026, the owner's choice): the person's own typed
+  // words become the post's words, with no AI run. Saved as a draft like any
+  // other, so Use this, the brand check and Post work the same.
+  router.post('/plan/tasks/:id/own-words', (req, res) => {
+    if (!d.fromDashboard(req)) return res.status(403).json({ error: 'Only the dashboard can do this.' });
+    const business = d.planBusiness(req.body && req.body.clientName);
+    if (business === null) return res.status(400).json({ error: 'Unknown business.' });
+    const text = String((req.body && req.body.text) || '').replace(/\r\n/g, '\n').trim();
+    if (!text) return res.status(400).json({ error: 'Type the words first.' });
+    if (text.length > 20000) return res.status(400).json({ error: 'That is too long for one post.' });
+    const task = d.PLANS.allTasks(business).find((t) => t.id === req.params.id);
+    if (!task) return res.status(404).json({ error: 'That post is not there any more.' });
+    if (task.done) return res.status(400).json({ error: 'This post is already out.' });
+    const ts = Date.now();
+    const skill = task.skill;
+    const draft = `${business ? `${business}__` : ''}${skill}-${ts}.md`;
+    if (!d.draftPath(draft)) return res.status(400).json({ error: 'The words could not be saved.' });
+    writeSafe(d.draftPath(draft), d.buildOutputFrontmatter({ status: 'draft', skill, client: business || null, timestamp: ts, brief: d.oneLine(`Written by ${d.memberName(req) || 'hand'}`, 300) }) + text + '\n');
+    d.PLANS.linkDraft(business, task.id, draft, skill);
+    res.json({ draft });
+  });
+
   // The day a campaign is for ('' goes back to its last post's day).
   router.post('/plan/campaign-date', (req, res) => {
     if (!d.fromDashboard(req)) return res.status(403).json({ error: 'Only the dashboard can do this.' });
