@@ -63,9 +63,12 @@ function along(keys, t, dur, mix) {
 const lerp = (a, b, p) => a + (b - a) * p;
 
 // ---- pieces -------------------------------------------------------------
-function Spot({ items, t, end }) {
+function Spot({ items, t, end, shots = [] }) {
   return items.map((k, i) => {
-    const to = i + 1 < items.length ? items[i + 1].at : end;
+    const next = i + 1 < items.length ? items[i + 1].at : end;
+    // a box also ends when the screenshot under it changes
+    const swap = shots.find((x) => x.at > k.at + 0.01);
+    const to = Math.max(k.at + 0.35, swap ? Math.min(next, swap.at - 0.15) : next);
     const o = interpolate(t, [k.at, k.at + 0.3, to, to + 0.3], [0, 1, 1, 0], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
     if (o <= 0 || !k.box) return null;   // box: null ends the one before
     const [x, y, w, h] = k.box;
@@ -125,45 +128,45 @@ function Notes({ items, t, end }) {
   });
 }
 
-// Word-by-word captions from the voice's own word times.
+// Captions from the voice's own word times: one whole sentence at a time
+// (22 Dec 2026, the owner's choice: not 3-4 words), split only when it is
+// longer than about two lines, at the comma nearest the middle.
+const CAP_MAX = 120;
 function Captions({ s, t }) {
   const words = timingOf(s.id).words.map((x) => ({ w: x.w, at: lead(s) + x.ms / 1000 }));
-  // Split at sentence ends (and at commas once a clause is long enough),
-  // then cut each piece into even lines of at most ~34 characters, so no
-  // line is left with one lonely word.
-  const pieces = [];
+  const sentences = [];
   let cur = [];
   words.forEach((x, i) => {
     cur.push(x);
-    const chars = cur.map((c) => c.w).join(' ').length;
-    if (/[.?!]$/.test(x.w) || (/[,:]$/.test(x.w) && chars >= 14) || i === words.length - 1) { pieces.push(cur); cur = []; }
+    if (/[.?!]$/.test(x.w) || i === words.length - 1) { sentences.push(cur); cur = []; }
   });
+  const len = (p) => p.map((c) => c.w).join(' ').length;
   const lines = [];
-  for (const p of pieces) {
-    const chars = p.map((c) => c.w).join(' ').length;
-    const n = Math.max(1, Math.ceil(chars / 34));
-    const per = chars / n;
-    let line = [], len = 0;
+  const cut = (p) => {
+    if (len(p) <= CAP_MAX || p.length < 6) { lines.push(p); return; }
+    const half = len(p) / 2;
+    let best = -1, bestD = 1e9, run = 0;
     p.forEach((x, i) => {
-      line.push(x); len += x.w.length + 1;
-      const left = p.length - i - 1;
-      if (len >= per && left >= 2 && line.length >= 2) { lines.push(line); line = []; len = 0; }
+      run += x.w.length + 1;
+      if (i < 2 || i > p.length - 3) return;
+      const d = Math.abs(run - half) - (/[,:;]$/.test(x.w) ? 25 : 0);
+      if (d < bestD) { bestD = d; best = i; }
     });
-    if (line.length) lines.push(line);
-  }
+    cut(p.slice(0, best + 1)); cut(p.slice(best + 1));
+  };
+  sentences.forEach(cut);
   const endOf = (i) => (i + 1 < lines.length ? lines[i + 1][0].at : lines[i][lines[i].length - 1].at + 1.4);
   const li = lines.findIndex((l, i) => t >= l[0].at - 0.05 && t < endOf(i));
   if (li < 0) return null;
   const line = lines[li];
-  const o = interpolate(t, [line[0].at - 0.05, line[0].at + 0.1], [0.4, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
+  const o = interpolate(t, [line[0].at - 0.05, line[0].at + 0.12], [0.3, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
   return (
-    <div style={{ position: 'absolute', left: 0, right: 0, bottom: 46, display: 'flex', justifyContent: 'center' }}>
-      <div style={{ background: 'rgba(20,20,20,0.9)', color: '#fff', borderRadius: 18, padding: '14px 30px', fontSize: 50, fontWeight: 700,
-        letterSpacing: '-0.01em', opacity: o, boxShadow: '0 10px 30px rgba(0,0,0,0.35)', maxWidth: 1600, textAlign: 'center' }}>
+    <div style={{ position: 'absolute', left: 0, right: 0, bottom: 40, display: 'flex', justifyContent: 'center' }}>
+      <div style={{ background: 'rgba(20,20,20,0.9)', color: '#fff', borderRadius: 16, padding: '12px 28px', fontSize: 36, fontWeight: 600,
+        lineHeight: 1.32, opacity: o, boxShadow: '0 10px 30px rgba(0,0,0,0.35)', maxWidth: 1480, textAlign: 'center' }}>
         {line.map((x, i) => {
-          const on = t >= x.at && (i + 1 >= line.length || t < line[i + 1].at);
           const said = t >= x.at;
-          return <span key={i} style={{ color: on ? ACC : said ? '#fff' : 'rgba(255,255,255,0.55)' }}>{x.w}{i < line.length - 1 ? ' ' : ''}</span>;
+          return <span key={i} style={{ color: said ? '#fff' : 'rgba(255,255,255,0.6)' }}>{x.w}{i < line.length - 1 ? ' ' : ''}</span>;
         })}
       </div>
     </div>
@@ -201,7 +204,7 @@ function ScreenScene({ s }) {
             return <Img key={i} src={staticFile(`shots/${k.img}.jpg`)} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', opacity: o }} />;
           })}
           <div style={{ position: 'absolute', left: 0, top: 0, width: 1440, height: 810, transform: `scale(${PS})`, transformOrigin: '0 0' }}>
-            <Spot items={withTimes(s, s.spot)} t={t} end={end} />
+            <Spot items={withTimes(s, s.spot)} t={t} end={end} shots={shots} />
             <Cursor keys={withTimes(s, s.cursor)} t={t} />
           </div>
         </div>

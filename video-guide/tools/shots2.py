@@ -166,6 +166,44 @@ with sync_playwright() as p:
         page.wait_for_timeout(1800)
         snap(page, 'askai')
 
+    # Loop film round 2 (22 Dec 2026): set up, trends, and what a worker sees.
+    if not only or 'onboard' in only:
+        go(page, '#/onboard')
+        page.locator('#ob-about-url').fill('www.aphairbeauty.com.my')
+        page.wait_for_timeout(400)
+        snap(page, 'onboard')
+    if not only or 'profile' in only:
+        go(page, '#/profile')
+        snap(page, 'profile')
+    if not only or 'shop' in only:
+        # Tools and accessories: an item photo under All has Chinese words.
+        go(page, '#/shop')
+        page.locator('button', has_text='Tools and accessories').first.click()
+        page.wait_for_timeout(2000)
+        snap(page, 'shop')
+    if not only or 'trends' in only:
+        go(page, '#/insights?tab=trends')
+        snap(page, 'trends')
+    if not only or 'askowner' in only:
+        # A worker's Ready to post (stand-in answers, screenshots only): the
+        # real page with the role a worker gets, and Check's answer.
+        page.route('**/team/me', lambda r: r.fulfill(status=200, content_type='application/json',
+            body='{"on":true,"signup":false,"online":false,"me":{"name":"Aina","role":"worker"},"members":[]}'))
+        page.route('**/schedule/prepare', lambda r: r.fulfill(status=200, content_type='application/json',
+            body='{"action":{"id":"stand-in","warnings":[],"summary":"Instagram post, now","ownerApproves":true},"blockers":[]}'))
+        go(page, '#/posts')
+        page.get_by_text("'DR Essence' discount").first.click()
+        page.wait_for_timeout(2000)
+        card = page.locator('.post-card', has_text="'DR Essence' discount").first
+        card.locator('.post-step', has_text='Post').first.click()
+        page.wait_for_timeout(1500)
+        card.get_by_role('button', name='Post', exact=True).last.click()
+        page.wait_for_timeout(4000)
+        snap(page, 'askowner')
+        page.unroute('**/schedule/prepare')
+        page.unroute('**/team/me')
+        page.keyboard.press('Escape')
+
     br.close()
 
 old = {}

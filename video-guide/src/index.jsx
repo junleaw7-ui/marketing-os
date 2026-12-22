@@ -8,7 +8,7 @@ import LOOP_T from './films/loop/timing.json';
 
 const guide = makeFilm({ SCENES: GUIDE, TIMING: GUIDE_T, VOICE: 'guide' });
 // The loop film beside the poster (22 Dec 2026): short pauses, quick fades.
-const loop = makeFilm({ SCENES: LOOP, TIMING: LOOP_T, VOICE: 'loop', LEAD: 0.25, TAIL: 0.45, FADE: 8, CLOSE: 2.5 });
+const loop = makeFilm({ SCENES: LOOP, TIMING: LOOP_T, VOICE: 'loop', LEAD: 0.3, TAIL: 0.55, FADE: 10, CLOSE: 2.5 });
 
 const Root = () => (
   <>

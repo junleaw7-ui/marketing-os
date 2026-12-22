@@ -1,22 +1,26 @@
 # Marketing OS video guide
 
-`marketing-os-loop.mp4` (22 Dec 2026): the presentation film, about 3 minutes
-44 seconds, made to play again and again beside the poster for people walking
-by. It shows the system as it is today: Home, New post, Posts grouped by where
-they are with three steps, a real caption, the photo picker, AI photos, the
-Video step and a real video, Ready to post and Ready to send, the brand check,
-a week plan, the Calendar, Messages and a real reply, auto-reply, Customers,
-Insights, Ideas, a competitor ad, Advertise and Ask AI. It ends on Make,
-Check, Post, Learn and the Marketing OS name. No chapter cards, no "how a job
-runs" (the poster shows it), short pauses and quick fades, and no Chinese
-words on screen: the screens and outputs were picked so none shows. The film
-is `src/films/loop` (Loop in `src/index.jsx`). It is not in git (too large):
-it sits beside this file on the computer that made it.
+`marketing-os-loop.mp4` (22 Dec 2026, second version): the presentation
+film, about 3 minutes 49 seconds, made to play again and again beside the
+poster for people walking by. It shows the system as it is today: setting up
+a business from its website, Home, New post, Posts grouped by where they are
+with three steps, a real caption, the photo picker, AI photos, the Video step
+and a real video, Ready to post, the owner's approval of a worker's post,
+Ready to send, the brand check, the Calendar, Messages with a real reply,
+auto-reply, Customers, Insights, competitors and trends, a competitor ad,
+Ideas, Advertise (marked as tried in Test mode only) and Ask AI. It ends on
+Make, Check, Post, Learn and the Marketing OS name. No chapter cards, no "how
+a job runs" (the poster shows it), the voice at normal speed, captions of one
+whole sentence, and no Chinese words on screen: the screens and outputs were
+picked so none shows. The film is `src/films/loop` (Loop in
+`src/index.jsx`). It is not in git (too large): it sits beside this file on
+the computer that made it.
 
 Make it again: retake the screens (`python tools/shots2.py`, look-only copy on
-port 3101), speak it with `SPEED=1.05 GAPS=0.75 python tools/speak.py loop`,
+port 3101), speak it with `SPEED=1.0 GAPS=0.85 python tools/speak.py loop`,
 then `npx remotion render src/index.jsx Loop out/loop.mp4 --concurrency=2`,
-raise the sound to -16 LUFS and compress it.
+raise the sound to -16 LUFS and compress it. The worker's Ready to post and
+Check's answer are stand-in answers in the screenshot browser only.
 
 ## The earlier guide (6 minutes)
 

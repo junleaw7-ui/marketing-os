@@ -10,6 +10,11 @@
   "text": "Small shop owners told us they have no time to post, don't know what to post, and fear one wrong price or claim. Most have no marketing team. Marketing O.S. was built for them."
  },
  {
+  "id": "l27",
+  "name": "Set up",
+  "text": "To set up, drop in photos, a price list or your website. You tick what it read, and it fills your brand profile and shop."
+ },
+ {
   "id": "l03",
   "name": "Home",
   "text": "Start on Home. Do this first shows the one thing to do. Below it is everything else that needs you, and your week."
@@ -45,11 +50,6 @@
   "text": "For a video post, make a fifteen-second video in five steps: pick the kind and an opening, check the storyboard, and make the first clip before paying for the rest."
  },
  {
-  "id": "l10",
-  "name": "Video plan",
-  "text": "It sketches openings to choose from, then plans every shot on one sheet, so the same person, room and light hold from shot to shot."
- },
- {
   "id": "l11",
   "name": "The video",
   "text": "This is the first real one: seven Kling clips, joined with music and the shop's logo. Versions A and B open in different ways, to test against each other."
@@ -60,19 +60,19 @@
   "text": "When it looks right, choose Now or At a time, and press Post. Ready to post shows it exactly as Instagram will. Press Post now, and Facebook, Instagram and email go out by themselves."
  },
  {
+  "id": "l28",
+  "name": "Owner approves",
+  "text": "A worker can get a post ready, but only the owner posts it. The worker asks the owner, who approves it or sends it back with a reason."
+ },
+ {
   "id": "l13",
   "name": "Ready to send",
-  "text": "For WhatsApp, Ready to send shows the message as customers will see it. Save the contacts once, then it copies the words and opens WhatsApp for you to send."
+  "text": "For WhatsApp, it shows the message as customers will see it, then copies the words and opens WhatsApp for you to send."
  },
  {
   "id": "l14",
   "name": "Brand check",
   "text": "Before anything goes out, a brand check reads the words by fixed rules. Real drafts pass. A risky line we typed is stopped on four points: a promise, a medical claim, a call for tags, and a price the shop never gave."
- },
- {
-  "id": "l15",
-  "name": "A week plan",
-  "text": "Plan my week lays out the week's posts around the twelve twelve sale, each with a short reason, and how sure it is."
  },
  {
   "id": "l16",
@@ -82,12 +82,7 @@
  {
   "id": "l17",
   "name": "Messages",
-  "text": "Messages from WhatsApp, Instagram, Messenger and Gmail come into one place, each with a reply drafted from your own facts, and a gap for anything it does not know."
- },
- {
-  "id": "l18",
-  "name": "A reply",
-  "text": "A customer asked: do you ship to Singapore? It drafted this reply from the shop's facts, which say nothing about Singapore, so that part is left as a gap."
+  "text": "Messages from every app come into one place, each with a reply drafted from your own facts. Asked about Singapore, which the facts never mention, it leaves a gap."
  },
  {
   "id": "l19",
@@ -105,14 +100,19 @@
   "text": "Insights counts your own numbers: views, messages, sales, and each post's results. The top card tells you what to do first."
  },
  {
-  "id": "l22",
-  "name": "Ideas",
-  "text": "Ideas collects posts worth making, from trends, from what customers keep asking, and from competitor ads. Press Make from this to start one."
+  "id": "l29",
+  "name": "Competitors and trends",
+  "text": "Competitors marks what is new at the shops you name, each with a link to where it was seen. Find trends searches the web and says if each trend fits you."
  },
  {
   "id": "l23",
   "name": "Competitor ad",
   "text": "The owner saved a competitor's ad. Gemini watched it, and Claude wrote down its hook, its structure, and an idea for the shop's own version."
+ },
+ {
+  "id": "l22",
+  "name": "Ideas",
+  "text": "Ideas collects posts worth making, from trends, from what customers keep asking, and from competitor ads. Press Make from this to start one."
  },
  {
   "id": "l24",
