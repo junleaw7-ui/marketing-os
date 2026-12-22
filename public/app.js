@@ -5697,6 +5697,7 @@ async function openScheduleForm(draftFile, body, opts = {}) {
   const picked = Date.parse(opts.postAt || '');
   // Same rule as the server: at least 2 minutes ahead. Never swapped silently for another day.
   const startAt = picked > Date.now() + 2 * 60 * 1000 ? picked : tomorrow9.getTime();
+  if (opts.auto && opts.postAt && startAt !== picked) { showToast('That time has passed. Pick a later one on the post, or choose Now.', 'error'); return; }
   if (opts.postAt && startAt !== picked) opts.auto = false;
   // Tick the platform(s) the post was written for: the post card's platform,
   // else the draft's own "Platform:" line. Neither named: Facebook, as before.
@@ -5828,6 +5829,9 @@ async function openScheduleForm(draftFile, body, opts = {}) {
       actionId = out.action.id;
       renderCheck(out, { platforms, postNow, text: textEl.value.trim(), media: postReady.mediaFrom({ file, item: fromLibrary }) });
     } catch (err) {
+      // From a post card the form is never shown (22 Dec 2026): the window
+      // closes with the reason, and the post card is where things change.
+      if (wrap.classList.contains('is-auto')) { await close(true); showToast(err.message, 'error'); return; }
       showToast(err.message, 'error');
     } finally {
       checkBtn.disabled = false;
@@ -5835,9 +5839,14 @@ async function openScheduleForm(draftFile, body, opts = {}) {
       wrap.classList.remove('is-auto');
     }
   });
-  // From a post that has its words, photo and time: straight to the check.
-  const lib = wrap.querySelector('#sched-library');
-  if (opts.auto && textEl.value.trim() && opts.mediaId && lib && lib.value === opts.mediaId) {
+  // From a post card (Post or Schedule): straight to Ready to post, never the
+  // form. The card already checked the words, the photo and the time.
+  if (opts.auto) {
+    const lib = wrap.querySelector('#sched-library');
+    const why = !textEl.value.trim() ? 'The post has no words to post yet.'
+      : !(opts.mediaId && lib && lib.value === opts.mediaId) ? "This post's photo or video can't be posted to Facebook or Instagram. Change it on the post (a .jpg or .png photo, or an .mp4 video)."
+        : '';
+    if (why) { await close(true); showToast(why, 'error'); return; }
     wrap.classList.add('is-auto');
     checkBtn.click();
   }
@@ -6864,14 +6873,19 @@ async function renderStudio(view, opts = {}) {
 async function postableMedia() {
   try {
     const { items } = await fetchJson(`/media?${mediaQ()}`);
-    return items.filter((i) => i.file && !i.slide && (i.check === 'real' || i.check === 'ok') && ['jpg', 'jpeg', 'png', 'mp4'].includes(i.ext));
+    // The same rule as the post card's "usable" (postMedia in server.js), so
+    // a photo the card shows is always in this list (22 Dec 2026: a .webp
+    // upload was on the card but not here, and Post fell back to the form).
+    return items.filter((i) => i.file && !i.slide && (i.check === 'real' || i.check === 'ok') && ['jpg', 'jpeg', 'png', 'webp', 'mp4', 'mov'].includes(String(i.ext).toLowerCase()));
   } catch (err) { return []; }
 }
 
 async function mediaAsUpload(item) {
   const res = await fetch(mediaSrc(item));
   if (!res.ok) throw new Error('Could not open that photo or video.');
-  const blob = await res.blob();
-  const ext = item.kind === 'video' ? 'mp4' : ({ 'image/png': 'png', 'image/webp': 'webp' }[blob.type] || 'jpg');
+  let blob = await res.blob();
+  // Facebook and Instagram take .jpg or .png photos: any other photo goes as a JPEG.
+  if (item.kind !== 'video' && !/^image\/(jpeg|png)$/.test(blob.type)) blob = await smallerPhoto(new File([blob], 'photo', { type: blob.type }));
+  const ext = item.kind === 'video' ? (String(item.ext).toLowerCase() === 'mov' ? 'mov' : 'mp4') : (blob.type === 'image/png' ? 'png' : 'jpg');
   return { name: `${item.kind}-${item.id}.${ext}`, base64: await readFileBase64(blob) };
 }

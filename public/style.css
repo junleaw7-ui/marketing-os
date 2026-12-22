@@ -938,7 +938,7 @@ a { color: inherit; text-decoration: none; }
   display: flex;
   flex-direction: column;
   gap: 10px;
-  z-index: 200;
+  z-index: 1250; /* above every window, so a message about it is seen */
 }
 
 .toast {
@@ -1424,7 +1424,8 @@ a { color: inherit; text-decoration: none; }
 .pp-mode.pp-mock { color: var(--text-secondary); }
 .pp-mode.pp-live { color: var(--danger); }
 .sched-btn { border-color: var(--accent) !important; color: var(--accent) !important; font-weight: 700; }
-.sched-modal { position: fixed; inset: 0; z-index: 200; display: flex; align-items: flex-start; justify-content: center; padding: max(24px, env(safe-area-inset-top, 0px)) 16px 24px; overflow-y: auto; }
+/* Above every other window (.mos-modal is 900): Post is pressed on a post opened over Home or the Calendar (22 Dec 2026). */
+.sched-modal { position: fixed; inset: 0; z-index: 950; display: flex; align-items: flex-start; justify-content: center; padding: max(24px, env(safe-area-inset-top, 0px)) 16px 24px; overflow-y: auto; }
 .sched-backdrop { position: fixed; inset: 0; background: var(--scrim); }
 .sched-box { position: relative; width: min(640px, 100%); background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 20px 22px; box-shadow: var(--shadow-lift); display: flex; flex-direction: column; gap: 12px; }
 .sched-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
@@ -1552,7 +1553,7 @@ a { color: inherit; text-decoration: none; }
 /* Photos & videos (13 Dec 2026): left shows only the picture in its app,
    no caption; the right holds the controls, then This photo and Earlier
    ones. A click on the picture opens it big over a blurred page. */
-.pv-stage.no-cap .pv-ig-cap, .pv-stage.no-cap .pv-time, .pv-stage.no-cap .pv-fb-text, .pv-stage.no-cap .pv-vt-cap { display: none; }
+.pv-stage.no-cap .pv-ig-cap, .pv-stage.no-cap .pv-time, .pv-stage.no-cap .pv-fb-text, .pv-stage.no-cap .pv-vt-cap, .pv-stage.no-cap .pv-seemore { display: none; }
 .pv-stage.can-zoom { position: relative; }
 .can-zoom .pv-media img, .can-zoom img.pv-media { cursor: zoom-in; }
 .studio-side { display: flex; flex-direction: column; gap: 16px; border-top: 1px solid var(--border); padding-top: 16px; }

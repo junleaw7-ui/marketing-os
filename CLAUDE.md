@@ -509,7 +509,11 @@ brand check, Made with AI as an ⓘ), the time and one button (Post now,
 Schedule it, Send now). Facebook and Instagram, email, WhatsApp and the apps
 posted by hand all use it. A Facebook or Instagram post with no photo shows
 its empty photo spot and **Add a photo** instead of the old form; Change words
-or photo goes back to the post. Closing after the check says it was not posted.
+or photo goes back to the post. From a post card the old Post this form is never
+shown: a photo the card can use is always one Post can send (a .webp goes as
+a JPEG), and a failed check closes the window with the reason. The window and
+messages sit above a post opened over Home or the Calendar. Facebook's frame
+shows the whole photo or video and the first 3 lines of words, with See more. Closing after the check says it was not posted.
 There is no Posted tick (15 Dec 2026): pressing Post for an app the person
 posts by hand copies the words, opens the app and finishes the post, with an
 Undo for a few seconds. A video post's Words step is its caption only; the

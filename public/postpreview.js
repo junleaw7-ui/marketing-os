@@ -18,6 +18,12 @@
       .replace(/\n/g, '<br>');
   }
 
+  // About how many lines the words fill in a frame about 380 px wide: Facebook
+  // shows the first few and a See more (22 Dec 2026, the owner's choice: the
+  // words took the whole frame above the video).
+  const FB_LINES = 3;
+  const linesOf = (text) => String(text || '').split('\n').reduce((n, l) => n + Math.max(1, Math.ceil(l.length / 46)), 0);
+
   function kindOf(platform) {
     const p = String(platform || '').toLowerCase();
     if (/reel|tiktok|short|stor(y|ies)/.test(p)) return 'vertical';
@@ -84,7 +90,9 @@
       return `
         <div class="pv pv-fb${li ? ' pv-li' : ''}">
           <div class="pv-fb-head">${av}<div><b>${esc(name)}</b><small>${li ? 'Company page · now' : `Just now · ${licon('globe', 11)}`}</small></div><span class="pv-more">${licon('ellipsis', 18)}</span></div>
-          <div class="pv-fb-text">${body}</div>
+          ${text && linesOf(text) > FB_LINES
+            ? `<div class="pv-fb-text is-cut" style="--pv-lines:${FB_LINES}">${body}</div><button type="button" class="pv-seemore" data-pv-seemore aria-expanded="false">See more</button>`
+            : `<div class="pv-fb-text">${body}</div>`}
           ${mediaHtml(t, 'pv-media pv-wide')}
           <div class="pv-fb-acts">${li
             ? `<span>${licon('thumbs-up', 17)} Like</span><span>${licon('message-square', 17)} Comment</span><span>${licon('repeat', 17)} Repost</span><span>${licon('send', 17)} Send</span>`
@@ -178,6 +186,17 @@
       pp.title = on ? 'Sound off' : 'Sound on';
       pp.setAttribute('aria-label', pp.title);
     }
+  }, true);
+  // Facebook's See more: the whole text, and See less to fold it again.
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest && e.target.closest('[data-pv-seemore]');
+    if (!b) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const box = b.previousElementSibling;
+    const open = box.classList.toggle('is-cut') === false;
+    b.textContent = open ? 'See less' : 'See more';
+    b.setAttribute('aria-expanded', String(open));
   }, true);
   // The middle button follows the video: pause while it plays, play once stopped.
   ['play', 'pause'].forEach((type) => document.addEventListener(type, (e) => {
