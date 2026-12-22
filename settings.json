@@ -34,7 +34,7 @@
     "readTimeoutMs": 480000
   },
   "memory": {
-    "mode": "hybrid",
+    "mode": "layered",
     "budget": 15,
     "recent": 5,
     "note": "hybrid = the most recent entries plus older entries relevant to the brief by words (BM25) and by meaning (meaning.js, a local model), merged (memory.js); retrieval = recent plus words only; tail = last budget entries only (the CP1 design). To switch meaning search off, set retrieval and restart."
