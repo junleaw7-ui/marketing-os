@@ -2350,9 +2350,9 @@ html.dark .hm-step.is-bad { color: #161514; }
 .cp-money span { position: absolute; inset: 0 auto 0 0; border-radius: inherit; transition: width 420ms var(--ease-out); }
 .cp-held { background: color-mix(in srgb, var(--series-1) 30%, transparent); }
 .cp-spent { background: var(--series-1); }
-.cp-nums { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0; }
-.cp-nums div { min-width: 0; }
-.cp-nums dt { font-size: var(--fs-xs); color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cp-nums { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.35fr); gap: 8px; margin: 0; }
+.cp-nums div { min-width: 0; display: flex; flex-direction: column; justify-content: space-between; }
+.cp-nums dt { font-size: var(--fs-xs); line-height: 1.3; color: var(--text-secondary); }
 .cp-nums dd { margin: 2px 0 0; font-weight: 600; font-variant-numeric: tabular-nums; }
 .cp-why { margin: 0; font-size: var(--fs-sm); color: var(--text-secondary); }
 .cp-card .bo-acts { flex-direction: row; flex-wrap: wrap; align-items: center; }
@@ -3122,6 +3122,8 @@ html.dark .ib-st-person { background: #4a1210; color: #ffb4ab; }
 .ov-first-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .hm-first .ov-ask { color: inherit; opacity: 0.85; display: inline-flex; align-items: center; gap: 6px; }
 .hm-first .ov-ask:hover { opacity: 1; }
+/* On a phone the words get the whole width and the buttons go under them. */
+@media (max-width: 640px) { .hm-first:has(.ov-first-acts) > div { flex: 1 1 100%; } }
 
 /* Messages' row of apps (19 Dec 2026): Overview, each app's chat and the test
  * chat, in place of seven menu rows. Scrolls sideways on a phone. */
