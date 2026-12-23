@@ -1051,7 +1051,7 @@ a draft's prompt.
 2. Run `npm test`. All suites should pass.
 3. Run `npm start` and open http://127.0.0.1:3000. Restart after changing
    `server.js` or `.env`.
-4. Read `docs/OWNER_WALKTHROUGH.md` to learn the screens, and
+4. Read `USER_GUIDE.md` to learn the screens, and
    `docs/APP_SETUP.md` to connect an app.
 
 **Not on GitHub, ask the owner for it**

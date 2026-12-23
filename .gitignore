@@ -145,3 +145,6 @@ memory/fact-suggestions.json
 ~$*
 logs/server-run.log
 logs/server-err.log
+
+# The long button-by-button walkthrough: this computer only (23 Dec 2026)
+/docs/OWNER_WALKTHROUGH.md

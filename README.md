@@ -9,8 +9,7 @@ AP Hair, a hair care business in Ipoh, is the default profile. It all
 runs on a library of Claude Code skills, a persistent Obsidian memory
 layer, and a non-technical web dashboard.
 
-Using it: `USER_GUIDE.md` (day-to-day) and `docs/OWNER_WALKTHROUGH.md`
-(the whole flow button by button, and all 24 tools one by one).
+Using it: `USER_GUIDE.md`, with pictures of each main screen.
 
 Taking over the project: read "Next person: start here" at the end of
 `CLAUDE.md`.

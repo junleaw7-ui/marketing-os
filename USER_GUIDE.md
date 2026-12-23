@@ -310,6 +310,4 @@ video.
 
 ---
 
-For every button in order, and all 24 tools one by one, see
-`docs/OWNER_WALKTHROUGH.md`. To install it or connect apps, see `README.md` and
-`docs/APP_SETUP.md`.
+To install it or connect apps, see `README.md` and `docs/APP_SETUP.md`.
