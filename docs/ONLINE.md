@@ -18,7 +18,6 @@ online by itself, and pushing to GitHub does not put it online.
 What it does not do (it says "This needs Marketing OS installed on your own
 computer", 需要安装到自己电脑上才能使用): posting and sending, connected
 apps, ads, videos, and keeping the real product in AI photos (the cut-out).
-Photos over 3 MB are made smaller before they are sent.
 
 ## Drafts on a host without the `claude` program
 

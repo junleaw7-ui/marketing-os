@@ -5539,10 +5539,11 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 });
 
-// The online copy may sit behind a host with a small request limit: a big photo is
-// made smaller first (longest side 2400 px, JPEG). On the owner's computer
-// every file goes as it is.
-const ONLINE_MAX_BYTES = 3 * 1024 * 1024;
+// A photo the apps don't take (.webp, .heic) becomes a JPEG, longest side
+// 2400 px (postableMedia). Every file goes as it is otherwise: the 3 MB
+// limit for the online copy was Vercel's (4.5 MB a request); Railway takes
+// what the server allows, so a Reel over 3 MB could not be posted from there
+// (23 Dec 2026).
 async function smallerPhoto(file) {
   const bitmap = await createImageBitmap(file);
   const scale = Math.min(1, 2400 / Math.max(bitmap.width, bitmap.height));
@@ -5554,12 +5555,6 @@ async function smallerPhoto(file) {
   return blob ? new File([blob], file.name.replace(/\.[^.]+$/, '.jpg'), { type: 'image/jpeg' }) : file;
 }
 async function readFileBase64(file) {
-  if (state.team && state.team.online && file && file.size > ONLINE_MAX_BYTES && /^image\/(jpeg|png|webp|heic|heif)$/i.test(file.type || '')) {
-    try { file = await smallerPhoto(file); } catch (err) { /* sent as it is */ }
-  }
-  if (state.team && state.team.online && file && file.size > ONLINE_MAX_BYTES) {
-    throw new Error('This file is too big for the online copy (3 MB at most). On your own computer there is no such limit.');
-  }
   return new Promise((resolve, reject) => {
     const r = new FileReader();
     r.onload = () => resolve(String(r.result).split(',')[1] || '');
