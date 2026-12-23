@@ -93,14 +93,18 @@ function createPublisher({ root, actions, settings, labelFor, paused = () => fal
 
   // What the token may do, checked with Meta at most every 10 minutes.
   const PERMS = new Map();
+  // Meta's own limit on how many calls the app makes in an hour (#4, #17, #32,
+  // #613): the token is fine, so it must not say to make a new one (23 Dec 2026,
+  // after the laptop and the online copy, one Meta app, reached it together).
+  const LIMITED = /\(#(4|17|32|613)\)|request limit|too many calls/i;
   async function permsFor(business, { fresh = false } = {}) {
     const creds = credsFor(business);
     if (!creds) return null;
     const hit = PERMS.get(business || '');
     if (hit && !fresh && now() - hit.at < 10 * 60 * 1000) return hit.value;
     let value;
-    try { value = await graphFor(creds).permissions(); } catch (err) { value = { valid: false, scopes: [], error: err.message, offline: Boolean(err.network) }; }
-    if (!value.offline) PERMS.set(business || '', { at: now(), value }); // no internet is not remembered
+    try { value = await graphFor(creds).permissions(); } catch (err) { value = { valid: false, scopes: [], error: err.message, offline: Boolean(err.network), limited: LIMITED.test(err.message || '') }; }
+    if (!value.offline && !value.limited) PERMS.set(business || '', { at: now(), value }); // no internet or Meta's limit is not remembered
     return value;
   }
 
@@ -111,6 +115,7 @@ function createPublisher({ root, actions, settings, labelFor, paused = () => fal
     if (platform === 'instagram' && !creds.igUserId) return 'No Instagram account is linked to this Page (META_IG_USER_ID).';
     if (!perms) return '';
     if (!perms.valid && perms.offline) return 'Could not reach Facebook and Instagram: check the internet, then press Check again.';
+    if (!perms.valid && perms.limited) return 'Meta says this app made too many requests in the last hour (Meta\'s limit). Nothing went out: try again in about an hour. The Page token is fine.';
     if (!perms.valid) return `Meta says the Page token no longer works${perms.error ? ` (${perms.error})` : ''}. Make a new one.`;
     if (!perms.scopes.includes(NEEDS[platform])) return `The Page token can't post to ${nice(platform)} yet: it needs the "${NEEDS[platform]}" permission. Make a new Page token with it.`;
     return '';

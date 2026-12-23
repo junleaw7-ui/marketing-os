@@ -6,7 +6,9 @@ const path = require('path');
 
 const ROOT = path.join(__dirname, '..');
 const DIRS = ['memory', 'clients', 'actions', 'logs'];
-const FILES = { 'BRAND.md': '', 'MEMORY.md': '# Memory Log\n\nAppend-only. One entry per skill run, newest at the bottom.\n' };
+// connectors.local.json holds the Connected apps switches: without it here an
+// update switched Facebook and Instagram posting off (23 Dec 2026).
+const FILES = { 'BRAND.md': '', 'MEMORY.md': '# Memory Log\n\nAppend-only. One entry per skill run, newest at the bottom.\n', 'connectors.local.json': '{}\n' };
 
 function isLink(p) { try { return fs.lstatSync(p).isSymbolicLink(); } catch (err) { return false; } }
 
@@ -43,4 +45,4 @@ if (require.main === module) {
   require('../server.js');
 }
 
-module.exports = { linkData };
+module.exports = { linkData, FILES };

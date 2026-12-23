@@ -6,7 +6,7 @@ const os = require('os');
 const path = require('path');
 const express = require('express');
 const { createOnline } = require('../online');
-const { linkData } = require('./online-start');
+const { linkData, FILES: KEPT_FILES } = require('./online-start');
 const { appFiles } = require('./try-online');
 
 (async () => {
@@ -108,6 +108,9 @@ const { appFiles } = require('./try-online');
   linkData(two, data, { files: {} });
   linkData(two, data, { files: {} });
   assert.strictEqual(fs.readFileSync(path.join(two, 'memory', 'library.json'), 'utf8'), 'mine');
+  // The Connected apps switches live on the host's disk too: an update had
+  // switched Facebook and Instagram posting off (23 Dec 2026).
+  assert('connectors.local.json' in KEPT_FILES, 'connected apps kept across updates');
 
   // A try from the owner's computer copies no private records.
   const copied = appFiles(path.join(__dirname, '..'));

@@ -13,8 +13,9 @@ function check(name, cond) {
 }
 
 // A fake Graph API. `scopes` is what debug_token reports.
-function fakeMeta({ scopes = ['pages_manage_posts', 'instagram_content_publish'], failInstagram = false } = {}) {
+function fakeMeta({ scopes = ['pages_manage_posts', 'instagram_content_publish'], failInstagram = false, limited = 0 } = {}) {
   const calls = [];
+  let limitLeft = limited;
   let tmp = 0;
   let child = 0;
   const json = (body, status = 200) => ({ ok: status < 400, status, json: async () => body });
@@ -29,6 +30,7 @@ function fakeMeta({ scopes = ['pages_manage_posts', 'instagram_content_publish']
     const p = u.pathname.replace(/^\/v[\d.]+\//, '');
     calls.push({ method: opts.method, path: p, body: opts.body });
     if (u.searchParams.get('access_token') !== 'TOKEN') return json({ error: { message: 'bad token' } }, 400);
+    if (p === 'debug_token' && limitLeft > 0) { limitLeft -= 1; return json({ error: { code: 4, message: '(#4) Application request limit reached' } }, 400); }
     if (p === 'debug_token') return json({ data: { is_valid: true, type: 'PAGE', scopes } });
     if (opts.method === 'POST' && p === 'PAGE/photos') {
       const unpublished = opts.body.get('published') === 'false';
@@ -139,6 +141,15 @@ async function setup(opts = {}) {
     await t.pub.tick({ id: ok.action.id });
     const a = t.actions.read(ok.action.id);
     check('the internet dropped while posting: never tried again by itself, and told to look first', a.status === 'failed' && /may or may not be out/.test(a.result));
+  }
+
+  console.log("Meta's hourly limit is not a broken token (23 Dec 2026)");
+  {
+    const t = await setup({ limited: 2 }); // status() reads Meta once in the background too
+    const first = JSON.stringify(await t.pub.prepare({ business: '', text: 'Hello', platforms: ['facebook'], postNow: true, media: { name: 'a.png', base64: PNG } }));
+    check('the limit says to wait, never to make a new token', /too many requests/.test(first) && !/Make a new one/.test(first));
+    const again = await t.pub.prepare({ business: '', text: 'Hello', platforms: ['facebook'], postNow: true, media: { name: 'a.png', base64: PNG } });
+    check('the limit is not remembered: the next check reads Meta again', again.action && !(again.blockers || []).length);
   }
 
   console.log('A Facebook video is sent with its file name and ending (22 Dec 2026)');
