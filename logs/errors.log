@@ -2476,3 +2476,6 @@ stderr:
 [2026-12-22T10:05:16.613Z] [advertise] ad ae8362f79cca: AP Hair has no ad account connected yet (META_ADS_MANAGE_TOKEN in .env). The steps are in docs/APP_SETUP.md, under Advertise.
 [2026-12-22T10:25:03.939Z] [advertise] ad ae8362f79cca: AP Hair has no ad account connected yet (META_ADS_MANAGE_TOKEN in .env). The steps are in docs/APP_SETUP.md, under Advertise.
 [2026-12-22T11:52:27.735Z] [public instagram] idex-professional: (#4) Application request limit reached
+[2026-12-23T04:46:40.305Z] [advertise] exchange rate: fetch failed
+[2026-12-23T08:44:09.952Z] [public instagram] idex-professional: (#4) Application request limit reached
+[2026-12-23T09:41:56.930Z] [public instagram] idex-professional: (#4) Application request limit reached

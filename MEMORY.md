@@ -128,3 +128,13 @@ Caption: Testing
 Hashtags: none
 Alternative first line: Order list, boxes, hand-over: a wholesale pick-up at our Ipoh shop.
 Check before posting: Confirm that pick-up of wholesale orders is open to any salon owner who WhatsApps. No wholesale prices, minimum order or opening hours were given, so none are mentioned. Add them if you want them in the post. Also confirm the video does not show another customer's name or order details.
+
+## 2026-12-22 18:31 — caption-writing
+Run via dashboard. Status: success.
+Brief: A caption (no script, no scenes) for this video post. Video (Mini story): Salon owners in Ipoh: show how we pack a wholesale order for pick-up. Angle: A short behind-the-counter video at the Jalan Sultan Abdul Jalil shop: the order list, t…
+Output: memory/obsidian-vault/output/caption-writing-1797964303940.md
+
+## 2026-12-22 18:32 — caption-writing
+Run via dashboard. Status: success.
+Brief: A caption (no script, no scenes) for this video post. Ad film test: Mini story with IDEX Scalp Care Shampoo, for an oily scalp. This is test post C. Use the same words as the first post; only the hook (the first shot of the video) is diffe…
+Output: memory/obsidian-vault/output/caption-writing-1797964351355.md

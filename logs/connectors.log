@@ -133,3 +133,6 @@
 2026-12-10T14:55:08.290Z [canva] idex-professional post-88b8478a8a87#1796914488439 FAIL list-brand-kits,create-design Canva credit quota exceeded — the account has run out of AI design credits.
 2026-12-10T14:55:27.281Z [canva] idex-professional post-88b8478a8a87#1796914488439 recover: none found
 2026-12-10T14:56:12.765Z [canva] idex-professional ai-picture FAIL Canva's generate-image API returned a response without a jobId — the media reference MAHdVoTddxI may not be accessible from this account, or the Canva connection may need re-authorising.
+2026-12-23T05:10:14.859Z link youtube-post root
+2026-12-23T08:07:08.847Z keys youtube-post root 1 saved by Junle
+2026-12-23T08:11:09.706Z keys youtube-post root 1 saved by Junle
