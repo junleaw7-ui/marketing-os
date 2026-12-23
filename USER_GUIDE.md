@@ -4,6 +4,8 @@ A guide for the owner of a small business, and anyone who helps with posts
 and customer messages. No technical knowledge needed. Names in **bold** are
 what you see on the screen.
 
+The names and numbers in the pictures are examples.
+
 ## What it does
 
 Marketing OS writes your posts, makes photos and videos of your products,
@@ -49,6 +51,8 @@ drafts follow the language in your brand profile.
 
 ## Start: set up your business
 
+![Set up my business: drop in files or paste your website, then answer the questions](docs/guide/setup.jpg)
+
 1. On a new computer the sign-up page opens first. The first person to sign
    up is the owner.
 2. Click **Set up my business**. You can drop in photos, a price list or a
@@ -64,11 +68,15 @@ If you gave your website, your logo is taken from it.
 
 ## Home
 
+![Home: Do this first, Also needs you, and your week](docs/guide/home.jpg)
+
 **Do this first** is the most urgent thing, with one button. **Also needs
 you** holds the rest: posts to approve, customers to answer, and set-up. Below
 it are your week, posts that still need their numbers, and how last week went.
 
 ## Make a post
+
+![New post: the four things you can make](docs/guide/new-post.jpg)
 
 1. Click **New post** and pick **Promote an offer or product**, **Share some
    news**, **Make a short video** or **Answer a customer**.
@@ -80,6 +88,8 @@ it are your week, posts that still need their numbers, and how last week went.
 
 Each post has three steps:
 
+![A post, with its preview on the left and its three steps on the right](docs/guide/post-steps.jpg)
+
 **1. Words.** Change anything in the box. If there is a gap, such as your
 WhatsApp number, type it in and click **Fill in**. **Ask for changes** rewrites
 it from a few words ("shorter, drop the price"). You can also type your own
@@ -90,6 +100,8 @@ words. Click **Use this** when it is right.
 **3. Post** (**Send** on WhatsApp and email). Pick **Now** or **At a time**.
 The last window shows the post as each app will show it, with a check of the
 words. Then:
+
+![Ready to post: the post as Instagram shows it, the checks, and Post now](docs/guide/ready-to-post.jpg)
 
 | App | What happens |
 |---|---|
@@ -105,6 +117,8 @@ computer is off.
 **Posts** groups everything into **To do**, **Ready to post**, **Scheduled**
 and **Posted**. **Calendar** shows each post on its day. **Past posts** shows
 what went out, and **Use again** makes a new post from an old one.
+
+![Calendar: each post on its day](docs/guide/calendar.jpg)
 
 ### Send a WhatsApp broadcast
 
@@ -127,7 +141,11 @@ Click **Add a photo** or **Add a video** on the post.
 product in view, the label not covered. Type your idea in a few words, or leave
 it empty, and click **Make**. You can also use your own photo as it is.
 
+![Change the photo: keep it, pick one you have, upload your own, or make a new one](docs/guide/change-photo.jpg)
+
 **Videos.** You get a 15-second film in five steps:
+
+![Make a video: the five steps, starting with How](docs/guide/video.jpg)
 
 1. **How**: **Do it for me** or **Let me choose**, and your idea.
 2. **Opening**: three openings drawn as small sketches. Pick one, change it, or
@@ -154,6 +172,8 @@ job. Keep Marketing OS running until it is done.
 
 ## Messages
 
+![Messages: a customer chat with a drafted reply and a gap to fill](docs/guide/messages.jpg)
+
 **Messages** opens on an overview: who is waiting, how many replies were on
 time, and your usual reply time. All of it is counted in opening hours. Click an
 app at the top to open its chats.
@@ -174,6 +194,8 @@ reply you can say if it was right.
 
 ## Customers
 
+![Customers: who they are, their status and what they want](docs/guide/customers.jpg)
+
 New senders are added by themselves. You can also **Import** a list from Excel
 or CSV, or **Add customer**. Click a customer to see their messages, what they
 want, their groups and what they bought.
@@ -187,6 +209,8 @@ want, their groups and what they bought.
 The list stays on your own computer.
 
 ## Insights
+
+![Insights Overview: what to do first, and your main numbers](docs/guide/insights.jpg)
 
 **Overview** has three views:
 
@@ -212,6 +236,8 @@ business, with links to where it was seen.
 
 ## Ads
 
+![Ads: what each campaign spent and what it brought](docs/guide/ads.jpg)
+
 Click **Advertise** on a post that is already out, or **Advertise a post** on
 **Insights → Ads**. Pick how much, how many days and who sees it, then **Check**
 and **Approve**. Only the owner can approve an ad. It stops by itself on its
@@ -221,6 +247,8 @@ Ads start in **Test**, where no money is spent. **Settings → Ads and videos**
 holds the most you will spend in a month, and the switch to **Real**.
 
 ## Brand profile, Shop and Ideas
+
+![Shop: your products and prices](docs/guide/shop.jpg)
 
 - **Brand profile**: how your business sounds. Click the words to change them,
   then **Save**. Or tell **Ask AI** ("stop using emoji") and click **Keep in my
@@ -246,6 +274,8 @@ If two people open the same post, the second one sees who is editing it.
 **Activity** shows what went out, when, and who approved it.
 
 ## Settings
+
+![Settings, Apps and team: connected apps and Pause all sending](docs/guide/settings.jpg)
 
 - **Business**: this business, language, daily backup
 - **Messages**: auto-reply
