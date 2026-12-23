@@ -110,7 +110,7 @@
         </div>`;
     }
     if (kind === 'email') {
-      const m = /^\s*\**\s*subject\s*\**\s*:\s*(.+)$/im.exec(text || '');
+      const m = /^\s*\**\s*subject\s*\**[ \t]*:[ \t]*\**[ \t]*(\S.*)$/im.exec(text || '');
       const subject = m ? m[1].trim() : (t.topic || '');
       const rest = m ? text.replace(m[0], '').trim() : text;
       return `

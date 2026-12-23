@@ -27,7 +27,7 @@ function setup() {
   plans.savePlan('sunrise-cafe', {
     tasks: [
       { platform: 'Instagram', topic: 'Christmas brunch set', skill: 'caption-writing' },
-      { platform: 'WhatsApp', topic: 'Closed on 25 Dec', skill: 'newsletter-and-broadcast' },
+      { platform: 'Email newsletter', topic: 'Closed on 25 Dec', skill: 'newsletter-and-broadcast' },
       { platform: 'Instagram Story', topic: 'Opening hours', skill: 'image-generation' },
     ],
     review: '', planDraft: '', posts: 3, notes: '',
@@ -219,10 +219,12 @@ test('Use again: a new post with the same app, a copy of the words and the same 
   assert.ok(plans.addCopyTask('sunrise-cafe', { id: 'no such' }).error);
 });
 
-test('a post is never made for Shopee or Lazada: Marketing OS cannot post there', () => {
+test('a post is never made for Shopee, Lazada or WhatsApp: Marketing OS cannot post there', () => {
   assert.strictEqual(postApps('Shopee'), '');
   assert.strictEqual(postApps('Shopee listing'), '');
   assert.strictEqual(postApps('Lazada'), '');
+  assert.strictEqual(postApps('WhatsApp broadcast'), '');
+  assert.strictEqual(postApps('Instagram, WhatsApp'), 'Instagram');
   assert.strictEqual(postApps('Shopee, Lazada, Xiaohongshu'), 'Xiaohongshu');
   assert.strictEqual(postApps('Instagram, Shopee'), 'Instagram');
   assert.strictEqual(postApps('Facebook and Shopee'), 'Facebook');
@@ -230,7 +232,7 @@ test('a post is never made for Shopee or Lazada: Marketing OS cannot post there'
   const { plans } = setup();
   const src = plans.allTasks('sunrise-cafe')[0];
   const before = plans.allTasks('sunrise-cafe').length;
-  assert.match(plans.addCopyTask('sunrise-cafe', { ...src, platform: 'Shopee' }).error, /Shopee/);
+  assert.match(plans.addCopyTask('sunrise-cafe', { ...src, platform: 'Shopee' }).error, /no longer makes posts/);
   assert.strictEqual(plans.allTasks('sunrise-cafe').length, before);
   const out = plans.addTask('sunrise-cafe', { platform: 'Shopee', topic: 'Twin pack', skill: 'caption-writing' });
   assert.strictEqual(out.plan.tasks[out.plan.tasks.length - 1].platform, '');

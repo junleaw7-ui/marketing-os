@@ -64,8 +64,8 @@
   // Draws the frames and makes the tabs work. Returns the root.
   function mount(root, opts) {
     const apps = opts.apps.map((id) => appOf(id));
-    const t = fakeTask(opts.media, opts.subject, opts.needsPicture);
-    const textFor = (a) => (a.kind === 'email' ? `Subject: ${opts.subject || ''}\n\n${opts.text}` : opts.text);
+    const t = fakeTask(opts.media, opts.subject || opts.topic, opts.needsPicture);
+    const textFor = (a) => (a.kind === 'email' && opts.subject ? `Subject: ${opts.subject || ''}\n\n${opts.text}` : opts.text);
     const stage = root.querySelector('.pr-stage');
     const pill = root.querySelector('.pr-pill');
     const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;

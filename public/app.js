@@ -818,7 +818,7 @@ const DASHBOARD_DEFS = [
 // The four ways to start a post. Each asks only what that kind of post needs,
 // and turns the answers into the brief. The post is added to this week's
 // posts (Posts page), then its tool opens with the brief and runs.
-const PLATFORMS_POST = ['Instagram', 'Facebook', 'TikTok', 'Xiaohongshu', 'WhatsApp'];
+const PLATFORMS_POST = ['Instagram', 'Facebook', 'TikTok', 'Xiaohongshu', 'Email newsletter'];
 // "An Instagram post", "A Facebook post".
 const aOrAn = (word) => (/^[aeiou]/i.test(String(word || '')) ? 'An' : 'A');
 const PLATFORMS_VIDEO = ['Instagram Reels', 'TikTok', 'Facebook Reels', 'YouTube Shorts', 'Xiaohongshu'];
@@ -832,9 +832,9 @@ const POST_STARTS = [
       { id: 'when', label: 'Dates', placeholder: 'e.g. pre-order until 20 March' },
       { id: 'extra', label: 'Anything else customers should know?', multiline: true, placeholder: 'e.g. order by WhatsApp, pick up in Shah Alam' },
     ],
-    skill: (v) => (v.platform === 'WhatsApp' ? 'newsletter-and-broadcast' : 'caption-writing'),
+    skill: (v) => (v.platform === 'Email newsletter' ? 'newsletter-and-broadcast' : 'caption-writing'),
     brief: (v) => [
-      v.platform === 'WhatsApp' ? `A WhatsApp broadcast to customers promoting: ${v.what}.` : `${aOrAn(v.platform)} ${v.platform} post promoting: ${v.what}.`,
+      v.platform === 'Email newsletter' ? `An email newsletter to customers promoting: ${v.what}.` : `${aOrAn(v.platform)} ${v.platform} post promoting: ${v.what}.`,
       v.deal && `Price or deal: ${v.deal}.`,
       v.when && `Dates: ${v.when}.`,
       v.extra && `Also: ${v.extra}`,
@@ -848,9 +848,9 @@ const POST_STARTS = [
       { id: 'when', label: 'When does it start or happen?', placeholder: 'e.g. from Saturday 1 December' },
       { id: 'extra', label: 'Anything else customers should know?', multiline: true, placeholder: 'e.g. kitchen closes at 9 pm' },
     ],
-    skill: (v) => (v.platform === 'WhatsApp' ? 'newsletter-and-broadcast' : 'caption-writing'),
+    skill: (v) => (v.platform === 'Email newsletter' ? 'newsletter-and-broadcast' : 'caption-writing'),
     brief: (v) => [
-      v.platform === 'WhatsApp' ? `A WhatsApp broadcast to tell customers some news: ${v.what}.` : `${aOrAn(v.platform)} ${v.platform} post to tell customers some news: ${v.what}.`,
+      v.platform === 'Email newsletter' ? `An email newsletter to tell customers some news: ${v.what}.` : `${aOrAn(v.platform)} ${v.platform} post to tell customers some news: ${v.what}.`,
       v.when && `When: ${v.when}.`,
       v.extra && `Also: ${v.extra}`,
     ],

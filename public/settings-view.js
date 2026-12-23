@@ -258,7 +258,6 @@ async function renderSendingCard(box) {
     <ul class="send-list">
       ${line(metaOk, `${brandIcon('facebook', 18)}${brandIcon('instagram', 18)}`, 'Facebook and Instagram:', meta)}
       ${line(st.email && st.email.ready, brandIcon('gmail', 18), 'Email posts and replies:', st.email && st.email.ready ? `Sent from ${st.email.from} after you approve. ${st.email.count} customer${st.email.count === 1 ? '' : 's'} agreed to emails.` : (st.email && st.email.reason) || '')}
-      ${line(false, brandIcon('whatsapp', 18), 'WhatsApp posts:', 'You send them from the WhatsApp Business app with your broadcast lists (Customers).')}
     </ul>
     <label class="send-pause"><input type="checkbox" id="send-pause"${acts.paused ? ' checked' : ''}> <span><b>Pause all sending</b></span></label>`;
   box.querySelector('#send-pause').addEventListener('change', async (e) => {

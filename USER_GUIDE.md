@@ -97,7 +97,7 @@ words. Click **Use this** when it is right.
 
 **2. Picture** (or **Video**). See the next section.
 
-**3. Post** (**Send** on WhatsApp and email). Pick **Now** or **At a time**.
+**3. Post** (**Send** on email). Pick **Now** or **At a time**.
 The last window shows the post as each app will show it, with a check of the
 words. Then:
 
@@ -107,7 +107,6 @@ words. Then:
 |---|---|
 | Facebook, Instagram, YouTube | Goes out by itself once connected |
 | Email | Goes from your Gmail to customers who agreed to updates |
-| WhatsApp | You send it in the WhatsApp Business app, step by step |
 | TikTok, Xiaohongshu | The words are copied and the app opens. You post it there, come back and press **Yes, posted** |
 
 A post set for later goes out only while Marketing OS is running. YouTube
@@ -120,12 +119,12 @@ what went out, and **Use again** makes a new post from an old one.
 
 ![Calendar: each post on its day](docs/guide/calendar.jpg)
 
-### Send a WhatsApp broadcast
+### Send an email to a group of customers
 
-On a WhatsApp post, pick who gets it: everyone who agreed, or one group. Click
-**Send** and follow the steps: save the contacts on your phone, send the words
-to a new broadcast list in WhatsApp Business, then say it is sent. WhatsApp
-delivers a broadcast only to people who saved your number.
+In **New post**, pick **Email newsletter**. On the post, pick who gets it:
+everyone who agreed, or one group. Click **Send**, check it once more and
+approve. Each person gets their own email, with a line to stop them.
+WhatsApp is for replying to customers, in **Messages**.
 
 ### Plan my week
 
@@ -221,8 +220,8 @@ The list stays on your own computer.
   Instagram are read every 3 hours.
 - **Customer topics**: what customers ask about most
 
-"No numbers yet" means nobody has counted it. It does not mean zero. A WhatsApp
-or email post shows how many people it was **sent to**, which is not counted as
+"No numbers yet" means nobody has counted it. It does not mean zero. An
+email post shows how many people it was **sent to**, which is not counted as
 views.
 
 **Competitors** shows their newest Instagram posts and the ads you saved.

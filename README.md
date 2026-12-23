@@ -54,9 +54,8 @@ Taking over the project: read "Next person: start here" at the end of
   groups, and a do-not-send list a STOP reply (also berhenti, 停止) joins
   by itself; a later import never undoes it. Import from Excel/CSV with
   Malaysian numbers normalised to 60…. Personal data, kept on this
-  computer and git-ignored. Nothing is sent to it: a WhatsApp post's **Who
-  will receive it** splits the people who agreed into broadcast lists of 256,
-  each downloaded as a vCard file for the WhatsApp Business app.
+  computer and git-ignored. Only an approved email post goes to it: its
+  **Who will receive it** is everyone who agreed, or one group.
 - **Business → Brand profile**: the owner reads their `BRAND.md` as a card,
   changes the words and saves, or adds facts from files or the website. Every
   save goes live at once and the versions before it are kept
@@ -169,7 +168,7 @@ Taking over the project: read "Next person: start here" at the end of
   - **Posts**: every post not out yet, and those out in the last 7 days, as
     short rows (`plans.js`) grouped To do, Ready to post, Scheduled and Posted;
     a row opens its post under it, one at a time. A post has three steps: Words
-    → Picture (Video on a video post) → Post (Send for WhatsApp and email; no
+    → Picture (Video on a video post) → Post (Send for email; no
     Picture on a post that needs none). The words are written, edited,
     gap-filled (`[NEED: ...]` → library), rewritten and accepted with **Use
     this** on the card; **Add a photo** opens the photo tools over it. The brand
@@ -241,8 +240,8 @@ Taking over the project: read "Next person: start here" at the end of
     a time. Facebook and Instagram go out from the server
     (`connectors/meta-post`) and email from the business's Gmail, now or at
     the picked time (`email-posts.js`), after one check and one approval;
-    people who said STOP since are left out. WhatsApp broadcasts are a
-    guided send, and other apps open with the words copied.
+    people who said STOP since are left out. Other
+    apps open with the words copied.
 
 ## Local setup
 
@@ -295,9 +294,8 @@ Each skill declares a maturity tier:
   and 中文 from a fixed phrase list; drafts follow the language each
   brand profile asks for (English, BM, Chinese or mixed). Output quality
   was checked mainly in English.
-- **WhatsApp broadcasts are sent by the owner.** The dashboard prepares
-  the words and the broadcast lists; sending happens in the WhatsApp
-  Business app. Receiving WhatsApp messages live needs the server to be
+- **No WhatsApp broadcasts.** Sending to a group needs WhatsApp's official
+  API; WhatsApp is used for replies in Messages. Receiving WhatsApp messages live needs the server to be
   reachable from the internet (a tunnel or hosting).
 
 ## Repository

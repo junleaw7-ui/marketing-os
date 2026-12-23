@@ -6,7 +6,7 @@
  * The brief is built from the picks with the same POST_STARTS wording as
  * before, so drafts use only what the owner chose, BRAND.md and the
  * profile. One post per kind of draft: Instagram + Facebook share one
- * caption; WhatsApp is a broadcast, so it gets its own.
+ * caption; an email newsletter gets its own.
  */
 
 // What + in New post's What box takes (files.js reads each kind).
@@ -25,7 +25,7 @@ const NP_FILE_TYPES = '.jpg,.jpeg,.png,.webp,.gif,.pdf,.docx,.xlsx,.csv,.txt,.md
   const NEWS_IDEAS = ['New opening hours', 'Closed for a holiday', 'New in the shop', 'An event', 'A new service'];
   // How a post on each app goes out, shown before anything is written:
   // Facebook, Instagram and email go out from Marketing OS after Approve;
-  // the rest the owner posts (WhatsApp is a guided send).
+  // the rest the owner posts.
   // YouTube does too once its key is in.
   const sendsItself = (p) => /^(facebook|instagram|e-?mail)/i.test(String(p || '').trim());
   const onMeta = (p) => /^(facebook|instagram)/i.test(String(p || '').trim());
@@ -367,10 +367,15 @@ const NP_FILE_TYPES = '.jpg,.jpeg,.png,.webp,.gif,.pdf,.docx,.xlsx,.csv,.txt,.md
       });
       paint();
       loadScheduleStatus().then((sched) => {
-        if (!sched || !sched.youtube) return;
+        // What is really connected for this business (24 Dec 2026): Email said
+        // Goes out by itself with Gmail switched off.
+        if (!sched || sched.failed) return;
         $$('.np-app').forEach((b) => {
-          const how = /^youtube/i.test(b.dataset.app) && b.querySelector('.np-how');
-          if (how) { how.textContent = 'Goes out by itself'; how.classList.add('is-auto'); }
+          const how = b.querySelector('.np-how');
+          const auto = goesOut({ platform: b.dataset.app }, sched).system;
+          const text = auto ? 'Goes out by itself' : /^e-?mail/i.test(b.dataset.app) ? 'You send it' : 'You post it';
+          if (how.textContent !== text) how.textContent = text;
+          how.classList.toggle('is-auto', auto);
         });
       }).catch(() => {});
     }

@@ -136,13 +136,13 @@ Moments in this period:
 
 Bets:
 1. Lead with close-up food photos, starting with the kaya toast — Reason: the owner saw more WhatsApp enquiries from these last month. Confidence: grounded.
-2. Announce the buka puasa sets by WhatsApp broadcast as well as on Instagram — Reason: regulars already message the cafe on WhatsApp. Confidence: speculative.
+2. Announce the buka puasa sets by email as well as on Instagram — Reason: it reaches regulars who agreed to updates. Confidence: speculative.
 3. One short Reel of the buka puasa set being plated — Reason: shows the new set without needing many words. Confidence: speculative.
 
 Week-by-week plan:
 Week 1 (1–7 Feb):
 - Instagram — Chinese New Year greeting (once the date is confirmed) — Skill: caption-writing
-- WhatsApp — buka puasa sets starting soon, opening from 6pm — Skill: newsletter-and-broadcast
+- Email newsletter — buka puasa sets starting soon, opening from 6pm — Skill: newsletter-and-broadcast
 Week 2 (8–14 Feb):
 - Instagram — Ramadan greeting with the buka puasa set — Skill: caption-writing
 - Instagram Reel — plating the buka puasa set — Skill: script-writing
@@ -150,9 +150,9 @@ Week 3 (15–21 Feb):
 - Facebook — kaya toast close-up, with the buka puasa hours — Skill: caption-writing
 Week 4 (22–28 Feb):
 - Instagram — payday treat, kaya toast and kopi — Skill: caption-writing
-- WhatsApp — reminder of buka puasa hours — Skill: newsletter-and-broadcast
+- Email newsletter — reminder of buka puasa hours — Skill: newsletter-and-broadcast
 
-How to review: at the end of February, note which posts led to WhatsApp enquiries or walk-in mentions, and whether the broadcasts got replies.
+How to review: at the end of February, note which posts led to WhatsApp enquiries or walk-in mentions, and whether the emails got replies.
 ```
 
 ## Credits

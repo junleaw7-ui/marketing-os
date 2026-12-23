@@ -142,9 +142,7 @@ contacts and answers or the kind of business (asked once at set up); facts
 already in the library still feed drafts. Messages → Customers (`customers.js`) is the
 business's customer list: who agreed to updates, groups, and a
 do-not-send list that a STOP reply joins by itself. It is personal data,
-kept on this computer. Nothing is sent to it: a WhatsApp post splits the
-people who agreed into broadcast lists of 256, downloaded as phone
-contacts for the WhatsApp Business app. Customers are made from the Inbox
+kept on this computer. Only an approved email post goes to it. Customers are made from the Inbox
 (13 Dec 2026, the owner's choice after comparing Chatwoot and respond.io;
 `syncFromInbox`/`detailed`/`merge` in `customers.js`): each new sender is
 added as New, found on the app they used (`foundFromChannel` in `funnel.js`;
@@ -501,11 +499,11 @@ not listed, can't be switched on and no run or button uses it. Its code
 (`canva.js`, the Make in Canva routes and buttons) was taken out on 19 Dec 2026;
 old Canva pictures still show and still need their check.
 
-Each post has one button, **Post** (**Send** on WhatsApp and email), with
+Each post has one button, **Post** (**Send** on email), with
 **Now** or **At a time** (`public/post-send.js`). Facebook, Instagram and
 email go out from the server after one check and one approval, now or when
 the time comes (email: `email-posts.js`, which leaves out anyone who said STOP
-since). WhatsApp is a guided send (contacts, words, sent) and other apps open
+since). Other apps open
 with the words copied; At a time is a reminder in Needs you for those.
 **One post goes out once on an app** (22 Dec 2026, after the same reel went
 to Instagram twice from two Post now approvals; `alreadyOut`,
@@ -536,20 +534,21 @@ shown: a photo the card can use is always one Post can send (a .webp goes as
 a JPEG), and a failed check closes the window with the reason. The window and
 messages sit above a post opened over Home or the Calendar. Facebook's frame
 shows the whole photo or video and the first 3 lines of words, with See more. Closing after the check says it was not posted.
-A post is never made for Shopee or Lazada (23 Dec 2026, the owner's choice: Marketing OS
-can't post there; `postApps` in `plans.js`): Plan my week, a post with no app
-and Use again leave it out. Sales reports, customers and ads keep both.
+A post is never made for Shopee or Lazada (23 Dec 2026) or WhatsApp (24 Dec 2026,
+the owner's choices: Marketing OS can't post there, and sending to a WhatsApp
+group needs its official API; New post offers Email newsletter instead; `postApps` in `plans.js`): Plan my week, a post with no app
+and Use again leave it out. Sales reports, customers,
+ads and Messages keep them; the guided WhatsApp send stays only for a post made before.
 For an app the person posts on by hand (TikTok, Xiaohongshu), Ready to post
 copies the words and opens the app, then asks **Did you post it on …?** (23 Dec
 2026, the owner's choice; it replaced marking it out as the app opened): only
 **Yes, posted** (with an optional link, and an Undo for a few seconds) marks it
-out; Not yet or closing the window keeps it in Ready to post. WhatsApp asks
-the same way (**Did you send it on WhatsApp?**, Yes, sent). A video post's Words step is its caption only; the
+out; Not yet or closing the window keeps it in Ready to post. A video post's Words step is its caption only; the
 Hook, Show and Ask lines live only in its Video step (`video: true` on the
 task). An older video post whose Words held a script (not yet out) becomes a
 caption post on start (`moveScripts` in `plans.js`): the script is kept as
 `scriptDraft` and the Video step takes its three lines from it.
-WhatsApp and email posts ask **Who will receive it**: everyone who agreed, or one group. Posts → **Calendar**
+Email posts ask **Who will receive it**: everyone who agreed, or one group. Posts → **Calendar**
 (`calendar.js`, `GET /calendar`) shows every post on its day (scheduled
 time, else Post on date), coloured by where it is, with Month / Week /
 Agenda views, festive dates, Add on a day, dragging an unscheduled post to
@@ -913,7 +912,7 @@ META_PAGE_ACCESS_TOKEN and META_IG_USER_ID belong to `settings.json`
 in _<BUSINESS>, and "Facebook and Instagram posting" must be switched on
 for the business. Email posts go from the business's Gmail to the
 customers who agreed to updates, one email each, with a STOP line
-(`send_email_post`). WhatsApp broadcasts and other apps are still posted
+(`send_email_post`). Other apps are still posted
 by the owner. No skill gets any posting tool.
 
 A post that is already out on Facebook or Instagram can be **advertised**

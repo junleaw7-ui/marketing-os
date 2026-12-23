@@ -5,7 +5,8 @@
  *   (exact words, photo, Meta, brand check), then posted now or put on the
  *   calendar, where the server posts it at its time (openScheduleForm).
  * - Email with Gmail on: the same, to the group picked on the card.
- * - WhatsApp broadcast: WhatsApp lets only its own app send to a broadcast
+ * - WhatsApp broadcast (no new ones since 24 Dec 2026; kept for a post made
+ *   before): WhatsApp lets only its own app send to a broadcast
  *   list, so Send walks the owner through it: contacts, words, sent.
  * - Anything else (TikTok, a Page not connected yet): the words
  *   are copied and the app opens. At a time is a reminder in Needs you.
@@ -371,6 +372,7 @@
 
   /* ---- Apps Marketing OS can't post to ---- */
   async function openHandoff({ t, text, client, done, reason }) {
+    const mail = isSendPost(t); // an email is sent, not posted
     const [, name, url] = APP_PAGES.find(([re]) => re.test(t.platform || '')) || [null, t.platform || 'the app', ''];
     // TikTok, connected and with a checked video: it goes to the TikTok inbox
     // first, after one Approve, and never goes public by itself. (YouTube
@@ -383,22 +385,22 @@
     // The post as the app will show it (post-ready.js); the steps to post it beside it.
     const handApp = String(t.platform || name).split(/\s*,\s*/)[0] || name;
     const mdl = openModal({
-      title: 'Ready to post', size: 'lg',
+      title: mail ? 'Ready to send' : 'Ready to post', size: 'lg',
       html: postReady.html({
         apps: [handApp],
-        ticks: [{ ok: true, text: `You post it on ${name}` }, { ok: !t.post.check.warnings.length, text: t.post.check.warnings.length ? 'Brand check: read below' : 'Brand check: nothing flagged' }, ...(pictureOf(t) && pictureOf(t).ai ? [{ ok: false, text: 'Made with AI', tip: "Switch on the app's AI label when you post it." }] : [])],
+        ticks: [{ ok: true, text: mail ? `You send it from ${name}` : `You post it on ${name}` }, { ok: !t.post.check.warnings.length, text: t.post.check.warnings.length ? 'Brand check: read below' : 'Brand check: nothing flagged' }, ...(pictureOf(t) && pictureOf(t).ai ? [{ ok: false, text: 'Made with AI', tip: "Switch on the app's AI label when you post it." }] : [])],
         problems: [...(reason ? [{ text: reason }] : []), ...t.post.check.warnings.map((w) => ({ text: w }))],
         extra: `
         <ol class="bs-steps">
           ${upStep || (pictureLink(t) ? `<li><b>Save the picture</b><div class="bs-acts">${pictureLink(t)}</div></li>` : '')}
-          <li><b>${upStep ? `Finish it in ${esc(name)}` : `Post it on ${esc(name)}`}</b><div class="bs-acts"><button type="button" class="run-btn" data-ho="open">${licon(url ? 'external-link' : 'copy', 16)} ${text ? (url ? `Copy and open ${esc(name)}` : 'Copy the words') : `Open ${esc(name)}`}</button></div></li>
-          <li><b>Did you post it on ${esc(name)}?</b><input type="url" class="bo-place ho-link" placeholder="The post's link, if you have it (https://…)" aria-label="The post's link"><div class="bs-acts"><button type="button" class="secondary-btn" data-ho="yes">${licon('check', 16)} Yes, posted</button><button type="button" class="secondary-btn" data-ho="no">Not yet</button></div></li>
+          <li><b>${upStep ? `Finish it in ${esc(name)}` : mail ? `Send it from ${esc(name)}` : `Post it on ${esc(name)}`}</b><div class="bs-acts"><button type="button" class="run-btn" data-ho="open">${licon(url ? 'external-link' : 'copy', 16)} ${text ? (url ? `Copy and open ${esc(name)}` : 'Copy the words') : `Open ${esc(name)}`}</button></div></li>
+          <li><b>${mail ? `Did you send it from ${esc(name)}?` : `Did you post it on ${esc(name)}?`}</b><input type="url"${mail ? ' hidden' : ''} class="bo-place ho-link" placeholder="The post's link, if you have it (https://…)" aria-label="The post's link"><div class="bs-acts"><button type="button" class="secondary-btn" data-ho="yes">${licon('check', 16)} ${mail ? 'Yes, sent' : 'Yes, posted'}</button><button type="button" class="secondary-btn" data-ho="no">Not yet</button></div></li>
         </ol>`,
       }),
     });
     mdl.box.classList.add('is-ready');
     const vidM = pictureOf(t);
-    postReady.mount(mdl.body.querySelector('.pr'), { apps: [handApp], text, media: vidM ? { url: vidM.url, kind: vidM.kind, slides: vidM.slides } : null });
+    postReady.mount(mdl.body.querySelector('.pr'), { apps: [handApp], text, topic: t.topic, media: vidM ? { url: vidM.url, kind: vidM.kind, slides: vidM.slides } : null });
     mdl.body.querySelectorAll('a[download]').forEach((a) => a.addEventListener('click', () => tickStep(a)));
     // Opening the app does not mean it was posted (23 Dec 2026, the owner's
     // choice): only Yes, posted marks it out. Not yet, or closing the window,
@@ -424,7 +426,7 @@
       b.disabled = true;
       try {
         if (link) await planFetch(`/plan/tasks/${encodeURIComponent(t.id)}`, 'PATCH', { clientName: client, link });
-        await finishByHand({ t, client, done, label: `Marked as posted on ${name}.` });
+        await finishByHand({ t, client, done, label: mail ? 'Marked as sent.' : `Marked as posted on ${name}.` });
         mdl.close();
       } catch (err) { b.disabled = false; showToast(err.message, 'error'); }
     });

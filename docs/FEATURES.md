@@ -61,7 +61,6 @@ nothing can be posted or sent.
 | Approve before anything goes out, pause switch, 72-hour expiry | `actions.js` | Tests |
 | Facebook and Instagram posting | `connectors/meta-post` | Tested with the owner's test Page; not yet AP Hair's own Page |
 | Email posts to customers who agreed | `email-posts.js` | Tests |
-| WhatsApp broadcast (guided, by the owner) | `public/post-send.js` | Tests |
 | Advertise a post | `connectors/meta-ads` | Test mode only; not run for real |
 | One monthly pot for every app's ads, caps per app, owner-only over a limit | `ad-budget.js` | Tests |
 | TikTok Spark Ads and YouTube (Google Ads) ads | `app-ads.js`, `connectors/tiktok-ads`, `connectors/google-ads` | Test mode only (pretend apps); never run against TikTok or Google |
