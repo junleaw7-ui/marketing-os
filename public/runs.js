@@ -50,6 +50,7 @@ const RUNS = (() => {
     run.data = data;
     run.error = error || '';
     state.history = null; // a new draft may be in All drafts
+    if (data && data.logo) renderBusinessSelect(); // the website gave a new profile picture
     save();
     const view = viewOf(run.key);
     if (view) { deliver(run, view, false); return; }

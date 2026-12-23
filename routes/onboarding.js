@@ -3,6 +3,7 @@
 // Shared state comes in `d`, read when a request arrives.
 const express = require('express');
 const BIZREAD = require('../business-read');
+const LOGO = require('../logo');
 const LIBIMPORT = require('../library-import');
 const fs = require('fs');
 const path = require('path');
@@ -290,6 +291,10 @@ module.exports = function onboardingRoutes(d) {
     const { items, photos } = await d.shopItemsWithPhotos(clientName, raw)
       .catch(() => d.shopItemsWithPhotos(clientName, raw.map((i) => (i ? { ...i, imageUrl: '' } : i))));
     if (items.length) d.LIBRARY.addMany(clientName, 'products', items, { overwrite: true });
+    if (site) {
+      const page = await LIBIMPORT.fetchPage(site).catch(() => null);
+      if (page) await logoFromSite(clientName, LOGO.findLogos(page.html, page.url));
+    }
     d.logLine('invocations.log', `${new Date().toISOString()} onboard-create ${clientName} SUCCESS items=${items.length} photos=${photos}`);
     res.json({ clientName });
   });
@@ -298,8 +303,16 @@ module.exports = function onboardingRoutes(d) {
   // Set up my business and the Brand profile page: photos, screenshots, a PDF
   // or price list, and/or the website. Returns form answers (set up), facts
   // for the brand profile and items for the Shop. Nothing is saved here.
+  // The logo on the business's website becomes its profile picture and the
+  // last screen of its videos (23 Dec 2026). No logo found: nothing changes.
+  async function logoFromSite(b, found) {
+    try { return await LOGO.saveLogo(d.MEDIA.dirFor(b), found, { fetchImage: (u) => LIBIMPORT.fetchImage(u) }); } catch (err) {
+      d.logLine('errors.log', `[${new Date().toISOString()}] [logo] ${b || 'root'}: ${err.message}`);
+      return false;
+    }
+  }
   const ABOUT_READING = new Set();
-  async function readAboutBusiness({ mode, key, label, store, scope, ids, url, categories }) {
+  async function readAboutBusiness({ mode, key, label, store, scope, ids, url, categories, business = null }) {
     const wanted = [...new Set((Array.isArray(ids) ? ids : []).map(String))].slice(0, 8);
     const site = typeof url === 'string' ? url.trim().slice(0, 300) : '';
     if (!wanted.length && !site) return { error: 'Add a file or paste your website first.' };
@@ -327,8 +340,9 @@ module.exports = function onboardingRoutes(d) {
       }
       if (mode === 'setup' && pages.length && !found.fields.website) found.fields.website = pages[0].url;
       const items = BIZREAD.mergeItems(sheetItems, found.items);
+      const logo = business !== null && pages.length ? await logoFromSite(business, pages[0].brand) : false;
       d.logLine('invocations.log', `${new Date().toISOString()} about-read ${mode} ${key || 'root'} files=${wanted.length} pages=${pages.length} fields=${Object.keys(found.fields).length} facts=${found.facts.length} items=${items.length} dropped=${found.dropped}`);
-      return { fields: found.fields, facts: found.facts, items, dropped: found.dropped, pages: pages.map((p) => p.url) };
+      return { fields: found.fields, facts: found.facts, items, dropped: found.dropped, pages: pages.map((p) => p.url), logo };
     } finally {
       ABOUT_READING.delete(key);
     }
@@ -340,7 +354,7 @@ module.exports = function onboardingRoutes(d) {
     const lib = d.LIBRARY.get(b);
     const have = new Set(lib.products.map((p) => p.name.toLowerCase()));
     return readAboutBusiness({
-      mode: 'profile', key: `profile:${b}`, label: (d.resolveProfilePaths(b) || {}).label, store: d.FILES, scope: b, ids: body.files, url: body.url,
+      mode: 'profile', business: b, key: `profile:${b}`, label: (d.resolveProfilePaths(b) || {}).label, store: d.FILES, scope: b, ids: body.files, url: body.url,
       categories: [...new Set(lib.products.map((p) => p.category).filter(Boolean))],
     }).then((r) => (r.error ? r : { ...r, items: r.items.map((i) => ({ ...i, inShop: have.has(i.name.toLowerCase()) })) }));
   }));

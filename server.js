@@ -309,9 +309,8 @@ app.use('/from-chrome', (req, res, next) => {
   if (ok.error) return res.status(401).json(ok);
   next();
 }, express.json({ limit: '115mb' }));
-// Ad film: the owner's own music (15 MB) and logo (4 MB), as base64.
+// Ad film: the owner's own music (15 MB), as base64.
 app.use('/music/own', express.json({ limit: '22mb' }));
-app.use('/brand/logo', express.json({ limit: '7mb' }));
 // Set up my business: screenshots of posts the owner liked or disliked.
 app.use('/onboard/files/upload', express.json({ limit: '70mb' }));
 // WhatsApp webhook: the raw body is needed to check Meta's signature.

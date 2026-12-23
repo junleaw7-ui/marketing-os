@@ -226,7 +226,7 @@ const PosterEditor = (() => {
             <button type="button" class="pe-chip" data-place="top" aria-pressed="false">Top</button><button type="button" class="pe-chip" data-place="bottom" aria-pressed="false">Bottom</button>
             <button type="button" class="pe-chip" data-tone="dark" aria-pressed="false">Dark box</button><button type="button" class="pe-chip" data-tone="light" aria-pressed="false">Light box</button>
           </div>
-          ${logo ? '' : '<p class="pe-note">No logo yet: add it in Brand profile → Logo and it goes on every picture.</p>'}
+          ${logo ? '' : '<p class="pe-note">No logo yet: read your website on Brand profile and it goes on every picture.</p>'}
           <ul class="pe-warn" hidden></ul>
           <div class="pe-acts">
             <button type="button" class="run-btn" data-pe="save">${carousel ? 'Save the carousel' : 'Save this picture'}</button>

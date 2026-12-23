@@ -6,6 +6,7 @@ const { suggestKind: IDEAS_SUGGEST } = require('../ideas');
 const { createFilms } = require('../ad-film');
 const { createMusic } = require('../music');
 const { ffmpegTools } = require('../media');
+const LOGO = require('../logo');
 const fs = require('fs');
 const path = require('path');
 
@@ -17,8 +18,7 @@ module.exports = function adFilmRoutes(d) {
    * Gemini Omni moves each shot only after the owner's click at the one stop. Over the
    * business's limit a video needs the owner. No skill or model gets any of it. */
   const MUSIC = createMusic({ root: d.ROOT, dirFor: (b) => d.MEDIA.dirFor(b) });
-  const LOGO_EXT = ['png', 'jpg'];
-  const logoFile = (b) => LOGO_EXT.map((e) => path.join(d.MEDIA.dirFor(b), `logo.${e}`)).find((f) => fs.existsSync(f)) || '';
+  const logoFile = (b) => LOGO.logoFile(d.MEDIA.dirFor(b));
   let filmMusicFile = {};
   const FILMS = createFilms({
     media: d.MEDIA, videoTools: ffmpegTools,
@@ -208,7 +208,7 @@ module.exports = function adFilmRoutes(d) {
     if (!f) return res.status(404).end();
     res.sendFile(f);
   });
-  // The owner's real logo, put on the end of every Ad film (never drawn by AI).
+  // The business's real logo (logo.js), put on the end of every Ad film (never drawn by AI).
   router.get('/brand/logo/file', (req, res) => {
     const b = d.mediaBusiness(req.query.client);
     const f = b === null ? '' : logoFile(b);
@@ -216,20 +216,23 @@ module.exports = function adFilmRoutes(d) {
     res.set('Cache-Control', 'no-store');
     res.sendFile(f);
   });
-  router.post('/brand/logo', d.mediaRoute((b, body) => {
-    const buf = Buffer.from(String(body.base64 || ''), 'base64');
-    if (!buf.length || buf.length > 4 * 1024 * 1024) return { error: 'Pick a PNG or JPG logo, 4 MB at most.' };
-    const ext = buf.slice(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) ? 'png' : buf[0] === 0xff && buf[1] === 0xd8 ? 'jpg' : '';
-    if (!ext) return { error: 'Use a PNG (best with a see-through background) or a JPG.' };
-    fs.mkdirSync(d.MEDIA.dirFor(b), { recursive: true });
-    for (const e of LOGO_EXT) fs.rmSync(path.join(d.MEDIA.dirFor(b), `logo.${e}`), { force: true });
-    fs.writeFileSync(path.join(d.MEDIA.dirFor(b), `logo.${ext}`), buf);
-    return { logo: `/brand/logo/file?client=${encodeURIComponent(b)}` };
-  }));
-  router.post('/brand/logo/delete', d.mediaRoute((b) => {
-    for (const e of LOGO_EXT) fs.rmSync(path.join(d.MEDIA.dirFor(b), `logo.${e}`), { force: true });
-    return { logo: '' };
-  }));
+  // The round profile picture in the menu, and which businesses have one:
+  // { name: when it was saved } ('' is the root profile).
+  router.get('/brand/mark/file', (req, res) => {
+    const b = d.mediaBusiness(req.query.client);
+    const f = b === null ? '' : LOGO.markFile(d.MEDIA.dirFor(b));
+    if (!f) return res.status(404).end();
+    res.set('Cache-Control', 'private, max-age=604800'); // its address changes when it does (t=)
+    res.sendFile(f);
+  });
+  router.get('/brand/marks', (req, res) => {
+    const out = {};
+    for (const b of ['', ...d.listClients()]) {
+      const f = LOGO.markFile(d.MEDIA.dirFor(b));
+      if (f) out[b] = Math.round(fs.statSync(f).mtimeMs);
+    }
+    res.json(out);
+  });
 
   return router;
 };

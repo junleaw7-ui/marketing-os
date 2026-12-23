@@ -132,7 +132,12 @@ own real photo and set as the Shop item's photo, unless the item
 already has one. The owner ticks what to keep:
 at set up it fills the form, ticked facts go into "How your business
 sounds" (`BRAND.md`, under "## About the business") and ticked items into
-the Shop. The Brand profile page no longer shows the library's facts,
+the Shop. Reading the website (there, or the address given at set up) also takes the
+business's logo from it (23 Dec 2026, the owner's choice; `logo.js`, no model;
+the Logo card is gone): the round profile picture in the menu (`mark.png`, the
+site's icon first) and the full logo for videos (`logo.png`); none found keeps
+the one before, or the initials.
+The Brand profile page no longer shows the library's facts,
 contacts and answers or the kind of business (asked once at set up); facts
 already in the library still feed drafts. Messages → Customers (`customers.js`) is the
 business's customer list: who agreed to updates, groups, and a
@@ -477,7 +482,7 @@ rest**. Over the per-video limit (Settings → AI videos, the owner's) only the
 owner can make clips. ffmpeg joins each version with shorter cuts, the hook on screen for 2
 seconds, a music bed at an even level (`music.js`: simple tones made on this
 computer, or the owner's own file) and a last screen of 2 seconds with the
-owner's real logo (Brand profile → Logo) and a few words; there is no
+owner's real logo (from their website, `logo.js`) and a few words; there is no
 voice-over. Version A goes on the post, B and C become
 its test posts; **Make next episode** keeps the look and the person. A picked
 person is kept as **Your model** (front, side, back) and picked scenes as
@@ -1039,7 +1044,7 @@ a draft's prompt.
 **Start it**
 1. Follow "Local setup" in `README.md`. Claude Code must be installed and
    signed in, because drafts run through its `claude` command.
-2. Run `npm test`. All 63 suites should pass.
+2. Run `npm test`. All suites should pass.
 3. Run `npm start` and open http://127.0.0.1:3000. Restart after changing
    `server.js` or `.env`.
 4. Read `docs/OWNER_WALKTHROUGH.md` to learn the screens, and

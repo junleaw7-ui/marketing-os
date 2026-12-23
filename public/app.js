@@ -117,7 +117,9 @@ function readBusinessChosen() {
 
 
 async function loadClients() {
-  state.clients = await fetchJson('/clients');
+  const [clients, marks] = await Promise.all([fetchJson('/clients'), fetchJson('/brand/marks').catch(() => ({}))]);
+  state.clients = clients;
+  state.marks = marks; // which businesses have their logo as profile picture
   return state.clients;
 }
 
@@ -2332,12 +2334,8 @@ async function renderProfile(view) {
           <button type="button" class="secondary-btn" id="pf-reset" disabled>${licon('undo-2', 16)} Undo</button>
         </div>
       </div>
-
-      <div class="onboard-section" id="pf-logo"></div>
     </div>
   `;
-
-  if (typeof renderLogoCard === 'function') renderLogoCard(document.getElementById('pf-logo'));
 
   // The profile text on the page: changed by ticked facts, and kept only
   // when the owner clicks Save.

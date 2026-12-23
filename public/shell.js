@@ -333,21 +333,27 @@ function initials(name) {
 
 /* ---------- Profile: the business being worked on ---------- */
 
+// The business's own logo from its website (logo.js), else its initials.
+function avatarInner(name, label) {
+  const at = (state.marks || {})[name];
+  return at ? `<img src="/brand/mark/file?client=${encodeURIComponent(name)}&t=${at}" alt="">` : escapeHtml(initials(label));
+}
+
 function renderProfileMenu(clients) {
   const menu = document.getElementById('profile-menu');
   const avatar = document.getElementById('profile-avatar');
   const btn = document.getElementById('profile-btn');
   if (!menu) return;
   const label = state.businessChosen ? clientLabel(state.activeClient) : '';
-  avatar.innerHTML = label ? escapeHtml(initials(label)) : licon('circle-user-round', 20);
+  avatar.innerHTML = label ? avatarInner(state.activeClient, label) : licon('circle-user-round', 20);
   avatar.classList.toggle('avatar-empty', !label);
   if (label) btn.removeAttribute('aria-label'); else btn.setAttribute('aria-label', 'Profile'); // else its name is the business's
   document.getElementById('profile-name').textContent = label;
   const all = [{ name: '', label: clientLabel('') }, ...clients];
   menu.innerHTML = `
-    ${label ? `<div class="pm-head"><span class="avatar">${escapeHtml(initials(label))}</span><div><div class="pm-name">${escapeHtml(label)}</div></div></div>` : ''}
+    ${label ? `<div class="pm-head"><span class="avatar">${avatarInner(state.activeClient, label)}</span><div><div class="pm-name">${escapeHtml(label)}</div></div></div>` : ''}
     <div class="pm-group" role="group" aria-label="Switch business">
-      ${all.map((c) => `<button type="button" role="menuitemradio" aria-checked="${state.businessChosen && c.name === state.activeClient}" class="pm-item" data-biz="${escapeHtml(c.name)}"><span class="avatar avatar-sm">${escapeHtml(initials(c.label))}</span><span>${escapeHtml(c.label)}</span>${state.businessChosen && c.name === state.activeClient ? licon('check', 16, 'pm-check') : ''}</button>`).join('')}
+      ${all.map((c) => `<button type="button" role="menuitemradio" aria-checked="${state.businessChosen && c.name === state.activeClient}" class="pm-item" data-biz="${escapeHtml(c.name)}"><span class="avatar avatar-sm">${avatarInner(c.name, c.label)}</span><span>${escapeHtml(c.label)}</span>${state.businessChosen && c.name === state.activeClient ? licon('check', 16, 'pm-check') : ''}</button>`).join('')}
     </div>
     <div class="pm-group">
       <a role="menuitem" class="pm-item" href="#/onboard">${licon('circle-plus', 18)}<span>Add my business</span></a>

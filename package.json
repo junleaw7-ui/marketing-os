@@ -22,6 +22,7 @@
     "test:edits": "node scripts/edits-test.js",
     "test:online": "node scripts/online-test.js",
     "test:runs": "node scripts/runs-test.js",
+    "test:logo": "node scripts/logo-test.js",
     "test:library-import": "node scripts/library-import-test.js",
     "test:shop": "node scripts/shop-test.js",
     "test:business-read": "node scripts/business-read-test.js",
@@ -85,6 +86,7 @@
     "imapflow": "^2.12.2",
     "mailparser": "^3.15.2",
     "nodemailer": "^10.6.3",
-    "onnxruntime-node": "^1.31.1"
+    "onnxruntime-node": "^1.31.1",
+    "sharp": "^0.35.6"
   }
 }

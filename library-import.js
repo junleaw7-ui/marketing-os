@@ -99,6 +99,8 @@ function toProducts(rows, headerRow, map, { ringgit = true, existing = [] } = {}
 
 /* ---------- website ---------- */
 
+const { findLogos } = require('./logo');
+
 const MAX_PAGE_BYTES = 2 * 1024 * 1024;
 const MAX_PAGES = 5;
 const MAX_TEXT = 18000;
@@ -333,7 +335,9 @@ async function readSite(url, opts = {}) {
   for (const p of pages) { p.text = p.text.slice(0, Math.max(0, left)); left -= p.text.length; }
   left = MAX_SHOP_TEXT;
   for (const p of products) { p.text = p.text.slice(0, Math.max(0, left)); left -= p.text.length; }
-  return [...pages, ...products].filter((p) => p.text);
+  const out = [...pages, ...products].filter((p) => p.text);
+  if (out.length) out[0].brand = findLogos(first.html, first.url); // the business's logo, for logo.js
+  return out;
 }
 
 function sitePrompt(businessName, pages) {

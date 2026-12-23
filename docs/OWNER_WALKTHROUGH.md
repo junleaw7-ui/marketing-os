@@ -91,7 +91,9 @@ At the top of set up, and under **How your business sounds** on **Business →
 Brand profile**, you can drop photos, screenshots, a PDF or a price list, or
 paste your website and click **Read my website**. Tick what is right: at set
 up it fills in the form; facts go into your brand profile under **About the
-business**, and products into your **Shop**.
+business**, and products into your **Shop**. Your logo is taken from the website
+too: it becomes your profile picture beside your business name, and the last
+screen of your videos.
 
 Change your brand profile any time on **Business → Brand profile**: click
 the words to change them, then **Save**. Or tell **Ask AI** what you like or

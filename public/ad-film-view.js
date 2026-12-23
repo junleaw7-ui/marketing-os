@@ -292,7 +292,7 @@ const AdFilm = (() => {
           <label class="secondary-btn af-file">${licon('music', 14)} Your own music<input type="file" id="af-music-file" accept=".mp3,.m4a,.wav,audio/*" hidden></label>
         </div>
         <label class="af-mini">Words on the last screen<input type="text" id="af-ask" maxlength="80" value="${esc(f.ask)}" placeholder="e.g. Message us to ask"></label>
-        <p class="af-muted">${logo ? `${licon('check', 13)} Your logo gets its own last screen, 2 seconds.` : `${licon('image', 13)} No logo yet: <a href="#/brand">add one on Brand profile</a> to end the video with it.`}</p>`;
+        <p class="af-muted">${logo ? `${licon('check', 13)} Your logo gets its own last screen, 2 seconds.` : `${licon('image', 13)} No logo yet: <a href="#/profile">read your website on Brand profile</a> to end the video with it.`}</p>`;
     }
     function doneHtml(f) {
       const [a, ...tests] = f.versions;
@@ -476,37 +476,4 @@ async function renderFilmLimitCard(box) {
       showToast('Saved.', 'success');
     } catch (err) { showToast(err.message, 'error'); }
   });
-}
-
-/* Brand profile → Logo: the owner's real logo file, put on the last 2
- * seconds of every Ad film. The AI never draws a logo. */
-async function renderLogoCard(box) {
-  if (!box) return;
-  let logo = '';
-  try { logo = (await fetchJson(`/films?${mediaQ()}`)).logo || ''; } catch (e) { box.hidden = true; return; }
-  const paint = () => {
-    box.innerHTML = `<h2>${licon('image', 20)} Logo</h2>
-      <div class="af-logo">
-        ${logo ? `<img src="${escapeHtml(logo)}&t=${Date.now()}" alt="Your logo">` : `<span class="af-logo-empty">${licon('image', 22)}</span>`}
-        <div class="af-logo-acts">
-          <label class="secondary-btn af-file">${licon('upload', 14)} ${logo ? 'Change' : 'Add your logo'}<input type="file" accept="image/png,image/jpeg" hidden></label>
-          ${logo ? '<button type="button" class="link-btn" data-del>Remove</button>' : ''}
-          <p class="af-muted">PNG with a see-through background looks best.</p>
-        </div>
-      </div>`;
-    box.querySelector('input[type=file]').addEventListener('change', async (e) => {
-      const f = e.target.files[0];
-      if (!f) return;
-      try {
-        logo = (await postDashboard('/brand/logo', { clientName: state.activeClient, base64: await readFileBase64(f) })).logo;
-        paint();
-        showToast('Your logo is saved.', 'success');
-      } catch (err) { showToast(err.message, 'error'); }
-    });
-    const del = box.querySelector('[data-del]');
-    if (del) del.addEventListener('click', async () => {
-      try { logo = (await postDashboard('/brand/logo/delete', { clientName: state.activeClient })).logo; paint(); } catch (err) { showToast(err.message, 'error'); }
-    });
-  };
-  paint();
 }
