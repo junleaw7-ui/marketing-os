@@ -539,9 +539,12 @@ shows the whole photo or video and the first 3 lines of words, with See more. Cl
 A post is never made for Shopee or Lazada (23 Dec 2026, the owner's choice: Marketing OS
 can't post there; `postApps` in `plans.js`): Plan my week, a post with no app
 and Use again leave it out. Sales reports, customers and ads keep both.
-There is no Posted tick (15 Dec 2026): pressing Post for an app the person
-posts by hand copies the words, opens the app and finishes the post, with an
-Undo for a few seconds. A video post's Words step is its caption only; the
+For an app the person posts on by hand (TikTok, Xiaohongshu), Ready to post
+copies the words and opens the app, then asks **Did you post it on …?** (23 Dec
+2026, the owner's choice; it replaced marking it out as the app opened): only
+**Yes, posted** (with an optional link, and an Undo for a few seconds) marks it
+out; Not yet or closing the window keeps it in Ready to post. WhatsApp still
+counts as sent when it opens. A video post's Words step is its caption only; the
 Hook, Show and Ask lines live only in its Video step (`video: true` on the
 task). An older video post whose Words held a script (not yet out) becomes a
 caption post on start (`moveScripts` in `plans.js`): the script is kept as
@@ -694,7 +697,8 @@ stage goes on its customer's line too. Overview shows **From seen to sold**
 sheets; a missing step says what to add, never 0) and **Where customers
 found you**. Needs you adds follow-ups (Talking for 3 days) and a price
 check after 90 days (Shop → Prices checked, All still right). New post tags
-each app Goes out by itself or You post it.
+each app Goes out by itself or You post it, and offers Xiaohongshu too; Facebook
+and Instagram share one post, every other app gets its own (23 Dec 2026).
 Every draft also reads what the business's own records show (13 Dec 2026,
 the owner's choice, `business-context.js`): the main goal, what past posts
 showed (`learn.js`), customer message topics of the last 30 days, posts

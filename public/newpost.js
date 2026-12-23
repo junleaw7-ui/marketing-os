@@ -26,7 +26,9 @@ const NP_FILE_TYPES = '.jpg,.jpeg,.png,.webp,.gif,.pdf,.docx,.xlsx,.csv,.txt,.md
   // How a post on each app goes out, shown before anything is written:
   // Facebook, Instagram and email go out from Marketing OS after Approve;
   // the rest the owner posts (WhatsApp is a guided send).
+  // YouTube does too once its key is in.
   const sendsItself = (p) => /^(facebook|instagram|e-?mail)/i.test(String(p || '').trim());
+  const onMeta = (p) => /^(facebook|instagram)/i.test(String(p || '').trim());
 
   const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   const nice = (s) => new Date(`${s}T00:00`).toLocaleDateString('en-MY', { day: 'numeric', month: 'short' });
@@ -276,15 +278,18 @@ const NP_FILE_TYPES = '.jpg,.jpeg,.png,.webp,.gif,.pdf,.docx,.xlsx,.csv,.txt,.md
         },
       });
 
-      // Apps that share a kind of draft go on one post.
+      // Facebook and Instagram go out together, so they share one post. Every
+      // other app gets its own (23 Dec 2026): on a shared post, TikTok counted
+      // as posted the moment Instagram was out.
       function appGroups() {
         const by = new Map();
         st.apps.forEach((p) => {
           const skill = s.skill({ platform: p });
-          if (!by.has(skill)) by.set(skill, []);
-          by.get(skill).push(p);
+          const key = onMeta(p) ? `meta ${skill}` : p;
+          if (!by.has(key)) by.set(key, { skill, apps: [] });
+          by.get(key).apps.push(p);
         });
-        return [...by.entries()].map(([skill, apps]) => ({ skill, apps }));
+        return [...by.values()];
       }
 
       function values() {
@@ -361,6 +366,13 @@ const NP_FILE_TYPES = '.jpg,.jpeg,.png,.webp,.gif,.pdf,.docx,.xlsx,.csv,.txt,.md
         }
       });
       paint();
+      loadScheduleStatus().then((sched) => {
+        if (!sched || !sched.youtube) return;
+        $$('.np-app').forEach((b) => {
+          const how = /^youtube/i.test(b.dataset.app) && b.querySelector('.np-how');
+          if (how) { how.textContent = 'Goes out by itself'; how.classList.add('is-auto'); }
+        });
+      }).catch(() => {});
     }
   }
 

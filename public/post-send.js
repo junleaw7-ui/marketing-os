@@ -199,10 +199,9 @@
     await planFetch(`/plan/tasks/${encodeURIComponent(t.id)}`, 'PATCH', { clientName: client, done: true, ...(link ? { link } : {}) });
     if (results) await postDashboard(`/plan/tasks/${encodeURIComponent(t.id)}/results`, { clientName: client, results });
   }
-  // Pressing Post (Copy and open) is what finishes a post the person posts
-  // by hand (15 Dec 2026, the owner's choice: no Posted tick). An Undo
-  // stays for 8 seconds in case it did not go out; numbers are kept only
-  // once the Undo has gone.
+  // Marks a post out that the person posted by hand: WhatsApp when it opens,
+  // other apps on Yes, posted (openHandoff). An Undo stays for 8 seconds;
+  // numbers are kept only once the Undo has gone.
   async function finishByHand({ t, client, done, results, label }) {
     await markOut(t, client, null);
     let undone = false;
@@ -382,7 +381,8 @@
         extra: `
         <ol class="bs-steps">
           ${upStep || (pictureLink(t) ? `<li><b>Save the picture</b><div class="bs-acts">${pictureLink(t)}</div></li>` : '')}
-          <li><b>${upStep ? `Finish it in ${esc(name)}` : `Post it on ${esc(name)}`}</b><input type="url" class="bo-place ho-link" placeholder="The post's link, if you have it (https://…)" aria-label="The post's link"><div class="bs-acts"><button type="button" class="run-btn" data-ho="open">${licon(url ? 'external-link' : 'copy', 16)} ${text ? (url ? `Copy, open ${esc(name)} and finish` : 'Copy the words and finish') : `Open ${esc(name)} and finish`}</button></div></li>
+          <li><b>${upStep ? `Finish it in ${esc(name)}` : `Post it on ${esc(name)}`}</b><div class="bs-acts"><button type="button" class="run-btn" data-ho="open">${licon(url ? 'external-link' : 'copy', 16)} ${text ? (url ? `Copy and open ${esc(name)}` : 'Copy the words') : `Open ${esc(name)}`}</button></div></li>
+          <li><b>Did you post it on ${esc(name)}?</b><input type="url" class="bo-place ho-link" placeholder="The post's link, if you have it (https://…)" aria-label="The post's link"><div class="bs-acts"><button type="button" class="secondary-btn" data-ho="yes">${licon('check', 16)} Yes, posted</button><button type="button" class="secondary-btn" data-ho="no">Not yet</button></div></li>
         </ol>`,
       }),
     });
@@ -390,17 +390,31 @@
     const vidM = pictureOf(t);
     postReady.mount(mdl.body.querySelector('.pr'), { apps: [handApp], text, media: vidM ? { url: vidM.url, kind: vidM.kind, slides: vidM.slides } : null });
     mdl.body.querySelectorAll('a[download]').forEach((a) => a.addEventListener('click', () => tickStep(a)));
-    mdl.body.querySelector('[data-ho="open"]').addEventListener('click', async (e) => {
+    // Opening the app does not mean it was posted (23 Dec 2026, the owner's
+    // choice): only Yes, posted marks it out. Not yet, or closing the window,
+    // leaves it in Ready to post.
+    mdl.body.querySelector('[data-ho="open"]').addEventListener('click', (e) => {
+      if (text) copyText(text);
+      if (url) window.open(url, '_blank', 'noopener');
+      tickStep(e.currentTarget);
+      e.currentTarget.className = 'secondary-btn';
+      const yes = mdl.body.querySelector('[data-ho="yes"]');
+      yes.className = 'run-btn';
+      yes.focus();
+    });
+    mdl.body.querySelector('[data-ho="no"]').addEventListener('click', () => {
+      mdl.close();
+      showToast('Still in Ready to post.', 'success');
+    });
+    mdl.body.querySelector('[data-ho="yes"]').addEventListener('click', async (e) => {
       const b = e.currentTarget;
       const box = mdl.body.querySelector('.ho-link');
       const link = box.value.trim();
       if (link && !/^https:\/\/\S+$/.test(link)) { fieldError(box, 'The link must start with https://'); return; }
-      if (text) copyText(text);
-      if (url) window.open(url, '_blank', 'noopener');
       b.disabled = true;
       try {
         if (link) await planFetch(`/plan/tasks/${encodeURIComponent(t.id)}`, 'PATCH', { clientName: client, link });
-        await finishByHand({ t, client, done, label: `Done: posted on ${name}.` });
+        await finishByHand({ t, client, done, label: `Marked as posted on ${name}.` });
         mdl.close();
       } catch (err) { b.disabled = false; showToast(err.message, 'error'); }
     });

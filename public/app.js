@@ -818,10 +818,10 @@ const DASHBOARD_DEFS = [
 // The four ways to start a post. Each asks only what that kind of post needs,
 // and turns the answers into the brief. The post is added to this week's
 // posts (Posts page), then its tool opens with the brief and runs.
-const PLATFORMS_POST = ['Instagram', 'Facebook', 'TikTok', 'WhatsApp'];
+const PLATFORMS_POST = ['Instagram', 'Facebook', 'TikTok', 'Xiaohongshu', 'WhatsApp'];
 // "An Instagram post", "A Facebook post".
 const aOrAn = (word) => (/^[aeiou]/i.test(String(word || '')) ? 'An' : 'A');
-const PLATFORMS_VIDEO = ['Instagram Reels', 'TikTok', 'Facebook Reels', 'YouTube Shorts'];
+const PLATFORMS_VIDEO = ['Instagram Reels', 'TikTok', 'Facebook Reels', 'YouTube Shorts', 'Xiaohongshu'];
 const POST_STARTS = [
   {
     id: 'offer', icon: 'target', title: 'Promote an offer or product', hint: 'A new set, a sale, a festive special.',

@@ -87,7 +87,7 @@
       s(`${OPEN}.post-step-now .po`, 'Pick when', ['Press Now, or At a time.', 'For At a time, set the day and the time.']),
       s(`${OPEN}.post-step-now .po-go`, 'Get it ready to go out', ['Press this button.', '~You see it once more first. Nothing goes out yet.'], { press: true, until: '.sched-modal .sched-box, .mos-modal .bs-steps', opens: true }),
       w('.sched-modal .sched-box', 'The last check', ['Read exactly what will go out.', 'Tick the box if there is one.', 'Press the main button only if you want it to go out.', 'Not yet? Press the cross.']),
-      w('.mos-modal-box:has(.bs-steps)', 'Finish it in the app', ['Do the numbered steps from top to bottom.', '~The last one copies your words, opens the app and marks the post as out.', 'Not yet? Press the cross.']),
+      w('.mos-modal-box:has(.bs-steps)', 'Finish it in the app', ['Do the numbered steps from top to bottom.', 'Post it in the app, then come back here.', 'Asked if you posted it? Press Yes, posted, or Not yet.']),
       s(`${OPEN}.ptrail`, 'See who did what', 'Each step, with who did it and when.'),
       s('#plan-again', 'Plan a whole week', 'Press this any time for a list of posts to pick from.'),
       s('[data-new-post]', 'Make a new post', ['Press New post when you want one.', OWN], NEWPOST),

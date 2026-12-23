@@ -108,7 +108,7 @@ words. Then:
 | Facebook, Instagram, YouTube | Goes out by itself once connected |
 | Email | Goes from your Gmail to customers who agreed to updates |
 | WhatsApp | You send it in the WhatsApp Business app, step by step |
-| TikTok, Shopee, Lazada, Xiaohongshu | The words are copied and the app opens; you post it there |
+| TikTok, Xiaohongshu | The words are copied and the app opens. You post it there, come back and press **Yes, posted** |
 
 A post set for later goes out only while Marketing OS is running. YouTube
 keeps its own time, so a scheduled YouTube video goes out even when your
