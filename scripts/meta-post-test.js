@@ -152,6 +152,22 @@ async function setup(opts = {}) {
     check('the limit is not remembered: the next check reads Meta again', again.action && !(again.blockers || []).length);
   }
 
+  console.log("After Meta's limit, the background reads rest an hour; posting does not (23 Dec 2026)");
+  {
+    const t = await setup({ limited: 2 });
+    await t.pub.prepare({ business: '', text: 'Hello', platforms: ['facebook'], postNow: true, media: { name: 'a.png', base64: PNG } });
+    check('the limit starts the rest', t.pub.resting());
+    const before = t.meta.calls.length;
+    const read = await t.pub.readNumbers('');
+    const comments = await t.pub.readComments('');
+    const audience = await t.pub.readAudience('');
+    check('numbers, comments and followers are not read while resting', read.length === 0 && comments.length === 0 && audience === null && t.meta.calls.length === before);
+    await t.pub.prepare({ business: '', text: 'Hello again', platforms: ['facebook'], postNow: true, media: { name: 'a.png', base64: PNG } });
+    check('posting still asks Meta while resting', t.meta.calls.length > before);
+    t.setClock(t.getClock() + 61 * 60 * 1000);
+    check('the rest ends after an hour', !t.pub.resting());
+  }
+
   console.log('A Facebook video is sent with its file name and ending (22 Dec 2026)');
   {
     const t = await setup();

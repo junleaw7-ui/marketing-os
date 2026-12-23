@@ -115,7 +115,7 @@ Two separate things, each with its own keys.
 **Posting (the video on YouTube, by Marketing OS).**
 
 1. In Google Cloud, switch on the YouTube Data API v3 and make an OAuth client (GOOGLE_OAUTH_CLIENT_ID, GOOGLE_OAUTH_CLIENT_SECRET).
-2. Sign in once with the business's channel, scopes youtube.upload and youtube.readonly, and put the refresh key in YOUTUBE_REFRESH_TOKEN. The same key reads a pasted video's views every hour; with youtube.upload alone Google refuses that read ("insufficient authentication scopes").
+2. Sign in once with the business's channel, scopes youtube.upload and youtube.readonly, and put the refresh key in YOUTUBE_REFRESH_TOKEN. The same key reads a pasted video's views every 3 hours; with youtube.upload alone Google refuses that read ("insufficient authentication scopes").
 3. Switch on **YouTube uploads** in Connected apps. On a YouTube post with a video, **Post** opens Ready to post: the title, who can see it (Public, Unlisted or Private) and one press, **Post now** or **Schedule it**. At a time, the video is uploaded at once as private and YouTube itself makes it public then (publishAt), so the computer may be off. The video's link is saved on the post, so its views are read by themselves.
 4. Google keeps uploads from an API project it has not audited private (YouTube API Services audit). Until then the post says so and links to YouTube Studio, where the owner makes it public.
 

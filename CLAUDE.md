@@ -565,8 +565,12 @@ app caps. Ads → Campaigns shows each one's spend, reach, clicks, messages and
 cost per result (added up from the apps; a number no app gave is "–"), and
 Keep, Stop or Add money by fixed rules; Stop stops its ads, Add money is
 the owner's. Once a post is out, its numbers (views, likes,
-comments) come by themselves (13 Dec 2026), read by the server every hour
-(`collectNumbers` in `server.js`, read-only, never for a skill): Meta's
+comments) come by themselves (13 Dec 2026), read by the server every 3 hours
+(`collectNumbers` in `server.js`, read-only, never for a skill; every hour until
+23 Dec 2026, when the laptop and the Railway copy, one Meta app, kept Meta's
+hourly limit used up and Post could not run: any Meta "limit reached" answer
+now rests every background read for an hour, `resting`/`restNow` in
+`connectors/meta-post/publisher.js`, while posting still asks Meta): Meta's
 numbers for posts Marketing OS published and for every other recent post on
 the Page and Instagram (`pagePosts`/`igMedia` in `connectors/meta-post/graph.js`),
 matched to its post by its pasted link, or by the same app, its day (2 days
@@ -831,7 +835,7 @@ choice: no use to an owner); older test messages (source `test`) still stay
 out of the Inbox, Customers and Insights. The same steps were tried on 29
 messages in every language with real Claude.
 **Comments** on the business's own Facebook and Instagram posts are read with
-the hourly numbers (`readComments` in `connectors/meta-post/publisher.js`) and
+the numbers every 3 hours (`readComments` in `connectors/meta-post/publisher.js`) and
 sorted by the same AI read into question, buying, complaint, praise or noise:
 useful ones (question, buying, complaint) go to the Inbox and Customers and
 feed customer topics, where they are answered. Comments are never answered by AI.

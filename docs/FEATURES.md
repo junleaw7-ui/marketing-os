@@ -96,7 +96,7 @@ nothing can be posted or sent.
 | Paste a link: a YouTube video or shop page is read; a competitor's own page is followed and checked | `public/competitors-view.js`, `adlPageOf` in `public/ad-library-view.js` | Clicked through on the look-only copy with stand-in answers, 1280 and 390 px wide |
 | A picture downloads as a JPEG | `toJpeg` in `media.js` | Test; a real PNG downloaded and looked at |
 | Download a table as CSV; each table remembers its sort | `public/app.js` | Looked at (download read back in the browser) |
-| Results from Meta every hour | `collectNumbers` in `server.js` | Built; not yet with AP Hair's own Page |
+| Results from Meta every 3 hours (rests an hour after Meta's limit) | `collectNumbers` in `server.js` | Built; not yet with AP Hair's own Page |
 | Type a post's numbers in one line (quick results) | `public/quick-results.js` | Tests; looked at |
 | Competitors and Trends from the web | `scout.js` | Tests |
 | Competitor ad library: a saved ad is read by itself (Gemini watches, Claude writes the breakdown); Winner / Testing / Loser / Unsure; Make our version as a photo post or a short video | `ad-library.js`, `public/ad-library-view.js` | Tests with stand-ins |

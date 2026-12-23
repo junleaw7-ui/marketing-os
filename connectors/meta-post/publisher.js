@@ -89,7 +89,24 @@ function createPublisher({ root, actions, settings, labelFor, paused = () => fal
     if (!pageId || !token) return null;
     return { pageId, token, igUserId: env('META_IG_USER_ID') };
   }
-  const graphFor = (creds) => createGraph({ token: creds.token, fetchImpl });
+  // Meta's app-wide limit (#4, #17, #32, #613; 23 Dec 2026: the laptop and the
+  // online copy, one Meta app, kept it used up with their number reads, so
+  // Post could not run). Any Meta answer with it rests the background reads
+  // (numbers, followers, comments) for an hour, so posting gets Meta's room
+  // first. Posting itself never waits for it.
+  const REST_MS = 60 * 60 * 1000;
+  const LIMIT_CODES = [4, 17, 32, 613];
+  let restUntil = 0;
+  const resting = () => now() < restUntil;
+  const restNow = () => { restUntil = now() + REST_MS; };
+  async function watchedFetch(url, opts) {
+    const res = await (fetchImpl || globalThis.fetch)(url, opts);
+    if (!res || res.ok || typeof res.json !== 'function') return res;
+    const body = await res.json().catch(() => ({}));
+    if (LIMIT_CODES.includes(Number(body && body.error && body.error.code))) restNow();
+    return { ok: res.ok, status: res.status, headers: res.headers, json: async () => body };
+  }
+  const graphFor = (creds) => createGraph({ token: creds.token, fetchImpl: watchedFetch });
 
   // What the token may do, checked with Meta at most every 10 minutes.
   const PERMS = new Map();
@@ -469,13 +486,14 @@ function createPublisher({ root, actions, settings, labelFor, paused = () => fal
   // Shaped like results.js expects: { campaign, postId, platform, metrics }.
   async function readNumbers(business) {
     const creds = credsFor(business);
-    if (!creds) return [];
+    if (!creds || resting()) return [];
     const g = graphFor(creds);
     const items = [];
     const published = actions.list(business).filter((a) => a.connector === CONNECTOR && ['published', 'failed'].includes(a.status) && a.payload && a.payload.posted);
     for (const a of published) {
       for (const [platform, info] of Object.entries(a.payload.posted)) {
         if (!info || !info.id) continue;
+        if (resting()) return items;
         // eslint-disable-next-line no-await-in-loop
         const metrics = platform === 'facebook' ? await g.facebookNumbers(info.postId || info.id) : await g.instagramNumbers(info.id);
         items.push({ campaign: a.payload.campaign, postId: a.payload.postId, platform, metrics, fetchedAt: new Date(now()).toISOString(), mode: 'live' });
@@ -493,6 +511,7 @@ function createPublisher({ root, actions, settings, labelFor, paused = () => fal
       try { got = await list(owner); } catch (err) { continue; } // not allowed: keep the rest
       for (const p of got) {
         if (ours.has(p.id)) continue;
+        if (resting()) return items;
         // eslint-disable-next-line no-await-in-loop
         const v = await g.views(p.id, viewKeys);
         items.push({ page: true, ref: p.id, platform, link: p.link, at: p.at, caption: String(p.caption).slice(0, 600), kind: p.kind || '', metrics: { ...p.metrics, ...v }, fetchedAt: new Date(now()).toISOString(), mode: 'live' });
@@ -505,7 +524,7 @@ function createPublisher({ root, actions, settings, labelFor, paused = () => fal
   // for an account Meta did not answer for; never a guess.
   async function readAudience(business) {
     const creds = credsFor(business);
-    if (!creds) return null;
+    if (!creds || resting()) return null;
     const g = graphFor(creds);
     const out = { facebook: null, instagram: null };
     try {
@@ -526,7 +545,7 @@ function createPublisher({ root, actions, settings, labelFor, paused = () => fal
   // Inbox messages (source 'comment'); the business's own replies are left out.
   async function readComments(business, { days = 14 } = {}) {
     const creds = credsFor(business);
-    if (!creds) return [];
+    if (!creds || resting()) return [];
     const g = graphFor(creds);
     const since = now() - days * 864e5;
     const out = [];
@@ -536,6 +555,7 @@ function createPublisher({ root, actions, settings, labelFor, paused = () => fal
       // eslint-disable-next-line no-await-in-loop
       try { posts = await list(owner, 15); } catch (err) { continue; }
       for (const p of posts.filter((x) => !x.at || Date.parse(x.at) >= since)) {
+        if (resting()) return out;
         let got = [];
         // eslint-disable-next-line no-await-in-loop
         try { got = await g.comments(p.id, app); } catch (err) { continue; } // no permission: the rest still come
@@ -553,7 +573,7 @@ function createPublisher({ root, actions, settings, labelFor, paused = () => fal
     return out;
   }
 
-  return { status, prepare, discard, cancel, reschedule, publish, tick, alreadyOutWhy, clearDuplicates, readNumbers, readAudience, readComments, permsFor, credsFor, CONNECTOR, sync: async () => {}, setPaused: async () => {} };
+  return { status, prepare, discard, cancel, reschedule, publish, tick, alreadyOutWhy, clearDuplicates, readNumbers, readAudience, readComments, permsFor, credsFor, resting, restNow, CONNECTOR, sync: async () => {}, setPaused: async () => {} };
 }
 
 module.exports = { createPublisher, CONNECTOR, plainError };

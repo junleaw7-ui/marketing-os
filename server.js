@@ -1858,7 +1858,7 @@ function businessContextFor(business) {
   return businessContextBlock({ goal, learn, topics, recent, festive: festiveLine(new Date()), competitors, trends });
 }
 
-// Meta numbers, read every hour (collectNumbers): the posts Marketing OS
+// Meta numbers, read every 3 hours (collectNumbers): the posts Marketing OS
 // published and the Page's and Instagram's other recent posts, kept on this
 // computer (actions/meta-numbers.json) so post cards and Insights show them.
 const META_NUMBERS_FILE = path.join(ROOT, 'actions', 'meta-numbers.json');
@@ -1869,7 +1869,7 @@ function postWords(t) {
 }
 const META_INSIGHTS = new Map(Object.entries((() => { try { return JSON.parse(fs.readFileSync(META_NUMBERS_FILE, 'utf8')); } catch (err) { return {}; } })()));
 // YouTube and TikTok numbers for the video links pasted on posts
-// (actions/app-numbers.json), read every hour like Meta's.
+// (actions/app-numbers.json), read every 3 hours like Meta's.
 const APP_NUMBERS_FILE = path.join(ROOT, 'actions', 'app-numbers.json');
 const APP_NUMBERS = new Map(Object.entries((() => { try { return JSON.parse(fs.readFileSync(APP_NUMBERS_FILE, 'utf8')); } catch (err) { return {}; } })()));
 function metaInsightsCached(business) {
@@ -1915,7 +1915,7 @@ function saveAudience(business, got) {
   writeSafe(META_AUDIENCE_FILE, JSON.stringify(all, null, 2));
 }
 
-// Every hour, Meta's numbers for each business whose Page is connected and
+// Every 3 hours, Meta's numbers for each business whose Page is connected and
 // switched on: views, likes and comments of the posts Marketing OS put out,
 // and followers. Read-only; the team sees them without clicking. Not run by
 // the online copy, which has no Meta keys.
@@ -1932,6 +1932,8 @@ async function collectComments(business) {
 async function collectNumbers() {
   // The online copy reads them only for a signed-in team (its own Meta keys).
   if (collecting || (ONLINE && !(TEAM.on() && ONLINE.posting))) return;
+  // Meta said its hourly limit was reached: the reads wait, so Post has room.
+  if (SCHEDULER.resting()) return;
   collecting = true;
   try {
     for (const b of ['', ...listClients()]) {
@@ -1948,6 +1950,7 @@ async function collectNumbers() {
           await collectPublicInstagram(b);
         } catch (err) {
           logLine('errors.log', `[${new Date().toISOString()}] [public instagram] ${b || 'root'}: ${err.message}`);
+          if (metaLimit(err)) return;
         }
         continue;
       }
@@ -1958,6 +1961,7 @@ async function collectNumbers() {
         await collectAudience(b);
       } catch (err) {
         logLine('errors.log', `[${new Date().toISOString()}] [numbers] ${b || 'root'}: ${err.message}`);
+        if (metaLimit(err)) return;
       }
       // The comments on its posts (19 Dec 2026): read, sorted by AI as
       // useful or not, useful ones wait in Messages like any message.
@@ -1966,9 +1970,18 @@ async function collectNumbers() {
         await collectComments(b);
       } catch (err) {
         logLine('errors.log', `[${new Date().toISOString()}] [comments] ${b || 'root'}: ${err.message}`);
+        if (metaLimit(err)) return;
       }
+      if (SCHEDULER.resting()) return;
     }
   } finally { collecting = false; }
+}
+// Meta's app-wide hourly limit in an error: every background read rests an hour.
+const META_LIMIT = /\(#(4|17|32|613)\)|request limit|too many calls/i;
+function metaLimit(err) {
+  if (!META_LIMIT.test(String((err && err.message) || err || ''))) return false;
+  SCHEDULER.restNow();
+  return true;
 }
 const numbersLastRead = (business) => { const hit = META_INSIGHTS.get(business || ''); return (hit && hit.lastFetch) || ''; };
 
@@ -2230,7 +2243,7 @@ const COMPETITOR_POSTS = createCompetitorPosts({
 // Once a day each (asked every hour): their newest Instagram posts. Read only.
 let readingCompetitors = false;
 async function competitorPostsDaily() {
-  if (readingCompetitors || PREVIEW || DEMO) return;
+  if (readingCompetitors || PREVIEW || DEMO || SCHEDULER.resting()) return;
   readingCompetitors = true;
   try {
     for (const b of ['', ...listClients()]) {
@@ -2260,6 +2273,7 @@ async function readInstagram(business, username) {
   if (data.error) {
     const e = data.error;
     if (e.code === 110 || e.error_subcode === 2207013 || /business|not found|cannot be found/i.test(e.message || '')) return { error: `Instagram has no public business or creator account named @${username}, so it shares no numbers for it.` };
+    if ([4, 17, 32, 613].includes(Number(e.code))) SCHEDULER.restNow();
     return { error: `Instagram said: ${String(e.error_user_msg || e.message || 'error').replace(/access_token=[^&\s]+/g, '')}` };
   }
   return { ig: SCOUT.countInstagram(data.business_discovery), posts: SCOUT.igPosts(data.business_discovery, { full: true }) };
@@ -2398,9 +2412,11 @@ if (!PREVIEW && !DEMO) setInterval(() => {
   }
 }, 2 * 60 * 1000).unref();
 // What Meta says about the ads that are running, and the budget check.
-// Meta's post numbers and followers, every hour (and 2 minutes after a start).
+// Meta's post numbers and followers, every 3 hours (and 2 minutes after a
+// start). Every hour used up Meta's hourly limit with two copies on one Meta
+// app (23 Dec 2026, the owner's choice: 3 hours).
 if (!PREVIEW) setTimeout(() => { collectNumbers(); }, 2 * 60 * 1000).unref();
-if (!PREVIEW) setInterval(() => { collectNumbers(); }, 60 * 60 * 1000).unref();
+if (!PREVIEW) setInterval(() => { collectNumbers(); }, 3 * 60 * 60 * 1000).unref();
 // Competitors' new Instagram posts: each is read once a day.
 if (!PREVIEW) setTimeout(() => { competitorPostsDaily(); }, 3 * 60 * 1000).unref();
 if (!PREVIEW) setInterval(() => { competitorPostsDaily(); }, 60 * 60 * 1000).unref();
