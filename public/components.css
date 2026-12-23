@@ -275,7 +275,7 @@ body.modal-open { overflow: hidden; }
 
 /* The ring turns; its segments and the legend dots breathe one after another. */
 .donut-wrap { display: flex; flex-direction: column; align-items: center; gap: 12px; }
-.donut { position: relative; }
+.donut { position: relative; flex: none; }
 .lv-ring { position: absolute; inset: 0; animation: lv-turn 26s linear infinite; }
 .donut svg { width: 100%; height: 100%; transform: rotate(-90deg); overflow: visible; }
 .ch-seg { animation: ch-fade 0.5s both; animation-delay: calc(var(--i, 0) * 120ms); opacity: 0; }
@@ -286,9 +286,11 @@ body.modal-open { overflow: hidden; }
 @keyframes lv-soft { 0%, 100% { opacity: 0.78; } 50% { opacity: 1; } }
 .lv-dot { animation: lv-dot 3.4s ease-in-out infinite; animation-delay: calc(var(--i, 0) * 0.35s); }
 @keyframes lv-dot { 0%, 100% { transform: scale(1); opacity: 0.6; } 50% { transform: scale(1.4); opacity: 1; } }
-.donut-mid { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+/* Kept inside the hole (about 58% of the ring at its thickest): long words
+   wrap under the number and never run under the ring (23 Dec 2026). */
+.donut-mid { position: absolute; inset: 22%; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-align: center; }
 .donut-mid b { font-family: var(--font-display); font-size: var(--fs-2xl); line-height: 1; }
-.donut-mid span { font: var(--fs-xs) var(--mono); text-transform: uppercase; color: var(--text-secondary); }
+.donut-mid span { max-width: 100%; overflow-wrap: anywhere; font: var(--fs-xs)/1.2 var(--mono); text-transform: uppercase; color: var(--text-secondary); }
 .donut-legend { list-style: none; padding: 0; margin: 0; width: 100%; display: flex; flex-direction: column; gap: 6px; }
 .donut-legend li { display: grid; grid-template-columns: auto 1fr auto auto; gap: 8px; align-items: center; font-size: var(--fs-sm); }
 .donut-legend i { border-radius: 50%; }
@@ -308,8 +310,8 @@ body.modal-open { overflow: hidden; }
 .rb-n { display: inline-flex; align-items: center; justify-content: center; font: 700 var(--fs-sm) var(--mono); background: var(--rail); }
 .rb-body { flex: 1; min-width: 0; }
 .rb-top { display: flex; justify-content: space-between; gap: 8px; font-size: var(--fs-md); }
-.rb-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
-.rb-val { font-family: var(--mono); }
+.rb-label { min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
+.rb-val { font-family: var(--mono); white-space: nowrap; flex: none; }
 .rb-track { height: 8px; border-radius: 999px; background: var(--rail); overflow: hidden; margin-top: 4px; }
 .rb-track span { position: relative; overflow: hidden; display: block; height: 100%; border-radius: 999px; transform-origin: left; animation: rb-grow 0.7s cubic-bezier(0.2, 0.9, 0.3, 1) both; animation-delay: calc(var(--i, 0) * 60ms + 0.1s); }
 .rb-sub { font-size: var(--fs-xs); color: var(--text-secondary); margin-top: 2px; }
@@ -964,7 +966,6 @@ html.dark .cal-fest { color: #ffb7a3; background: #45221a; }
 .lv-card-donut .donut-legend li { grid-template-columns: auto 1fr auto auto; font-size: 0.88rem; }
 .lv-card-donut .donut-legend b { font-weight: 500; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
 .lv-card-donut .donut-legend em { font-family: inherit; font-size: 0.86rem; font-style: normal; font-weight: 600; font-variant-numeric: tabular-nums; min-width: 3ch; text-align: right; color: var(--text-primary); }
-.lv-card-donut .donut-mid span { max-width: 9ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @container page (max-width: 520px) { .lv-card-donut .donut-wrap { flex-direction: column; } }
 
 /* Sortable tables (the Component Library's Data Table): a header click

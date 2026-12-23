@@ -3072,12 +3072,18 @@ function insightChartSvg(data, width = 640) {
   const y = (v) => T + ph - (v / top) * ph;
   const band = pw / xs.length;
   const cx = line ? (i) => (xs.length > 1 ? L + (pw * i) / (xs.length - 1) : L + pw / 2) : (i) => L + band * i + band / 2;
-  const every = Math.ceil(xs.length / Math.max(2, Math.floor(pw / 70)));
+  // Room for the longest label, so two never run into each other; a very long
+  // name is shortened here and whole in the hover.
+  const labs = xs.map((x) => { const t = shortX(x); return t.length > 18 ? `${t.slice(0, 17).trimEnd()}…` : t; });
+  const labW = Math.max(...labs.map((t) => t.length)) * 6.6;
+  const every = Math.ceil(xs.length / Math.max(1, Math.floor(pw / Math.max(70, labW + 10))));
   const xLabels = xs.map((x, i) => {
     if (i % every) return '';
     // The first and last labels sit inside the card, not half off it.
-    const anchor = line && xs.length > 1 && i === 0 ? 'start' : line && i === xs.length - 1 ? 'end' : 'middle';
-    return `<text x="${cx(i)}" y="${H - 8}" class="ic-tick lv-x" data-i="${i}" text-anchor="${anchor}">${escapeHtml(shortX(x))}</text>`;
+    const half = (labs[i].length * 6.6) / 2;
+    const anchor = xs.length > 1 && cx(i) - half < 0 ? 'start' : xs.length > 1 && cx(i) + half > W ? 'end' : 'middle';
+    const lx = anchor === 'start' ? Math.min(cx(i), L) : anchor === 'end' ? Math.max(cx(i), W - R) : cx(i);
+    return `<text x="${lx}" y="${H - 8}" class="ic-tick lv-x" data-i="${i}" text-anchor="${anchor}">${escapeHtml(labs[i])}</text>`;
   }).join('');
   // Living Charts (Component Library): the first line gets a soft fill and
   // a light that travels it; points breathe one after another; bars get a

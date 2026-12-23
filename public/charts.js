@@ -160,7 +160,7 @@
       <div class="donut-wrap lv-ring-wrap">
         <div class="donut" style="width:${size}px;height:${size}px">
           <div class="lv-ring"><svg viewBox="0 0 42 42" role="img" aria-label="${esc(parts.map((p) => `${p.label} ${fmt(p.value, money)}`).join(', '))}">${segs}</svg></div>
-          <div class="donut-mid"><b class="lv-breathe">${esc(center)}</b><span>${esc(sub)}</span></div>
+          <div class="donut-mid"><b class="lv-breathe"${String(center).length > 6 ? ' style="font-size:var(--fs-lg)"' : ''}>${esc(center)}</b><span>${esc(sub)}</span></div>
         </div>
         <ul class="donut-legend">${parts.map((p, i) => `<li><i class="lv-dot" style="background:${p.color};--i:${i}"></i><span>${esc(p.label)}</span><b>${esc(fmt(p.value, money))}</b><em>${total ? Math.round((p.value / total) * 100) : 0}%</em></li>`).join('')}</ul>
       </div>`;
