@@ -57,7 +57,6 @@ function appOf(m) {
   if (/gmail|email/.test(ch)) return 'gmail';
   if (/insta/.test(ch)) return 'instagram';
   if (/facebook|messenger/.test(ch)) return 'facebook';
-  if (/linkedin/.test(ch)) return 'linkedin';
   return 'other';
 }
 
@@ -87,7 +86,7 @@ function summary(messages, rawSla, { now = Date.now(), from = 0, to = Infinity }
   }
   const repliedRows = rows.filter((r) => !r.waiting);
   const onTime = repliedRows.filter((r) => !r.late).length;
-  const apps = ['whatsapp', 'instagram', 'facebook', 'gmail', 'linkedin', 'other'];
+  const apps = ['whatsapp', 'instagram', 'facebook', 'gmail', 'other'];
   const byApp = apps.map((app) => {
     const mine = rows.filter((r) => r.app === app);
     const rep = mine.filter((r) => !r.waiting);

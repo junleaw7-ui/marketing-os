@@ -56,7 +56,7 @@ module.exports = function noticesRoutes(d) {
     // The same sorting as inboxAppId in public/shell.js.
     const inboxApp = (m) => {
       const ch = String(m.channel || m.source || '').toLowerCase();
-      return /whatsapp/.test(ch) ? 'whatsapp' : /gmail|email/.test(ch) ? 'gmail' : /insta/.test(ch) ? 'instagram' : /facebook|messenger/.test(ch) ? 'facebook' : /linkedin/.test(ch) ? 'linkedin' : 'pasted';
+      return /whatsapp/.test(ch) ? 'whatsapp' : /gmail|email/.test(ch) ? 'gmail' : /insta/.test(ch) ? 'instagram' : /facebook|messenger/.test(ch) ? 'facebook' : 'pasted';
     };
     const open = d.INBOX.list(b).filter((m) => m.status === 'new' || m.status === 'drafted');
     const messages = { all: open.length };

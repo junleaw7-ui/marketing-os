@@ -18,7 +18,7 @@ const LEAD_GOALS = {
 };
 const LEAD_STAGES = { new: 'New', talking: 'Talking', bought: 'Bought', repeat: 'Bought again', lost: 'Lost' };
 const LEAD_FOUND = {
-  instagram: 'Instagram', facebook: 'Facebook', tiktok: 'TikTok', whatsapp: 'WhatsApp', linkedin: 'LinkedIn', xiaohongshu: 'Xiaohongshu',
+  instagram: 'Instagram', facebook: 'Facebook', tiktok: 'TikTok', whatsapp: 'WhatsApp', xiaohongshu: 'Xiaohongshu',
   shopee: 'Shopee', lazada: 'Lazada', website: 'Website', email: 'Email', 'walk-in': 'Walked in', friend: 'A friend told them', other: 'Somewhere else',
 };
 

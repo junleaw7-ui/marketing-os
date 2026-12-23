@@ -5,7 +5,7 @@
 // hovered (theme.css, .licon), the way lucide-animated's icons move on hover.
 // brandIcon(id): the app's own logo on its own colour (simple-icons, CC0),
 // for Instagram, Facebook, WhatsApp, Gmail and the rest. Shapes come from
-// icons-data.js. Apps with no free logo (LinkedIn, Lazada, a website) get a
+// icons-data.js. Apps with no free logo (Lazada, a website) get a
 // plain lettered or lucide badge instead, never a drawn copy of their logo.
 (function () {
   const DRAWN = /<(path|line|polyline|polygon|circle|rect|ellipse)\b/g;
@@ -27,7 +27,6 @@
     youtube: { bg: '#FF0000', fg: '#fff' },
     shopee: { bg: '#EE4D2D', fg: '#fff' },
     x: { bg: '#000', fg: '#fff' },
-    linkedin: { bg: '#0A66C2', fg: '#fff', text: 'in' },
     lazada: { bg: '#0F146D', fg: '#fff', text: 'Laz' },
     xiaohongshu: { bg: '#FF2442', fg: '#fff', text: '小' },
     website: { bg: '#161514', fg: '#fff', lucide: 'globe' },
@@ -64,7 +63,6 @@
     if (/gmail/.test(p)) return 'gmail';
     if (/email|newsletter|e-mail/.test(p)) return 'email';
     if (/tiktok/.test(p)) return 'tiktok';
-    if (/linkedin/.test(p)) return 'linkedin';
     if (/youtube/.test(p)) return 'youtube';
     if (/shopee/.test(p)) return 'shopee';
     if (/lazada/.test(p)) return 'lazada';

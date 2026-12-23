@@ -482,7 +482,7 @@ body.modal-open { overflow: hidden; }
 .pv-ig-cap { padding: 0 12px 4px; max-height: 220px; overflow: auto; }
 .pv-ig .pv-time { padding: 4px 12px 12px; }
 
-/* Facebook and LinkedIn */
+/* Facebook */
 .pv-fb-head { display: flex; align-items: center; gap: 10px; padding: 12px 12px 8px; }
 .pv-fb-head .pv-av { width: 40px; height: 40px; background: #1877f2; }
 .pv-fb-head small { display: flex; align-items: center; gap: 4px; color: #65676b; font-size: 12px; }
@@ -499,8 +499,6 @@ body.modal-open { overflow: hidden; }
 .pv-fb .pv-mwrap > img.pv-media { background: #f0f2f5; }
 .pv-fb-acts { display: flex; justify-content: space-around; padding: 6px 8px; border-top: 1px solid #e4e6eb; margin: 0 12px; color: #65676b; font-weight: 600; font-size: 13px; }
 .pv-fb-acts span { display: inline-flex; align-items: center; gap: 6px; padding: 6px; }
-.pv-li .pv-fb-head .pv-av { background: #0a66c2; border-radius: 6px; }
-.pv-li .pv-tag { color: #0a66c2; font-weight: 600; }
 
 /* WhatsApp */
 .pv-wa { background: #efeae2; }
@@ -590,7 +588,7 @@ body.modal-open { overflow: hidden; }
 .ib-st-sent { background: #e6f4ea; color: #137333; }
 .ib-st-done { background: #f1f3f4; color: #5f6368; }
 
-/* Chat-style list (WhatsApp, Instagram, Messenger, LinkedIn, other) */
+/* Chat-style list (WhatsApp, Instagram, Messenger, other) */
 .ib-line { display: flex; align-items: center; gap: 12px; padding: 10px 14px; }
 .ib-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; border-bottom: 1px solid #e9edef; padding-bottom: 10px; margin-bottom: -10px; }
 .ib-top, .ib-bot { display: flex; align-items: center; gap: 8px; }
@@ -615,9 +613,6 @@ body.modal-open { overflow: hidden; }
 .ib-app-facebook .ib-app-head { background: linear-gradient(90deg, #0099ff, #a033ff 60%, #ff5280); color: #fff; }
 .ib-row-facebook .ib-dot { background: #0866ff; }
 .ib-row-facebook .ib-body { border-bottom: 0; }
-.ib-app-linkedin .ib-app-head { background: #0a66c2; color: #fff; }
-.ib-row-linkedin .ib-av { border-radius: 50%; }
-.ib-row-linkedin .ib-dot { background: #0a66c2; }
 .ib-app-other .ib-app-head { background: #f1f3f4; }
 
 /* Gmail list */
@@ -671,7 +666,7 @@ body.modal-open { overflow: hidden; }
 .ib-chat-whatsapp .ib-out { background: #d9fdd3; }
 .ib-chat-whatsapp .ib-out .ib-btime svg { color: #53bdeb; }
 .ib-chat-whatsapp .ib-send { background: #008069; color: #fff; }
-.ib-chat-instagram .ib-chat-body, .ib-chat-facebook .ib-chat-body, .ib-chat-linkedin .ib-chat-body, .ib-chat-other .ib-chat-body { background: #fff; }
+.ib-chat-instagram .ib-chat-body, .ib-chat-facebook .ib-chat-body, .ib-chat-other .ib-chat-body { background: #fff; }
 .ib-chat-instagram .ib-bubble, .ib-chat-facebook .ib-bubble { border-radius: 18px; box-shadow: none; padding: 8px 12px 18px; }
 .ib-chat-instagram .ib-in, .ib-chat-facebook .ib-in { background: #efefef; }
 .ib-chat-instagram .ib-out { background: linear-gradient(135deg, #7b3fe4, #3797f0); color: #fff; }
@@ -681,9 +676,6 @@ body.modal-open { overflow: hidden; }
 .ib-chat-instagram .ib-send { background: none; color: #0064b0; }
 .ib-chat-facebook .ib-out { background: #0866ff; color: #fff; }
 .ib-chat-facebook .ib-send { background: #0866ff; color: #fff; }
-.ib-chat-linkedin .ib-in { background: #f3f2ef; }
-.ib-chat-linkedin .ib-out { background: #e7f0fa; }
-.ib-chat-linkedin .ib-send { background: #0a66c2; color: #fff; }
 .ib-chat-other .ib-in { background: #f1f3f4; }
 .ib-chat-other .ib-out { background: var(--tomato-soft); }
 .ib-chat-other .ib-send { background: var(--ink); color: var(--on-ink); }
@@ -742,7 +734,7 @@ html.dark .gm-label { background: #444; color: #e3e3e3; }
 html.dark .gm-reply { background: #2d2e30; box-shadow: none; }
 html.dark .gm-open .ib-reply { background: transparent; color: #e3e3e3; }
 html.dark .gm-open .ib-send { background: #a8c7fa; color: #062e6f; }
-/* Instagram, Messenger, LinkedIn dark */
+/* Instagram, Messenger dark */
 html.dark .ib-app-instagram, html.dark .ib-app-facebook { background: #000; }
 html.dark .ib-app-instagram .ib-app-head { background: #000; border-color: #262626; }
 html.dark .ib-row-instagram .ib-av { box-shadow: 0 0 0 2px #000, 0 0 0 4px #dc2743; }
@@ -750,10 +742,8 @@ html.dark .ib-chat-instagram .ib-chat-body, html.dark .ib-chat-facebook .ib-chat
 html.dark .ib-chat-instagram .ib-in { background: #262626; color: #f5f5f5; }
 html.dark .ib-chat-facebook .ib-in { background: #303030; color: #e4e6eb; }
 html.dark .ib-chat-instagram .ib-reply, html.dark .ib-chat-facebook .ib-reply { background: #000; border-color: #363636; }
-html.dark .ib-app-linkedin { background: #1b1f23; }
-html.dark .ib-chat-linkedin .ib-chat-body, html.dark .ib-chat-other .ib-chat-body { background: #1b1f23; }
-html.dark .ib-chat-linkedin .ib-in, html.dark .ib-chat-other .ib-in { background: #38434f; color: #e9e9e9; }
-html.dark .ib-chat-linkedin .ib-out { background: #004182; color: #e9e9e9; }
+html.dark .ib-chat-other .ib-chat-body { background: #1b1f23; }
+html.dark .ib-chat-other .ib-in { background: #38434f; color: #e9e9e9; }
 html.dark .ib-app-other .ib-app-head { background: #2a2a2a; }
 html.dark .ib-confirm { background: #2b2410; border-color: #e3e3e3; color: #e3e3e3; }
 html.dark html.dark .ib-warn { color: #ffb74d; }
@@ -2573,17 +2563,6 @@ html.dark .hm-step.is-bad { color: #161514; }
 .ibx-facebook .cv-time.is-new { color: #0654d1; }
 .ibx-facebook .ib-chat-facebook .ib-out { background: #0866ff; color: #fff; }
 .ibx-facebook .ib-chat-facebook .ib-send { background: #0866ff; color: #fff; }
-/* LinkedIn messaging */
-.ibx-linkedin { background: #fff; }
-.ibx-linkedin .ibx-list-head { border-bottom: 1px solid #e8e8e8; padding-bottom: 12px; }
-.ibx-linkedin .ibx-search { background: #edf3f8; border-radius: 4px; }
-.ibx-linkedin .cv-item { border-left: 3px solid transparent; }
-.ibx-linkedin .cv-item.on { background: #edf3f8; border-left-color: #0a66c2; }
-.ibx-linkedin .cv-body { border-bottom: 0; }
-.ibx-linkedin .cv-n { background: #0a66c2; }
-.ibx-linkedin .ibx-pane .ib-bubble { background: none; box-shadow: none; border-radius: 0; padding: 4px 0; align-self: stretch; border-top: 0; }
-.ibx-linkedin .ib-chat-linkedin .ib-out { color: #0a66c2; }
-.ibx-linkedin .ib-chat-linkedin .ib-send { background: #0a66c2; color: #fff; border-radius: 16px; }
 /* Gmail */
 .ibx-gmail { grid-template-columns: 420px minmax(0, 1fr); background: #f8fafd; }
 .ibx-gmail .ibx-list { background: #fff; }
@@ -2644,12 +2623,10 @@ html.dark .hm-step.is-bad { color: #161514; }
 .ibx-whatsapp .ib-chat .ib-compose, .ibx-whatsapp .ib-chat .ib-lead, .ibx-whatsapp .ib-chat .ib-tools { background: #f0f2f5; }
 .ibx-whatsapp .ib-chat .ib-tools { padding-bottom: 10px; }
 .ibx-list-head { justify-content: flex-start; text-align: left; }
-.ibx-linkedin .ibx-pane .ib-btime { position: static; display: block; text-align: left; margin-top: 2px; }
 /* The app chats in dark: each app's own dark colours, so no light text sits on a light pane. */
-html.dark .ibx, html.dark .ibx-list, html.dark .ibx-gmail .ibx-list, html.dark .ibx-gmail .ibx-pane, html.dark .ibx-linkedin { background: #1f1f1f; color: #e3e3e3; border-color: #333; }
+html.dark .ibx, html.dark .ibx-list, html.dark .ibx-gmail .ibx-list, html.dark .ibx-gmail .ibx-pane { background: #1f1f1f; color: #e3e3e3; border-color: #333; }
 html.dark .ibx-whatsapp, html.dark .ibx-whatsapp .ibx-list, html.dark .ibx-whatsapp .ibx-none { background: #111b21; }
 html.dark .ibx-instagram, html.dark .ibx-instagram .ibx-list, html.dark .ibx-facebook, html.dark .ibx-facebook .ibx-list { background: #000; }
-html.dark .ibx-linkedin, html.dark .ibx-linkedin .ibx-list { background: #1b1f23; }
 html.dark .ibx .ibx-list-head { color: #e9edef; border-color: #333; }
 html.dark .ibx .ibx-search, html.dark .ibx .ibx-search input { color: #c4c7c5; }
 html.dark .ibx .ibx-search { background: #2a2d30; }
@@ -2662,12 +2639,10 @@ html.dark .ibx-instagram .cv-item .ib-av { box-shadow: 0 0 0 2px #000, 0 0 0 4px
 html.dark .ibx .ib-chat-head { background: #1f1f1f; }
 html.dark .ibx-whatsapp .ib-chat-head, html.dark .ibx-whatsapp .ib-chat .ib-compose, html.dark .ibx-whatsapp .ib-chat .ib-lead, html.dark .ibx-whatsapp .ib-chat .ib-tools { background: #202c33; }
 html.dark .ibx-instagram .ib-chat-head, html.dark .ibx-facebook .ib-chat-head { background: #000; }
-html.dark .ibx-linkedin .ib-chat-head { background: #1b1f23; }
 html.dark .ibx-whatsapp .ibx-pane, html.dark .ibx-whatsapp .ibx-earlier { background-color: #0b141a; }
 html.dark .ibx-whatsapp .ibx-earlier .ib-in { background: #202c33; color: #e9edef; }
 html.dark .ibx-whatsapp .ibx-earlier .ib-out { background: #005c4b; color: #e9edef; }
 html.dark .ibx-instagram .ibx-earlier .ib-in, html.dark .ibx-facebook .ibx-earlier .ib-in { background: #262626; color: #f5f5f5; }
-html.dark .ibx-linkedin .ib-chat-linkedin .ib-out { color: #8fc3ff; }
 html.dark .ibx-gmail .ibx-earlier .ib-in { background: #2d2e30; color: #e3e3e3; }
 html.dark .ibx-gmail .gm-row { background: #1f1f1f; }
 html.dark .ibx-gmail .gm-row.is-unread { background: #2d2e30; }

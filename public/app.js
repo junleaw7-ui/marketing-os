@@ -228,7 +228,6 @@ const SEARCH_PAGES = [
   ['#/inbox?app=instagram', 'Instagram messages', 'Direct messages and comments from Instagram'],
   ['#/inbox?app=facebook', 'Messenger', 'Facebook Messenger messages'],
   ['#/inbox?app=gmail', 'Gmail', 'Emails from customers'],
-  ['#/inbox?app=linkedin', 'LinkedIn messages', 'LinkedIn messages pasted in'],
   ['#/posts', 'Plan this week', 'Plan the posts for the week'],
   ['#/calendar', 'Calendar', 'Every post on its day: planned, scheduled and posted'],
   ['#/results', 'Ads', 'Facebook and Instagram ads'],
@@ -817,7 +816,7 @@ const DASHBOARD_DEFS = [
 // The four ways to start a post. Each asks only what that kind of post needs,
 // and turns the answers into the brief. The post is added to this week's
 // posts (Posts page), then its tool opens with the brief and runs.
-const PLATFORMS_POST = ['Instagram', 'Facebook', 'TikTok', 'WhatsApp', 'LinkedIn'];
+const PLATFORMS_POST = ['Instagram', 'Facebook', 'TikTok', 'WhatsApp'];
 // "An Instagram post", "A Facebook post".
 const aOrAn = (word) => (/^[aeiou]/i.test(String(word || '')) ? 'An' : 'A');
 const PLATFORMS_VIDEO = ['Instagram Reels', 'TikTok', 'Facebook Reels', 'YouTube Shorts'];
@@ -886,7 +885,7 @@ const POST_STARTS = [
 ];
 
 // A company selling to other businesses (set at set up) gets its own starts.
-const PLATFORMS_COMPANY = ['LinkedIn', 'Email newsletter', 'Facebook', 'Company website'];
+const PLATFORMS_COMPANY = ['Email newsletter', 'Facebook', 'Company website'];
 const AUDIENCES_COMPANY = ['Customers and buyers', 'Suppliers and partners', 'Investors and shareholders', 'Everyone'];
 const companySkill = (v) => ({ 'Email newsletter': 'newsletter-and-broadcast', 'Company website': 'landing-page-copy' }[v.platform] || 'caption-writing');
 const companyPiece = (v) => ({
@@ -1597,8 +1596,8 @@ function priceListImport(panel, client, guard, reload) {
 
 // Platforms offered at set up, by kind of business (most used first).
 const ONBOARD_CHANNELS = {
-  shop: ['Instagram', 'Facebook', 'TikTok', 'WhatsApp', 'Online store', 'Shopee', 'Lazada', 'Xiaohongshu', 'Google Business', 'Email newsletter', 'LinkedIn'],
-  company: ['LinkedIn', 'Email newsletter', 'Company website', 'Facebook', 'Instagram', 'YouTube', 'WhatsApp'],
+  shop: ['Instagram', 'Facebook', 'TikTok', 'WhatsApp', 'Online store', 'Shopee', 'Lazada', 'Xiaohongshu', 'Google Business', 'Email newsletter'],
+  company: ['Email newsletter', 'Company website', 'Facebook', 'Instagram', 'YouTube', 'WhatsApp'],
 };
 const ONBOARD_KINDS = [
   { value: 'shop', label: 'A shop or service', hint: 'You sell to the public: customers walk in, order online or message you.' },
@@ -2277,7 +2276,7 @@ function postDashboard(url, body) {
 // Messages people sent the business. reply-and-route says what each one is
 // and who handles it, and drafts a reply; nothing is sent from here.
 
-const INBOX_CHANNELS = ['WhatsApp', 'Email', 'Instagram DM', 'Facebook Messenger', 'LinkedIn message', 'Phone call', 'Website form', 'Other'];
+const INBOX_CHANNELS = ['WhatsApp', 'Email', 'Instagram DM', 'Facebook Messenger', 'Phone call', 'Website form', 'Other'];
 const INBOX_STATUS = { new: 'New', drafted: 'Reply drafted', waiting: 'Waiting for your OK', replied: 'Replied', done: 'Done' };
 
 // The Reply part of a reply-and-route draft.
@@ -4462,7 +4461,7 @@ const postIsReady = (t) => t.stage !== 'failed' && (postRung(t) === 'done' || t.
 // The apps a post is for, as brand icon ids.
 function postApps(platform) {
   const s = String(platform || '').toLowerCase();
-  const ids = ['instagram', 'facebook', 'whatsapp', 'tiktok', 'linkedin', 'youtube', 'xiaohongshu', 'shopee', 'lazada'].filter((k) => s.includes(k));
+  const ids = ['instagram', 'facebook', 'whatsapp', 'tiktok', 'youtube', 'xiaohongshu', 'shopee', 'lazada'].filter((k) => s.includes(k));
   if (/email|newsletter|gmail/.test(s)) ids.push('email');
   return ids.length ? ids : ['website'];
 }

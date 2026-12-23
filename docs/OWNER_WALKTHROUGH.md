@@ -65,8 +65,8 @@ Two words mean yes: **Use this** accepts a step inside a post, and
      **Customers buy again**. You can change it later in **Settings → Main
      goal** (the owner's).
    - **2. Customers & channels**: **Who are your customers?**, tick the
-     **Platforms you use** (a company sees LinkedIn, email newsletter and
-     company website first). Optional: **Where customers order or ask** and
+     **Platforms you use** (a company sees email newsletter and company
+     website first). Optional: **Where customers order or ask** and
      **Your website**; both go straight into your business library.
    - **3. Voice & language**: **Three words for your vibe**, **Language**,
      **Words or phrases to avoid**.
@@ -160,8 +160,7 @@ post to open it on **Posts**.
 
 1. Click **New post** (top of Home or Posts, or in the menu), then
    **Promote an offer or product**.
-2. **Where will you post it?**: pick Instagram, Facebook, TikTok, WhatsApp or
-   LinkedIn.
+2. **Where will you post it?**: pick Instagram, Facebook, TikTok or WhatsApp.
 3. Fill in **What are you promoting?** (required), and if you want them in
    the post: **Price or deal**, **Dates**, **Anything else customers should
    know?**
@@ -231,7 +230,7 @@ What happens next depends on where it goes:
 - **Email**, with Gmail on: the same check, to the group you picked. It goes
   out from your Gmail, one email each.
 - **WhatsApp broadcast**: see **Who will receive it** below.
-- **LinkedIn, TikTok and the rest**: press the button to copy the words and
+- **TikTok and the rest**: press the button to copy the words and
   open the app, post it there, then click **Yes, it is posted**. At a time
   puts it on the calendar and **Needs you** reminds you.
 

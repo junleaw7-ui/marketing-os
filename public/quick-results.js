@@ -20,7 +20,7 @@
     wa: 'whatsapp', whatsapp: 'whatsapp',
     email: 'email', gmail: 'email',
     xhs: 'xiaohongshu', xiaohongshu: 'xiaohongshu', 小红书: 'xiaohongshu',
-    shopee: 'shopee', lazada: 'lazada', linkedin: 'linkedin',
+    shopee: 'shopee', lazada: 'lazada',
   };
   const STOP = new Set(['post', 'posts', 'the', 'a', 'an', 'on', 'for', 'and', 'with', 'got', 'had', 'has', 'have', 'its', 'it', 'our', 'my', 'of', 'in', 'at', 'to', 'yang', 'dan', 'untuk', 'reel', 'reels', 'story', 'video']);
   const words = (s) => String(s || '').toLowerCase().normalize('NFKC').match(/[\p{L}\p{N}]+/gu) || [];

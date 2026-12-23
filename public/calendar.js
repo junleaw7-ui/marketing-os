@@ -43,7 +43,7 @@
   // The apps a post is for, as brand icon ids.
   function appsOf(platform) {
     const s = String(platform || '').toLowerCase();
-    const ids = ['instagram', 'facebook', 'whatsapp', 'tiktok', 'linkedin', 'youtube', 'shopee', 'lazada'].filter((k) => s.includes(k));
+    const ids = ['instagram', 'facebook', 'whatsapp', 'tiktok', 'youtube', 'shopee', 'lazada'].filter((k) => s.includes(k));
     if (/email|newsletter|gmail/.test(s)) ids.push('email');
     return ids.length ? ids : ['website'];
   }

@@ -14,8 +14,8 @@
  */
 (() => {
   const esc = (s) => escapeHtml(String(s == null ? '' : s));
-  const APPS = ['instagram', 'facebook', 'tiktok', 'youtube', 'whatsapp', 'email', 'linkedin', 'shopee', 'lazada', 'xiaohongshu'];
-  const NAMES = { instagram: 'Instagram', facebook: 'Facebook', tiktok: 'TikTok', youtube: 'YouTube', whatsapp: 'WhatsApp', email: 'Email', linkedin: 'LinkedIn', shopee: 'Shopee', lazada: 'Lazada', xiaohongshu: 'Xiaohongshu', other: 'Other' };
+  const APPS = ['instagram', 'facebook', 'tiktok', 'youtube', 'whatsapp', 'email', 'shopee', 'lazada', 'xiaohongshu'];
+  const NAMES = { instagram: 'Instagram', facebook: 'Facebook', tiktok: 'TikTok', youtube: 'YouTube', whatsapp: 'WhatsApp', email: 'Email', shopee: 'Shopee', lazada: 'Lazada', xiaohongshu: 'Xiaohongshu', other: 'Other' };
   const ICON = { email: 'gmail' };
   const PERIODS = [['all', 'Any time'], ['30', 'Last 30 days'], ['90', 'Last 90 days']];
   const SORTS = [['new', 'Newest first'], ['views', 'Most views'], ['likes', 'Most likes'], ['comments', 'Most comments']];

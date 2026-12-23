@@ -85,7 +85,7 @@ async function step(name, fn) {
   await step('Messages: one menu row, the app buttons along the top', async () => {
     await page.goto(`${base}/#/inbox`);
     await page.waitForSelector('.ib-apps .ib-app');
-    assert.ok(await page.locator('.ib-apps .ib-app').count() >= 6);
+    assert.ok(await page.locator('.ib-apps .ib-app').count() >= 5); // Overview, WhatsApp, Instagram, Messenger, Gmail (LinkedIn taken out 23 Dec 2026)
   });
 
   await step('no script errors on the way', async () => {

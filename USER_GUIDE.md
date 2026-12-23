@@ -399,7 +399,7 @@ never posts twice by itself: look on the app first, then try again.
 Customer messages land here: emails from Gmail by themselves (every 15
 minutes while the dashboard is open, or click **Check Gmail now**),
 WhatsApp messages once that app is set up, or anything you paste with **+
-Add a message** (from Facebook, LinkedIn, a phone call). Each one gets a
+Add a message** (from Facebook, a phone call). Each one gets a
 drafted reply from your business library, with what kind of message it is
 and how urgent. If your library had no answer, a box says **Your library
 has no answer for: ...**: type it once and click **Save to library**, then

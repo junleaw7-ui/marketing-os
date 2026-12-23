@@ -14,13 +14,13 @@ replaces: Writing every caption from scratch instead of starting from a hook tha
 ## When to use this skill
 
 Use when a Malaysian SME owner needs a caption for a single social post
-(Instagram, Facebook, TikTok, or LinkedIn), starting from a chosen hook or
+(Instagram, Facebook or TikTok), starting from a chosen hook or
 topic. Works for any business selected on
 the dashboard, using that business's `BRAND.md`.
 
 ## Required inputs
 
-- Platform (any; most often Instagram, Facebook, TikTok or LinkedIn)
+- Platform (any; most often Instagram, Facebook or TikTok)
 - Topic or chosen hook (what the post is about, in the owner's own words)
 - Optional: language (any language or mix). If not given, follow the
   active `BRAND.md` style notes; if it says nothing, default to English.
@@ -51,7 +51,6 @@ Reels unless the records point elsewhere), and name it on the
    | Instagram | 50–150 words      | Visual-first; caption supports the photo          |
    | Facebook  | 40–120 words      | Conversational, like talking to regulars          |
    | TikTok    | Under 40 words    | Short; the video carries the message              |
-   | LinkedIn  | 80–200 words      | Professional but warm; one clear takeaway         |
 
 4. Language (any language or mix the owner asks for; these are the common ones):
    - **English**: plain, short sentences.
@@ -81,8 +80,8 @@ Reels unless the records point elsewhere), and name it on the
    something the brief describes as new. Don't add terms or conditions
    the brief didn't state, such as "no commitment", "limited slots",
    "free delivery", or "while stocks last".
-9. Hashtags: 3–8 for Instagram, 0–3 for Facebook and TikTok, 0–3 for
-   LinkedIn. Mix one or two local tags (e.g. a town such as #PetalingJaya,
+9. Hashtags: 3–8 for Instagram, 0–3 for Facebook and TikTok.
+   Mix one or two local tags (e.g. a town such as #PetalingJaya,
    or #MalaysianSME) with topic tags. Don't stuff.
 
 ## Connected apps

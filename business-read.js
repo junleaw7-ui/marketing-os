@@ -25,7 +25,7 @@ const FORM_KEYS = {
   industry: 'one of: Retail, F&B, Education, Wellness, Beauty, Services, Manufacturing, Agriculture & plantations, Other',
   offerings: 'what they sell, in one or two plain sentences',
   customers: 'who their customers are, in one plain sentence, only if the files say or clearly show it',
-  channels: 'platforms they are on, comma separated, from: Instagram, Facebook, TikTok, WhatsApp, Online store, Shopee, Lazada, Xiaohongshu, Google Business, Email newsletter, LinkedIn, Company website, YouTube',
+  channels: 'platforms they are on, comma separated, from: Instagram, Facebook, TikTok, WhatsApp, Online store, Shopee, Lazada, Xiaohongshu, Google Business, Email newsletter, Company website, YouTube',
   orderContact: 'where customers order or ask: phone, WhatsApp, email or address exactly as shown',
   website: 'their website address exactly as shown',
 };

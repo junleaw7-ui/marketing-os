@@ -7,7 +7,7 @@
  * - Email with Gmail on: the same, to the group picked on the card.
  * - WhatsApp broadcast: WhatsApp lets only its own app send to a broadcast
  *   list, so Send walks the owner through it: contacts, words, sent.
- * - Anything else (LinkedIn, TikTok, a Page not connected yet): the words
+ * - Anything else (TikTok, a Page not connected yet): the words
  *   are copied and the app opens. At a time is a reminder in Needs you.
  *   With TikTok connected, the video goes to its inbox as a draft first after
  *   one Approve (app-posts.js), and the person pastes the post's link once it
@@ -116,7 +116,7 @@
 
   /* ---- The button ---- */
   const APP_PAGES = [
-    [/linkedin/i, 'LinkedIn', 'https://www.linkedin.com/feed/'], [/tiktok/i, 'TikTok', 'https://www.tiktok.com/upload'],
+    [/tiktok/i, 'TikTok', 'https://www.tiktok.com/upload'],
     [/xiaohongshu|rednote|小红书/i, 'Xiaohongshu', 'https://creator.xiaohongshu.com/'], [/shopee/i, 'Shopee', 'https://seller.shopee.com.my/'],
     [/lazada/i, 'Lazada', 'https://sellercenter.lazada.com.my/'], [/instagram/i, 'Instagram', 'https://www.instagram.com/'],
     [/facebook/i, 'Facebook', 'https://www.facebook.com/'], [/youtube/i, 'YouTube', 'https://studio.youtube.com/'],

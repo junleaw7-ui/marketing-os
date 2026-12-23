@@ -113,7 +113,7 @@ function menuIsOn(it, route) {
  * say the same. The crumbs stagger in, each separator sliding in with its
  * crumb, and only when the trail changes. The last one is the page itself. */
 const GROUP_PAGE = { insights: '#/insights?tab=numbers', business: '#/posts' };
-const CHAT_NAME = { whatsapp: 'WhatsApp', instagram: 'Instagram', facebook: 'Messenger', gmail: 'Gmail', linkedin: 'LinkedIn', other: 'Other messages' };
+const CHAT_NAME = { whatsapp: 'WhatsApp', instagram: 'Instagram', facebook: 'Messenger', gmail: 'Gmail', other: 'Other messages' };
 function crumbsOf(route) {
   if (!state.businessChosen || route === '/' || route === '/welcome') return [];
   const list = [{ label: 'Home', href: '#/' }];
@@ -238,7 +238,7 @@ function chatAppsBar(current = '') {
   const btn = (key, href, label, icon, count) => `<a href="${href}" class="ib-app${current === key ? ' on' : ''}"${current === key ? ' aria-current="page"' : ''}>${icon}<span>${label}</span>${count ? `<span class="ib-app-n" data-count="${count}"${c[count] ? '' : ' hidden'}>${c[count] || ''}</span>` : ''}</a>`;
   return `<nav class="ib-apps" aria-label="Messages">
     ${btn('', '#/inbox', 'Overview', licon('layout-grid', 16), 'all')}
-    ${[['whatsapp', 'whatsapp'], ['instagram', 'instagram'], ['facebook', 'messenger'], ['gmail', 'gmail'], ['linkedin', 'linkedin']].map(([k, brand]) => btn(k, `#/inbox?app=${k}`, CHAT_NAME[k], brandIcon(brand, 16), k)).join('')}
+    ${[['whatsapp', 'whatsapp'], ['instagram', 'instagram'], ['facebook', 'messenger'], ['gmail', 'gmail']].map(([k, brand]) => btn(k, `#/inbox?app=${k}`, CHAT_NAME[k], brandIcon(brand, 16), k)).join('')}
   </nav>`;
 }
 
@@ -323,7 +323,6 @@ function inboxAppId(m) {
   if (/gmail|email/.test(ch)) return 'gmail';
   if (/insta/.test(ch)) return 'instagram';
   if (/facebook|messenger/.test(ch)) return 'facebook';
-  if (/linkedin/.test(ch)) return 'linkedin';
   return 'pasted';
 }
 

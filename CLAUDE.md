@@ -786,8 +786,10 @@ days, and the real dates beside them that open a two-month calendar for a
 custom range; This month, Last month and the quarters are shortcuts at the top
 of that calendar (23 Dec 2026, the owner's choice: they read almost the same as
 30 days), and the dates button then names the one picked. Each app opens as its own two-pane chat in
-that app's look (WhatsApp Web, Instagram and Messenger direct messages,
-LinkedIn messaging, which is pasted in). In Gmail, archive, read or unread,
+that app's look (WhatsApp Web, Instagram and Messenger direct messages;
+LinkedIn was taken out on 23 Dec 2026, the owner's choice: it does not suit
+the businesses it serves, and a pasted LinkedIn message now shows under Other
+messages). In Gmail, archive, read or unread,
 star and label change the real Gmail (`connectors/gmail/act.js`, IMAP with the
 App Password), only on a person's click and run by the server, never a model;
 Delete only takes the email off Marketing OS. Only tried with a stand-in mail

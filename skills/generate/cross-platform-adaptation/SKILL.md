@@ -2,7 +2,7 @@
 name: cross-platform-adaptation
 summary: Turns one finished post into versions for other platforms, keeping every fact the same.
 example: Turn this Instagram caption into a WhatsApp broadcast and a TikTok caption: "Ramadan evening sets are back from tonight! Stuffed pancake, dates and rose milk, RM15 per set, from 6pm. Walk in or WhatsApp to reserve."
-description: Turns one finished piece of a Malaysian SME's content (a caption, script, carousel, or broadcast) into versions for other platforms — Instagram, Facebook, TikTok, WhatsApp, LinkedIn, Xiaohongshu — keeping every fact the same, and suggests spacing them over 1-2 weeks. Use after content exists, not for new content.
+description: Turns one finished piece of a Malaysian SME's content (a caption, script, carousel, or broadcast) into versions for other platforms — Instagram, Facebook, TikTok, WhatsApp, Xiaohongshu — keeping every fact the same, and suggests spacing them over 1-2 weeks. Use after content exists, not for new content.
 tier: fully-autonomous
 stage: generate
 buildsOn: video-production
@@ -21,10 +21,10 @@ it reworked for other platforms, so each version suits where it's posted.
 - The original content (pasted, or attached with "Reference a prior draft")
 - The original platform
 - Target platforms: Instagram / Facebook / TikTok / WhatsApp broadcast or
-  Status / LinkedIn / Xiaohongshu (XHS)
+  Status / Xiaohongshu (XHS)
   (another platform the owner names, such as Telegram or X, also works;
   treat it like a short Facebook text post)
-- Optional: language per platform (e.g. English on LinkedIn, mixed on
+- Optional: language per platform (e.g. English on Facebook, mixed on
   TikTok, Chinese on XHS). If not given, follow the active `BRAND.md`.
 
 If the original content or target platforms are missing, ask for them
@@ -45,13 +45,12 @@ instead of guessing.
    | Facebook   | Conversational, like talking to regulars; 0-3 hashtags                       |
    | TikTok     | Turn it into a short video idea or script outline; ad text under 100 characters |
    | WhatsApp   | Short broadcast that names the business first; ends with an opt-out line    |
-   | LinkedIn   | Professional and warm; one clear takeaway; suits B2B or hiring topics        |
    | XHS        | Practical, review-style note with a title and tips; often in Chinese          |
 
 4. Give each version its own opening line rather than repeating the
    original's.
-5. Flag when a platform doesn't suit the content (e.g. a casual promo on
-   LinkedIn) instead of forcing it, and suggest skipping it.
+5. Flag when a platform doesn't suit the content (e.g. a bare price promo on
+   XHS, where readers expect a practical note) instead of forcing it, and suggest skipping it.
 6. If the owner wants Chinese for XHS but the brand guide doesn't cover
    it, note that Chinese drafts should be checked by the owner for tone.
 7. Suggest an order and spacing across 1-2 weeks so the same content
@@ -95,11 +94,11 @@ Suggested order: [e.g. Day 1 Instagram, Day 3 WhatsApp, Day 7 Facebook]
 
 **Input:** Original (Instagram caption): "Starting Monday, our weekday
 breakfast set: kaya butter toast, two half-boiled eggs and kopi, RM9.90,
-8am-11am. Jom singgah!" Targets: WhatsApp, Facebook, LinkedIn.
+8am-11am. Jom singgah!" Targets: WhatsApp, Facebook, XHS.
 
 **Output:**
 ```
-Cross-Platform Adaptation — Instagram to WhatsApp, Facebook, LinkedIn
+Cross-Platform Adaptation — Instagram to WhatsApp, Facebook, XHS
 Original: Instagram caption announcing the RM9.90 weekday breakfast set from Monday
 Facts kept: RM9.90; kaya butter toast, two half-boiled eggs, kopi; weekdays 8am-11am; starts Monday
 
@@ -110,7 +109,7 @@ Reply STOP if you'd prefer not to get updates from us.
 Facebook:
 New for weekday mornings: kaya butter toast, two half-boiled eggs and kopi, RM9.90. Starting Monday, 8am to 11am. Jom singgah before work!
 
-Skip: LinkedIn — a breakfast promo doesn't suit it; keep LinkedIn for hiring or business news.
+Skip: XHS — a short price announcement doesn't suit it; XHS readers expect a practical, review-style note, so wait until there is more to share.
 Suggested order: Day 1 Instagram, Day 2 WhatsApp, Day 5 Facebook
 ```
 

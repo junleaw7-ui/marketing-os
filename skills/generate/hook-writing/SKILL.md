@@ -20,7 +20,7 @@ from before writing the full caption, video script, or carousel.
 ## Required inputs
 
 - What the post is about, in the owner's own words
-- Platform: Instagram / Facebook / TikTok / LinkedIn / WhatsApp
+- Platform: Instagram / Facebook / TikTok / WhatsApp
 - Optional: language (English / BM / mixed). If not given, follow the
   active `BRAND.md`.
 - Optional: real details to use (prices, dates, a customer comment, a

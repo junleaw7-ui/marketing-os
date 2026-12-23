@@ -166,8 +166,8 @@ Taking over the project: read "Next person: start here" at the end of
     post**, which offers starts that follow the kind of business set at set up: a
     shop gets offer, news, short video, answer a customer; a company
     selling to other businesses gets company news, report,
-    supplier/partner information, handle an enquiry (LinkedIn, email
-    newsletter, Facebook, company website). Each asks a few labelled
+    supplier/partner information, handle an enquiry (email newsletter,
+    Facebook, company website). Each asks a few labelled
     questions that build the brief, which is saved on the post; the owner
     lands on Posts, where the card writes the words.
   - **Posts**: this week's posts as short rows (`plans.js`),

@@ -76,7 +76,7 @@ me** on Insights → Trends). Then you look for trends yourself:
 
 - Search the public web (up to 6 searches), Malaysia first: TikTok and
   Reels formats and sounds, posts people share on Facebook, topics people
-  talk about, and for a company LinkedIn and industry news.
+  talk about, and for a company industry news.
 - Keep only trends with more than one account doing them, or say the
   evidence is one post. Every trend needs at least one link from your
   search results; the dashboard drops any trend whose link was not in the

@@ -1,7 +1,7 @@
 /* ---------- Post preview: the post as each app shows it ----------
  * Left side of a post card. One tab per app the post goes on; each draws
  * that app's own frame (Instagram, Facebook, WhatsApp, Gmail, TikTok-style
- * vertical video, LinkedIn, a web page) with the business's name, the
+ * vertical video, a web page) with the business's name, the
  * picture and the words. The words follow the editor as the owner types.
  * Nothing here is a number: no likes or views are drawn.
  */
@@ -29,7 +29,6 @@
     if (/reel|tiktok|short|youtube|stor(y|ies)/.test(p)) return 'vertical';
     if (/whatsapp/.test(p)) return 'whatsapp';
     if (/email|newsletter|gmail/.test(p)) return 'email';
-    if (/linkedin/.test(p)) return 'linkedin';
     if (/facebook/.test(p)) return 'facebook';
     if (/insta/.test(p)) return 'instagram';
     return 'web';
@@ -85,18 +84,15 @@
           <div class="pv-time">Just now</div>
         </div>`;
     }
-    if (kind === 'facebook' || kind === 'linkedin') {
-      const li = kind === 'linkedin';
+    if (kind === 'facebook') {
       return `
-        <div class="pv pv-fb${li ? ' pv-li' : ''}">
-          <div class="pv-fb-head">${av}<div><b>${esc(name)}</b><small>${li ? 'Company page · now' : `Just now · ${licon('globe', 11)}`}</small></div><span class="pv-more">${licon('ellipsis', 18)}</span></div>
+        <div class="pv pv-fb">
+          <div class="pv-fb-head">${av}<div><b>${esc(name)}</b><small>Just now · ${licon('globe', 11)}</small></div><span class="pv-more">${licon('ellipsis', 18)}</span></div>
           ${text && linesOf(text) > FB_LINES
             ? `<div class="pv-fb-text is-cut" style="--pv-lines:${FB_LINES}">${body}</div><button type="button" class="pv-seemore" data-pv-seemore aria-expanded="false">See more</button>`
             : `<div class="pv-fb-text">${body}</div>`}
           ${mediaHtml(t, 'pv-media pv-wide')}
-          <div class="pv-fb-acts">${li
-            ? `<span>${licon('thumbs-up', 17)} Like</span><span>${licon('message-square', 17)} Comment</span><span>${licon('repeat', 17)} Repost</span><span>${licon('send', 17)} Send</span>`
-            : `<span>${licon('thumbs-up', 17)} Like</span><span>${licon('message-circle', 17)} Comment</span><span>${licon('share-2', 17)} Share</span>`}</div>
+          <div class="pv-fb-acts"><span>${licon('thumbs-up', 17)} Like</span><span>${licon('message-circle', 17)} Comment</span><span>${licon('share-2', 17)} Share</span></div>
         </div>`;
     }
     if (kind === 'whatsapp') {

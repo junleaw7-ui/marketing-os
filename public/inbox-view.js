@@ -3,8 +3,8 @@
  * standard (sla.js on the server): waiting, late, on time and the typical
  * reply, by app, and the chats that need a reply first. Each app (?app=)
  * opens in that app's own look: its chat list on the left and the open chat
- * on the right (WhatsApp Web, Instagram and Messenger direct messages,
- * LinkedIn messaging, which is pasted in), and Gmail with its own icons
+ * on the right (WhatsApp Web, Instagram and Messenger direct messages),
+ * and Gmail with its own icons
  * (archive, read or unread, star, label), which change the real Gmail.
  *
  * Send: a message read from Gmail or from the linked WhatsApp number is
@@ -21,13 +21,12 @@
     whatsapp: { name: 'WhatsApp', brand: 'whatsapp' },
     instagram: { name: 'Instagram', brand: 'instagram' },
     facebook: { name: 'Messenger', brand: 'messenger' },
-    linkedin: { name: 'LinkedIn', brand: 'linkedin' },
     other: { name: 'Other messages', brand: 'pasted' },
   };
-  const ORDER = ['whatsapp', 'gmail', 'instagram', 'facebook', 'linkedin', 'other'];
+  const ORDER = ['whatsapp', 'gmail', 'instagram', 'facebook', 'other'];
   const OPEN_APP = {
     whatsapp: 'https://web.whatsapp.com/', instagram: 'https://www.instagram.com/direct/inbox/',
-    facebook: 'https://www.messenger.com/', linkedin: 'https://www.linkedin.com/messaging/', gmail: 'https://mail.google.com/',
+    facebook: 'https://www.messenger.com/', gmail: 'https://mail.google.com/',
     other: '',
   };
   const DAY_MS = 24 * 3600 * 1000;
@@ -53,7 +52,6 @@
     if (/gmail|email/.test(ch)) return 'gmail';
     if (/insta/.test(ch)) return 'instagram';
     if (/facebook|messenger/.test(ch)) return 'facebook';
-    if (/linkedin/.test(ch)) return 'linkedin';
     return 'other';
   }
   const canSend = (m) => ['gmail', 'whatsapp', 'instagram', 'messenger'].includes(m.source) && Boolean(m.replyTo);
@@ -375,7 +373,7 @@
         <div><h1 class="page-title">${esc(name)}</h1></div>
         <div class="ib-head-tools">
           ${mail && gmail ? `<button type="button" class="secondary-btn" id="ib-gmail">${licon('refresh-cw', 16)} Check Gmail</button><span class="inbox-meta" id="ib-gmail-note"></span>` : ''}
-          <button type="button" class="run-btn" id="ib-add-btn">${licon('plus', 16)} ${only === 'linkedin' ? 'Paste a LinkedIn message' : 'Add a message'}</button>
+          <button type="button" class="run-btn" id="ib-add-btn">${licon('plus', 16)} Add a message</button>
         </div>
       </div>
       ${chatAppsBar(only)}
@@ -730,8 +728,8 @@
   // Paste a message from anywhere: pick the app by its icon.
   function openAddMessage(view, client, rerender) {
     const only = new URLSearchParams(location.hash.split('?')[1] || '').get('app') || '';
-    const CH = [['WhatsApp', 'whatsapp'], ['Email', 'gmail'], ['Instagram DM', 'instagram'], ['Facebook Messenger', 'messenger'], ['LinkedIn message', 'linkedin'], ['Phone call', 'pasted'], ['Website form', 'website'], ['Other', 'pasted']];
-    let channel = ({ whatsapp: 'WhatsApp', gmail: 'Email', instagram: 'Instagram DM', facebook: 'Facebook Messenger', linkedin: 'LinkedIn message' })[only] || 'WhatsApp';
+    const CH = [['WhatsApp', 'whatsapp'], ['Email', 'gmail'], ['Instagram DM', 'instagram'], ['Facebook Messenger', 'messenger'], ['Phone call', 'pasted'], ['Website form', 'website'], ['Other', 'pasted']];
+    let channel = ({ whatsapp: 'WhatsApp', gmail: 'Email', instagram: 'Instagram DM', facebook: 'Facebook Messenger' })[only] || 'WhatsApp';
     const mdl = openModal({
       title: 'Add a message', size: 'md',
       html: `
