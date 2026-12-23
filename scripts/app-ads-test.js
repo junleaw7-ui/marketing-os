@@ -212,7 +212,9 @@ const googleAd = (f = {}) => ({ app: 'google', link: YT, landing: 'https://aphai
     const bud = ops.find(([w]) => w === 'campaignBudgets')[1].create;
     check('a total budget in micros with CUSTOM_PERIOD', bud.period === 'CUSTOM_PERIOD' && bud.totalAmountMicros === '60000000');
     const camp = ops.find(([w, o]) => w === 'campaigns' && o.create)[1].create;
-    check('the campaign is made paused with an end date, then switched on last', camp.status === 'PAUSED' && camp.endDate && ops[ops.length - 1][0] === 'campaigns' && ops[ops.length - 1][1].update.status === 'ENABLED');
+    check('the campaign is made paused with an end date, then switched on last', camp.status === 'PAUSED' && /^\d{4}-\d\d-\d\d 23:59:59$/.test(camp.endDateTime) && !camp.endDate && ops[ops.length - 1][0] === 'campaigns' && ops[ops.length - 1][1].update.status === 'ENABLED');
+    check('Malaysia only, set on the ad group', ops.some(([w, o]) => w === 'adGroupCriteria' && ((o.create || {}).location || {}).geoTargetConstant === 'geoTargetConstants/2458') && !ops.some(([w]) => w === 'campaignCriteria'));
+    check('Google writes no text over the video', ops.some(([w, o]) => w === 'adGroupAds' && ((o.create || {}).adGroupAdAssetAutomationSettings || []).some((x) => x.assetAutomationType === 'OVERLAY_TEXT_ON_VIDEOS' && x.assetAutomationStatus === 'OPTED_OUT')));
     check('it shows the YouTube video', ops.some(([w, o]) => w === 'assets' && ((o.create || {}).youtubeVideoAsset || {}).youtubeVideoId === 'abcdefghijk'));
     check('it counts against the pot', budget.status('').test.left === 440);
     check('the preview shows the headline and where people go', /Dry hair\? Start here/.test(r.action.preview) && /aphair\.my\/shop/.test(r.action.preview));

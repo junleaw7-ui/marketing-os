@@ -4,7 +4,8 @@
 // spent and zero shown: numbers are never made up.
 //
 // Strict where a mistake would cost money: a total budget must have
-// CUSTOM_PERIOD, a campaign must be made paused and have an end date.
+// CUSTOM_PERIOD, a campaign must be made paused and have an end date. It also
+// refuses the field names Google removed in v23 and a place on the campaign.
 const fs = require('fs');
 const path = require('path');
 const { writeSafe } = require('../../safe-write');
@@ -34,7 +35,9 @@ function createGooglePretend({ file = '', currency = 'MYR', status = 'ENABLED' }
       }
       const c = op.create || {};
       if (what === 'campaignBudgets' && (c.period !== 'CUSTOM_PERIOD' || !/^\d+$/.test(c.totalAmountMicros || ''))) return bad('A total budget needs CUSTOM_PERIOD and whole micros.');
-      if (what === 'campaigns' && (c.status !== 'PAUSED' || !c.endDate || !nodes[c.campaignBudget])) return bad('A campaign must be made paused, with a budget and an end date.');
+      if (what === 'campaigns' && (c.status !== 'PAUSED' || !/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/.test(c.endDateTime || '') || !nodes[c.campaignBudget])) return bad('A campaign must be made paused, with a budget and an end date.');
+      if (what === 'campaigns' && (c.startDate || c.endDate)) return bad('startDate and endDate were removed. Use startDateTime and endDateTime.');
+      if (what === 'campaignCriteria' && c.location) return bad('Demand Gen takes its location on the ad group.');
       if (what === 'adGroupAds' && !((c.ad || {}).demandGenVideoResponsiveAd || {}).videos) return bad('The ad needs a video.');
       n += 1;
       const resourceName = `customers/${customer}/${what}/${n}`;
@@ -52,7 +55,7 @@ function createGooglePretend({ file = '', currency = 'MYR', status = 'ENABLED' }
     if (!c) return bad('Unknown campaign.');
     const b = nodes[c.campaignBudget] || {};
     return json({ results: [{
-      campaign: { resourceName: name, status: c.status, endDate: c.endDate, primaryStatus: c.status === 'ENABLED' ? 'ELIGIBLE' : 'PAUSED' },
+      campaign: { resourceName: name, status: c.status, endDateTime: c.endDateTime, primaryStatus: c.status === 'ENABLED' ? 'ELIGIBLE' : 'PAUSED' },
       campaignBudget: { totalAmountMicros: b.totalAmountMicros, period: b.period },
       metrics: { costMicros: '0', impressions: '0' },
     }] });

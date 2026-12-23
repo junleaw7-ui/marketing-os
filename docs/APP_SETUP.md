@@ -121,10 +121,11 @@ Two separate things, each with its own keys.
 
 **Ads (a YouTube video shown as a Demand Gen ad, with a total budget and an end date).** Starts in **Test**.
 
-1. A Google Ads account in ringgit, a developer token (GOOGLE_ADS_DEVELOPER_TOKEN), the account's 10-digit id (GOOGLE_ADS_CUSTOMER_ID) and a refresh key with the adwords scope (GOOGLE_ADS_REFRESH_TOKEN). A manager account also needs GOOGLE_ADS_LOGIN_CUSTOMER_ID.
+1. A Google Ads account in ringgit, the account's 10-digit id (GOOGLE_ADS_CUSTOMER_ID) and a refresh key with the adwords scope (GOOGLE_ADS_REFRESH_TOKEN). A manager account also needs GOOGLE_ADS_LOGIN_CUSTOMER_ID.
 2. Restart, set YouTube's cap in Settings → Ads and choose **Real**.
 3. Advertise asks for the video's link, where people go when they tap, a headline, one line, and the logo from Photos & videos. At least 3 days.
-4. Check the API version (GOOGLE_ADS_API_VERSION, default v21) and field names in `connectors/google-ads/api.js` before the first Real ad: only tried against the pretend Google.
+4. A real account needs **Explorer** access: Google Cloud → Google Ads API → Access levels → Apply for access. Google no longer uses developer tokens.
+5. The API version (GOOGLE_ADS_API_VERSION, default v26) and the field names in `connectors/google-ads/api.js` were checked against Google's published schema on 23 Dec 2026. No Real ad has been made yet, so start with a small one.
 
 ## Shopee, Lazada, Xiaohongshu ads
 
