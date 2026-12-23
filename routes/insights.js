@@ -291,7 +291,7 @@ module.exports = function insightsRoutes(d) {
     try {
       const n = await d.DASH.numbers(b, { period: 'last_90', compare: 'none' });
       if (!n.error) {
-        posts = (n.table || []).map((p) => ({ day: p.day, platform: p.platform, kind: p.format, topic: p.topic, results: { views: p.views, likes: p.likes, comments: p.comments } }));
+        posts = (n.table || []).map((p) => ({ day: p.day, platform: p.platform, kind: p.format, topic: p.topic, results: { views: p.views, sent: p.sent, likes: p.likes, comments: p.comments } }));
         money = ((n.funnel && n.funnel.money) || []).filter((m) => typeof m.now === 'number');
         goal = n.goal || '';
       }

@@ -7,6 +7,7 @@ const LOGO = require('../logo');
 const LIBIMPORT = require('../library-import');
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 
 module.exports = function onboardingRoutes(d) {
   const router = express.Router();
@@ -44,7 +45,12 @@ module.exports = function onboardingRoutes(d) {
   }
 
   function slugifyBusinessName(name) {
-    return name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40).replace(/-+$/, '');
+    const plain = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40).replace(/-+$/, '');
+    // A name written in Chinese, Tamil or Jawi has no a-z to make a folder
+    // name from (23 Dec 2026: such a business was refused at the last step).
+    // It gets a short code of its own; the page still shows the real name.
+    if (!plain && /[\p{L}\p{N}]/u.test(name)) return `business-${crypto.createHash('sha256').update(name.trim().normalize('NFKC')).digest('hex').slice(0, 8)}`;
+    return plain;
   }
 
   function formatOnboardAnswers(answers) {

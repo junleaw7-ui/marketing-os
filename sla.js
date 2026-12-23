@@ -86,6 +86,10 @@ function summary(messages, rawSla, { now = Date.now(), from = 0, to = Infinity }
   }
   const repliedRows = rows.filter((r) => !r.waiting);
   const onTime = repliedRows.filter((r) => !r.late).length;
+  // Of the messages whose time is up: replied to, or still waiting past the
+  // standard (23 Dec 2026: 2 replies on time and 10 left waiting read 100%).
+  const lateWaiting = rows.filter((r) => r.waiting && r.late).length;
+  const judged = repliedRows.length + lateWaiting;
   const apps = ['whatsapp', 'instagram', 'facebook', 'gmail', 'other'];
   const byApp = apps.map((app) => {
     const mine = rows.filter((r) => r.app === app);
@@ -96,11 +100,12 @@ function summary(messages, rawSla, { now = Date.now(), from = 0, to = Infinity }
     sla,
     waiting: rows.filter((r) => r.waiting).length,
     late: rows.filter((r) => r.late).length,
-    lateWaiting: rows.filter((r) => r.waiting && r.late).length,
+    lateWaiting,
     replied: repliedRows.length,
     onTime,
-    // null when nothing was replied to yet: shown as "–", never 0%.
-    onTimePct: repliedRows.length ? Math.round((onTime / repliedRows.length) * 100) : null,
+    judged,
+    // null when no message's time is up yet: shown as "–", never 0%.
+    onTimePct: judged ? Math.round((onTime / judged) * 100) : null,
     typical: median(repliedRows.map((r) => r.mins)),
     byApp,
     // Waiting, the ones closest to (or past) the standard first.

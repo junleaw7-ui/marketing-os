@@ -298,7 +298,7 @@
       ${DATE_RANGE.html(q, { periods: ['this_month', 'last_month'] })}
       <div class="kpi-row ms-kpis">
         <div class="kpi${s.lateWaiting ? ' is-bad' : ''}"><div class="l">Waiting now</div><div class="n">${s.waiting}</div><div class="t">${s.lateWaiting ? `${s.lateWaiting} past the standard` : 'None past the standard'}</div></div>
-        <div class="kpi"><div class="l">Replied on time</div><div class="n">${s.onTimePct === null ? '–' : `${s.onTimePct}%`}</div><div class="t">${s.replied ? `${s.onTime} of ${s.replied} replies` : 'No replies yet'}</div></div>
+        <div class="kpi"><div class="l">Replied on time</div><div class="n">${s.onTimePct === null ? '–' : `${s.onTimePct}%`}</div><div class="t">${s.judged ? `${s.onTime} of ${s.judged} messages` : 'No replies yet'}</div></div>
         <div class="kpi"><div class="l">Typical reply time</div><div class="n">${fmtMins(s.typical)}</div><div class="t">In opening hours</div></div>
         <div class="kpi${s.late ? ' is-bad' : ''}"><div class="l">Late</div><div class="n">${s.late}</div><div class="t">Waiting or replied past ${fmtMins(s.sla.minutes)}</div></div>
       </div>
@@ -314,12 +314,7 @@
             { label: 'On time', value: s.onTime, color: COL.ok },
             { label: 'Replied late', value: s.replied - s.onTime, color: COL.late },
             { label: 'Waiting', value: s.waiting, color: COL.wait },
-          ], (() => {
-            // The share of every message here answered on time: waiting ones
-            // count against it, so 10 late of 13 never reads 100% (22 Dec 2026).
-            const all = s.replied + s.waiting;
-            return { center: all ? `${Math.round((s.onTime / all) * 100)}%` : '–', sub: 'answered on time' };
-          })())}
+          ], { center: s.onTimePct === null ? '–' : `${s.onTimePct}%`, sub: 'answered on time' })}
         </section>
       </div>
       <section class="ic-card ms-needs">

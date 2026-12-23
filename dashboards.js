@@ -22,6 +22,7 @@ const crypto = require('crypto');
 const R = require('./ranges');
 const SCOUT = require('./scout');
 const FUNNEL = require('./funnel');
+const SLA = require('./sla');
 
 const MAX_TOPICS = 8;
 const MAX_TOPIC_LEN = 40;
@@ -163,7 +164,7 @@ function followersIn(readings, range) {
   };
 }
 
-function createDashboards({ root, clientsDir, inbox, plans, postResults, insights, connectors, audience = () => ({}), lastRead = () => '', contacts = () => [], purchases = async () => null, goalOf = () => '', now = () => new Date() }) {
+function createDashboards({ root, clientsDir, inbox, plans, postResults, insights, connectors, audience = () => ({}), lastRead = () => '', contacts = () => [], purchases = async () => null, goalOf = () => '', slaOf = () => null, now = () => new Date() }) {
   function fileFor(business, name) {
     if (!business) return path.join(root, 'memory', name);
     if (!/^[a-z0-9-]+$/.test(business)) throw new Error('Unknown business.');
@@ -245,7 +246,8 @@ function createDashboards({ root, clientsDir, inbox, plans, postResults, insight
     const fromInbox = messages.map((m) => ({
       key: `m:${m.id}`, source: 'inbox', day: R.dayOf(m.receivedAt), channel: m.channel || m.source || 'Other', from: m.from || '',
       text: m.subject ? `${m.subject}: ${m.text}` : m.text, status: m.status || 'new', topic: tags[`m:${m.id}`] || '',
-      replyHours: m.repliedAt && m.receivedAt ? Math.max(0, (Date.parse(m.repliedAt) - Date.parse(m.receivedAt)) / 3600000) : null,
+      // In opening hours, as Messages counts it (23 Dec 2026: 15 min there, 6.3 h here).
+      replyHours: m.status === 'replied' && m.repliedAt && m.receivedAt ? SLA.workMinutes(Date.parse(m.receivedAt), Date.parse(m.repliedAt), slaOf(business)) / 60 : null,
     }));
     // An enquiry written down that is also in Messages (same day, app and
     // words) is one message, not two: the one in Messages is kept.
@@ -334,7 +336,7 @@ function createDashboards({ root, clientsDir, inbox, plans, postResults, insight
         waiting: inNow.filter((i) => i.source === 'inbox' && ['new', 'drafted'].includes(i.status)).length,
         // Hours from a message coming in to the reply going out, middle value
         // of the messages replied to in this range (Inbox only).
-        replyHours: (() => { const h = median(inNow.map((i) => i.replyHours).filter((x) => typeof x === 'number' && !Number.isNaN(x))); return h === null ? null : Math.round(h * 10) / 10; })(),
+        replyHours: (() => { const h = median(inNow.map((i) => i.replyHours).filter((x) => typeof x === 'number' && !Number.isNaN(x))); return h === null ? null : Math.round(h * 100) / 100; })(),
         replied: inNow.filter((i) => typeof i.replyHours === 'number').length,
         topTopic: byTopic.find((x) => x.now > 0 && x.name !== OTHER) || null,
         topChannel: byChannel.find((x) => x.now > 0) || null,
@@ -589,7 +591,7 @@ function createDashboards({ root, clientsDir, inbox, plans, postResults, insight
       byWeekday, byFormat,
       table: nowPosts.slice().sort((a, b) => b.day.localeCompare(a.day)).map((p) => ({
         id: p.id, day: p.day, platform: p.platform || '', topic: p.topic, campaign: p.campaign || '', format: formatOf(p),
-        views: has(p, 'views') ? p.results.views : null, likes: has(p, 'likes') ? p.results.likes : null, comments: has(p, 'comments') ? p.results.comments : null,
+        views: has(p, 'views') ? p.results.views : null, sent: has(p, 'sent') ? p.results.sent : null, likes: has(p, 'likes') ? p.results.likes : null, comments: has(p, 'comments') ? p.results.comments : null,
         rate: engagementRate([p]), source: p.results ? (p.fromPage ? 'page' : p.results.source) : '',
       })),
       byPlatform,

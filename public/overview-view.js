@@ -289,10 +289,11 @@
       const r = post && post.results;
       const typed = r && r.source === 'owner';
       const own = typed ? r : {};
-      const val = (k) => (has(own[k]) ? esc(own[k]) : '');
+      const val = (k) => { const n = k === 'views' && has(own.sent) ? own.sent : own[k]; return has(n) ? esc(n) : ''; };
       const sub = [`${x.platform || 'Post'}${x.format === 'Words only' ? '' : ` ${x.format.toLowerCase()}`}, ${shortX(x.day)}`, has(x.likes) ? count(x.likes, 'like') : '', has(x.comments) ? count(x.comments, 'comment') : ''].filter(Boolean).join(' · ');
-      const views = has(x.views) ? `<span class="ov-views"><b>${NUM(x.views)}</b><small>${/whatsapp|email/i.test(x.platform) ? 'sent to' : 'views'}</small></span>`
-        : x.source || !post ? '<span class="ov-views"><small>No views yet</small></span>' : '';
+      const views = has(x.sent) ? `<span class="ov-views"><b>${NUM(x.sent)}</b><small>sent to</small></span>`
+        : has(x.views) ? `<span class="ov-views"><b>${NUM(x.views)}</b><small>views</small></span>`
+        : (x.source || !post) && !/whatsapp|email/i.test(x.platform) ? '<span class="ov-views"><small>No views yet</small></span>' : '';
       // Numbers read from the app are never typed over.
       const edit = !post || (r && !typed) ? '' : r
         ? `<button type="button" class="dt-icon" data-edit aria-expanded="false" aria-label="Change the numbers" title="Change the numbers">${licon('pencil', 15)}</button>`
@@ -330,7 +331,7 @@
     const pp = v.posts;
     const kpis = list.length ? `<div class="ov-nums">
       ${numCard('Posts out', NUM(pp.out.now), v.compare && has(pp.out.before) ? `${NUM(pp.out.before)} before` : count(pp.out.now, 'post'))}
-      ${numCard('With numbers', `${NUM(pp.withViews)} of ${NUM(pp.out.now)}`, missing ? `${NUM(missing)} still to add` : 'All have numbers')}
+      ${numCard('With numbers', `${NUM(pp.measured)} of ${NUM(pp.out.now)}`, missing ? `${NUM(missing)} still to add` : 'All have numbers')}
       ${numCard('Views a post', has(v.viewsPerPost.now) ? NUM(v.viewsPerPost.now) : null, has(v.viewsPerPost.now) ? `Over ${count(pp.withViews, 'post')}` : 'No numbers yet')}
       ${numCard('Likes and comments', has(v.engagement.now) ? NUM(v.engagement.now) : null, has(v.engagementRate.now) ? `${PCT1(v.engagementRate.now)} of views` : 'No numbers yet')}
     </div>` : '';
@@ -430,7 +431,7 @@
       ${numCard('Customer messages', NUM(n), v.compare && has(k.messages.before) ? `${NUM(k.messages.before)} before` : 'In these days', logosHtml(v.byChannel.filter((x) => x.now).map((x) => x.name)))}
       ${numCard('Waiting for a reply', NUM(k.waiting), k.waiting ? '<a href="#/inbox">Open Messages</a>' : 'None waiting')}
       ${numCard('Replied', NUM(k.replied), 'With a reply sent')}
-      ${numCard('Typical reply', has(k.replyHours) ? HOURS(k.replyHours) : null, has(k.replyHours) ? 'From message to reply' : 'No replies in these days')}
+      ${numCard('Typical reply', has(k.replyHours) ? HOURS(k.replyHours) : null, has(k.replyHours) ? 'In opening hours' : 'No replies in these days')}
     </div>`;
     el.innerHTML = `
       ${v.topics.length ? '' : topicsSetupHtml()}

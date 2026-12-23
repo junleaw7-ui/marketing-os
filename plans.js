@@ -160,11 +160,12 @@ function createPlans({ root, clientsDir }) {
   }
 
   // A new plan for this week. Tasks already drafted or ticked done are kept,
-  // so planning again never loses work.
+  // so planning again never loses work. So are the posts the owner started
+  // (Save for later, 23 Dec 2026: they were dropped while still empty).
   function savePlan(business, { tasks, review, planDraft, posts, notes }) {
     const all = readAll(business);
     const week = isoDate(planningWeekStart());
-    const kept = ((all[week] && all[week].tasks) || []).filter((t) => t.draft || t.done || t.pictureDraft || t.media);
+    const kept = ((all[week] && all[week].tasks) || []).filter((t) => t.draft || t.done || t.pictureDraft || t.media || t.source === 'owner');
     all[week] = {
       week,
       createdAt: new Date().toISOString(),

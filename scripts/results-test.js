@@ -34,6 +34,17 @@ test('a published pendpost post gets its Meta numbers; mock numbers are never us
   assert.strictEqual(r[1].postedHere, true);
 });
 
+test('a WhatsApp broadcast or email: people sent to are kept apart, never added to views', () => {
+  const posts = postResults({ tasks: [
+    task('a', { platform: 'WhatsApp', done: true, results: { views: 19, likes: null, comments: null, orders: 6 } }),
+    task('b', { done: true, results: { views: 100, likes: 5, comments: 1 } }),
+  ] });
+  assert.deepStrictEqual([posts[0].results.views, posts[0].results.sent, posts[0].results.orders], [null, 19, 6]);
+  assert.strictEqual(posts[1].results.views, 100);
+  const c = campaignResults({ tasks: [task('a', { platform: 'Email', done: true, results: { views: 19, likes: null, comments: null } }), task('b', { done: true, results: { views: 100, likes: 5, comments: 1 } })] }).campaigns[0];
+  assert.deepStrictEqual([c.views, c.avgViews, c.measured], [100, 100, 2]);
+});
+
 test('a post still scheduled is not posted and has no numbers', () => {
   const r = postResults({ tasks: [task('a', { draft: 'd1.md' })], actions: [sent('d1.md', 'p-1', 'scheduled')], insights: [] });
   assert.strictEqual(r[0].posted, false);

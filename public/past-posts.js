@@ -34,8 +34,9 @@
   };
 
   function numbersHtml(r) {
-    if (!r || [r.views, r.likes, r.comments].every((v) => v == null)) return '<p class="pp-none">No numbers yet</p>';
+    if (!r || [r.views, r.sent, r.likes, r.comments].every((v) => v == null)) return '<p class="pp-none">No numbers yet</p>';
     const cell = (icon, v, label) => `<span class="pp-num" role="img" aria-label="${v == null ? 'no' : fmt(v)} ${label}" title="${label}">${licon(icon, 14)}<b>${v == null ? '–' : fmt(v)}</b></span>`;
+    if (r.sent != null) return `<div class="pp-nums">${cell('users', num(r.sent), 'sent to')}<span class="pp-src">Typed in</span></div>`;
     return `<div class="pp-nums">${cell('eye', num(r.views), 'views')}${cell('heart', num(r.likes), 'likes')}${cell('message-circle', num(r.comments), 'comments')}<span class="pp-src">${r.source === 'meta' ? 'From Meta' : 'Typed in'}</span></div>`;
   }
 

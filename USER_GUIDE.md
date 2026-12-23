@@ -1,478 +1,285 @@
-# Using the Marketing Dashboard
+# Using Marketing OS
 
-A quick guide for the founder (or anyone on the team) using the
-dashboard day-to-day. No technical knowledge needed.
+A guide for the owner of a small business, and anyone who helps with posts
+and customer messages. No technical knowledge needed. Names in **bold** are
+what you see on the screen.
 
-## What this is
+## What it does
 
-This dashboard is a marketing assistant. Instead of writing every social
-post, email, or report from scratch, you pick what you want to post,
-answer a few questions, and get back a draft in a minute or two. It
-never posts, sends, or publishes anything on its own. Everything it
-writes is a **draft** for you to check first.
+Marketing OS writes your posts, makes photos and videos of your products,
+helps you answer customers, and shows what is working. You check everything.
 
-The menu has five tabs, in the order of your week (on a phone they sit at
-the bottom of the screen):
+- **Use this** accepts one step of a post, such as the words.
+- **Approve**, **Post now**, **Schedule it** or **Yes, send now** is what
+  lets something leave your business. No post, email or ad goes out without
+  the owner's yes.
+- The one exception is **Auto-reply** to customer messages. It is off until
+  you switch it on, and it follows fixed rules (see Messages).
 
-- **Home**: what needs you, and start a new post
-- **Posts**: this week's posts, each one short row you open to work on it
-- **Messages**: the **Inbox** (what customers wrote, with replies drafted)
-  and **Customers** (who may get your WhatsApp broadcasts). The red number
-  counts what is waiting.
-- **Insights**: what your numbers, customers and ads are telling you
-- **Business**: your brand profile, Shop, **Activity** (what went out,
-  when, and who approved it), settings, and **More** (all 24 tools, Photos & videos, all drafts, How
-  it works)
+It never makes up a price, an offer or a result. When it doesn't know
+something, it leaves a gap for you to fill in.
 
-**Working on** at the top shows which business you are working for. Pick
-another one there to switch. **Search** finds this week's posts, pages and
-tools by name.
+## Find your way around
 
-**Language:** pick English, Bahasa Melayu or 中文 for the dashboard's
-buttons and help text on the Welcome screen, or later in **Business →
-Settings**. Your drafts stay in the language your brand profile asks for.
+The menu on the left holds every page:
 
-Two words mean yes. **Use this** accepts a step inside a post (your edits
-are remembered for next time). **Approve** is the only thing that lets
-anything leave the business.
+- **Search** (or Ctrl K): find any page, post or tool by name
+- **Home**: what needs you today, and your week
+- **New post**
+- **Business**: Posts, Calendar, Ideas, Past posts, Brand profile, Shop,
+  Activity
+- **Messages**: what customers wrote, with a button for each app
+- **Insights**: Overview, Competitors, Trends, Sales, Ads
+- **Customers**: your customer list
+- At the bottom: the business you are working on (click it to switch) and
+  the gear for **Settings**
 
-## The first time you open it
+On a phone, a bar along the bottom has **Home, Posts, New post, Messages**
+and **Menu**.
 
-You see the **Welcome** screen. Click **Set up my business** to add your
-own, or open a business that is already set up to carry on where it left
-off.
+**Stuck?** Click the small **?** beside a page's title. It lights up one part
+of the page at a time and tells you what to do there.
 
-## Setting up your business
+**Ask AI**, at the bottom right of every page, answers questions such as "What
+should I post this week?" It uses only numbers counted from your own records,
+and it cannot post, send or spend.
 
-Answer the questions about what you sell, who your customers are, where
-you post, and how you want to sound. Only the starred ones are required,
-but pasting a post you liked (and saying why) makes a big difference.
-**Where customers order or ask** and **Your website** are optional; both
-go straight into your business library.
-Click **Draft my brand profile**. Your profile comes back as a card you
-can read. If something is wrong, click **Change the wording** and type
-straight into it. When it sounds right, click **Sounds like me: create my
-business**. You land on Home. You can switch businesses any time from
-the menu at the top.
+**Language:** English, Bahasa Melayu or 中文, in **Settings → Business**. Your
+drafts follow the language in your brand profile.
 
-## Home: make a post
+## Start: set up your business
 
-Home starts with **Do this first**: the most urgent thing only you can do,
-with one button. **Also needs you** holds the rest in boxes. These can be there:
+1. On a new computer the sign-up page opens first. The first person to sign
+   up is the owner.
+2. Click **Set up my business**. You can drop in photos, a price list or a
+   PDF, or paste your website and click **Read my website**. Tick what is
+   right and it fills in the form for you.
+3. Answer the questions. Only the starred ones are needed, but pasting a post
+   you liked, and saying why, helps a lot.
+4. Click **Draft my brand profile** and read it. To fix something, click
+   **Change the wording**.
+5. Click **Sounds like me: create my business**.
 
-- a post that **didn't go out**, and why (**See why** opens that post or its line in Activity)
-- anything **waiting for your OK**, and when it expires
-- **sending is paused** while posts are scheduled
-- a **Meta token** that has stopped working or ends soon
-- **messages to answer**, and customers to follow up
-- the **daily backup**, if it has not worked for 2 days
+If you gave your website, your logo is taken from it.
 
-When nothing needs you, it says **All clear**. Below are the seven days of this
-week with each post on its day, and each post's next step.
+## Home
 
-Under it, Home asks **What do you want to post?** Pick one: **Promote an
-offer or product**, **Share some news**, **Make a short video**, or
-**Answer a customer** (opens the Inbox). Answer the few questions (only
-the starred ones are needed) and click **Write my draft**. Only what you
-type goes into the post: the assistant never makes up prices, dates or
-results. You land on **Posts**, where the new post's words are being
-written on its card.
+**Do this first** is the most urgent thing, with one button. **Also needs
+you** holds the rest: posts to approve, customers to answer, and set-up. Below
+it are your week, posts that still need their numbers, and how last week went.
+
+## Make a post
+
+1. Click **New post** and pick **Promote an offer or product**, **Share some
+   news**, **Make a short video** or **Answer a customer**.
+2. Pick where it goes and what it is about. Only what you pick or type goes
+   into the post.
+3. Click **Write my draft**. The post opens on **Posts** while the words are
+   written, usually in under two minutes. **Save for later** keeps the post
+   without writing it, and Home reminds you after two days.
+
+Each post has three steps:
+
+**1. Words.** Change anything in the box. If there is a gap, such as your
+WhatsApp number, type it in and click **Fill in**. **Ask for changes** rewrites
+it from a few words ("shorter, drop the price"). You can also type your own
+words. Click **Use this** when it is right.
+
+**2. Picture** (or **Video**). See the next section.
+
+**3. Post** (**Send** on WhatsApp and email). Pick **Now** or **At a time**.
+The last window shows the post as each app will show it, with a check of the
+words. Then:
+
+| App | What happens |
+|---|---|
+| Facebook, Instagram, YouTube | Goes out by itself once connected |
+| Email | Goes from your Gmail to customers who agreed to updates |
+| WhatsApp | You send it in the WhatsApp Business app, step by step |
+| TikTok, Shopee, Lazada, Xiaohongshu | The words are copied and the app opens; you post it there |
+
+A post set for later goes out only while Marketing OS is running. YouTube
+keeps its own time, so a scheduled YouTube video goes out even when your
+computer is off.
+
+**Posts** groups everything into **To do**, **Ready to post**, **Scheduled**
+and **Posted**. **Calendar** shows each post on its day. **Past posts** shows
+what went out, and **Use again** makes a new post from an old one.
+
+### Send a WhatsApp broadcast
+
+On a WhatsApp post, pick who gets it: everyone who agreed, or one group. Click
+**Send** and follow the steps: save the contacts on your phone, send the words
+to a new broadcast list in WhatsApp Business, then say it is sent. WhatsApp
+delivers a broadcast only to people who saved your number.
+
+### Plan my week
+
+On **Posts**, click **Plan my week**, say how many posts you want and what is
+happening that week. It uses festive dates, your past posts and what customers
+ask about. Posts you started yourself are kept.
+
+## Photos and videos
+
+Click **Add a photo** or **Add a video** on the post.
+
+**Photos.** Add a clear photo of your real product: good light, the whole
+product in view, the label not covered. Type your idea in a few words, or leave
+it empty, and click **Make**. You can also use your own photo as it is.
+
+**Videos.** You get a 15-second film in five steps:
+
+1. **How**: **Do it for me** or **Let me choose**, and your idea.
+2. **Opening**: three openings drawn as small sketches. Pick one, change it, or
+   ask for three others.
+3. **Storyboard**: every shot as a picture. Change any of them.
+4. **First clip**: only one clip is made, so you can judge it before paying for
+   the rest.
+5. **Done**: the film is on your post, with your logo at the end.
+
+Clips cost money. The price is shown before you click, and **Settings → Ads and
+videos** holds the most one video may cost.
+
+**Look closely before you post.** AI redraws your product, so check the label,
+shape and colour against the real one. If they are wrong, make another.
+
+**Change the photo** or **Change the video** on a post lets you pick one you
+already have or upload your own.
 
 ## You can leave while it works
 
-Writing a draft, planning your week, reading your website or making photos
-can take a few minutes. You don't have to wait on the page. Open another
-page, close the panel or refresh the browser: the work keeps going. A small
-list at the bottom right shows what is still **Working** and what is
-**Ready**. Click **Open** to see the result. Keep the dashboard's server
-running: if you stop it, the work stops too and you start it again. While it
-works you see each real step ("Read your brand profile", "Searching the web",
-"Writing").
+Writing, planning and making videos keep going when you open another page. The
+list at the bottom right shows what is working and what is ready. **×** stops a
+job. Keep Marketing OS running until it is done.
 
-## Posts
+## Messages
 
-Every post is one short row: the app, what it is about, small dots for the
-steps (hover to read them), and what it needs next. Click a row to open that
-post under it; the one that was open closes. Posts of the
-soonest campaign come first; those of campaigns that have passed are at the
-bottom.
+**Messages** opens on an overview: who is waiting, how many replies were on
+time, and your usual reply time. All of it is counted in opening hours. Click an
+app at the top to open its chats.
 
-1. **Words**: written right on the card in your voice. Change anything in
-   the box. If something was left blank instead of guessed (a price, your
-   WhatsApp number), type it in and click **Fill in**; **Save to library**
-   keeps it for next time. **Ask for changes** rewrites it from a few
-   words ("shorter, drop the price"). When it's right, click **Use this**.
-2. **Picture**: **Make the picture** opens Photos & videos over the card,
-   with the post's idea filled in. Use your real product photo; anything
-   made by AI must be compared with your real product first. Close it to
-   go back to the card.
-3. **Check**: the brand check runs by itself. **Deeper check** is
-   optional.
-4. **Post** (**Send** on WhatsApp and email): choose **Now** or **At a
-   time**. Facebook, Instagram and email go out by themselves after you read
-   the check and approve. For other apps the words are copied and the app
-   opens; **At a time** reminds you on the day.
-5. **Results**: once it's out, the views, likes and comments (from Meta,
-   or typed by you), plus **Replies** and **Orders or enquiries**. A
-   WhatsApp broadcast or email counts **Sent to**, replies and orders. A
-   post with no numbers shows "no numbers yet".
+- Emails, WhatsApp, Instagram and Messenger messages come in by themselves once
+  the app is connected. For the rest, click **Add a message** and paste it.
+- Each message gets a drafted reply with your real prices and answers. Read it,
+  change it, then click **Send**. Gmail and your linked WhatsApp number go out
+  from here. For others the reply is copied and the app opens.
+- If the reply has a gap, type the answer and save it. The next reply will know
+  it.
 
-**WhatsApp broadcast**: on a WhatsApp post, pick **Who will receive it** (everyone
-who agreed, or one group), click **Send** and follow the three steps: save
-the contacts on your phone, send the words to a new broadcast list in the
-WhatsApp Business app, then say it is sent.
-
-**Plan my week** (at the top of Posts) makes a short list of posts for
-the time you have. First it shows **What your posts show**, in two
-parts: **Last 4 weeks** (how many went out, most and least seen, what
-customers wrote about most, what changed lately) and **All time** (your best
-posts ever, with the month). Kinds of post and platforms are compared only
-when there are at least two posts of each. All of it is counted from your own
-posts and messages, never made up. When the two parts disagree, the plan
-follows the last 4 weeks. **Plan again**, beside **New post** at the
-top, opens the same form over the page and adds more posts. **New post**
-adds one of your own. Ticking a post as posted is remembered, so later drafts know what
-already went out.
-
-**Advice and plans** (folded under the posts) lists plans, reports and
-checks: they are for reading, not posting.
-
-## Insights
-
-**Insights** (in the top menu) shows what is happening, as dashboards.
-Pick a range at the top (Last 7 days, This month, This quarter, or your own
-dates) and what to compare it with (Previous period, your own dates, or
-none), the same way as Ad results. The tabs:
-
-- **Numbers**: posts out, views, likes and comments, customer messages,
-  recorded enquiries, and your own sheets (sales, orders). Add a sheet once
-  under **Your own sheets**: pick it, then the date column and the number
-  column. Ad numbers stay on the **Ad results** page.
-- **Customers**: messages per day, what they asked about (by topic), by
-  channel, and every message with its topic. The first time, click
-  **Suggest topics**, edit the list and save; messages are then sorted for
-  you, and you can change any topic.
-- **Competitors**: write down what you saw (posts, a price or promo, a
-  link). Only what you wrote is shown.
-- **Post campaigns**: views per campaign for posts in the range.
-- **Trends**: **Is this trend for us?** gives a scorecard: fits our brand,
-  fits our customers, easy to make, good timing, each Yes, Partly or No.
-
-Every tab reads the same way, top to bottom: one sentence that sums up
-the range, the number cards (each with its change and a small day-by-day
-trend), the main chart, ranked lists, **What to do next**, then the
-details. Click a row in a list (a topic, a channel, a platform, a
-competitor or a campaign) to see only that; click it again, or the × on
-the chip at the top, to see everything.
-
-**What to do next** shows up to three cards, picked by fixed rules from the
-numbers on the page, never by the assistant: **Fix this** (for example
-posts with no numbers yet, or messages not replied to), **Keep doing**
-(one platform or campaign is clearly ahead), **Try this** (answer what
-customers ask most in a post) and **Check later** (too little to go on
-yet, or no clear winner). Each card's button opens the page where you do
-it, such as a new post with its first answer filled in, Plan my week, the
-Inbox or the Library. Nothing is made or sent until you do it there.
-
-Under a tab, **Write the note** asks the assistant what the numbers on
-screen mean (it uses no other numbers). Older write-ups are under **Past
-reports**.
-
-In a past report, when a finding has numbers, you see a chart or table. It is drawn from your
-own Google Sheet, attached Excel or CSV file, or your business records, read at
-the moment you open the page. The assistant never types the numbers itself.
-Under each chart: **Show the numbers** (the same figures as a table), where
-they came from, and when they were read. Point at a bar or dot to see its
-value.
-If a chart can't be drawn (the file was removed, or the app is switched
-off), the card says why. **Read the findings** opens the full write-up.
-
-## How it works (Business → More → How it works)
-
-The 24 tools are grouped into four stages that run in order
-(Foundation, Capture, Generate, Orchestrate), and each says how much of
-the job the AI does (Human-led, Human-assisted, Fully autonomous). This
-page shows both, with the **Map** (by stage) and the **Chart** (by who
-does the work). In a tool's box, **How this tool works** shows its
-maturity ladder.
-
-## Advertise a post
-
-Pay Meta to show a post that is already out to more people.
-
-1. On a posted Facebook or Instagram post, press **Advertise**. Or go to
-   **Insights → Ad results → Advertise a post** and pick any post on your
-   Page or Instagram, also one you put up from your phone.
-2. Choose how much, how many days and who sees it (all of Malaysia, or
-   near a place). Press **Check**, then **Approve**.
-3. **Your ads** shows where each one is: Approved, Meta checks it, Running,
-   Finished. **Stop** works at any time.
-
-It starts in **Test**: no money is spent. **Settings → Ads** has the most you
-can spend on one ad and in a month, and the switch to **Real**.
-
-## Your ad results
-
-**Insights → Ad results** opens the Results page for your Facebook and
-Instagram ads:
-
-- **Pick the dates.** This month, last month, this quarter, last quarter,
-  or a custom range (pick From and To, then Apply).
-- **Compare with** the previous period (for this month: the same days of
-  last month), a custom range, or nothing. Each number shows the earlier
-  figure and the change: green is better, red is worse.
-- **Total Ads Spend** and **Total Sales**: the sales Meta tracked on your
-  website, with ROAS (RM of sales for each RM 1 spent).
-- **Leads**: Total Leads (form leads and chats started), Total Cost (what
-  your lead and chat campaigns spent), Cost per Lead (Total Cost ÷ Total
-  Leads) and CTR (how many of the people shown an ad clicked it).
-- **Campaigns**: spend, results, cost per result, CTR and ROAS for each,
-  and **Download CSV** for the whole table (it includes campaign IDs).
-- **Recommendations**: **Working well** and **Needs attention**, each with
-  why and what to do. A campaign is compared with your other campaigns
-  with the same goal (or, if it's the only one, the same goal in the
-  compare range); "How campaigns are judged" lists the rules. The system
-  only advises: you change budgets yourself in Meta Ads Manager.
-- **Approve and copy in Ads Manager** (on Working well campaigns): opens
-  Facebook Ads Manager with that campaign selected and copies its name.
-  There, tick it, click **Duplicate** (same budget, audience, ads and
-  Facebook/Instagram placements), check it, and **Publish**. The dashboard
-  never changes your ads: the copy spends only once you publish it.
-
-Ad Creative also asks what your ad is for (views, visits, chats or
-sales) and tells you which campaign type to pick in Meta and the one
-number to judge it by.
-
-## Every other tool (Search, Ctrl K)
-
-For anything beyond New post (an ad, a newsletter, a partner pitch, a
-competitor check...), press **Search** at the top of the menu (or Ctrl K)
-and type what you want, for example "newsletter" or "ad". Click a tool
-to open it and type what you need in the box. Every output is still a draft for you to check, whatever the
-tool.
-
-Before you click Run, it helps to have:
-
-- The basic facts of what you're announcing or writing about
-- Any real numbers you want included (prices, results, follower counts).
-  The assistant never invents numbers, so if you want one in there, give
-  it
-- Which platform or format you want, if the skill needs to know
-
-Each skill has an **Example**. **Use this example** puts it in the box,
-but change its details to your own before running.
-
-**+ Add file** under the box attaches files to your request: photos,
-screenshots, a PDF menu or price list, a Word document, an Excel or CSV
-sheet of your numbers, or a short video (up to 3 minutes). Up to 8 files,
-each up to 50 MB for a video, 20 MB for a PDF and 10 MB for the rest. The
-assistant reads them and says which file each fact came from. For a video
-it looks at four still frames, because it can't watch or hear it. Old
-.doc and .xls files can't be read: save them as .docx or .xlsx first.
-Files stay on this computer in your business's own folder. Click × on a
-file to remove it.
-
-## Product photos and videos (Business → More → Photos & videos)
-
-1. **Upload a photo** of your real product (JPG, PNG or WebP, up to
-   7 MB). Good light, the whole product in view, nothing covering the
-   label. **Change photo** picks another one you added before; **Delete**
-   removes it.
-2. **New photo**: pick a kind (clean shop photo, in a real setting,
-   festive season, flat lay, space for text, or describe it yourself),
-   add your idea in a few words in any language, pick the size and how many,
-   then **Make**. The system turns your words into a full picture brief by
-   itself; leave the box empty and it thinks of a scene that suits the
-   product. Each photo follows the same idea with a different look. It takes
-   up to a minute. The
-   new picture shows on the left, the way Instagram or Facebook would show
-   it; small pictures under it switch to the others you made.
-3. **Video**: pick how the camera moves, then **Check the price**. Videos
-   are 5 seconds with sound, made with Kling 4.0 (about US$0.63 each), in
-   the same shape as the photo: for Reels and TikTok, start from a tall
-   9:16 photo. The sound is soft background sound
-   that fits the scene, never talking or music with words. You see what Higgsfield
-   will charge before you click **Make the video**. It usually takes a
-   few minutes; you can leave the page.
-
-**From an Image Generation draft:** click **Make photo** under the draft.
-You make the photo right there, without leaving the draft:
-
-1. Pick your real product photo: one you uploaded before, a photo you
-   attached to the request with **+ Add file**, or **Upload a photo**.
-2. Check the kind, size, how many and the setting (filled in from the
-   draft). The price and today's photos left are shown next to the button.
-3. Click **Make**. Each photo appears below as Photo 1, Photo 2 and so on;
-   making again adds new ones and keeps the old ones.
-
-**From a Video Production draft:** click **Make video**. Photos & videos
-opens with the camera move and shape filled in; pick a checked photo, check
-the price, and click Make. The skill only writes the plan; nothing is made
-until you click.
-
-Every AI photo and video starts as **needs your check**. Click **Compare
-and check** to see it next to your real photo. Look at the shape,
-colours, label and any printed words, because customers must get exactly
-what the picture shows. Tick **The product looks the same as my real
-one** only if it does; otherwise delete it and make another. Only your
-own photos and checked ones can be used when you schedule a post (**Or
-one from Photos & videos** in the Schedule form) or turned into a video.
-
-Words and prices are never put on the picture. Your
-photos stay on this computer, in your business's own folder, and are
-only sent to Google or Higgsfield when you click Make.
-
-## Finishing a draft from a tool
-
-A post's words are finished on its card (see Posts). A draft from a tool
-opened with Search appears in the tool's own box, and you can finish it there:
-
-- **Edit the text directly** in the box.
-- **Ask for changes**: say what to change in a few words ("shorter, drop
-  the price, more casual") and click **Rewrite**. It rewrites what's on
-  screen, including your own edits.
-- **Use this** when it's how you'd post it. If you changed anything,
-  the assistant remembers the change so future drafts get it right the
-  first time.
-- **Copy** to paste it where you post it.
-
-Under some drafts, **Make from this draft** lists what the system can
-make from it, each with its own button. Nothing is made until you click.
-**Make photo** makes the photo under the draft (see Product photos and
-videos above); **Make video** opens Photos & videos with the settings
-already filled in. **Show on Insights** opens the chart, table or planned
-posts on the Insights page.
-
-Under a new draft, **Next, using this draft** suggests what usually
-comes next. For example, after a caption it suggests a carousel or a
-final check. Click one and that skill opens with your draft already
-attached.
-
-You can also build on any older draft yourself: click **+ Reference a
-prior draft** under the brief box and pick one. Tick **Show other
-skills' drafts** to pick one from a different skill. Starred drafts are
-listed first.
-
-## All drafts (Business → More → All drafts)
-
-Every draft for the business picked in the menu is on **All drafts**,
-newest first, with its stage:
-
-- **Draft**: written, not finished yet
-- **Ready**: you clicked Use this
-- **Waiting for your OK**: prepared, not sent
-- **Scheduled**: approved, and goes out at its time
-- **Sent**: it went out
-- **Failed to post**: it did not go out; the post says why
-
-Filter by stage or by pipeline stage, click a draft to read it, and use
-**Request Changes**, **Use this as is**, or **Move back to draft**.
-**Copy** and **Download .txt** are on every draft. Click ☆ to star a
-draft and pin it to the top. Nothing is ever deleted automatically.
-
-The top of the page shows how much you changed your drafts before
-marking them ready (on average, and how many you used as written), and
-each ready draft shows its own share and how many times you asked for
-changes. The lower the number, the closer the first draft was to what
-you wanted.
-
-## Posting to Facebook and Instagram
-
-Once your Page is connected (Business → Settings says if it is):
-
-1. Open the post and click **Post**, with **Now** or **At a time**.
-2. Check the exact text, the photo or video and the apps. If something is
-   wrong, go back: nothing has been posted.
-3. Approve. That is the only confirm. Marketing OS posts it now or at that
-   time.
-
-Scheduled posts are on **Posts → Calendar**, with **Change the time** and
-**Cancel it**. If one does not go out, the post says why and lets you try
-again at a new time. If Marketing OS was closed in the middle of posting, it
-never posts twice by itself: look on the app first, then try again.
-
-## The Inbox
-
-Customer messages land here: emails from Gmail by themselves (every 15
-minutes while the dashboard is open, or click **Check Gmail now**),
-WhatsApp messages once that app is set up, or anything you paste with **+
-Add a message** (from Facebook, a phone call). Each one gets a
-drafted reply from your business library, with what kind of message it is
-and how urgent. If your library had no answer, a box says **Your library
-has no answer for: ...**: type it once and click **Save to library**, then
-**Draft again**.
-
-Under each reply, **Send** sends an email or a recent WhatsApp after you read
-it and click **Yes, send now**. A
-pasted message: **Copy reply**, send it yourself, then click **Done, I
-replied myself**. Done messages move to **Done** at the bottom; **Open
-again** brings one back.
+**Auto-reply** (**Settings → Messages**, owner only) answers simple questions by
+itself, one app at a time. It sends only when the answer is in your saved facts
+and prices. Otherwise it tells the customer that a person will reply, and waits
+for you. A customer who types PERSON, ORANG or 真人 gets a person. After each
+reply you can say if it was right.
 
 ## Customers
 
-**Messages → Customers** is your customer list: who agreed to get
-updates, their groups (e.g. "salon", "vip"), and a do-not-send list.
-**Import a customer list (Excel or CSV)**, match the columns, click
-**Check the list**, then **Import**; or **+ Add one customer**. Only tick
-**Everyone in this file agreed to get updates from us** if they really
-did. Only people who agreed get a broadcast. Anyone who replies **STOP**
-(or berhenti, 停止) goes on the do-not-send list by themselves, and a later
-import never takes them off it. The list stays on this computer; nothing
-is sent to it from the dashboard.
+New senders are added by themselves. You can also **Import** a list from Excel
+or CSV, or **Add customer**. Click a customer to see their messages, what they
+want, their groups and what they bought.
 
-## Activity (Business → Activity)
+- Tick that people agreed to updates only if they really did. Only they get
+  broadcasts and email posts.
+- Anyone who replies STOP, berhenti or 停止 goes on the do-not-send list by
+  themselves.
+- **Due to buy again** shows people who usually would have bought by now.
 
-Everything that went out or tried to, newest first: posts, emails, replies
-and broadcasts, with the time and who approved it. **Waiting**, **Did not go
-out** and **Stopped** show only those. Click a line to read the exact words
-that went out, each step, and open the post.
+The list stays on your own computer.
 
-Nothing goes out until you approve it. Anything you don't approve within 72
-hours runs out by itself. **Pause all sending** in Settings stops everything
-at once, scheduled posts too.
+## Insights
 
-## The daily backup
+**Overview** has three views:
 
-Once a day Marketing OS copies your posts, customers, messages, photos and
-settings to a folder on this computer, outside OneDrive, and keeps the last
-14 days. **Business → Settings → Daily backup** shows the last one and has
-**Back up now**. Your passwords and keys (`.env`) are not in it. To bring a
-day back, close Marketing OS and run `npm run restore-backup` in its folder:
-it lists the days, then `npm run restore-backup -- 2026-12-10` puts that day
-back and keeps a copy of what it replaces.
+- **Summary**: what to do first, your main numbers, and how many people went
+  from seeing a post to buying
+- **Posts**: every post, best first. Click **Add the numbers** for apps that
+  can't be read by themselves, such as WhatsApp or Shopee. Facebook and
+  Instagram are read every 3 hours.
+- **Customer topics**: what customers ask about most
 
-## My business
+"No numbers yet" means nobody has counted it. It does not mean zero. A WhatsApp
+or email post shows how many people it was **sent to**, which is not counted as
+views.
 
-- **Brand profile**: edit how you sound directly, or let the AI help.
-  Paste a post you liked or disliked and say why, or just type what you
-  want changed ("less formal", "more BM"). Click **Suggest changes**,
-  read the suggestion, and click **Use this version** if you like it.
-  Nothing changes until you click **Save profile**, and your previous
-  version is kept as a backup.
-- **Business library**: facts you can say, products and prices, how to
-  reach you, and standard answers. Every draft uses them exactly as typed.
-  Instead of typing, **Import a price list (Excel or CSV)** or **Fill it
-  from your website** (each suggestion shows the words on your site it
-  came from; tick what to keep). **Missing answers, most asked first**
-  lists what drafts had to leave blank: answer it once and it is used
-  from then on.
-- **Connected apps**: at the bottom of the menu, on any page, opens a
-  small list with an on/off switch for each app. An app that
-  is not set up yet switches itself back off and says so. Once it's on, skills like
-  Performance Mining read your numbers themselves, and each draft shows
-  a "Data used" line. Apps can only read or save drafts inside the app.
-  Nothing is sent without your approval. **Business records** reads
-  the tables kept on this computer for the business. **Needs you** on Home tells you 14 days
-  before your Page or Ads token ends, and again once it no longer works,
-  so you can make a new one in time.
-- **Settings**: the dashboard's language, this business's details, and
-  technical details folded away.
+**Competitors** shows their newest Instagram posts and the ads you saved.
+**Paste a link** to follow someone, or **Check again** to see **What's new**.
+**Make our version** uses the idea, never their words or pictures.
+
+**Trends**: click **Find trends for me**. Each one says if it fits your
+business, with links to where it was seen.
+
+**Sales**: click **Add a sales report** to add your Excel or CSV file.
+
+## Ads
+
+Click **Advertise** on a post that is already out, or **Advertise a post** on
+**Insights → Ads**. Pick how much, how many days and who sees it, then **Check**
+and **Approve**. Only the owner can approve an ad. It stops by itself on its
+last day, and **Stop** works at any time.
+
+Ads start in **Test**, where no money is spent. **Settings → Ads and videos**
+holds the most you will spend in a month, and the switch to **Real**.
+
+## Brand profile, Shop and Ideas
+
+- **Brand profile**: how your business sounds. Click the words to change them,
+  then **Save**. Or tell **Ask AI** ("stop using emoji") and click **Keep in my
+  brand profile**.
+- **Shop**: your products and prices. Posts and replies use these prices as
+  written, so keep them right. After 90 days it asks if they still are.
+- **Ideas**: things to post, from trends, competitors and what customers ask.
+  Click **Make from this**.
+
+After a draft, you may be asked if a fact should be kept for next time, such as
+your opening hours. Click **Keep** or **No**.
+
+## Working with others
+
+Your helper signs up on the same sign-in page, then waits. Let them in from
+**Settings → Apps and team → Team** and pick a role:
+
+- **Worker**: writes posts, makes photos and videos, and answers customers. To
+  post or advertise, they click **Ask the owner**.
+- **Owner**: everything, including approving, money, apps and the team.
+
+If two people open the same post, the second one sees who is editing it.
+**Activity** shows what went out, when, and who approved it.
+
+## Settings
+
+- **Business**: this business, language, daily backup
+- **Messages**: auto-reply
+- **Ads and videos**: money limits, Test or Real ads
+- **Apps and team**: connect apps, pause everything, the team, and the Chrome
+  button that saves a competitor's Facebook ad
+
+**Pause all sending** stops every post, message and scheduled item at once.
+
+**Backup:** once a day your posts, customers, messages and photos are copied to
+a folder on this computer, and 14 days are kept. Passwords and app keys are not
+in it. To bring a day back, close Marketing OS and run `npm run
+restore-backup` in its folder.
+
+## Every other tool
+
+For a newsletter, a partner pitch, a slide deck or a landing page, press
+**Search** and type what you want. Each tool has an example you can start from.
+**Add file** lets it read a photo, PDF, Word, Excel or CSV file, or a short
+video.
+
+## When something goes wrong
+
+| What you see | What to do |
+|---|---|
+| A post did not go out | Open it. It says why, and lets you try again |
+| It may have gone out, but you are not sure | Look on the app first, then try again. The same post is never sent twice to one app by itself |
+| "X is editing this post" | Wait until they close it |
+| A token has stopped working | Home tells you. The steps are in `docs/APP_SETUP.md` |
+| Numbers are missing | Add them in **Insights → Overview → Posts** |
+| A price in a draft is wrong | Fix it in **Shop**, then ask for the words again |
 
 ---
 
-Want every step and button in order, plus all 24 tools one by one? See
-`docs/OWNER_WALKTHROUGH.md`.
-
-Looking for setup instructions, technical details, or how this system is
-built? See `README.md` instead. This guide is just for using the
-dashboard day-to-day.
+For every button in order, and all 24 tools one by one, see
+`docs/OWNER_WALKTHROUGH.md`. To install it or connect apps, see `README.md` and
+`docs/APP_SETUP.md`.

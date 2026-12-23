@@ -190,7 +190,7 @@ test('team numbers: engagement, rate, views a post, weekday, kind, followers, al
   assert.deepStrictEqual(v.byFormat.map((x) => [x.name, x.posts, x.avgViews]), [['Video', 1, 1000], ['Photo', 1, 500], ['Words only', 1, null]]);
   assert.deepStrictEqual(v.followers && [v.followers.now, v.followers.change, v.followers.since], [634, 34, '2026-12-01']);
   assert.strictEqual(v.table.length, 3);
-  assert.deepStrictEqual(v.table.find((x) => x.id === '3'), { id: '3', day: '2026-12-04', platform: 'Instagram', topic: 'T3', campaign: '', format: 'Words only', views: null, likes: null, comments: null, rate: null, source: '' });
+  assert.deepStrictEqual(v.table.find((x) => x.id === '3'), { id: '3', day: '2026-12-04', platform: 'Instagram', topic: 'T3', campaign: '', format: 'Words only', views: null, sent: null, likes: null, comments: null, rate: null, source: '' });
   assert.strictEqual(v.lastRead, '2026-12-05T01:00:00.000Z');
   const raya = await dash.numbers('shop', { period: 'last_7' }, { campaign: 'Raya' });
   assert.strictEqual(raya.posts.out.now, 1);

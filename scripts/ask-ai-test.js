@@ -96,6 +96,15 @@ test('keep: the line goes under Notes from the owner, once', () => {
   assert.match(addFactsToBrand(md, ['Open 9 to 6.']), /## About the business\n\n- Open 9 to 6\./, 'the default heading is unchanged');
 });
 
+test('a page is named in words, never by its address; people sent to are not views', () => {
+  const a = ASK.parseAnswer(JSON.stringify({ headline: 'Open Sales (#/sales) first.', points: ['See #/insights?tab=numbers, then post'], numbers: [], fit: 'yes' }), {});
+  assert.strictEqual(a.headline, 'Open Sales first.');
+  assert.strictEqual(a.points[0], 'See Insights overview, then post');
+  assert.doesNotMatch(ASK.buildPrompt({ question: 'x' }), /Results step/);
+  const f = ASK.factsBlock({ posts: [{ day: '2026-12-20', platform: 'WhatsApp', kind: 'Words only', topic: 'Restock', results: { views: null, sent: 19, likes: null, comments: null } }] });
+  assert.match(f, /WhatsApp: 1 post; views –.*sent to 19 people/);
+});
+
 test('bad or empty answers are refused', () => {
   assert.strictEqual(ASK.parseAnswer('no json here'), null);
   assert.strictEqual(ASK.parseAnswer('{"answer":"   "}'), null);

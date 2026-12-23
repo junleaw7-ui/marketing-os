@@ -1230,6 +1230,7 @@
     ['No messages in this period.', 'Tiada mesej dalam tempoh ini.', '这段时间没有消息。'],
     ['Against your standard', 'Berbanding standard anda', '对照你的标准'],
     ['In opening hours', 'Dalam waktu buka', '在营业时间内'],
+    ['sent to', 'dihantar kepada', '已发送给'],
     ['On time', 'Tepat masa', '准时'],
     ['Late', 'Lewat', '迟了'],
     ['Replied on time', 'Dibalas tepat masa', '准时回复'],

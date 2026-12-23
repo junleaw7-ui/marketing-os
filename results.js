@@ -116,6 +116,12 @@ function matchPagePosts({ tasks = [], insights = [], textOf = () => '' }) {
 // published). insights: Meta's numbers for them, and the Page's other posts.
 // textOf(task): the post's words, to find it among the Page's posts.
 // withPage: also list the Page's posts that are not a post here (Insights).
+// A WhatsApp broadcast or an email has no views: the number typed for it is
+// how many people it was sent to, so it is kept apart from views everywhere
+// (23 Dec 2026: 19 people sent to were added to Views and Saw a post).
+const isBroadcast = (platform) => /whatsapp|email|newsletter/i.test(platform || '') && !/insta|facebook|tiktok|youtube|shopee|lazada|xiaohongshu/i.test(platform || '');
+const apart = (platform, r) => (r && isBroadcast(platform) ? { ...r, sent: r.views ?? null, views: null } : r);
+
 function postResults({ tasks = [], actions = [], insights = [], textOf = () => '', withPage = false }) {
   const live = insights.filter((i) => i && i.mode !== 'mock' && !i.gone);
   const matched = matchPagePosts({ tasks, insights: live, textOf });
@@ -137,7 +143,7 @@ function postResults({ tasks = [], actions = [], insights = [], textOf = () => '
     const outAt = sent.map((a) => a.updatedAt || a.decidedAt || '').filter(Boolean).sort()[0] || '';
     const postedAt = t.doneAt || outAt || (found[0] && found[0].at) || t.postAt || '';
     return {
-      id: t.id, topic: t.topic, platform: t.platform, campaign: t.campaign || '', week: t.week || '', postAt: t.postAt || '', posted, postedHere: sent.length > 0, results: r,
+      id: t.id, topic: t.topic, platform: t.platform, campaign: t.campaign || '', week: t.week || '', postAt: t.postAt || '', posted, postedHere: sent.length > 0, results: apart(t.platform, r),
       postedAt, media: t.media || '', ...(t.testOf ? { testOf: t.testOf, test: t.test || '' } : {}),
     };
   });

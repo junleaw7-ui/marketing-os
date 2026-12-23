@@ -102,6 +102,13 @@ test('planning again keeps posts that already have a picture', () => {
   assert.deepStrictEqual(tasks().map((t) => t.topic), ['Opening hours', 'New menu']);
 });
 
+test('planning again keeps a post the owner started, even with no words yet', () => {
+  const { plans, tasks } = setup();
+  plans.addTask('sunrise-cafe', { platform: 'Facebook', topic: 'Saved for later', skill: 'caption-writing' });
+  plans.savePlan('sunrise-cafe', { tasks: [{ platform: 'Facebook', topic: 'New menu', skill: 'caption-writing' }], review: '', planDraft: '', posts: 1, notes: '' });
+  assert.deepStrictEqual(tasks().map((t) => t.topic), ['Saved for later', 'New menu']);
+});
+
 test('postsByDraft finds the post for every draft it holds', () => {
   const { plans, tasks } = setup();
   const id = tasks()[0].id;

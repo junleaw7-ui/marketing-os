@@ -2200,6 +2200,7 @@ const DASH = createDashboards({
   contacts: (b) => CUSTOMERS.list(b),
   purchases: async (b) => CUSTOMERS.allPurchases(b, { sales: await salesRows(b), messages: INBOX.list(b) }),
   goalOf: (b) => readBusinessType(b).goal,
+  slaOf: (b) => readBusinessType(b).sla,
 });
 const RANGE_KEYS = ['period', 'since', 'until', 'compare', 'cSince', 'cUntil'];
 const rangeQuery = (src) => Object.fromEntries(RANGE_KEYS.map((k) => [k, typeof src[k] === 'string' ? src[k] : '']));
