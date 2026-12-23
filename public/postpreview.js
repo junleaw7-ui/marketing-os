@@ -26,7 +26,7 @@
 
   function kindOf(platform) {
     const p = String(platform || '').toLowerCase();
-    if (/reel|tiktok|short|stor(y|ies)/.test(p)) return 'vertical';
+    if (/reel|tiktok|short|youtube|stor(y|ies)/.test(p)) return 'vertical';
     if (/whatsapp/.test(p)) return 'whatsapp';
     if (/email|newsletter|gmail/.test(p)) return 'email';
     if (/linkedin/.test(p)) return 'linkedin';

@@ -251,7 +251,7 @@ const googleAd = (f = {}) => ({ app: 'google', link: YT, landing: 'https://aphai
     check('real money (Shopee) has its own count', one.done.action.status === 'done' && budget.status('').real.left === 200);
   }
 
-  console.log('Videos to the TikTok inbox and YouTube (private)');
+  console.log('Videos to the TikTok inbox and YouTube');
   {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'mos-appposts-'));
     fs.mkdirSync(path.join(root, 'actions'));
@@ -283,14 +283,35 @@ const googleAd = (f = {}) => ({ app: 'google', link: YT, landing: 'https://aphai
     check('preparing sends nothing', tt.action.status === 'pending' && calls.length === 0 && /inbox as a draft/.test(tt.action.preview));
     const ttDone = await actions.decide(tt.action.id, 'approve', (a) => posts.run(a), 'owner');
     check('TikTok: one upload to the inbox, the key never in the result', ttDone.action.status === 'done' && /inbox as a draft/.test(ttDone.action.result) && calls.some((c) => /open-upload/.test(c.url) && c.method === 'PUT') && !/TT-KEY/.test(JSON.stringify(ttDone.action)));
-    const yt = (await posts.prepare('', { app: 'youtube', mediaId: 'vid1', text: 'Dry hair? Try this.' }));
+    // YouTube posts itself (23 Dec 2026): public, unlisted or private, now
+    // or at a time YouTube keeps; the link comes back for the post.
+    const ytPrep = (o) => posts.prepare('', { app: 'youtube', mediaId: 'vid1', ...o });
+    const lastStart = () => JSON.parse(calls.filter((c) => /uploadType=resumable/.test(c.url)).pop().body);
+    const yt = await ytPrep({ text: 'Dry hair? Try this.', draft: 'd1.md' });
+    check('YouTube: public unless picked otherwise, and the preview says so', yt.action.payload.visibility === 'public' && /for everyone/.test(yt.action.preview));
+    ytPrivacy = 'public';
     const ytDone = await actions.decide(yt.action.id, 'approve', (a) => posts.run(a), 'owner');
     const start = calls.find((c) => /uploadType=resumable/.test(c.url));
-    check('YouTube: asked for private, and the result links to Studio', JSON.parse(start.body).status.privacyStatus === 'private' && ytDone.action.status === 'done' && /studio\.youtube\.com\/video\/yt123/.test(ytDone.action.result));
-    ytPrivacy = 'public';
-    const yt2 = (await posts.prepare('', { app: 'youtube', mediaId: 'vid1' }));
+    check('YouTube: asked for public, and the result has the video\'s link', JSON.parse(start.body).status.privacyStatus === 'public' && ytDone.action.status === 'done' && /youtube\.com\/watch\?v=yt123/.test(ytDone.action.result));
+    check('the same post\'s video is not sent to YouTube twice', /already on YouTube: https:\/\/www\.youtube\.com\/watch\?v=yt123/.test((await ytPrep({ draft: 'd1.md' })).error || ''));
+    check('who can see it must be Public, Unlisted or Private', /Public, Unlisted or Private/.test((await ytPrep({ draft: 'd3.md', visibility: 'everyone' })).error || ''));
+    check('a time too soon, or a time with Unlisted, is refused', /at least 2 minutes/.test((await ytPrep({ draft: 'd3.md', publishAt: new Date(Date.now() + 30000).toISOString() })).error || '')
+      && /For Unlisted or Private/.test((await ytPrep({ draft: 'd3.md', visibility: 'unlisted', publishAt: new Date(Date.now() + 864e5).toISOString() })).error || ''));
+    ytPrivacy = 'private';
+    const yt2 = await ytPrep({ draft: 'd2.md', visibility: 'unlisted' });
     const yt2Done = await actions.decide(yt2.action.id, 'approve', (a) => posts.run(a), 'owner');
-    check('YouTube kept it public: the person is told to look now', yt2Done.action.status === 'failed' && /not private/.test(yt2Done.action.result));
+    check('YouTube kept it private (an app Google has not reviewed): it is up, and the person is told to change it in Studio', lastStart().status.privacyStatus === 'unlisted' && yt2Done.action.status === 'done' && /kept it private/.test(yt2Done.action.result) && /studio\.youtube\.com\/video\/yt123/.test(yt2Done.action.result));
+    const later = new Date(Date.now() + 864e5).toISOString();
+    const yt4 = await ytPrep({ draft: 'd4.md', publishAt: later });
+    const yt4Done = await actions.decide(yt4.action.id, 'approve', (a) => posts.run(a), 'owner');
+    check('At a time: private now, and YouTube itself makes it public then', /public on/.test(yt4.action.summary) && lastStart().status.privacyStatus === 'private' && lastStart().status.publishAt === later && /private until/.test(yt4Done.action.result) && /watch\?v=yt123/.test(yt4Done.action.result));
+    ytPrivacy = 'unlisted';
+    const yt5 = await ytPrep({ draft: 'd5.md', visibility: 'private' });
+    const yt5Done = await actions.decide(yt5.action.id, 'approve', (a) => posts.run(a), 'owner');
+    check('YouTube made it something else: failed, and the person is told to look now', yt5Done.action.status === 'failed' && /made it unlisted, not private/.test(yt5Done.action.result));
+    ytPrivacy = 'private';
+    const old = await posts.run({ business: '', payload: { app: 'youtube', mediaId: 'vid1', title: 'Serum', text: '' } });
+    check('an approval from before 23 Dec (no visibility) stays private', lastStart().status.privacyStatus === 'private' && /\(private\)/.test(old));
     check('a video not made with AI is not marked', JSON.parse(start.body).status.containsSyntheticMedia === undefined);
     // An Ad film version (15 Dec 2026): YouTube is told it is made with AI,
     // and the TikTok preview reminds the person to switch on its AI label.

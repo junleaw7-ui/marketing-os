@@ -1356,7 +1356,7 @@ const BOOSTS = createBoosts({
 // Ad campaigns: groups of ads on any app with their own money and dates.
 const AD_CAMPAIGNS = createAdCampaigns({ root: ROOT });
 const APP_ADS = createAppAds({ root: ROOT, actions: ACTIONS, budget: AD_BUDGET, adapters: AD_APPS, labelFor: (name) => businessLabel(name), paused: () => actionsPaused(), log: adLog });
-// A post's video to the TikTok inbox (draft) or YouTube (private), after Approve.
+// A post's video to the TikTok inbox (draft) or posted on YouTube, after Approve.
 const APP_POSTS = createAppPosts({
   actions: ACTIONS, settings: SETTINGS, tokens: APP_TOKENS, labelFor: (name) => businessLabel(name), paused: () => actionsPaused(),
   media: { list: (b) => MEDIA.list(b), fileOf: (b, id) => MEDIA.fileOf(b, id) },

@@ -927,11 +927,17 @@ each with its own pretend app for Test; stopping is final there. Shopee,
 Lazada and Xiaohongshu are guided: Approve holds the money and opens the
 app, a person types what they put in and then what it really spent. The
 Advertise window has an app picker; the post card shows Advertise on those
-apps too. A post's video can go to the TikTok inbox as a draft or to
-YouTube as private after one Approve (`app-posts.js`, Connected apps
-**TikTok posting** / **YouTube uploads**); the person posts it there and
-pastes its link (a post's `link`). None of TikTok, Google or YouTube has
-been run for real: only against pretend apps and stand-in answers.
+apps too. A post's video can go to the TikTok inbox as a draft after one
+Approve (`app-posts.js`, Connected apps **TikTok posting**); the person posts
+it there and pastes its link (a post's `link`). **YouTube posts itself** (23
+Dec 2026, the owner's choice; **YouTube uploads**, `openYouTubePost` in
+`public/post-send.js`): Ready to post with the title, Public, Unlisted or
+Private, and Post now or Schedule it (a time is kept by YouTube itself,
+private until then, `publishAt`); the link comes back onto the post, and the
+same post's video is never uploaded twice. An app Google has not audited
+stays private, and the post says so with a Studio link. None of TikTok or
+Google Ads has been run for real: only against pretend apps and stand-in
+answers.
 
 Long runs (drafts, rewrites, the week plan, photos, reading a website or
 files, notes, replies) belong to the dashboard, not to the page that

@@ -46,7 +46,9 @@ module.exports = function actionsRoutes(d) {
     // status never says "ready" when a permission is missing.
     await d.SCHEDULER.permsFor(business).catch(() => null);
     // alwaysOn: the online copy, which posts at the time with the owner's computer off.
-    res.json({ ...d.SCHEDULER.status(business), email: d.emailPostStatus(business), alwaysOn: Boolean(d.ONLINE) });
+    // youtube: the keys are in and YouTube uploads is on, so a YouTube post
+    // goes out from Marketing OS itself (23 Dec 2026).
+    res.json({ ...d.SCHEDULER.status(business), email: d.emailPostStatus(business), youtube: d.APP_POSTS.ready(business, 'youtube').ready, alwaysOn: Boolean(d.ONLINE) });
   });
 
   router.post('/email-post/prepare', d.mediaRoute((business, body, req) => {

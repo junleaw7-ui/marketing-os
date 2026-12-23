@@ -9,9 +9,11 @@
  *   list, so Send walks the owner through it: contacts, words, sent.
  * - Anything else (LinkedIn, TikTok, a Page not connected yet): the words
  *   are copied and the app opens. At a time is a reminder in Needs you.
- *   With TikTok or YouTube connected, the video goes there first after one
- *   Approve (TikTok inbox as a draft, YouTube as private, app-posts.js), and
- *   the person pastes the post's link once it is up (13 Dec 2026).
+ *   With TikTok connected, the video goes to its inbox as a draft first after
+ *   one Approve (app-posts.js), and the person pastes the post's link once it
+ *   is up (13 Dec 2026).
+ * - YouTube with its key in: posted by Marketing OS (23 Dec 2026), public,
+ *   unlisted or private, now or at a time YouTube keeps (openYouTubePost).
  *
  * The group picker follows the Component Library's Tag Select (chips that
  * fill when picked) and Animated Number (the count rolls to its new value).
@@ -154,7 +156,7 @@
     const body = draft ? (await fetchJson(`/history/${encodeURIComponent(draft)}`)).content : '';
     // Asked again at the press, never from what the page was given at load.
     const meta = /facebook|instagram/i.test(t.platform || '');
-    if (meta || /email|newsletter/i.test(t.platform || '')) sched = await loadScheduleStatus({ fresh: true });
+    if (meta || /email|newsletter|youtube/i.test(t.platform || '')) sched = await loadScheduleStatus({ fresh: true });
     // The check itself failed: nothing is done, never a reminder in its place.
     if (meta && sched.failed) { showToast(`Not posted and not scheduled: ${sched.reason}`, 'error'); return; }
     const go = goesOut(t, sched);
@@ -167,6 +169,13 @@
     }
     if (go.kind === 'email') {
       openEmailSendForm(draft, body, { topic: t.topic, email: sched.email || {}, tag: pickedTag(t), at, auto: true, done });
+      return;
+    }
+    if (go.kind === 'youtube') {
+      if (!(m && m.usable && m.kind === 'video')) { showToast('Add the video to this post first: YouTube takes videos only.', 'error'); return; }
+      const words = broadcastText(body);
+      if (needsInText(words).some((n) => /^NEED/i.test([...n.raws][0].slice(1)))) { showToast('Fill in what is missing in the words first.', 'error'); return; }
+      openYouTubePost({ t, text: words, client, done, at, video: m });
       return;
     }
     if (at) {
@@ -251,12 +260,113 @@
     });
   }
 
+  /* ---- YouTube: posted by Marketing OS (23 Dec 2026, the owner's choice) ----
+   * The video goes on the channel with the title and who can see it, after
+   * one Approve (app-posts.js). At a time: uploaded now as private and
+   * YouTube itself makes it public then, so the computer may be off. The
+   * video's link comes back and is kept on the post, so its views are read. */
+  const SEE = [['public', 'Public', 'Everyone'], ['unlisted', 'Unlisted', 'Only people with the link'], ['private', 'Private', 'Only you']];
+  const YT_LINK = /https:\/\/www\.youtube\.com\/watch\?v=[\w-]+/;
+  function openYouTubePost({ t, text, client, done, at, video }) {
+    const later = Boolean(at) && Date.parse(at) > Date.now();
+    const fmt = (iso) => new Date(iso).toLocaleString('en-MY', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+    const owner = typeof isOwner !== 'function' || isOwner();
+    const warnings = t.post.check.warnings || [];
+    const choice = later
+      ? '<p class="post-hint">Private until then; YouTube makes it public at that time by itself, even with your computer off.</p>'
+      : `<div class="yt-see" role="radiogroup" aria-label="Who can see it">${SEE.map(([v, label, hint], i) => `<label class="yt-opt"><input type="radio" name="yt-see" value="${v}"${i ? '' : ' checked'}> <b>${esc(label)}</b> <small>${esc(hint)}</small></label>`).join('')}</div>`;
+    const mdl = openModal({
+      title: 'Ready to post', size: 'lg', sticky: true,
+      html: postReady.html({
+        apps: ['YouTube'],
+        ticks: [
+          { ok: true, text: 'YouTube: connected' },
+          { ok: !warnings.length, text: warnings.length ? 'Brand check: read below' : 'Brand check: nothing flagged' },
+          ...(video.ai ? [{ ok: true, text: 'Made with AI', tip: 'YouTube is told it is made with AI (altered or synthetic content).' }] : []),
+        ],
+        problems: warnings.map((w) => ({ text: w })),
+        when: later ? `Public on ${fmt(at)}` : 'Now',
+        extra: `<div class="yt-form">
+            <label class="yt-field"><span>Title</span><input type="text" class="bo-place yt-title" maxlength="100" value="${esc(String(t.topic || '').replace(/[<>]/g, '').slice(0, 100))}"></label>
+            ${choice}
+            <div class="yt-ticks"></div>
+            <p class="post-bad yt-note" role="alert" hidden></p>
+          </div>`,
+        go: !owner ? 'Ask the owner' : later ? 'Schedule it' : 'Post now', goIcon: 'send', back: 'Back',
+      }),
+    });
+    mdl.box.classList.add('is-ready');
+    const root = mdl.body.querySelector('.pr');
+    postReady.mount(root, { apps: ['YouTube'], text, media: { url: video.url, kind: 'video' } });
+    const goBtn = root.querySelector('.pr-go');
+    const backBtn = root.querySelector('.pr-back');
+    const titleBox = root.querySelector('.yt-title');
+    const note = root.querySelector('.yt-note');
+    const tickBox = root.querySelector('.yt-ticks');
+    let action = null;
+    let sending = false;
+    // While it uploads the window stays, so it is never pressed twice.
+    mdl.wrap.querySelector('.mos-modal-x').addEventListener('click', (e) => {
+      if (!sending) return;
+      e.stopImmediatePropagation();
+      showToast('Posting now. Wait a moment: the window closes by itself when it is done.', 'error');
+    }, true);
+    backBtn.addEventListener('click', () => { if (!sending) mdl.close(); });
+    // A change after the check asks again with the new title or choice.
+    const reset = () => { action = null; tickBox.innerHTML = ''; };
+    titleBox.addEventListener('input', reset);
+    root.querySelectorAll('input[name="yt-see"]').forEach((r) => r.addEventListener('change', reset));
+    goBtn.addEventListener('click', async () => {
+      if (sending) return;
+      const title = titleBox.value.trim();
+      if (!title) { fieldError(titleBox, 'Give the video a title.'); return; }
+      const see = later ? 'public' : ((root.querySelector('input[name="yt-see"]:checked') || {}).value || 'public');
+      note.hidden = true;
+      sending = true;
+      backBtn.disabled = true;
+      const stop = postReady.busy(goBtn, !owner ? 'Asking the owner…' : later ? 'Scheduling…' : 'Posting…', { note: 'Uploading the video to YouTube. Wait a moment…' });
+      const idle = () => { sending = false; backBtn.disabled = false; stop(); };
+      try {
+        if (!action) {
+          ({ action } = await postDashboard('/app-posts/prepare', { clientName: client, app: 'youtube', mediaId: video.id, text, title, draft: t.post.words.draft || '', visibility: see, publishAt: later ? new Date(at).toISOString() : '' }));
+          if (workerAsks(action)) { await askOwnerFor(action.id); sending = false; mdl.close(); done(); return; }
+          const ticks = [
+            (action.warnings || []).length ? '<label class="approval-ack"><input type="checkbox" data-yt="ack"> <span>I\'ve read the check above and still want to post it.</span></label>' : '',
+            action.signOff ? `<label class="approval-ack signoff-ack"><input type="checkbox" data-yt="sign"> ${esc(action.signOff)}</label>` : '',
+          ].join('');
+          if (ticks) { tickBox.innerHTML = ticks; idle(); return; }
+        }
+        const ack = tickBox.querySelector('[data-yt="ack"]');
+        const sign = tickBox.querySelector('[data-yt="sign"]');
+        if ((ack && !ack.checked) || (sign && !sign.checked)) { idle(); fieldError(ack && !ack.checked ? ack : sign, 'Tick the box first.'); return; }
+        const out = await postDashboard(`/actions/${encodeURIComponent(action.id)}/decide`, { decision: 'approve', confirm: true, acknowledgeWarnings: Boolean(ack), signedOff: Boolean(sign) });
+        if (out.action.status !== 'done') { action = null; throw new Error(out.action.result || 'It did not go out.'); }
+        const result = String(out.action.result || '');
+        const link = (result.match(YT_LINK) || [])[0] || '';
+        await markOut(t, client, null, link);
+        refreshMenuCounts();
+        sending = false;
+        mdl.close();
+        const kept = /kept it private/.test(result);
+        showToast(kept ? 'On YouTube, but YouTube kept it private: Google has not reviewed this app yet. Make it public in YouTube Studio.'
+          : later ? `On YouTube. It goes public on ${fmt(at)}.` : 'Posted on YouTube.', kept ? 'error' : 'success',
+        link ? { label: kept ? 'Open YouTube Studio' : 'Open on YouTube', ms: 12000, onClick: () => window.open(kept ? (result.match(/https:\/\/studio\.youtube\.com\/\S+/) || [link])[0] : link, '_blank', 'noopener') } : undefined);
+        done();
+      } catch (err) {
+        idle();
+        note.textContent = err.message;
+        note.hidden = false;
+      }
+    });
+  }
+
   /* ---- Apps Marketing OS can't post to ---- */
   async function openHandoff({ t, text, client, done, reason }) {
     const [, name, url] = APP_PAGES.find(([re]) => re.test(t.platform || '')) || [null, t.platform || 'the app', ''];
-    // TikTok or YouTube, connected and with a checked video: it goes there
-    // first, after one Approve, and never goes public by itself.
-    const upApp = /tiktok/i.test(t.platform || '') ? 'tiktok' : /youtube/i.test(t.platform || '') ? 'youtube' : '';
+    // TikTok, connected and with a checked video: it goes to the TikTok inbox
+    // first, after one Approve, and never goes public by itself. (YouTube
+    // posts itself since 23 Dec 2026: openYouTubePost.)
+    const upApp = /tiktok/i.test(t.platform || '') ? 'tiktok' : '';
     const vid = pictureOf(t);
     let up = null;
     if (upApp && vid && vid.kind === 'video') { try { up = (await fetchJson(`/app-posts?client=${encodeURIComponent(client)}`)).apps[upApp]; } catch (err) { /* copy and open, as before */ } }

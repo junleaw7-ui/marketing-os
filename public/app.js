@@ -4284,6 +4284,8 @@ function goesOut(t, sched) {
 
 // WhatsApp and email posts go to people on the customer list, so their step
 // asks who gets it; everything else is posted on a page or profile.
+  // YouTube with its key in (23 Dec 2026): uploaded by Marketing OS; a time is kept by YouTube itself.
+  if (/youtube/i.test(pf) && !/facebook|instagram|tiktok/i.test(pf) && sched && sched.youtube) return { system: true, kind: 'youtube' };
 const isSendPost = (t) => /whatsapp|email|newsletter/i.test(t.platform || '');
 // Now, or at a time: what the owner picked, else a time still ahead.
 function postMode(t) {
@@ -4331,7 +4333,7 @@ function postWhenStep(t, sched) {
       <div class="po-mode" role="group" aria-label="When">${tab('now', 'Now')}${tab('later', 'At a time')}</div>
       <label class="post-when"><input type="datetime-local" class="post-when-input" value="${t.post.when.postAt ? escapeHtml(toLocalInput(Date.parse(t.post.when.postAt))) : ''}" aria-label="Post on: ${escapeHtml(t.topic)}"></label>
       <button type="button" class="run-btn po-go" data-act="post">${licon(send ? 'send-horizontal' : 'send', 16)} <span>${verb}</span></button>
-      ${goesOut(t, sched).system ? `<p class="post-hint po-later-note">${sched.alwaysOn ? 'It goes out at that time by itself, even with your computer off.' : 'It goes out at that time only while Marketing OS is running on this computer.'}</p>` : ''}
+      ${goesOut(t, sched).system ? `<p class="post-hint po-later-note">${goesOut(t, sched).kind === 'youtube' ? 'YouTube makes it public at that time by itself, even with your computer off.' : sched.alwaysOn ?'It goes out at that time by itself, even with your computer off.' : 'It goes out at that time only while Marketing OS is running on this computer.'}</p>` : ''}
     </div>`;
   const tone = ['ready', 'waiting', 'failed'].includes(stage) ? 'now' : 'wait';
   return postStepHtml(name, tone, `${back}${failed}${postCheckNote(t)}${send ? `<div class="au" data-channel="${/whatsapp/i.test(t.platform) ? 'whatsapp' : 'email'}"></div>` : ''}${controls}${advice}`);
