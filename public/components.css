@@ -932,8 +932,8 @@ html.dark .cal-fest { color: #ffb7a3; background: #45221a; }
 .lv-eyebrow, .ins-lists .ic-title { font-size: 0.7rem; font-weight: 600; line-height: 1.2; letter-spacing: 0.09em; text-transform: uppercase; color: var(--text-secondary); margin: 0; }
 .lv-total { font-size: var(--fs-2xl); font-weight: 800; letter-spacing: -0.02em; line-height: 1.1; margin-top: 6px; font-variant-numeric: tabular-nums; color: var(--text-primary); animation: lv-rise 0.6s cubic-bezier(0.22, 1, 0.36, 1) both; }
 .lv-change .dl { font-size: 0.8rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--fill-strong); color: var(--text-secondary); }
-.lv-change .dl.up { background: rgba(0, 168, 136, 0.12); color: #00a26b; }
-.lv-change .dl.down { background: rgba(229, 72, 77, 0.12); color: #d93b40; }
+.lv-change .dl.up { background: color-mix(in srgb, var(--success) 14%, transparent); color: var(--success); }
+.lv-change .dl.down { background: color-mix(in srgb, var(--danger) 14%, transparent); color: var(--danger); }
 .lv-card .ic-sub { margin-top: 2px; }
 .lv-card .ic-legend { margin-top: 8px; }
 .lv-card .ic-plot { margin: 6px -6px 0; }
