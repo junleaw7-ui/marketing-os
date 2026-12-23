@@ -60,6 +60,17 @@ test('linkDraft puts the picture plan and the deeper check on the post, not over
   assert.strictEqual(t.checkDraft, 'sunrise-cafe__final-publish-approval-1764400000003.md');
 });
 
+test('a week takes the owner\'s posts past a full plan, and says which one is new', () => {
+  const { plans } = setup();
+  const b = 'sunrise-cafe';
+  plans.savePlan(b, { tasks: Array.from({ length: 12 }, (_, i) => ({ platform: 'Instagram', topic: `Planned ${i}`, skill: 'caption-writing' })), review: '', planDraft: '', posts: 12, notes: '' });
+  const out = plans.addTask(b, { platform: 'Facebook', topic: 'The 13th post', skill: 'caption-writing', brief: '' });
+  assert.ok(!out.error, out.error);
+  assert.strictEqual(plans.allTasks(b).find((t) => t.id === out.newId).topic, 'The 13th post');
+  for (let i = 0; i < 47; i += 1) assert.ok(!plans.addTask(b, { platform: 'Facebook', topic: `More ${i}`, skill: 'caption-writing' }).error);
+  assert.match(plans.addTask(b, { platform: 'Facebook', topic: 'Too many', skill: 'caption-writing' }).error, /already has 60 posts/);
+});
+
 test('owner sets a campaign and a photo; bad photo ids are refused', () => {
   const { plans, tasks } = setup();
   const id = tasks()[0].id;

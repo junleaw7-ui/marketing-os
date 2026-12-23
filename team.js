@@ -62,7 +62,9 @@ function passwordMatches(password, m) {
 
 // Which role a request needs: 'worker' for reads and most changes, else 'admin'.
 function needs(method, url) {
-  const p = String(url || '').split('?')[0];
+  // Express takes /Team/Members/ for /team/members, so the rules must too: a
+  // worker could make themselves owner with one capital letter (23 Dec 2026).
+  const p = String(url || '').split('?')[0].toLowerCase().replace(/\/+$/, '');
   if (method === 'GET' || method === 'HEAD') return 'worker';
   return ADMIN.some((r) => r.test(p)) ? 'admin' : 'worker';
 }

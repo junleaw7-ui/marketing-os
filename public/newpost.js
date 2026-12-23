@@ -340,7 +340,7 @@ const NP_FILE_TYPES = '.jpg,.jpeg,.png,.webp,.gif,.pdf,.docx,.xlsx,.csv,.txt,.md
             // eslint-disable-next-line no-await-in-loop
             const out = await planFetch('/plan/tasks', 'POST', { clientName: client, skill: g.skill, video: Boolean(s.video), topic: topic.slice(0, 200), platform, campaign: '', brief });
             const tasks = (out.plan && out.plan.tasks) || [];
-            const made = tasks[tasks.length - 1];
+            const made = tasks.find((t) => t.id === out.newId);
             if (!firstTask) firstTask = made;
             // eslint-disable-next-line no-await-in-loop
             if (postOnDay && made) await planFetch(`/plan/tasks/${encodeURIComponent(made.id)}`, 'PATCH', { clientName: client, postAt: new Date(`${postOnDay}T09:00`).toISOString() });

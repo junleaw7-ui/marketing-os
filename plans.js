@@ -18,7 +18,10 @@ const path = require('path');
 const { writeSafe } = require('./safe-write');
 const crypto = require('crypto');
 
+// A plan written by the assistant holds at most 12 posts. A week itself holds
+// more (23 Dec 2026): posts the owner starts were refused once a plan was full.
 const MAX_TASKS = 12;
+const MAX_WEEK = 60;
 const TASK_ID_RE = /^[a-f0-9]{8,16}$/;
 const MEDIA_ID_RE = /^[a-f0-9]{12}$/;
 
@@ -169,7 +172,7 @@ function createPlans({ root, clientsDir }) {
       notes: String(notes || '').slice(0, 500),
       planDraft,
       review,
-      tasks: [...kept, ...tasks.map(newTask)].slice(0, MAX_TASKS),
+      tasks: [...kept, ...tasks.map(newTask)].slice(0, MAX_WEEK),
     };
     writeAll(business, all);
     return all[week];
@@ -199,11 +202,14 @@ function createPlans({ root, clientsDir }) {
   }
 
   function addTask(business, task) {
-    return withPlan(business, (plan) => {
-      if (plan.tasks.length >= MAX_TASKS) return { error: `A week holds at most ${MAX_TASKS} tasks.` };
-      plan.tasks.push(newTask({ ...task, source: 'owner' }));
+    let made = null;
+    const out = withPlan(business, (plan) => {
+      if (plan.tasks.length >= MAX_WEEK) return { error: `This week already has ${MAX_WEEK} posts, the most it can hold.` };
+      made = newTask({ ...task, source: 'owner' });
+      plan.tasks.push(made);
       return null;
     });
+    return out.error ? out : { ...out, newId: made.id };
   }
 
   // done: ticked as posted. media: the photo or video for this post ('' to
@@ -222,7 +228,7 @@ function createPlans({ root, clientsDir }) {
       if (!a) return { error: 'Unknown task.' };
       if (a.testOf) return { error: 'This post is already a test. Start the test from the first post.' };
       if (plan.tasks.some((t) => t.testOf === id && t.test === changed)) return { error: 'This post already has a test post for that.' };
-      if (plan.tasks.length >= MAX_TASKS) return { error: `A week holds at most ${MAX_TASKS} tasks.` };
+      if (plan.tasks.length >= MAX_WEEK) return { error: `This week already has ${MAX_WEEK} posts, the most it can hold.` };
       const what = /^hook/.test(changed) ? 'the hook (the first shot of the video)' : 'one thing';
       // An Ad film has three openings: the second test of the hook is C.
       const letter = changed === 'hook-c' ? 'C' : 'B';
@@ -246,7 +252,7 @@ function createPlans({ root, clientsDir }) {
     if (media && !MEDIA_ID_RE.test(String(media))) return { error: 'Unknown photo or video.' };
     let made = null;
     const out = withPlan(business, (plan) => {
-      if (plan.tasks.length >= MAX_TASKS) return { error: `A week holds at most ${MAX_TASKS} tasks.` };
+      if (plan.tasks.length >= MAX_WEEK) return { error: `This week already has ${MAX_WEEK} posts, the most it can hold.` };
       made = newTask({ platform: src.platform, topic: src.topic, skill: src.skill, video: src.video, campaign: src.campaign, brief: src.brief || src.topic, source: 'owner', by });
       made.againOf = src.id;
       if (draft) made.draft = String(draft);

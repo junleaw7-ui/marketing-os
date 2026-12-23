@@ -388,8 +388,8 @@ const POST_LOCKS = createLocks();
 const lockerOf = (req) => (req && req.member && !req.member.solo ? { by: req.member.id || req.member.name, name: req.member.name } : null);
 const lockedTask = (req) => {
   if (req.method === 'GET' || req.method === 'HEAD') return '';
-  const m = /^\/plan\/tasks\/([^/]+)(\/[^/]+)?$/.exec(req.path);
-  if (m && !/^\/(lock|unlock|again)$/.test(m[2] || '')) return decodeURIComponent(m[1]);
+  const m = /^\/plan\/tasks\/([^/]+)(\/[^/]+)?\/?$/i.exec(req.path);
+  if (m && !/^\/(lock|unlock|again)$/i.test(m[2] || '')) return decodeURIComponent(m[1]);
   return req.body && typeof req.body.taskId === 'string' ? req.body.taskId : '';
 };
 app.use((req, res, next) => {

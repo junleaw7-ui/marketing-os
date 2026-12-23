@@ -419,7 +419,9 @@ module.exports = function postsRoutes(d) {
     if (typeof topic !== 'string' || !topic.trim()) return res.status(400).json({ error: 'Say what the task is about.' });
     const out = d.PLANS.addTask(business, { by: d.memberName(req), skill, video: video === true, topic: d.oneLine(topic, 200), platform: d.oneLine(platform, 60), campaign: d.oneLine(campaign, 60), brief: typeof brief === 'string' ? brief.slice(0, 1500) : '' });
     if (out.error) return res.status(400).json(out);
-    res.json(d.planView(business));
+    // newId: the post just made. The list also holds other weeks' posts, so
+    // its last one is not always the new one.
+    res.json({ ...d.planView(business), newId: out.newId });
   });
 
   router.patch('/plan/tasks/:id', (req, res) => {

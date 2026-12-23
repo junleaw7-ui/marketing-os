@@ -104,6 +104,10 @@ test('roles: a worker does everything but the money limits and the set-up', () =
   assert.strictEqual(needs('POST', '/team/members/x/approve'), 'admin');
   assert.strictEqual(needs('POST', '/team/signup'), 'worker');
   assert.strictEqual(needs('POST', '/backups/run'), 'admin');
+  // Express takes capitals and a last slash too: no way round the rules (23 Dec 2026).
+  for (const p of ['/Team/members/x/role', '/TEAM/MEMBERS/x/role', '/Backups/run', '/clients/', '/Business-Goal/', '/Connectors/meta-post/', '/ad-campaigns/x/Add-Money/']) {
+    assert.strictEqual(needs('POST', p), 'admin', p);
+  }
   assert.ok(may('admin', 'worker') && may('worker', 'worker') && !may('worker', 'admin') && !may('viewer', 'worker'));
   assert.ok(OPEN.some((r) => r.test('/webhooks/whatsapp')) && OPEN.some((r) => r.test('/team/signin')) && OPEN.some((r) => r.test('/team/signup')) && OPEN.some((r) => r.test('/signup')) && !OPEN.some((r) => r.test('/team/members/x/approve')));
 });
