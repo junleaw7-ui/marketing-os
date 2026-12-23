@@ -383,7 +383,7 @@ module.exports = function postsRoutes(d) {
     const brief = [
       `Plan ${which} only: ${label}.`,
       `Posts ${which}: exactly ${posts} post${posts === 1 ? '' : 's'}, so plan exactly ${posts} item${posts === 1 ? '' : 's'}.`,
-      'Never plan a post for Shopee: Marketing OS cannot post there.',
+      'Never plan a post for Shopee or Lazada: Marketing OS cannot post there.',
       `Give a single week ("Week 1 (${label})") in the week-by-week plan.`,
       note ? `Happening ${which}: ${note}` : '',
       lastWeekLine(business),
@@ -502,7 +502,7 @@ module.exports = function postsRoutes(d) {
     if (business === null) return res.status(400).json({ error: 'Unknown business.' });
     const src = d.PLANS.allTasks(business).find((t) => t.id === req.params.id);
     if (!src) return res.status(404).json({ error: 'That post is not there any more.' });
-    if (src.platform && !postApps(src.platform)) return res.status(400).json({ error: 'Marketing OS does not make posts for Shopee.' });
+    if (src.platform && !postApps(src.platform)) return res.status(400).json({ error: 'Marketing OS does not make posts for Shopee or Lazada.' });
     let items = [];
     try { items = d.MEDIA.list(business); } catch (err) { /* no media yet */ }
     const media = d.postMedia(src, items);

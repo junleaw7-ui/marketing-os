@@ -23,9 +23,9 @@ const crypto = require('crypto');
 const MAX_TASKS = 12;
 const MAX_WEEK = 60;
 // Apps a post is not made for (23 Dec 2026, the owner's choice): Marketing OS
-// can't post to Shopee, so a post never offers it. Sales reports, customers
-// and ads still use Shopee.
-const NOT_FOR_POSTS = /shopee/i;
+// can't post to Shopee or Lazada, and they are shops, not places to post.
+// Sales reports, customers and ads still use them.
+const NOT_FOR_POSTS = /shopee|lazada/i;
 // "Instagram, Shopee" -> "Instagram"; "Shopee" -> "" (the assistant then
 // picks an app when it writes the words).
 const postApps = (platform) => {
@@ -261,7 +261,7 @@ function createPlans({ root, clientsDir }) {
   // by the server and not yet accepted) and its photo or video.
   function addCopyTask(business, src, { draft = '', media = '', by = '' } = {}) {
     if (!src || !TASK_ID_RE.test(src.id || '')) return { error: 'Unknown task.' };
-    if (src.platform && !postApps(src.platform)) return { error: 'Marketing OS does not make posts for Shopee.' };
+    if (src.platform && !postApps(src.platform)) return { error: 'Marketing OS does not make posts for Shopee or Lazada.' };
     if (media && !MEDIA_ID_RE.test(String(media))) return { error: 'Unknown photo or video.' };
     let made = null;
     const out = withPlan(business, (plan) => {

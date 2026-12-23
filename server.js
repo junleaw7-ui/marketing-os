@@ -1048,7 +1048,7 @@ function postBlockFor(business, taskId) {
   const app = oneLine(t.platform || '', 60);
   return [
     `--- THIS POST ---`,
-    app ? `Platform: ${app} (the post is for this app; write for it, do not ask)` : `Platform: not chosen. Do not ask: pick the one app that suits this business and this post best, from BRAND.md and the records above, and name it on the Platform: line. Never Shopee: posts are not made for it.`,
+    app ? `Platform: ${app} (the post is for this app; write for it, do not ask)` : `Platform: not chosen. Do not ask: pick the one app that suits this business and this post best, from BRAND.md and the records above, and name it on the Platform: line. Never Shopee or Lazada: posts are not made for them.`,
     t.video ? `Kind: a video post. Write its caption only (the video's own lines are made in its Video step).` : '',
     t.topic ? `Topic: ${oneLine(t.topic, 200)}` : '',
     `--- END THIS POST ---`,

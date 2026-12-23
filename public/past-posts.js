@@ -54,7 +54,7 @@
         ${p.words ? `<p class="pp-words">${esc(p.words)}</p>` : ''}
         ${numbersHtml(p.results)}
         <div class="pp-acts">
-          ${apps.length && apps.every((a) => a === 'shopee') ? '' : `<button type="button" class="secondary-btn pp-again" data-again="${esc(p.id)}">${licon('copy', 15)} Use again</button>`}
+          ${apps.length && apps.every((a) => a === 'shopee' || a === 'lazada') ? '' : `<button type="button" class="secondary-btn pp-again" data-again="${esc(p.id)}">${licon('copy', 15)} Use again</button>`}
           ${p.link ? `<a class="icon-btn pp-open" href="${esc(p.link)}" target="_blank" rel="noopener noreferrer" aria-label="Open on ${esc(NAMES[apps[0]])}" title="Open on ${esc(NAMES[apps[0]])}">${licon('external-link', 16)}</a>` : ''}
         </div>
       </div>

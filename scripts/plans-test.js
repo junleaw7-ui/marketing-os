@@ -219,9 +219,11 @@ test('Use again: a new post with the same app, a copy of the words and the same 
   assert.ok(plans.addCopyTask('sunrise-cafe', { id: 'no such' }).error);
 });
 
-test('a post is never made for Shopee: Marketing OS cannot post there', () => {
+test('a post is never made for Shopee or Lazada: Marketing OS cannot post there', () => {
   assert.strictEqual(postApps('Shopee'), '');
   assert.strictEqual(postApps('Shopee listing'), '');
+  assert.strictEqual(postApps('Lazada'), '');
+  assert.strictEqual(postApps('Shopee, Lazada, Xiaohongshu'), 'Xiaohongshu');
   assert.strictEqual(postApps('Instagram, Shopee'), 'Instagram');
   assert.strictEqual(postApps('Facebook and Shopee'), 'Facebook');
   assert.strictEqual(postApps('Instagram, Facebook'), 'Instagram, Facebook');
