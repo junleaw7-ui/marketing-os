@@ -4282,13 +4282,13 @@ function goesOut(t, sched) {
   const pf = t.platform || '';
   if (/facebook|instagram/i.test(pf) && sched && sched.linked) return { system: true, kind: 'meta' };
   if (/email|newsletter/i.test(pf) && sched && sched.email && sched.email.ready) return { system: true, kind: 'email' };
+  // YouTube with its key in (23 Dec 2026): uploaded by Marketing OS; a time is kept by YouTube itself.
+  if (/youtube/i.test(pf) && !/facebook|instagram|tiktok/i.test(pf) && sched && sched.youtube) return { system: true, kind: 'youtube' };
   return { system: false };
 }
 
 // WhatsApp and email posts go to people on the customer list, so their step
 // asks who gets it; everything else is posted on a page or profile.
-  // YouTube with its key in (23 Dec 2026): uploaded by Marketing OS; a time is kept by YouTube itself.
-  if (/youtube/i.test(pf) && !/facebook|instagram|tiktok/i.test(pf) && sched && sched.youtube) return { system: true, kind: 'youtube' };
 const isSendPost = (t) => /whatsapp|email|newsletter/i.test(t.platform || '');
 // Now, or at a time: what the owner picked, else a time still ahead.
 function postMode(t) {
