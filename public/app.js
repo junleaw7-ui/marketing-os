@@ -4190,7 +4190,7 @@ function taskStageChip(stage) {
 function planFetch(url, method, body) {
   return fetch(url, {
     method,
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'dashboard' },
     body: body ? JSON.stringify(body) : undefined,
   }).then(async (res) => {
     const data = await res.json().catch(() => ({}));
