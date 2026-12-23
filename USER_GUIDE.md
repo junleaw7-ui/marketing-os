@@ -243,15 +243,12 @@ Ad Creative also asks what your ad is for (views, visits, chats or
 sales) and tells you which campaign type to pick in Meta and the one
 number to judge it by.
 
-## All tools (Business → More → All tools)
+## Every other tool (Search, Ctrl K)
 
-For anything beyond the four starts on Home (an ad, a newsletter, a
-carousel, a partner pitch, a competitor check...), **All tools** lists
-every tool grouped by what you want to do, for example **Promote an
-offer or product** or **Get more enquiries**. The best one to start
-with is marked **Start here**. Click a tool to open it and type what you
-need in the box. You can also search for a tool by name at the top of
-any page. Every output is still a draft for you to check, whatever the
+For anything beyond New post (an ad, a newsletter, a partner pitch, a
+competitor check...), press **Search** at the top of the menu (or Ctrl K)
+and type what you want, for example "newsletter" or "ad". Click a tool
+to open it and type what you need in the box. Every output is still a draft for you to check, whatever the
 tool.
 
 Before you click Run, it helps to have:
@@ -325,10 +322,10 @@ Words and prices are never put on the picture. Your
 photos stay on this computer, in your business's own folder, and are
 only sent to Google or Higgsfield when you click Make.
 
-## Finishing a draft from All tools
+## Finishing a draft from a tool
 
-A post's words are finished on its card (see Posts). A draft from **All
-tools** appears in the tool's own box, and you can finish it there:
+A post's words are finished on its card (see Posts). A draft from a tool
+opened with Search appears in the tool's own box, and you can finish it there:
 
 - **Edit the text directly** in the box.
 - **Ask for changes**: say what to change in a few words ("shorter, drop

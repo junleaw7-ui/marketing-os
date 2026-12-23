@@ -192,11 +192,9 @@ Taking over the project: read "Next person: start here" at the end of
     facts to use as given. Each planned post keeps a reason in the
     plan (only without digits; not shown on the post). Plans, reports and checks are folded under
     **Advice and plans**. Ticking a post as posted adds a MEMORY.md line.
-  - **Business → Help**: one tab strip for **How it works** (the four
-    pipeline stages, the three maturity tiers), **All tools** (nine goals
-    from a fixed table, each with the 2-4 skills that do it; Search finds any
-    tool too), the **Map** and the **Chart**. The skill panel shows its skill name
-    and tier; the maturity ladder is under "How this tool works".
+  - **Search** (Ctrl K) at the top of the menu finds any page, post or
+    tool by name; Help, How it works, All tools, the Map and the Chart were
+    taken out (13 to 15 Dec 2026).
   - **Advertise** (a posted post, or Insights → Ad results): shows a
     published Facebook or Instagram post to more people for a set total and
     number of days. One approval, limits per ad and per month, everything

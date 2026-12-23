@@ -18,15 +18,16 @@ confirm it.**
 3. The menu on the left, top to bottom (on a phone or tablet, tap the
    button at the top left to open it):
    - **Search** (or Ctrl K): type part of a post, a page or a
-     tool's name (for example "carousel") to open it.
+     tool's name (for example "newsletter") to open it.
    - **Home** and **New post**.
-   - **Posts · Messages · Insights · Business**: click one to open or close
-     its list of pages. A number beside Messages is how many are waiting.
-     All drafts is under **Posts**; Customers (who may get your broadcasts)
-     under **Messages**; Ad results and Customer topics under **Insights**;
-     Photos & videos, Settings and **Help** under **Business**. Help holds How
-     it works and All tools (every tool by goal); Search also finds any tool.
-   - **Connected apps**: switch each app on or off.
+   - **Business · Messages · Insights**: click one to open or close its
+     list of pages. Business holds Posts, Calendar, Ideas, Past posts, Brand
+     profile, Shop and Activity; Messages opens on its Overview, with each
+     app's chat as a button along the top (a number is how many are
+     waiting); Insights holds Overview, Competitors, Trends, Sales and Ads.
+   - **Customers**: who may get your broadcasts.
+   - **Settings**: the gear at the bottom, beside the business name
+     (Connected apps are under Apps and team).
    - **Your business**, at the bottom: which business you are working on.
      Click it to switch. Everything you see and make belongs to that
      business only. The sun or moon button beside it changes light and dark.
@@ -514,9 +515,7 @@ Reference a prior draft** under the request box.
 
 ## 5. Every tool, one by one
 
-How to open any tool: **Business → Help → All tools** → the goal group
-shown → click the tool (the first in each group is marked **Start here**),
-or type its name in **Search**. Every tool box has the same buttons: type your
+How to open any tool: type its name in **Search** (Ctrl K) and click it. Every tool box has the same buttons: type your
 request (**Use this example** fills in an example to edit), optional **+ Add
 file** and **+ Reference a prior draft**, then **Run**. After the draft:
 **Copy**, **Ask for changes** → **Rewrite**, **Use this**, and **Next, using
@@ -536,7 +535,7 @@ this draft** chips that open the natural next tool with this draft attached.
 ### Capture: understand before you post (results go to Insights)
 
 **2. Performance Mining** (fully autonomous)
-- *Where*: **Insights → Numbers → Write the note**, or All tools → See what is working.
+- *Where*: **Insights → Numbers → Write the note**, or Search.
 - *Type*: the period and what you want to know. Example: "October: Raya promo
   post got 40 WhatsApp messages, the kopi Reel got 2,300 views and 11
   messages, normal photo posts got about 5 each. What worked?"
@@ -548,7 +547,7 @@ this draft** chips that open the natural next tool with this draft attached.
   Production**.
 
 **3. Audience Analysis** (fully autonomous)
-- *Where*: **Insights → Overview → Customer topics → … → Write a note**, or All tools.
+- *Where*: **Insights → Overview → Customer topics → … → Write a note**, or Search.
 - *Type*: what customers ask, say and review. Example: "Most WhatsApp
   questions are about delivery to Subang and whether we do custom cards.
   Shopee reviews mention packaging a lot. Who are our main customers?"
@@ -559,7 +558,7 @@ this draft** chips that open the natural next tool with this draft attached.
   **Show on Insights**. Next: **Sponsor Relationships**.
 
 **4. Competitor Analysis** (fully autonomous)
-- *Where*: **Insights → Competitors → Write the note**, or All tools.
+- *Where*: **Insights → Competitors → Write the note**, or Search.
 - *Type*: what the competitor posted or sells. Example: "The cafe across the
   road posted: 'New! Weekday breakfast set RM15...' Ours is kaya toast, 2
   half-boiled eggs and kopi for RM12. How do we compare?"
@@ -570,7 +569,7 @@ this draft** chips that open the natural next tool with this draft attached.
 
 **5. Content Strategy And Bets** (human-led)
 - *Where*: **Plan my week** on the Posts page (one week, with the festive
-  dates coming up), or All tools for a whole month.
+  dates coming up), or Search for a whole month.
 - *Type*: the month, your hours, events. Example: "Plan December 2026 for us.
   I have about 2 hours a week. We close 25 Dec and launch a Christmas brunch
   set on 1 Dec."
@@ -590,7 +589,7 @@ this draft** chips that open the natural next tool with this draft attached.
 ### Generate: make the content
 
 **7. Hook Writing** (fully autonomous)
-- *Where*: All tools → Promote an offer or product.
+- *Where*: Search (Ctrl K) → its name.
 - *Type*: what the post or video is about. Example: "Hooks for a TikTok
   about our Mother's Day bouquets, from RM89, order on WhatsApp before 7 May."
 - *You get*: five opening lines, ranked. Next: **Caption Writing**, **Script
@@ -598,7 +597,7 @@ this draft** chips that open the natural next tool with this draft attached.
 
 **8. Caption Writing** (fully autonomous)
 - *Where*: **New post → Promote an offer or product** or **Share some news**
-  (any platform except WhatsApp), or All tools.
+  (any platform except WhatsApp), or Search.
 - *Type*: the offer and the facts. Example: "Instagram caption for our new
   kaya toast set, RM9.90, weekdays from 1 Dec."
 - *Attach*: your menu or price list.
@@ -607,7 +606,7 @@ this draft** chips that open the natural next tool with this draft attached.
   the Picture step. More: **Carousel Production**, **Final Publish Approval**.
 
 **9. Carousel Production** (fully autonomous)
-- *Where*: under a caption (**Carousel Production** chip), or All tools →
+- *Where*: under a caption (**Carousel Production** chip), or Search
   Plan a photo or design.
 - *Type*: the topic and number of slides. Example: "Instagram carousel: 4
   drinks to start your morning, using our kopi, teh tarik, matcha latte and
@@ -615,7 +614,7 @@ this draft** chips that open the natural next tool with this draft attached.
 - *You get*: slide-by-slide text to copy into your own design app.
 
 **10. Image Generation** (human-assisted)
-- *Where*: **Posts → Picture → Plan the picture**, or All tools → Plan a
+- *Where*: **Posts → Picture → Plan the picture**, or Search
   photo or design (also under Tell customers some news).
 - *Type*: what the picture is for. Example: "Instagram Story telling
   customers we're closed on 25 Dec and open again on 26 Dec. Christmas feel."
@@ -624,21 +623,21 @@ this draft** chips that open the natural next tool with this draft attached.
   The product is never invented; only the scene around it is new.
 
 **11. Thumbnail And Cover Design** (human-assisted)
-- *Where*: under an image or video draft, or All tools → Plan a photo or
+- *Where*: under an image or video draft, or Search
   design.
 - *Type*: which cover. Example: "Shopee main product photo for our Mother's
   Day carnation bouquet. No text on the image."
 - *You get*: a design brief at the right size.
 
 **12. Script Writing** (fully autonomous)
-- *Where*: **New post → Make a short video**, or All tools → Make a short video.
+- *Where*: **New post → Make a short video**, or Search.
 - *Type*: the topic, length and hook. Example: "30-second Reel showing how we
   make our kaya toast. Hook: 'Our kaya takes 3 hours. Worth it.'"
 - *You get*: timed beats: what to show, what to say, the on-screen text.
   Next: **Video Production**.
 
 **13. Video Production** (fully autonomous)
-- *Where*: under a script, or All tools → Make a short video.
+- *Where*: under a script, or Search.
 - *Type*: the script. Example: "Shoot plan for this 12-second Reel..."
 - *You get*: for 15 seconds, the idea and three short lines (Hook, Show,
   Ask) and **Plan this video**, which fills the video step in Photos &
@@ -646,7 +645,7 @@ this draft** chips that open the natural next tool with this draft attached.
   editing steps.
 
 **14. Clip Extraction** (human-assisted)
-- *Where*: All tools → Make a short video.
+- *Where*: Search (Ctrl K) → its name.
 - *Type*: the moments in your long video. Example: "From last week's Facebook
   Live: 1:20 I explain why we fold murtabak by hand, 4:05 a customer tries
   it... Make Reels."
@@ -656,7 +655,7 @@ this draft** chips that open the natural next tool with this draft attached.
   caption. Cut them in CapCut.
 
 **15. Cross Platform Adaptation** (fully autonomous)
-- *Where*: All tools → Check or reuse a finished post, or the chip under a
+- *Where*: Search (Ctrl K) → its name, or the chip under a
   Video Production draft. Use **+ Reference a prior draft** to attach the
   finished post.
 - *Type*: the finished post and where else it should go. Example: "Turn this
@@ -665,7 +664,7 @@ this draft** chips that open the natural next tool with this draft attached.
   1 to 2 weeks. Next: **Publishing**, **Newsletter And Broadcast**.
 
 **16. Ad Creative** (human-assisted)
-- *Where*: All tools → Promote an offer or product.
+- *Where*: Search (Ctrl K) → its name.
 - *Type*: the product, price, platform and your budget. Example: "Facebook
   and Instagram ad for our Raya cookie tins, RM45 per tin, order by
   WhatsApp. Budget RM300 over 10 days."
@@ -675,7 +674,7 @@ this draft** chips that open the natural next tool with this draft attached.
   create the ad in Ads Manager.
 
 **17. Landing Page Copy** (fully autonomous)
-- *Where*: All tools → Get more enquiries.
+- *Where*: Search (Ctrl K) → its name.
 - *Type*: the one offer. Example: "Link-in-bio page for Mother's Day
   bouquets: from RM89, delivery to Subang and PJ for RM15, order on WhatsApp
   before 7 May."
@@ -684,7 +683,7 @@ this draft** chips that open the natural next tool with this draft attached.
   Next: **Lead Magnet Builds**.
 
 **18. Deck Production** (fully autonomous)
-- *Where*: All tools → Work with partners.
+- *Where*: Search (Ctrl K) → its name.
 - *Type*: who you're pitching and why. Example: "Pitch to the event manager
   at a Subang mall for a booth at their Mother's Day weekend market. We sell
   bouquets from RM89."
@@ -692,14 +691,14 @@ this draft** chips that open the natural next tool with this draft attached.
   [NEED: ...] for missing proof.
 
 **19. Sponsor Relationships** (human-led)
-- *Where*: All tools → Work with partners.
+- *Where*: Search (Ctrl K) → its name.
 - *Type*: who and what. Example: "WhatsApp to Sweet Crumbs bakery next door:
   swap Mother's Day flyers at each other's counter."
 - *You get*: messages to partners or small influencers (KOLs) and a short KOL
   brief with disclosure. You decide who and on what terms.
 
 **20. Publishing** (human-assisted)
-- *Where*: **Posts → When → Suggest a good time**, or All tools → Check or
+- *Where*: **Posts → When → Suggest a good time**, or Search
   reuse a finished post.
 - *Type*: the finished piece. Example: "When should I send this WhatsApp
   broadcast? ..."
@@ -710,7 +709,7 @@ this draft** chips that open the natural next tool with this draft attached.
 
 **21. Final Publish Approval** (human-led)
 - *Where*: the **Final Publish Approval** chip under any draft (its checks
-  also run by themselves when you press **Post**), or All tools → Check or reuse a finished post.
+  also run by themselves when you press **Post**), or Search.
 - *Type*: the finished text and the original facts. Example: "Check this
   WhatsApp broadcast before I send it tomorrow: ... The brief was: RM25, walk
   in, weekends from 1 Dec."
@@ -729,7 +728,7 @@ this draft** chips that open the natural next tool with this draft attached.
   it** turns your customer list into broadcast lists.
 
 **23. Lead Magnet Builds** (fully autonomous)
-- *Where*: All tools → Get more enquiries.
+- *Where*: Search (Ctrl K) → its name.
 - *Type*: the freebie. Example: "A short weekend-visit guide for families
   coming to our cafe: opening hours Sat-Sun 8am-3pm, high chairs available,
   groups of 8+ WhatsApp ahead."
@@ -738,7 +737,7 @@ this draft** chips that open the natural next tool with this draft attached.
 
 **24. Reply and Route** (human-assisted)
 - *Where*: **Messages → Inbox overview** (or **New post → Answer a customer / Handle an
-  enquiry**), **+ Add a message**, or All tools → Answer a message.
+  enquiry**), **+ Add a message**, or Search.
 - *Type*: paste the message and say where it came from. Example: "Hi, my
   hair very frizzy after rebonding. Which treatment should I buy? Can COD?"
 - *You get*: the kind of message, how urgent, who handles it, a reply from
