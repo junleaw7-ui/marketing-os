@@ -199,8 +199,8 @@
     await planFetch(`/plan/tasks/${encodeURIComponent(t.id)}`, 'PATCH', { clientName: client, done: true, ...(link ? { link } : {}) });
     if (results) await postDashboard(`/plan/tasks/${encodeURIComponent(t.id)}/results`, { clientName: client, results });
   }
-  // Marks a post out that the person posted by hand: WhatsApp when it opens,
-  // other apps on Yes, posted (openHandoff). An Undo stays for 8 seconds;
+  // Marks a post out that the person posted or sent by hand, once they say
+  // Yes, posted (openHandoff) or Yes, sent (openBroadcastSend). An Undo stays for 8 seconds;
   // numbers are kept only once the Undo has gone.
   async function finishByHand({ t, client, done, results, label }) {
     await markOut(t, client, null);
@@ -237,7 +237,8 @@
         problems: t.post.check.warnings.map((w) => ({ text: w })),
         extra: `<ol class="bs-steps">
               <li><b>Save the contacts on your phone</b><div class="bs-acts">${lists.map((n, i) => `<a class="secondary-btn" data-bs="vcf" href="/customers/lists/${i + 1}.vcf?client=${encodeURIComponent(client)}&tag=${encodeURIComponent(tag)}" download>${licon('download', 16)} ${lists.length > 1 ? `List ${i + 1}: ${people(n)}` : 'Save contacts'}</a>`).join('')}</div></li>
-              <li><b>Send it in WhatsApp</b><small>WhatsApp Business: ⋮ → New broadcast, pick these people, paste.</small><div class="bs-acts">${pictureLink(t)}<button type="button" class="run-btn" data-bs="open">${brandIcon('whatsapp', 18)} Copy, open WhatsApp and finish</button></div></li>
+              <li><b>Send it in WhatsApp</b><small>WhatsApp Business: ⋮ → New broadcast, pick these people, paste.</small><div class="bs-acts">${pictureLink(t)}<button type="button" class="run-btn" data-bs="open">${brandIcon('whatsapp', 18)} Copy and open WhatsApp</button></div></li>
+              <li><b>Did you send it on WhatsApp?</b><div class="bs-acts"><button type="button" class="secondary-btn" data-bs="yes">${licon('check', 16)} Yes, sent</button><button type="button" class="secondary-btn" data-bs="no">Not yet</button></div></li>
             </ol>`,
       }),
     });
@@ -250,9 +251,18 @@
       if (b.dataset.bs === 'open') {
         copyText(text);
         window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
+        // Opening WhatsApp does not mean it was sent (23 Dec 2026).
+        tickStep(b);
+        b.className = 'secondary-btn';
+        const yes = mdl.body.querySelector('[data-bs="yes"]');
+        yes.className = 'run-btn';
+        yes.focus();
+      }
+      if (b.dataset.bs === 'no') { mdl.close(); showToast('Still in Ready to post.', 'success'); }
+      if (b.dataset.bs === 'yes') {
         b.disabled = true;
         try {
-          await finishByHand({ t, client, done, results: { views: list.length }, label: `Done: sent to ${people(list.length)}.` });
+          await finishByHand({ t, client, done, results: { views: list.length }, label: `Marked as sent to ${people(list.length)}.` });
           mdl.close();
         } catch (err) { b.disabled = false; showToast(err.message, 'error'); }
       }

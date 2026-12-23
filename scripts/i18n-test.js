@@ -30,7 +30,7 @@ const MUST = [
   'Rows to fix', 'This row had nothing in it.', 'Needs a reply', 'Typical reply', 'Replied on time',
   'answered on time', 'Try again', 'Loading the calendar…', 'Bought (people in Customers)', 'Drafts',
   'Pick the place', 'Pick the person', 'Pick the mood and light', 'Pick how your product is shown', 'Let the AI pick', 'Check it now',
-  'You post it', 'Copy and open TikTok', 'Copy and open Xiaohongshu', 'Did you post it on TikTok?', 'Did you post it on Xiaohongshu?', 'Yes, posted', 'Not yet', 'Still in Ready to post.',
+  'You post it', 'Copy and open TikTok', 'Copy and open Xiaohongshu', 'Did you post it on TikTok?', 'Did you post it on Xiaohongshu?', 'Yes, posted', 'Copy and open WhatsApp', 'Did you send it on WhatsApp?', 'Yes, sent', 'Not yet', 'Still in Ready to post.',
 ];
 
 test('every phrase has English, Malay and Chinese', () => {

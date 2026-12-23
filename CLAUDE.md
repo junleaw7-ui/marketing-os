@@ -543,8 +543,8 @@ For an app the person posts on by hand (TikTok, Xiaohongshu), Ready to post
 copies the words and opens the app, then asks **Did you post it on …?** (23 Dec
 2026, the owner's choice; it replaced marking it out as the app opened): only
 **Yes, posted** (with an optional link, and an Undo for a few seconds) marks it
-out; Not yet or closing the window keeps it in Ready to post. WhatsApp still
-counts as sent when it opens. A video post's Words step is its caption only; the
+out; Not yet or closing the window keeps it in Ready to post. WhatsApp asks
+the same way (**Did you send it on WhatsApp?**, Yes, sent). A video post's Words step is its caption only; the
 Hook, Show and Ask lines live only in its Video step (`video: true` on the
 task). An older video post whose Words held a script (not yet out) becomes a
 caption post on start (`moveScripts` in `plans.js`): the script is kept as
