@@ -22,6 +22,17 @@ const crypto = require('crypto');
 // more (23 Dec 2026): posts the owner starts were refused once a plan was full.
 const MAX_TASKS = 12;
 const MAX_WEEK = 60;
+// Apps a post is not made for (23 Dec 2026, the owner's choice): Marketing OS
+// can't post to Shopee, so a post never offers it. Sales reports, customers
+// and ads still use Shopee.
+const NOT_FOR_POSTS = /shopee/i;
+// "Instagram, Shopee" -> "Instagram"; "Shopee" -> "" (the assistant then
+// picks an app when it writes the words).
+const postApps = (platform) => {
+  const p = String(platform || '');
+  if (!NOT_FOR_POSTS.test(p)) return p;
+  return p.split(/\s*(?:,|\/|\+|&|\band\b)\s*/i).filter((x) => x && !NOT_FOR_POSTS.test(x)).join(', ');
+};
 const TASK_ID_RE = /^[a-f0-9]{8,16}$/;
 const MEDIA_ID_RE = /^[a-f0-9]{12}$/;
 
@@ -123,7 +134,7 @@ function createPlans({ root, clientsDir }) {
   const newTask = (t) => ({
     video: Boolean(t.video || /script-writing|video-production/.test(t.skill || '') || VIDEO_RE.test(String(t.platform || ''))),
     id: crypto.randomBytes(6).toString('hex'),
-    platform: String(t.platform || '').slice(0, 60),
+    platform: postApps(t.platform).slice(0, 60),
     topic: String(t.topic || '').slice(0, 200),
     // What the owner asked for on Home (the brief the Words step is written
     // from), and why the plan picked this post.
@@ -250,6 +261,7 @@ function createPlans({ root, clientsDir }) {
   // by the server and not yet accepted) and its photo or video.
   function addCopyTask(business, src, { draft = '', media = '', by = '' } = {}) {
     if (!src || !TASK_ID_RE.test(src.id || '')) return { error: 'Unknown task.' };
+    if (src.platform && !postApps(src.platform)) return { error: 'Marketing OS does not make posts for Shopee.' };
     if (media && !MEDIA_ID_RE.test(String(media))) return { error: 'Unknown photo or video.' };
     let made = null;
     const out = withPlan(business, (plan) => {
@@ -425,4 +437,4 @@ function createPlans({ root, clientsDir }) {
   return { moveScripts, campaignDates, setCampaignDate, current, previous, savePlan, addTask, addTestTask, addCopyTask, updateTask, removeTask, linkDraft, postsByDraft, setResults, allTasks };
 }
 
-module.exports = { createPlans, parsePlanTasks, weekStart, planningWeekStart, weekLabel, isoDate, slotFor, PICTURE_SKILLS };
+module.exports = { postApps, createPlans, parsePlanTasks, weekStart, planningWeekStart, weekLabel, isoDate, slotFor, PICTURE_SKILLS };

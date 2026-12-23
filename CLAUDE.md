@@ -536,6 +536,9 @@ shown: a photo the card can use is always one Post can send (a .webp goes as
 a JPEG), and a failed check closes the window with the reason. The window and
 messages sit above a post opened over Home or the Calendar. Facebook's frame
 shows the whole photo or video and the first 3 lines of words, with See more. Closing after the check says it was not posted.
+A post is never made for Shopee (23 Dec 2026, the owner's choice: Marketing OS
+can't post there; `postApps` in `plans.js`): Plan my week, a post with no app
+and Use again leave it out. Sales reports, customers and ads keep Shopee.
 There is no Posted tick (15 Dec 2026): pressing Post for an app the person
 posts by hand copies the words, opens the app and finishes the post, with an
 Undo for a few seconds. A video post's Words step is its caption only; the

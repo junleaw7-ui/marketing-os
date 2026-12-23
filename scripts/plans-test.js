@@ -5,7 +5,7 @@ const assert = require('assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { createPlans, slotFor } = require('../plans');
+const { createPlans, slotFor, postApps } = require('../plans');
 
 let passed = 0;
 function test(name, fn) {
@@ -217,6 +217,21 @@ test('Use again: a new post with the same app, a copy of the words and the same 
   assert.strictEqual(made.done, false);
   assert.ok(plans.addCopyTask('sunrise-cafe', src, { media: '../x' }).error);
   assert.ok(plans.addCopyTask('sunrise-cafe', { id: 'no such' }).error);
+});
+
+test('a post is never made for Shopee: Marketing OS cannot post there', () => {
+  assert.strictEqual(postApps('Shopee'), '');
+  assert.strictEqual(postApps('Shopee listing'), '');
+  assert.strictEqual(postApps('Instagram, Shopee'), 'Instagram');
+  assert.strictEqual(postApps('Facebook and Shopee'), 'Facebook');
+  assert.strictEqual(postApps('Instagram, Facebook'), 'Instagram, Facebook');
+  const { plans } = setup();
+  const src = plans.allTasks('sunrise-cafe')[0];
+  const before = plans.allTasks('sunrise-cafe').length;
+  assert.match(plans.addCopyTask('sunrise-cafe', { ...src, platform: 'Shopee' }).error, /Shopee/);
+  assert.strictEqual(plans.allTasks('sunrise-cafe').length, before);
+  const out = plans.addTask('sunrise-cafe', { platform: 'Shopee', topic: 'Twin pack', skill: 'caption-writing' });
+  assert.strictEqual(out.plan.tasks[out.plan.tasks.length - 1].platform, '');
 });
 
 console.log(`\n${passed} passed`);
