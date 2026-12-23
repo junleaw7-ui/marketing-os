@@ -201,8 +201,7 @@ choice.
 5. Open Facebook Ad Library and press **Save to Marketing OS** under an ad. It
    shows on Insights → Competitors.
 
-If a video does not come through, only its cover is saved: use **Record the
-tab** in Marketing OS. **Disconnect Chrome** in Settings ends the code. After
+If a video does not come through, only its cover is saved. **Disconnect Chrome** in Settings ends the code. After
 Marketing OS is updated, press the round arrow on the add-on in
 `chrome://extensions`.
 

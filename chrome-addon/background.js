@@ -47,7 +47,7 @@ async function save(ad) {
   if (!video) {
     for (const url of ad.images.slice(0, 8)) { try { images.push(await take(url, MAX_PICTURE)); } catch (err) { /* the others may work */ } }
   }
-  if (!video && !images.length) throw new Error('This ad could not be saved from here. In Marketing OS press Add an ad, then Record.');
+  if (!video && !images.length) throw new Error('This ad could not be saved from here. Try another one.');
   const out = await ask('ad', { adId: ad.adId, brand: ad.brand, words: ad.words, link: ad.link, ...(s.business === null ? {} : { business: s.business }), ...(video ? { video } : {}), images }, s);
   return { ...out, coverOnly: Boolean(ad.video && !video) };
 }

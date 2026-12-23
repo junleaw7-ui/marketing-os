@@ -378,12 +378,12 @@ module.exports = function insightsRoutes(d) {
   });
   // What a saved ad needs to be read: a picture, a recording or a YouTube link.
   // A shop's own page gives its picture; Facebook, Instagram and TikTok don't
-  // let a program open a post, so the page asks for a screenshot and nothing
-  // empty is saved.
+  // let a program open a post, so the page says what to paste instead and
+  // nothing empty is saved.
   async function pictureForLink(link) {
     const l = readAdLink(link);
     if (l.error || !l.url || l.watchable) return { ...l };
-    const ask = { error: `${l.where === 'Web' ? 'That page has' : `${l.where} links have`} no picture this computer can read. Take a screenshot of the ad and paste it.`, need: 'screenshot' };
+    const ask = { error: l.where === 'Web' ? 'That page has no picture to read. Try the link of one product or one ad.' : `${l.where} does not let us open a single post or ad. Paste the link of their page or website instead, and we search it.` };
     if (l.where !== 'Web') return ask;
     try {
       const page = await LIBIMPORT.fetchPage(l.url);
@@ -433,7 +433,7 @@ module.exports = function insightsRoutes(d) {
     const business = (d.resolveProfilePaths(b) || {}).label || 'Marketing OS';
     const had = d.AD_LIBRARY.byAdId(b, body.adId);
     if (had) return res.json({ ok: true, already: true, business });
-    if (!body.video && !(Array.isArray(body.images) && body.images.length)) return res.status(400).json({ error: 'The picture or video did not come through. Use Record instead.' });
+    if (!body.video && !(Array.isArray(body.images) && body.images.length)) return res.status(400).json({ error: 'The picture or video did not come through. Try another ad.' });
     const link = /^https:\/\/www\.facebook\.com\/ads\/library\//.test(String(body.link || '')) ? body.link : '';
     const out = d.AD_LIBRARY.add(b, { ...d.AD_LIBRARY.matchOf(b, body.brand), brand: body.brand, words: body.words, adId: body.adId, link, source: 'chrome', video: body.video, images: body.images });
     if (out.error) return res.status(400).json(out);

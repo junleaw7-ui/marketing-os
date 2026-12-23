@@ -243,10 +243,10 @@ function scAddDialog({ onDone, preset = {}, suggest = null }) {
   m.body.querySelector('[data-find]').addEventListener('click', (e) => scFindPages(m.body, m.body.querySelector('.scf-name').value.trim(), e.currentTarget));
   m.body.querySelector('[data-save]').addEventListener('click', async () => {
     try {
-      await postDashboard('/dash/competitors', { clientName: state.activeClient, name: m.body.querySelector('.scf-name').value.trim(), ...scFormVals(m.body) });
+      const out = await postDashboard('/dash/competitors', { clientName: state.activeClient, name: m.body.querySelector('.scf-name').value.trim(), ...scFormVals(m.body) });
       m.close();
       showToast('Added.', 'success');
-      onDone();
+      onDone(out.competitor);
     } catch (err) { showToast(err.message, 'error'); }
   });
   setTimeout(() => m.body.querySelector('.scf-name').focus(), 80);

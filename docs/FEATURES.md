@@ -51,7 +51,8 @@ nothing can be posted or sent.
 | Your model (front, side, back) and Your looks, used again in later films | `ad-film.js` | Tests |
 | Music beds made on this computer (simple tones, not songs) or the owner's own file | `music.js` | Four beds made by ffmpeg, 15 Dec 2026 |
 | Make the videos for me (Posts): an Ad film for each video post of the week, up to its stop | `/films/week` in `routes/ad-film.js` | Built; not run |
-| Logo on Brand profile; AI videos limit in Settings | `public/ad-film-view.js` | Built; not looked at |
+| Business logo read from its website: profile picture, last screen of videos | `logo.js` | Tests; tried on three real websites (23 Dec 2026) |
+| AI videos limit in Settings | `public/ad-film-view.js` | Built; not looked at |
 
 ## Going out
 
@@ -92,7 +93,7 @@ nothing can be posted or sent.
 | Competitors: one wall of saved ads and their Instagram posts, What's new, one competitor's view | `public/competitors-view.js` | Clicked through in a test copy, 1280 and 390 px wide, light and dark |
 | Competitors' Instagram posts, read once a day | `competitor-posts.js` | Tests; run for real on 16 Dec 2026 (3 of AP Hair's competitors, 20 posts each) |
 | Save to Marketing OS button on Facebook Ad Library (Chrome or Edge) | `chrome-addon/`, `chrome-link.js` | Tests; run in Edge on a lookalike page with the real add-on; not yet on the real Facebook page |
-| Paste a screenshot, or record the tab and cut to the ad | `public/ad-library-view.js` | Clicked through with a stand-in shared tab; not yet used on a real Facebook ad |
+| Paste a link: a YouTube video or shop page is read; a competitor's own page is followed and checked | `public/competitors-view.js`, `adlPageOf` in `public/ad-library-view.js` | Clicked through on the look-only copy with stand-in answers, 1280 and 390 px wide |
 | A picture downloads as a JPEG | `toJpeg` in `media.js` | Test; a real PNG downloaded and looked at |
 | Download a table as CSV; each table remembers its sort | `public/app.js` | Looked at (download read back in the browser) |
 | Results from Meta every hour | `collectNumbers` in `server.js` | Built; not yet with AP Hair's own Page |

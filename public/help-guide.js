@@ -113,7 +113,6 @@
       s('#pf-about-site', 'Read your website', ['Press this if you pasted your address.', 'Then tick what to keep.']),
       s('#pf-brand-card', 'Say how you sound', ['Read it. Every draft follows this.', 'Click any words to change them.']),
       s('#pf-save', 'Save it', 'Press Save if you changed something.'),
-      s('#pf-logo', 'Add your logo', 'Pick the file here. Your videos end with it.'),
     ] },
     shop: { title: 'Shop', steps: [
       s('#shop-drop', 'Add many at once', ['Drop photos or a price list here.', 'Wait while it reads them, then tick what to keep.']),
@@ -171,12 +170,7 @@
     ] },
     competitors: { title: 'Competitors', steps: [
       s('.cp-who', 'Pick a competitor', ['Press a name to see only theirs.', 'Press Add a competitor to add a new one.']),
-      s('.cp-acts [data-cp-add]', 'Save one of their ads', 'Press Add an ad.', { press: true, until: '.adl-steps', opens: true }),
-      w('.adl-steps > li:nth-child(1)', 'Find the ad', ['Type their name and press the button. Facebook opens in a new tab.', 'Find an ad there, then come back here.']),
-      w('.adl-steps > li:nth-child(2)', 'Copy it', ['Press picture or video.', 'Do what the line below says.']),
-      w('.adl-steps > li:nth-child(3)', 'Put it here', 'Press Ctrl and V, or drop the file on the box.'),
-      w('.adl-last', 'Save it', ['Pick whose ad it is.', 'Press Save. It is read by itself.']),
-      w('.mos-modal:has(.adl-steps) .mos-modal-x', 'Close the window', 'No ad right now? Press the cross and carry on.', { press: true, gone: '.adl-steps' }),
+      s('.cp-link', 'Paste a link', ['Paste a YouTube video, a shop page, or a competitor\'s own page.', 'Press Read it.']),
       s('.cp-tile', 'See why an ad works', ['Press an ad to open it.', 'Read its opening line and how it is built.', 'Press Make our version to use the idea, or the cross to come back.']),
       s('#cp-t-new', 'See what is new', "Press What's new.", tab('#cp-t-new')),
       s('#cp-pane', 'What they did lately', ['Read a point, and open its link to see it yourself.', 'Press Make a post from this if it gives you an idea.'], { when: '#cp-t-new[aria-selected="true"]' }),

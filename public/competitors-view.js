@@ -2,8 +2,10 @@
  * the page is for seeing their ads and copying ideas, so it opens on one wall
  * of pictures: the ads the owner saved and the competitors' own Instagram
  * posts (read once a day by the server), newest first. What's new holds what
- * the checks found, one line each. A name narrows both. Adding an ad, one ad
- * and Make our version are in ad-library-view.js; the checks, the search for
+ * the checks found, one line each. A name narrows both. One ad
+ * and Make our version are in ad-library-view.js. A pasted link is the one way
+ * to add here (23 Dec 2026, the owner's choice; Add an ad and Paste an ad here
+ * are gone): a video or shop page is read, a competitor's page is checked; the checks, the search for
  * competitors and one competitor's own panel stay in scout-view.js.
  *
  * Built after the Component Library: Data Catalogue (the same items as
@@ -12,7 +14,7 @@
 (function () {
   const esc = (s) => escapeHtml(String(s == null ? '' : s));
   const VIEWS = [['ads', 'Ads and posts'], ['new', "What's new"]];
-  const PAGE = 23; // with the paste box: 6 rows of 4
+  const PAGE = 24; // 6 rows of 4
   const COLORS = ['#2f6bd8', '#7a4bd1', '#b8417b', '#23805a', '#a3551f', '#33707f', '#9a3f3f', '#55651c'];
   const initials = (n) => n.replace(/\([^)]*\)/g, '').split(/[\s&]+/).filter(Boolean).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
   const firstLine = (s) => String(s || '').split(/\n|(?<=[.!?。！？])\s/)[0].slice(0, 110);
@@ -44,13 +46,14 @@
           ${VIEWS.map(([k, l]) => `<button type="button" role="tab" id="cp-t-${k}" data-view="${k}" aria-controls="cp-pane">${l}<em></em></button>`).join('')}
         </div>
         <div class="cp-acts">
-          <button type="button" class="run-btn" data-cp-add>${licon('plus', 16)} Add an ad</button>
+          <form class="cp-link" novalidate><input type="url" name="url" placeholder="Paste a link" aria-label="Paste a link" autocomplete="off"><button type="submit" class="run-btn">Read it</button></form>
           <div class="dt-menu ov-more">
             <button type="button" class="dt-icon" aria-expanded="false" aria-label="More" title="More">${licon('ellipsis', 18)}</button>
             <div class="dt-pop" hidden></div>
           </div>
         </div>
       </div>
+      <p class="cp-say" role="alert" hidden></p>
       <div id="cp-pane" role="tabpanel"></div>`;
     const $ = (sel) => body.querySelector(sel);
     const tabs = [...body.querySelectorAll('[role="tab"]')];
@@ -92,12 +95,8 @@
     function drawAds(pane) {
       const all = items();
       pane.innerHTML = `
-        <div class="cp-wall">
-          <button type="button" class="cp-paste" data-cp-add>${licon('clipboard', 26)}${adlTouch() ? '<b>Add an ad</b>' : '<b>Paste an ad here</b><span><kbd>Ctrl</kbd> <kbd>V</kbd></span>'}</button>
-          ${all.slice(0, shown).map(tileHtml).join('')}
-        </div>
+        ${all.length ? `<div class="cp-wall">${all.slice(0, shown).map(tileHtml).join('')}</div>` : '<div class="sc-empty"><h3>No ads or posts yet</h3></div>'}
         ${all.length > shown ? '<button type="button" class="secondary-btn cp-more">Show more</button>' : ''}`;
-      pane.querySelector('[data-cp-add]').addEventListener('click', () => add());
       const more = pane.querySelector('.cp-more');
       if (more) more.addEventListener('click', () => { const n = shown; shown += 24; drawAds(pane); const t = pane.querySelector(`[data-i="${n}"]`); if (t) t.focus(); });
       pane.querySelectorAll('.cp-tile').forEach((t) => t.addEventListener('click', () => {
@@ -105,7 +104,7 @@
         if (it.a) openAd(t, it.a); else postDetail(t, it.p);
       }));
     }
-    const openAd = (card, a) => adlDetail(card, a, { reload: again, attach: (x) => adlAddDialog({ attachTo: x, onDone: again }) });
+    const openAd = (card, a) => adlDetail(card, a, { reload: again });
 
     function drawNew(pane) {
       const now = running();
@@ -206,9 +205,39 @@
     document.addEventListener('visibilitychange', back);
 
     /* ---- actions ---- */
-    const add = (got = {}) => adlAddDialog({ competitors: d.list, from: state.cpWho, ...got, onDone: () => { state.cpView = 'ads'; draw(); again(); } });
     const followed = () => { reading = Date.now() + 40000; again(); };
     const addCompetitor = () => scAddDialog({ onDone: followed, suggest: () => scSuggestDialog({ onDone: followed }) });
+    // A pasted link. A competitor's own page: follow it (or the one already
+    // followed) and check it now. Anything else: read the ad or page itself.
+    const linkForm = $('.cp-link');
+    const say = (t) => { const p = $('.cp-say'); p.textContent = t || ''; p.hidden = !t; };
+    async function readLink() {
+      const input = linkForm.elements.url;
+      const btn = linkForm.querySelector('button');
+      const raw = input.value.trim();
+      say('');
+      if (!raw) { input.focus(); return; }
+      const url = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
+      const page = adlPageOf(url);
+      if (page) {
+        const checkNow = (c) => { input.value = ''; state.cpWho = c.id; show('new'); followed(); checkAll([c]); };
+        const have = d.list.find((c) => adlSamePage(c, page));
+        if (have) checkNow(have); else scAddDialog({ preset: page, onDone: checkNow });
+        return;
+      }
+      btn.disabled = true;
+      btn.textContent = 'Reading…';
+      try {
+        await postDashboard('/ad-library/add', { clientName: client, competitorId: state.cpWho, link: url });
+        if (!alive()) return;
+        input.value = '';
+        show('ads');
+        again();
+      } catch (err) { say(err.message); }
+      btn.disabled = false;
+      btn.textContent = 'Read it';
+    }
+    linkForm.addEventListener('submit', (e) => { e.preventDefault(); readLink(); });
     async function checkAll(list) {
       for (const c of list) {
         // eslint-disable-next-line no-await-in-loop
@@ -249,15 +278,14 @@
       });
     });
     if (window.ResizeObserver) new ResizeObserver(place).observe(tabs[0].parentElement);
-    $('.cp-acts [data-cp-add]').addEventListener('click', () => add());
 
-    // Ctrl+V anywhere on the page, unless a box or a window has it.
+    // A link pasted anywhere on the page, unless a box or a window has it.
     if (ADL.onPaste) document.removeEventListener('paste', ADL.onPaste);
     ADL.onPaste = (e) => {
       if (!alive()) { document.removeEventListener('paste', ADL.onPaste); return; }
       if (e.target.closest('input, textarea, [contenteditable]') || document.body.classList.contains('modal-open')) return;
-      const got = adlFromPaste(e.clipboardData);
-      if (got.files.length || got.link) { e.preventDefault(); add(got); }
+      const link = adlLinkIn(e.clipboardData.getData('text'));
+      if (link) { e.preventDefault(); linkForm.elements.url.value = link; readLink(); }
     };
     document.addEventListener('paste', ADL.onPaste);
 

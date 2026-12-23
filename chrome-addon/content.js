@@ -94,7 +94,7 @@
       }
       btn.textContent = got.out.already ? 'Already saved' : 'Saved';
       box.classList.add('is-done');
-      say.textContent = got.out.coverOnly ? 'Only the cover came through. Use Record in Marketing OS for the video.' : `In ${got.out.business}.`;
+      say.textContent = got.out.coverOnly ? 'Only the cover came through, not the video.' : `In ${got.out.business}.`;
     });
     card.appendChild(box);
   }

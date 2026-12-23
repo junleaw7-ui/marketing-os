@@ -429,15 +429,18 @@ library** (`ad-library.js`): the owner saves a competitor's ad and it is read
 by itself, one at a time (`watchSoon`): Gemini watches it, Claude writes the
 hook (words really in the ad), how it opens, when the product appears, the
 structure and an idea for our own version, and the owner marks it Winner,
-Testing, Loser or Unsure. Facebook can't be read by a program, so an ad comes
-in by the person's hand: a pasted screenshot (Ctrl+V), **Record the tab** (a
-box can be dragged around the ad to cut the rest away), a file, or the **Save
+Testing, Loser or Unsure. Facebook can't be read by a program. Since 23 Dec 2026
+(the owner's choice) **Add an ad** and **Paste an ad here** are gone; owners
+**Paste a link** (`.cp-link`): a YouTube video or a shop page is read, and a
+competitor's own Instagram, Facebook page or website (`adlPageOf`) is followed
+and checked at once. A Facebook ad comes in by the **Save
 to Marketing OS** button of the Chrome add-on (`chrome-addon/`,
 `chrome-link.js`; 16 Dec 2026, the owner's choice after being told Facebook's
 terms don't allow copying by tools): one press saves that one ad's video or
 picture, words and number to this computer, with a code the owner makes in
 Settings → **Save from Chrome** (kept as a hash; the code can only add ads).
-A Facebook link alone is never saved: the page asks for a screenshot.
+A link to one Facebook, Instagram or TikTok post is never saved: the page asks
+for their page or website instead.
 Posts → **Ideas** (`ideas.js`) holds ideas from trends
 (Make from this), competitor points (Make a post from this), saved ads (Make our
 version: the structure only, never their words, people, music, logo or name)

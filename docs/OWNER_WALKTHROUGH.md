@@ -445,10 +445,11 @@ who saved your number.
    replies and orders instead of views and likes.
 8. **Competitors** opens on a wall of pictures: the ads you saved and your
    competitors' newest Instagram posts. Press a name at the top to see only
-   theirs. To add an ad: **Add an ad** → type their name → **Open** Facebook →
-   Win+Shift+S over the ad → come back and press Ctrl+V. For a video, use
-   **Record the tab**, or the Save button in Chrome (Settings → **Save from
-   Chrome**). It is read by itself. Press the ad to see why it works, then
+   theirs. **Paste a link** and press **Read it**: a YouTube video or a shop
+   page is read by itself; a competitor's Instagram, Facebook page or website
+   is added and checked. Facebook, Instagram and TikTok don't let us open one
+   post or ad; for Facebook ads use the Save button in Chrome (Settings →
+   **Save from Chrome**). Press an ad to see why it works, then
    **Make our version** → Photo post or Short video. **What's new** lists what
    they did lately, with links.
 9. **Trends**: click **Find trends for me**. Each card says Fits our brand,
