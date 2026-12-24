@@ -276,7 +276,7 @@ refresh their counts by themselves (`live.js`, off in the online copy); phones
 get a tab bar along the bottom (Home, Posts, New post, Messages, Menu since 19
 Dec 2026) and an app manifest; **Save for later** on New
 post, with a Needs you reminder after two days. (A post's Results step read
-its numbers from one typed line, `public/quick-results.js`; since 22 Dec 2026
+its numbers from one typed line, `quick-results.js`, taken out on 24 Dec; since 22 Dec 2026
 there is no Results step and that parser is on no page.) The Skill map and Pipeline chart pages were removed, and
 View as, team chat alerts and the Insights Team tab (built for a department)
 were removed on 13 Dec.
@@ -403,7 +403,7 @@ when the product there is turned or partly hidden, the AI's copy is kept with
 a reason for the check. Videos only use uploads or photos with the real product back.
 **Since 21 Dec 2026 the Video step offers only the Ad film** (the owner's
 choice); the kinds below are no longer offered, and videos made with them stay
-on their posts. Before that, a short video was **one idea, one video** (12 Dec 2026, `public/video-plan.js`,
+on their posts. Before that, a short video was **one idea, one video** (12 Dec 2026, its page code taken out on 24 Dec,
 `makeVideo` in `media.js`, `POST /media/make-video`): the owner types an idea
 and picks Moving photos (free zooms), AI opening (one Kling 4.0 clip) or All AI
 (three). Claude writes three lines, Hook, Show, Ask, at most 11 words each

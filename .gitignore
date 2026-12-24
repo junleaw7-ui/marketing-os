@@ -139,6 +139,11 @@ memory/fits.json
 /scripts/rating-pack.js
 /scripts/video-make-run.js
 /scripts/video-plan-run.js
+/scripts/auto-check.js
+/scripts/video-compare.js
+
+# Run logs: business briefs and prompts, this computer only (24 Dec 2026)
+/logs/*.log
 
 # Keep for next time suggestions (business data), Word lock files, local server output
 memory/fact-suggestions.json

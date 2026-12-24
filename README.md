@@ -63,8 +63,8 @@ Taking over the project: read "Next person: start here" at the end of
 - **Photos and videos**, made on the post itself (`media.js`, `ad-film.js`):
   the owner adds a real product photo; Gemini (`gemini-nano-banana-3`) draws
   the product in a new scene, and a 15-second film is planned by Claude, drawn
-  by Gemini and made into clips by Higgsfield (Kling 4.0, chosen with
-  `scripts/video-compare.js`), joined with ffmpeg (`ffmpeg-static`; its install
+  by Gemini and made into clips by Higgsfield (Kling 4.0, chosen
+  after a test of 4 clips), joined with ffmpeg (`ffmpeg-static`; its install
   script must be allowed by npm). Sketches come first and one clip is made
   before the rest; the price is shown before spending. The server calls these
   only on a person's click; no skill gets these tools. Results are saved in the

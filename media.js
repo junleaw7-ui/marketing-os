@@ -224,7 +224,7 @@ const VIDEO_MODELS = {
   // api-reference (read 11 Dec 2026): image_url (required), prompt, image_urls,
   // end_image_url, duration 3-30 (default 10), resolution 720p or 1080p. No
   // shape field (the clip follows the photo) and no sound field is listed, but
-  // clips come with sound (scripts/video-compare.js, 11 Dec 2026).
+  // clips come with sound (a 4-clip test, 11 Dec 2026).
   // 720p US$0.1257/s, 1080p US$0.1879/s.
   'kling-video/v4.0/image-to-video': {
     label: 'Kling 4.0 (720p, with sound)', maxSecs: 30, resolution: '720p', rateUsd: 0.1257, sound: true, alwaysSound: true,

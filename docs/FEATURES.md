@@ -9,7 +9,7 @@ tried. Update a line when its state changes; say only what was really run.
 - **Real**: used for real, with real accounts.
 - **Not run for real**: built and tested, but never against the real service.
 
-Last updated 16 Dec 2026 (Competitors page, Chrome button).
+Last updated 24 Dec 2026.
 
 **Tried on a test copy**: a separate copy of the project on port 3101, with
 no `.env` keys and its own backup folder, where changes are allowed and
@@ -32,22 +32,19 @@ nothing can be posted or sent.
 | New post → Write my draft | `public/newpost.js` | Tests, real drafts |
 | Save for later, and a Needs you reminder after two days | `public/newpost.js`, `needs.js` | Tests; button looked at |
 | Each app on New post says Goes out by itself or You post it | `public/newpost.js` | Looked at on a test copy |
-| Post card: Words, Picture, Post, Results | `public/app.js` | Looked at |
+| Post card: Words, Picture (Video on a video post), Post | `public/app.js` | Looked at |
 | Who did each step and when, on the card | `postTrail` in `server.js` | Looked at with made-up data |
 | Plan my week (festive dates, What your posts show) | `festive.js`, `learn.js` | Tests |
 | Calendar (Month, Week, Agenda) | `calendar.js` | Tests, looked at |
 | Photo and video tools over a post (AI scene, real product pasted back) | `media.js`, `cutout.js` | Tests |
-| Four kinds of video in a video post (Moving photos, AI opening, All AI, Ad film) | `public/video-plan.js` | Looked at on the look-only copy |
 | Past posts: posts that went out, filters, best results, Use again | `public/past-posts.js`, `GET /past-posts` | Tests for Use again; the page looked at on the look-only copy. Use again itself not clicked there, because the look-only copy refuses changes |
 | Keep it exact: the real product placed first, the AI draws around it, pasted back on the same spot (Let the AI pose it as second choice) | `cutout.js` `placeOnCanvas`, `media.js` | Tests; one real Gemini photo on a copy of IDEX's photos, 13 Dec 2026 |
-| Short video (Moving photos) | `public/video-plan.js` | Real |
-| Short video (paid AI opening) | `media.js` | Not run for real (no Higgsfield credit) |
 | Pick a topic for a video | `video-ideas.js` | Tests |
 | Ideas list (Posts → Ideas): from trends, competitor points, saved ads and customer topics; Make from this asks how | `ideas.js`, `public/ideas-view.js` | Tests |
-| Ad film: one idea, three versions (openings A, B, C, the same body), Do it for me / Let me choose / Change the idea first | `ad-film.js`, `public/ad-film-view.js` | Tests with stand-ins for Claude, Gemini and Higgsfield; looked at with a made-up film; never run for real |
+| Ad film (Video on screen): one film from one idea, in five steps (How, Opening, Storyboard, First clip, Done) | `ad-film.js`, `public/ad-film-view.js` | Tests; one film made for real on 20 Dec 2026 with Claude, Gemini and Higgsfield (7 clips), before the five steps |
 | Ad film's one stop: every picture's product tick, the clip cost, Make first clip, the rest after another click; over the per-video limit only the owner | `ad-film.js`, `overLimitWhy` in `routes/ad-film.js` | Tests |
 | Ad film edit: hook on screen 0–2 s, music bed, the owner's real logo on the last 2 s, 1080x1920 15 s | `ffmpegTools.film` in `media.js` | Tried with made-up clips (ffmpeg, 15 Dec 2026) |
-| Versions B and C as test posts; Make next episode; clips zip for CapCut | `server.js`, `ad-film.js` | Tests |
+| Try another opening as a test post; Make next episode; clips zip for CapCut | `server.js`, `ad-film.js` | Tests |
 | Your model (front, side, back) and Your looks, used again in later films | `ad-film.js` | Tests |
 | Music beds made on this computer (simple tones, not songs) or the owner's own file | `music.js` | Four beds made by ffmpeg, 15 Dec 2026 |
 | Make the videos for me (Posts): an Ad film for each video post of the week, up to its stop | `/films/week` in `routes/ad-film.js` | Built; not run |
@@ -86,7 +83,7 @@ nothing can be posted or sent.
 | Overview (Summary, Posts and Customer topics, one at a time), Competitors, Trends, Sales, Ads | `dashboards.js`, `public/overview-view.js` | Tests; Overview looked at on the look-only copy, 1280 and 390 px wide, light and dark |
 | Overview's Do this first and Also worth doing, from all three views | `overviewSteps` in `nextsteps.js` | Tests, looked at |
 | What to do next (fixed rules), with What happened and Why it matters | `nextsteps.js` | Tests; looked at on a test copy |
-| Main goal (Settings, the owner's; asked at set up): What to do next judges by it | `funnel.js`, `nextsteps.js` | Tests; tried on a test copy |
+| Main goal (asked at set up): What to do next judges by it | `funnel.js`, `nextsteps.js` | Tests; tried on a test copy |
 | From seen to sold (funnel) and Where customers found you, on Overview | `funnel.js`, `dashboards.js` | Tests; looked at on a test copy, 1280 and 390 px wide |
 | One date control (quick choices, and the dates open a calendar) on Inbox overview, Insights and Ads | `public/date-range.js` | Clicked through on the look-only copy, 1280 and 390 px wide |
 | Competitors: one wall of saved ads and their Instagram posts, What's new, one competitor's view | `public/competitors-view.js` | Clicked through in a test copy, 1280 and 390 px wide, light and dark |
@@ -96,7 +93,6 @@ nothing can be posted or sent.
 | A picture downloads as a JPEG | `toJpeg` in `media.js` | Test; a real PNG downloaded and looked at |
 | Download a table as CSV; each table remembers its sort | `public/app.js` | Looked at (download read back in the browser) |
 | Results from Meta every 3 hours (rests an hour after Meta's limit) | `collectNumbers` in `server.js` | Built; not yet with AP Hair's own Page |
-| Type a post's numbers in one line (quick results) | `public/quick-results.js` | Tests; looked at |
 | Competitors and Trends from the web | `scout.js` | Tests |
 | Competitor ad library: a saved ad is read by itself (Gemini watches, Claude writes the breakdown); Winner / Testing / Loser / Unsure; Make our version as a photo post or a short video | `ad-library.js`, `public/ad-library-view.js` | Tests with stand-ins |
 
@@ -122,10 +118,14 @@ nothing can be posted or sent.
 | Add to home screen (app manifest and icons) | `public/manifest.webmanifest` | Manifest served; installing on a real phone not tried |
 | English, Bahasa Melayu, 中文 | `public/i18n.js` | Looked at |
 | Daily backup outside OneDrive | `backup.js` | Tests |
-| Online copy for friends | `online.js`, `docs/ONLINE.md` | Tests; never run on a real host |
+| Online copy for friends | `online.js`, `docs/ONLINE.md` | Tests; on Railway since 18 Dec 2026, posting to the test accounts since 23 Dec 2026 |
 
 ## Removed
 
+- The Results step on a post and typing its numbers in one line (22 Dec 2026):
+  numbers are on Insights → Overview → Posts.
+- The short video kinds Moving photos, AI opening and All AI (21 Dec 2026): the
+  Video step makes only the Ad film. Videos already made stay on their posts.
 - The Photos & videos page, its numbered and locked steps, and All drafts
   (15 Dec 2026, the owner's choice): the tools open over a post, and Past
   posts shows what went out. Settings left the Business group for a gear at

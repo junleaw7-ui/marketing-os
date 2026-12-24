@@ -52,7 +52,6 @@
     "test:team": "node scripts/team-test.js",
     "test:team-login": "node scripts/team-login-test.js",
     "test:notices": "node scripts/notices-test.js",
-    "test:quick-results": "node scripts/quick-results-test.js",
     "test:live": "node scripts/live-test.js",
     "test:brand-versions": "node scripts/brand-versions-test.js",
     "test:import-issues": "node scripts/import-issues-test.js",
@@ -79,7 +78,6 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",
-    "@higgsfield/client": "^0.2.6",
     "@huggingface/transformers": "^4.3.2",
     "dotenv": "^16.4.5",
     "express": "^4.19.2",
