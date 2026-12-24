@@ -226,7 +226,7 @@ function customersCards(v) {
   if (k.waiting > 0) {
     cards.push({
       key: 'waiting', kind: 'fix', title: `Reply to ${plural(k.waiting, 'message')}`,
-      why: `${plural(k.waiting, 'customer message')} in this range ${k.waiting === 1 ? 'has' : 'have'} no reply sent yet.`,
+      why: `${plural(k.waiting, 'customer message')} in these days ${k.waiting === 1 ? 'has' : 'have'} no reply yet. Messages also counts older ones.`,
       action: { label: 'Open Messages', href: '#/inbox' },
     });
   }

@@ -146,10 +146,25 @@ function createAppPosts({ actions, media, settings = {}, tokens, labelFor = (b) 
     return { action, ...(videoCheck ? { videoCheck } : {}) };
   }
 
+  // Two approvals of the same post's video (prepared twice, both waiting):
+  // once one is going or went, the other is not sent (24 Dec 2026). "" when
+  // it may go. TikTok may be prepared again after a draft was sent.
+  function alreadySentWhy(action) {
+    const p = action.payload || {};
+    const other = actions.list(action.business || '').find((x) => isAppPost(x) && x.id !== action.id
+      && (x.payload || {}).app === p.app && x.payload.mediaId === p.mediaId && (x.draft || '') === (action.draft || '')
+      && (x.status === 'running' || (x.status === 'done' && (p.app === 'youtube' || Date.parse(x.decidedAt) >= Date.parse(action.createdAt)))));
+    if (!other) return '';
+    const label = p.app === 'youtube' ? 'YouTube' : 'TikTok';
+    return other.status === 'running' ? `This video is being sent to ${label} now. It was not sent a second time.` : `This post's video already went to ${label}. It was not sent a second time.`;
+  }
+
   // Runs inside actions.decide(), after a person's Approve.
   async function run(action) {
     const p = action.payload || {};
     const business = action.business || '';
+    const twice = action.id ? alreadySentWhy(action) : '';
+    if (twice) throw new Error(twice);
     if (paused()) throw new Error('Sending is paused. Switch it back on in Settings first.');
     const r = ready(business, p.app);
     if (!r.ready) throw new Error(r.reason);

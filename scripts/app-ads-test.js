@@ -296,6 +296,13 @@ const googleAd = (f = {}) => ({ app: 'google', link: YT, landing: 'https://aphai
     const start = calls.find((c) => /uploadType=resumable/.test(c.url));
     check('YouTube: asked for public, and the result has the video\'s link', JSON.parse(start.body).status.privacyStatus === 'public' && ytDone.action.status === 'done' && /youtube\.com\/watch\?v=yt123/.test(ytDone.action.result));
     check('the same post\'s video is not sent to YouTube twice', /already on YouTube: https:\/\/www\.youtube\.com\/watch\?v=yt123/.test((await ytPrep({ draft: 'd1.md' })).error || ''));
+    // Prepared twice before either was approved (24 Dec 2026).
+    for (const app of ['youtube', 'tiktok']) {
+      const twin = () => posts.prepare('', { app, mediaId: 'vid1', draft: 'twin.md' }); // eslint-disable-line no-loop-func
+      const one = await twin(); const two = await twin();
+      const both = await Promise.all([one, two].map((x) => actions.decide(x.action.id, 'approve', (a) => posts.run(a), 'owner')));
+      check(`${app}: two approvals of the same video send it once`, both.filter((x) => x.action.status === 'done').length === 1 && both.some((x) => x.action.status === 'failed' && /not sent a second time/.test(x.action.result)));
+    }
     check('who can see it must be Public, Unlisted or Private', /Public, Unlisted or Private/.test((await ytPrep({ draft: 'd3.md', visibility: 'everyone' })).error || ''));
     check('a time too soon, or a time with Unlisted, is refused', /at least 2 minutes/.test((await ytPrep({ draft: 'd3.md', publishAt: new Date(Date.now() + 30000).toISOString() })).error || '')
       && /For Unlisted or Private/.test((await ytPrep({ draft: 'd3.md', visibility: 'unlisted', publishAt: new Date(Date.now() + 864e5).toISOString() })).error || ''));

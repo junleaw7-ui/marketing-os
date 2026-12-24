@@ -40,6 +40,16 @@ const CONF = ['low', 'medium', 'high'];
 
 const newId = () => crypto.randomBytes(6).toString('hex');
 const clean = (v, max) => String(v == null ? '' : v).replace(/[\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
+// Long advice stops at the end of a sentence, or a word and "…" (24 Dec 2026:
+// a trend's advice ended in the middle of a sentence).
+const whole = (v, max) => {
+  const s = clean(v, 5000);
+  if (s.length <= max) return s;
+  const end = Math.max(...['. ', '! ', '? ', '。'].map((x) => s.slice(0, max).lastIndexOf(x)));
+  if (end > max / 3) return s.slice(0, end + 1);
+  const word = s.slice(0, max - 1).lastIndexOf(' ');
+  return `${s.slice(0, word > max / 2 ? word : max - 1)}…`;
+};
 const squash = (s) => String(s || '').toLowerCase().normalize('NFKC').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 const oneOf = (v, list) => list.find((x) => x.toLowerCase() === String(v || '').trim().toLowerCase()) || '';
 const isDay = (d) => /^\d{4}-\d{2}-\d{2}$/.test(String(d || ''));
@@ -274,13 +284,13 @@ function parseTrends(out, searchLinks = new Map()) {
       id: newId(),
       name,
       platforms: [...new Set((Array.isArray(t.platforms) ? t.platforms : []).map((p) => oneOf(p, ['TikTok', 'Instagram', 'Facebook', 'YouTube', 'Web'])).filter(Boolean))].slice(0, 4),
-      what: clean(t.what, 300),
-      why: clean(t.why, 240),
+      what: whole(t.what, 300),
+      why: whole(t.why, 240),
       evidence: oneOf(t.evidence, EVIDENCE) || 'one post',
       sources,
       scores: { brand: score('brand'), customers: score('customers'), easy: score('easy'), timing: score('timing') },
       verdict,
-      how: clean(t.how, 300),
+      how: whole(t.how, 300),
       timing: oneOf(t.timing, TIMING) || 'not time-sensitive',
       format: oneOf(t.format, ['video', 'photo', 'text']) || 'video',
       postIdea: clean(t.postIdea, 200),

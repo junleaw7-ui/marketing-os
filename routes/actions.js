@@ -159,6 +159,9 @@ module.exports = function actionsRoutes(d) {
       if (item.status === 'pending') d.askOwner(item, req);
       return res.status(403).json({ error: d.OWNER_APPROVES, asked: true });
     }
+    // A worker may take away only what they prepared, never the owner's or
+    // another worker's (24 Dec 2026).
+    if (decision === 'reject' && d.isPostOrAd(item) && d.shownRole(req) !== 'admin' && item.proposedBy !== d.who(req)) return res.status(403).json({ error: 'Only the owner or the person who made it can take this away.' });
     if (decision === 'reject' && item.askedOwner && d.shownRole(req) !== 'admin') return res.status(409).json({ error: 'This waits for the owner now.' });
     // An ad in a campaign: the campaign must still be on and have its money.
     if (decision === 'approve' && (d.BOOSTS.isBoost(item) || d.APP_ADS.isAppAd(item))) {
@@ -174,6 +177,14 @@ module.exports = function actionsRoutes(d) {
         await d.ACTIONS.decide(item.id, 'reject', null, 'Marketing OS');
         d.ACTIONS.mark(item.id, { result: `Taken away: ${twice}` });
         await d.SCHEDULER.discard(item).catch(() => {});
+        return res.status(409).json({ error: twice });
+      }
+    }
+    if (decision === 'approve' && item.status === 'pending' && d.APP_POSTS.isAppPost(item)) {
+      const twice = d.APP_POSTS.alreadySentWhy(item);
+      if (twice) {
+        await d.ACTIONS.decide(item.id, 'reject', null, 'Marketing OS');
+        d.ACTIONS.mark(item.id, { result: `Taken away: ${twice}` });
         return res.status(409).json({ error: twice });
       }
     }

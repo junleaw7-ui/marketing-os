@@ -27,15 +27,21 @@ function createEmailPosts({ actions, run, allowed, ready = () => true, paused = 
   function approved(item) {
     const at = item.payload && item.payload.scheduledAt;
     if (at && Date.parse(at) > now()) return { status: 'scheduled', result: `Will send on ${localTime(at)}.` };
-    return run(item);
+    return run({ ...item, payload: stillAllowed(item) });
+  }
+
+  // Now or at a time (24 Dec 2026): anyone who said STOP since it was
+  // prepared is left out.
+  function stillAllowed(item) {
+    const may = new Set(allowed(item.business || '').map((e) => String(e).toLowerCase()));
+    const to = (item.payload.to || []).filter((e) => may.has(String(e).toLowerCase()));
+    if (!to.length) throw new Error('Nobody in this group may get updates any more.');
+    return { ...item.payload, to };
   }
 
   async function send(item) {
     if (!ready(item.business || '')) throw new Error('Gmail is switched off for this business.');
-    const may = new Set(allowed(item.business || '').map((e) => String(e).toLowerCase()));
-    const to = (item.payload.to || []).filter((e) => may.has(String(e).toLowerCase()));
-    if (!to.length) throw new Error('Nobody in this group may get updates any more.');
-    const payload = { ...item.payload, to };
+    const payload = stillAllowed(item);
     // Marked first: if the server stops half-way, it is never sent twice.
     actions.update(item.id, 'failed', { by: 'Marketing OS', event: 'sending', payload, result: 'Stopped while sending. Check your Gmail Sent folder before trying again.' });
     try {

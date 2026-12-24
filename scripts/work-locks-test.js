@@ -88,6 +88,8 @@ test('server: posts and ads need the owner; replies do not; changes to a held po
   const server = require('./server-source').serverSource();
   assert.match(server, /const isPostOrAd = \(item\) => .*SCHEDULER\.CONNECTOR.*EMAIL_POSTS\.isEmailPost.*APP_POSTS\.isAppPost.*BOOSTS\.isBoost.*APP_ADS\.isAppAd/);
   assert.match(server, /decision === 'approve' && isPostOrAd\(item\) && shownRole\(req\) !== 'admin'/);
+  // A worker takes away only what they prepared (24 Dec 2026).
+  assert.match(server, /decision === 'reject' && isPostOrAd\(item\) && shownRole\(req\) !== 'admin' && item\.proposedBy !== who\(req\)/);
   assert.doesNotMatch(server, /isPostOrAd = [^\n]*send_reply/);
   assert.match(server, /is editing this post\. You can change it once they close it\./);
   // A run stopped while it waited in line never starts (22 Dec 2026).

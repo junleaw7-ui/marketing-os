@@ -78,7 +78,7 @@ Taking over the project: read "Next person: start here" at the end of
   draft tools are allowed (`--allowedTools`); publish, send, and share tools
   are removed (`--disallowedTools`). Every run records which app tools it
   used, in Drafts, `MEMORY.md`, and `logs/connectors.log`. Available now:
-  a **Sample data (demo)** app for testing without accounts, **Meta**
+  **Business records** (tables kept on this computer, no account needed), **Meta**
   (Facebook Page and Instagram, read only, through a gateway in
   `connectors/meta-gateway/` that can only send GET requests and strips
   commenter names), **Google Sheets** (needs a service account; see
@@ -245,7 +245,8 @@ Taking over the project: read "Next person: start here" at the end of
 
 ## Local setup
 
-1. Clone the repository and install dependencies:
+1. Clone the repository (it is private: ask the owner for access first) and
+   install dependencies:
    ```
    git clone https://github.com/junleaw7-ui/marketing-os.git
    cd marketing-os

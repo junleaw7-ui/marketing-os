@@ -109,6 +109,20 @@ const mail = (address, h) => ({ from: { value: [{ address }] }, headers: headers
     assert.strictEqual(went.length, 1);
   });
 
+  await test('Send now: someone who said STOP after it was prepared is left out', async () => {
+    went.length = 0;
+    const make = () => acts.propose({ business: 'x', connector: 'gmail', action: 'send_email_post', preview: 'p', payload: { to: ['a@b.com', 'c@d.com'], subject: 's', text: 't' } });
+    const a = make();
+    allowed = ['c@d.com'];
+    assert.strictEqual((await acts.decide(a.id, 'approve', posts.approved, 'owner')).action.status, 'done');
+    assert.deepStrictEqual(went, [['c@d.com']]);
+    const b = make();
+    allowed = [];
+    assert.strictEqual((await acts.decide(b.id, 'approve', posts.approved, 'owner')).action.status, 'failed');
+    assert.strictEqual(went.length, 1);
+    allowed = ['a@b.com', 'c@d.com'];
+  });
+
   await test('someone who said STOP after the approval is left out', async () => {
     went.length = 0;
     clock = Date.parse('2026-12-11T01:00:00Z');
