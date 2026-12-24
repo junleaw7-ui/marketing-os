@@ -138,3 +138,15 @@ Output: memory/obsidian-vault/output/caption-writing-1797964303940.md
 Run via dashboard. Status: success.
 Brief: A caption (no script, no scenes) for this video post. Ad film test: Mini story with IDEX Scalp Care Shampoo, for an oily scalp. This is test post C. Use the same words as the first post; only the hook (the first shot of the video) is diffe…
 Output: memory/obsidian-vault/output/caption-writing-1797964351355.md
+
+## 2026-12-23 10:56 — post (posted)
+Owner ticked as posted on YouTube Shorts: testing.
+Output: memory/obsidian-vault/output/caption-writing-1798023295232.md
+
+## 2026-12-23 10:58 — post (posted)
+Owner ticked as posted on YouTube Shorts: testing.
+Output: memory/obsidian-vault/output/caption-writing-1798023304429.md
+
+## 2026-12-23 11:13 — post (posted)
+Owner ticked as posted on YouTube Shorts: testing.
+Output: memory/obsidian-vault/output/caption-writing-1798024375917.md
