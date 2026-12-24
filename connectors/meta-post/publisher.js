@@ -427,7 +427,7 @@ function createPublisher({ root, actions, settings, labelFor, paused = () => fal
       return actions.update(item.id, 'scheduled', {
         by: 'Marketing OS', event: 'waiting for internet',
         payload: { ...rest, netTries: tries, retryAt: new Date(now() + NET_WAIT_MS).toISOString() },
-        result: `${out.length ? `Posted on ${out.map(nice).join(', ')}. ` : ''}No internet just now, so nothing went out. Trying again in a minute (${tries} of ${NET_TRIES}).`,
+        result: `${out.length ? `Posted on ${out.map(nice).join(', ')}. ` : ''}No internet just now, so ${out.length ? 'the rest is' : 'nothing went out and it is'} still waiting. Trying again in a minute (${tries} of ${NET_TRIES}).`,
       });
     }
     if (errors.length && maybeSent) {
