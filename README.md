@@ -9,7 +9,11 @@ AP Hair, a hair care business in Ipoh, is the default profile. It all
 runs on a library of Claude Code skills, a persistent Obsidian memory
 layer, and a non-technical web dashboard.
 
-Using it: `USER_GUIDE.md`, with pictures of each main screen.
+Watch it: the [6-minute guide video](video-guide/marketing-os-guide.mp4)
+([download, 62 MB](https://github.com/junleaw7-ui/marketing-os/raw/master/video-guide/marketing-os-guide.mp4)),
+made on 22 December 2026; a few screens have changed since.
+
+Using it: [USER_GUIDE.md](USER_GUIDE.md), with pictures of each main screen.
 
 Taking over the project: read "Next person: start here" at the end of
 `CLAUDE.md`.
@@ -245,8 +249,7 @@ Taking over the project: read "Next person: start here" at the end of
 
 ## Local setup
 
-1. Clone the repository (it is private: ask the owner for access first) and
-   install dependencies:
+1. Clone the repository and install dependencies:
    ```
    git clone https://github.com/junleaw7-ui/marketing-os.git
    cd marketing-os
